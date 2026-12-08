@@ -1,0 +1,1360 @@
+// Menus do Sants Bot — textos e dados das brincadeiras.
+// Estilo organizado igual ao TedBot (índice de submenus), mas na
+// temática do Sants Bot. Funções puras, para facilitar os testes.
+
+// ---------------------------------------------------------------------------
+// Cabeçalho dos menus (data, hora e dono, como no menu do TedBot).
+// ---------------------------------------------------------------------------
+function cabecalhoMenu(titulo, dono) {
+  const agora = new Date();
+  const data = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric',
+  }).format(agora);
+  const hora = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).format(agora);
+  const donoTxt = dono ? `@${String(dono).split('@')[0]}` : 'não definido';
+  return [
+    '┏╾═╼❋╾═╼⟡╾═╼❋╾═╼┓',
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    `┃ ⟡ ${titulo} ⟡`,
+    `┃ 𖦹 ${data}`,
+    `┃ 𖦹 ${hora}`,
+    `┃ 𖦹 Dono: ${donoTxt}`,
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+  ];
+}
+
+// Troca o prefixo dos comandos no texto do menu (!menu → .menu).
+// Só troca o "!" que vem antes de uma letra ou "<" (nome de comando),
+// então "BANIDO!" e as piadas não são afetadas.
+export function comPrefixo(texto, prefixo) {
+  if (!prefixo || prefixo === '!') return texto;
+  return texto.replace(/!(?=[a-zA-Zà-úÀ-Ú<])/g, prefixo);
+}
+
+function rodapeMenu() {
+  return ['┣┄┅┄┅┄┅┄┅┄┅┄┄┫', '┗╾═╼❋╾═╼⟡╾═╼❋╾═╼┛'];
+}
+
+function secaoMenu(titulo, linhas) {
+  return [`┃ ❖ ${titulo} ❖`, '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫', ...linhas, '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫'];
+}
+
+// ---------------------------------------------------------------------------
+// Menu principal — índice dos submenus + sistema.
+// ---------------------------------------------------------------------------
+export function textoMenu(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐒𝐀𝐍𝐓𝐒 𝐁𝐎𝐓', dono),
+    ...secaoMenu('𝐏𝐑𝐈𝐍𝐂𝐈𝐏𝐀𝐋', [
+      '┃ ⌁ !menuadm',
+      '┃   ↳ Comandos de admin do grupo',
+      '┃',
+      '┃ ⌁ !brincadeiras',
+      '┃   ↳ Jogos, rankings e medidores',
+      '┃',
+      '┃ ⌁ !menudono',
+      '┃   ↳ Comandos do dono do bot',
+      '┃',
+      '┃ ⌁ !menualuguel',
+      '┃   ↳ Aluguel da Sants por dias',
+      '┃',
+      '┃ ⌁ !menufigurinhas',
+      '┃   ↳ Tudo de figurinha',
+      '┃',
+      '┃ ⌁ !menudownload',
+      '┃   ↳ Baixar TikTok, Instagram e YouTube',
+      '┃',
+      '┃ ⌁ !menurpg',
+      '┃   ↳ Personagem, batalhas, economia e casamento',
+      '┃',
+      '┃ ⌁ !menugold',
+      '┃   ↳ Gold, loja dourada, câmbio e ranks',
+      '┃',
+      '┃ ⌁ !menuutilidades',
+      '┃   ↳ TTS, traduzir, clima, QR, logos e edição',
+    ]),
+    ...secaoMenu('𝐒𝐈𝐒𝐓𝐄𝐌𝐀', [
+      '┃ ⌁ !ping',
+      '┃   ↳ Responde pong + tempo online',
+      '┃',
+      '┃ ⌁ !ia <pergunta>',
+      '┃   ↳ Conversa com a Sants (ou chama o nome dela)',
+      '┃',
+      '┃ ⌁ !aluguel',
+      '┃   ↳ Status do aluguel deste grupo',
+      '┃',
+      '┃ ⌁ !figurinha',
+      '┃   ↳ Responda uma imagem ou vídeo (até 10s)',
+      '┃',
+      '┃ ⌁ !figsom',
+      '┃   ↳ Responda um vídeo (até 10s) para virar fig com som',
+      '┃',
+      '┃ ⌁ !play <música>',
+      '┃   ↳ Baixa o áudio do YouTube',
+      '┃',
+      '┃ ⌁ !menu',
+      '┃   ↳ Mostra este menu',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Menu de admin.
+// ---------------------------------------------------------------------------
+export function textoMenuAdm(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐀𝐃𝐌𝐈𝐍', dono),
+    ...secaoMenu('𝐂𝐎𝐍𝐅𝐈𝐆𝐔𝐑𝐀ÇÕ𝐄𝐒 𝐆𝐄𝐑𝐀𝐈𝐒', [
+      '┃ ⌁ !views on/off',
+      '┃   ↳ Anti view-once: revela foto/vídeo de visualização única',
+      '┃',
+      '┃ ⌁ !welcome on/off',
+      '┃   ↳ Boas-vindas quando alguém entra no grupo',
+      '┃',
+      '┃ ⌁ !despedida on/off',
+      '┃   ↳ Despedida quando alguém sai do grupo',
+      '┃',
+      '┃ ⌁ !cooldown <segundos>',
+      '┃   ↳ Intervalo entre comandos por pessoa (0 = sem limite)',
+      '┃',
+      '┃ ⌁ !ia on/off',
+      '┃   ↳ Liga/desliga a conversa com IA neste grupo',
+      '┃',
+      '┃ ⌁ !status / !d',
+      '┃   ↳ Mostra as proteções ativas neste grupo',
+    ]),
+    ...secaoMenu('𝐏𝐑𝐎𝐓𝐄ÇÃ𝐎 𝐄 𝐒𝐄𝐆𝐔𝐑𝐀𝐍Ç𝐀', [
+      '┃ ⌁ !antilink on/off',
+      '┃   ↳ Bane quem mandar link no grupo',
+      '┃',
+      '┃ ⌁ !antipay on/off',
+      '┃   ↳ Bane quem mandar mensagem de pagamento (Pix)',
+      '┃',
+      '┃ ⌁ !antifantasma on/off',
+      '┃   ↳ Bane quem mandar mensagem invisível',
+      '┃',
+      '┃ ⌁ !xingamentos on/off',
+      '┃   ↳ Palavrão dá advertência; 3 = ban',
+      '┃',
+      '┃ ⌁ !antidelete on/off',
+      '┃   ↳ Mostra mensagem apagada no grupo',
+      '┃',
+      '┃ ⌁ !antispam on/off',
+      '┃   ↳ Flood dá advertência; 3 = ban',
+      '┃',
+      '┃ ⌁ !antitrava on/off',
+      '┃   ↳ Bane quem mandar texto gigante/trava',
+      '┃',
+      '┃ ⌁ !antiroubo on/off',
+      '┃   ↳ Só dono/subdona mexe nos admins; quem tentar é rebaixado',
+      '┃',
+      '┃ ⌁ !antivideo on/off',
+      '┃   ↳ Bane quem mandar vídeo',
+      '┃ ⌁ !antiimg on/off',
+      '┃   ↳ Bane quem mandar imagem',
+      '┃ ⌁ !antiaudio on/off',
+      '┃   ↳ Bane quem mandar áudio',
+      '┃ ⌁ !antidoc on/off',
+      '┃   ↳ Bane quem mandar documento',
+      '┃ ⌁ !antictt on/off',
+      '┃   ↳ Bane quem mandar contato',
+      '┃ ⌁ !antisticker on/off',
+      '┃   ↳ Bane quem mandar figurinha',
+      '┃ ⌁ !antilink2 on/off',
+      '┃   ↳ Bane quem mandar link sem http (site.com)',
+      '┃ ⌁ !antilinkgp on/off',
+      '┃   ↳ Bane quem mandar link de grupo',
+      '┃ ⌁ !antipalavrao on/off',
+      '┃   ↳ Palavrão dá advertência; 3 = ban',
+      '┃ ⌁ !antifake on/off',
+      '┃   ↳ Expulsa número estrangeiro que entrar',
+      '┃ ⌁ !anticatalogo on/off',
+      '┃   ↳ Bane quem mandar catálogo',
+      '┃ ⌁ !antiloc on/off',
+      '┃   ↳ Bane quem mandar localização',
+      '┃ ⌁ !limitecaracteres <número>',
+      '┃   ↳ Bane quem passar do limite de caracteres',
+      '┃ ⌁ !antistatus on/off',
+      '┃   ↳ Bane quem marcar o status do grupo',
+      '┃',
+      '┃ ⌁ !blacklist @user',
+      '┃   ↳ Adiciona membro à blacklist (mensagens apagadas)',
+      '┃ ⌁ !unblacklist @user',
+      '┃   ↳ Remove da blacklist',
+    ]),
+    ...secaoMenu('𝐆𝐄𝐑𝐄𝐍𝐂𝐈𝐀𝐌𝐄𝐍𝐓𝐎', [
+      '┃ ⌁ !ban @user',
+      '┃   ↳ Banir membro do grupo (+ fig de banido)',
+      '┃ ⌁ !kick / !banir / !remover @user',
+      '┃   ↳ Mesma coisa que o !ban',
+      '┃',
+      '┃ ⌁ Responda com a fig BANIDO!',
+      '┃   ↳ Bane quem você marcou com a figurinha',
+      '┃',
+      '┃ ⌁ !promover @user',
+      '┃   ↳ Conceder administração (também !seradm)',
+      '┃ ⌁ !rebaixar @user',
+      '┃   ↳ Remover administração (também !sermembro)',
+      '┃',
+      '┃ ⌁ !mute @user',
+      '┃   ↳ Silencia o membro (mensagens apagadas)',
+      '┃ ⌁ !unmute @user',
+      '┃   ↳ Remove o silenciamento',
+      '┃',
+      '┃ ⌁ !adv @user',
+      '┃   ↳ Advertir (3 advertências = ban)',
+      '┃ ⌁ !deladv @user',
+      '┃   ↳ Tirar uma advertência',
+      '┃ ⌁ !advs @user',
+      '┃   ↳ Ver as advertências da pessoa',
+      '┃',
+      '┃ ⌁ !marcar @user',
+      '┃   ↳ Marcar um membro específico',
+      '┃ ⌁ !todos / !tagall / !totag',
+      '┃   ↳ Mencionar todos os membros',
+      '┃',
+      '┃ ⌁ !grupo f/a',
+      '┃   ↳ Fechar/Abrir grupo',
+      '┃ ⌁ !fechargp / !abrirgp',
+      '┃   ↳ Mesma coisa que o !grupo',
+      '┃ ⌁ !tempo-pg fechar HH:MM',
+      '┃   ↳ Programa fechar o grupo no horário',
+      '┃ ⌁ !tempo-pg abrir HH:MM',
+      '┃   ↳ Programa abrir o grupo no horário',
+      '┃ ⌁ !tempo-pg off',
+      '┃   ↳ Cancela a programação',
+      '┃',
+      '┃ ⌁ !linkgp',
+      '┃   ↳ Gerar link do grupo',
+      '┃',
+      '┃ ⌁ !inativos [n]',
+      '┃   ↳ Lista quem tem menos de n mensagens (padrão: 5)',
+      '┃ ⌁ !inativos',
+      '┃   ↳ Lista quem nunca falou no grupo',
+      '┃',
+      '┃ ⌁ !regras',
+      '┃   ↳ Exibir regras do grupo',
+      '┃',
+      '┃ ⌁ !addsticker',
+      '┃   ↳ Salvar a figurinha respondida',
+      '┃',
+      '┃ ⌁ !autofigu on/off',
+      '┃   ↳ Converte imagem enviada em figurinha sozinho',
+    ]),
+    ...secaoMenu('𝐀𝐔𝐓𝐎𝐌𝐀ÇÃ𝐎', [
+      '┃ ⌁ !autoresposta add gatilho | resposta',
+      '┃   ↳ Resposta automática do grupo (admins)',
+      '┃ ⌁ !autoresposta lista',
+      '┃   ↳ Lista as respostas automáticas',
+      '┃ ⌁ !autoresposta del gatilho',
+      '┃   ↳ Remove uma resposta automática',
+      '┃',
+      '┃ ⌁ !setwelcome <texto>',
+      '┃   ↳ Boas-vindas personalizada (use @user)',
+      '┃ ⌁ !setdespedida <texto>',
+      '┃   ↳ Despedida personalizada (use @user)',
+      '┃',
+      '┃ ⌁ !enquete pergunta | opção 1 | opção 2',
+      '┃   ↳ Cria enquete no grupo',
+      '┃ ⌁ !lembrete <minutos> <texto>',
+      '┃   ↳ Lembrete nesta conversa',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Menu do dono.
+// ---------------------------------------------------------------------------
+export function textoMenuDono(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐃𝐎 𝐃𝐎𝐍𝐎', dono),
+    ...secaoMenu('𝐃𝐎𝐍𝐎 𝐄 𝐒𝐔𝐁𝐃𝐎𝐍𝐀𝐒', [
+      '┃ ⌁ !dono',
+      '┃   ↳ Mostra o dono e as subdonas',
+      '┃',
+      '┃ ⌁ !setdono @pessoa',
+      '┃   ↳ Muda o dono (só o dono)',
+      '┃',
+      '┃ ⌁ !adddono / !deldono @pessoa',
+      '┃   ↳ Registra/remove outro número seu como dono (só o dono)',
+      '┃',
+      '┃ ⌁ !addsubdono / !delsubdono @pessoa',
+      '┃   ↳ Gerencia subdonas (só o dono)',
+      '┃',
+      '┃ ⌁ !subdonos',
+      '┃   ↳ Lista as subdonas',
+    ]),
+    ...secaoMenu('𝐂𝐎𝐍𝐅𝐈𝐆𝐔𝐑𝐀ÇÕ𝐄𝐒', [
+      '┃ ⌁ !setprefix <símbolo>',
+      '┃   ↳ Muda o prefixo (dono e subdonas)',
+      '┃',
+      '┃ ⌁ !setfigban',
+      '┃   ↳ Troca a figurinha de banir (dono e subdonas)',
+      '┃',
+      '┃ ⌁ !setgif <ação>',
+      '┃   ↳ Responda um GIF/vídeo para trocar o GIF da ação',
+      '┃ ⌁ !delgif <ação> / !listagifs',
+      '┃   ↳ Remove ou lista GIFs personalizados',
+      '┃ ⌁ !criarcomando nome | o que ele faz',
+      '┃   ↳ Cria um comando novo com IA (dono e subdonas)',
+      '┃ ⌁ !delcomando nome / !listacomandos',
+      '┃   ↳ Apaga ou lista comandos criados com IA',
+      '┃ ⌁ !bloquear @pessoa / !desbloquear @pessoa',
+      '┃   ↳ Bloqueia a pessoa de usar a Sants em tudo',
+      '┃ ⌁ !listabloqueados',
+      '┃   ↳ Lista quem está bloqueado',
+      '┃',
+      '┃ ⌁ !delfigban',
+      '┃   ↳ Remove a fig personalizada e volta a original',
+    ]),
+    ...secaoMenu('𝐀𝐋𝐔𝐆𝐔𝐄𝐋', [
+      '┃ ⌁ !menualuguel',
+      '┃   ↳ Menu completo do aluguel por dias',
+    ]),
+    ...secaoMenu('𝐆𝐑𝐔𝐏𝐎𝐒', [
+      '┃ ⌁ !botoff / !boton',
+      '┃   ↳ Ela para de responder tudo até ligar',
+      '┃',
+      '┃ ⌁ !reagir on/off',
+      '┃   ↳ Reações ocasionais nas mensagens',
+      '┃ ⌁ !visualizar on/off',
+      '┃   ↳ Marca mensagens e status como vistos',
+      '┃',
+      '┃ ⌁ !modopv on/off',
+      '┃   ↳ No PV, só responde dono e subdona',
+      '┃',
+      '┃ ⌁ !solicitacoes / !aceitar / !recusar',
+      '┃   ↳ Pedidos para entrar no grupo',
+      '┃',
+      '┃ ⌁ !nuke confirmar',
+      '┃   ↳ Expulsa os membros comuns (só o dono)',
+      '┃',
+      '┃ ⌁ !sairgp / !entrargp <link>',
+      '┃   ↳ A bot sai ou entra num grupo (só o dono)',
+      '┃',
+      '┃ ⌁ !limpar',
+      '┃   ↳ Texto invisível enorme para limpar o chat',
+      '┃',
+      '┃ ⌁ !soadm on/off',
+      '┃   ↳ No grupo, só admins usam o bot',
+      '┃',
+      '┃ ⌁ !mododono on/off',
+      '┃   ↳ No grupo, só o dono usa os comandos',
+      '┃',
+      '┃ ⌁ !bangp',
+      '┃   ↳ Bane as pessoas do grupo de usar o bot (só o dono usa)',
+      '┃ ⌁ !unbangp',
+      '┃   ↳ Desbane as pessoas do grupo (de dentro dele mesmo)',
+      '┃ ⌁ !listabangp',
+      '┃   ↳ Lista os grupos banidos',
+    ]),
+    ...secaoMenu('𝐒𝐈𝐒𝐓𝐄𝐌𝐀', [
+      '┃ ⌁ !bc <mensagem>',
+      '┃   ↳ Transmite para todos os grupos (dono e subdonas)',
+      '┃',
+      '┃ ⌁ !backup',
+      '┃   ↳ Backup das configurações do bot (só o dono)',
+      '┃',
+      '┃ ⌁ !reiniciar / !restart',
+      '┃   ↳ Reinicialização do bot (dono e subdonas)',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Menu de aluguel — a Sants alugada por dias para outros grupos.
+// ---------------------------------------------------------------------------
+export function textoMenuAluguel(dono, prefixo = '!', listaAlugueis = null) {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐀𝐋𝐔𝐆𝐔𝐄𝐋', dono),
+    ...(listaAlugueis
+      ? secaoMenu('𝐆𝐑𝐔𝐏𝐎𝐒 𝐀𝐋𝐔𝐆𝐀𝐃𝐎𝐒', listaAlugueis.split('\n').map((linha) => `┃ ${linha}`))
+      : []),
+    ...secaoMenu('𝐂𝐎𝐌𝐎 𝐅𝐔𝐍𝐂𝐈𝐎𝐍𝐀', [
+      '┃ 👻 A Sants funciona no grupo',
+      '┃ enquanto o aluguel estiver ativo.',
+      '┃',
+      '┃ ⏳ Ela avisa 3 dias antes de vencer',
+      '┃ e também quando vence.',
+      '┃',
+      '┃ 👑 Para ativar ou renovar,',
+      '┃ fale com o dono: !dono',
+    ]),
+    ...secaoMenu('𝐂𝐎𝐌𝐀𝐍𝐃𝐎𝐒', [
+      '┃ ⌁ !aluguel',
+      '┃   ↳ Status, tempo restante e vencimento',
+      '┃',
+      '┃ ⌁ !alugar <dias>',
+      '┃   ↳ Ativa o aluguel deste grupo (só o dono)',
+      '┃',
+      '┃ ⌁ !renovar <dias>',
+      '┃   ↳ Soma dias ao tempo restante (só o dono)',
+      '┃',
+      '┃ ⌁ !cancelaraluguel',
+      '┃   ↳ Cancela o aluguel do grupo (só o dono)',
+      '┃',
+      '┃ ⌁ !grupolivre',
+      '┃   ↳ Grupo vitalício, sem vencimento (só o dono)',
+      '┃',
+      '┃ ⌁ !listaaluguel',
+      '┃   ↳ Lista todos os aluguéis (só o dono)',
+      '┃',
+      '┃ ⌁ !aluguelmodo on/off',
+      '┃   ↳ Liga/desliga a exigência de aluguel (só o dono)',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Menu de downloads — TikTok, Instagram e YouTube via yt-dlp.
+// ---------------------------------------------------------------------------
+
+export function textoMenuFigurinhas(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐅𝐈𝐆𝐔𝐑𝐈𝐍𝐇𝐀𝐒', dono),
+    ...secaoMenu('𝐂𝐑𝐈𝐀𝐑', [
+      '┃ ⌁ !figurinha',
+      '┃   ↳ Responda imagem ou vídeo (até 10s)',
+      '┃ ⌁ !sticker',
+      '┃   ↳ Mesmo comando',
+      '┃ ⌁ s',
+      '┃   ↳ Sem prefixo, respondendo a mídia',
+      '┃ ⌁ !figsom',
+      '┃   ↳ Responda vídeo com som (até 10s)',
+      '┃ ⌁ !togif',
+      '┃   ↳ Responda uma figurinha e vira GIF',
+    ]),
+    ...secaoMenu('𝐄𝐍𝐕𝐈𝐀𝐑 𝐅𝐈𝐆', [
+      '┃ ⌁ !figcoreana <quantidade>',
+      '┃   ↳ Ex: !figcoreana 5 envia 5 figs coreanas',
+      '┃ ⌁ !figanime <quantidade>',
+      '┃   ↳ Ex: !figanime 5 envia 5 figs de anime',
+      '┃ ⌁ !figtriste !figraiva !figfeliz',
+      '┃ ⌁ !figamor !figabraco !figrisada',
+      '┃ ⌁ !figsono !figvergonha !figdanca',
+      '┃ ⌁ !figfome !figmedo !figfofo',
+      '┃ ⌁ !figgato !figwaifu !figbeijo',
+      '┃ ⌁ !figtapa !figpiscada !figaceno',
+      '┃ ⌁ !figpensando !figentediado !figcoracao',
+      '┃   ↳ Todos aceitam quantidade, máx. 10',
+    ]),
+    ...secaoMenu('𝐄𝐃𝐈𝐓𝐀𝐑 𝐄 𝐒𝐀𝐋𝐕𝐀𝐑', [
+      '┃ ⌁ take <nome> | <autor>',
+      '┃   ↳ Renomeia a figurinha respondida',
+      '┃ ⌁ !addsticker',
+      '┃   ↳ Salva a figurinha respondida',
+      '┃ ⌁ !figs',
+      '┃   ↳ Lista as figurinhas salvas',
+      '┃ ⌁ !fig <número>',
+      '┃   ↳ Reenvia a figurinha salva',
+    ]),
+    ...secaoMenu('𝐀𝐔𝐓𝐎𝐌Á𝐓𝐈𝐂𝐀', [
+      '┃ ⌁ !figauto on/off',
+      '┃   ↳ Figurinha que combina com a conversa',
+      '┃   ↳ No grupo só conversando com a Sants',
+    ]),
+    ...secaoMenu('𝐏𝐑𝐎𝐓𝐄ÇÃ𝐎', [
+      '┃ ⌁ !antisticker on/off',
+      '┃   ↳ Expulsa quem mandar figurinha',
+      '┃ ⌁ !antifigurinha on/off',
+      '┃   ↳ Mesmo comando',
+    ]),
+    ...secaoMenu('𝐃𝐎𝐍𝐎 𝐄 𝐒𝐔𝐁𝐃𝐎𝐍𝐀', [
+      '┃ ⌁ !setfigban',
+      '┃   ↳ Registra a fig de banir respondida',
+      '┃ ⌁ !delfigban',
+      '┃   ↳ Remove a fig de banir personalizada',
+      '┃ ⌁ !setgif <ação>',
+      '┃   ↳ GIF personalizado de uma ação',
+      '┃ ⌁ !delgif <ação>',
+      '┃   ↳ Remove o GIF personalizado',
+      '┃ ⌁ !listagifs',
+      '┃   ↳ Lista os GIFs personalizados',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+export function textoMenuDownload(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐃𝐎𝐖𝐍𝐋𝐎𝐀𝐃', dono),
+    ...secaoMenu('𝐕Í𝐃𝐄𝐎', [
+      '┃ ⌁ !tiktok <link>',
+      '┃   ↳ Baixa vídeo do TikTok',
+      '┃',
+      '┃ ⌁ !insta <link>',
+      '┃   ↳ Baixa reel/vídeo do Instagram',
+      '┃',
+      '┃ ⌁ !yt <link>',
+      '┃   ↳ Baixa vídeo do YouTube (até 720p)',
+      '┃',
+      '┃ ⌁ !twitter <link>',
+      '┃   ↳ Baixa vídeo do Twitter/X',
+      '┃ ⌁ !facebook <link>',
+      '┃   ↳ Baixa vídeo do Facebook',
+      '┃ ⌁ !pinterest <link>',
+      '┃   ↳ Baixa vídeo do Pinterest',
+      '┃ ⌁ !reddit <link>',
+      '┃   ↳ Baixa vídeo do Reddit',
+      '┃ ⌁ !twitch <link>',
+      '┃   ↳ Baixa clipe da Twitch',
+      '┃ ⌁ !download <link>',
+      '┃   ↳ Baixa de qualquer plataforma',
+    ]),
+    ...secaoMenu('𝐀́𝐔𝐃𝐈𝐎', [
+      '┃ ⌁ !play <música ou link>',
+      '┃   ↳ Baixa o áudio do YouTube',
+      '┃ ⌁ play <música>',
+      '┃   ↳ Mesmo comando, sem prefixo',
+    ]),
+    ...secaoMenu('𝐑𝐄𝐆𝐑𝐀𝐒', [
+      '┃ ⏱️ Vídeo de até 10 minutos',
+      '┃ 📦 Até 45 MB para caber no WhatsApp',
+      '┃ 🔓 Só link público',
+      '┃ 📸 Instagram privado pode pedir login',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Menu RPG / economia.
+// ---------------------------------------------------------------------------
+
+export function textoMenuGold(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐆𝐎𝐋𝐃', dono),
+    ...secaoMenu('🌟 𝐂𝐎𝐅𝐑𝐄 𝐃𝐎𝐔𝐑𝐀𝐃𝐎', [
+      '┃ ⌁ !gold / !saldogold',
+      '┃   ↳ Seu Gold, moedas e sequência diária',
+      '┃ ⌁ !dailygold',
+      '┃   ↳ Gold grátis todo dia, com bônus de sequência',
+      '┃ ⌁ !rankgold',
+      '┃   ↳ Top 10 mais ricos em Gold',
+      '┃ ⌁ !ranks',
+      '┃   ↳ Todos os rankings da Sants',
+      '┃ ⌁ !evento / !premiacao',
+      '┃   ↳ Bônus de fim de semana e Top 3 semanal',
+    ]),
+    ...secaoMenu('💱 𝐂Â𝐌𝐁𝐈𝐎 𝐃𝐀 𝐒𝐀𝐍𝐓𝐒', [
+      '┃ ⌁ !trocargold <quantidade>',
+      '┃   ↳ Comprar Gold: 1 Gold = 1.000 moedas',
+      '┃ ⌁ !vendergold <quantidade>',
+      '┃   ↳ Vender Gold: 1 Gold = 800 moedas',
+      '┃ ⌁ !transferirgold @pessoa <quantidade>',
+      '┃   ↳ Enviar Gold para outra pessoa',
+    ]),
+    ...secaoMenu('✨ 𝐋𝐎𝐉𝐀 𝐃𝐎𝐔𝐑𝐀𝐃𝐀', [
+      '┃ ⌁ !lojagold',
+      '┃   ↳ Equipamentos e itens exclusivos Gold',
+      '┃ ⌁ !comprargold <item>',
+      '┃   ↳ Comprar com Gold e equipar na hora',
+      '┃ ⌁ !usar caixagold',
+      '┃   ↳ Abrir caixa misteriosa Gold',
+      '┃ ⌁ !usar pecaodourada',
+      '┃   ↳ Restaurar todo HP e mana',
+    ]),
+    ...secaoMenu('👹 𝐂𝐎𝐌𝐎 𝐆𝐀𝐍𝐇𝐀𝐑 𝐆𝐎𝐋𝐃', [
+      '┃ ⌁ !ganhargold',
+      '┃   ↳ Todas as formas de ganhar Gold',
+      '┃ 🎁 !dailygold todo dia',
+      '┃ 💼 !trabalhar com chance de Gold',
+      '┃ 🎣 !pescar / ⛏️ !minerar',
+      '┃ 🎯 Complete a !missao diária',
+      '┃ 👹 Derrote monstros no !cacar',
+      '┃ 🦹 !roubargold @pessoa',
+      '┃ 🛡️ !escudogold protege por 24h',
+      '┃ ☢️ !comprarbomba / !usarbomba',
+      '┃ 🧱 !bunker protege da bomba por 7 dias',
+      '┃ 🎰 !cassino / !roleta / !apostargold',
+      '┃ 💱 Troque moedas no câmbio da Sants',
+    ]),
+    ...secaoMenu('🪙 𝐄𝐂𝐎𝐍𝐎𝐌𝐈𝐀 𝐃𝐎 𝐆𝐑𝐔𝐏𝐎', [
+      '┃ ⌁ !gold / !statusgold / !infogold',
+      '┃ ⌁ !bancogold / !depositargold / !sacargold',
+      '┃ ⌁ !doargold @pessoa <valor> / !pix',
+      '┃ ⌁ !minerar_gold / !pescargold / !quiznumero <0-2>',
+      '┃ ⌁ !caraoucoroa / !dadogold / !raspadinha',
+      '┃ ⌁ !roletadasorte / !bolaogold <valor>',
+      '┃ ⌁ !vingancagold / !enviarcachaca @pessoa',
+      '┃ ⌁ !emprestargold @pessoa <valor>',
+      '┃ ⌁ !modogold / !tirargold / !sorteiogold',
+      '┃ ⌁ !zerarrankgold confirmar (dono)',
+    ]),
+    ...secaoMenu('👑 𝐃𝐎𝐍𝐎 𝐄 𝐒𝐔𝐁𝐃𝐎𝐍𝐀', [
+      '┃ ⌁ !addgold @pessoa <quantidade>',
+      '┃   ↳ Dar Gold para uma pessoa',
+      '┃ ⌁ !removegold @pessoa <quantidade>',
+      '┃   ↳ Tirar Gold de uma pessoa',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+export function textoMenuRpg(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐑𝐏𝐆', dono),
+    ...secaoMenu('𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐆𝐄𝐌', [
+      '┃ ⌁ !statusrpg / !personagem',
+      '┃   ↳ Classe, HP, mana, ataque, defesa e equipamentos',
+      '┃ ⌁ !classes / !classe <nome>',
+      '┃   ↳ Guerreiro, mago, arqueiro ou sacerdote',
+      '┃ ⌁ !profissoes / !profissao <nome>',
+      '┃   ↳ Bônus de moedas no trabalho',
+      '┃ ⌁ !cacar',
+      '┃   ↳ Caçar monstro e entrar em batalha',
+      '┃ ⌁ !atacar / !habilidade / !fugir',
+      '┃   ↳ Comandos de batalha por turnos',
+      '┃ ⌁ !curar',
+      '┃   ↳ Restaurar HP e mana',
+      '┃ ⌁ !missao / !resgatarmissao',
+      '┃   ↳ Missão diária com recompensa',
+      '┃ ⌁ !ranks',
+      '┃   ↳ Todos os rankings da Sants',
+      '┃ ⌁ !evento / !premiacao',
+      '┃   ↳ Fim de semana e Top 3 a cada 7 dias',
+      '┃ ⌁ !ranklevel / !rankrpg / !rankgold',
+      '┃   ↳ Level, vitórias e Gold',
+      '┃ ⌁ !rankmonstros / !rankmissoes / !rankcasal',
+      '┃   ↳ Monstros, missões e casais',
+    ]),
+    ...secaoMenu('𝐄𝐂𝐎𝐍𝐎𝐌𝐈𝐀', [
+      '┃ ⌁ !carteira / !saldo',
+      '┃   ↳ Moedas, banco, level e XP',
+      '┃ ⌁ !daily',
+      '┃   ↳ Recompensa diária',
+      '┃ ⌁ !trabalhar',
+      '┃   ↳ Ganhar moedas trabalhando',
+      '┃ ⌁ !depositar <valor>',
+      '┃   ↳ Guardar moedas no banco',
+      '┃ ⌁ !sacar <valor>',
+      '┃   ↳ Tirar moedas do banco',
+      '┃ ⌁ !transferir @pessoa <valor>',
+      '┃   ↳ Enviar moedas',
+      '┃ ⌁ !roubar @pessoa',
+      '┃   ↳ Tentar roubar moedas',
+      '┃ ⌁ !antiroubo',
+      '┃   ↳ Proteção da carteira por 24h (200 moedas)',
+      '┃ ⌁ !rankricos',
+      '┃   ↳ Top 10 mais ricos',
+    ]),
+    ...secaoMenu('𝐋𝐎𝐉𝐀 𝐄 𝐈𝐓𝐄𝐍𝐒', [
+      '┃ ⌁ !loja',
+      '┃   ↳ Itens para comprar',
+      '┃ ⌁ !comprar <item>',
+      '┃   ↳ Comprar item da loja',
+      '┃ ⌁ !inventario',
+      '┃   ↳ Seus itens',
+      '┃ ⌁ !usar <item>',
+      '┃   ↳ Usar poção ou equipar item',
+      '┃ ⌁ !equipar <item> / !equipamentos',
+      '┃   ↳ Arma, armadura e acessório',
+    ]),
+    ...secaoMenu('𝐆𝐎𝐋𝐃', [
+      '┃ ⌁ !menugold',
+      '┃   ↳ Menu completo do sistema Gold',
+      '┃ ⌁ !gold / !dailygold / !lojagold',
+      '┃   ↳ Saldo, Gold diário e loja dourada',
+    ]),
+    ...secaoMenu('𝐉𝐎𝐆𝐎𝐒 𝐄 𝐒𝐎𝐂𝐈𝐀𝐋', [
+      '┃ ⌁ !slots <aposta>',
+      '┃   ↳ Caça-níquel com moedas',
+      '┃ ⌁ !verdade / !desafio',
+      '┃   ↳ Verdade ou desafio',
+      '┃ ⌁ !velha @pessoa',
+      '┃   ↳ Jogo da velha: mande só o número (1-9)',
+      '┃ ⌁ !resetvelha',
+      '┃   ↳ Reseta o jogo da velha (ou escreva resetar)',
+      '┃ ⌁ !adedonha',
+      '┃   ↳ Adedonha: responda separado por vírgula (!stop encerra)',
+      '┃ ⌁ !forca',
+      '┃   ↳ Jogo da forca (chute com !chute <a>)',
+      '┃ ⌁ !confess',
+      '┃   ↳ Confissão anônima (no privado)',
+      '┃ ⌁ !namorar @pessoa',
+      '┃   ↳ Pedir em namoro',
+      '┃ ⌁ !aceitarnamoro / !recusarnamoro',
+      '┃   ↳ Responder pedido de namoro',
+      '┃ ⌁ !relacionamento [@pessoa]',
+      '┃   ↳ Status bonito do casal e tempo juntos',
+      '┃ ⌁ !casar @pessoa',
+      '┃   ↳ Pedir em casamento (precisa namorar)',
+      '┃ ⌁ !aceitarcasamento / !recusarcasamento',
+      '┃   ↳ Responder pedido de casamento',
+      '┃ ⌁ !divorcio',
+      '┃   ↳ Divorciar',
+      '┃ ⌁ !terminar',
+      '┃   ↳ Terminar o namoro',
+      '┃ ⌁ !presentear <moedas>',
+      '┃   ↳ Dar moedas para seu par e ganhar pontos',
+      '┃ ⌁ !presentes / !presente <item>',
+      '┃   ↳ Comprar presente para seu par',
+      '┃ ⌁ !interagir',
+      '┃   ↳ Cena diária do casal com GIF (+10 pontos)',
+      '┃ ⌁ !pontoscasal / !bonuscasal',
+      '┃   ↳ Pontos, título e bônus diário do casal',
+      '┃   ↳ Jogos e interações juntos contam pontos!',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Menu de utilidades, logos e edição.
+// ---------------------------------------------------------------------------
+export function textoMenuUtilidades(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐔𝐓𝐈𝐋𝐈𝐃𝐀𝐃𝐄𝐒', dono),
+    ...secaoMenu('𝐔𝐓𝐈𝐋𝐈𝐃𝐀𝐃𝐄𝐒', [
+      '┃ ⌁ !tts <texto>',
+      '┃   ↳ A Sants fala o texto em áudio',
+      '┃ ⌁ !ouvir',
+      '┃   ↳ Responda um áudio para transcrever',
+      '┃ ⌁ !traduzir <idioma> <texto>',
+      '┃   ↳ Traduz do português (ex.: en, es)',
+      '┃ ⌁ !clima <cidade>',
+      '┃   ↳ Tempo na cidade',
+      '┃ ⌁ !qr <texto ou link>',
+      '┃   ↳ Gera QR Code',
+      '┃ ⌁ !ocr',
+      '┃   ↳ Responda uma imagem para ler o texto',
+      '┃ ⌁ !calculadora <conta>',
+      '┃   ↳ Ex.: !calculadora 12*8+5',
+      '┃ ⌁ !letra <artista> - <música>',
+      '┃   ↳ Letra da música',
+      '┃ ⌁ !futebol <time>',
+      '┃   ↳ Time, liga e próximo jogo',
+      '┃ ⌁ !anime <nome> / !serie <nome>',
+      '┃   ↳ Busca anime ou série',
+      '┃ ⌁ !buscar <termo>',
+      '┃   ↳ Busca rápida na web',
+      '┃ ⌁ !print <link>',
+      '┃   ↳ Print de um site',
+    ]),
+    ...secaoMenu('𝐋𝐎𝐆𝐎𝐒 𝐄 𝐄𝐃𝐈ÇÃ𝐎', [
+      '┃ ⌁ !logo <texto> [1-4]',
+      '┃   ↳ Cria logo com seu nome',
+      '┃ ⌁ !toimg / !togif',
+      '┃   ↳ Figurinha vira imagem ou GIF',
+      '┃   ↳ Responda uma figurinha para virar imagem',
+      '┃ ⌁ !mp3',
+      '┃   ↳ Responda um vídeo/áudio para virar mp3',
+      '┃ ⌁ !efeitoimagem <pb|sepia|blur|inverter|espelho>',
+      '┃   ↳ Responda uma imagem',
+      '┃ ⌁ !efeitoaudio <grave|agudo|robo|eco>',
+      '┃   ↳ Responda um áudio',
+      '┃ ⌁ !meme <texto de cima> | <texto de baixo>',
+      '┃   ↳ Responda uma imagem para virar meme',
+      '┃ ⌁ !comprimir',
+      '┃   ↳ Responda imagem/vídeo para comprimir',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Quadro do dono (!dono): mais bonito e imponente — o dono e as subdonas
+// em destaque, com o quadro no mesmo estilo dos menus.
+// ---------------------------------------------------------------------------
+export function textoDono(dono, subdonas, extras = [], prefixo = '!') {
+  const donoTxt = dono ? `@${String(dono).split('@')[0]}` : 'ninguém ainda';
+  const subsTxt = (subdonas || []).length
+    ? subdonas.map((s) => `@${String(s).split('@')[0]}`).join(', ')
+    : 'nenhuma';
+  const extrasTxt = (extras || []).length
+    ? extras.map((e) => `@${String(e).split('@')[0]}`).join(', ')
+    : null;
+  return comPrefixo([
+    '┏╾═╼❋╾═╼⟡╾═╼❋╾═╼┓',
+    '┃ 👑 𝐃𝐎𝐍𝐎 𝐃𝐎 𝐒𝐀𝐍𝐓𝐒 𝐁𝐎𝐓 👑',
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    `┃ 👑 Dono: ${donoTxt}`,
+    ...(extrasTxt ? [`┃ 📱 Outros números do dono: ${extrasTxt}`] : []),
+    `┃ 🤝 Subdonas: ${subsTxt}`,
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    '┃ ✨ A Sants pertence ao dono.',
+    '┃    Só ele manda aqui.',
+    '┃',
+    '┃ Trocar o dono:',
+    '┃ !setdono @pessoa',
+    '┗╾═╼❋╾═╼⟡╾═╼❋╾═╼┛',
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Saudação e despedida do dono/subdona quando entram ou saem de um grupo.
+// O bot reconhece o dono: ninguém bane o mestre.
+// ---------------------------------------------------------------------------
+export function textoChegadaDona(jid) {
+  return `👑 Meu mestre @${String(jid).split('@')[0]} chegou ao grupo! 👻\nO dono da Sants entrou — todo mundo respeita o mestre!`;
+}
+export function textoSaidaDona(jid) {
+  return `👑 Meu mestre @${String(jid).split('@')[0]} saiu do grupo... 😢\nA Sants vai sentir sua falta. Volte logo, mestre!`;
+}
+export function textoChegadaSubdona(jid) {
+  return `🤝 A subdona @${String(jid).split('@')[0]} chegou ao grupo! 👻\nSeja bem-vinda!`;
+}
+export function textoSaidaSubdona(jid) {
+  return `🤝 A subdona @${String(jid).split('@')[0]} saiu do grupo... até mais! 👻`;
+}
+
+// Boas-vindas temática da Sants (!welcome): quadro no estilo dos menus.
+export function textoBemVindo(jids, prefixo = '!') {
+  const lista = Array.isArray(jids) ? jids : [jids];
+  const nomes = lista.map((j) => `@${String(j).split('@')[0]}`).join(' ');
+  return [
+    '┏╾═╼❋╾═╼⟡╾═╼❋╾═╼┓',
+    '┃ 👻 𝐁𝐄𝐌-𝐕𝐈𝐍𝐃𝐎(𝐀) 𝐀𝐎 𝐆𝐑𝐔𝐏𝐎 👻',
+    '┃',
+    `┃ ✨ ${nomes} chegou!`,
+    '┃ 🌸 A Sants te dá as boas-vindas!',
+    `┃ 📜 Digite ${prefixo}menu para ver os comandos`,
+    '┗╾═╼❋╾═╼⟡╾═╼❋╾═╼┛',
+  ].join('\n');
+}
+
+// Despedida temática da Sants (!despedida): quadro no estilo dos menus.
+export function textoDespedida(jid) {
+  return [
+    '┏╾═╼❋╾═╼⟡╾═╼❋╾═╼┓',
+    '┃ 👻 𝐀𝐓É 𝐌𝐀𝐈𝐒! 👻',
+    '┃',
+    `┃ 💨 @${String(jid).split('@')[0]} saiu do grupo...`,
+    '┃ 🌙 A Sants deseja boa sorte por aí!',
+    '┗╾═╼❋╾═╼⟡╾═╼❋╾═╼┛',
+  ].join('\n');
+}
+
+// Banimento temático da Sants: quadro no estilo dos menus, com a
+// lanterninha apagando para quem foi expulso.
+export function textoBanido(jid, motivo = '') {
+  const linhas = [
+    '┏╾═╼❋╾═╼⟡╾═╼❋╾═╼┓',
+    '┃ 🔨 𝐁𝐀𝐍𝐈𝐃𝐎! 🔨',
+    '┃',
+    `┃ 👻 @${String(jid).split('@')[0]} foi expulso do grupo!`,
+  ];
+  if (motivo) linhas.push(`┃ 📌 Motivo: ${motivo}`);
+  linhas.push(
+    '┃ 🏮 A lanterninha da Sants se apagou pra você...',
+    '┃ 🌙 Que os fantasmas te acompanhem lá fora!',
+    '┗╾═╼❋╾═╼⟡╾═╼❋╾═╼┛',
+  );
+  return linhas.join('\n');
+}
+
+
+// ---------------------------------------------------------------------------
+// Relacionamento temático da Sants: quadros de amor com fantasminha,
+// lanterninha e corações para pedido, aceite, status e presente.
+// ---------------------------------------------------------------------------
+function mencaoAmor(jid) {
+  return `@${String(jid).split('@')[0]}`;
+}
+
+function quadroAmor(titulo, linhas) {
+  return [
+    '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
+    `┃ ${titulo}`,
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    ...linhas.map((linha) => (linha ? `┃ ${linha}` : '┃')),
+    '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
+  ].join('\n');
+}
+
+function dataAmor(timestamp) {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric',
+  }).format(new Date(timestamp));
+}
+
+export function tempoJuntosTexto(desde, agora = Date.now()) {
+  const totalMin = Math.max(0, Math.floor((agora - desde) / 60000));
+  const dias = Math.floor(totalMin / 1440);
+  const horas = Math.floor((totalMin % 1440) / 60);
+  const minutos = totalMin % 60;
+  if (dias > 0) return `${dias} dia(s) e ${horas} hora(s)`;
+  if (horas > 0) return `${horas} hora(s) e ${minutos} minuto(s)`;
+  if (minutos > 0) return `${minutos} minuto(s)`;
+  return 'agorinha mesmo';
+}
+
+function fraseTempoCasal(dias, tipo) {
+  if (dias >= 365) return 'Um amor de outro mundo — nem os fantasmas separam! 👻💍';
+  if (dias >= 180) return 'Meio ano de lanterninha acesa um pelo outro! 🏮💕';
+  if (dias >= 90) return 'Três meses juntinhos: a Sants já shippa forte! 💘';
+  if (dias >= 30) return 'Um mês de amor — que venham muitos outros! 🌸';
+  if (dias >= 7) return 'Uma semaninha juntos e o coração já fez morada. 💗';
+  if (dias >= 1) return tipo === 'casamento'
+    ? 'Casados e brilhando juntinhos! ✨'
+    : 'O comecinho mais fofo de uma história linda. 🌸';
+  return 'Acabou de começar — a lanterninha do amor acendeu! 🏮💕';
+}
+
+
+export const PRESENTES_CASAL = {
+  flor: { nome: 'Flor', emoji: '🌸', preco: 50, pontos: 5 },
+  chocolate: { nome: 'Chocolate', emoji: '🍫', preco: 100, pontos: 8 },
+  pelucia: { nome: 'Pelúcia fofa', emoji: '🧸', preco: 250, pontos: 15 },
+  buque: { nome: 'Buquê de flores', emoji: '💐', preco: 400, pontos: 22 },
+  colar: { nome: 'Colar do coração', emoji: '💖', preco: 700, pontos: 35 },
+  anel: { nome: 'Anel brilhante', emoji: '💍', preco: 1200, pontos: 55 },
+  lanterna: { nome: 'Lanterna do amor', emoji: '🏮', preco: 2000, pontos: 85 },
+};
+
+export function pontosTempoCasal(desde, agora = Date.now()) {
+  const horas = Math.max(0, Math.floor((agora - Number(desde || agora)) / 3600000));
+  return Math.floor(horas / 6);
+}
+
+export function totalPontosCasal(relacionamento, agora = Date.now()) {
+  return Math.max(0, Number(relacionamento?.pontosCasal) || 0)
+    + pontosTempoCasal(relacionamento?.desde, agora);
+}
+
+export function tituloCasal(totalPontos) {
+  if (totalPontos >= 1000) return 'Almas gêmeas 👻💍';
+  if (totalPontos >= 600) return 'Amor lendário ✨💕';
+  if (totalPontos >= 300) return 'Casal inseparável 💞';
+  if (totalPontos >= 150) return 'Casal fofo 🌸';
+  if (totalPontos >= 50) return 'Apaixonados 💘';
+  return 'Comecinho do amor 💗';
+}
+
+export function textoLojaPresentesCasal() {
+  return quadroAmor('🎁 𝐏𝐑𝐄𝐒𝐄𝐍𝐓𝐄𝐒 𝐃𝐎 𝐂𝐀𝐒𝐀𝐋 🎁', [
+    ...Object.entries(PRESENTES_CASAL).map(([chave, presente]) =>
+      `${presente.emoji} !presente ${chave} — ${presente.preco} moedas (+${presente.pontos} pontos)`),
+    '',
+    '💘 O presente vai para seu par',
+    '🏮 e aumenta os pontos do casal!',
+  ]);
+}
+
+export function textoPresenteCasal(de, para, presente, totalPontos) {
+  return quadroAmor('🎁 𝐏𝐑𝐄𝐒𝐄𝐍𝐓𝐄 𝐃𝐎 𝐂𝐀𝐒𝐀𝐋 🎁', [
+    `${presente.emoji} ${mencaoAmor(de)} deu`,
+    `💝 ${presente.nome} para ${mencaoAmor(para)}!`,
+    '',
+    `💗 +${presente.pontos} pontos de casal`,
+    `🏆 Total do casal: ${totalPontos} pontos`,
+    '👻 A Sants aprovou esse carinho!',
+  ]);
+}
+
+export function textoAlertaTraicao(quem, parceiro, alvo, acao) {
+  return quadroAmor('🚨 𝐀𝐋𝐄𝐑𝐓𝐀 𝐃𝐄 𝐓𝐑𝐀𝐈ÇÃ𝐎 🚨', [
+    `👻 A Sants viu tudo, ${mencaoAmor(quem)}!`,
+    `💔 Tentativa: ${acao} ${mencaoAmor(alvo)}`,
+    '',
+    `🏮 ${mencaoAmor(parceiro)}, seu par tentou`,
+    '⚠️ fazer isso com outra pessoa!',
+    '💗 Pontos do casal: -5',
+  ]);
+}
+
+export function textoPedidoNamoro(de, para) {
+  return quadroAmor('💘 𝐏𝐄𝐃𝐈𝐃𝐎 𝐃𝐄 𝐍𝐀𝐌𝐎𝐑𝐎 💘', [
+    `🌸 ${mencaoAmor(de)} abriu o coração`,
+    `💌 e pediu ${mencaoAmor(para)} em namoro!`,
+    '',
+    '👻 A Sants já acendeu a lanterninha...',
+    `💗 ${mencaoAmor(para)}, aceita namorar?`,
+    '',
+    '✅ !aceitarnamoro',
+    '💔 !recusarnamoro',
+  ]);
+}
+
+export function textoNamoroAceito(a, b, desde = Date.now()) {
+  return quadroAmor('💕 𝐍𝐀𝐌𝐎𝐑𝐎 𝐎𝐅𝐈𝐂𝐈𝐀𝐋 💕', [
+    `💘 ${mencaoAmor(a)}  ♡  ${mencaoAmor(b)}`,
+    '',
+    '🌸 Agora é oficial: estão namorando!',
+    `📅 Desde ${dataAmor(desde)}`,
+    '🏮 Que a lanterninha de vocês',
+    '✨ nunca se apague. Felicidades!',
+    '',
+    '👻 A Sants shippa esse casal!',
+  ]);
+}
+
+export function textoRecusaNamoro(quemRecusou, quemPediu) {
+  return quadroAmor('💔 𝐏𝐄𝐃𝐈𝐃𝐎 𝐑𝐄𝐂𝐔𝐒𝐀𝐃𝐎 💔', [
+    `🌙 ${mencaoAmor(quemRecusou)} recusou`,
+    `💌 o pedido de ${mencaoAmor(quemPediu)}.`,
+    '',
+    '👻 Sem mágoas, mortal...',
+    '🏮 Outro coração ainda vai brilhar pra você.',
+  ]);
+}
+
+export function textoPedidoCasamento(de, para) {
+  return quadroAmor('💍 𝐏𝐄𝐃𝐈𝐃𝐎 𝐃𝐄 𝐂𝐀𝐒𝐀𝐌𝐄𝐍𝐓𝐎 💍', [
+    `✨ ${mencaoAmor(de)} se ajoelhou`,
+    `💎 e pediu ${mencaoAmor(para)} em casamento!`,
+    '',
+    '👻 Até os fantasminhas pararam pra ver...',
+    `💗 ${mencaoAmor(para)}, aceita casar?`,
+    '',
+    '✅ !aceitarcasamento',
+    '💔 !recusarcasamento',
+  ]);
+}
+
+export function textoCasamentoAceito(a, b, desde = Date.now()) {
+  return quadroAmor('💍 𝐂𝐀𝐒𝐀𝐃𝐎𝐒! 💍', [
+    `💞 ${mencaoAmor(a)}  ♡  ${mencaoAmor(b)}`,
+    '',
+    '🎉 Agora são oficialmente casados!',
+    `📅 Casamento em ${dataAmor(desde)}`,
+    '🏮 Que o amor de vocês dure',
+    '✨ até depois do outro mundo!',
+    '',
+    '👻 A Sants abençoa esse casal!',
+  ]);
+}
+
+export function textoRecusaCasamento(quemRecusou, quemPediu) {
+  return quadroAmor('💔 𝐏𝐄𝐃𝐈𝐃𝐎 𝐑𝐄𝐂𝐔𝐒𝐀𝐃𝐎 💔', [
+    `🌙 ${mencaoAmor(quemRecusou)} ainda não aceitou`,
+    `💍 o pedido de ${mencaoAmor(quemPediu)}.`,
+    '',
+    '💘 Vocês continuam namorando.',
+    '🏮 A lanterninha continua acesa!',
+  ]);
+}
+
+export function textoSolteiro(jid) {
+  return quadroAmor('🌙 𝐒𝐓𝐀𝐓𝐔𝐒 𝐃𝐎 𝐂𝐎𝐑𝐀ÇÃ𝐎 🌙', [
+    `💭 ${mencaoAmor(jid)} está solteiro(a).`,
+    '',
+    '👻 A Sants está de olho...',
+    '💘 Use !namorar @pessoa para',
+    '🌸 começar uma história de amor!',
+  ]);
+}
+
+export function textoStatusCasal(jid, relacionamento, agora = Date.now()) {
+  const tipo = relacionamento?.tipo === 'casamento' ? 'casamento' : 'namoro';
+  const desde = Number(relacionamento?.desde) || agora;
+  const dias = Math.max(0, Math.floor((agora - desde) / 86400000));
+  const presentes = Math.max(0, Number(relacionamento?.presentes) || 0);
+  const pontosAtividades = Math.max(0, Number(relacionamento?.pontosCasal) || 0);
+  const pontosTempo = pontosTempoCasal(desde, agora);
+  const totalPontos = pontosAtividades + pontosTempo;
+  const nivel = Math.min(100, (tipo === 'casamento' ? 80 : 65) + Math.min(15, dias) + Math.min(10, presentes) + Math.min(10, Math.floor(totalPontos / 25)));
+  const cheios = Math.round(nivel / 10);
+  const barra = '🩷'.repeat(cheios) + '🤍'.repeat(10 - cheios);
+  const linhas = [
+    `💞 ${mencaoAmor(jid)}  ♡  ${mencaoAmor(relacionamento.parceiro)}`,
+    '',
+    tipo === 'casamento' ? '💍 Status: Casados' : '💘 Status: Namorando',
+    `📅 Juntos desde ${dataAmor(desde)}`,
+    `⏳ Tempo juntos: ${tempoJuntosTexto(desde, agora)}`,
+  ];
+  if (tipo === 'casamento' && relacionamento.casadosDesde) {
+    linhas.push(`💎 Casados desde ${dataAmor(relacionamento.casadosDesde)}`);
+  }
+  linhas.push(
+    `🎁 Presentes trocados: ${presentes}`,
+    `💞 Interações do casal: ${Math.max(0, Number(relacionamento?.interacoes) || 0)}`,
+    `🎮 Jogos juntos: ${Math.max(0, Number(relacionamento?.jogosJuntos) || 0)}`,
+    '',
+    `🏆 Pontos do casal: ${totalPontos}`,
+    `⏳ Tempo juntos: +${pontosTempo} | Atividades: +${pontosAtividades}`,
+    `👑 Título: ${tituloCasal(totalPontos)}`,
+    '',
+    `💗 Nível de amor: ${nivel}%`,
+    barra,
+    '',
+    `👻 ${fraseTempoCasal(dias, tipo)}`,
+    '',
+    '💡 Pra aumentar: !interagir todo dia,',
+    '   !bonuscasal, !presente, jogos e ações',
+    '   com seu par (beijo, abraço, carinho).',
+  );
+  return quadroAmor(
+    tipo === 'casamento' ? '💍 𝐂𝐄𝐑𝐓𝐈𝐃Ã𝐎 𝐃𝐄 𝐂𝐀𝐒𝐀𝐌𝐄𝐍𝐓𝐎 💍' : '💕 𝐒𝐓𝐀𝐓𝐔𝐒 𝐃𝐎 𝐂𝐀𝐒𝐀𝐋 💕',
+    linhas,
+  );
+}
+
+export function textoTermino(a, b, tipo) {
+  return quadroAmor(tipo === 'casamento' ? '💔 𝐃𝐈𝐕Ó𝐑𝐂𝐈𝐎 💔' : '💔 𝐅𝐈𝐌 𝐃𝐎 𝐍𝐀𝐌𝐎𝐑𝐎 💔', [
+    `🌙 ${mencaoAmor(a)} e ${mencaoAmor(b)}`,
+    tipo === 'casamento' ? '💍 se divorciaram.' : '💘 terminaram o namoro.',
+    '',
+    '👻 A Sants deseja que os dois',
+    '🏮 encontrem um novo brilho por aí.',
+  ]);
+}
+
+export function textoPresenteAmor(de, para, valorFormatado, totalPresentes = 0, pontosGanhos = 0, totalPontos = 0) {
+  return quadroAmor('🎁 𝐏𝐑𝐄𝐒𝐄𝐍𝐓𝐄 𝐃𝐄 𝐀𝐌𝐎𝐑 🎁', [
+    `💝 ${mencaoAmor(de)} presenteou`,
+    `💗 ${mencaoAmor(para)} com ${valorFormatado}!`,
+    '',
+    `🎀 Presentes do casal: ${totalPresentes}`,
+    ...(pontosGanhos ? [`💗 +${pontosGanhos} pontos de casal`, `🏆 Total do casal: ${totalPontos} pontos`] : []),
+    '👻 Que fofo! A Sants aprovou.',
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Menu de brincadeiras.
+// ---------------------------------------------------------------------------
+export function textoMenuBrincadeiras(dono, prefixo = '!') {
+  const medidoresPorCategoria = [
+    ['𝐀𝐏𝐀𝐑Ê𝐍𝐂𝐈𝐀', ['gay', 'gostoso', 'feio', 'lindo', 'charmoso', 'playboy', 'forte', 'fraco', 'bombado', 'magrelo', 'fortao']],
+    ['𝐈𝐍𝐓𝐄𝐋𝐈𝐆Ê𝐍𝐂𝐈𝐀', ['inteligente', 'burro', 'nerd', 'otaku', 'malandro', 'esperto', 'bobo', 'otario', 'psicopata', 'visionario', 'criativo', 'estudioso', 'pratico', 'realista', 'sonhador']],
+    ['𝐀𝐌𝐎𝐑', ['fiel', 'infiel', 'corno', 'gado', 'pegador', 'talarico', 'romantico', 'carinhoso', 'ciumento']],
+    ['𝐇𝐔𝐌𝐎𝐑', ['engracado', 'comedia', 'zueiro', 'zueira', 'brincalhao', 'brabo', 'chorao', 'chato', 'fofoqueiro', 'bebado']],
+    ['𝐏𝐎𝐃𝐄𝐑', ['rei', 'chefe', 'presidente', 'patrao', 'billionario', 'poderoso', 'vencedor', 'lider', 'mito', 'padrao', 'rico', 'pobre', 'popular', 'senhor']],
+    ['𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋𝐈𝐃𝐀𝐃𝐄', ['calmo', 'nervoso', 'simpatico', 'misterioso', 'corajoso', 'covarde', 'desumilde', 'humilde', 'macho', 'otimista', 'pessimista', 'confiante', 'inseguro', 'maduro', 'infantil', 'serio', 'independente', 'solitario', 'extrovertido', 'introvertido']],
+    ['𝐄𝐒𝐓𝐈𝐋𝐎 𝐃𝐄 𝐕𝐈𝐃𝐀', ['trabalhador', 'preguicoso', 'dorminhoco', 'comilao', 'atleta', 'sedentario', 'saudavel', 'doente', 'economico', 'gastador', 'organizado', 'bagunceiro', 'responsavel', 'irresponsavel', 'programador', 'gamer']],
+    ['𝐈𝐃𝐄𝐎𝐋𝐎𝐆𝐈𝐀', ['bolsonarista', 'petista', 'comunista', 'lulista', 'religioso', 'ateu', 'supersticioso', 'cetico']],
+    ['𝐂𝐎𝐌𝐏𝐎𝐑𝐓𝐀𝐌𝐄𝐍𝐓𝐎 𝐃𝐔𝐕𝐈𝐃𝐎𝐒𝐎', ['nazista', 'ladrao', 'safado', 'puta', 'machista', 'homofobico', 'racista', 'pirocudo', 'pirokudo', 'vesgo', 'sortudo', 'azarado', 'traidor', 'bandido', 'cachorro', 'vagabundo', 'pilantra']],
+  ];
+  const partes = [
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐃𝐄 𝐁𝐑𝐈𝐍𝐂𝐀𝐃𝐄𝐈𝐑𝐀𝐒', dono),
+    ...secaoMenu('𝐓𝐎𝐏 𝟓 - 𝐑𝐀𝐍𝐊𝐈𝐍𝐆𝐒', [
+      '┃ ⌁ !rankgay — Top 5 Gays',
+      '┃ ⌁ !rankcorno — Top 5 Cornos',
+      '┃ ⌁ !rankbelo — Top 5 Bonitos',
+      '┃ ⌁ !ranknerd — Top 5 Nerds',
+      '┃ ⌁ !rankgostosa — Top 5 Gostosas',
+      '┃ ⌁ !rankotario — Top 5 Otários',
+      '┃ ⌁ !rankfeio — Top 5 Feios',
+      '┃ ⌁ !rankrico — Top 5 Milionários',
+      '┃',
+      '┃ ⌁ !jokenpo <pedra|papel|tesoura>',
+      '┃   ↳ Pedra, Papel e Tesoura',
+      '┃ ⌁ !rankjkp',
+      '┃   ↳ Ranking do Jokenpô',
+      '┃',
+      '┃ ⌁ !roleta',
+      '┃   ↳ Sorteia um membro do grupo',
+      '┃',
+      '┃ ⌁ !moeda',
+      '┃   ↳ Cara ou coroa',
+    ]),
+    ...secaoMenu('𝐀ÇÕ𝐄𝐒 𝐂𝐎𝐌 𝐌𝐄𝐌𝐁𝐑𝐎𝐒', [
+      '┃ Use: !<ação> @membro — ex.: !tapa @fulano',
+      '┃ As ações mandam um GIF de anime junto 🎞️',
+      '┃',
+      '┃ ⌁ !tapa !tomate !carinho !aplaudir !cafune',
+      '┃ ⌁ !chutar !acenar !dancar !morder !atirar',
+      '┃ ⌁ !beliscar !abracar !matar !comer !beijo',
+      '┃ ⌁ !foda !foda2 !foda3 !esfregar !soco',
+      '┃ ⌁ !piscada',
+      '┃ ⌁ !cutucar !rasteira',
+      '┃ ⌁ !puxarorelha !ovo !voadora',
+    ]),
+    ...secaoMenu('𝐉𝐎𝐆𝐎𝐒 𝐄 𝐃𝐈𝐕𝐄𝐑𝐒Ã𝐎', [
+      '┃ ⌁ !dado [lados] — rola um dado',
+      '┃ ⌁ !quiz — pergunta de anime (!quiz <a|b|c|d>)',
+      '┃ ⌁ !piada — conta uma piada',
+      '┃ ⌁ !ship @a @b — calcula o ship do casal',
+    ]),
+    ...secaoMenu('𝐖𝐀𝐈𝐅𝐔', [
+      '┃ ⌁ !roll / !waifu — sorteia uma waifu',
+      '┃ ⌁ !claim — reivindica a waifu do último roll',
+      '┃ ⌁ !perfil — mostra suas waifus',
+      '┃ ⌁ !waifus / !lista — lista todas as waifus do bot',
+      '┃ ⌁ !ranking / !top — quem tem mais waifus',
+      '┃   ↳ Cooldown do roll: 30s por pessoa',
+    ]),
+    ...secaoMenu('𝐌Ú𝐒𝐈𝐂𝐀', [
+      '┃ ⌁ !play / play <música ou link>',
+      '┃   ↳ Baixa o áudio do YouTube',
+      '┃   ↳ Precisa de yt-dlp instalado',
+    ]),
+  ];
+  for (const [categoria, comandos] of medidoresPorCategoria) {
+    partes.push(...secaoMenu(`𝐌𝐄𝐃𝐈𝐃𝐎𝐑𝐄𝐒 - ${categoria}`, [
+      '┃ Use: !<medidor> [@pessoa] — ex.: !gay @fulano',
+      '┃',
+      ...comandos.map((c) => `┃ ⌁ !${c} — Medidor ${MEDIDORES[c]}`),
+    ]));
+  }
+  partes.push(...rodapeMenu());
+  return comPrefixo(partes.join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Brincadeiras: dados (comando → rótulo do medidor / verbo da ação).
+// ---------------------------------------------------------------------------
+
+// Medidores: comando → rótulo (o handler monta "Medidor <rótulo>: @x — N%").
+export const MEDIDORES = {
+  // Aparência
+  gay: 'gay', gostoso: 'de gostosura', feio: 'de feiura', lindo: 'de beleza',
+  charmoso: 'de charme', playboy: 'de ostentação', forte: 'de força',
+  fraco: 'de fraqueza', bombado: 'de hipertrofia', magrelo: 'de leveza',
+  fortao: 'de monstro',
+  // Inteligência
+  inteligente: 'de inteligência', burro: 'de burrice', nerd: 'intelectual',
+  otaku: 'weeb', malandro: 'de malandragem', esperto: 'de esperteza',
+  bobo: 'de bobeira', otario: 'de inocência', psicopata: 'sombrio',
+  visionario: 'de visão de futuro', criativo: 'de imaginação',
+  estudioso: 'acadêmico', pratico: 'de pragmatismo', realista: 'de objetividade',
+  sonhador: 'de visão poética',
+  // Amor
+  fiel: 'de lealdade', infiel: 'de traição', corno: 'de chifre',
+  gado: 'de gadice', pegador: 'de magnetismo', talarico: 'de talaricagem',
+  romantico: 'romântico', carinhoso: 'de carinho', ciumento: 'de ciúme',
+  // Humor
+  engracado: 'de humor', comedia: 'de comédia', zueiro: 'de zoeira',
+  zueira: 'de zoeira pesada', brincalhao: 'de zoeira', brabo: 'de brabeza',
+  chorao: 'de sensibilidade', chato: 'de chatice', fofoqueiro: 'de fofoca',
+  bebado: 'alcoólico',
+  // Poder
+  rei: 'de realeza', chefe: 'de autoridade', presidente: 'de presidência',
+  patrao: 'patronal', billionario: 'bilionário', poderoso: 'de poder',
+  vencedor: 'de mentalidade', lider: 'de liderança', mito: 'lendário',
+  padrao: 'de padrão', rico: 'de riqueza', pobre: 'de pobreza',
+  popular: 'de carisma', senhor: 'de sabedoria',
+  // Personalidade
+  calmo: 'de zen', nervoso: 'de ansiedade', simpatico: 'de simpatia',
+  misterioso: 'de mistério', corajoso: 'de coragem', covarde: 'de covardia',
+  desumilde: 'de ego', humilde: 'de humildade', macho: 'alfa',
+  otimista: 'de otimismo', pessimista: 'de pessimismo', confiante: 'de confiança',
+  inseguro: 'de hesitação', maduro: 'de maturidade', infantil: 'infantil',
+  serio: 'de seriedade', independente: 'de liberdade', solitario: 'de solidão',
+  extrovertido: 'social', introvertido: 'de paz interior',
+  // Estilo de vida
+  trabalhador: 'workaholic', preguicoso: 'de preguiça', dorminhoco: 'de sono',
+  comilao: 'de apetite', atleta: 'atlético', sedentario: 'sedentário',
+  saudavel: 'de saúde', doente: 'de imunidade', economico: 'de pão-durismo',
+  gastador: 'de gastança', organizado: 'de organização', bagunceiro: 'de bagunça',
+  responsavel: 'de compromisso', irresponsavel: 'de improviso',
+  programador: 'de código', gamer: 'gamer',
+  // Ideologia
+  bolsonarista: 'bolsonarista', petista: 'petista', comunista: 'comunista',
+  lulista: 'lulista', religioso: 'de fé', ateu: 'racionalista',
+  supersticioso: 'de superstição', cetico: 'de ceticismo',
+  // Comportamento duvidoso
+  nazista: 'de ideologia podre', ladrao: 'de ladrão', safado: 'de safadeza', puta: 'de putaria',
+  machista: 'de machismo', homofobico: 'homofóbico', racista: 'racista',
+  pirocudo: 'de lenda', pirokudo: 'de lenda', vesgo: 'de visão panorâmica',
+  sortudo: 'de sorte', azarado: 'de azar', traidor: 'de traição',
+  bandido: 'de ficha suja', cachorro: 'de lealdade', vagabundo: 'de vida mansa',
+  pilantra: 'de pilantragem',
+};
+
+// Ações com membros: comando → verbo (o handler monta "@a <verbo> @b").
+export const ACOES = {
+  tapa: 'deu um tapa em', tomate: 'jogou um tomate em',
+  carinho: 'deu um carinho em', aplaudir: 'aplaudiu',
+  cafune: 'fez um cafuné em', chutar: 'deu um chute em',
+  acenar: 'acenou para', dancar: 'dançou com', morder: 'deu uma mordida em',
+  atirar: 'deu um tiro em', beliscar: 'deu um beliscão em',
+  abracar: 'deu um abraço em', matar: 'matou', comer: 'comeu',
+  beijo: 'deu um beijo em', foda: 'fez sexo com', foda2: 'fez sexo de novo com', foda3: 'fez sexo mais uma vez com',
+  esfregar: 'esfregou o corpo, sem tirar a roupa, em', soco: 'deu um soco em',
+  piscada: 'deu uma piscada para', cutucar: 'deu uma cutucada em',
+  rasteira: 'deu uma rasteira em', puxarorelha: 'puxou a orelha de',
+  ovo: 'jogou um ovo em', voadora: 'deu uma voadora em',
+};
+
+// Rankings Top 5: comando → rótulo.
+export const RANKS = {
+  rankgay: 'Gays', rankcorno: 'Cornos', rankbelo: 'Bonitos',
+  ranknerd: 'Nerds', rankgostosa: 'Gostosas', rankotario: 'Otários',
+  rankfeio: 'Feios', rankrico: 'Milionários',
+};
+
+// ---------------------------------------------------------------------------
+// Piadas, ship e detecção (funções puras).
+// ---------------------------------------------------------------------------
+export const PIADAS = [
+  'Por que o livro de matemática estava triste? Porque tinha muitos problemas.',
+  'O que o zero disse para o oito? Belo cinto!',
+  'Por que a galinha atravessou a rua? Para chegar do outro lado. Sim, só isso.',
+  'Qual é o cúmulo da paciência? Esperar a água ferver... olhando para a panela.',
+  'O que um bit disse para o outro? Nos encontramos no barramento!',
+  'Por que o programador confunde Halloween com Natal? Porque OCT 31 == DEC 25.',
+  'Qual é o animal mais antigo? A zebra, porque é em preto e branco.',
+  'O que a fechadura disse para a chave? Você me completa.',
+  'Por que o celular foi ao terapeuta? Porque tinha muitos problemas de conexão.',
+  'O que o pato disse para a pata? Vem quá!',
+  'Qual é o cúmulo do azar? Ser atropelado pelo carro do Google Maps.',
+  'Por que o esqueleto não brigou com ninguém? Porque não tinha estômago para isso.',
+];
+
+// Frase do ship conforme a porcentagem.
+export function fraseShip(pct) {
+  if (pct >= 81) return '💍 Casal perfeito! Já pode marcar o casamento.';
+  if (pct >= 51) return '💕 Tem química! Vale tentar.';
+  if (pct >= 21) return '🤔 Talvez role... ou talvez não.';
+  return '💔 Não rola, mortal. Melhor nem tentar.';
+}
+
+// ---------------------------------------------------------------------------
+// Detecção de links, pagamento, mensagem invisível e palavrões.
+// ---------------------------------------------------------------------------
+export const LINK_REGEX = /https?:\/\/|www\.|wa\.me\/|chat\.whatsapp\.com/i;
+// Anti-link 2: pega também domínio sem http/www (ex.: site.com, t.me/x).
+export const LINK2_REGEX = /https?:\/\/|www\.|wa\.me\/|chat\.whatsapp\.com|\b[a-z0-9-]+\.(?:com|net|org|br|io|me|gg|xyz|site|online|link|app|dev|co|tv|info|biz)(?:\/|\b)/i;
+
+export const PAGAMENTO_REGEX =
+  /chave\s+pix|copia\s+e\s+cola|qr\s*code.*pix|pix.*(pagamento|pagar|r\$)|pagamento\s+via\s+pix|pague.*pix|envie.*pix|pix\s*:\s*\S+@|chave\s+aleat[oó]ria/i;
+
+export const PALAVROES = [
+  'porra', 'caralho', 'merda', 'puta', 'fdp', 'vsf', 'krl', 'buceta',
+  'pica', 'fodase', 'foda-se', 'arrombado', 'cuzao', 'cacete', 'bosta',
+];
+
+export function temPalavrao(texto) {
+  if (!texto) return false;
+  const t = texto.toLowerCase();
+  return PALAVROES.some((p) => new RegExp(`\\b${p}\\b`, 'i').test(t));
+}
+
+// Caracteres invisíveis usados na "mensagem fantasma" (só preenchem a
+// mensagem, sem nada visível): zero-width, BOM, etc. — só escapes
+// explícitos aqui, nada de caractere invisível literal no arquivo.
+const INVISIVEIS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u180E\u00AD]/g;
+
+export function ehMensagemFantasma(texto) {
+  if (!texto || typeof texto !== 'string') return false;
+  const visivel = texto.replace(INVISIVEIS_REGEX, '').trim();
+  return texto.length > 0 && visivel === '';
+}
+
+// Texto com muitos caracteres invisíveis escondendo conteúdo (truque para
+// admin não ver e membro comum ver). Poucos invisíveis são normais.
+export function temMuitosInvisiveis(texto) {
+  if (!texto || typeof texto !== 'string') return false;
+  const invisiveis = (texto.match(INVISIVEIS_REGEX) || []).length;
+  return invisiveis >= 20 || (invisiveis >= 8 && invisiveis / texto.length > 0.3);
+}
+
+// Remove invisíveis para os filtros enxergarem o texto escondido.
+export function textoSemInvisiveis(texto) {
+  return String(texto || '').replace(INVISIVEIS_REGEX, '');
+}
+
+// ---------------------------------------------------------------------------
+// Assinatura da Sants: frase carinhosa que acompanha alguns comandos
+// (música, figurinha, download...), do jeitinho que o mestre pediu.
+// ---------------------------------------------------------------------------
+export const FRASES_ASSINATURA = [
+  '💜 Eu fui criada com muito carinho e esforço pelo meu mestre.',
+  '👻 A Sants Bot nunca te deixa na mão — fui pensada para ajudar vocês.',
+  '✨ Meu mestre me fez com carinho para cuidar deste grupo.',
+  '🏮 Pode contar comigo: a Sants sempre aparece para ajudar.',
+  '💜 Cada comando meu tem um pedacinho do esforço do meu mestre.',
+  '👻 Fui criada para ajudar vocês — e faço isso com alegria!',
+];
+
+export function assinaturaSants(aleatorio = Math.random) {
+  return FRASES_ASSINATURA[Math.floor(aleatorio() * FRASES_ASSINATURA.length)];
+}
