@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="sants.jpg" width="420" alt="Sants Bot">
+<img src="IMG-20261207-WA0115.jpg" width="420" alt="Sants Bot">
 
 # 👻 Sants Bot 🏮
 
