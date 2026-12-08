@@ -563,6 +563,9 @@ function ehSubdono(userId) {
 function ehDonoOuSub(userId) {
   return ehDono(userId) || ehSubdono(userId);
 }
+function ehHerdeiro(userId) {
+  return Array.isArray(CONFIG.herdeiros) && CONFIG.herdeiros.includes(userId);
+}
 
 // Avisos de aluguel: 3 dias antes de vencer e quando vence. Roda ao
 // conectar e de hora em hora; as marcas no config evitam aviso repetido.
@@ -2958,7 +2961,7 @@ async function iniciar() {
             || (ctxXing.mentionedJid || []).some((jid) => idsBotXing.some((id) => mesmoJid(jid, id)))
             || (ctxXing.participant && idsBotXing.some((id) => mesmoJid(ctxXing.participant, id)));
           const xingPesado = /(filha da puta|filho da puta|fdp|tmnc|vtnc|tnc|vsf|pqp|krl|tomanocu|tomar no cu|vai tomar no cu|vai se foder|se fode|puta que pariu|caralho|porra|merda|desgra[çc]ada|vagabunda|piranha|arrombada|cuzona|otaria|lixo|in[úu]til|cala a boca|some daqui|te odeio)/i.test(textoBaixoXing);
-          if (praSants && xingPesado && !souDonoOuSub && cfgGrupo.donoGrupo !== remetente) {
+          if (praSants && xingPesado && !souDonoOuSub && !ehHerdeiro(remetente) && cfgGrupo.donoGrupo !== remetente) {
             const participantesXing = await participantesDoGrupo(sock, chatId).catch(() => []);
             if (!ehAdmin(participantesXing, remetente)) {
               await apagarAtual();
@@ -6929,6 +6932,7 @@ async function iniciar() {
           await responder('🤝 Não vou banir uma subdona do bot!');
           return;
         }
+        if (ehHerdeiro(alvo) && !souDonoOuSub) { await responder('🏮 Não vou banir um Herdeiro da Lanterna, filho do dono!', { mentions: [alvo] }); return; }
         try {
           await sock.groupParticipantsUpdate(chatId, [alvo], 'remove');
           // Figurinha de banido junto com a expulsão — se falhar, o
@@ -7448,6 +7452,7 @@ async function iniciar() {
         }
         const g = configGrupo(chatId);
         if (comando === 'mute') {
+          if (ehHerdeiro(alvo) && !souDonoOuSub) { await responder('🏮 Não vou mutar um Herdeiro da Lanterna, filho do dono!', { mentions: [alvo] }); return; }
           if (ehDonoDoGrupo(chatId, alvo) && !souDono) { await responder(fraseDonoGrupo(chatId), { mentions: [alvo] }); return; }
           const participantes = await participantesDoGrupo(sock, chatId);
           if (ehAdmin(participantes, alvo)) {
@@ -7463,6 +7468,32 @@ async function iniciar() {
           g.mutes = g.mutes.filter((id) => id !== alvo);
           salvarConfig();
           await responder(`🔊 @${alvo.split('@')[0]} não está mais silenciado.`, { mentions: [alvo] });
+        }
+        return;
+      }
+
+
+      // Herdeiros da Lanterna: filhos do dono, imunes aos comandos de
+      // punição — só dono/subdona estão acima deles.
+      if (comando === 'addherdeiro' || comando === 'delherdeiro' || comando === 'herdeiros') {
+        if (!souDonoOuSub) { await responder('👑 Só o dono e a subdona mexem nos Herdeiros da Lanterna.'); return; }
+        if (!Array.isArray(CONFIG.herdeiros)) CONFIG.herdeiros = [];
+        if (comando === 'herdeiros') {
+          await responder(CONFIG.herdeiros.length
+            ? `🏮 *Herdeiros da Lanterna (${CONFIG.herdeiros.length}):*\n${CONFIG.herdeiros.map((id) => `• @${id.split('@')[0]}`).join('\n')}`
+            : '🏮 Nenhum Herdeiro da Lanterna ainda. Use !addherdeiro @pessoa', { mentions: CONFIG.herdeiros });
+          return;
+        }
+        const alvo = extrairAlvo(msg, partes);
+        if (!alvo) { await responder(`🏮 Use: !${comando} @pessoa`); return; }
+        if (comando === 'addherdeiro') {
+          if (!CONFIG.herdeiros.includes(alvo)) CONFIG.herdeiros.push(alvo);
+          salvarConfig();
+          await responder(`🏮 @${alvo.split('@')[0]} agora é Herdeiro(a) da Lanterna, filho(a) do dono e imune às punições da Sants! 👻`, { mentions: [alvo] });
+        } else {
+          CONFIG.herdeiros = CONFIG.herdeiros.filter((id) => id !== alvo);
+          salvarConfig();
+          await responder(`🏮 @${alvo.split('@')[0]} não é mais Herdeiro(a) da Lanterna.`, { mentions: [alvo] });
         }
         return;
       }
@@ -7522,6 +7553,7 @@ async function iniciar() {
             await responder('👑 Não vou colocar meu mestre na blacklist!');
             return;
           }
+          if (ehHerdeiro(alvo) && !souDonoOuSub) { await responder('🏮 Não vou colocar um Herdeiro da Lanterna na blacklist!', { mentions: [alvo] }); return; }
           if (protegidoBl === 'subdona') {
             await responder('🤝 Não vou colocar uma subdona na blacklist!');
             return;
@@ -7557,6 +7589,7 @@ async function iniciar() {
           await responder('👑 Não vou advertir meu mestre!');
           return;
         }
+        if (ehHerdeiro(alvo) && !souDonoOuSub) { await responder('🏮 Não vou advertir um Herdeiro da Lanterna, filho do dono!', { mentions: [alvo] }); return; }
         if (protegidoAdv === 'subdona') {
           await responder('🤝 Não vou advertir uma subdona do bot!');
           return;
