@@ -8716,7 +8716,18 @@ async function iniciar() {
         }
         await responder('🔄 Atualizando a Sants pelo GitHub, mestre...');
         try {
-          const { stdout } = await execFileAsync('git', ['pull'], { cwd: __dirname, timeout: 120000 });
+          let stdout;
+          try {
+            ({ stdout } = await execFileAsync('git', ['pull'], { cwd: __dirname, timeout: 120000 }));
+          } catch {
+            // Primeira vez: liga a pasta ao GitHub novo e baixa tudo,
+            // sem apagar config.json, .env nem a sessão (auth).
+            await execFileAsync('git', ['init'], { cwd: __dirname, timeout: 60000 });
+            await execFileAsync('git', ['remote', 'remove', 'origin'], { cwd: __dirname, timeout: 30000 }).catch(() => {});
+            await execFileAsync('git', ['remote', 'add', 'origin', 'https://github.com/leysantos0606-png/Sants-bot-venda.git'], { cwd: __dirname, timeout: 30000 });
+            await execFileAsync('git', ['fetch', 'origin', 'main'], { cwd: __dirname, timeout: 120000 });
+            ({ stdout } = await execFileAsync('git', ['reset', '--hard', 'origin/main'], { cwd: __dirname, timeout: 60000 }));
+          }
           await responder(`✅ Atualizado!\n${String(stdout).trim().slice(0, 500)}\nReiniciando...`);
           setTimeout(() => process.exit(0), 1500);
         } catch (erro) {
