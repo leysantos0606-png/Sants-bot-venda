@@ -3792,7 +3792,7 @@ async function iniciar() {
               await responder(`🚫 @${pendenteBl.alvo.split('@')[0]} já estava na lista negra. Se entrar de novo, eu expulso na hora! 👻`, { mentions: [pendenteBl.alvo] });
             } else {
               gBl.blacklist.push(pendenteBl.alvo); salvarConfig();
-              await responder(`🚫 Pronto! @${pendenteBl.alvo.split('@')[0]} entrou pra lista negra. Se voltar pro grupo, eu expulso automaticamente! 👻\nPra tirar: ${PREFIXO}unblacklist @pessoa`, { mentions: [pendenteBl.alvo] });
+              await responder(`🚫 Pronto! @${pendenteBl.alvo.split('@')[0]} entrou pra lista negra. Se voltar pro grupo, eu expulso automaticamente! 👻\nPra tirar: ${PREFIXO}unblacklist (mostra a lista numerada)`, { mentions: [pendenteBl.alvo] });
             }
           } else {
             await responder('👻 Entendido! Não coloquei na lista negra.');
@@ -8633,41 +8633,118 @@ async function iniciar() {
       }
 
       // !blacklist / !unblacklist — mensagens apagadas; quem entra é expulso.
+      // !unblacklist sem alvo lista a blacklist numerada; aceita @pessoa,
+      // número digitado (com ou sem formatação/DDI) ou o número da lista
+      // (ex.: !unblacklist 2) — quem foi banido não dá pra marcar.
       if (comando === 'blacklist' || comando === 'unblacklist') {
         if (!(await exigeAdminGrupo())) return;
+        const g = configGrupo(chatId);
+        if (!Array.isArray(g.blacklist)) g.blacklist = [];
+        if (comando === 'unblacklist') {
+          const textoListaBl = () => g.blacklist.length
+            ? `🚫 *Blacklist do grupo (${g.blacklist.length}):*\n${g.blacklist.map((id, i) => `${i + 1}. @${id.split('@')[0]}`).join('\n')}\n\nPra tirar: !unblacklist <número da lista> ou !unblacklist <telefone>`
+            : '🚫 A blacklist deste grupo está vazia. 👻';
+          // Variantes do mesmo telefone: com/sem DDI 55 e com/sem o 9.
+          const variantesTel = (digitos) => {
+            const vars = new Set([digitos]);
+            if (digitos.length >= 12 && digitos.startsWith('55')) vars.add(digitos.slice(2));
+            if (digitos.length === 10 || digitos.length === 11) vars.add(`55${digitos}`);
+            for (const v of [...vars]) {
+              if (v.length === 13 && v.startsWith('55') && v[4] === '9') vars.add(v.slice(0, 4) + v.slice(5));
+              if (v.length === 11 && v[2] === '9') vars.add(v.slice(0, 2) + v.slice(3));
+              if (v.length === 12 && v.startsWith('55')) vars.add(v.slice(0, 4) + '9' + v.slice(4));
+              if (v.length === 10) vars.add(v.slice(0, 2) + '9' + v.slice(2));
+            }
+            return vars;
+          };
+          const acharNaBlacklist = async (digitos) => {
+            const vars = variantesTel(digitos);
+            for (const id of g.blacklist) {
+              if (vars.has(id.split('@')[0].replace(/[^0-9]/g, ''))) return id;
+              // Entrada guardada como LID: compara pelo telefone resolvido.
+              const pn = await pnDeJid(sock, id);
+              if (pn && vars.has(pn.split('@')[0].replace(/[^0-9]/g, ''))) return id;
+            }
+            return null;
+          };
+          const removerDaBlacklist = async (id) => {
+            g.blacklist = g.blacklist.filter((x) => x !== id);
+            salvarConfig();
+            await responder(`✅ @${id.split('@')[0]} saiu da blacklist.`, { mentions: [id] });
+          };
+          // @pessoa marcada ou mensagem citada: resolve LID -> telefone
+          // pra casar com a entrada guardada, venha ela em LID ou PN.
+          const removerPorJid = async (jid) => {
+            const pn = await pnDeJid(sock, jid);
+            const achado = (g.blacklist.includes(jid) ? jid : null)
+              || await acharNaBlacklist((pn || jid).split('@')[0].replace(/[^0-9]/g, ''));
+            if (!achado) {
+              await responder(`🚫 @${jid.split('@')[0]} não está na blacklist deste grupo.`, { mentions: [jid] });
+              return;
+            }
+            await removerDaBlacklist(achado);
+          };
+          const argBl = partes.slice(1).join(' ').trim();
+          const digitosBl = argBl.replace(/[^0-9]/g, '');
+          if (!argBl) {
+            const alvoCitado = extrairAlvo(msg, partes);
+            if (!alvoCitado) {
+              await responder(textoListaBl(), { mentions: g.blacklist });
+              return;
+            }
+            await removerPorJid(alvoCitado);
+            return;
+          }
+          if (!argBl.startsWith('@') && digitosBl) {
+            // Número curto = posição na lista; número longo = telefone/LID.
+            if (digitosBl.length <= 3) {
+              const pos = Number(digitosBl);
+              if (pos >= 1 && pos <= g.blacklist.length) {
+                await removerDaBlacklist(g.blacklist[pos - 1]);
+              } else {
+                await responder(`🚫 Não tem ninguém na posição ${pos} da blacklist.\n\n${textoListaBl()}`, { mentions: g.blacklist });
+              }
+              return;
+            }
+            const achado = await acharNaBlacklist(digitosBl);
+            if (!achado) {
+              await responder(`🚫 Não achei ${digitosBl} na blacklist deste grupo.\n\n${textoListaBl()}`, { mentions: g.blacklist });
+              return;
+            }
+            await removerDaBlacklist(achado);
+            return;
+          }
+          const alvo = extrairAlvo(msg, partes);
+          if (!alvo) { await responder(textoListaBl(), { mentions: g.blacklist }); return; }
+          await removerPorJid(alvo);
+          return;
+        }
         const alvo = extrairAlvo(msg, partes);
         if (!alvo) {
           await responder(`🚫 Use: !${comando} @pessoa`);
           return;
         }
-        const g = configGrupo(chatId);
-        if (comando === 'blacklist') {
-          if (ehDonoDoGrupo(chatId, alvo) && !souDono) { await responder(fraseDonoGrupo(chatId), { mentions: [alvo] }); return; }
-          const participantes = await participantesDoGrupo(sock, chatId);
-          if (ehAdmin(participantes, alvo)) {
-            await responder('🛡️ Não dá para colocar um admin na blacklist.');
-            return;
-          }
-          const protegidoBl = await motivoProtegido(sock, alvo);
-          if (protegidoBl === 'dono') {
-            await responder('👑 Não vou colocar meu mestre na blacklist!');
-            return;
-          }
-          if (ehHerdeiro(alvo) && !souDonoOuSub) { await responder('🏮 Não vou colocar um Herdeiro da Lanterna na blacklist!', { mentions: [alvo] }); return; }
-          if (protegidoBl === 'subdona') {
-            await responder('🤝 Não vou colocar uma subdona na blacklist!');
-            return;
-          }
-          if (!g.blacklist.includes(alvo)) {
-            g.blacklist.push(alvo);
-            salvarConfig();
-          }
-          await responder(`🚫 @${alvo.split('@')[0]} entrou para a blacklist.`, { mentions: [alvo] });
-        } else {
-          g.blacklist = g.blacklist.filter((id) => id !== alvo);
-          salvarConfig();
-          await responder(`✅ @${alvo.split('@')[0]} saiu da blacklist.`, { mentions: [alvo] });
+        if (ehDonoDoGrupo(chatId, alvo) && !souDono) { await responder(fraseDonoGrupo(chatId), { mentions: [alvo] }); return; }
+        const participantes = await participantesDoGrupo(sock, chatId);
+        if (ehAdmin(participantes, alvo)) {
+          await responder('🛡️ Não dá para colocar um admin na blacklist.');
+          return;
         }
+        const protegidoBl = await motivoProtegido(sock, alvo);
+        if (protegidoBl === 'dono') {
+          await responder('👑 Não vou colocar meu mestre na blacklist!');
+          return;
+        }
+        if (ehHerdeiro(alvo) && !souDonoOuSub) { await responder('🏮 Não vou colocar um Herdeiro da Lanterna na blacklist!', { mentions: [alvo] }); return; }
+        if (protegidoBl === 'subdona') {
+          await responder('🤝 Não vou colocar uma subdona na blacklist!');
+          return;
+        }
+        if (!g.blacklist.includes(alvo)) {
+          g.blacklist.push(alvo);
+          salvarConfig();
+        }
+        await responder(`🚫 @${alvo.split('@')[0]} entrou para a blacklist.`, { mentions: [alvo] });
         return;
       }
 

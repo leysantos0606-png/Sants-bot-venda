@@ -180,8 +180,8 @@ export function textoMenuAdm(dono, prefixo = '!') {
       '┃',
       '┃ ⌁ !blacklist @user',
       '┃   ↳ Adiciona membro à blacklist (mensagens apagadas)',
-      '┃ ⌁ !unblacklist @user',
-      '┃   ↳ Remove da blacklist',
+      '┃ ⌁ !unblacklist [@user/número]',
+      '┃   ↳ Remove da blacklist (sem alvo lista numerada)',
     ]),
     ...secaoMenu('𝐆𝐄𝐑𝐄𝐍𝐂𝐈𝐀𝐌𝐄𝐍𝐓𝐎', [
       '┃ ⌁ !ban @user',
