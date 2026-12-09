@@ -1703,11 +1703,44 @@ const IMAGEM_GOLD = {
   bancogold: ['🏦', 'COFRE GOLD'], depositargold: ['📥', 'DEPOSITAR GOLD'], sacargold: ['📤', 'SACAR GOLD'],
   modogold: ['⚙️', 'MODO GOLD'], sorteiogold: ['🎁', 'SORTEIO GOLD'], zerarrankgold: ['🧹', 'ZERAR RANK GOLD'],
 };
+
+// Ícones desenhados em SVG (emoji não renderiza na Bronxys, vira quadradinho).
+function iconeGold(comando) {
+  const ouro = '#ffd700', branco = '#ffffff';
+  const moeda = `<circle cx="450" cy="215" r="85" fill="${ouro}"/><circle cx="450" cy="215" r="65" fill="none" stroke="#b8860b" stroke-width="8"/><text x="450" y="245" font-family="sans-serif" font-size="90" font-weight="bold" fill="#8a6100" text-anchor="middle">G</text>`;
+  const caixa = `<path d="M360 250 L360 320 L540 320 L540 250" fill="none" stroke="${branco}" stroke-width="16" stroke-linecap="round"/>`;
+  const icones = {
+    minerar_gold: `<path d="M340 150 Q450 90 560 150" fill="none" stroke="${ouro}" stroke-width="22" stroke-linecap="round"/><line x1="450" y1="125" x2="450" y2="320" stroke="#c68642" stroke-width="24" stroke-linecap="round"/>`,
+    pescargold: `<ellipse cx="430" cy="215" rx="110" ry="60" fill="${ouro}"/><polygon points="530,215 600,160 600,270" fill="${ouro}"/><circle cx="380" cy="200" r="12" fill="#2b1055"/>`,
+    raspadinha: `<rect x="320" y="150" width="260" height="130" rx="18" fill="${ouro}"/><line x1="450" y1="150" x2="450" y2="280" stroke="#2b1055" stroke-width="6" stroke-dasharray="12 10"/><text x="385" y="235" font-family="sans-serif" font-size="64" font-weight="bold" fill="#2b1055" text-anchor="middle">?</text><text x="515" y="235" font-family="sans-serif" font-size="64" font-weight="bold" fill="#2b1055" text-anchor="middle">$</text>`,
+    roubargold: `<ellipse cx="450" cy="215" rx="120" ry="70" fill="#222222"/><ellipse cx="405" cy="215" rx="28" ry="16" fill="${branco}"/><ellipse cx="495" cy="215" rx="28" ry="16" fill="${branco}"/>`,
+    caraoucoroa: moeda,
+    dadogold: `<rect x="360" y="125" width="180" height="180" rx="30" fill="${branco}"/><circle cx="410" cy="175" r="18" fill="#2b1055"/><circle cx="490" cy="175" r="18" fill="#2b1055"/><circle cx="450" cy="215" r="18" fill="#2b1055"/><circle cx="410" cy="255" r="18" fill="#2b1055"/><circle cx="490" cy="255" r="18" fill="#2b1055"/>`,
+    quiznumero: `<circle cx="450" cy="215" r="90" fill="none" stroke="${ouro}" stroke-width="14"/><text x="450" y="265" font-family="sans-serif" font-size="130" font-weight="bold" fill="${ouro}" text-anchor="middle">?</text>`,
+    bolaogold: `<rect x="350" y="130" width="200" height="170" rx="20" fill="#222222"/><circle cx="400" cy="215" r="32" fill="${ouro}"/><circle cx="450" cy="215" r="32" fill="${branco}"/><circle cx="500" cy="215" r="32" fill="${ouro}"/>`,
+    roletadasorte: `<circle cx="450" cy="215" r="95" fill="none" stroke="${ouro}" stroke-width="16"/><line x1="450" y1="120" x2="450" y2="310" stroke="${branco}" stroke-width="8"/><line x1="355" y1="215" x2="545" y2="215" stroke="${branco}" stroke-width="8"/><line x1="383" y1="148" x2="517" y2="282" stroke="${branco}" stroke-width="8"/><line x1="517" y1="148" x2="383" y2="282" stroke="${branco}" stroke-width="8"/>`,
+    vingancagold: `<line x1="360" y1="300" x2="520" y2="130" stroke="${branco}" stroke-width="18" stroke-linecap="round"/><line x1="540" y1="300" x2="380" y2="130" stroke="${ouro}" stroke-width="18" stroke-linecap="round"/>`,
+    enviarcachaca: `<rect x="375" y="155" width="130" height="150" rx="14" fill="${ouro}"/><path d="M505 185 Q570 215 505 260" fill="none" stroke="${ouro}" stroke-width="18"/><circle cx="400" cy="145" r="26" fill="${branco}"/><circle cx="450" cy="135" r="30" fill="${branco}"/><circle cx="495" cy="148" r="24" fill="${branco}"/>`,
+    emprestargold: `<circle cx="390" cy="215" r="60" fill="${ouro}"/><circle cx="510" cy="215" r="60" fill="${branco}"/><path d="M420 150 Q450 125 480 150" fill="none" stroke="${ouro}" stroke-width="12"/><path d="M480 285 Q450 310 420 285" fill="none" stroke="${branco}" stroke-width="12"/>`,
+    doargold: `<path d="M450 305 C330 225 345 120 415 120 C445 120 450 145 450 155 C450 145 455 120 485 120 C555 120 570 225 450 305 Z" fill="#ff5b8f"/>`,
+    pix: `<polygon points="475,105 375,240 440,240 420,330 535,195 465,195" fill="${ouro}"/>`,
+    statusgold: `<rect x="350" y="230" width="45" height="80" fill="${ouro}"/><rect x="427" y="180" width="45" height="130" fill="${branco}"/><rect x="505" y="130" width="45" height="180" fill="${ouro}"/>`,
+    infogold: `<circle cx="450" cy="215" r="90" fill="none" stroke="${branco}" stroke-width="14"/><text x="450" y="265" font-family="sans-serif" font-size="130" font-weight="bold" fill="${branco}" text-anchor="middle">i</text>`,
+    bancogold: `<polygon points="450,110 580,185 320,185" fill="${ouro}"/><rect x="350" y="205" width="28" height="85" fill="${branco}"/><rect x="436" y="205" width="28" height="85" fill="${branco}"/><rect x="522" y="205" width="28" height="85" fill="${branco}"/><rect x="325" y="300" width="250" height="20" fill="${ouro}"/>`,
+    depositargold: `<line x1="450" y1="115" x2="450" y2="240" stroke="${ouro}" stroke-width="26" stroke-linecap="round"/><polygon points="450,285 400,225 500,225" fill="${ouro}"/>${caixa}`,
+    sacargold: `<line x1="450" y1="255" x2="450" y2="150" stroke="${ouro}" stroke-width="26" stroke-linecap="round"/><polygon points="450,105 400,165 500,165" fill="${ouro}"/>${caixa}`,
+    modogold: `<line x1="340" y1="170" x2="560" y2="170" stroke="${branco}" stroke-width="14" stroke-linecap="round"/><circle cx="410" cy="170" r="26" fill="${ouro}"/><line x1="340" y1="260" x2="560" y2="260" stroke="${branco}" stroke-width="14" stroke-linecap="round"/><circle cx="500" cy="260" r="26" fill="${ouro}"/>`,
+    sorteiogold: `<rect x="355" y="190" width="190" height="125" fill="#ff5b8f"/><rect x="340" y="155" width="220" height="42" fill="${ouro}"/><rect x="432" y="155" width="36" height="160" fill="${ouro}"/>`,
+    zerarrankgold: `<line x1="380" y1="140" x2="520" y2="290" stroke="#ff5b5b" stroke-width="26" stroke-linecap="round"/><line x1="520" y1="140" x2="380" y2="290" stroke="#ff5b5b" stroke-width="26" stroke-linecap="round"/>`,
+  };
+  return icones[comando] || moeda;
+}
+
 const cacheImagemGold = new Map();
 async function gerarImagemGold(comando) {
   if (cacheImagemGold.has(comando)) return cacheImagemGold.get(comando);
-  const [emoji, titulo] = IMAGEM_GOLD[comando] || ['🌟', 'GOLD DA SANTS'];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b1055"/><stop offset="1" stop-color="#7597de"/></linearGradient></defs><rect width="900" height="560" fill="url(#g)"/><circle cx="450" cy="215" r="130" fill="#ffd700" opacity="0.25"/><text x="450" y="275" font-size="150" text-anchor="middle">${emoji}</text><text x="450" y="420" font-family="sans-serif" font-size="58" font-weight="bold" fill="#ffd700" text-anchor="middle">${titulo}</text><text x="450" y="485" font-family="sans-serif" font-size="34" fill="#ffffff" text-anchor="middle">👻 Sants Bot 🏮</text></svg>`;
+  const titulo = (IMAGEM_GOLD[comando] || ['', 'GOLD DA SANTS'])[1];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b1055"/><stop offset="1" stop-color="#7597de"/></linearGradient></defs><rect width="900" height="560" fill="url(#g)"/><circle cx="450" cy="215" r="130" fill="#ffd700" opacity="0.25"/>${iconeGold(comando)}<text x="450" y="420" font-family="sans-serif" font-size="58" font-weight="bold" fill="#ffd700" text-anchor="middle">${titulo}</text><text x="450" y="485" font-family="sans-serif" font-size="34" fill="#ffffff" text-anchor="middle">Sants Bot</text></svg>`;
   try {
     const { default: sharp } = await import('sharp');
     const imagem = await sharp(Buffer.from(svg)).png().toBuffer();
