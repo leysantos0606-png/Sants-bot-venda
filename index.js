@@ -8781,6 +8781,9 @@ async function iniciar() {
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-09', texto: '👻 Comandos novos organizados por menu, temáticos da Sants — agora são 674!' },
+          { data: '2026-12-09', texto: '🏡 #criarfamilia | #familia | #rankfamilia — Família da Lanterna' },
+          { data: '2026-12-09', texto: '🎡 #anagrama | #cantada | #vidente | #louca @pessoa' },
           { data: '2026-12-09', texto: '🏰 #dungeon | #party criar/entrar | #dungeonparty (até 5)' },
           { data: '2026-12-09', texto: '👹 #boss | #raid | #torneio | #coliseu @pessoa' },
           { data: '2026-12-09', texto: '🏟️ #arena | #treinar | #contrato | #expedicao' },
