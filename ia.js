@@ -146,6 +146,7 @@ export function limparRespostaIA(texto) {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   if (limpo.length > MAX_SAIDA) limpo = limpo.slice(0, MAX_SAIDA - 1).trimEnd() + '…';
+  limpo = limpo.replace(/sou (?:a |sua )?subdona[^.!?]*/gi, 'sou a Sants, sua fantasminha fiel');
   return limpo;
 }
 
