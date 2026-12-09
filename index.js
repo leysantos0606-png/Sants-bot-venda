@@ -1783,8 +1783,8 @@ async function gerarImagemGold(comando) {
     // Foto de anime de verdade com faixa do comando (dado fica gerado pra mostrar o resultado).
     if (!String(comando).startsWith('dadogold')) {
       try {
-        const categorias = ['waifu', 'neko', 'kitsune'];
-        const categoria = categorias[[...String(comando)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % categorias.length];
+        const temaFoto = { minerar_gold: 'think', pescargold: 'feed', raspadinha: 'happy', roubargold: 'smug', caraoucoroa: 'wink', quiznumero: 'think', bolaogold: 'happy', roletadasorte: 'dance', vingancagold: 'punch', enviarcachaca: 'laugh', emprestargold: 'handshake', pagardivida: 'handshake', doargold: 'hug', pix: 'thumbsup', statusgold: 'smile', infogold: 'think', bancogold: 'smug', depositargold: 'thumbsup', sacargold: 'wave', modogold: 'shrug', sorteiogold: 'happy', zerarrankgold: 'facepalm' };
+        const categoria = temaFoto[comando] || 'waifu';
         const res = await fetch(`https://nekos.best/api/v2/${categoria}`, { signal: AbortSignal.timeout(8000) });
         const dados = res.ok ? await res.json() : null;
         const urlFoto = dados?.results?.[0]?.url;
