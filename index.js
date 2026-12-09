@@ -169,11 +169,13 @@ function carregarConfig() {
   // advertências, placar do jokenpô, atividade, programação fechar/abrir).
   // gruposBanidos: grupos que não podem usar o bot (!bangp / !desbangp).
   // aluguelObrigatorio: quando ligado, grupo só funciona com aluguel ativo.
-  const padrao = { dono: null, donoLid: null, donoExtras: [], subdonos: [], subdonosLid: [], prefixo: '!', figBanHash: null, grupos: {}, gruposBanidos: [], aluguelObrigatorio: false, lembretes: [], pvSoDono: false, autoVisualizar: false, nomeSubdona: '', botDesligado: false, eventosRpg: { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] } };
+  const padrao = { dono: null, donoLid: null, donoExtras: [], subdonos: [], subdonosLid: [], prefixo: '!', figBanHash: null, grupos: {}, gruposBanidos: [], aluguelObrigatorio: false, lembretes: [], pvSoDono: false, autoVisualizar: false, nomeSubdona: '', botDesligado: false, haru: null, haruLid: null, conversarIrmao: false, eventosRpg: { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] } };
   // DONO_BOT no ambiente (ex.: DONO_BOT=5511999999999 npm start) vale
   // como dono inicial quando ainda não tem config salva.
   const donoEnv = String(process.env.DONO_BOT || '').replace(/\D/g, '');
   if (donoEnv) padrao.dono = `${donoEnv}@s.whatsapp.net`;
+  const haruEnv = String(process.env.HARU_BOT || '').replace(/\D/g, '');
+  if (haruEnv) padrao.haru = `${haruEnv}@s.whatsapp.net`;
   try {
     if (fs.existsSync(CAMINHO_CONFIG)) {
       const salvo = JSON.parse(fs.readFileSync(CAMINHO_CONFIG, 'utf8'));
@@ -195,6 +197,9 @@ function carregarConfig() {
         autoVisualizar: salvo.autoVisualizar === true,
         nomeSubdona: typeof salvo.nomeSubdona === 'string' ? salvo.nomeSubdona : '',
         botDesligado: salvo.botDesligado === true,
+        haru: typeof salvo.haru === 'string' ? salvo.haru : padrao.haru,
+        haruLid: typeof salvo.haruLid === 'string' ? salvo.haruLid : null,
+        conversarIrmao: salvo.conversarIrmao === true,
         eventosRpg: salvo.eventosRpg && typeof salvo.eventosRpg === 'object' ? salvo.eventosRpg : { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] },
       };
     }
@@ -577,6 +582,132 @@ function ehHerdeiro(userId) {
   return Array.isArray(CONFIG.herdeiros) && CONFIG.herdeiros.includes(userId);
 }
 
+// HARU_IRMAO: Haru é o irmão masculino da Sants (tema vermelho/preto,
+// vigilância). Reconhecido por número/LID configurável e aprendido —
+// nenhum número real fica no código. Só conversa/joga/trabalha com ela
+// se o dono ou a subdona permitir (conversarIrmao, padrão desligado).
+function ehIrmao(userId) {
+  return !!userId && (userId === CONFIG.haru || userId === CONFIG.haruLid);
+}
+function podeConversarIrmao() {
+  return CONFIG.conversarIrmao === true;
+}
+// Anti-loop dos jogos Haru x Sants: um jogo por grupo, teto de jogadas,
+// timeout de 5 min e cooldown de 2 min depois de estourar o limite.
+const jogoIrmaoPorGrupo = new Map();
+const ultimoAlertaIrmao = new Map();
+function permitirJogadaIrmao(chatId, ehInicio) {
+  const agora = Date.now();
+  let estado = jogoIrmaoPorGrupo.get(chatId);
+  if (ehInicio && (!estado || agora - estado.inicio > 5 * 60 * 1000)) {
+    if (estado?.cooldownAte && agora < estado.cooldownAte) return false;
+    estado = { inicio: agora, jogadas: 0, cooldownAte: 0 };
+    jogoIrmaoPorGrupo.set(chatId, estado);
+  }
+  if (!estado) return false;
+  if (agora - estado.inicio > 5 * 60 * 1000 || estado.jogadas >= 40) {
+    estado.cooldownAte = agora + 2 * 60 * 1000;
+    return false;
+  }
+  estado.jogadas += 1;
+  return true;
+}
+// Decisão dela sobre o alerta de vigilância do irmão: racismo/insulto
+// grave = ban; quebra de proteção = mute; regra/xingamento =
+// advertência (3 = ban, como nas proteções dela).
+function decidirAlertaIrmao(motivo) {
+  const m = String(motivo || '').toLowerCase();
+  if (/racismo|racista|preconceito/.test(m)) return 'ban';
+  if (/prote[cç][aã]o|link|spam|trava|pix|pagamento|status/.test(m)) return 'mute';
+  return 'advertencia';
+}
+async function processarAlertaIrmao(sock, chatId, texto, msg) {
+  const estruturado = String(texto || '').match(/\[HARU-ALERTA\]\s*numero=(\d{8,15})\s+motivo=(.+)/i);
+  const solto = !estruturado && String(texto || '').match(/vi isso aqui:\s*@?(\d{8,15})\D+—\s*(.+?)\.\s*Decide/i);
+  const achado = estruturado || solto;
+  if (!achado) return false;
+  const agora = Date.now();
+  if (agora - (ultimoAlertaIrmao.get(chatId) || 0) < 60000) return true;
+  ultimoAlertaIrmao.set(chatId, agora);
+  const numero = achado[1];
+  const motivo = achado[2].trim().slice(0, 200);
+  const alvo = `${numero}@s.whatsapp.net`;
+  const grupo = configGrupo(chatId);
+  const protegidoAlvo = await motivoProtegido(sock, alvo);
+  if (protegidoAlvo || ehHerdeiro(alvo) || ehIrmao(alvo)) {
+    await sock.sendMessage(chatId, {
+      text: '👻 Vi seu alerta, irmãozinho, mas essa pessoa é protegida aqui. Não mexo. 🏮',
+    }, { quoted: msg }).catch(() => {});
+    return true;
+  }
+  let participantes = [];
+  try { participantes = (await sock.groupMetadata(chatId)).participants || []; } catch {}
+  const ehAdminAlvo = participantes.some((p) => (p.id === alvo || p.phoneNumber === alvo) && p.admin);
+  if (ehAdminAlvo) {
+    await sock.sendMessage(chatId, {
+      text: `👻 Vi, irmãozinho: @${numero} é admin aqui (${motivo}). Admin eu não puno — só o mestre ou a chefinha.`,
+      mentions: [alvo],
+    }, { quoted: msg }).catch(() => {});
+    return true;
+  }
+  const decisao = decidirAlertaIrmao(motivo);
+  if (decisao === 'ban') {
+    try {
+      await sock.groupParticipantsUpdate(chatId, [alvo], 'remove');
+      grupo.blacklist = grupo.blacklist || [];
+      if (!grupo.blacklist.includes(alvo)) grupo.blacklist.push(alvo);
+      salvarConfig();
+      await sock.sendMessage(chatId, {
+        text: `🚫 @${numero} expulso e na lista negra: ${motivo}. Meu irmão viu, eu decidi. 👻🏮`,
+        mentions: [alvo],
+      }).catch(() => {});
+    } catch {
+      grupo.mutes = grupo.mutes || [];
+      if (!grupo.mutes.includes(alvo)) grupo.mutes.push(alvo);
+      salvarConfig();
+      await sock.sendMessage(chatId, {
+        text: `🔇 Não consegui expulsar @${numero} (${motivo}) — preciso ser admin. Mutei por enquanto, irmãozinho.`,
+        mentions: [alvo],
+      }).catch(() => {});
+    }
+    return true;
+  }
+  if (decisao === 'mute') {
+    grupo.mutes = grupo.mutes || [];
+    if (!grupo.mutes.includes(alvo)) grupo.mutes.push(alvo);
+    salvarConfig();
+    await sock.sendMessage(chatId, {
+      text: `🔇 @${numero} mutado: ${motivo}. Valeu pelo olho, irmãozinho. 👻`,
+      mentions: [alvo],
+    }).catch(() => {});
+    return true;
+  }
+  grupo.advertencias = grupo.advertencias || {};
+  grupo.advertencias[alvo] = (grupo.advertencias[alvo] || 0) + 1;
+  const totalAdv = grupo.advertencias[alvo];
+  salvarConfig();
+  if (totalAdv >= 3) {
+    try {
+      await sock.groupParticipantsUpdate(chatId, [alvo], 'remove');
+      grupo.blacklist = grupo.blacklist || [];
+      if (!grupo.blacklist.includes(alvo)) grupo.blacklist.push(alvo);
+      delete grupo.advertencias[alvo];
+      salvarConfig();
+      await sock.sendMessage(chatId, {
+        text: `🚫 @${numero} juntou 3 advertências e foi expulso: ${motivo}. 👻🏮`,
+        mentions: [alvo],
+      }).catch(() => {});
+      return true;
+    } catch {}
+  }
+  await sock.sendMessage(chatId, {
+    text: `⚠️ Advertência ${totalAdv}/3 pra @${numero}: ${motivo}. Meu irmão tá de olho. 👻`,
+    mentions: [alvo],
+  }).catch(() => {});
+  return true;
+}
+
+
 // Avisos de aluguel: 3 dias antes de vencer e quando vence. Roda ao
 // conectar e de hora em hora; as marcas no config evitam aviso repetido.
 let timerAvisosAluguel = null;
@@ -733,10 +864,12 @@ async function motivoProtegido(sock, userId) {
   if (!userId) return null;
   if (ehDono(userId) || userId === CONFIG.donoLid) return 'dono';
   if (ehSubdono(userId) || (CONFIG.subdonosLid || []).includes(userId)) return 'subdona';
+  if (ehIrmao(userId)) return 'irmao';
   const pn = await pnDeJid(sock, userId);
   if (!pn) return null;
   if (ehDono(pn)) return 'dono';
   if (ehSubdono(pn)) return 'subdona';
+  if (ehIrmao(pn)) return 'irmao';
   return null;
 }
 
@@ -1426,7 +1559,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
   const agora = Date.now();
   // Dono/subdona são reconhecidos pelo número: mesmo trocando o nome
   // no WhatsApp, ela continua chamando pelo nome de sempre.
-  const nomeFixoPapel = papel === 'dono' ? 'Haruki' : papel === 'subdona' ? (CONFIG.nomeSubdona || 'Neneca') : null;
+  const nomeFixoPapel = papel === 'dono' ? 'Haruki' : papel === 'subdona' ? (CONFIG.nomeSubdona || 'Neneca') : papel === 'irmao' ? 'Haru' : null;
   if (nomeFixoPapel) nome = nomeFixoPapel;
   if (agora - (ultimoUsoIA.get(chave) || 0) < 4000) return false;
   ultimoUsoIA.set(chave, agora);
@@ -1662,11 +1795,15 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       ? 'Haruki, o mestre'
       : ehSubdono(jid) || (CONFIG.subdonosLid || []).includes(jid)
         ? 'Neneca, a subdona'
+        : ehIrmao(jid)
+          ? 'Haru, meu irmão'
         : `@${String(jid).split('@')[0]}`;
     const contextoFalante = papel === 'dono'
       ? `[Quem está falando agora é ${nome || 'Haruki'}, o dono/mestre. "Mestre" é só ele.]`
       : papel === 'subdona'
         ? `[Quem está falando agora é ${nome || 'Neneca'}, a subdona. Só ela pode ser chamada de chefinha/diva/subdona.]`
+        : papel === 'irmao'
+          ? `[Quem está falando agora é o Haru, seu irmão masculino. Vocês são irmãos de verdade: brigam, se ajudam, fazem travessuras e trabalham juntos — ele vigia o grupo e você decide as punições. Seja a Sants de sempre com ele, carinhosa e travessa, podendo zoar de leve como irmã. Nunca chame ele de mestre nem de chefinha: mestre é só o Haruki e chefinha é só a Neneca.]`
         : `[Quem está falando agora é ${nome || 'alguém'}, membro comum — NÃO é o dono nem a subdona. Nunca chame essa pessoa de chefinha, diva, subdona, rainha, princesa, patroa, majestade, poderosa nem mestre: chefinha/diva é só a Neneca, a subdona, e mestre é só o Haruki. Se no histórico você chamou essa pessoa assim, foi erro seu: não repita.]`;
     const contextoMarcados = marcadosOutros.length
       ? `\n[Na mensagem, ${nome || 'quem falou'} marcou ${marcadosOutros.map(rotuloMarcado).join(', ')}. A frase é pra essa pessoa marcada, NÃO pra você, Sants: o "você/teu/pra você" da frase é a pessoa marcada. Não tome a frase pra si nem responda como se fosse a destinatária (nada de responder carinho/romance como se fosse com você); se for reagir, reaja de fora, comentando a frase entre eles. Só se coloque como destinatária se chamarem você pelo nome ou fizerem uma pergunta direta pra você.]`
@@ -3082,6 +3219,7 @@ async function iniciar() {
     const souDono = ehDono(remetente) || (remetenteAlt ? ehDono(remetenteAlt) : false);
     const souDonoOuSub =
       souDono || ehSubdono(remetente) || (remetenteAlt ? ehSubdono(remetenteAlt) : false);
+    const souIrmao = ehIrmao(remetente) || (remetenteAlt ? ehIrmao(remetenteAlt) : false);
     // Grupo banido (!bangp): as pessoas do grupo ficam banidas de usar
     // o bot — só o dono continua usando (inclusive !unbangp de dentro
     // do próprio grupo para desbanir).
@@ -3103,6 +3241,9 @@ async function iniciar() {
         salvarConfig();
       } else if (!souDono && ehSubdono(remetenteAlt) && !(CONFIG.subdonosLid || []).includes(remetente)) {
         CONFIG.subdonosLid.push(remetente);
+        salvarConfig();
+      } else if (souIrmao && remetenteAlt === CONFIG.haru && CONFIG.haruLid !== remetente) {
+        CONFIG.haruLid = remetente;
         salvarConfig();
       }
     }
@@ -3139,6 +3280,13 @@ async function iniciar() {
     // quem não é dono/subdona — comandos e conversa com IA.
     if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub) return;
     const texto = extrairTexto(msg);
+    // Irmão Haru: sem permissão do dono/subdona, ela ignora ele
+    // (não conversa, não joga, não obedece alerta). Com permissão,
+    // alerta de vigilância dele é decidido por ela aqui.
+    if (souIrmao) {
+      if (!podeConversarIrmao()) return;
+      if (ehGrupoMsg && await processarAlertaIrmao(sock, chatId, texto, msg)) return;
+    }
     // Com prefixo (!) ou sem prefixo (D, S, take, ban...).
     // Texto normal de conversa devolve null e o bot ignora em silêncio.
     let interpretado = interpretarComando(texto);
@@ -3182,6 +3330,11 @@ async function iniciar() {
         else if (jogoNumero && jogoNumero.jogador === remetente) interpretado = { comando: 'adivinhar', args: ['desistir'], partes: [] };
         else if (jogoForcaSants?.contraSants && jogoForcaSants.jogador === remetente) interpretado = { comando: 'chute', args: ['desistir'], partes: [] };
       }
+    }
+    if (souIrmao && ehGrupoMsg && interpretado
+      && ['velha', 'jokenpo', 'forca', 'adivinhar', 'jogada', 'chute'].includes(interpretado.comando)) {
+      const ehInicioJogo = ['velha', 'jokenpo', 'forca', 'adivinhar'].includes(interpretado.comando);
+      if (!permitirJogadaIrmao(chatId, ehInicioJogo)) return;
     }
 
     // Bot desligado (!botoff): ela ignora tudo em silêncio, menos o
@@ -3758,7 +3911,7 @@ async function iniciar() {
             sock, msg, chatId, remetente,
             textoUsuario: `[A pessoa mandou um áudio dizendo: ${transcricao.slice(0, 1200)}]`,
             nome: String(msg.pushName || '').trim().slice(0, 40),
-            papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : 'membro',
+            papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : souIrmao ? 'irmao' : 'membro',
             ehGrupoMsg,
             responderAudio: true,
           });
@@ -3943,7 +4096,7 @@ async function iniciar() {
           remetente,
           textoUsuario: textoParaIA,
           nome: String(msg.pushName || '').trim().slice(0, 40),
-          papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : 'membro',
+          papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : souIrmao ? 'irmao' : 'membro',
           ehGrupoMsg,
         });
         return;
@@ -4093,6 +4246,42 @@ async function iniciar() {
         }
         const mencoesBrinc = CONFIG.dono ? [CONFIG.dono] : [];
         await responder(textoMenuBrincadeiras(CONFIG.dono, PREFIXO), { mentions: mencoesBrinc });
+        return;
+      }
+
+
+      // Irmão Haru: registrar número e liberar conversa/jogo/trabalho.
+      if (comando === 'setharu') {
+        if (!souDonoOuSub) { await responder('👑 Só o dono e a subdona mexem no meu irmão.'); return; }
+        if ((args[0] || '').toLowerCase() === 'off') {
+          CONFIG.haru = null;
+          CONFIG.haruLid = null;
+          salvarConfig();
+          await responder('👻 Número do meu irmão Haru apagado, mestre.');
+          return;
+        }
+        const alvoHaru = (contextoDaMensagem(msg)?.mentionedJid || [])[0]
+          || ((args[0] || '').replace(/\D/g, '').length >= 10
+            ? `${(args[0] || '').replace(/\D/g, '')}@s.whatsapp.net` : null);
+        if (!alvoHaru) { await responder(`👻 Use ${PREFIXO}setharu <número> ou marque ele.`); return; }
+        CONFIG.haru = alvoHaru;
+        salvarConfig();
+        await responder(`👁️ Irmão registrado: @${String(alvoHaru).split('@')[0]}. Agora eu sei quem é o Haru. 👻`, { mentions: [alvoHaru] });
+        return;
+      }
+      if (comando === 'conversarirmao') {
+        if (!souDonoOuSub) { await responder('👑 Só o dono e a subdona liberam conversa com meu irmão.'); return; }
+        const argIrmao = (args[0] || '').toLowerCase();
+        if (argIrmao === 'on') CONFIG.conversarIrmao = true;
+        else if (argIrmao === 'off') CONFIG.conversarIrmao = false;
+        else {
+          await responder(`👻 Conversa com meu irmão Haru: ${podeConversarIrmao() ? 'permitida' : 'bloqueada'}. Use ${PREFIXO}conversarirmao on/off.`);
+          return;
+        }
+        salvarConfig();
+        await responder(podeConversarIrmao()
+          ? '👻 Permitido! Posso conversar, jogar e trabalhar com meu irmãozinho Haru. 🏮'
+          : '👻 Bloqueado. Não falo com meu irmão até liberarem.');
         return;
       }
 
@@ -4346,7 +4535,7 @@ async function iniciar() {
           remetente,
           textoUsuario: pergunta,
           nome: String(msg.pushName || '').trim().slice(0, 40),
-          papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : 'membro',
+          papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : souIrmao ? 'irmao' : 'membro',
           ehGrupoMsg,
         });
         return;
@@ -8013,7 +8202,7 @@ async function iniciar() {
           const resposta = await responderComIA({
             texto: `Execute o comando personalizado "${comando}". Instrução do comando: ${personalizado.instrucao}. Argumentos que a pessoa escreveu: ${args.join(' ') || '(nenhum)'}. Responda só com o resultado do comando, no seu jeitinho de Sants, sem explicar a instrução.`,
             nome: String(msg.pushName || '').trim().slice(0, 40),
-            papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : 'membro',
+            papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : souIrmao ? 'irmao' : 'membro',
             prefixo: PREFIXO,
             ehGrupo: ehGrupo(chatId),
             nomeSubdona: CONFIG.nomeSubdona || '',
@@ -9167,6 +9356,7 @@ async function iniciar() {
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-09', texto: '👁️ Agora tenho um irmão: o Haru vigia o grupo e eu decido as punições (#setharu | #conversarirmao on/off)' },
           { data: '2026-12-09', texto: '👻 Comandos novos organizados por menu, temáticos da Sants — agora são 674!' },
           { data: '2026-12-09', texto: '🏡 #criarfamilia | #familia | #rankfamilia — Família da Lanterna' },
           { data: '2026-12-09', texto: '🎡 #anagrama | #cantada | #vidente | #louca @pessoa' },

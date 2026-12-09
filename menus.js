@@ -285,6 +285,12 @@ export function textoMenuDono(dono, prefixo = '!') {
       '┃',
       '┃ ⌁ !subdonos',
       '┃   ↳ Lista as subdonas',
+      '┃',
+      '┃ ⌁ !setharu <número>',
+      '┃   ↳ Registra o número do Haru, meu irmão (dono/subdona)',
+      '┃',
+      '┃ ⌁ !conversarirmao on/off',
+      '┃   ↳ Libera eu conversar/jogar/trabalhar com meu irmão (padrão desligado)',
     ]),
     ...secaoMenu('𝐂𝐎𝐍𝐅𝐈𝐆𝐔𝐑𝐀ÇÕ𝐄𝐒', [
       '┃ ⌁ !setprefix <símbolo>',
