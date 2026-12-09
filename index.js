@@ -8333,7 +8333,7 @@ async function iniciar() {
       }
 
       // !mute / !unmute — silencia (apaga as mensagens) ou dessilencia.
-      if (comando === 'mute' || comando === 'unmute') {
+      if (['mute','mutar','unmute','desmutar'].includes(comando)) {
         if (!(await exigeAdminGrupo())) return;
         const alvo = extrairAlvo(msg, partes);
         if (!alvo) {
@@ -8341,7 +8341,7 @@ async function iniciar() {
           return;
         }
         const g = configGrupo(chatId);
-        if (comando === 'mute') {
+        if (comando === 'mute' || comando === 'mutar') {
           if (ehHerdeiro(alvo) && !souDonoOuSub) { await responder('🏮 Não vou mutar um Herdeiro da Lanterna, filho do dono!', { mentions: [alvo] }); return; }
           if (ehDonoDoGrupo(chatId, alvo) && !souDono) { await responder(fraseDonoGrupo(chatId), { mentions: [alvo] }); return; }
           const participantes = await participantesDoGrupo(sock, chatId);
