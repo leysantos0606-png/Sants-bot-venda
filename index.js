@@ -1736,11 +1736,43 @@ function iconeGold(comando) {
   return icones[comando] || moeda;
 }
 
+
+// Fundo diferente pra cada foto Gold (cor + enfeites do tema).
+function fundoGold(comando) {
+  const temas = {
+    minerar_gold: ['#3b1d0f', '#b45f06'], pescargold: ['#062a4d', '#1b7f9e'],
+    raspadinha: ['#5b1049', '#d63384'], roubargold: ['#0d0d0d', '#7a1010'],
+    caraoucoroa: ['#5c4300', '#c99700'], dadogold: ['#0b3d24', '#1e9e5a'],
+    quiznumero: ['#2b1055', '#7b2ff7'], bolaogold: ['#4d0606', '#c0392b'],
+    roletadasorte: ['#3d0c5c', '#e67e22'], vingancagold: ['#2b0505', '#8e1616'],
+    enviarcachaca: ['#6b4a00', '#e0a800'], emprestargold: ['#07332b', '#16a085'],
+    doargold: ['#5c1031', '#ff5b8f'], pix: ['#003d3d', '#00b8a9'],
+    statusgold: ['#0a2a5c', '#2f80ed'], infogold: ['#263238', '#607d8b'],
+    bancogold: ['#4a3500', '#b8860b'], depositargold: ['#0b3d1e', '#27ae60'],
+    sacargold: ['#5c2e00', '#e67e22'], modogold: ['#212121', '#616161'],
+    sorteiogold: ['#4a1042', '#c2188b'], zerarrankgold: ['#330000', '#a93226'],
+  };
+  const [c1, c2] = temas[comando] || ['#2b1055', '#7597de'];
+  let enfeites = '';
+  let seed = [...String(comando)].reduce((n, ch) => n + ch.charCodeAt(0) * 37, 7);
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (let i = 0; i < 26; i++) {
+    const x = Math.floor(rnd() * 900), y = Math.floor(rnd() * 560), r = 8 + Math.floor(rnd() * 30);
+    enfeites += `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity="0.10"/>`;
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = Math.floor(rnd() * 900), y = Math.floor(rnd() * 560);
+    enfeites += `<circle cx="${x}" cy="${y}" r="16" fill="#ffd700" opacity="0.35"/><text x="${x}" y="${y + 6}" font-family="sans-serif" font-size="18" font-weight="bold" fill="#8a6100" text-anchor="middle">G</text>`;
+  }
+  return { c1, c2, enfeites };
+}
+
 const cacheImagemGold = new Map();
 async function gerarImagemGold(comando) {
   if (cacheImagemGold.has(comando)) return cacheImagemGold.get(comando);
   const titulo = (IMAGEM_GOLD[comando] || ['', 'GOLD DA SANTS'])[1];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b1055"/><stop offset="1" stop-color="#7597de"/></linearGradient></defs><rect width="900" height="560" fill="url(#g)"/><circle cx="450" cy="215" r="130" fill="#ffd700" opacity="0.25"/>${iconeGold(comando)}<text x="450" y="420" font-family="sans-serif" font-size="58" font-weight="bold" fill="#ffd700" text-anchor="middle">${titulo}</text><text x="450" y="485" font-family="sans-serif" font-size="34" fill="#ffffff" text-anchor="middle">Sants Bot</text></svg>`;
+  const fundo = fundoGold(comando);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${fundo.c1}"/><stop offset="1" stop-color="${fundo.c2}"/></linearGradient></defs><rect width="900" height="560" fill="url(#g)"/>${fundo.enfeites}<circle cx="450" cy="215" r="130" fill="#ffd700" opacity="0.25"/>${iconeGold(comando)}<text x="450" y="420" font-family="sans-serif" font-size="58" font-weight="bold" fill="#ffd700" text-anchor="middle">${titulo}</text><text x="450" y="485" font-family="sans-serif" font-size="34" fill="#ffffff" text-anchor="middle">Sants Bot</text></svg>`;
   try {
     const { default: sharp } = await import('sharp');
     const imagem = await sharp(Buffer.from(svg)).png().toBuffer();
