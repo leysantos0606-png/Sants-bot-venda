@@ -7013,7 +7013,7 @@ async function iniciar() {
             return;
           }
           try {
-            const dados = comando === 'anime' ? await buscarAnime(nome) : await buscarSerie(nome);
+            const dados = comando === 'anime' ? await buscarAnime(nome) : await buscarSerie(nome); if (dados?.sinopse) dados.sinopse = await traduzirTexto(dados.sinopse.slice(0,450), 'pt', 'en').catch(()=>dados.sinopse) || dados.sinopse;
             if (!dados) {
               await responder('🎬 Não achei nada com esse nome.');
               return;

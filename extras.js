@@ -381,10 +381,10 @@ async function buscarJson(url, opcoes = {}) {
   return res.json();
 }
 
-export async function traduzirTexto(texto, idioma = 'en') {
+export async function traduzirTexto(texto, idioma = 'en', origem = 'pt') {
   const mapa={portugues:'pt',ingles:'en',espanhol:'es',frances:'fr',alemao:'de',italiano:'it',japones:'ja',coreano:'ko',chines:'zh',russo:'ru',arabe:'ar',hindi:'hi'};
   idioma=mapa[String(idioma).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')]||idioma;
-  const dados = await buscarJson(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(texto)}&langpair=pt|${encodeURIComponent(idioma)}`);
+  const dados = await buscarJson(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(texto)}&langpair=${origem}|${encodeURIComponent(idioma)}`);
   return dados?.responseData?.translatedText || null;
 }
 
