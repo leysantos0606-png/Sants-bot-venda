@@ -44,7 +44,7 @@ export const LOJA_RPG = {
   coroadourada: { nome: 'Coroa Dourada Fantasma', emoji: '👑', precoGold: 180, descricao: '+20 ataque, +18 defesa, +150 HP e +80 mana', tipo: 'acessorio', ataque: 20, defesa: 18, hp: 150, mana: 80 },
   escudogold: { nome: 'Escudo Gold', emoji: '🛡️', precoGold: 15, descricao: 'protege seu Gold de roubo por 24h', tipo: 'consumivel', escudoGold: true },
   bombaatomica: { nome: 'Bomba Atômica', emoji: '☢️', precoGold: 50000, descricao: 'rouba Gold de vários jogadores; use com !usarbomba', tipo: 'consumivel', bombaAtomica: true },
-  picareta: { nome: 'Picareta', emoji: '⛏️', precoGold: 80, descricao: '+50% de moedas ao minerar e minerar Gold', tipo: 'ferramenta' },
+  picareta: { nome: 'Picareta', emoji: '⛏️', precoGold: 80, descricao: '+50% de moedas ao minerar', tipo: 'ferramenta' },
   varapesca: { nome: 'Vara de Pesca', emoji: '🎣', precoGold: 80, descricao: '+50% de moedas ao pescar e pescar Gold', tipo: 'ferramenta' },
   fichavinganca: { nome: 'Ficha Vingança', emoji: '⚔️', precoGold: 60, descricao: 'vingança garantida no !vingancagold', tipo: 'consumivel' },
   cachaca: { nome: 'Cachaça', emoji: '🍺', precoGold: 50, descricao: 'use com !enviarcachaca @pessoa sem pagar de novo', tipo: 'consumivel' },

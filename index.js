@@ -4974,7 +4974,7 @@ async function iniciar() {
             const campo = comando === 'minerar_gold' ? 'ultimoMinerarGold' : 'ultimoPescarGold';
             const espera = 8 * 60 * 60 * 1000 - (Date.now() - (eu[campo] || 0));
             if (espera > 0) await responderGold(`⏳ Volte em ${Math.ceil(espera / 3600000)}h.`);
-            else { const ganho = Math.floor((10 + Math.floor(Math.random() * 41)) * ((comando === 'minerar_gold' ? eu.inventario?.picareta : eu.inventario?.varapesca) ? 1.5 : 1)); eu[campo] = Date.now(); eu.gold = (eu.gold || 0) + ganho; salvarRpgAgora(); await responderGold(`${comando === 'minerar_gold' ? '⛏️ Minerou' : '🎣 Pescou tesouro'}: +${formatarGold(ganho)}! Saldo: ${formatarGold(eu.gold)}`); }
+            else { const ganho = comando === 'minerar_gold' ? 5000 + Math.floor(Math.random() * 5001) : Math.floor((10 + Math.floor(Math.random() * 41)) * (eu.inventario?.varapesca ? 1.5 : 1)); eu[campo] = Date.now(); eu.gold = (eu.gold || 0) + ganho; salvarRpgAgora(); await responderGold(`${comando === 'minerar_gold' ? '⛏️ Minerou' : '🎣 Pescou tesouro'}: +${formatarGold(ganho)}! Saldo: ${formatarGold(eu.gold)}`); }
           } else if (comando === 'quiznumero') {
             const chute = Number(args[0]); const sorteado = Math.floor(Math.random() * 3);
             if (![0,1,2].includes(chute)) await responderGold(`🔢 Use: ${PREFIXO}quiznumero <0-2>`);
