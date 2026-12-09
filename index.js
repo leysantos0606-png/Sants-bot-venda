@@ -7795,6 +7795,15 @@ async function iniciar() {
         return;
       }
 
+      if (comando === 'bam') {
+        const alvoBam = extrairAlvo(msg, partes);
+        if (!alvoBam) { await responder('🔨 Use: !bam @pessoa'); return; }
+        try { const figBan = await obterFigBan(); if (figBan) await sock.sendMessage(chatId, { sticker: figBan }, { quoted: msg }); } catch {}
+        await responder(textoBanido(alvoBam, 'ban fake'), { mentions: [alvoBam] });
+        await new Promise((r)=>setTimeout(r,3000));
+        await responder(`😂 Calma, @${alvoBam.split('@')[0]}! Foi só um ban fake, você não foi expulso não! 👻`, { mentions: [alvoBam] });
+        return;
+      }
       // !kick — remove alguém do grupo (só admins, só em grupo).
       if (comando === 'kick' || comando === 'banir' || comando === 'remover') {
         if (!ehGrupo(chatId)) {
