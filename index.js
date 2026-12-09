@@ -1462,7 +1462,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
         ...historico,
         { role: 'user', content: textoUsuario },
         { role: 'assistant', content: resposta.texto },
-      ].slice(-8),
+      ].slice(-30),
     });
     if (historicoIA.size > 200) {
       const maisAntiga = [...historicoIA.entries()].sort((a, b) => a[1].atualizadoEm - b[1].atualizadoEm)[0]?.[0];
