@@ -1449,6 +1449,9 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
         try { await enviarVozSants(sock, chatId, msg, resposta.texto); vozEnviada = true; }
         catch (e) { if (tentativa === 2) console.error('Erro na voz da Sants:', e?.message || e); }
       }
+      if (!vozEnviada) {
+        try { await enviarVozSants(sock, chatId, msg, 'Não entendi o que você falou. Manda o áudio de novo pra mim?'); } catch {}
+      }
     } else {
       await sock.sendMessage(chatId, { text: resposta.texto }, { quoted: msg });
     }
