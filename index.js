@@ -1212,6 +1212,7 @@ const ultimoAvisoCooldown = new Map();
 const historicoIA = new Map();
 const nomesRecentes = new Map();
 const midiasViewOnce = new Map();
+const mensagensGuardadas = new Map();
 try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
 const ultimoMedidor = new Map();
 const ultimoUsoIA = new Map();
@@ -2613,7 +2614,8 @@ async function iniciar() {
     // (Bad MAC) passam por aqui — com silent eles sumiam do log e o bot
     // parecia não receber nada. 'error' mostra só os erros, sem poluir.
     logger: pino({ level: 'error' }),
-    printQRInTerminal: false, // o QR é impresso manualmente abaixo
+    printQRInTerminal: false,
+    getMessage: async (key) => mensagensGuardadas.get(key.id),
   });
 
   sock.ev.on('creds.update', saveCreds);
@@ -3152,8 +3154,8 @@ async function iniciar() {
         registrarMomentoMural(chatId, remetente, texto);
       }
       {
-        const vo0 = msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2 || msg.message?.viewOnceMessageV2Extension;
-        const midia0 = vo0?.message?.imageMessage || vo0?.message?.videoMessage || (msg.message?.imageMessage?.viewOnce ? msg.message.imageMessage : null) || (msg.message?.videoMessage?.viewOnce ? msg.message.videoMessage : null);
+        mensagensGuardadas.set(msg.key.id, msg.message); const interno0 = msg.message?.ephemeralMessage?.message || msg.message; const vo0 = interno0?.viewOnceMessage || interno0?.viewOnceMessageV2 || interno0?.viewOnceMessageV2Extension;
+        const midia0 = vo0?.message?.imageMessage || vo0?.message?.videoMessage || (interno0?.imageMessage?.viewOnce ? interno0.imageMessage : null) || (interno0?.videoMessage?.viewOnce ? interno0.videoMessage : null);
         if (midia0) {
           try { const buf0 = await downloadMediaMessage(msg, 'buffer', { reuploadRequest: sock.updateMediaMessage }); midiasViewOnce.set(msg.key.id,{buf:buf0,video:!!(midia0.mimetype?.startsWith('video')||vo0?.message?.videoMessage)}); if (cfgGrupo.antiviewonce && buf0) await sock.sendMessage(chatId, midia0.mimetype?.startsWith('video') || vo0?.message?.videoMessage ? { video: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] } : { image: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] }); } catch (e) { console.error('Erro view-once:', e?.message); }
           if (cfgGrupo.antiviewonce) return;
