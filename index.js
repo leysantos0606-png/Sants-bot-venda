@@ -6807,7 +6807,7 @@ async function iniciar() {
                 if (letra) { artista = palavras.slice(0, i).join(' '); musica = palavras.slice(i).join(' '); }
               }
             }
-            await responder(letra ? `🎵 *${musica} — ${artista}*\n\n${letra.slice(0, 3500)}` : '🎵 Não achei essa letra.');
+            await responder(letra ? `🎵 *${musica} — ${artista}*\n\n${letra.slice(0, 3500)}` : `🎵 Não achei essa letra.\nMotivo: ${letraMusica.ultimoMotivo || 'sem fonte'}`);
           } catch (e) {
             await responder(`🎵 Não achei essa letra.\nMotivo: ${String(e?.message || e).slice(0, 300)}`);
           }

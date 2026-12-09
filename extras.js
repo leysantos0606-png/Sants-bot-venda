@@ -426,8 +426,9 @@ export async function letraMusica(artista, musica) {
         .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
       if (texto.length > 50) return texto;
     }
-    throw new Error(`letras: ${statusLetras.join(', ') || 'sem link'}`);
-  } catch (e) { throw e; }
+    letraMusica.ultimoMotivo = `letras: ${statusLetras.join(', ') || 'sem link'}`;
+    return null;
+  } catch (e) { letraMusica.ultimoMotivo = e?.message || String(e); return null; }
 }
 
 export async function buscarAnime(nome) {
