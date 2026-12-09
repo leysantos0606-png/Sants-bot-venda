@@ -2116,7 +2116,6 @@ const GIF_ACAO = {
 
 // GIFs temáticos de cada presente do casal (flor, chocolate, pelúcia...).
 const GIF_URL_PRESENTE = {
-  louca: 'https://media1.tenor.com/m/7P_aw-ybrAwAAAAd/aoi-inuyama-nadeshiko-kagamihara.gif',
   rasteira: 'https://c.tenor.com/8tXByVbabXAAAAAd/tripping-anime.gif',
   presente_flor: 'https://i.pinimg.com/originals/43/26/ca/4326ca403ba594911799d5c607b41d74.gif',
   presente_chocolate: 'https://media1.tenor.com/m/ls44B_Zf3Y0AAAAC/chocola-anime.gif',
