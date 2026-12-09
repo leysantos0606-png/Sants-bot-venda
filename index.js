@@ -3751,29 +3751,32 @@ async function iniciar() {
         return;
       }
       if (comando === 'figbuscar' || comando === 'figcantor' || comando === 'buscarfig') {
-        const termo = args.join(' ').trim();
-        if (!termo) { await responder('🏷️ Use: !figbuscar <nome> — ex: !figbuscar Anitta'); return; }
+        const partesBusca = [...args];
+        let qtdBusca = 5;
+        if (/^\d+$/.test(partesBusca[partesBusca.length - 1] || '')) qtdBusca = Math.min(10, Math.max(1, parseInt(partesBusca.pop(), 10)));
+        const termo = partesBusca.join(' ').trim();
+        if (!termo) { await responder('🏷️ Use: !figbuscar <nome> [quantidade] — ex: !figbuscar Anitta 5'); return; }
         try {
-          let urlImagem = null;
+          const urls = [];
+          const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
           try {
             const dz = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(termo)}&limit=5`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } });
             if (dz.ok) {
               const artistas = (await dz.json()).data || [];
-              const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
               const escolhido = artistas.find((a) => norm(a.name) === norm(termo)) || artistas.find((a) => norm(a.name).includes(norm(termo))) || artistas[0];
-              urlImagem = escolhido?.picture_xl || escolhido?.picture_big;
-              if (urlImagem && urlImagem.includes('/artist//')) urlImagem = null;
+              const foto = escolhido?.picture_xl || escolhido?.picture_big;
+              if (foto && !foto.includes('/artist//')) urls.push(foto);
+              if (escolhido?.id) {
+                const alb = await fetch(`https://api.deezer.com/artist/${escolhido.id}/albums?limit=10`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } });
+                if (alb.ok) for (const a of (await alb.json()).data || []) { const capa = a.cover_xl || a.cover_big; if (capa && !capa.includes('/cover//')) urls.push(capa); }
+              }
             }
           } catch {}
-          if (!urlImagem) try {
-            const it = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(termo)}&media=music&entity=album&limit=5&country=BR`, { signal: AbortSignal.timeout(20000) });
-            if (it.ok) {
-              const albuns = (await it.json()).results || [];
-              const capa = albuns[0]?.artworkUrl100;
-              if (capa) urlImagem = capa.replace('100x100bb', '600x600bb');
-            }
+          if (urls.length < qtdBusca) try {
+            const it = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(termo)}&media=music&entity=album&limit=10&country=BR`, { signal: AbortSignal.timeout(20000) });
+            if (it.ok) for (const a of (await it.json()).results || []) if (a.artworkUrl100) urls.push(a.artworkUrl100.replace('100x100bb', '600x600bb'));
           } catch {}
-          for (const idioma of urlImagem ? [] : ['pt', 'en']) {
+          if (!urls.length) for (const idioma of ['pt', 'en']) {
             const busca = await fetch(`https://${idioma}.wikipedia.org/w/api.php?action=query&format=json&list=search&srlimit=1&srsearch=${encodeURIComponent(termo)}`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'SantsBot/1.0' } });
             if (!busca.ok) continue;
             const titulo = (await busca.json()).query?.search?.[0]?.title;
@@ -3781,21 +3784,28 @@ async function iniciar() {
             const pagina = await fetch(`https://${idioma}.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=original&titles=${encodeURIComponent(titulo)}`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'SantsBot/1.0' } });
             if (!pagina.ok) continue;
             const paginas = Object.values((await pagina.json()).query?.pages || {});
-            urlImagem = paginas[0]?.original?.source;
-            if (urlImagem) break;
+            if (paginas[0]?.original?.source) { urls.push(paginas[0].original.source); break; }
           }
-          if (!urlImagem) throw new Error('sem imagem');
-          const resImg = await fetch(urlImagem, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'SantsBot/1.0' } });
-          if (!resImg.ok) throw new Error('download falhou');
-          const bufferImg = Buffer.from(await resImg.arrayBuffer());
-          let webpFig = null;
-          try {
-            const { default: sharp } = await import('sharp');
-            webpFig = await sharp(bufferImg).resize(512, 512, { fit: 'cover', position: 'top' }).webp({ quality: 80 }).toBuffer();
-          } catch {}
-          if (!webpFig) webpFig = await converterParaSticker(bufferImg);
-          if (!webpFig) throw new Error('conversão falhou');
-          await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpFig, 'Sants Bot', termo) }, { quoted: msg });
+          const unicas = [...new Set(urls)].slice(0, qtdBusca);
+          if (!unicas.length) throw new Error('sem imagem');
+          let enviadas = 0;
+          for (const urlImagem of unicas) {
+            try {
+              const resImg = await fetch(urlImagem, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'Mozilla/5.0' } });
+              if (!resImg.ok) continue;
+              const bufferImg = Buffer.from(await resImg.arrayBuffer());
+              let webpFig = null;
+              try {
+                const { default: sharp } = await import('sharp');
+                webpFig = await sharp(bufferImg).resize(512, 512, { fit: 'cover', position: 'top' }).webp({ quality: 80 }).toBuffer();
+              } catch {}
+              if (!webpFig) webpFig = await converterParaSticker(bufferImg);
+              if (!webpFig) continue;
+              await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpFig, `Pack ${termo}`, 'Sants Bot') }, { quoted: enviadas ? undefined : msg });
+              enviadas++;
+            } catch {}
+          }
+          if (!enviadas) throw new Error('nenhuma enviada');
         } catch {
           await responder(`⚠️ Não achei foto de "${termo}" pra fazer figurinha. Tenta o nome completo.`);
         }
