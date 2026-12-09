@@ -3750,6 +3750,39 @@ async function iniciar() {
         await responder(`👻 Reação ocasional ${CONFIG.reagirMensagens ? 'ligada' : 'desligada'}, mestre.`);
         return;
       }
+      if (comando === 'figbuscar' || comando === 'figcantor' || comando === 'buscarfig') {
+        const termo = args.join(' ').trim();
+        if (!termo) { await responder('🏷️ Use: !figbuscar <nome> — ex: !figbuscar Anitta'); return; }
+        try {
+          let urlImagem = null;
+          for (const idioma of ['pt', 'en']) {
+            const busca = await fetch(`https://${idioma}.wikipedia.org/w/api.php?action=query&format=json&list=search&srlimit=1&srsearch=${encodeURIComponent(termo)}`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'SantsBot/1.0' } });
+            if (!busca.ok) continue;
+            const titulo = (await busca.json()).query?.search?.[0]?.title;
+            if (!titulo) continue;
+            const pagina = await fetch(`https://${idioma}.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=original&titles=${encodeURIComponent(titulo)}`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'SantsBot/1.0' } });
+            if (!pagina.ok) continue;
+            const paginas = Object.values((await pagina.json()).query?.pages || {});
+            urlImagem = paginas[0]?.original?.source;
+            if (urlImagem) break;
+          }
+          if (!urlImagem) throw new Error('sem imagem');
+          const resImg = await fetch(urlImagem, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'SantsBot/1.0' } });
+          if (!resImg.ok) throw new Error('download falhou');
+          const bufferImg = Buffer.from(await resImg.arrayBuffer());
+          let webpFig = null;
+          try {
+            const { default: sharp } = await import('sharp');
+            webpFig = await sharp(bufferImg).resize(512, 512, { fit: 'cover', position: 'top' }).webp({ quality: 80 }).toBuffer();
+          } catch {}
+          if (!webpFig) webpFig = await converterParaSticker(bufferImg);
+          if (!webpFig) throw new Error('conversão falhou');
+          await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpFig, 'Sants Bot', termo) }, { quoted: msg });
+        } catch {
+          await responder(`⚠️ Não achei foto de "${termo}" pra fazer figurinha. Tenta o nome completo.`);
+        }
+        return;
+      }
       const TEMAS_FIG = { figcoreana: null, figcoreanas: null, figanime: 'happy', figtriste: 'cry', figraiva: 'angry', figfeliz: 'happy', figamor: 'kiss', figabraco: 'hug', figrisada: 'laugh', figsono: 'sleep', figvergonha: 'blush', figdanca: 'dance', figfome: 'feed', figmedo: 'lurk', figfofo: 'cuddle', figgato: 'neko', figwaifu: 'waifu', figbeijo: 'kiss', figtapa: 'slap', figpiscada: 'wink', figaceno: 'wave', figpensando: 'think', figentediado: 'bored', figcoracao: 'handhold' };
       if (comando in TEMAS_FIG) {
         const qtdFig = Math.min(10, Math.max(1, parseInt(args[0], 10) || 1));

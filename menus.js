@@ -431,6 +431,8 @@ export function textoMenuFigurinhas(dono, prefixo = '!') {
       '┃   ↳ Responda uma figurinha e vira GIF',
     ]),
     ...secaoMenu('𝐄𝐍𝐕𝐈𝐀𝐑 𝐅𝐈𝐆', [
+      '┃ ⌁ !figbuscar <nome>',
+      '┃   ↳ Figurinha quadrada de cantor/famoso',
       '┃ ⌁ !figcoreana <quantidade>',
       '┃   ↳ Ex: !figcoreana 5 envia 5 figs coreanas',
       '┃ ⌁ !figanime <quantidade>',
