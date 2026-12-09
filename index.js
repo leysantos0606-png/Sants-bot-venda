@@ -4645,18 +4645,9 @@ async function iniciar() {
         const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
         const base = path.join(__dirname, `.download-${sufixo}`);
         try {
-          await execFileAsync(
-            'yt-dlp',
-            [
-              '--no-playlist', '--no-warnings',
-              '--max-filesize', '45M',
-              '--match-filter', 'duration <= 600',
-              '-f', 'bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b',
-              '--merge-output-format', 'mp4',
-              '-o', `${base}.%(ext)s`, url,
-            ],
-            { timeout: 240000 },
-          );
+          const argsDl = (extra=[]) => ['--no-playlist','--no-warnings','--max-filesize','45M','--match-filter','duration <= 600','-f','bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b','--merge-output-format','mp4',...extra,'-o',`${base}.%(ext)s`,url];
+          try { await execFileAsync('yt-dlp', argsDl(), { timeout: 240000 }); }
+          catch { await execFileAsync('yt-dlp', argsDl(['--extractor-args','youtube:player_client=tv,android,ios']), { timeout: 240000 }); }
           const arquivos = fs.readdirSync(__dirname)
             .filter((f) => f.startsWith(`.download-${sufixo}.`))
             .map((f) => path.join(__dirname, f));
