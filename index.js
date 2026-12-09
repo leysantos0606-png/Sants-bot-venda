@@ -620,9 +620,9 @@ async function verificarPremiacaoSemanal(sock) {
   const agora = Date.now();
   if (agora - estado.inicioSemana < 7 * 24 * 60 * 60 * 1000) return;
   const premios = [
-    { gold: 100, moedas: 5000, caixa: 1 },
-    { gold: 60, moedas: 3000, caixa: 1 },
-    { gold: 30, moedas: 1500, caixa: 0 },
+    { gold: 10000, moedas: 5000, caixa: 1 },
+    { gold: 6000, moedas: 3000, caixa: 1 },
+    { gold: 3000, moedas: 1500, caixa: 0 },
   ];
   const top = Object.entries(RPG)
     .map(([jid, jogador]) => ({ jid, jogador, pontos: jogador.pontosSemana || 0 }))
@@ -4442,7 +4442,7 @@ async function iniciar() {
           let goldTrabalho = 0;
           const chanceGoldTrabalho = eu.profissao === 'minerador' || eu.profissao === 'alquimista' ? 0.35 : 0.2;
           if (Math.random() < chanceGoldTrabalho) {
-            goldTrabalho = 1 + Math.floor(Math.random() * 3);
+            goldTrabalho = (1 + Math.floor(Math.random() * 3)) * 100;
             eu.gold = (eu.gold || 0) + goldTrabalho;
             eu.totalGoldGanho = (eu.totalGoldGanho || 0) + goldTrabalho;
           }
@@ -4566,9 +4566,9 @@ async function iniciar() {
             '┃',
             '┃ 🏆 PREMIAÇÃO TOP 3 A CADA 7 DIAS',
             `┃ ⏳ Próxima: ${proxima.toLocaleDateString('pt-BR')} às ${proxima.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
-            '┃ 🥇 1º: 100 Gold + 5.000 moedas + caixa',
-            '┃ 🥈 2º: 60 Gold + 3.000 moedas + caixa',
-            '┃ 🥉 3º: 30 Gold + 1.500 moedas',
+            '┃ 🥇 1º: 10.000 Gold + 5.000 moedas + caixa',
+            '┃ 🥈 2º: 6.000 Gold + 3.000 moedas + caixa',
+            '┃ 🥉 3º: 3.000 Gold + 1.500 moedas',
             '┃',
             '┃ 📊 Top 3 da semana agora:',
             ...(top.length
@@ -4787,7 +4787,7 @@ async function iniciar() {
               eu.xp += premio;
               efeito = `ganhou ${premio} XP! Level ${nivelRpg(eu.xp)}`;
             } else {
-              const premio = 5 + Math.floor(Math.random() * 21);
+              const premio = (5 + Math.floor(Math.random() * 21)) * 100;
               eu.gold = (eu.gold || 0) + premio;
               eu.totalGoldGanho = (eu.totalGoldGanho || 0) + premio;
               efeito = `ganhou ${premio} Gold! 🌟`;
@@ -4830,7 +4830,7 @@ async function iniciar() {
           }
           const ontem = eu.ultimoDailyGold && Date.now() - eu.ultimoDailyGold < 48 * 60 * 60 * 1000;
           eu.goldStreak = ontem ? (eu.goldStreak || 0) + 1 : 1;
-          const premio = 5 + Math.floor(Math.random() * 11) + Math.min(10, (eu.goldStreak - 1) * 2) + (eventoFimDeSemana() ? 5 : 0);
+          const premio = (5 + Math.floor(Math.random() * 11) + Math.min(10, (eu.goldStreak - 1) * 2) + (eventoFimDeSemana() ? 5 : 0)) * 100;
           eu.gold = (eu.gold || 0) + premio;
           eu.totalGoldGanho = (eu.totalGoldGanho || 0) + premio;
           eu.ultimoDailyGold = Date.now();
@@ -4874,7 +4874,7 @@ async function iniciar() {
             return;
           }
           if (comando === 'trocargold') {
-            const custo = quantidade * 1000;
+            const custo = quantidade * 10;
             if (eu.moedas < custo) {
               await responder(`💱 Comprar ${quantidade} Gold custa ${formatarMoedas(custo)}. Você tem ${formatarMoedas(eu.moedas)}.`);
               return;
@@ -4888,7 +4888,7 @@ async function iniciar() {
               await responder(`💱 Você só tem ${eu.gold || 0} Gold.`);
               return;
             }
-            const ganho = quantidade * 800;
+            const ganho = quantidade * 8;
             eu.gold -= quantidade;
             eu.moedas += ganho;
             salvarRpgAgora();
@@ -4974,11 +4974,11 @@ async function iniciar() {
             const campo = comando === 'minerar_gold' ? 'ultimoMinerarGold' : 'ultimoPescarGold';
             const espera = 8 * 60 * 60 * 1000 - (Date.now() - (eu[campo] || 0));
             if (espera > 0) await responderGold(`⏳ Volte em ${Math.ceil(espera / 3600000)}h.`);
-            else { const ganho = comando === 'minerar_gold' ? 5000 + Math.floor(Math.random() * 5001) : Math.floor((10 + Math.floor(Math.random() * 41)) * (eu.inventario?.varapesca ? 1.5 : 1)); eu[campo] = Date.now(); eu.gold = (eu.gold || 0) + ganho; salvarRpgAgora(); await responderGold(`${comando === 'minerar_gold' ? '⛏️ Minerou' : '🎣 Pescou tesouro'}: +${formatarGold(ganho)}! Saldo: ${formatarGold(eu.gold)}`); }
+            else { const ganho = comando === 'minerar_gold' ? 5000 + Math.floor(Math.random() * 5001) : Math.floor((1000 + Math.floor(Math.random() * 4001)) * (eu.inventario?.varapesca ? 1.5 : 1)); eu[campo] = Date.now(); eu.gold = (eu.gold || 0) + ganho; salvarRpgAgora(); await responderGold(`${comando === 'minerar_gold' ? '⛏️ Minerou' : '🎣 Pescou tesouro'}: +${formatarGold(ganho)}! Saldo: ${formatarGold(eu.gold)}`); }
           } else if (comando === 'quiznumero') {
             const chute = Number(args[0]); const sorteado = Math.floor(Math.random() * 3);
             if (![0,1,2].includes(chute)) await responderGold(`🔢 Use: ${PREFIXO}quiznumero <0-2>`);
-            else if (chute === sorteado) { eu.gold = (eu.gold || 0) + 20; salvarRpgAgora(); await responderGold(`🎉 Acertou, era ${sorteado}! +20 Gold. Saldo: ${formatarGold(eu.gold)}`); }
+            else if (chute === sorteado) { eu.gold = (eu.gold || 0) + 2000; salvarRpgAgora(); await responderGold(`🎉 Acertou, era ${sorteado}! +2.000 Gold. Saldo: ${formatarGold(eu.gold)}`); }
             else await responderGold(`❌ Era ${sorteado}. Tenta de novo!`);
           } else if (comando === 'caraoucoroa' || comando === 'dadogold' || comando === 'bolaogold') {
             const aposta = valorGold;
@@ -4992,13 +4992,13 @@ async function iniciar() {
               await responderGold(`🎰 ${detalhe} ${premio ? `Ganhou ${formatarGold(premio)}!` : 'Perdeu a aposta.'} Saldo: ${formatarGold(eu.gold)}`);
             }
           } else if (comando === 'raspadinha') {
-            if ((eu.gold || 0) < 25) await responderGold('🎟️ A raspadinha custa 25 Gold.');
-            else { eu.gold -= 25; const premio = [0,0,0,10,25,50,100,300][Math.floor(Math.random() * 8)]; eu.gold += premio; salvarRpgAgora(); await responderGold(`🎟️ Raspadinha: ${premio ? `+${formatarGold(premio)}!` : 'nada dessa vez.'} Saldo: ${formatarGold(eu.gold)}`); }
+            if ((eu.gold || 0) < 2500) await responderGold('🎟️ A raspadinha custa 2.500 Gold.');
+            else { eu.gold -= 2500; const premio = [0,0,0,1000,2500,5000,10000,30000][Math.floor(Math.random() * 8)]; eu.gold += premio; salvarRpgAgora(); await responderGold(`🎟️ Raspadinha: ${premio ? `+${formatarGold(premio)}!` : 'nada dessa vez.'} Saldo: ${formatarGold(eu.gold)}`); }
           } else if (comando === 'roletadasorte' || comando === 'vingancagold' || comando === 'enviarcachaca') {
             if (!alvoGold || alvoGold === remetente) await responderGold(`🎡 Use: ${PREFIXO}${comando} @pessoa`);
             else {
               const outro = jogadorRpg(RPG, alvoGold);
-              if (comando === 'enviarcachaca') { if ((eu.inventario?.cachaca || 0) > 0) { eu.inventario.cachaca -= 1; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } else if ((eu.gold || 0) < 50) await responderGold('🍺 Enviar cachaça custa 50 Gold.'); else { eu.gold -= 50; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } }
+              if (comando === 'enviarcachaca') { if ((eu.inventario?.cachaca || 0) > 0) { eu.inventario.cachaca -= 1; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } else if ((eu.gold || 0) < 5000) await responderGold('🍺 Enviar cachaça custa 5.000 Gold.'); else { eu.gold -= 5000; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } }
               else if ((outro.gold || 0) <= 0) await responderGold(`🌟 @${alvoGold.split('@')[0]} não tem Gold.`, { mentions: [alvoGold] });
               else if (comando === 'vingancagold' && (eu.inventario?.fichavinganca || 0) > 0 ? (eu.inventario.fichavinganca -= 1, true) : Math.random() < 0.5) { const roubado = Math.max(1, Math.floor(outro.gold * 0.1)); outro.gold -= roubado; eu.gold = (eu.gold || 0) + roubado; salvarRpgAgora(); await responderGold(`⚔️ Você venceu e levou ${formatarGold(roubado)} de @${alvoGold.split('@')[0]}!`, { mentions: [alvoGold] }); }
               else await responderGold(`⚔️ @${alvoGold.split('@')[0]} escapou dessa vez!`, { mentions: [alvoGold] });
@@ -5038,11 +5038,11 @@ async function iniciar() {
             await responder(`🛡️ Seu Escudo Gold está ativo por mais ${Math.ceil(restante / 3600000)}h. Ninguém rouba seu Gold.`);
             return;
           }
-          if ((eu.gold || 0) < 15) {
-            await responder(`🛡️ O Escudo Gold custa 15 Gold por 24h. Você tem ${eu.gold || 0} Gold.`);
+          if ((eu.gold || 0) < 1500) {
+            await responder(`🛡️ O Escudo Gold custa 1.500 Gold por 24h. Você tem ${eu.gold || 0} Gold.`);
             return;
           }
-          eu.gold -= 15;
+          eu.gold -= 1500;
           eu.escudoGoldAte = Date.now() + 24 * 60 * 60 * 1000;
           salvarRpgAgora();
           await responder(`🛡️ Escudo Gold ativado por 24h! Seu Gold está protegido contra roubo.\nSaldo: ${formatarGold(eu.gold)}`);
@@ -5061,8 +5061,8 @@ async function iniciar() {
           const restanteBunker = (eu.bunkerAte || 0) - Date.now();
           if (restanteBunker > 0) { await responder(`🧱 Seu Bunker Gold está ativo por mais ${Math.ceil(restanteBunker / 86400000)} dia(s). A Bomba Atômica não te atinge!`); return; }
           if ((eu.inventario.bunker || 0) > 0) eu.inventario.bunker -= 1;
-          else if ((eu.gold || 0) >= 40) eu.gold -= 40;
-          else { await responder(`🧱 O Bunker Gold custa 40 Gold e protege por 7 dias. Você tem ${eu.gold || 0} Gold.`); return; }
+          else if ((eu.gold || 0) >= 4000) eu.gold -= 4000;
+          else { await responder(`🧱 O Bunker Gold custa 4.000 Gold e protege por 7 dias. Você tem ${eu.gold || 0} Gold.`); return; }
           eu.bunkerAte = Date.now() + 7 * 24 * 60 * 60 * 1000;
           salvarRpgAgora();
           await responder(`🧱 Bunker Gold ativado por 7 dias! A Bomba Atômica não rouba seu Gold.\nSaldo: ${formatarGold(eu.gold)}`);
@@ -5073,7 +5073,7 @@ async function iniciar() {
           const esperaBomba = 10 * 60 * 60 * 1000 - (Date.now() - (eu.ultimaBomba || 0));
           if (esperaBomba > 0) { await responder(`☢️ A Sants confiscou o botão por segurança. Use outra bomba em ${Math.ceil(esperaBomba / 3600000)}h.`); return; }
           const candidatos = Object.entries(RPG)
-            .filter(([jid, j]) => jid !== remetente && (j.gold || 0) >= 20)
+            .filter(([jid, j]) => jid !== remetente && (j.gold || 0) >= 2000)
             .sort((a, b) => (b[1].gold || 0) - (a[1].gold || 0))
             .slice(0, 10)
             .sort(() => Math.random() - 0.5)
@@ -5132,7 +5132,7 @@ async function iniciar() {
           eu.ultimoRouboGold = Date.now();
           const chance = Math.max(0.2, Math.min(0.65, 0.4 + (nivelRpg(eu.xp) - nivelRpg(vitima.xp)) * 0.03));
           if (Math.random() < chance) {
-            const roubado = Math.max(1, Math.min(30, Math.floor(vitima.gold * (0.1 + Math.random() * 0.15))));
+            const roubado = Math.max(1, Math.min(3000, Math.floor(vitima.gold * (0.1 + Math.random() * 0.15))));
             vitima.gold -= roubado;
             eu.gold = (eu.gold || 0) + roubado;
             eu.pontosSemana = (eu.pontosSemana || 0) + 5;
@@ -5157,8 +5157,8 @@ async function iniciar() {
             { nome: 'Peixe Comum', emoji: '🐟', moedas: 60, xp: 15, chance: 0.45 },
             { nome: 'Peixe Tropical', emoji: '🐠', moedas: 120, xp: 25, chance: 0.3 },
             { nome: 'Polvo Fofo', emoji: '🐙', moedas: 220, xp: 40, chance: 0.15 },
-            { nome: 'Peixe Dourado', emoji: '🌟', moedas: 400, xp: 70, chance: 0.07, gold: 5 },
-            { nome: 'Tesouro do Lago', emoji: '🎁', moedas: 600, xp: 90, chance: 0.03, gold: 12 },
+            { nome: 'Peixe Dourado', emoji: '🌟', moedas: 400, xp: 70, chance: 0.07, gold: 500 },
+            { nome: 'Tesouro do Lago', emoji: '🎁', moedas: 600, xp: 90, chance: 0.03, gold: 1200 },
           ];
           let sorteio = Math.random();
           let peixe = peixes[0];
@@ -5173,7 +5173,7 @@ async function iniciar() {
           eu.peixesPegos = (eu.peixesPegos || 0) + 1;
           eu.pontosSemana = (eu.pontosSemana || 0) + 3;
           let gold = peixe.gold || 0;
-          if (!gold && Math.random() < 0.15) gold = 1 + Math.floor(Math.random() * 3);
+          if (!gold && Math.random() < 0.15) gold = (1 + Math.floor(Math.random() * 3)) * 100;
           if (gold) {
             eu.gold = (eu.gold || 0) + gold;
             eu.totalGoldGanho = (eu.totalGoldGanho || 0) + gold;
@@ -5194,8 +5194,8 @@ async function iniciar() {
             { nome: 'Pedra Comum', emoji: '🪨', moedas: 50, xp: 15 },
             { nome: 'Carvão', emoji: '⬛', moedas: 100, xp: 25 },
             { nome: 'Ferro', emoji: '⚙️', moedas: 200, xp: 40 },
-            { nome: 'Cristal Fantasma', emoji: '💎', moedas: 450, xp: 80, gold: 4 },
-            { nome: 'Veio de Gold', emoji: '🌟', moedas: 300, xp: 90, gold: 15 },
+            { nome: 'Cristal Fantasma', emoji: '💎', moedas: 450, xp: 80, gold: 400 },
+            { nome: 'Veio de Gold', emoji: '🌟', moedas: 300, xp: 90, gold: 1500 },
           ];
           const minerio = minerios[Math.floor(Math.random() * minerios.length)];
           const bonus = (eu.profissao === 'minerador' ? 1.5 : 1) * (eu.inventario?.picareta ? 1.5 : 1);
@@ -5204,7 +5204,7 @@ async function iniciar() {
           eu.xp += minerio.xp;
           eu.pontosSemana = (eu.pontosSemana || 0) + 3;
           let gold = minerio.gold || 0;
-          if (!gold && Math.random() < 0.2) gold = 1 + Math.floor(Math.random() * 4);
+          if (!gold && Math.random() < 0.2) gold = (1 + Math.floor(Math.random() * 4)) * 100;
           if (gold) {
             eu.gold = (eu.gold || 0) + gold;
             eu.totalGoldGanho = (eu.totalGoldGanho || 0) + gold;
@@ -5290,7 +5290,7 @@ async function iniciar() {
           const bonusEvento = eventoFimDeSemana() ? 1.5 : 1;
           const moedasMissao = Math.floor(definicao.moedas * bonusEvento);
           const xpMissao = Math.floor(definicao.xp * bonusEvento);
-          const goldMissao = eventoFimDeSemana() ? 10 : 5;
+          const goldMissao = eventoFimDeSemana() ? 1000 : 500;
           eu.moedas += moedasMissao;
           eu.xp += xpMissao;
           eu.gold = (eu.gold || 0) + goldMissao;
@@ -5425,7 +5425,7 @@ async function iniciar() {
             progressoMissao(eu, 'moedasGanhas', moedasGanhas);
             let drop = '';
             if (Math.random() < (eventoFimDeSemana() ? 0.45 : 0.25)) {
-              const goldDrop = 1 + Math.floor(Math.random() * (eventoFimDeSemana() ? 10 : 5));
+              const goldDrop = (1 + Math.floor(Math.random() * (eventoFimDeSemana() ? 10 : 5))) * 100;
               eu.gold = (eu.gold || 0) + goldDrop;
               eu.totalGoldGanho = (eu.totalGoldGanho || 0) + goldDrop;
               drop += `\n🌟 Drop Gold: +${goldDrop} Gold!`;

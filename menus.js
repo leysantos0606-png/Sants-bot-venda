@@ -544,9 +544,9 @@ export function textoMenuGold(dono, prefixo = '!') {
     ]),
     ...secaoMenu('💱 𝐂Â𝐌𝐁𝐈𝐎 𝐃𝐀 𝐒𝐀𝐍𝐓𝐒', [
       '┃ ⌁ !trocargold <quantidade>',
-      '┃   ↳ Comprar Gold: 1 Gold = 1.000 moedas',
+      '┃   ↳ Comprar Gold: 1 Gold = 10 moedas',
       '┃ ⌁ !vendergold <quantidade>',
-      '┃   ↳ Vender Gold: 1 Gold = 800 moedas',
+      '┃   ↳ Vender Gold: 1 Gold = 8 moedas',
       '┃ ⌁ !transferirgold @pessoa <quantidade>',
       '┃   ↳ Enviar Gold para outra pessoa',
     ]),
