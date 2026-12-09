@@ -411,7 +411,8 @@ export async function letraMusica(artista, musica) {
     const slug = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const candidatos = new Set([`https://www.letras.mus.br/${slug(artista)}/${slug(musica)}/`]);
     const buscaBing = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(`site:letras.mus.br ${artista} ${musica}`)}`, { headers: cab, signal: AbortSignal.timeout(20000) });
-    const htmlBusca = await buscaBing.text();
+    let htmlBusca = await buscaBing.text();
+    try { htmlBusca = decodeURIComponent(htmlBusca); } catch {}
     for (const m of htmlBusca.matchAll(/letras\.mus\.br\/([a-z0-9-]+)\/([a-z0-9-]+)\//gi)) candidatos.add(`https://www.letras.mus.br/${m[1]}/${m[2]}/`);
     const statusLetras = [];
     for (const link of candidatos) {
