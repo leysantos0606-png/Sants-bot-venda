@@ -1565,6 +1565,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
   if (nomeFixoPapel) nome = nomeFixoPapel;
   if (agora - (ultimoUsoIA.get(chave) || 0) < 4000) return false;
   ultimoUsoIA.set(chave, agora);
+  if (papel === 'irmao') await new Promise((r) => setTimeout(r, 10000 + Math.random() * 10000));
   if (/quantos? comandos?/i.test(textoUsuario)) {
     await sock.sendMessage(chatId, { text: textoQuantosComandosMenu(textoUsuario, papel) || textoQuantosComandos(papel) }, { quoted: msg }).catch(() => {});
     return true;
