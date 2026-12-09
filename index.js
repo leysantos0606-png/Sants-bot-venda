@@ -3394,6 +3394,10 @@ async function iniciar() {
           }
           const bufferAudio = await downloadMediaMessage(msg, 'buffer', {});
           const transcricao = await transcreverAudioIA(bufferAudio, msg.message.audioMessage.mimetype || 'audio/ogg');
+          if (!transcricao.trim() || transcricao.includes('[inaudível]')) {
+            await enviarVozSants(sock, chatId, msg, 'Oi! Não entendi seu áudio direito. Manda de novo pra mim?');
+            return;
+          }
           await conversarComIA({
             sock, msg, chatId, remetente,
             textoUsuario: `[A pessoa mandou um áudio dizendo: ${transcricao.slice(0, 1200)}]`,
