@@ -8317,16 +8317,6 @@ async function iniciar() {
           '🏟️ #arena | #treinar | #contrato | #expedicao',
           '🔨 #forjar | ✨ #encantar | #habilidades (níveis 5 e 10)',
           '',
-          '🎵 #fila add <música> | #fila | #fila limpar',
-          '🎵 #letra (da última música) | #reconhecer (respondendo um áudio)',
-          '⚔️ #pvp @pessoa',
-          '🛡️ #criarcla <nome> | #entrarcla <nome> | #saircla | #cla | #rankcla',
-          '🐾 #adotarmascote <nome> | #mascote | #alimentarmascote',
-          '💍 #festa (casados) | #albumcasal',
-          '🎂 #meuaniversario DD/MM | #aniversarios',
-          '🎁 #sorteio <gold> | #participar | #sortear',
-          '🪪 #card [@pessoa]',
-          '🏷️ #figs | #fig <número>',
         ].join('\n'));
         return;
       }
