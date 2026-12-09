@@ -8572,6 +8572,10 @@ async function iniciar() {
 
       // ===== Novidades: fila, PvP, clã, mascote, festa, aniversários,
       // álbum, sorteio, card e figurinhas salvas =====
+      if (comando === 'anagrama') { const palavras=['fantasma','lanterna','whatsapp','figurinha','chocolate','biblioteca','universo','misterio']; const p=palavras[Math.floor(Math.random()*palavras.length)]; const emb=p.split('').sort(()=>Math.random()-.5).join(''); globalThis.__anagrama=globalThis.__anagrama||{}; globalThis.__anagrama[chatId]=p; await responder(`🔤 *Anagrama*\n\nDesembaralhe: *${emb}*\nResponda com #anagrama <palavra>`); return; }
+      if (comando === 'cantada') { const c=['Você é Wi-Fi? Porque tô sentindo conexão.','Seu nome é Google? Porque você tem tudo que eu procuro.','Você acredita em amor à primeira vista ou passo de novo?']; await responder('💘 '+c[Math.floor(Math.random()*c.length)]); return; }
+      if (comando === 'vidente') { const v=['Vejo sorte chegando pra você.','Cuidado com uma pessoa próxima.','Uma surpresa boa vem aí.']; await responder('🔮 '+v[Math.floor(Math.random()*v.length)]); return; }
+      if (comando === 'cacapalavras' || comando === 'caca-palavras') { await responder('🔎 Ache: FANTASMA\nF A N T A S M A\nX Y Z K L M N O\nP Q R S T U V W'); return; }
       if (comando === 'chance') {
         const perguntaChance = args.join(' ').trim();
         if (!perguntaChance) { await responder('🍀 Use: #chance <pergunta>\nExemplo: #chance eu vou ganhar hoje?'); return; }
