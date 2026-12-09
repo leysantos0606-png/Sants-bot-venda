@@ -403,7 +403,22 @@ export async function letraMusica(artista, musica) {
   if (achada) return achada.plainLyrics.trim();
   const geral = await buscarJson(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artista} ${musica}`)}`);
   const achada2 = Array.isArray(geral) ? geral.find((r) => r.plainLyrics) : null;
-  return achada2?.plainLyrics?.trim() || null;
+  if (achada2?.plainLyrics?.trim()) return achada2.plainLyrics.trim();
+  try {
+    const cab = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' };
+    const buscaBing = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(`site:letras.mus.br ${artista} ${musica}`)}`, { headers: cab, signal: AbortSignal.timeout(20000) });
+    const htmlBusca = await buscaBing.text();
+    const link = htmlBusca.match(/https:\/\/www\.letras\.mus\.br\/[a-z0-9-]+\/[a-z0-9-]+\//i)?.[0];
+    if (!link) return null;
+    const pagina = await fetch(link, { headers: cab, signal: AbortSignal.timeout(20000) });
+    const html = await pagina.text();
+    const trecho = html.match(/class="[^"]*lyric-original[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1]
+      || html.match(/id="lyric-original"[^>]*>([\s\S]*?)<\/div>/i)?.[1];
+    if (!trecho) return null;
+    const texto = trecho.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '')
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
+    return texto.length > 50 ? texto : null;
+  } catch { return null; }
 }
 
 export async function buscarAnime(nome) {
