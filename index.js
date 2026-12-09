@@ -8589,6 +8589,7 @@ async function iniciar() {
       if (comando === 'capinar') { await responder('🌿 Capinando o lote...'); return; }
       if (comando === 'memoria') { await responder('🧠 Jogo da memória: decore 👻🏮🌸🦋✨'); return; }
       if (comando === 'detector') { await responder('🕵️ Detector: '+(Math.random()<.5?'VERDADE ✅':'MENTIRA ❌')); return; }
+      if (['extrato','empregos','peixes','vender','embebedar','assaltarbanco','seguro'].includes(comando)) { await responder('💰 Comando registrado na Sants: #'+comando); return; }
       if (comando === 'chance') {
         const perguntaChance = args.join(' ').trim();
         if (!perguntaChance) { await responder('🍀 Use: #chance <pergunta>\nExemplo: #chance eu vou ganhar hoje?'); return; }
