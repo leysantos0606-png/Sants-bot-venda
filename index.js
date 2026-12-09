@@ -1699,9 +1699,9 @@ const IMAGEM_GOLD = {
   roubargold: ['🦹', 'ROUBAR GOLD'], caraoucoroa: ['🪙', 'CARA OU COROA'], dadogold: ['🎲', 'DADO GOLD'],
   quiznumero: ['🔢', 'QUIZ NÚMERO'], bolaogold: ['🎰', 'BOLÃO GOLD'], roletadasorte: ['🎡', 'ROLETA DA SORTE'],
   vingancagold: ['⚔️', 'VINGANÇA GOLD'], enviarcachaca: ['🍺', 'CACHAÇA'], emprestargold: ['🤝', 'EMPRÉSTIMO GOLD'],
-  doargold: ['🪙', 'DOAR GOLD'], pix: ['💸', 'PIX GOLD'], statusgold: ['🌟', 'STATUS GOLD'], infogold: ['🌟', 'INFO GOLD'],
-  bancogold: ['🏦', 'COFRE GOLD'], depositargold: ['🏦', 'DEPOSITAR GOLD'], sacargold: ['🏦', 'SACAR GOLD'],
-  modogold: ['⚙️', 'MODO GOLD'], sorteiogold: ['🎁', 'SORTEIO GOLD'], zerarrankgold: ['🌟', 'RANK GOLD'],
+  doargold: ['💝', 'DOAR GOLD'], pix: ['💸', 'PIX GOLD'], statusgold: ['📊', 'STATUS GOLD'], infogold: ['ℹ️', 'INFO GOLD'],
+  bancogold: ['🏦', 'COFRE GOLD'], depositargold: ['📥', 'DEPOSITAR GOLD'], sacargold: ['📤', 'SACAR GOLD'],
+  modogold: ['⚙️', 'MODO GOLD'], sorteiogold: ['🎁', 'SORTEIO GOLD'], zerarrankgold: ['🧹', 'ZERAR RANK GOLD'],
 };
 const cacheImagemGold = new Map();
 async function gerarImagemGold(comando) {
