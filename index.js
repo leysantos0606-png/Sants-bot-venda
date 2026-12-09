@@ -177,6 +177,8 @@ function carregarConfig() {
     if (fs.existsSync(CAMINHO_CONFIG)) {
       const salvo = JSON.parse(fs.readFileSync(CAMINHO_CONFIG, 'utf8'));
       return {
+        ...salvo,
+        herdeiros: Array.isArray(salvo.herdeiros) ? salvo.herdeiros : [],
         dono: salvo.dono || padrao.dono,
         donoLid: typeof salvo.donoLid === 'string' ? salvo.donoLid : null,
         donoExtras: Array.isArray(salvo.donoExtras) ? salvo.donoExtras : [],
