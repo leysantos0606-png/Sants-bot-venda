@@ -397,7 +397,13 @@ export async function climaCidade(cidade) {
 
 export async function letraMusica(artista, musica) {
   const dados = await buscarJson(`https://api.lyrics.ovh/v1/${encodeURIComponent(artista)}/${encodeURIComponent(musica)}`);
-  return dados?.lyrics?.trim() || null;
+  if (dados?.lyrics?.trim()) return dados.lyrics.trim();
+  const busca = await buscarJson(`https://lrclib.net/api/search?track_name=${encodeURIComponent(musica)}&artist_name=${encodeURIComponent(artista)}`);
+  const achada = Array.isArray(busca) ? busca.find((r) => r.plainLyrics) : null;
+  if (achada) return achada.plainLyrics.trim();
+  const geral = await buscarJson(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artista} ${musica}`)}`);
+  const achada2 = Array.isArray(geral) ? geral.find((r) => r.plainLyrics) : null;
+  return achada2?.plainLyrics?.trim() || null;
 }
 
 export async function buscarAnime(nome) {
