@@ -1295,7 +1295,7 @@ export const ACOES = {
   piscada: 'deu uma piscada para', cutucar: 'deu uma cutucada em',
   rasteira: 'deu uma rasteira em', puxarorelha: 'puxou a orelha de',
   ovo: 'jogou um ovo em', voadora: 'deu uma voadora em',
-  louca: 'apontou pro tanque e já tá esfregando prato:', varrer: 'entregou a vassoura pra', cozinhar: 'mandou cozinhar pra turma:', banho: 'mandou tomar banho:', dormir: 'mandou dormir:', estudar: 'mandou estudar:', jantar: 'chamou pra jantar', chicotear: 'chicoteou', lutar: 'lutou com', ejetar: 'ejetou',
+  louca: 'apontou pro tanque e já tá esfregando prato:', varrer: 'entregou a vassoura pra', cozinhar: 'mandou cozinhar pra turma:', banho: 'mandou tomar banho:', dormir: 'mandou dormir:', estudar: 'mandou estudar:', jantar: 'chamou pra jantar', chicotear: 'chicoteou', lutar: 'lutou com', ejetar: 'ejetou', capa: 'deu um tiro na cabeça de',
 };
 
 // Rankings Top 5: comando → rótulo.
