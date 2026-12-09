@@ -3976,7 +3976,7 @@ async function iniciar() {
               for (const m of html.matchAll(/murl&quot;:&quot;(https:[^&"]+\.(?:jpg|jpeg|png|webp))[^}]*?&quot;t&quot;:&quot;([^&"]*)/gi)) {
                 const u = m[1].replace(/&amp;/g, '&');
                 if (norm(m[2]).includes(norm(termo)) && !/spotify|scdn|deezer|mzstatic|ytimg|youtube|apple|album|cover|capa/i.test(u)) urls.push(u);
-                if (urls.length >= qtdBusca * 2) break;
+                if (urls.length >= qtdBusca * 4) break;
               }
             }
           } catch {}
@@ -3990,7 +3990,7 @@ async function iniciar() {
             const paginas = Object.values((await pagina.json()).query?.pages || {});
             if (paginas[0]?.original?.source) { urls.push(paginas[0].original.source); break; }
           }
-          const unicas = [...new Set(urls)].slice(0, qtdBusca);
+          const unicas = [...new Set(urls)];
           if (!unicas.length) throw new Error('sem imagem');
           let enviadas = 0;
           for (const urlImagem of unicas) {
@@ -4007,6 +4007,7 @@ async function iniciar() {
               if (!webpFig) continue;
               await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpFig, `Pack ${termo}`, 'Sants Bot') }, { quoted: enviadas ? undefined : msg });
               enviadas++;
+              if (enviadas >= qtdBusca) break;
             } catch {}
           }
           if (!enviadas) throw new Error('nenhuma enviada');
