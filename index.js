@@ -8578,6 +8578,21 @@ async function iniciar() {
 
       // ===== Novidades: fila, PvP, clã, mascote, festa, aniversários,
       // álbum, sorteio, card e figurinhas salvas =====
+      if (comando === 'chance') {
+        const perguntaChance = args.join(' ').trim();
+        if (!perguntaChance) { await responder('🍀 Use: #chance <pergunta>\nExemplo: #chance eu vou ganhar hoje?'); return; }
+        const pctChance = Math.floor(Math.random() * 101);
+        const fraseChance = pctChance >= 80 ? 'Quase certeza, mortal! 👻' : pctChance >= 50 ? 'As chances estão do seu lado! ✨' : pctChance >= 20 ? 'Difícil, mas não impossível... 🕯️' : 'Ih... melhor nem contar com isso. 💀';
+        await responder(`🍀 *Chance*\n\n"${perguntaChance}"\n\n🎲 ${pctChance}% de chance\n${fraseChance}`);
+        return;
+      }
+      if (comando === 'bola' || comando === 'boladecristal' || comando === 'cristal') {
+        const perguntaBola = args.join(' ').trim();
+        if (!perguntaBola) { await responder('🔮 Use: #bola <pergunta>\nExemplo: #bola vou ficar rico?'); return; }
+        const respostasBola = ['Sim, com certeza! ✨','Os espíritos dizem que sim... 👻','Tudo indica que sim. 🏮','Melhor não contar com isso. 🕯️','Minhas lanternas dizem que não. 💀','Pergunte de novo mais tarde... 🌙','É bem provável! ✨','Não vejo isso acontecendo, mortal. 👻','O destino está a seu favor! 🍀','Hmm... a névoa não deixa ver. Pergunte de novo. 🌫️'];
+        await responder(`🔮 *Bola de Cristal da Sants*\n\n"${perguntaBola}"\n\n${respostasBola[Math.floor(Math.random() * respostasBola.length)]}`);
+        return;
+      }
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
