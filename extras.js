@@ -435,17 +435,11 @@ export async function letraMusica(artista, musica) {
 }
 
 export async function buscarAnime(nome) {
-  const dados = await buscarJson(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(nome)}&limit=1`);
-  const a = dados?.data?.[0];
+  const res = await fetch('https://graphql.anilist.co', { method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(15000), body:JSON.stringify({query:'query($s:String){Media(search:$s,type:ANIME){title{romaji english} averageScore episodes description coverImage{large} siteUrl}}', variables:{s:nome}}) });
+  if (!res.ok) return null;
+  const a = (await res.json())?.data?.Media;
   if (!a) return null;
-  return {
-    titulo: a.title,
-    nota: a.score,
-    episodios: a.episodes,
-    sinopse: a.synopsis?.slice(0, 500),
-    imagem: a.images?.jpg?.large_image_url || a.images?.jpg?.image_url,
-    url: a.url,
-  };
+  return { titulo:a.title?.english||a.title?.romaji, nota:a.averageScore ? a.averageScore/10 : null, episodios:a.episodes, sinopse:String(a.description||'').replace(/<[^>]+>/g,'').slice(0,500), imagem:a.coverImage?.large, url:a.siteUrl };
 }
 
 export async function buscarSerie(nome) {
