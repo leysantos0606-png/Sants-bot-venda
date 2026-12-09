@@ -1518,13 +1518,39 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       }
       return true;
     }
-    if ((mNat = tMin.match(/(liga|desliga) (?:o )?(anti ?link|anti ?spam|boas vindas|bem vindo)/))) {
+    if ((mNat = tMin.match(/(liga|desliga|ativa|desativa) (?:o |a |os |as )?(.+)/))) {
+      const mapaToggle = {
+        'anti link': 'antilink', 'antilink': 'antilink', 'anti link 2': 'antilink2', 'anti link grupo': 'antilinkgp',
+        'anti spam': 'antispam', 'antispam': 'antispam', 'anti fake': 'antifake', 'antifake': 'antifake',
+        'anti trava': 'antitrava', 'anti roubo': 'antiroubo', 'anti delete': 'antidelete', 'anti apagada': 'antidelete',
+        'anti video': 'antivideo', 'anti vídeo': 'antivideo', 'anti imagem': 'antiimg', 'anti foto': 'antiimg',
+        'anti audio': 'antiaudio', 'anti áudio': 'antiaudio', 'anti documento': 'antidoc', 'anti contato': 'antictt',
+        'anti figurinha': 'antisticker', 'anti sticker': 'antisticker', 'anti catalogo': 'anticatalogo', 'anti catálogo': 'anticatalogo',
+        'anti localizacao': 'antiloc', 'anti localização': 'antiloc', 'anti status': 'antistatus',
+        'anti palavrão': 'antipalavrao', 'anti xingamento': 'antipalavrao', 'anti fantasma': 'antifantasma',
+        'anti pay': 'antipay', 'anti pagamento': 'antipay', 'anti view once': 'antiviewonce',
+        'bem vindo': 'welcome', 'boas vindas': 'welcome', 'welcome': 'welcome',
+        'saida': 'despedida', 'saída': 'despedida', 'despedida': 'despedida',
+        'so adm': 'soAdm', 'só adm': 'soAdm', 'soadm': 'soAdm', 'só adms': 'soAdm',
+        'ia': 'ia', 'brincadeiras': 'brincadeiras', 'figurinha automatica': 'autofigu',
+      };
+      const pedidoToggle = mNat[2].trim().replace(/[.!?]$/, '');
+      const ligarToggle = /liga|ativa/.test(mNat[1]) && !/desliga|desativa/.test(mNat[1]);
       const gNat = configGrupo(chatId);
-      const chaveNat = mNat[2].includes('link') ? 'antilink' : mNat[2].includes('spam') ? 'antispam' : 'boasVindas';
-      gNat[chaveNat] = mNat[1] === 'liga';
-      salvarConfig();
-      await responderNat(`Pronto! ${mNat[1] === 'liga' ? 'Liguei' : 'Desliguei'} o ${mNat[2]}.`);
-      return true;
+      if (/apresentar|apresenta[cç][aã]o/.test(pedidoToggle)) {
+        gNat.welcome = ligarToggle;
+        if (ligarToggle) gNat.welcomeTexto = '👻 Bem-vindo(a), @pessoa! Se apresenta pra gente: manda sua foto, seu nome, idade e cidade! 🏮';
+        salvarConfig();
+        await responderNat(ligarToggle ? 'Pronto! Quando alguém entrar, eu peço pra se apresentar com foto, nome, idade e cidade.' : 'Pronto! Desliguei a apresentação de quem entra.');
+        return true;
+      }
+      const chaveToggle = mapaToggle[pedidoToggle];
+      if (chaveToggle) {
+        gNat[chaveToggle] = ligarToggle;
+        salvarConfig();
+        await responderNat(`Pronto! ${ligarToggle ? 'Liguei' : 'Desliguei'} o ${pedidoToggle}.`);
+        return true;
+      }
     }
     if ((mNat = tNat.match(/^(?:sants[, ]*)?(muta|silencia|bane|expulsa) (?:o |a )?([\p{L}]+)/iu))) {
       const alvoDir = acharPorNome(mNat[2]);
