@@ -1613,7 +1613,7 @@ async function converterParaSticker(buffer) {
  * decrescente para tentar ficar abaixo de 500 KB, limite do WhatsApp
  * para figurinhas animadas. Devolve null se o ffmpeg falhar.
  */
-async function converterVideoParaSticker(buffer) {
+async function converterVideoParaSticker(buffer, recortarQuadrado = false) {
   const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const tmpIn = path.join(__dirname, `.sticker-video-${sufixo}.mp4`);
   const tmpOut = path.join(__dirname, `.sticker-video-${sufixo}.webp`);
@@ -1623,7 +1623,9 @@ async function converterVideoParaSticker(buffer) {
       try {
         await execFileAsync('ffmpeg', [
           '-y', '-i', tmpIn, '-t', '10',
-          '-vf', `scale=512:512:force_original_aspect_ratio=decrease,fps=${fps},pad=512:512:(ow-iw)/2:(oh-ih)/2:color=black@0`,
+          '-vf', recortarQuadrado
+            ? `crop='min(iw,ih)':'min(iw,ih)',scale=512:512,fps=${fps}`
+            : `scale=512:512:force_original_aspect_ratio=decrease,fps=${fps},pad=512:512:(ow-iw)/2:(oh-ih)/2:color=black@0`,
           '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
           '-q:v', String(qualidade), '-preset', 'default',
           '-an', '-vsync', '0', tmpOut,
@@ -3794,7 +3796,7 @@ async function iniciar() {
               }
               if (!bufferFig) throw new Error('sem figurinha da categoria');
               const webpFig = categoriaFig
-                ? (await converterVideoParaSticker(bufferFig)) || (await converterParaSticker(bufferFig))
+                ? (await converterVideoParaSticker(bufferFig, true)) || (await converterParaSticker(bufferFig))
                 : await converterParaSticker(bufferFig);
               if (!webpFig) throw new Error('conversão falhou');
               await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpFig, 'Sants Bot', comando.replace(/^fig/, '')) }, { quoted: msg });
