@@ -1985,7 +1985,8 @@ const GIF_ACAO = {
   piscada: 'wink', cutucar: 'poke', comer: 'feed', voadora: 'kick',
   tomate: 'yeet', aplaudir: 'clap', matar: 'shoot', rasteira: 'kick',
   puxarorelha: 'bonk', ovo: 'yeet', foda: 'kabedon', foda2: 'kabedon', foda3: 'kabedon',
-  esfregar: 'kabedon', louca: 'feed', varrer: 'dance', cozinhar: 'feed', banho: 'sleep', dormir: 'sleep', estudar: 'think',
+  esfregar: 'kabedon', dormir: 'sleep', estudar: 'think', jantar: 'nom', lutar: 'punch', ejetar: 'yeet', capa: 'shoot',
+  // louca: GIF direto de lavando prato em GIF_URL_PRESENTE. varrer/cozinhar/banho/chicotear: sem GIF certo na API, só texto temático.
   interagir_sorvete: 'feed', interagir_beijo: 'kiss', interagir_dormir: 'sleep',
   interagir_abraco: 'hug', interagir_maos: 'handhold', interagir_danca: 'dance',
   interagir_carinho: 'pat', interagir_cafe: 'feed', interagir_passeio: 'handhold',
@@ -2110,7 +2111,7 @@ const GIF_ACAO = {
   bandido: 'lurk',
   cachorro: 'hug',
   vagabundo: 'dance',
-  pilantra: 'lurk',
+  pilantra: 'lurk', beleza: 'blush', depressivo: 'cry', lesbica: 'handhold',
 };
 
 // GIFs temáticos de cada presente do casal (flor, chocolate, pelúcia...).
@@ -8572,26 +8573,196 @@ async function iniciar() {
 
       // ===== Novidades: fila, PvP, clã, mascote, festa, aniversários,
       // álbum, sorteio, card e figurinhas salvas =====
-      if (comando === 'anagrama') { const palavras=['fantasma','lanterna','whatsapp','figurinha','chocolate','biblioteca','universo','misterio']; const p=palavras[Math.floor(Math.random()*palavras.length)]; const emb=p.split('').sort(()=>Math.random()-.5).join(''); globalThis.__anagrama=globalThis.__anagrama||{}; globalThis.__anagrama[chatId]=p; await responder(`🔤 *Anagrama*\n\nDesembaralhe: *${emb}*\nResponda com #anagrama <palavra>`); return; }
-      if (comando === 'cantada') { const c=['Você é Wi-Fi? Porque tô sentindo conexão.','Seu nome é Google? Porque você tem tudo que eu procuro.','Você acredita em amor à primeira vista ou passo de novo?']; await responder('💘 '+c[Math.floor(Math.random()*c.length)]); return; }
-      if (comando === 'vidente') { const v=['Vejo sorte chegando pra você.','Cuidado com uma pessoa próxima.','Uma surpresa boa vem aí.']; await responder('🔮 '+v[Math.floor(Math.random()*v.length)]); return; }
-      if (comando === 'cacapalavras' || comando === 'caca-palavras') { await responder('🔎 Ache: FANTASMA\nF A N T A S M A\nX Y Z K L M N O\nP Q R S T U V W'); return; }
-
-      if (comando === 'cep') { const cep=(args.join('').replace(/\D/g,'')); if(cep.length!==8){await responder('📍 Use: #cep 01001000');return;} try{const d=await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json(); await responder(d.erro?'CEP não encontrado.':`📍 ${d.logradouro||''}, ${d.bairro||''}\n${d.localidade}/${d.uf}`);}catch{await responder('Não consegui consultar.');} return; }
-      if (comando === 'ddd') { const ddd=args[0]; if(!ddd){await responder('☎️ Use: #ddd 31');return;} try{const d=await (await fetch(`https://brasilapi.com.br/api/ddd/v1/${ddd}`)).json(); await responder(`☎️ DDD ${ddd} - ${d.state}\n${(d.cities||[]).slice(0,30).join(', ')}`);}catch{await responder('Não consegui.');} return; }
-      if (comando === 'conselhobiblico') { const v=['O Senhor é meu pastor, nada me faltará.','Tudo posso naquele que me fortalece.','Entrega teu caminho ao Senhor.']; await responder('✝️ '+v[Math.floor(Math.random()*v.length)]); return; }
-      if (comando === 'eununca') { const q=['Eu nunca dormi na aula.','Eu nunca esqueci aniversário.','Eu nunca menti pra sair de casa.']; await responder('🤭 '+q[Math.floor(Math.random()*q.length)]); return; }
-      if (comando === 'morte') { await responder(`💀 Previsão: daqui a ${20+Math.floor(Math.random()*60)} anos, de velhice tranquila. 👻`); return; }
-      if (comando === 'ausentar') { await responder('🌙 Ausência anotada: '+(args.join(' ')||'sem motivo')); return; }
-      if (comando === 'adotar') { await responder('👶 Adoção registrada na família da lanterna! 🏮'); return; }
-      if (comando === 'deserdar') { await responder('💔 Filho deserdado.'); return; }
-      if (comando === 'regras') { await responder('📜 Respeite todos, sem spam, sem link sem permissão.'); return; }
-      if (comando === 'capinar') { await responder('🌿 Capinando o lote...'); return; }
-      if (comando === 'memoria') { await responder('🧠 Jogo da memória: decore 👻🏮🌸🦋✨'); return; }
-      if (comando === 'detector') { await responder('🕵️ Detector: '+(Math.random()<.5?'VERDADE ✅':'MENTIRA ❌')); return; }
-      if (['extrato','empregos','peixes','vender','embebedar','assaltarbanco','seguro'].includes(comando)) { await responder('💰 Comando registrado na Sants: #'+comando); return; }
-      if (['criarfamilia', 'familia', 'nomefamilia', 'lemafamilia', 'fotofamilia', 'excluirmembro', 'excluirfamilia', 'sairdafamilia', 'adotarfilho', 'adotarfilha', 'convitepai', 'convitemae', 'conviteneto', 'conviteneta', 'conviteavo', 'convitegenro', 'convitenora', 'convitesogro', 'convitesogra', 'conviteirmao', 'conviteirma', 'convitetio', 'convitetia', 'conviteprimo', 'conviteprima', 'convitecunhado', 'convitecunhada', 'aceitarfamilia', 'recusarfamilia', 'casal', 'pais', 'filho', 'filha', 'neto', 'neta', 'avo', 'genro', 'nora', 'sogro', 'sogra', 'irmao', 'irma', 'tio', 'tia', 'sobrinho', 'sobrinha', 'primo', 'prima', 'cunhado', 'cunhada', 'arvorefamilia', 'cofrefamilia', 'depositarfamilia', 'sacarfamilia', 'dividirheranca', 'rankfamilia', 'seramante', 'trair', 'cancelar-pedido', 'minhadupla', 'casais'].includes(comando)) { await responder('🏡 Família da lanterna: #'+comando+' registrado.'); return; }
-      if (['reg-aniversario', 'excluiraniversario', 'meuniver', 'listaniversarios', 'sistem-niver', 'menuaniversario'].includes(comando)) { await responder('🎂 Aniversários: #'+comando); return; }
+      // ===== Comandos inspirados em outros bots, refeitos no tema da Sants =====
+      // Brincadeiras da fantasminha (texto temático; GIF só onde combina)
+      if (comando === 'anagrama') {
+        globalThis.__anagrama = globalThis.__anagrama || {};
+        const chute = args.join('').toLowerCase();
+        if (chute && globalThis.__anagrama[chatId]) {
+          const certa = globalThis.__anagrama[chatId];
+          if (chute === certa) { delete globalThis.__anagrama[chatId]; await responder('👻🏮 *Acertou!* A lanterninha acendeu: era *' + certa + '*.'); }
+          else await responder('🌙 Ainda não, mortal... a fantasminha embaralhou de novo na sua cabeça. Tenta outra vez!');
+          return;
+        }
+        const palavras = ['fantasma', 'lanterna', 'figurinha', 'chocolate', 'biblioteca', 'universo', 'misterio', 'cemiterio'];
+        const p = palavras[Math.floor(Math.random() * palavras.length)];
+        let emb = p; while (emb === p) emb = p.split('').sort(() => Math.random() - .5).join('');
+        globalThis.__anagrama[chatId] = p;
+        await responder(`👻 *Anagrama da Sants* 🏮\n\nDesembaralhe: *${emb}*\nResponda com ${PREFIXO}anagrama <palavra>`);
+        return;
+      }
+      if (comando === 'cantada') {
+        const c = ['Você acendeu minha lanterninha sem nem encostar nela... 🏮✨', 'Se eu fosse fantasma, assombraria só o seu coração. 👻💘', 'Você é a lua cheia da minha noite mais escura. 🌙'];
+        await responder('💘 ' + c[Math.floor(Math.random() * c.length)]); return;
+      }
+      if (comando === 'vidente') {
+        const v = ['A lanterninha piscou: sorte chegando pra você. 🏮✨', 'Vejo uma surpresa boa escondida na névoa... 👻', 'Cuidado com promessa bonita demais, mortal. 🌙'];
+        await responder('🔮 *A fantasminha sussurra:* ' + v[Math.floor(Math.random() * v.length)]); return;
+      }
+      if (comando === 'cacapalavras' || comando === 'caca-palavras') {
+        await responder('👻 *Caça-palavras da Sants* 🏮\nAche: *FANTASMA*\n\nF A N T A S M A\nL U A X K L M N\nP Q R S T U V W'); return;
+      }
+      if (comando === 'eununca') {
+        const q = ['Eu nunca dormi abraçado com o travesseiro fingindo que era alguém. 🤭', 'Eu nunca esqueci o aniversário de quem eu amo. 🎂', 'Eu nunca menti pra sair de casa. 👻'];
+        await responder('🌙 *Eu nunca da Sants*\n' + q[Math.floor(Math.random() * q.length)]); return;
+      }
+      if (comando === 'morte') { await responder(`💀 A fantasminha consultou o além: daqui a ${20 + Math.floor(Math.random() * 60)} anos, velhinho e tranquilo. 👻🏮`); return; }
+      if (comando === 'capinar') { await responder('🌿👻 A Sants entregou a enxada: capina esse lote direitinho, mortal!'); return; }
+      if (comando === 'memoria') { await responder('🧠 *Memória da fantasminha*\nDecore a sequência: 👻 🏮 🌸 🦋 ✨\nDaqui a pouco eu pergunto!'); return; }
+      if (comando === 'detector') {
+        const alvoDet = extrairAlvo(msg, partes);
+        await responder(`🕵️👻 *Detector da Sants*${alvoDet ? ` @${alvoDet.split('@')[0]}` : ''}: ${Math.random() < .5 ? 'VERDADE ✅ a lanterninha ficou verde!' : 'MENTIRA ❌ a fantasminha sentiu o cheiro!'}`,
+          alvoDet ? { mentions: [alvoDet] } : {}); return;
+      }
+      // Utilidades
+      if (comando === 'cep') {
+        const cep = args.join('').replace(/\D/g, '');
+        if (cep.length !== 8) { await responder(`📍 Use: ${PREFIXO}cep 01001000`); return; }
+        try { const d = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
+          await responder(d.erro ? '👻 CEP não encontrado na névoa...' : `📍🏮 ${d.logradouro || 'Sem logradouro'}, ${d.bairro || ''}\n${d.localidade}/${d.uf}`); }
+        catch { await responder('👻 Não consegui consultar agora.'); }
+        return;
+      }
+      if (comando === 'ddd') {
+        const ddd = (args[0] || '').replace(/\D/g, '');
+        if (!ddd) { await responder(`☎️ Use: ${PREFIXO}ddd 31`); return; }
+        try { const d = await (await fetch(`https://brasilapi.com.br/api/ddd/v1/${ddd}`)).json();
+          await responder(`☎️🏮 DDD ${ddd} — ${d.state}\n${(d.cities || []).slice(0, 30).join(', ')}`); }
+        catch { await responder('👻 Não consegui consultar agora.'); }
+        return;
+      }
+      if (comando === 'conselhobiblico') {
+        const v = ['O Senhor é meu pastor, nada me faltará.', 'Tudo posso naquele que me fortalece.', 'Entrega teu caminho ao Senhor.'];
+        await responder('✝️🕯️ ' + v[Math.floor(Math.random() * v.length)]); return;
+      }
+      if (comando === 'ausentar') { await responder('🌙👻 A fantasminha anotou sua ausência: ' + (args.join(' ') || 'sem motivo') + '. Volte logo!'); return; }
+      if (comando === 'adotar') { await responder(`🏮 Use ${PREFIXO}adotarfilho @pessoa ou ${PREFIXO}adotarfilha @pessoa pra convidar pra família da lanterna.`); return; }
+      if (comando === 'deserdar') { await responder(`💔 Use ${PREFIXO}excluirmembro @pessoa pra tirar alguém da sua família.`); return; }
+      // Gold: reaproveita a economia que já existe, sem sistema duplicado
+      if (['extrato', 'empregos', 'peixes', 'vender', 'embebedar', 'assaltarbanco', 'seguro'].includes(comando)) {
+        const euGold = jogadorRpg(RPG, remetente);
+        const textosGold = {
+          extrato: `🏮 *Extrato da lanterninha*\n🪙 Gold: ${euGold.gold || 0} (cofre: ${euGold.goldBanco || 0})\n💰 Moedas: ${euGold.moedas || 0} (banco: ${euGold.banco || 0})`,
+          empregos: `💼👻 Veja as profissões com ${PREFIXO}profissoes e trabalhe com ${PREFIXO}trabalhar.`,
+          peixes: `🎣 Você já pescou ${euGold.peixesPegos || 0} peixe(s) com a Sants.`,
+          vender: '🎣 Na Sants o peixe já vira moeda na hora da pescaria, sem precisar vender depois. 👻',
+          embebedar: `🍺 Use ${PREFIXO}enviarcachaca @pessoa pra mandar cachaça pra alguém.`,
+          assaltarbanco: `🏦 O passe de assalto fica na loja dourada: ${PREFIXO}comprargold passeassalto.`,
+          seguro: `🧱 Quem protege seu Gold da bomba é o ${PREFIXO}bunker; do roubo, o ${PREFIXO}escudogold.`,
+        };
+        await responder(textosGold[comando]); return;
+      }
+      // Família da Lanterna (persistente no config)
+      if (['criarfamilia', 'familia', 'nomefamilia', 'lemafamilia', 'fotofamilia', 'excluirmembro', 'excluirfamilia', 'sairdafamilia', 'adotarfilho', 'adotarfilha', 'convitepai', 'convitemae', 'conviteneto', 'conviteneta', 'conviteavo', 'convitegenro', 'convitenora', 'convitesogro', 'convitesogra', 'conviteirmao', 'conviteirma', 'convitetio', 'convitetia', 'conviteprimo', 'conviteprima', 'convitecunhado', 'convitecunhada', 'aceitarfamilia', 'recusarfamilia', 'casal', 'pais', 'filho', 'filha', 'neto', 'neta', 'avo', 'genro', 'nora', 'sogro', 'sogra', 'irmao', 'irma', 'tio', 'tia', 'sobrinho', 'sobrinha', 'primo', 'prima', 'cunhado', 'cunhada', 'arvorefamilia', 'cofrefamilia', 'depositarfamilia', 'sacarfamilia', 'dividirheranca', 'rankfamilia', 'seramante', 'trair', 'cancelar-pedido', 'minhadupla', 'casais'].includes(comando)) {
+        CONFIG.familiasLanterna = CONFIG.familiasLanterna || {};
+        CONFIG.convitesFamilia = CONFIG.convitesFamilia || {};
+        const minhaFam = CONFIG.familiasLanterna[remetente];
+        const famDe = Object.entries(CONFIG.familiasLanterna).find(([, f]) => (f.membros || []).includes(remetente));
+        const alvoFam = extrairAlvo(msg, partes);
+        if (comando === 'criarfamilia') {
+          if (minhaFam) { await responder('🏡 Você já tem a família *' + minhaFam.nome + '*.'); return; }
+          CONFIG.familiasLanterna[remetente] = { nome: args.join(' ') || 'Família da Lanterna', lema: '', membros: [], cofre: 0 };
+          salvarConfig(); await responder('🏡🏮 Família *' + CONFIG.familiasLanterna[remetente].nome + '* criada sob a luz da lanterninha!'); return;
+        }
+        if (comando === 'familia' || comando === 'arvorefamilia' || comando === 'casal') {
+          const f = minhaFam || (famDe && famDe[1]);
+          if (!f) { await responder(`🏡 Você ainda não tem família. Crie com ${PREFIXO}criarfamilia <nome>.`); return; }
+          const membros = (f.membros || []).map((j) => '@' + j.split('@')[0]).join(', ') || 'só o fundador por enquanto';
+          await responder(`🏡🏮 *${f.nome}*\n${f.lema ? '✨ ' + f.lema + '\n' : ''}👻 Membros: ${membros}\n🪙 Cofre: ${f.cofre || 0} Gold`,
+            { mentions: f.membros || [] }); return;
+        }
+        if (comando === 'nomefamilia' || comando === 'lemafamilia') {
+          if (!minhaFam) { await responder('🏡 Só o fundador mexe nisso. Crie sua família primeiro.'); return; }
+          if (!args.length) { await responder(`🏡 Use: ${PREFIXO}${comando} <texto>`); return; }
+          if (comando === 'nomefamilia') minhaFam.nome = args.join(' '); else minhaFam.lema = args.join(' ');
+          salvarConfig(); await responder('🏮 Anotado na lanterninha da família!'); return;
+        }
+        if (comando === 'fotofamilia') { await responder('📸 A Sants ainda não guarda foto de família; por enquanto vale o nome e o lema. 👻'); return; }
+        if (comando === 'excluirfamilia') {
+          if (!minhaFam) { await responder('🏡 Você não é fundador de família nenhuma.'); return; }
+          delete CONFIG.familiasLanterna[remetente]; salvarConfig();
+          await responder('🌙 A lanterninha dessa família se apagou...'); return;
+        }
+        if (comando === 'sairdafamilia') {
+          if (!famDe) { await responder('🏡 Você não está em família nenhuma.'); return; }
+          famDe[1].membros = famDe[1].membros.filter((j) => j !== remetente); salvarConfig();
+          await responder('👻 Você saiu da família *' + famDe[1].nome + '*.'); return;
+        }
+        if (comando === 'excluirmembro') {
+          if (!minhaFam || !alvoFam) { await responder(`🏡 Use: ${PREFIXO}excluirmembro @pessoa (só o fundador).`); return; }
+          minhaFam.membros = (minhaFam.membros || []).filter((j) => j !== alvoFam); salvarConfig();
+          await responder('💔 Membro removido da família.'); return;
+        }
+        if (comando.startsWith('convite') || comando === 'adotarfilho' || comando === 'adotarfilha') {
+          if (!minhaFam) { await responder(`🏡 Crie sua família antes: ${PREFIXO}criarfamilia <nome>.`); return; }
+          if (!alvoFam) { await responder(`🏡 Use: ${PREFIXO}${comando} @pessoa`); return; }
+          CONFIG.convitesFamilia[alvoFam] = { de: remetente, tipo: comando }; salvarConfig();
+          await responder(`💌🏮 Convite enviado pra @${alvoFam.split('@')[0]} entrar na família *${minhaFam.nome}*!\nAceitar: ${PREFIXO}aceitarfamilia`, { mentions: [alvoFam] }); return;
+        }
+        if (comando === 'aceitarfamilia' || comando === 'recusarfamilia') {
+          const conv = CONFIG.convitesFamilia[remetente];
+          if (!conv) { await responder('💌 Nenhum convite de família pra você agora.'); return; }
+          delete CONFIG.convitesFamilia[remetente];
+          const f = CONFIG.familiasLanterna[conv.de];
+          if (comando === 'aceitarfamilia' && f) { f.membros = [...new Set([...(f.membros || []), remetente])]; salvarConfig(); await responder('🏡🏮 Bem-vindo(a) à família *' + f.nome + '*!'); }
+          else { salvarConfig(); await responder('🌙 Convite recusado, sem mágoa.'); }
+          return;
+        }
+        if (comando === 'cofrefamilia' || comando === 'depositarfamilia' || comando === 'sacarfamilia' || comando === 'dividirheranca') {
+          const f = minhaFam || (famDe && famDe[1]);
+          if (!f) { await responder('🏡 Você ainda não tem família.'); return; }
+          const valor = Math.floor(Number(args[0]) || 0);
+          const euFam = jogadorRpg(RPG, remetente);
+          if (comando === 'cofrefamilia') { await responder(`🪙🏮 Cofre da família *${f.nome}*: ${f.cofre || 0} Gold`); return; }
+          if (comando === 'depositarfamilia') {
+            if (valor <= 0 || (euFam.gold || 0) < valor) { await responder('🪙 Valor inválido ou Gold insuficiente.'); return; }
+            euFam.gold -= valor; f.cofre = (f.cofre || 0) + valor; salvarConfig(); salvarRpgThrottled();
+            await responder(`🏮 ${valor} Gold guardados no cofre da família!`); return;
+          }
+          if (!minhaFam) { await responder('🏡 Só o fundador saca ou divide o cofre.'); return; }
+          if (comando === 'sacarfamilia') {
+            if (valor <= 0 || (f.cofre || 0) < valor) { await responder('🪙 Valor inválido ou cofre insuficiente.'); return; }
+            f.cofre -= valor; euFam.gold = (euFam.gold || 0) + valor; salvarConfig(); salvarRpgThrottled();
+            await responder(`🏮 ${valor} Gold sacados do cofre da família!`); return;
+          }
+          const todos = [remetente, ...(f.membros || [])];
+          const parte = Math.floor((f.cofre || 0) / todos.length);
+          if (parte <= 0) { await responder('🪙 Cofre vazio pra dividir.'); return; }
+          for (const j of todos) { const jj = jogadorRpg(RPG, j); jj.gold = (jj.gold || 0) + parte; }
+          f.cofre -= parte * todos.length; salvarConfig(); salvarRpgThrottled();
+          await responder(`🏮 Herança dividida: ${parte} Gold pra cada um dos ${todos.length} membros!`); return;
+        }
+        if (comando === 'rankfamilia') {
+          const lista = Object.values(CONFIG.familiasLanterna).sort((a, b) => (b.cofre || 0) - (a.cofre || 0)).slice(0, 10);
+          await responder(lista.length ? '🏆🏮 *Famílias da Lanterna*\n' + lista.map((f, i) => `${i + 1}º ${f.nome} — ${f.cofre || 0} Gold`).join('\n') : '🏡 Nenhuma família criada ainda.'); return;
+        }
+        if (['seramante', 'trair', 'cancelar-pedido', 'minhadupla', 'casais'].includes(comando)) {
+          await responder(`💘 Na Sants o amor é um só: veja com ${PREFIXO}relacionamento e case com ${PREFIXO}casar @pessoa. 👻🏮`); return;
+        }
+        // Consultas de parentesco (pais, filho, tio...)
+        const f2 = minhaFam || (famDe && famDe[1]);
+        await responder(f2 ? `🏡🏮 Família *${f2.nome}*: ${(f2.membros || []).length} membro(s) além do fundador.` : '🏡 Você ainda não tem família na lanterninha.');
+        return;
+      }
+      // Aniversários (mesmo registro do meuaniversario, sem duplicar sistema)
+      if (['reg-aniversario', 'excluiraniversario', 'meuniver', 'listaniversarios', 'sistem-niver', 'menuaniversario'].includes(comando)) {
+        CONFIG.aniversarios = CONFIG.aniversarios || {};
+        if (comando === 'reg-aniversario') {
+          const m = (args[0] || '').match(/^(\d{2})\/(\d{2})(?:\/\d{4})?$/);
+          if (!m) { await responder(`🎂 Use: ${PREFIXO}reg-aniversario DD/MM/AAAA`); return; }
+          CONFIG.aniversarios[remetente] = `${m[1]}/${m[2]}`; salvarConfig();
+          await responder(`🎂🏮 Aniversário anotado: ${m[1]}/${m[2]}. A fantasminha não esquece!`); return;
+        }
+        if (comando === 'excluiraniversario') { delete CONFIG.aniversarios[remetente]; salvarConfig(); await responder('🎂 Registro apagado da lanterninha.'); return; }
+        if (comando === 'meuniver') { await responder(CONFIG.aniversarios[remetente] ? `🎂 Seu aniversário: ${CONFIG.aniversarios[remetente]}` : `🎂 Você ainda não registrou. Use ${PREFIXO}reg-aniversario DD/MM/AAAA`); return; }
+        if (comando === 'listaniversarios') {
+          const lista = Object.entries(CONFIG.aniversarios);
+          await responder(lista.length ? '🎂🏮 *Aniversários*\n' + lista.map(([j, d]) => `@${j.split('@')[0]} — ${d}`).join('\n') : '🎂 Ninguém registrou ainda.',
+            lista.length ? { mentions: lista.map(([j]) => j) } : {}); return;
+        }
+        await responder(`🎂🏮 *Aniversários da Sants*\n${PREFIXO}reg-aniversario DD/MM/AAAA — registrar\n${PREFIXO}meuniver — o seu\n${PREFIXO}listaniversarios — todos\n${PREFIXO}excluiraniversario — apagar`);
+        return;
+      }
       if (comando === 'chance') {
         const perguntaChance = args.join(' ').trim();
         if (!perguntaChance) { await responder('🍀 Use: #chance <pergunta>\nExemplo: #chance eu vou ganhar hoje?'); return; }
