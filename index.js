@@ -1351,6 +1351,18 @@ function contarComandosSants() {
   cacheContagemComandos = { principais, medidores, acoes, ranks, total: principais + medidores + acoes + ranks };
   return cacheContagemComandos;
 }
+
+function sugerirComando(errado) {
+  const nomes = new Set([...Object.keys(MEDIDORES), ...Object.keys(ACOES), ...Object.keys(RANKS)]);
+  try { const fonte = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+    for (const m of fonte.matchAll(/comando === '([a-z0-9_-]+)'/g)) nomes.add(m[1]);
+    for (const m of fonte.matchAll(/\[((?:'[a-z0-9_-]+',?\s*)+)\]\.includes\(comando\)/g)) for (const n of m[1].matchAll(/'([a-z0-9_-]+)'/g)) nomes.add(n[1]);
+  } catch {}
+  const dist = (a,b) => { const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]); for(let j=0;j<=b.length;j++)d[0][j]=j; for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; };
+  let melhor=null, menor=99;
+  for (const n of nomes) { const dd=dist(errado,n); if (dd<menor){menor=dd;melhor=n;} }
+  return menor <= Math.max(1, Math.floor(errado.length/3)) ? melhor : null;
+}
 function textoQuantosComandos(papel) {
   const c = contarComandosSants();
   const criados = Object.keys(CONFIG.comandosIA || {}).length;
@@ -9678,7 +9690,7 @@ async function iniciar() {
       }
 
       // Comando desconhecido com o prefixo — ajuda rápida, sem gastar IA.
-      await responder(`❓ Esse comando eu não conheço, mortal! Digite ${PREFIXO}menu para ver os comandos. Se quer conversar comigo, chama meu nome ou usa ${PREFIXO}ia <pergunta>. 👻`);
+      const sugestao = sugerirComando(comando); await responder(sugestao ? `❓ Você quis dizer ${PREFIXO}${sugestao}? 👻` : `❓ Esse comando eu não conheço, mortal! Digite ${PREFIXO}menu para ver os comandos. 👻`);
     } catch (erro) {
       console.error('Erro ao processar comando:', erro);
       try {
