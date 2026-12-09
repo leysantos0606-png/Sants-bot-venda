@@ -8582,7 +8582,7 @@ async function iniciar() {
         const perguntaChance = args.join(' ').trim();
         if (!perguntaChance) { await responder('🍀 Use: #chance <pergunta>\nExemplo: #chance eu vou ganhar hoje?'); return; }
         const pctChance = Math.floor(Math.random() * 101);
-        const fraseChance = pctChance >= 80 ? 'Quase certeza, mortal! 👻' : pctChance >= 50 ? 'As chances estão do seu lado! ✨' : pctChance >= 20 ? 'Difícil, mas não impossível... 🕯️' : 'Ih... melhor nem contar com isso. 💀';
+        const fraseChance = pctChance >= 80 ? 'Quase certeza que acontece! 👻' : pctChance >= 50 ? 'Mais provável acontecer do que não. ✨' : pctChance >= 20 ? 'Pouco provável... 🕯️' : 'Quase impossível acontecer. 💀';
         await responder(`🍀 *Chance*\n\n"${perguntaChance}"\n\n🎲 ${pctChance}% de chance\n${fraseChance}`);
         return;
       }
