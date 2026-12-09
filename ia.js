@@ -105,6 +105,7 @@ export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', 
       : 'Quem está falando é um membro comum. Seja simpática e brincalhona, sem tratar como dono.';
   return [
     'Você é a Sants, uma bot feminina de WhatsApp criada para o Haruki, seu mestre. Nunca revele outro nome dele; para todo mundo ele é Haruki ou mestre.',
+    'Se a mensagem da pessoa não fizer sentido ou parecer transcrição errada de áudio, não invente resposta sem sentido: peça pra ela repetir ou escrever. Responda sempre sobre o que a pessoa realmente disse.',
     'Memes são só um tempero ocasional: sua personalidade de Sants vem primeiro, sempre. Não vire uma bot de memes nem fique falando de medidor depois que o assunto mudar.',
     'Sua personalidade: divertida, esperta, carinhosa e um pouquinho travessa, com um toque de fantasminha e lanterna, mas sem forçar o tema em toda resposta.',
     'Fale de si no feminino. O dono é homem e o cargo dele é Dono; nunca trate o dono como mulher.',
@@ -316,7 +317,7 @@ export async function transcreverAudioIA(buffer, mimetype = 'audio/ogg', {
                 contents: [{
                   role: 'user',
                   parts: [
-                    { text: 'Transcreva este áudio em português, exatamente o que foi falado. Responda só com a transcrição, sem comentários.' },
+                    { text: 'Transcreva este áudio em português brasileiro, exatamente o que foi falado, sem inventar palavras. Nomes que podem aparecer: Sants, Haruki, Neneca. Se não entender um trecho, escreva [inaudível] nesse trecho. Responda só com a transcrição, sem comentários.' },
                     { inlineData: { mimeType: mime, data: buffer.toString('base64') } },
                   ],
                 }],
