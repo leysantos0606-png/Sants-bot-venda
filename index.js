@@ -1356,15 +1356,15 @@ function textoQuantosComandos(papel) {
 function textoQuantosComandosMenu(textoUsuario, papel) {
   const t = String(textoUsuario || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const menus = [
-    [/figurinha|\bfig\b|menufig/, 'Menu Figurinhas', () => textoMenuFigurinhas(CONFIG.dono, '!')],
-    [/\brpg\b/, 'Menu RPG', () => textoMenuRpg(CONFIG.dono, '!')],
-    [/\bgold\b/, 'Menu Gold', () => textoMenuGold(CONFIG.dono, '!')],
+    [/figurinha|fig/, 'Menu Figurinhas', () => textoMenuFigurinhas(CONFIG.dono, '!')],
+    [/rpg/, 'Menu RPG', () => textoMenuRpg(CONFIG.dono, '!')],
+    [/gold/, 'Menu Gold', () => textoMenuGold(CONFIG.dono, '!')],
     [/download|baixar/, 'Menu Download', () => textoMenuDownload(CONFIG.dono, '!')],
     [/aluguel/, 'Menu Aluguel', () => textoMenuAluguel(CONFIG.dono, '!')],
     [/brincadeira|diversao/, 'Menu Brincadeiras', () => textoMenuBrincadeiras(CONFIG.dono, '!')],
-    [/utilidade|\butil\b/, 'Menu Utilidades', () => textoMenuUtilidades(CONFIG.dono, '!')],
-    [/\badm\b|admin/, 'Menu Adm', () => textoMenuAdm(CONFIG.dono, '!')],
-    [/\bdono\b/, 'Menu Dono', () => textoMenuDono(CONFIG.dono, '!')],
+    [/utilidade|menuutil/, 'Menu Utilidades', () => textoMenuUtilidades(CONFIG.dono, '!')],
+    [/adm|admin/, 'Menu Adm', () => textoMenuAdm(CONFIG.dono, '!')],
+    [/dono/, 'Menu Dono', () => textoMenuDono(CONFIG.dono, '!')],
     [/principal/, 'Menu Principal', () => textoMenu(CONFIG.dono, '!')],
   ];
   const achado = menus.find(([re]) => re.test(t));
@@ -1404,7 +1404,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
   if (nomeFixoPapel) nome = nomeFixoPapel;
   if (agora - (ultimoUsoIA.get(chave) || 0) < 4000) return false;
   ultimoUsoIA.set(chave, agora);
-  if (/quantos comandos/i.test(textoUsuario)) {
+  if (/quantos? comandos?/i.test(textoUsuario)) {
     await sock.sendMessage(chatId, { text: textoQuantosComandosMenu(textoUsuario, papel) || textoQuantosComandos(papel) }, { quoted: msg }).catch(() => {});
     return true;
   }
