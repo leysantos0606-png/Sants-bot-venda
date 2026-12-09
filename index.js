@@ -1676,13 +1676,13 @@ function interpretarComando(texto) {
     return { comando: 'play', args: argsMusica, partes: ['play', ...argsMusica] };
   }
   const natural = texto.trim().toLowerCase().replace(/^@\d+\s*/, '').replace(/^sants[,!]?\s+/, '');
-  if (/^sants\b/i.test(texto.trim())) {
-    const mHorario = natural.match(/^(fecha|feche|fechar|abre|abrir) (o )?(grupo|gp)\b.*?(\d{1,2})(?::(\d{2})|h(\d{2})?)?\s*(da noite|da manh[aã]|da tarde|h|horas?)?/);
+  {
+    const mHorario = natural.match(/^(fecha|feche|fechar|abre|abrir) (o )?(grupo|gp)\b.*?(\d{1,2})(?::(\d{2})|h(\d{2})?)?\s*(?:horas?\s*)?(da noite|da manh[aã]|da tarde|h|horas?)?/);
     if (mHorario && (mHorario[5] || mHorario[6] || mHorario[7])) {
       let hora = Number(mHorario[4]);
       const minuto = Number(mHorario[5] || mHorario[6] || 0);
       const periodo = mHorario[7] || '';
-      if ((periodo.includes('noite') || periodo.includes('tarde')) && hora < 12) hora += 12;
+      if (periodo.includes('noite') && hora === 12) hora = 0; else if ((periodo.includes('noite') || periodo.includes('tarde')) && hora < 12) hora += 12;
       if (hora <= 23 && minuto <= 59) {
         const fecharEmNatural = mHorario[1].startsWith('fech');
         return { comando: 'tempo-pg', args: [fecharEmNatural ? 'fechar' : 'abrir', `${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`], partes: [], natural: true };
