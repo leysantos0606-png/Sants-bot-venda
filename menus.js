@@ -1387,7 +1387,7 @@ export const PAGAMENTO_REGEX =
   /chave\s+pix|copia\s+e\s+cola|qr\s*code.*pix|pix.*(pagamento|pagar|r\$)|pagamento\s+via\s+pix|pague.*pix|envie.*pix|pix\s*:\s*\S+|meu pix|pix e |pix é|chave\s+aleat[oó]ria/i;
 
 export const PALAVROES = [
-  'porra', 'caralho', 'merda', 'puta', 'puto', 'fdp', 'vsf', 'krl', 'crlh', 'buceta',
+  'porra', 'caralho', 'merda', 'puta', 'puto', 'fdp', 'vsf', 'vsfd', 'vsfdr', 'krl', 'crlh', 'buceta',
   'pica', 'fodase', 'foda-se', 'foda', 'arrombado', 'arrombada', 'cuzao', 'cuzona', 'cacete', 'bosta',
   'tmnc', 'vtnc', 'tnc', 'pqp', 'cu', 'viado', 'corno', 'corna', 'desgraca', 'desgracado', 'desgracada',
   'vagabundo', 'vagabunda', 'piranha', 'otario', 'otaria', 'idiota', 'imbecil', 'babaca', 'trouxa',

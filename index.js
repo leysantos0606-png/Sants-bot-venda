@@ -1450,9 +1450,9 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
   if (ehGrupoMsg && (papel === 'dono' || papel === 'subdona')) {
     const tNat = textoUsuario.replace(/^\[A pessoa mandou um áudio dizendo: (.*)\]$/s, '$1').trim();
     const tMin = tNat.toLowerCase();
-    const responderNat = async (textoResp) => {
+    const responderNat = async (textoResp, mentionsNat) => {
       if (responderAudio) { try { await enviarVozSants(sock, chatId, msg, textoResp); return; } catch {} }
-      await sock.sendMessage(chatId, { text: textoResp }, { quoted: msg }).catch(() => {});
+      await sock.sendMessage(chatId, { text: textoResp, ...(mentionsNat?.length ? { mentions: mentionsNat } : {}) }, { quoted: msg }).catch(() => {});
     };
     const acharPorNome = (nomeBusca) => { const menc=(contextoDaMensagem(msg)?.mentionedJid||[]).filter(j=>j&&!String(j).includes(sock.user?.id?.split(':')[0]||'__')); if(menc.length) return menc[0];
       const mapa = nomesRecentes.get(chatId);
@@ -1489,14 +1489,20 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
         : 'Não tenho horário programado pra fechar ou abrir esse grupo ainda.');
       return true;
     }
-    if ((mNat = tNat.match(/(?:olha|vigia|fica de olho n[oa]) (?:o |a )?([\p{L}]+).*se (?:ele |ela )?xingar.*(?:pode )?(banir|mutar)/iu))) {
-      const alvoVig = acharPorNome(mNat[1]);
-      if (!alvoVig) { await responderNat(`Não sei quem é ${mNat[1]} ainda. Marca a pessoa pra mim que eu fico de olho.`); return true; }
+    if ((mNat = tNat.match(/(?:fica\s+de\s+olho|fica\s+vigiando|vigia(?:r)?|olha)\b(.*?)\bse\s+(?:ele\s+|ela\s+)?xing\w*\b.*?\b(banir|bane|ban|mutar|muta|silenciar)\b/iu))) {
+      const nomeVig = (mNat[1].replace(/@\d+/g, ' ').match(/@?[\p{L}][\p{L}\p{N}_-]*/gu) || [])
+        .map((t) => t.replace(/^@/, ''))
+        .filter((t) => !/^(no|na|em|o|a|ele|ela|sants)$/i.test(t))
+        .pop() || '';
+      const alvoVig = acharPorNome(nomeVig || '__sem_nome__');
+      if (!alvoVig) { await responderNat(`Não sei quem é ${nomeVig || 'essa pessoa'} ainda. Marca a pessoa pra mim que eu fico de olho. 👻`); return true; }
+      const acaoVigNat = /^ban/i.test(mNat[2]) ? 'banir' : 'mutar';
       const gNat = configGrupo(chatId);
       gNat.vigiar = gNat.vigiar || {};
-      gNat.vigiar[alvoVig] = mNat[2].toLowerCase();
+      gNat.vigiar[alvoVig] = acaoVigNat;
       salvarConfig();
-      await responderNat(`Pode deixar! Tô de olho no ${mNat[1]}. Se xingar, eu ${mNat[2].toLowerCase() === 'banir' ? 'bano' : 'muto'} na hora.`);
+      const quemMandaVig = papel === 'dono' ? ', mestre' : ', chefinha';
+      await responderNat(`👻🏮 Pode deixar${quemMandaVig}! Lanterninha acesa e olho aberto em @${alvoVig.split('@')[0]}: se xingar, eu ${acaoVigNat === 'banir' ? 'bano' : 'muto'} na hora.`, [alvoVig]);
       return true;
     }
     if ((mNat = tNat.match(/(?:o |a )?@?([\p{L}]+) t[aá] (?:muito )?chato.*(?:pode )?(banir|mutar)/iu))) {
@@ -3237,6 +3243,37 @@ async function iniciar() {
             return false;
           }
         };
+        // Vigia do dono/subdona ("fica de olho no @pessoa, se xingar
+        // pd banir"): vem ANTES das proteções — senão o antipalavrão
+        // advertia e retornava, e a vigia nunca punia. Vale xingamento
+        // abreviado (tmnc, vsfdr, fdp...) via temPalavrao.
+        {
+          const vigias = cfgGrupo.vigiar || {};
+          const chaveVig = Object.keys(vigias).find((id) =>
+            mesmoJid(id, remetente) || (remetenteAlt && mesmoJid(id, remetenteAlt)));
+          if (chaveVig && texto && temPalavrao(textoSemInvisiveis(texto))) {
+            const acaoVig = vigias[chaveVig];
+            delete vigias[chaveVig];
+            salvarConfig();
+            await apagarAtual();
+            if (acaoVig === 'banir') {
+              try {
+                await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
+                await avisar(`👻🏮 Eu tava de olho! @${remetente.split('@')[0]} xingou, então a lanterninha apagou pra ele: banido, como mandaram!`);
+              } catch {
+                if (!cfgGrupo.mutes.includes(remetente)) cfgGrupo.mutes.push(remetente);
+                salvarConfig();
+                await avisar(`👻 @${remetente.split('@')[0]} xingou e eu tentei banir, mas não consegui — preciso ser admin do grupo. Mutei ele por enquanto. 🏮`);
+              }
+            } else {
+              if (!cfgGrupo.mutes.includes(remetente)) cfgGrupo.mutes.push(remetente);
+              if (remetenteAlt && !cfgGrupo.mutes.includes(remetenteAlt)) cfgGrupo.mutes.push(remetenteAlt);
+              salvarConfig();
+              await avisar(`👻🏮 Eu tava de olho! @${remetente.split('@')[0]} xingou, então foi mutado, como mandaram.`);
+            }
+            return;
+          }
+        }
         // Anti-mídia: vídeo/imagem/áudio/documento/contato/figurinha
         // proibidos no grupo — apaga e expulsa quem mandou.
         {
@@ -3687,15 +3724,6 @@ async function iniciar() {
     }
 
 
-    if (ehGrupoMsg && texto && configGrupo(chatId).vigiar?.[remetente] && !souDonoOuSub
-      && /\b(merda|porra|caralho|fdp|vtnc|tmnc|puta|desgra[cç]a|idiota|imbecil|ot[aá]rio)\b/i.test(texto)) {
-      const acaoVig = configGrupo(chatId).vigiar[remetente];
-      delete configGrupo(chatId).vigiar[remetente]; salvarConfig();
-      if (acaoVig === 'banir') { try { await sock.groupParticipantsUpdate(chatId, [remetente], 'remove'); } catch {} }
-      else { const gVig = configGrupo(chatId); if (!gVig.mutes.includes(remetente)) { gVig.mutes.push(remetente); salvarConfig(); } }
-      await sock.sendMessage(chatId, { text: `👻 Eu tava de olho! Xingou, então ${acaoVig === 'banir' ? 'foi banido' : 'foi mutado'}, como o mestre mandou.` }).catch(() => {});
-      return;
-    }
 
     // Recado para o dono: se alguém pede para mandar/falar algo para o
     // dono/mestre, a Sants entrega de verdade no PV dele na hora,
@@ -3838,11 +3866,15 @@ async function iniciar() {
         respeitaModoDono = ehAdmin(participantesIA, remetente)
           || !!(remetenteAlt && ehAdmin(participantesIA, remetenteAlt));
       }
-      if (chamada.chamar && iaLigada && respeitaModoDono) {
+      const pedidoVigiar = ehGrupoMsg && souDonoOuSub
+        && /(?:fica\s+de\s+olho|fica\s+vigiando|vigia(?:r)?|olha)\b.*?\bse\s+(?:ele\s+|ela\s+)?xing\w*\b.*?\b(?:banir|bane|ban|mutar|muta|silenciar)\b/iu.test(texto);
+      if (((chamada.chamar && iaLigada) || pedidoVigiar) && respeitaModoDono) {
         const citada = textoDaMensagemCitada(msg);
-        const textoParaIA = citada && !respondeuBot
-          ? `[Mensagem citada: ${citada.slice(0, 500)}]\n${chamada.textoLimpo}`
-          : chamada.textoLimpo;
+        const textoParaIA = pedidoVigiar && !chamada.chamar
+          ? texto
+          : citada && !respondeuBot
+            ? `[Mensagem citada: ${citada.slice(0, 500)}]\n${chamada.textoLimpo}`
+            : chamada.textoLimpo;
         await conversarComIA({
           sock,
           msg,
