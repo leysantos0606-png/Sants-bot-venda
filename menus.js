@@ -862,11 +862,17 @@ const FRASES_IRMAO_ENTRA = [
   '🩸 Meu irmão Haru chegou ao grupo! 👻 Não briga comigo, viu?',
   '🦇 O Haru entrou! Meu irmão tá de olho em todo mundo agora. 👻',
   '👁️ Meu irmão chegou! Se comportem, que ele vigia tudo. 👻',
+  '😏 Olha quem chegou... meu irmãozinho emburrado! 👻',
+  '🩸 O Haru entrou! Não faz cara feia pra mim, chato. 👻',
+  '🦇 Meu irmão apareceu! Veio vigiar ou veio me encher? 👻',
 ];
 const FRASES_IRMAO_SAI = [
   '🩸 Meu irmão Haru saiu do grupo... 👻 Volta logo, chato!',
   '🦇 O Haru foi embora. Fico eu cuidando daqui. 👻',
   '👁️ Meu irmão saiu... sem ele vigiando, hein? 👻',
+  '😏 Fugiu, irmãozinho? Medo de mim, foi? 👻',
+  '🩸 O Haru saiu! Tá, vou fingir que não vou sentir falta. 👻',
+  '🦇 Meu irmão foi embora... volta logo pra eu te zoar. 👻',
 ];
 export function textoChegadaIrmao(jid) {
   return FRASES_IRMAO_ENTRA[Math.floor(Math.random() * FRASES_IRMAO_ENTRA.length)];
