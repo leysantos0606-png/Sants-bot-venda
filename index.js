@@ -1210,6 +1210,7 @@ const ultimoAvisoCooldown = new Map();
 // Conversa com IA: últimas mensagens por pessoa/conversa, só em memória.
 // Não salva conversa em arquivo; ao reiniciar, a Sants esquece o assunto.
 const historicoIA = new Map();
+try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) historicoIA.set(k,v); } catch {}
 const ultimoMedidor = new Map();
 const ultimoUsoIA = new Map();
 const ultimoAvisoIASemChave = new Map();
@@ -1467,6 +1468,9 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     if (historicoIA.size > 200) {
       const maisAntiga = [...historicoIA.entries()].sort((a, b) => a[1].atualizadoEm - b[1].atualizadoEm)[0]?.[0];
       if (maisAntiga) historicoIA.delete(maisAntiga);
+    }
+    try { fs.writeFileSync(path.join(__dirname,'historico-ia.json'), JSON.stringify(Object.fromEntries(historicoIA))); } catch {}
+    if (false) {
     }
   } catch (erro) {
     console.error('Erro na IA da Sants:', erro.message);
