@@ -62,7 +62,7 @@ export function rankearCandidatos(busca, candidatos) {
     let pontos = -extras;
     if (/topic$/i.test(String(c.canal || '').trim())) pontos += 2;
     if (palavras.some((p)=>tokens(c.canal).includes(p))) pontos += 5;
-    if (/lives|react/i.test(String(c.canal||''))) pontos -= 10;
+    if (/lives|react/i.test(String(c.canal||''))) pontos -= 100;
     if (/official audio|audio oficial/i.test(c.titulo)) pontos += 1;
     resultado.push({ ...c, pontos });
   }
