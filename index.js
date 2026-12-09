@@ -1503,8 +1503,12 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       const alvoChato = acharPorNome(mNat[1]);
       if (!alvoChato) { await responderNat(`Não sei quem é ${mNat[1]} ainda. Marca a pessoa pra mim.`); return true; }
       const gNat = configGrupo(chatId);
-      if (!gNat.mutes.includes(alvoChato)) { gNat.mutes.push(alvoChato); salvarConfig(); }
-      await responderNat(`Ele tava chato mesmo! Mutei ele pra se acalmar. Se continuar, eu bano.`);
+      if (!gNat.mutes.includes(alvoChato)) gNat.mutes.push(alvoChato);
+      // Vigia do mute: se continuar mandando mensagem (5 em 5 min), bane.
+      gNat.muteChato = gNat.muteChato || {};
+      gNat.muteChato[alvoChato] = { desde: Date.now(), tentativas: [] };
+      salvarConfig();
+      await responderNat(`Ele tava chato mesmo! Mutei ele pra se acalmar. Se mandar 5 mensagens em 5 minutos, eu bano de verdade. 👻🏮`);
       return true;
     }
 
@@ -1532,7 +1536,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       const alvoMais = acharPorNome(mNat[2]);
       if (!alvoMais) { await responderNat(`Não sei quem é ${mNat[2]} ainda. Marca a pessoa pra mim.`); return true; }
       const gNat = configGrupo(chatId);
-      if (/desmuta/i.test(mNat[1])) { gNat.mutes = gNat.mutes.filter((id) => id !== alvoMais); salvarConfig(); await responderNat(`Pronto! Desmutei o ${mNat[2]}.`); }
+      if (/desmuta/i.test(mNat[1])) { gNat.mutes = gNat.mutes.filter((id) => id !== alvoMais); if (gNat.muteChato) delete gNat.muteChato[alvoMais]; salvarConfig(); await responderNat(`Pronto! Desmutei o ${mNat[2]}.`); }
       else if (/adverte/i.test(mNat[1])) { gNat.advertencias = gNat.advertencias || {}; gNat.advertencias[alvoMais] = (gNat.advertencias[alvoMais] || 0) + 1; salvarConfig(); await responderNat(`Adverti o ${mNat[2]}. Ele está com ${gNat.advertencias[alvoMais]} advertência(s).`); }
       else {
         try { await sock.groupParticipantsUpdate(chatId, [alvoMais], /promove/i.test(mNat[1]) ? 'promote' : 'demote'); await responderNat(/promove/i.test(mNat[1]) ? `Pronto! Promovi o ${mNat[2]} a admin.` : `Pronto! Rebaixei o ${mNat[2]}.`); }
@@ -3376,6 +3380,42 @@ async function iniciar() {
         // Mute / blacklist: a mensagem é apagada (o bot precisa ser admin).
         if (cfgGrupo.mutes.includes(remetente) || cfgGrupo.blacklist.includes(remetente)) {
           await apagarAtual();
+          // Mute do "tá chato, pode banir": continuar mandando mensagem
+          // (5 em 5 minutos) vira ban de verdade. Dono/subdona e herdeiro
+          // nem entram aqui (bloco acima); admin é imune ao ban.
+          const vigiaChato = cfgGrupo.muteChato?.[remetente];
+          if (vigiaChato && cfgGrupo.mutes.includes(remetente)
+            && !(remetenteAlt && ehHerdeiro(remetenteAlt))) {
+            const agoraChato = Date.now();
+            vigiaChato.tentativas = (vigiaChato.tentativas || [])
+              .filter((t) => agoraChato - t < 5 * 60 * 1000);
+            vigiaChato.tentativas.push(agoraChato);
+            if (vigiaChato.tentativas.length >= 5) {
+              delete cfgGrupo.muteChato[remetente];
+              cfgGrupo.mutes = cfgGrupo.mutes.filter((id) => id !== remetente);
+              salvarConfig();
+              const participantesChato = await participantesDoGrupo(sock, chatId).catch(() => []);
+              if (!ehAdmin(participantesChato, remetente)) {
+                try {
+                  await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
+                  await avisar(`👻🏮 Eu avisei! @${remetente.split('@')[0]} foi mutado pra se acalmar, continuou mandando mensagem e a lanterninha apagou pra ele: banido!`);
+                  await blacklistAutomaticaProtecao('continuou mandando mensagem depois do mute');
+                } catch {
+                  // Sem conseguir expulsar, volta pro mute e tenta de novo
+                  // depois de outras 5 mensagens.
+                  if (!cfgGrupo.mutes.includes(remetente)) cfgGrupo.mutes.push(remetente);
+                  cfgGrupo.muteChato[remetente] = { desde: Date.now(), tentativas: [] };
+                  salvarConfig();
+                  await avisar(`👻 @${remetente.split('@')[0]} continuou mandando mensagem mesmo mutado, mas não consegui banir. Preciso ser admin do grupo.`);
+                }
+              }
+            } else {
+              salvarConfig();
+              if (vigiaChato.tentativas.length === 4) {
+                await avisar(`👻 @${remetente.split('@')[0]} tá mutado e continua mandando mensagem... mais uma em 5 minutos e eu bano de verdade! 🏮`);
+              }
+            }
+          }
           return;
         }
         // Filtros de texto (só se a mensagem tem texto/legenda).
@@ -8525,6 +8565,7 @@ async function iniciar() {
           await responder(`🔇 @${alvo.split('@')[0]} foi silenciado. As mensagens dele serão apagadas.`, { mentions: [alvo] });
         } else {
           g.mutes = g.mutes.filter((id) => id !== alvo);
+          if (g.muteChato) delete g.muteChato[alvo];
           salvarConfig();
           await responder(`🔊 @${alvo.split('@')[0]} não está mais silenciado.`, { mentions: [alvo] });
         }
