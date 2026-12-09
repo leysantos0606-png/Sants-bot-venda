@@ -1780,6 +1780,26 @@ async function gerarImagemGold(comando) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${fundo.c1}"/><stop offset="1" stop-color="${fundo.c2}"/></linearGradient></defs><rect width="900" height="560" fill="url(#g)"/>${fundo.enfeites}<circle cx="450" cy="215" r="130" fill="#ffd700" opacity="0.25"/>${iconeGold(comando)}<text x="450" y="420" font-family="sans-serif" font-size="58" font-weight="bold" fill="#ffd700" text-anchor="middle">${titulo}</text><text x="450" y="485" font-family="sans-serif" font-size="34" fill="#ffffff" text-anchor="middle">Sants Bot</text></svg>`;
   try {
     const { default: sharp } = await import('sharp');
+    // Foto de anime de verdade com faixa do comando (dado fica gerado pra mostrar o resultado).
+    if (!String(comando).startsWith('dadogold')) {
+      try {
+        const categorias = ['waifu', 'neko', 'kitsune'];
+        const categoria = categorias[[...String(comando)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % categorias.length];
+        const res = await fetch(`https://nekos.best/api/v2/${categoria}`, { signal: AbortSignal.timeout(8000) });
+        const dados = res.ok ? await res.json() : null;
+        const urlFoto = dados?.results?.[0]?.url;
+        if (urlFoto) {
+          const foto = await fetch(urlFoto, { signal: AbortSignal.timeout(15000) });
+          if (foto.ok) {
+            const bufFoto = Buffer.from(await foto.arrayBuffer());
+            const faixa = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.85"/></linearGradient></defs><rect width="900" height="560" fill="url(#f)"/><rect x="14" y="14" width="872" height="532" fill="none" stroke="#ffd700" stroke-width="6" rx="24"/><text x="450" y="478" font-family="sans-serif" font-size="56" font-weight="bold" fill="#ffd700" stroke="#000000" stroke-width="2" text-anchor="middle">${titulo}</text><text x="450" y="522" font-family="sans-serif" font-size="30" fill="#ffffff" text-anchor="middle">Sants Bot</text></svg>`;
+            const imagem = await sharp(bufFoto).resize(900, 560, { fit: 'cover' }).composite([{ input: Buffer.from(faixa) }]).png().toBuffer();
+            cacheImagemGold.set(comando, imagem);
+            return imagem;
+          }
+        }
+      } catch {}
+    }
     const imagem = await sharp(Buffer.from(svg)).png().toBuffer();
     cacheImagemGold.set(comando, imagem);
     return imagem;
