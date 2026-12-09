@@ -4423,7 +4423,7 @@ async function iniciar() {
             const comum = ['--no-playlist', '--no-warnings', '--max-filesize', '25M', '--socket-timeout', '8', '--retries', '2', '--fragment-retries', '2'];
             const formato = ehSoundCloud
               ? ['-f', 'bestaudio[ext=mp3]/bestaudio[ext=m4a]/bestaudio', '--ignore-errors']
-              : ['-f', 'bestaudio/best', '-x', '--audio-format', 'm4a', '--concurrent-fragments', '4'];
+              : ['-f', 'bestaudio/best', '-x', '--audio-format', 'm4a'];
             const saida = ['--write-info-json', '-o', `${base}.%(ext)s`, fonte];
             const opts = { timeout: 60000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
             try {
