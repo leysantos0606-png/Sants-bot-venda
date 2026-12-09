@@ -278,6 +278,7 @@ function melhorJogadaVelha(casas) {
 const jogosForca = new Map();
 const jogosAdedonha = new Map();
 const batalhasRpg = new Map();
+const partyRpg = new Map();
 const confessGrupos = new Map();
 const historicoSpam = new Map();
 const cacheMensagens = new Map();
@@ -4423,7 +4424,7 @@ async function iniciar() {
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','habilidade2','habilidade3','habilidades','fugir','curar','dungeon','coliseu','rankcoliseu','boss','forjar','expedicao','rankdungeon','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','habilidade2','habilidade3','habilidades','fugir','curar','dungeon','coliseu','party','dungeonparty','treinar','arena','rankcoliseu','boss','forjar','expedicao','rankdungeon','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -5467,6 +5468,139 @@ async function iniciar() {
           eu.manaAtual = stats.manaMax;
           salvarRpgAgora();
           await responder(`🏮 A Sants acendeu a lanterninha e curou você por ${formatarMoedas(custo)}.\n❤️ HP ${stats.hpMax}/${stats.hpMax} | 🔵 Mana ${stats.manaMax}/${stats.manaMax}`);
+          return;
+        }
+        if (comando === 'party') {
+          const acao = (args[0] || '').toLowerCase();
+          let grupo = partyRpg.get(chatId);
+          if (acao === 'criar') {
+            if (grupo) { await responder(`👥 Já tem uma party neste grupo com ${grupo.membros.length} pessoa(s). Use !party entrar`); return; }
+            partyRpg.set(chatId, { lider: remetente, membros: [remetente] });
+            await responder('👥 *Party criada!* Quem quiser entrar usa !party entrar (até 5 pessoas). Depois o líder usa !dungeonparty');
+            return;
+          }
+          if (acao === 'entrar') {
+            if (!grupo) { await responder('👥 Nenhuma party aberta. Crie com !party criar'); return; }
+            if (grupo.membros.includes(remetente)) { await responder('👥 Você já está na party.'); return; }
+            if (grupo.membros.length >= 5) { await responder('👥 A party já está cheia (5 pessoas).'); return; }
+            grupo.membros.push(remetente);
+            await responder(`👥 Você entrou na party! Agora são ${grupo.membros.length}/5.`, { mentions: grupo.membros });
+            return;
+          }
+          if (acao === 'sair') {
+            if (!grupo || !grupo.membros.includes(remetente)) { await responder('👥 Você não está em nenhuma party.'); return; }
+            grupo.membros = grupo.membros.filter((m) => m !== remetente);
+            if (!grupo.membros.length) partyRpg.delete(chatId);
+            else if (grupo.lider === remetente) grupo.lider = grupo.membros[0];
+            await responder('👥 Você saiu da party.');
+            return;
+          }
+          if (acao === 'desfazer') {
+            if (!grupo || grupo.lider !== remetente) { await responder('👥 Só o líder pode desfazer a party.'); return; }
+            partyRpg.delete(chatId);
+            await responder('👥 Party desfeita.');
+            return;
+          }
+          if (!grupo) { await responder('👥 Nenhuma party aberta. Crie com !party criar'); return; }
+          await responder([
+            `👥 *PARTY* (${grupo.membros.length}/5)`,
+            ...grupo.membros.map((m) => `${m === grupo.lider ? '👑' : '⚔️'} @${m.split('@')[0]}`),
+            '',
+            'Entrar: !party entrar | Sair: !party sair',
+            'Líder inicia: !dungeonparty',
+          ].join('\n'), { mentions: grupo.membros });
+          return;
+        }
+        if (comando === 'dungeonparty') {
+          const grupo = partyRpg.get(chatId);
+          if (!grupo) { await responder('👥 Crie a party primeiro com !party criar'); return; }
+          if (grupo.lider !== remetente) { await responder('👑 Só o líder da party inicia a dungeon.'); return; }
+          if (grupo.membros.length < 2) { await responder('👥 Precisa de pelo menos 2 pessoas. Peça pra alguém usar !party entrar'); return; }
+          const membros = grupo.membros.map((jid) => ({ jid, jogador: jogadorRpg(RPG, jid), stats: null }));
+          const semClasse = membros.filter((m) => !m.jogador.classe);
+          if (semClasse.length) { await responder(`⚔️ ${semClasse.map((m) => `@${m.jid.split('@')[0]}`).join(' ')} precisa escolher classe com !classes`, { mentions: semClasse.map((m) => m.jid) }); return; }
+          for (const m of membros) m.stats = regenerarRpg(m.jogador);
+          const linhas = [`🏰 *DUNGEON EM PARTY* (${membros.length} heróis)`, ''];
+          let vivos = membros.filter((m) => m.jogador.hpAtual > 0);
+          for (let andar = 1; andar <= 5 && vivos.length; andar++) {
+            const base = MONSTROS_RPG[Math.floor(Math.random() * MONSTROS_RPG.length)];
+            let hpMonstro = Math.round((base.hp + andar * 60) * membros.length * 0.9);
+            const hpMaxMonstro = hpMonstro;
+            let rodadas = 0;
+            while (hpMonstro > 0 && vivos.length && rodadas < 30) {
+              rodadas++;
+              for (const m of vivos) {
+                const critico = Math.random() * 100 < m.stats.critico;
+                hpMonstro -= Math.max(1, Math.round(m.stats.ataque * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1) - base.defesa));
+                if (hpMonstro <= 0) break;
+              }
+              if (hpMonstro <= 0) break;
+              const alvo = vivos[Math.floor(Math.random() * vivos.length)];
+              alvo.jogador.hpAtual -= Math.max(1, Math.round((base.ataque + andar * 4) * (0.8 + Math.random() * 0.4) - alvo.stats.defesa));
+              vivos = membros.filter((m) => m.jogador.hpAtual > 0);
+            }
+            if (hpMonstro <= 0) {
+              const moedas = Math.round((base.moedas + andar * 80) * 1.5);
+              const xp = Math.round((base.xp + andar * 30) * 1.5);
+              for (const m of membros) { m.jogador.moedas += moedas; m.jogador.xp += xp; }
+              linhas.push(`🏰 Andar ${andar}: ${base.emoji} ${base.nome} derrotado! Cada um +${formatarMoedas(moedas)} e +${xp} XP`);
+            } else {
+              linhas.push(`💀 Andar ${andar}: a party caiu pro ${base.emoji} ${base.nome}.`);
+              break;
+            }
+          }
+          const completou = linhas.filter((l) => l.includes('derrotado')).length === 5;
+          if (completou) {
+            const gold = 1000 + Math.floor(Math.random() * 2001);
+            for (const m of membros) { m.jogador.gold = (m.jogador.gold || 0) + gold; m.jogador.totalGoldGanho = (m.jogador.totalGoldGanho || 0) + gold; m.jogador.dungeonsFeitas = (m.jogador.dungeonsFeitas || 0) + 1; }
+            linhas.push('', `🎁 *BAÚ DA PARTY ABERTO!* Cada herói ganhou ${formatarGold(gold)}!`);
+          }
+          for (const m of membros) if (m.jogador.hpAtual <= 0) m.jogador.hpAtual = Math.floor(m.stats.hpMax / 2);
+          linhas.push('', ...membros.map((m) => `⚔️ @${m.jid.split('@')[0]} — ❤️ ${Math.max(0, Math.floor(m.jogador.hpAtual))}/${m.stats.hpMax}`));
+          partyRpg.delete(chatId);
+          salvarRpgAgora();
+          await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
+          return;
+        }
+        if (comando === 'treinar') {
+          const esperaTreino = 60 * 60 * 1000 - (Date.now() - (eu.ultimoTreino || 0));
+          if (esperaTreino > 0) { await responder(`🏋️ Novo treino em ${Math.ceil(esperaTreino / 60000)} min.`); return; }
+          eu.ultimoTreino = Date.now();
+          const xp = 60 + Math.floor(Math.random() * 61);
+          eu.xp += xp;
+          salvarRpgAgora();
+          await responder(`🏋️ Treino concluído! +${xp} XP (nível ${nivelRpg(eu.xp)}).`);
+          return;
+        }
+        if (comando === 'arena') {
+          if (!eu.classe) { await responder('⚔️ Escolha sua classe primeiro com !classes'); return; }
+          const esperaArena = 60 * 60 * 1000 - (Date.now() - (eu.ultimaArena || 0));
+          if (esperaArena > 0) { await responder(`🏟️ Nova arena em ${Math.ceil(esperaArena / 60000)} min.`); return; }
+          eu.ultimaArena = Date.now();
+          const stats = regenerarRpg(eu);
+          let hp = eu.hpAtual;
+          let onda = 0;
+          const linhas = ['🏟️ *ARENA DE ONDAS*', ''];
+          while (onda < 10) {
+            onda++;
+            const base = MONSTROS_RPG[Math.floor(Math.random() * MONSTROS_RPG.length)];
+            let hpMonstro = base.hp + onda * 25;
+            while (hpMonstro > 0 && hp > 0) {
+              const critico = Math.random() * 100 < stats.critico;
+              hpMonstro -= Math.max(1, Math.round(stats.ataque * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1) - base.defesa));
+              if (hpMonstro <= 0) break;
+              hp -= Math.max(1, Math.round((base.ataque + onda * 2) * (0.8 + Math.random() * 0.4) - stats.defesa));
+            }
+            if (hp <= 0) { linhas.push(`💀 Você caiu na onda ${onda} pro ${base.emoji} ${base.nome}.`); onda--; break; }
+            linhas.push(`🌊 Onda ${onda}: ${base.emoji} ${base.nome} derrotado! ❤️ ${Math.floor(hp)}`);
+          }
+          const moedas = onda * 150;
+          const xp = onda * 40;
+          eu.moedas += moedas; eu.xp += xp;
+          eu.hpAtual = hp <= 0 ? Math.floor(stats.hpMax / 2) : hp;
+          salvarRpgAgora();
+          linhas.push('', `🏆 Sobreviveu a ${onda} onda(s): +${formatarMoedas(moedas)} e +${xp} XP`);
+          await responder(linhas.join('\n'));
           return;
         }
         if (comando === 'habilidades') {
