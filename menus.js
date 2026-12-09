@@ -858,6 +858,22 @@ export function textoChegadaDona(jid) {
 export function textoSaidaDona(jid) {
   return `👑 Meu mestre @${String(jid).split('@')[0]} saiu do grupo... 😢\nA Sants vai sentir sua falta. Volte logo, mestre!`;
 }
+const FRASES_IRMAO_ENTRA = [
+  '🩸 Meu irmão Haru chegou ao grupo! 👻 Não briga comigo, viu?',
+  '🦇 O Haru entrou! Meu irmão tá de olho em todo mundo agora. 👻',
+  '👁️ Meu irmão chegou! Se comportem, que ele vigia tudo. 👻',
+];
+const FRASES_IRMAO_SAI = [
+  '🩸 Meu irmão Haru saiu do grupo... 👻 Volta logo, chato!',
+  '🦇 O Haru foi embora. Fico eu cuidando daqui. 👻',
+  '👁️ Meu irmão saiu... sem ele vigiando, hein? 👻',
+];
+export function textoChegadaIrmao(jid) {
+  return FRASES_IRMAO_ENTRA[Math.floor(Math.random() * FRASES_IRMAO_ENTRA.length)];
+}
+export function textoSaidaIrmao(jid) {
+  return FRASES_IRMAO_SAI[Math.floor(Math.random() * FRASES_IRMAO_SAI.length)];
+}
 export function textoChegadaSubdona(jid) {
   return `🤝 A subdona @${String(jid).split('@')[0]} chegou ao grupo! 👻\nSeja bem-vinda!`;
 }

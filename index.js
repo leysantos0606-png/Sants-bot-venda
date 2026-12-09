@@ -70,6 +70,8 @@ import {
   textoDono,
   comPrefixo,
   textoChegadaDona,
+  textoChegadaIrmao,
+  textoSaidaIrmao,
   textoSaidaDona,
   textoChegadaSubdona,
   textoSaidaSubdona,
@@ -3111,6 +3113,9 @@ async function iniciar() {
           } else if (tipo === 'subdona') {
             protegidos.add(jid);
             await sock.sendMessage(id, { text: textoChegadaSubdona(jid), mentions: [jid] });
+          } else if (jidsDoParticipante(p).some((j) => ehIrmao(j))) {
+            protegidos.add(jid);
+            await sock.sendMessage(id, { text: textoChegadaIrmao(jid) });
           }
         }
         if (cfg.welcome) {
@@ -3144,6 +3149,8 @@ async function iniciar() {
             await sock.sendMessage(id, { text: textoSaidaDona(jid), mentions: [jid] });
           } else if (tipo === 'subdona') {
             await sock.sendMessage(id, { text: textoSaidaSubdona(jid), mentions: [jid] });
+          } else if (jidsDoParticipante(p).some((j) => ehIrmao(j))) {
+            await sock.sendMessage(id, { text: textoSaidaIrmao(jid) });
           } else if (author && !jidsDoParticipante(p).includes(author)
             && ![sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(author, idBot))) {
             // Admin removeu manualmente pelo WhatsApp: pergunta da lista negra.
