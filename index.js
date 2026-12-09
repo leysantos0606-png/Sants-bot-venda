@@ -1651,8 +1651,28 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     const textoComContexto = med && falaDoMedidor && agora - med.quando < 10 * 60 * 1000
       ? `[Contexto: você acabou de medir OUTRA PESSOA, @${med.alvo.split('@')[0]}, no Medidor ${med.nome}: o resultado foi ${med.pct}% PARA ESSA PESSOA, não para você. A porcentagem é dela, nunca sua. Se ela reagir tipo "só ${med.pct}%?", está falando do resultado dela. Responda zoando ou consolando ela pelo resultado dela, sem dizer que a porcentagem é sua.]\n${textoUsuario}`
       : textoUsuario;
+    // Contexto de quem fala / pra quem a frase foi: a marcação some do
+    // texto limpo, então recoloca aqui — senão ela toma pra si frase
+    // marcada pra outra pessoa e chama membro comum de chefinha.
+    const idsBotCtx = [sock.user?.id, sock.user?.lid].filter(Boolean);
+    const marcadosOutros = [...new Set((contextoDaMensagem(msg)?.mentionedJid
+      || msg.message?.audioMessage?.contextInfo?.mentionedJid || [])
+      .filter((jid) => jid && !idsBotCtx.some((id) => mesmoJid(jid, id)) && !mesmoJid(jid, remetente)))];
+    const rotuloMarcado = (jid) => ehDono(jid) || jid === CONFIG.donoLid
+      ? 'Haruki, o mestre'
+      : ehSubdono(jid) || (CONFIG.subdonosLid || []).includes(jid)
+        ? 'Neneca, a subdona'
+        : `@${String(jid).split('@')[0]}`;
+    const contextoFalante = papel === 'dono'
+      ? `[Quem está falando agora é ${nome || 'Haruki'}, o dono/mestre. "Mestre" é só ele.]`
+      : papel === 'subdona'
+        ? `[Quem está falando agora é ${nome || 'Neneca'}, a subdona. Só ela pode ser chamada de chefinha/diva/subdona.]`
+        : `[Quem está falando agora é ${nome || 'alguém'}, membro comum — NÃO é o dono nem a subdona. Nunca chame essa pessoa de chefinha, diva, subdona, rainha, princesa, patroa, majestade, poderosa nem mestre: chefinha/diva é só a Neneca, a subdona, e mestre é só o Haruki. Se no histórico você chamou essa pessoa assim, foi erro seu: não repita.]`;
+    const contextoMarcados = marcadosOutros.length
+      ? `\n[Na mensagem, ${nome || 'quem falou'} marcou ${marcadosOutros.map(rotuloMarcado).join(', ')}. A frase é pra essa pessoa marcada, NÃO pra você, Sants: o "você/teu/pra você" da frase é a pessoa marcada. Não tome a frase pra si nem responda como se fosse a destinatária (nada de responder carinho/romance como se fosse com você); se for reagir, reaja de fora, comentando a frase entre eles. Só se coloque como destinatária se chamarem você pelo nome ou fizerem uma pergunta direta pra você.]`
+      : '';
     const resposta = await responderComIA({
-      texto: `[Quem está falando agora é ${nome || 'alguém'} (${papel}). Responda para essa pessoa, não para quem falou antes.]\n${textoComContexto}`,
+      texto: `${contextoFalante}${contextoMarcados}\n[Responda para quem está falando agora, não para quem falou antes.]\n${textoComContexto}`,
       historico,
       nome,
       papel,
