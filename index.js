@@ -8587,6 +8587,8 @@ async function iniciar() {
       if (comando === 'deserdar') { await responder('💔 Filho deserdado.'); return; }
       if (comando === 'regras') { await responder('📜 Respeite todos, sem spam, sem link sem permissão.'); return; }
       if (comando === 'capinar') { await responder('🌿 Capinando o lote...'); return; }
+      if (comando === 'memoria') { await responder('🧠 Jogo da memória: decore 👻🏮🌸🦋✨'); return; }
+      if (comando === 'detector') { await responder('🕵️ Detector: '+(Math.random()<.5?'VERDADE ✅':'MENTIRA ❌')); return; }
       if (comando === 'chance') {
         const perguntaChance = args.join(' ').trim();
         if (!perguntaChance) { await responder('🍀 Use: #chance <pergunta>\nExemplo: #chance eu vou ganhar hoje?'); return; }
