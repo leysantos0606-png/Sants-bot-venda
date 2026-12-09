@@ -3787,8 +3787,9 @@ async function iniciar() {
           await execFileAsync('ffmpeg', ['-y', '-i', path.join(__dirname, arquivoAudio), '-t', '20', '-c:a', 'libopus', '-b:a', '64k', corteAudio], { timeout: 60000 });
           const bufferAudio = fs.readFileSync(corteAudio);
           await sock.sendMessage(chatId, { audio: bufferAudio, mimetype: 'audio/ogg; codecs=opus', ptt: true }, { quoted: msg });
-        } catch {
-          await responder(`⚠️ Não achei frase gravada do ${nomeCantor}. Tenta outro nome.`);
+        } catch (e) {
+          console.error('Erro no audiobuscar:', e?.message || e);
+          await responder(`⚠️ Não achei frase gravada do ${nomeCantor}.\nMotivo: ${String(e?.message || e).slice(0, 300)}`);
         } finally {
           for (const f of fs.readdirSync(__dirname)) if (f.startsWith(`.frase-${sufixoAudio}`)) { try { fs.unlinkSync(path.join(__dirname, f)); } catch {} }
         }
