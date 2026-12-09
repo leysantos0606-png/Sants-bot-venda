@@ -3977,7 +3977,7 @@ async function iniciar() {
               const artistas = (await dz.json()).data || [];
               const escolhido = artistas.find((a) => norm(a.name) === norm(termo)) || artistas.find((a) => norm(a.name).includes(norm(termo))) || artistas[0];
               const foto = escolhido?.picture_xl || escolhido?.picture_big;
-              if (foto && !foto.includes('/artist//')) urls.push(foto);
+              if (foto && !foto.includes('/artist//') && norm(escolhido.name) === norm(termo)) { urls.length = 0; urls.push(foto); }
             }
           } catch {}
           if (!urls.length) for (const idioma of ['pt', 'en']) {
