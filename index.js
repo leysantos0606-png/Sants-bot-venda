@@ -1445,7 +1445,10 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     const querAudio = responderAudio || /manda (um )?áudio|fala em áudio|responde em áudio|quero ouvir sua voz/i.test(textoUsuario);
     if (querAudio) {
       try { await enviarVozSants(sock, chatId, msg, resposta.texto); }
-      catch { await sock.sendMessage(chatId, { text: resposta.texto }, { quoted: msg }); }
+      catch {
+        try { await enviarVozSants(sock, chatId, msg, resposta.texto); }
+        catch (e) { console.error('Erro na voz da Sants:', e?.message || e); await sock.sendMessage(chatId, { text: resposta.texto }, { quoted: msg }); }
+      }
     } else {
       await sock.sendMessage(chatId, { text: resposta.texto }, { quoted: msg });
     }
