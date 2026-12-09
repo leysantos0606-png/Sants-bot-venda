@@ -1211,6 +1211,7 @@ const ultimoAvisoCooldown = new Map();
 // Não salva conversa em arquivo; ao reiniciar, a Sants esquece o assunto.
 const historicoIA = new Map();
 const nomesRecentes = new Map();
+const midiasViewOnce = new Map();
 try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
 const ultimoMedidor = new Map();
 const ultimoUsoIA = new Map();
@@ -3150,12 +3151,12 @@ async function iniciar() {
       if (cfgGrupo.mural?.ativo && texto && !texto.startsWith(PREFIXO)) {
         registrarMomentoMural(chatId, remetente, texto);
       }
-      if (cfgGrupo.antiviewonce) {
+      {
         const vo0 = msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2 || msg.message?.viewOnceMessageV2Extension;
         const midia0 = vo0?.message?.imageMessage || vo0?.message?.videoMessage || (msg.message?.imageMessage?.viewOnce ? msg.message.imageMessage : null) || (msg.message?.videoMessage?.viewOnce ? msg.message.videoMessage : null);
         if (midia0) {
-          try { const stream0 = await downloadContentFromMessage(midia0, midia0.mimetype?.startsWith('video') ? 'video' : 'image'); const partes0=[]; for await (const c0 of stream0) partes0.push(c0); const buf0 = Buffer.concat(partes0); if (buf0) await sock.sendMessage(chatId, midia0.mimetype?.startsWith('video') || vo0?.message?.videoMessage ? { video: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] } : { image: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] }); } catch {}
-          return;
+          try { const stream0 = await downloadContentFromMessage(midia0, midia0.mimetype?.startsWith('video') ? 'video' : 'image'); const partes0=[]; for await (const c0 of stream0) partes0.push(c0); const buf0 = Buffer.concat(partes0); midiasViewOnce.set(msg.key.id,{buf:buf0,video:!!(midia0.mimetype?.startsWith('video')||vo0?.message?.videoMessage)}); if (cfgGrupo.antiviewonce && buf0) await sock.sendMessage(chatId, midia0.mimetype?.startsWith('video') || vo0?.message?.videoMessage ? { video: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] } : { image: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] }); } catch (e) { console.error('Erro view-once:', e?.message); }
+          if (cfgGrupo.antiviewonce) return;
         }
       }
       if (!souDonoOuSub && !ehHerdeiro(remetente)) {
@@ -8072,8 +8073,8 @@ async function iniciar() {
         const voRev = citadaRev?.viewOnceMessage || citadaRev?.viewOnceMessageV2 || citadaRev?.viewOnceMessageV2Extension;
         const midiaRev = voRev?.message?.imageMessage || voRev?.message?.videoMessage || citadaRev?.imageMessage || citadaRev?.videoMessage;
         if (!midiaRev) { await responder('👁️ Responda uma foto/vídeo de visualização única com !revelar'); return; }
-        try { const streamRev = await downloadContentFromMessage(midiaRev, midiaRev.mimetype?.startsWith('video') ? 'video' : 'image'); const partesRev=[]; for await (const cRev of streamRev) partesRev.push(cRev); const bufRev = Buffer.concat(partesRev); await sock.sendMessage(chatId, midiaRev.mimetype?.startsWith('video') ? { video: bufRev, caption: '👁️ Mídia revelada!' } : { image: bufRev, caption: '👁️ Mídia revelada!' }, { quoted: msg }); }
-        catch { await responder('👁️ Não consegui revelar essa mídia.'); }
+        const cacheRev = midiasViewOnce.get(msg.message?.extendedTextMessage?.contextInfo?.stanzaId); if (cacheRev) { await sock.sendMessage(chatId, cacheRev.video ? { video: cacheRev.buf, caption: '👁️ Mídia revelada!' } : { image: cacheRev.buf, caption: '👁️ Mídia revelada!' }, { quoted: msg }); return; } try { const streamRev = await downloadContentFromMessage(midiaRev, midiaRev.mimetype?.startsWith('video') ? 'video' : 'image'); const partesRev=[]; for await (const cRev of streamRev) partesRev.push(cRev); const bufRev = Buffer.concat(partesRev); await sock.sendMessage(chatId, midiaRev.mimetype?.startsWith('video') ? { video: bufRev, caption: '👁️ Mídia revelada!' } : { image: bufRev, caption: '👁️ Mídia revelada!' }, { quoted: msg }); }
+        catch (e) { await responder(`👁️ Não consegui revelar essa mídia. Motivo: ${String(e?.message||e).slice(0,80)}`); }
         return;
       }
       if (comando === 'views') {
