@@ -3975,7 +3975,7 @@ async function iniciar() {
               const html = await bi.text();
               for (const m of html.matchAll(/murl&quot;:&quot;(https:[^&"]+\.(?:jpg|jpeg|png|webp))[^}]*?&quot;t&quot;:&quot;([^&"]*)/gi)) {
                 const u = m[1].replace(/&amp;/g, '&');
-                if (norm(m[2]).includes(norm(termo)) && !/spotify|scdn|deezer|mzstatic|ytimg|youtube|apple|album|cover|capa/i.test(u)) urls.push(u);
+                if (norm(m[2]).includes(norm(termo).split(' ').pop()) && !/spotify|scdn|deezer|mzstatic|ytimg|youtube|apple|album|cover|capa/i.test(u)) urls.push(u);
                 if (urls.length >= qtdBusca * 4) break;
               }
             }
