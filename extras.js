@@ -406,18 +406,23 @@ export async function letraMusica(artista, musica) {
   if (achada2?.plainLyrics?.trim()) return achada2.plainLyrics.trim();
   try {
     const cab = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' };
+    const slug = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const candidatos = new Set([`https://www.letras.mus.br/${slug(artista)}/${slug(musica)}/`]);
     const buscaBing = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(`site:letras.mus.br ${artista} ${musica}`)}`, { headers: cab, signal: AbortSignal.timeout(20000) });
     const htmlBusca = await buscaBing.text();
-    const link = htmlBusca.match(/https:\/\/www\.letras\.mus\.br\/[a-z0-9-]+\/[a-z0-9-]+\//i)?.[0];
-    if (!link) return null;
-    const pagina = await fetch(link, { headers: cab, signal: AbortSignal.timeout(20000) });
-    const html = await pagina.text();
-    const trecho = html.match(/class="[^"]*lyric-original[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1]
-      || html.match(/id="lyric-original"[^>]*>([\s\S]*?)<\/div>/i)?.[1];
-    if (!trecho) return null;
-    const texto = trecho.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '')
-      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
-    return texto.length > 50 ? texto : null;
+    for (const m of htmlBusca.matchAll(/letras\.mus\.br\/([a-z0-9-]+)\/([a-z0-9-]+)\//gi)) candidatos.add(`https://www.letras.mus.br/${m[1]}/${m[2]}/`);
+    for (const link of candidatos) {
+      const pagina = await fetch(link, { headers: cab, signal: AbortSignal.timeout(20000) });
+      if (!pagina.ok) continue;
+      const html = await pagina.text();
+      const trecho = html.match(/class="[^"]*lyric-original[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1]
+        || html.match(/id="lyric-original"[^>]*>([\s\S]*?)<\/div>/i)?.[1];
+      if (!trecho) continue;
+      const texto = trecho.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '')
+        .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
+      if (texto.length > 50) return texto;
+    }
+    return null;
   } catch { return null; }
 }
 
