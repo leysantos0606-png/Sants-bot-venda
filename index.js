@@ -3750,53 +3750,6 @@ async function iniciar() {
         await responder(`👻 Reação ocasional ${CONFIG.reagirMensagens ? 'ligada' : 'desligada'}, mestre.`);
         return;
       }
-      if (comando === 'audiobuscar' || comando === 'frasecantor') {
-        const nomeCantor = args.join(' ').trim();
-        if (!nomeCantor) { await responder('🎙️ Use: !audiobuscar <cantor> — ex: !audiobuscar MC Kevin'); return; }
-        const sufixoAudio = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-        const baseAudio = path.join(__dirname, `.frase-${sufixoAudio}`);
-        try {
-          await responder(`🎙️ Procurando uma frase do ${nomeCantor}...`);
-          try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
-          const optsAudio = { timeout: 45000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
-          let urlFrase = null;
-          for (const termoFrase of [`${nomeCantor} podcast corte`, `${nomeCantor} entrevista frase`, `${nomeCantor} falando`]) {
-            try {
-              const { stdout } = await execFileAsync('yt-dlp', [
-                '--flat-playlist', '--no-warnings', '--socket-timeout', '8',
-                '--print', '%(title)s\t%(url)s\t%(duration)s', `ytsearch10:${termoFrase}`,
-              ], optsAudio);
-              const candidatos = stdout.trim().split('\n').map((l) => l.split('\t'))
-                .filter((p) => p[1] && /^https?:\/\//i.test(p[1]))
-                .map(([titulo, url, duracao]) => ({ titulo, url, duracao: Number(duracao) }))
-                .filter((c) => !c.duracao || (c.duracao > 15 && c.duracao < 1800));
-              if (candidatos.length) { urlFrase = candidatos[0].url; break; }
-            } catch {}
-          }
-          if (!urlFrase) throw new Error('sem resultado');
-          const argsBaixarFrase = [
-            '--no-playlist', '--no-warnings', '--max-filesize', '25M', '--socket-timeout', '8', '--retries', '1', '--fragment-retries', '1',
-            ...(fs.existsSync(path.join(__dirname, 'cookies.txt')) ? ['--cookies', path.join(__dirname, 'cookies.txt')] : []),
-            '-f', 'bestaudio/best', '-x', '--audio-format', 'm4a',
-            '-o', `${baseAudio}.%(ext)s`, urlFrase,
-          ];
-          let erroBaixar = null;
-          await execFileAsync('yt-dlp', [...argsBaixarFrase.slice(0, -2), '--js-runtimes', 'node', ...argsBaixarFrase.slice(-2)], optsAudio)
-            .catch(() => execFileAsync('yt-dlp', argsBaixarFrase, optsAudio).catch((e) => { erroBaixar = e; }));
-          const arquivoAudio = fs.readdirSync(__dirname).find((f) => f.startsWith(`.frase-${sufixoAudio}.`) && !/\.(json|part|ytdl|temp)$/i.test(f));
-          if (!arquivoAudio) throw new Error(String(erroBaixar?.stderr || erroBaixar?.message || 'sem arquivo').slice(-300));
-          const corteAudio = path.join(__dirname, `.frase-${sufixoAudio}-corte.ogg`);
-          await execFileAsync('ffmpeg', ['-y', '-i', path.join(__dirname, arquivoAudio), '-t', '20', '-c:a', 'libopus', '-b:a', '64k', corteAudio], { timeout: 60000 });
-          const bufferAudio = fs.readFileSync(corteAudio);
-          await sock.sendMessage(chatId, { audio: bufferAudio, mimetype: 'audio/ogg; codecs=opus', ptt: true }, { quoted: msg });
-        } catch (e) {
-          console.error('Erro no audiobuscar:', e?.message || e);
-          await responder(`⚠️ Não achei frase gravada do ${nomeCantor}.\nMotivo: ${String(e?.message || e).slice(0, 300)}`);
-        } finally {
-          for (const f of fs.readdirSync(__dirname)) if (f.startsWith(`.frase-${sufixoAudio}`)) { try { fs.unlinkSync(path.join(__dirname, f)); } catch {} }
-        }
-        return;
-      }
       if (comando === 'figbuscar' || comando === 'figcantor' || comando === 'buscarfig') {
         const partesBusca = [...args];
         let qtdBusca = 5;
