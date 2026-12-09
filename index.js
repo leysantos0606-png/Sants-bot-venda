@@ -3748,7 +3748,7 @@ async function iniciar() {
         await responder(`👻 Reação ocasional ${CONFIG.reagirMensagens ? 'ligada' : 'desligada'}, mestre.`);
         return;
       }
-      const TEMAS_FIG = { figcoreana: null, figcoreanas: null, figanime: null, figtriste: 'cry', figraiva: 'angry', figfeliz: 'happy', figamor: 'kiss', figabraco: 'hug', figrisada: 'laugh', figsono: 'sleep', figvergonha: 'blush', figdanca: 'dance', figfome: 'feed', figmedo: 'lurk', figfofo: 'cuddle', figgato: 'neko', figwaifu: 'waifu', figbeijo: 'kiss', figtapa: 'slap', figpiscada: 'wink', figaceno: 'wave', figpensando: 'think', figentediado: 'bored', figcoracao: 'handhold' };
+      const TEMAS_FIG = { figcoreana: null, figcoreanas: null, figanime: 'happy', figtriste: 'cry', figraiva: 'angry', figfeliz: 'happy', figamor: 'kiss', figabraco: 'hug', figrisada: 'laugh', figsono: 'sleep', figvergonha: 'blush', figdanca: 'dance', figfome: 'feed', figmedo: 'lurk', figfofo: 'cuddle', figgato: 'neko', figwaifu: 'waifu', figbeijo: 'kiss', figtapa: 'slap', figpiscada: 'wink', figaceno: 'wave', figpensando: 'think', figentediado: 'bored', figcoracao: 'handhold' };
       if (comando in TEMAS_FIG) {
         const qtdFig = Math.min(10, Math.max(1, parseInt(args[0], 10) || 1));
         const pastaTema = path.join(__dirname, 'stickers', comando.replace(/^fig/, ''));
