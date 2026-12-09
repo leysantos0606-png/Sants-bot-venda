@@ -1985,7 +1985,7 @@ const GIF_ACAO = {
   piscada: 'wink', cutucar: 'poke', comer: 'feed', voadora: 'kick',
   tomate: 'yeet', aplaudir: 'clap', matar: 'shoot', rasteira: 'kick',
   puxarorelha: 'bonk', ovo: 'yeet', foda: 'kabedon', foda2: 'kabedon', foda3: 'kabedon',
-  esfregar: 'kabedon',
+  esfregar: 'kabedon', louca: 'feed', varrer: 'dance', cozinhar: 'feed', banho: 'sleep', dormir: 'sleep', estudar: 'think',
   interagir_sorvete: 'feed', interagir_beijo: 'kiss', interagir_dormir: 'sleep',
   interagir_abraco: 'hug', interagir_maos: 'handhold', interagir_danca: 'dance',
   interagir_carinho: 'pat', interagir_cafe: 'feed', interagir_passeio: 'handhold',

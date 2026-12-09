@@ -1295,6 +1295,7 @@ export const ACOES = {
   piscada: 'deu uma piscada para', cutucar: 'deu uma cutucada em',
   rasteira: 'deu uma rasteira em', puxarorelha: 'puxou a orelha de',
   ovo: 'jogou um ovo em', voadora: 'deu uma voadora em',
+  louca: 'apontou pro tanque e a pessoa já tá lavando a louça:', varrer: 'entregou a vassoura pra', cozinhar: 'mandou cozinhar pra turma:', banho: 'mandou tomar banho:', dormir: 'mandou dormir:', estudar: 'mandou estudar:', trabalhar: 'mandou trabalhar:',
 };
 
 // Rankings Top 5: comando → rótulo.
