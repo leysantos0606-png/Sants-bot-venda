@@ -4684,7 +4684,7 @@ async function iniciar() {
           if (/login|private|sign in|cookies/.test(detalhe)) {
             await responder('🔒 Esse link pede login ou é privado. Só consigo baixar link público.');
           } else {
-            await responder('⚠️ Não consegui baixar esse vídeo. Confira se o link é público e tente de novo.');
+            await responder(`⚠️ Não consegui baixar esse vídeo. Motivo: ${String(e.stderr||e.message||'').split('\n').filter(Boolean).slice(-1)[0]?.slice(0,150)}`);
           }
         } finally {
           downloadsEmAndamento.delete(chatId);
