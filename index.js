@@ -3758,7 +3758,7 @@ async function iniciar() {
         try {
           await responder(`🎙️ Procurando uma frase do ${nomeCantor}...`);
           try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
-          const optsAudio = { timeout: 120000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
+          const optsAudio = { timeout: 45000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
           let urlFrase = null;
           for (const termoFrase of [`${nomeCantor} podcast corte`, `${nomeCantor} entrevista frase`, `${nomeCantor} falando`]) {
             try {
@@ -3775,7 +3775,7 @@ async function iniciar() {
           }
           if (!urlFrase) throw new Error('sem resultado');
           const argsBaixarFrase = [
-            '--no-playlist', '--no-warnings', '--max-filesize', '25M', '--socket-timeout', '8',
+            '--no-playlist', '--no-warnings', '--max-filesize', '25M', '--socket-timeout', '8', '--retries', '1', '--fragment-retries', '1',
             '-f', 'bestaudio/best', '-x', '--audio-format', 'm4a',
             '-o', `${baseAudio}.%(ext)s`, urlFrase,
           ];
