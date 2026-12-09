@@ -4424,7 +4424,7 @@ async function iniciar() {
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','habilidade2','habilidade3','habilidades','fugir','curar','dungeon','coliseu','party','dungeonparty','treinar','arena','contrato','encantar','raid','torneio','rankcoliseu','boss','forjar','expedicao','rankdungeon','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','habilidade2','habilidade3','habilidades','fugir','curar','dungeon','coliseu','party','dungeonparty','treinar','arena','contrato','encantar','raid','torneio','rankcoliseu','boss','forjar','expedicao','rankdungeon','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -5048,6 +5048,18 @@ async function iniciar() {
             minhaPosicao ? `│ 📍 Você está em *${minhaPosicao}º* lugar` : '│ 📍 Você ainda não tem Gold',
             '╰─「 👻 Sants Bot 」',
           ].join('\n'), { mentions: lista.map((i) => i.jid) });
+          return;
+        }
+        if (comando === 'zerargold') {
+          if (!souDonoOuSub) { await responder('👑 Só o dono e a subdona zeram o Gold dos outros.'); return; }
+          const alvo = extrairAlvo(msg, partes);
+          if (!alvo) { await responder('🧹 Use: !zerargold @pessoa'); return; }
+          const outro = jogadorRpg(RPG, alvo);
+          const tinha = (outro.gold || 0) + (outro.goldBanco || 0);
+          outro.gold = 0;
+          outro.goldBanco = 0;
+          salvarRpgAgora();
+          await responder(`🧹 Gold de @${alvo.split('@')[0]} zerado! Carteira e cofre (tinha ${formatarGold(tinha)}).`, { mentions: [alvo] });
           return;
         }
         if (comando === 'addgold' || comando === 'removegold' || comando === 'tirargold') {
