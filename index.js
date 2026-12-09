@@ -8625,11 +8625,12 @@ async function iniciar() {
             await responder('⚠️ Não consegui baixar essa figurinha.');
             return;
           }
-          const pasta = path.join(__dirname, 'stickers');
+          const temaSalvar = String(args[0] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const pasta = temaSalvar ? path.join(__dirname, 'stickers', temaSalvar) : path.join(__dirname, 'stickers');
           fs.mkdirSync(pasta, { recursive: true });
           const hash = crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 12);
           fs.writeFileSync(path.join(pasta, `${hash}.webp`), buffer);
-          await responder(`✅ Figurinha salva como ${hash}.webp`);
+          await responder(temaSalvar ? `✅ Figurinha salva no tema ${temaSalvar}! Ela entra no !fig${temaSalvar}.` : `✅ Figurinha salva como ${hash}.webp`);
         } catch {
           await responder('⚠️ Não consegui salvar essa figurinha.');
         }
