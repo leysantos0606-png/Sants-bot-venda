@@ -411,8 +411,10 @@ export async function letraMusica(artista, musica) {
     const buscaBing = await fetch(`https://www.bing.com/search?q=${encodeURIComponent(`site:letras.mus.br ${artista} ${musica}`)}`, { headers: cab, signal: AbortSignal.timeout(20000) });
     const htmlBusca = await buscaBing.text();
     for (const m of htmlBusca.matchAll(/letras\.mus\.br\/([a-z0-9-]+)\/([a-z0-9-]+)\//gi)) candidatos.add(`https://www.letras.mus.br/${m[1]}/${m[2]}/`);
+    const statusLetras = [];
     for (const link of candidatos) {
       const pagina = await fetch(link, { headers: cab, signal: AbortSignal.timeout(20000) });
+      statusLetras.push(`${link.split('/').slice(-2).join('/')} ${pagina.status}`);
       if (!pagina.ok) continue;
       const html = await pagina.text();
       const trecho = html.match(/class="[^"]*lyric-original[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1]
@@ -422,8 +424,8 @@ export async function letraMusica(artista, musica) {
         .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
       if (texto.length > 50) return texto;
     }
-    return null;
-  } catch { return null; }
+    throw new Error(`letras: ${statusLetras.join(', ') || 'sem link'}`);
+  } catch (e) { throw e; }
 }
 
 export async function buscarAnime(nome) {

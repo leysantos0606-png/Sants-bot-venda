@@ -6808,8 +6808,8 @@ async function iniciar() {
               }
             }
             await responder(letra ? `🎵 *${musica} — ${artista}*\n\n${letra.slice(0, 3500)}` : '🎵 Não achei essa letra.');
-          } catch {
-            await responder('🎵 Não achei essa letra.');
+          } catch (e) {
+            await responder(`🎵 Não achei essa letra.\nMotivo: ${String(e?.message || e).slice(0, 300)}`);
           }
           return;
         }
