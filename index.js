@@ -1504,7 +1504,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       if (!alvoChato) { await responderNat(`Não sei quem é ${mNat[1]} ainda. Marca a pessoa pra mim.`); return true; }
       const gNat = configGrupo(chatId);
       if (!gNat.mutes.includes(alvoChato)) { gNat.mutes.push(alvoChato); salvarConfig(); }
-      await responderNat(`Ele tava chato mesmo! Mutei o ${mNat[1]} pra ele se acalmar. Se continuar, eu bano.`);
+      await responderNat(`Ele tava chato mesmo! Mutei ele pra se acalmar. Se continuar, eu bano.`);
       return true;
     }
 
