@@ -1489,7 +1489,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
         : 'Não tenho horário programado pra fechar ou abrir esse grupo ainda.');
       return true;
     }
-    if ((mNat = tNat.match(/(?:para|pare|pode\s+parar|deixa\s+de|n[aã]o\s+precisa\s+mais)\s+(?:de\s+)?(?:ficar\s+de\s+olho|ficar\s+vigiando|vigiar|vigiando)\b(.*)/iu))) {
+    if ((mNat = tNat.match(/(?:(?:para|pare|(?:pd|pode)\s+parar|deixa\s+de|n[aã]o\s+precisa\s+mais)\s+(?:de\s+)?(?:ficar\s+de\s+olho|ficar\s+vigiando|vigiar|vigiando)|(?:pd|pode)\s+parar\s+de\s+olhar)\b(.*)/iu))) {
       const restoPararVig = mNat[1] || '';
       const nomePararVig = (restoPararVig.replace(/@\d+/g, ' ').match(/@?[\p{L}][\p{L}\p{N}_-]*/gu) || [])
         .map((t) => t.replace(/^@/, ''))
@@ -3908,7 +3908,7 @@ async function iniciar() {
       }
       const pedidoVigiar = ehGrupoMsg && souDonoOuSub
         && (/(?:fica\s+de\s+olho|fica\s+vigiando|vigia(?:r)?|olha)\b.*?\bse\s+(?:ele\s+|ela\s+)?xing\w*\b.*?\b(?:banir|bane|ban|mutar|muta|silenciar)\b/iu.test(texto)
-          || /(?:para|pare|pode\s+parar|deixa\s+de|n[aã]o\s+precisa\s+mais)\s+(?:de\s+)?(?:ficar\s+de\s+olho|ficar\s+vigiando|vigiar|vigiando)\b/iu.test(texto));
+          || /(?:(?:para|pare|(?:pd|pode)\s+parar|deixa\s+de|n[aã]o\s+precisa\s+mais)\s+(?:de\s+)?(?:ficar\s+de\s+olho|ficar\s+vigiando|vigiar|vigiando)|(?:pd|pode)\s+parar\s+de\s+olhar)\b/iu.test(texto));
       if (((chamada.chamar && iaLigada) || pedidoVigiar) && respeitaModoDono) {
         const citada = textoDaMensagemCitada(msg);
         const textoParaIA = pedidoVigiar && !chamada.chamar
