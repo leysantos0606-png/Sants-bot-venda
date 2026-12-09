@@ -5060,6 +5060,7 @@ async function iniciar() {
           if (CONFIG.modoGold === false && comando !== 'modogold') { await responderGold('🪙 O Modo Gold está desligado pelo dono.'); return; }
           const alvoGold = extrairAlvo(msg, partes);
           const valorGold = valorArg(args.length - 1);
+          if (alvoGold && [sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(alvoGold, idBot))) { await responderGold('👻 Comigo não, espertinho! Meu Gold ninguém leva.'); return; }
           if (comando === 'statusgold' || comando === 'infogold' || comando === 'bancogold') {
             await responderGold(`🪙 *MENU GOLD — ECONOMIA*\n👤 @${remetente.split('@')[0]}\n💰 Carteira: ${formatarGold(eu.gold || 0)} · 🏦 Cofre: ${formatarGold(eu.goldBanco || 0)} (Total: ${formatarGold((eu.gold || 0) + (eu.goldBanco || 0))})\nUse ${PREFIXO}menugold pra ver tudo.`, { mentions: [remetente] });
           } else if (comando === 'depositargold' || comando === 'sacargold') {
@@ -5233,6 +5234,7 @@ async function iniciar() {
             await responderGold('🦹 Use: !roubargold @pessoa');
             return;
           }
+          if ([sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(alvo, idBot))) { await responderGold('👻 Comigo não, espertinho! Meu Gold ninguém leva.'); return; }
           if (espera > 0 && !((eu.inventario?.passeassalto || 0) > 0)) {
             await responderGold(`🦹 A Sants está vigiando. Tente roubar Gold de novo em ${Math.ceil(espera / 60000)} min.`);
             return;
