@@ -3774,11 +3774,13 @@ async function iniciar() {
             } catch {}
           }
           if (!urlFrase) throw new Error('sem resultado');
-          await execFileAsync('yt-dlp', [
+          const argsBaixarFrase = [
             '--no-playlist', '--no-warnings', '--max-filesize', '25M', '--socket-timeout', '8',
-            '-f', 'bestaudio/best', '-x', '--audio-format', 'm4a', '--js-runtimes', 'node',
+            '-f', 'bestaudio/best', '-x', '--audio-format', 'm4a',
             '-o', `${baseAudio}.%(ext)s`, urlFrase,
-          ], optsAudio).catch(() => {});
+          ];
+          await execFileAsync('yt-dlp', [...argsBaixarFrase.slice(0, -2), '--js-runtimes', 'node', ...argsBaixarFrase.slice(-2)], optsAudio)
+            .catch(() => execFileAsync('yt-dlp', argsBaixarFrase, optsAudio).catch(() => {}));
           const arquivoAudio = fs.readdirSync(__dirname).find((f) => f.startsWith(`.frase-${sufixoAudio}.`) && !/\.(json|part|ytdl|temp)$/i.test(f));
           if (!arquivoAudio) throw new Error('sem arquivo');
           const corteAudio = path.join(__dirname, `.frase-${sufixoAudio}-corte.ogg`);
