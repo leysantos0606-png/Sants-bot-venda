@@ -424,6 +424,7 @@ function configGrupo(chatId) {
     antictt: false, antisticker: false,
     antilink2: false, antilinkgp: false, antifake: false,
     anticatalogo: false, antiloc: false, antistatus: false,
+    antigif: false, antienquete: false, antievento: false, antiencaminhada: false, antitelefone: false, palavrasProibidas: [],
     limiteCaracteres: 0,
     autorespostas: {}, welcomeTexto: null, despedidaTexto: null,
     mutes: [], blacklist: [], advertencias: {}, jokenpo: {}, recadosPendentes: [],
@@ -3202,6 +3203,10 @@ async function iniciar() {
             ['antisticker', !!conteudoMidia.stickerMessage, 'mandou figurinha no grupo'],
             ['anticatalogo', !!(conteudoMidia.catalogMessage || conteudoMidia.productMessage), 'mandou catálogo no grupo'],
             ['antiloc', !!(conteudoMidia.locationMessage || conteudoMidia.liveLocationMessage), 'mandou localização no grupo'],
+            ['antigif', !!conteudoMidia.videoMessage?.gifPlayback, 'mandou GIF no grupo'],
+            ['antienquete', !!conteudoMidia.pollCreationMessage, 'mandou enquete no grupo'],
+            ['antievento', !!conteudoMidia.eventMessage, 'mandou evento no grupo'],
+            ['antiencaminhada', Object.values(conteudoMidia).some((v)=>v?.contextInfo?.isForwarded || v?.contextInfo?.forwardingScore>0), 'mandou mensagem encaminhada'],
             ['antistatus', !!(msg.message?.groupStatusMentionMessage || msg.message?.statusMentionMessage), 'marcou o status do grupo'],
           ].find(([chave, presente]) => presente && cfgGrupo[chave]);
           if (antiMidia) {
@@ -3350,7 +3355,7 @@ async function iniciar() {
           (cfgGrupo.antilinkgp && /chat\.whatsapp\.com/i.test(textoFiltro)) ||
           (cfgGrupo.antipay && PAGAMENTO_REGEX.test(textoFiltro)) ||
           (cfgGrupo.antifantasma && (ehMensagemFantasma(textoBrutoFiltro) || temMuitosInvisiveis(textoBrutoFiltro))) ||
-          (cfgGrupo.antipalavrao && temPalavrao(textoFiltro));
+          (cfgGrupo.antipalavrao && temPalavrao(textoFiltro)) || (cfgGrupo.antitelefone && /(?:\+?55\s*)?\(?\d{2}\)?[\s-]?9?\d{4}[-\s]?\d{4}/.test(textoFiltro)) || ((cfgGrupo.palavrasProibidas||[]).some((w)=>textoFiltro.toLowerCase().includes(w)));
         if (precisaChecarAdmin) {
           const participantes = await participantesDoGrupo(sock, chatId);
           if (!ehAdmin(participantes, remetente)) {
@@ -3391,7 +3396,7 @@ async function iniciar() {
                   await avisar(`👻 @${remetente.split('@')[0]} mensagens invisíveis não são permitidas aqui.`);
                 }
               }
-            } else if (cfgGrupo.antipalavrao && temPalavrao(textoFiltro)) {
+            } else if (cfgGrupo.antitelefone && /(?:\+?55\s*)?\(?\d{2}\)?[\s-]?9?\d{4}[-\s]?\d{4}/.test(textoFiltro)) { await apagarAtual(); await expulsarPorProtecao('mandou número de telefone', '📞 número de telefone não é permitido aqui.'); } else if ((cfgGrupo.palavrasProibidas||[]).some((w)=>textoFiltro.toLowerCase().includes(w))) { await apagarAtual(); await expulsarPorProtecao('mandou palavra proibida', '🚫 palavra proibida aqui.'); } else if (cfgGrupo.antipalavrao && temPalavrao(textoFiltro)) {
               // Anti-palavrão: apaga e dá advertência; 3 advertências = ban.
               await apagarAtual(); {
                 cfgGrupo.advertencias[remetente] = (cfgGrupo.advertencias[remetente] || 0) + 1;
@@ -7993,7 +7998,11 @@ async function iniciar() {
         antifake: ['antifake', 'Anti-fake'],
         anticatalogo: ['anticatalogo', 'Anti-catálogo'],
         antiloc: ['antiloc', 'Anti-localização'],
-        antistatus: ['antistatus', 'Anti-status'],
+        antistatus: ['antigif', !!conteudoMidia.videoMessage?.gifPlayback, 'mandou GIF no grupo'],
+            ['antienquete', !!conteudoMidia.pollCreationMessage, 'mandou enquete no grupo'],
+            ['antievento', !!conteudoMidia.eventMessage, 'mandou evento no grupo'],
+            ['antiencaminhada', Object.values(conteudoMidia).some((v)=>v?.contextInfo?.isForwarded || v?.contextInfo?.forwardingScore>0), 'mandou mensagem encaminhada'],
+            ['antistatus', 'Anti-status'],
       };
       if (antiExtrasComandos[comando]) {
         if (!(await exigeAdminGrupo())) return;
@@ -8001,6 +8010,7 @@ async function iniciar() {
         await toggleGrupo(chaveAntiExtra, nomeAntiExtra, comando);
         return;
       }
+      if (comando === 'antipalavra') { if (!(await exigeAdminGrupo())) return; const cfgP=configGrupo(chatId); cfgP.palavrasProibidas=cfgP.palavrasProibidas||[]; const acao=(args[0]||'').toLowerCase(); const palavra=args.slice(1).join(' ').toLowerCase().trim(); if(acao==='add'&&palavra){if(!cfgP.palavrasProibidas.includes(palavra))cfgP.palavrasProibidas.push(palavra);salvarConfig();await responder('🚫 Palavra proibida adicionada: '+palavra);}else if((acao==='del'||acao==='remover')&&palavra){cfgP.palavrasProibidas=cfgP.palavrasProibidas.filter((w)=>w!==palavra);salvarConfig();await responder('✅ Palavra liberada: '+palavra);}else await responder('🚫 Palavras proibidas: '+(cfgP.palavrasProibidas.join(', ')||'nenhuma')+'\nUse !antipalavra add <palavra> ou del <palavra>'); return; }
       if (comando === 'limitecaracteres' || comando === 'limitechars') {
         if (!(await exigeAdminGrupo())) return;
         const cfgLimite = configGrupo(chatId);
@@ -8266,7 +8276,7 @@ async function iniciar() {
             `🛍️ Anti-catálogo: ${sim(g.anticatalogo)}\n` +
             `📍 Anti-localização: ${sim(g.antiloc)}\n` +
             `✂️ Limite de caracteres: ${g.limiteCaracteres ? `✅ ${g.limiteCaracteres}` : '❌ desativado'}\n` +
-            `📢 Anti-status: ${sim(g.antistatus)}\n` +
+            `📢 Anti-status: ${sim(g.antistatus)}\n` + `🎞️ Anti-GIF: ${sim(g.antigif)}\n📊 Anti-enquete: ${sim(g.antienquete)}\n📅 Anti-evento: ${sim(g.antievento)}\n↪️ Anti-encaminhada: ${sim(g.antiencaminhada)}\n📞 Anti-telefone: ${sim(g.antitelefone)}\n🚫 Palavras proibidas: ${(g.palavrasProibidas||[]).length}\n` +
             `🖼️ Autofigu: ${sim(g.autofigu)}\n` +
             `👋 Boas-vindas: ${sim(g.welcome)}\n` +
             `👋 Despedida: ${sim(g.despedida)}\n` +
