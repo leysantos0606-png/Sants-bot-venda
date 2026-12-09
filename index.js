@@ -3961,7 +3961,7 @@ async function iniciar() {
           const urls = [];
           const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
           try {
-            const bi = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(termo + ' foto instagram show')}&form=HDRSC2`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+            const bi = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent('"' + termo + '" foto instagram show')}&form=HDRSC2`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
             if (bi.ok) {
               const html = await bi.text();
               for (const m of html.matchAll(/murl&quot;:&quot;(https:[^&"]+\.(?:jpg|jpeg|png|webp))/gi)) {
