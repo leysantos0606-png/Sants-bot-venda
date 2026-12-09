@@ -1518,16 +1518,6 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       }
       return true;
     }
-    if (/fecha o grupo agora|tranca o grupo/.test(tMin)) {
-      try { await sock.groupSettingUpdate(chatId, 'announcement'); await responderNat('Pronto! Grupo fechado, só admins falam.'); }
-      catch { await responderNat('Não consegui fechar. Preciso ser admin do grupo.'); }
-      return true;
-    }
-    if (/abre o grupo agora|destranca o grupo/.test(tMin)) {
-      try { await sock.groupSettingUpdate(chatId, 'not_announcement'); await responderNat('Pronto! Grupo aberto, todo mundo pode falar.'); }
-      catch { await responderNat('Não consegui abrir. Preciso ser admin do grupo.'); }
-      return true;
-    }
     if ((mNat = tMin.match(/(liga|desliga) (?:o )?(anti ?link|anti ?spam|boas vindas|bem vindo)/))) {
       const gNat = configGrupo(chatId);
       const chaveNat = mNat[2].includes('link') ? 'antilink' : mNat[2].includes('spam') ? 'antispam' : 'boasVindas';
@@ -1636,7 +1626,7 @@ function interpretarComando(texto) {
     const argsMusica = buscaMusica.split(/\s+/);
     return { comando: 'play', args: argsMusica, partes: ['play', ...argsMusica] };
   }
-  const natural = texto.trim().toLowerCase().replace(/^sants[,!]?\s+/, '');
+  const natural = texto.trim().toLowerCase().replace(/^@\d+\s*/, '').replace(/^sants[,!]?\s+/, '');
   if (/^sants\b/i.test(texto.trim())) {
     const mHorario = natural.match(/^(fecha|feche|fechar|abre|abrir) (o )?(grupo|gp)\b.*?(\d{1,2})(?::(\d{2})|h(\d{2})?)?\s*(da noite|da manh[aã]|da tarde|h|horas?)?/);
     if (mHorario && (mHorario[5] || mHorario[6] || mHorario[7])) {
@@ -1658,9 +1648,7 @@ function interpretarComando(texto) {
     [/^(remova|remove|remover|expulsa|expulsar|bane|banir)\b/, 'kick'],
     [/^(esse|essa) (e|é) (o|a)? ?(dono|dona) do grupo\b/, 'donogrupo'],
   ];
-  if (/^sants\b/i.test(texto.trim())) {
-    for (const [re, cmd] of mapaNatural) if (re.test(natural)) return { comando: cmd, args: [], partes: [cmd], natural: true };
-  }
+  for (const [re, cmd] of mapaNatural) if (re.test(natural)) return { comando: cmd, args: [], partes: [cmd], natural: true };
   const textoMin = texto.trim().toLowerCase();
   for (const [frase, mapeado] of Object.entries(FRASES_SEM_PREFIXO)) {
     if (textoMin === frase || textoMin.startsWith(frase + ' ')) {
