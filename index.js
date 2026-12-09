@@ -5468,6 +5468,109 @@ async function iniciar() {
           await responder(`🏮 A Sants acendeu a lanterninha e curou você por ${formatarMoedas(custo)}.\n❤️ HP ${stats.hpMax}/${stats.hpMax} | 🔵 Mana ${stats.manaMax}/${stats.manaMax}`);
           return;
         }
+        if (comando === 'dungeon') {
+          if (!eu.classe) { await responder('⚔️ Escolha sua classe primeiro com !classes'); return; }
+          const esperaDungeon = 2 * 60 * 60 * 1000 - (Date.now() - (eu.ultimaDungeon || 0));
+          if (esperaDungeon > 0) { await responder(`🏰 A dungeon abre de novo em ${Math.ceil(esperaDungeon / 60000)} min.`); return; }
+          const stats = regenerarRpg(eu);
+          if (eu.hpAtual < stats.hpMax * 0.5) { await responder('❤️ HP muito baixo pra dungeon. Cure com !curar primeiro.'); return; }
+          eu.ultimaDungeon = Date.now();
+          const linhas = ['🏰 *DUNGEON DA SANTS* 🏰', ''];
+          let moedasGanhas = 0, xpGanho = 0, goldGanho = 0, andares = 0;
+          for (let andar = 1; andar <= 5; andar++) {
+            const base = MONSTROS_RPG[Math.floor(Math.random() * MONSTROS_RPG.length)];
+            const escala = (1 + (stats.nivel - 1) * 0.18) * (1 + andar * 0.25);
+            let hpMonstro = Math.round(base.hp * escala);
+            const atkMonstro = base.ataque + stats.nivel + andar * 2;
+            const defMonstro = base.defesa + Math.floor(stats.nivel / 2) + andar;
+            let turnos = 0;
+            while (hpMonstro > 0 && eu.hpAtual > 0 && turnos < 30) {
+              turnos++;
+              const critico = Math.random() * 100 < stats.critico;
+              hpMonstro -= Math.max(1, Math.round(stats.ataque * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1) - defMonstro));
+              if (hpMonstro > 0) eu.hpAtual -= Math.max(1, Math.round(atkMonstro * (0.8 + Math.random() * 0.4) - stats.defesa));
+            }
+            if (eu.hpAtual <= 0) {
+              eu.hpAtual = Math.floor(stats.hpMax / 2);
+              linhas.push(`💀 Andar ${andar}: ${base.emoji} ${base.nome} te derrubou! A Sants te reviveu com metade do HP.`);
+              break;
+            }
+            andares = andar;
+            const moedasAndar = Math.round(base.moedas * escala);
+            const xpAndar = Math.round(base.xp * escala);
+            moedasGanhas += moedasAndar; xpGanho += xpAndar;
+            linhas.push(`${andar === 5 ? '👑' : '⚔️'} Andar ${andar}: venceu ${base.emoji} ${base.nome} (+${formatarMoedas(moedasAndar)}, +${xpAndar} XP) — HP ${Math.floor(eu.hpAtual)}/${stats.hpMax}`);
+            if (andar === 5) {
+              goldGanho = 500 + Math.floor(Math.random() * 1001);
+              linhas.push('', `🎁 *BAÚ DA DUNGEON ABERTO!* +${formatarGold(goldGanho)}`);
+              if (Math.random() < 0.3) { eu.inventario.caixagold = (eu.inventario.caixagold || 0) + 1; linhas.push('🎁 E caiu uma Caixa Misteriosa Gold! Use !usar caixagold'); }
+            }
+          }
+          eu.moedas += moedasGanhas; eu.xp += xpGanho;
+          if (goldGanho) { eu.gold = (eu.gold || 0) + goldGanho; eu.totalGoldGanho = (eu.totalGoldGanho || 0) + goldGanho; }
+          eu.dungeonsFeitas = (eu.dungeonsFeitas || 0) + (andares === 5 ? 1 : 0);
+          eu.pontosSemana = (eu.pontosSemana || 0) + andares * 2;
+          salvarRpgAgora();
+          linhas.push('', `🏆 Andares vencidos: ${andares}/5 | Total: +${formatarMoedas(moedasGanhas)} e +${xpGanho} XP`);
+          await responder(linhas.join('\n'));
+          return;
+        }
+        if (comando === 'coliseu') {
+          const alvo = extrairAlvo(msg, partes);
+          const aposta = valorArg(args.length - 1);
+          if (!alvo || alvo === remetente) { await responder('🏟️ Use: !coliseu @pessoa [aposta em moedas]'); return; }
+          if (!eu.classe) { await responder('⚔️ Escolha sua classe primeiro com !classes'); return; }
+          const outro = jogadorRpg(RPG, alvo);
+          if (!outro.classe) { await responder(`🏟️ @${alvo.split('@')[0]} ainda não tem classe no RPG.`, { mentions: [alvo] }); return; }
+          const valorAposta = aposta && aposta !== 'tudo' ? aposta : 0;
+          if (valorAposta && (eu.moedas < valorAposta || outro.moedas < valorAposta)) { await responder('🏟️ Alguém não tem moedas pra cobrir a aposta.'); return; }
+          const esperaColiseu = 10 * 60 * 1000 - (Date.now() - (eu.ultimoColiseu || 0));
+          if (esperaColiseu > 0) { await responder(`🏟️ Descanse ${Math.ceil(esperaColiseu / 60000)} min antes do próximo duelo.`); return; }
+          eu.ultimoColiseu = Date.now();
+          const statsEu = regenerarRpg(eu);
+          const statsOutro = regenerarRpg(outro);
+          let hpEu = statsEu.hpMax, hpOutro = statsOutro.hpMax, rodada = 0;
+          const linhas = [`🏟️ *COLISEU DA SANTS*`, `@${remetente.split('@')[0]} ⚔️ @${alvo.split('@')[0]}${valorAposta ? ` — aposta ${formatarMoedas(valorAposta)}` : ''}`, ''];
+          while (hpEu > 0 && hpOutro > 0 && rodada < 20) {
+            rodada++;
+            const critEu = Math.random() * 100 < statsEu.critico;
+            const danoEu = Math.max(1, Math.round(statsEu.ataque * (0.85 + Math.random() * 0.35) * (critEu ? 1.8 : 1) - statsOutro.defesa));
+            hpOutro -= danoEu;
+            linhas.push(`⚔️ Rodada ${rodada}: você causou ${danoEu}${critEu ? ' CRÍTICO!' : ''} (HP dele: ${Math.max(0, hpOutro)})`);
+            if (hpOutro <= 0) break;
+            const critOutro = Math.random() * 100 < statsOutro.critico;
+            const danoOutro = Math.max(1, Math.round(statsOutro.ataque * (0.85 + Math.random() * 0.35) * (critOutro ? 1.8 : 1) - statsEu.defesa));
+            hpEu -= danoOutro;
+            linhas.push(`🛡️ @${alvo.split('@')[0]} causou ${danoOutro}${critOutro ? ' CRÍTICO!' : ''} (seu HP: ${Math.max(0, hpEu)})`);
+          }
+          const venci = hpOutro <= 0 || (hpEu > 0 && hpEu >= hpOutro);
+          if (venci) {
+            eu.vitoriasColiseu = (eu.vitoriasColiseu || 0) + 1;
+            eu.xp += 60;
+            if (valorAposta) { eu.moedas += valorAposta; outro.moedas -= valorAposta; }
+            linhas.push('', `🏆 *Você venceu o coliseu!* +60 XP${valorAposta ? ` e levou ${formatarMoedas(valorAposta)}` : ''}`);
+          } else {
+            outro.vitoriasColiseu = (outro.vitoriasColiseu || 0) + 1;
+            outro.xp += 60;
+            if (valorAposta) { outro.moedas += valorAposta; eu.moedas -= valorAposta; }
+            linhas.push('', `💀 *@${alvo.split('@')[0]} venceu o coliseu!*${valorAposta ? ` Levou ${formatarMoedas(valorAposta)}` : ''}`);
+          }
+          salvarRpgAgora();
+          await responder(linhas.join('\n'), { mentions: [remetente, alvo] });
+          return;
+        }
+        if (comando === 'rankcoliseu') {
+          const lista = Object.entries(RPG)
+            .map(([jid, j]) => ({ jid, vitorias: j.vitoriasColiseu || 0 }))
+            .filter((item) => item.vitorias > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10)
+            .sort((a, b) => b.vitorias - a.vitorias)
+            .slice(0, 10);
+          await responder([
+            '🏟️ *RANK DO COLISEU*',
+            ...(lista.length ? lista.map((item, i) => `${i === 0 ? '👑' : `${i + 1}º`} @${item.jid.split('@')[0]} — ${item.vitorias} vitória(s)`) : ['Ninguém lutou ainda. Use !coliseu @pessoa']),
+          ].join('\n'), { mentions: lista.map((i) => i.jid) });
+          return;
+        }
         if (comando === 'cacar') {
           if (!eu.classe) {
             await responder('⚔️ Escolha sua classe primeiro com !classes');
