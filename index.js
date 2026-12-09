@@ -3759,13 +3759,13 @@ async function iniciar() {
           await responder(`🎙️ Procurando uma frase do ${nomeCantor}...`);
           await execFileAsync('yt-dlp', [
             '--no-playlist', '--max-downloads', '1',
-            '--match-filter', 'duration > 4 & duration < 120',
+            '--match-filter', 'duration > 20 & duration < 3600',
             '--download-sections', '*0-20',
             '-x', '--audio-format', 'opus', '--audio-quality', '64K',
             '--js-runtimes', 'node',
             '-o', `${baseAudio}.%(ext)s`,
-            `ytsearch5:${nomeCantor} frase famosa entrevista`,
-          ], { timeout: 180000 });
+            `ytsearch10:${nomeCantor} podcast corte frase`,
+          ], { timeout: 180000 }).catch(() => {});
           const arquivoAudio = fs.readdirSync(__dirname).find((f) => f.startsWith(`.frase-${sufixoAudio}.`));
           if (!arquivoAudio) throw new Error('sem arquivo');
           const bufferAudio = fs.readFileSync(path.join(__dirname, arquivoAudio));
