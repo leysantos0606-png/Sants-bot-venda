@@ -1655,8 +1655,9 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
  */
 function interpretarComando(texto) {
   if (!texto) return null;
-  if (texto.startsWith(PREFIXO)) {
-    const partes = texto.slice(PREFIXO.length).trim().split(/\s+/);
+  const prefixoUsado = texto.startsWith(PREFIXO) ? PREFIXO : (CONFIG.multiprefix && /^[#!./]/.test(texto) ? texto[0] : null);
+  if (prefixoUsado) {
+    const partes = texto.slice(prefixoUsado.length).trim().split(/\s+/);
     const comando = (partes[0] || '').toLowerCase();
     if (!comando) return null;
     return { comando, args: partes.slice(1), partes };
@@ -9597,6 +9598,7 @@ async function iniciar() {
       }
 
       // !setprefix — muda o prefixo do bot (dono e subdonas).
+      if (comando === 'multiprefix') { if (!souDonoOuSub) { await responder('👑 Só o dono (ou subdona) pode mexer no multiprefix.'); return; } CONFIG.multiprefix = (args[0]||'').toLowerCase() === 'on'; salvarConfig(); await responder(CONFIG.multiprefix ? '👑 Multiprefix ligado! Aceita # ! . / antes dos comandos.' : '👑 Multiprefix desligado.'); return; }
       if (comando === 'setprefix') {
         if (!souDonoOuSub) {
           await responder('👑 Só o dono (ou subdona) pode mudar o prefixo do bot.');
