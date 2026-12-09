@@ -1353,6 +1353,31 @@ function textoQuantosComandos(papel) {
 }
 
 
+function textoQuantosComandosMenu(textoUsuario, papel) {
+  const t = String(textoUsuario || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const menus = [
+    [/figurinha|\bfig\b|menufig/, 'Menu Figurinhas', () => textoMenuFigurinhas(CONFIG.dono, '!')],
+    [/\brpg\b/, 'Menu RPG', () => textoMenuRpg(CONFIG.dono, '!')],
+    [/\bgold\b/, 'Menu Gold', () => textoMenuGold(CONFIG.dono, '!')],
+    [/download|baixar/, 'Menu Download', () => textoMenuDownload(CONFIG.dono, '!')],
+    [/aluguel/, 'Menu Aluguel', () => textoMenuAluguel(CONFIG.dono, '!')],
+    [/brincadeira|diversao/, 'Menu Brincadeiras', () => textoMenuBrincadeiras(CONFIG.dono, '!')],
+    [/utilidade|\butil\b/, 'Menu Utilidades', () => textoMenuUtilidades(CONFIG.dono, '!')],
+    [/\badm\b|admin/, 'Menu Adm', () => textoMenuAdm(CONFIG.dono, '!')],
+    [/\bdono\b/, 'Menu Dono', () => textoMenuDono(CONFIG.dono, '!')],
+    [/principal/, 'Menu Principal', () => textoMenu(CONFIG.dono, '!')],
+  ];
+  const achado = menus.find(([re]) => re.test(t));
+  if (!achado) return null;
+  const [, nome, gerar] = achado;
+  const texto = gerar();
+  const nomes = new Set([...texto.matchAll(/!([a-z0-9_]+)/gi)].map((m) => m[1].toLowerCase()));
+  for (const m of texto.matchAll(/⌁\s+(s|take|seradm|sermbro)\b/gi)) nomes.add(m[1].toLowerCase());
+  const quem = papel === 'dono' ? ', mestre' : '';
+  return `👻 O ${nome} tem ${nomes.size} comandos${quem}!`;
+}
+
+
 async function enviarVozSants(sock, chatId, msg, texto) {
   const gerado = await gerarAudioSants(String(texto).replace(/[👻🕯️🏮🌸🦋✨🌙💀🎙️]/g, '').slice(0, 300), { voz: 'Leda' });
   let audioFinal = gerado.audio;
@@ -1380,7 +1405,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
   if (agora - (ultimoUsoIA.get(chave) || 0) < 4000) return false;
   ultimoUsoIA.set(chave, agora);
   if (/quantos comandos/i.test(textoUsuario)) {
-    await sock.sendMessage(chatId, { text: textoQuantosComandos(papel) }, { quoted: msg }).catch(() => {});
+    await sock.sendMessage(chatId, { text: textoQuantosComandosMenu(textoUsuario, papel) || textoQuantosComandos(papel) }, { quoted: msg }).catch(() => {});
     return true;
   }
 
@@ -3715,7 +3740,7 @@ async function iniciar() {
 
       // !ping
       if (comando === 'quantoscomandos') {
-        await responder(textoQuantosComandos(souDono ? 'dono' : souDonoOuSub ? 'subdona' : 'membro'));
+        await responder(textoQuantosComandosMenu(args.join(' '), souDono ? 'dono' : souDonoOuSub ? 'subdona' : 'membro') || textoQuantosComandos(souDono ? 'dono' : souDonoOuSub ? 'subdona' : 'membro'));
         return;
       }
       if (comando === 'ping') {
