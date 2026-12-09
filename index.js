@@ -1210,6 +1210,7 @@ const ultimoAvisoCooldown = new Map();
 // Conversa com IA: últimas mensagens por pessoa/conversa, só em memória.
 // Não salva conversa em arquivo; ao reiniciar, a Sants esquece o assunto.
 const historicoIA = new Map();
+const nomesRecentes = new Map();
 try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
 const ultimoMedidor = new Map();
 const ultimoUsoIA = new Map();
@@ -1422,8 +1423,85 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     return true;
   }
 
+
+  // Dono/subdona conversando (texto ou áudio) podem mandar ela agir no grupo.
+  if (ehGrupoMsg && (papel === 'dono' || papel === 'subdona')) {
+    const tNat = textoUsuario.replace(/^\[A pessoa mandou um áudio dizendo: (.*)\]$/s, '$1').trim();
+    const tMin = tNat.toLowerCase();
+    const responderNat = async (textoResp) => {
+      if (responderAudio) { try { await enviarVozSants(sock, chatId, msg, textoResp); return; } catch {} }
+      await sock.sendMessage(chatId, { text: textoResp }, { quoted: msg }).catch(() => {});
+    };
+    const acharPorNome = (nomeBusca) => {
+      const mapa = nomesRecentes.get(chatId);
+      if (!mapa) return null;
+      const alvoNome = nomeBusca.trim().toLowerCase();
+      for (const [n, jid] of mapa) if (n === alvoNome || n.startsWith(alvoNome)) return jid;
+      return null;
+    };
+    let mNat;
+    if ((mNat = tNat.match(/muda(?:r)? a descri[cç][aã]o (?:do grupo )?(?:para|pra) (.+)/i))) {
+      try { await sock.groupUpdateDescription(chatId, mNat[1].trim()); await responderNat('Pronto! Mudei a descrição do grupo.'); }
+      catch { await responderNat('Não consegui mudar a descrição. Preciso ser admin do grupo.'); }
+      return true;
+    }
+    if (/s[oó] (?:os )?adms? (?:podem )?adicionar/.test(tMin)) {
+      try { await sock.groupMemberAddMode(chatId, 'admin_add'); await responderNat('Pronto! Agora só os admins podem adicionar pessoas.'); }
+      catch { await responderNat('Não consegui mudar isso. Preciso ser admin do grupo.'); }
+      return true;
+    }
+    if (/todos (?:podem )?adicionar/.test(tMin)) {
+      try { await sock.groupMemberAddMode(chatId, 'all_member_add'); await responderNat('Pronto! Agora todo mundo pode adicionar pessoas.'); }
+      catch { await responderNat('Não consegui mudar isso. Preciso ser admin do grupo.'); }
+      return true;
+    }
+    if (/s[oó] (?:os )?adms? (?:podem )?editar/.test(tMin)) {
+      try { await sock.groupSettingUpdate(chatId, 'locked'); await responderNat('Pronto! Agora só os admins editam as informações do grupo.'); }
+      catch { await responderNat('Não consegui mudar isso. Preciso ser admin do grupo.'); }
+      return true;
+    }
+    if (/que horas (?:voc[eê] )?(?:fecha|fechar|abre|abrir)/.test(tMin)) {
+      const gNat = configGrupo(chatId);
+      await responderNat(gNat.fecharEm || gNat.abrirEm
+        ? `Eu fecho o grupo às ${gNat.fecharEm || 'sem horário'} e abro às ${gNat.abrirEm || 'sem horário'}, todo dia.`
+        : 'Não tenho horário programado pra fechar ou abrir esse grupo ainda.');
+      return true;
+    }
+    if ((mNat = tNat.match(/(?:olha|vigia|fica de olho n[oa]) (?:o |a )?([\p{L}]+).*se (?:ele |ela )?xingar.*(?:pode )?(banir|mutar)/iu))) {
+      const alvoVig = acharPorNome(mNat[1]);
+      if (!alvoVig) { await responderNat(`Não sei quem é ${mNat[1]} ainda. Marca a pessoa pra mim que eu fico de olho.`); return true; }
+      const gNat = configGrupo(chatId);
+      gNat.vigiar = gNat.vigiar || {};
+      gNat.vigiar[alvoVig] = mNat[2].toLowerCase();
+      salvarConfig();
+      await responderNat(`Pode deixar! Tô de olho no ${mNat[1]}. Se xingar, eu ${mNat[2].toLowerCase() === 'banir' ? 'bano' : 'muto'} na hora.`);
+      return true;
+    }
+    if ((mNat = tNat.match(/(?:o |a )?([\p{L}]+) t[aá] (?:muito )?chato.*(?:pode )?(banir|mutar)/iu))) {
+      const alvoChato = acharPorNome(mNat[1]);
+      if (!alvoChato) { await responderNat(`Não sei quem é ${mNat[1]} ainda. Marca a pessoa pra mim.`); return true; }
+      const gNat = configGrupo(chatId);
+      if (!gNat.mutes.includes(alvoChato)) { gNat.mutes.push(alvoChato); salvarConfig(); }
+      await responderNat(`Ele tava chato mesmo! Mutei o ${mNat[1]} pra ele se acalmar. Se continuar, eu bano.`);
+      return true;
+    }
+    if ((mNat = tNat.match(/^(?:sants[, ]*)?(muta|silencia|bane|expulsa) (?:o |a )?([\p{L}]+)/iu))) {
+      const alvoDir = acharPorNome(mNat[2]);
+      if (!alvoDir) { await responderNat(`Não sei quem é ${mNat[2]} ainda. Marca a pessoa pra mim.`); return true; }
+      if (/bane|expulsa/i.test(mNat[1])) {
+        try { await sock.groupParticipantsUpdate(chatId, [alvoDir], 'remove'); await responderNat(`Pronto! Bani o ${mNat[2]}.`); }
+        catch { await responderNat('Não consegui banir. Preciso ser admin do grupo.'); }
+      } else {
+        const gNat = configGrupo(chatId);
+        if (!gNat.mutes.includes(alvoDir)) { gNat.mutes.push(alvoDir); salvarConfig(); }
+        await responderNat(`Pronto! Mutei o ${mNat[2]}.`);
+      }
+      return true;
+    }
+  }
+
   const entradaAnterior = historicoIA.get(chave);
-  const historico = entradaAnterior && agora - entradaAnterior.atualizadoEm < 2 * 60 * 60 * 1000
+  const historico = entradaAnterior && agora - entradaAnterior.atualizadoEm < 3 * 24 * 60 * 60 * 1000
     ? entradaAnterior.mensagens
     : [];
 
@@ -3434,6 +3512,17 @@ async function iniciar() {
       }
     }
 
+
+    if (ehGrupoMsg && texto && configGrupo(chatId).vigiar?.[remetente] && !souDonoOuSub
+      && /\b(merda|porra|caralho|fdp|vtnc|tmnc|puta|desgra[cç]a|idiota|imbecil|ot[aá]rio)\b/i.test(texto)) {
+      const acaoVig = configGrupo(chatId).vigiar[remetente];
+      delete configGrupo(chatId).vigiar[remetente]; salvarConfig();
+      if (acaoVig === 'banir') { try { await sock.groupParticipantsUpdate(chatId, [remetente], 'remove'); } catch {} }
+      else { const gVig = configGrupo(chatId); if (!gVig.mutes.includes(remetente)) { gVig.mutes.push(remetente); salvarConfig(); } }
+      await sock.sendMessage(chatId, { text: `👻 Eu tava de olho! Xingou, então ${acaoVig === 'banir' ? 'foi banido' : 'foi mutado'}, como o mestre mandou.` }).catch(() => {});
+      return;
+    }
+
     // Recado para o dono: se alguém pede para mandar/falar algo para o
     // dono/mestre, a Sants entrega de verdade no PV dele na hora,
     // em vez de só prometer na conversa com IA.
@@ -3447,6 +3536,7 @@ async function iniciar() {
         })();
       if (textoRecado) {
         const nomeRemetente = String(msg.pushName || '').trim().slice(0, 40);
+        if (ehGrupoMsg && nomeRemetente) { if (!nomesRecentes.has(chatId)) nomesRecentes.set(chatId, new Map()); nomesRecentes.get(chatId).set(nomeRemetente.toLowerCase(), remetente); }
         if (ehGrupoMsg) {
           const gRecado = configGrupo(chatId);
           gRecado.recadosPendentes.push({
