@@ -3612,7 +3612,7 @@ async function iniciar() {
       const textoRecado = interpretado?.comando === 'recado'
         ? interpretado.args.join(' ').trim()
         : (() => {
-          const m = texto.match(/(?:manda|envia|fala|diz|avisa|passa|recado)\b[^.!?]*?\b(?:pro|pra|para|ao)\s+(?:o\s+)?(?:dono|mestre|haruki|lucas)\b\s*(?:que|:)?\s*(.+)/i);
+          const m = texto.match(/(?:manda|envia|fala|diz|avisa|passa|recado)\b[^.!?]*?\b(?:pro|pra|para|ao)\s+(?:o\s+|teu\s+|seu\s+)?(?:dono|mestre|haruki|lucas)\b\s*(?:que|:)?\s*(.+)/i);
           return m ? m[1].trim() : null;
         })();
       if (textoRecado) {
