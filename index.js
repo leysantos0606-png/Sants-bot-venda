@@ -3755,7 +3755,25 @@ async function iniciar() {
         if (!termo) { await responder('🏷️ Use: !figbuscar <nome> — ex: !figbuscar Anitta'); return; }
         try {
           let urlImagem = null;
-          for (const idioma of ['pt', 'en']) {
+          try {
+            const dz = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(termo)}&limit=5`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } });
+            if (dz.ok) {
+              const artistas = (await dz.json()).data || [];
+              const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+              const escolhido = artistas.find((a) => norm(a.name) === norm(termo)) || artistas.find((a) => norm(a.name).includes(norm(termo))) || artistas[0];
+              urlImagem = escolhido?.picture_xl || escolhido?.picture_big;
+              if (urlImagem && urlImagem.includes('/artist//')) urlImagem = null;
+            }
+          } catch {}
+          if (!urlImagem) try {
+            const it = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(termo)}&media=music&entity=album&limit=5&country=BR`, { signal: AbortSignal.timeout(20000) });
+            if (it.ok) {
+              const albuns = (await it.json()).results || [];
+              const capa = albuns[0]?.artworkUrl100;
+              if (capa) urlImagem = capa.replace('100x100bb', '600x600bb');
+            }
+          } catch {}
+          for (const idioma of urlImagem ? [] : ['pt', 'en']) {
             const busca = await fetch(`https://${idioma}.wikipedia.org/w/api.php?action=query&format=json&list=search&srlimit=1&srsearch=${encodeURIComponent(termo)}`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'SantsBot/1.0' } });
             if (!busca.ok) continue;
             const titulo = (await busca.json()).query?.search?.[0]?.title;
