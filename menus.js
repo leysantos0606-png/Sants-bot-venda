@@ -587,7 +587,7 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃ ⌁ !roletadasorte @pessoa <valor> / !bolaogold <valor>',
       '┃ ⌁ !vingancagold @pessoa <valor> / !enviarcachaca @pessoa',
       '┃ ⌁ !emprestargold @pessoa <valor> / !pagardivida',
-      '┃ ⌁ !modogold / !tirargold / !sorteiogold',
+      '┃ ⌁ !modogold / !tirargold / !zerargold @pessoa / !sorteiogold',
       '┃ ⌁ !zerarrankgold confirmar (dono)',
     ]),
     ...secaoMenu('👑 𝐃𝐎𝐍𝐎 𝐄 𝐒𝐔𝐁𝐃𝐎𝐍𝐀', [
