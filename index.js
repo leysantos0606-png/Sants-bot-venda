@@ -3150,6 +3150,14 @@ async function iniciar() {
       if (cfgGrupo.mural?.ativo && texto && !texto.startsWith(PREFIXO)) {
         registrarMomentoMural(chatId, remetente, texto);
       }
+      if (cfgGrupo.antiviewonce) {
+        const vo0 = msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2 || msg.message?.viewOnceMessageV2Extension;
+        const midia0 = vo0?.message?.imageMessage || vo0?.message?.videoMessage || (msg.message?.imageMessage?.viewOnce ? msg.message.imageMessage : null) || (msg.message?.videoMessage?.viewOnce ? msg.message.videoMessage : null);
+        if (midia0) {
+          try { const buf0 = await downloadMediaMessage(msg, 'buffer', {}); if (buf0) await sock.sendMessage(chatId, midia0.mimetype?.startsWith('video') || vo0?.message?.videoMessage ? { video: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] } : { image: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] }); } catch {}
+          return;
+        }
+      }
       if (!souDonoOuSub && !ehHerdeiro(remetente)) {
         // Regra das proteções anti-*: quem quebra é expulso (admins,
         // dono e subdona são isentos da expulsão).
@@ -8057,6 +8065,15 @@ async function iniciar() {
       if (comando === 'despedida' || comando === 'saida' || comando === 'bye') {
         if (!(await exigeAdminGrupo())) return;
         await toggleGrupo('despedida', 'Despedida (saiu do grupo)', 'despedida');
+        return;
+      }
+      if (comando === 'revelar') {
+        const citadaRev = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+        const voRev = citadaRev?.viewOnceMessage || citadaRev?.viewOnceMessageV2 || citadaRev?.viewOnceMessageV2Extension;
+        const midiaRev = voRev?.message?.imageMessage || voRev?.message?.videoMessage || citadaRev?.imageMessage || citadaRev?.videoMessage;
+        if (!midiaRev) { await responder('👁️ Responda uma foto/vídeo de visualização única com !revelar'); return; }
+        try { const bufRev = await downloadMediaMessage({ message: citadaRev }, 'buffer', {}); await sock.sendMessage(chatId, midiaRev.mimetype?.startsWith('video') ? { video: bufRev, caption: '👁️ Mídia revelada!' } : { image: bufRev, caption: '👁️ Mídia revelada!' }, { quoted: msg }); }
+        catch { await responder('👁️ Não consegui revelar essa mídia.'); }
         return;
       }
       if (comando === 'views') {
