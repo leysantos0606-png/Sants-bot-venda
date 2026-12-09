@@ -3750,6 +3750,33 @@ async function iniciar() {
         await responder(`👻 Reação ocasional ${CONFIG.reagirMensagens ? 'ligada' : 'desligada'}, mestre.`);
         return;
       }
+      if (comando === 'audiobuscar' || comando === 'frasecantor') {
+        const nomeCantor = args.join(' ').trim();
+        if (!nomeCantor) { await responder('🎙️ Use: !audiobuscar <cantor> — ex: !audiobuscar MC Kevin'); return; }
+        const sufixoAudio = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+        const baseAudio = path.join(__dirname, `.frase-${sufixoAudio}`);
+        try {
+          await responder(`🎙️ Procurando uma frase do ${nomeCantor}...`);
+          await execFileAsync('yt-dlp', [
+            '--no-playlist', '--max-downloads', '1',
+            '--match-filter', 'duration > 4 & duration < 120',
+            '--download-sections', '*0-20',
+            '-x', '--audio-format', 'opus', '--audio-quality', '64K',
+            '--js-runtimes', 'node',
+            '-o', `${baseAudio}.%(ext)s`,
+            `ytsearch5:${nomeCantor} frase famosa entrevista`,
+          ], { timeout: 180000 });
+          const arquivoAudio = fs.readdirSync(__dirname).find((f) => f.startsWith(`.frase-${sufixoAudio}.`));
+          if (!arquivoAudio) throw new Error('sem arquivo');
+          const bufferAudio = fs.readFileSync(path.join(__dirname, arquivoAudio));
+          await sock.sendMessage(chatId, { audio: bufferAudio, mimetype: 'audio/ogg; codecs=opus', ptt: true }, { quoted: msg });
+        } catch {
+          await responder(`⚠️ Não achei frase gravada do ${nomeCantor}. Tenta outro nome.`);
+        } finally {
+          for (const f of fs.readdirSync(__dirname)) if (f.startsWith(`.frase-${sufixoAudio}`)) { try { fs.unlinkSync(path.join(__dirname, f)); } catch {} }
+        }
+        return;
+      }
       if (comando === 'figbuscar' || comando === 'figcantor' || comando === 'buscarfig') {
         const partesBusca = [...args];
         let qtdBusca = 5;
