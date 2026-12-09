@@ -1489,6 +1489,46 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
         : 'Não tenho horário programado pra fechar ou abrir esse grupo ainda.');
       return true;
     }
+    if ((mNat = tNat.match(/(?:para|pare|pode\s+parar|deixa\s+de|n[aã]o\s+precisa\s+mais)\s+(?:de\s+)?(?:ficar\s+de\s+olho|ficar\s+vigiando|vigiar|vigiando)\b(.*)/iu))) {
+      const restoPararVig = mNat[1] || '';
+      const nomePararVig = (restoPararVig.replace(/@\d+/g, ' ').match(/@?[\p{L}][\p{L}\p{N}_-]*/gu) || [])
+        .map((t) => t.replace(/^@/, ''))
+        .filter((t) => !/^(no|na|em|o|a|ele|ela|nele|nela|dele|dela|sants|por|favor|agora|ai|aí)$/i.test(t))
+        .pop() || '';
+      const mencoesPararVig = (contextoDaMensagem(msg)?.mentionedJid || [])
+        .filter((j) => j && !String(j).includes(sock.user?.id?.split(':')[0] || '__'));
+      const gNat = configGrupo(chatId);
+      gNat.vigiar = gNat.vigiar || {};
+      const quemMandaPararVig = papel === 'dono' ? ', mestre' : ', chefinha';
+      if (!nomePararVig && !mencoesPararVig.length) {
+        const qtdVigias = Object.keys(gNat.vigiar).length;
+        if (!qtdVigias) { await responderNat(`👻🏮 Não tô de olho em ninguém aqui${quemMandaPararVig}.`); return true; }
+        gNat.vigiar = {};
+        salvarConfig();
+        await responderNat(`👻🏮 Pronto${quemMandaPararVig}! Apaguei a lanterninha da vigia: parei de ficar de olho${qtdVigias > 1 ? ` nas ${qtdVigias} pessoas vigiadas` : ''}.`);
+        return true;
+      }
+      const alvoPararVig = acharPorNome(nomePararVig || '__sem_nome__');
+      if (!alvoPararVig) { await responderNat(`Não sei quem é ${nomePararVig || 'essa pessoa'} ainda. Marca a pessoa pra mim que eu paro de ficar de olho. 👻`); return true; }
+      // Casa LID <-> telefone: a vigia pode estar guardada numa forma
+      // e a marcação vir na outra.
+      let chavesPararVig = Object.keys(gNat.vigiar).filter((id) => mesmoJid(id, alvoPararVig));
+      if (!chavesPararVig.length) {
+        const pnAlvoPararVig = await pnDeJid(sock, alvoPararVig).catch(() => null);
+        if (pnAlvoPararVig) chavesPararVig = Object.keys(gNat.vigiar).filter((id) => mesmoJid(id, pnAlvoPararVig));
+      }
+      if (!chavesPararVig.length) {
+        for (const id of Object.keys(gNat.vigiar)) {
+          const pnIdPararVig = await pnDeJid(sock, id).catch(() => null);
+          if (pnIdPararVig && mesmoJid(pnIdPararVig, alvoPararVig)) chavesPararVig.push(id);
+        }
+      }
+      if (!chavesPararVig.length) { await responderNat(`👻🏮 Eu nem tava de olho em @${alvoPararVig.split('@')[0]}${quemMandaPararVig}.`, [alvoPararVig]); return true; }
+      for (const id of chavesPararVig) delete gNat.vigiar[id];
+      salvarConfig();
+      await responderNat(`👻🏮 Pronto${quemMandaPararVig}! Parei de ficar de olho em @${alvoPararVig.split('@')[0]}. Lanterninha da vigia apagada pra ele.`, [alvoPararVig]);
+      return true;
+    }
     if ((mNat = tNat.match(/(?:fica\s+de\s+olho|fica\s+vigiando|vigia(?:r)?|olha)\b(.*?)\bse\s+(?:ele\s+|ela\s+)?xing\w*\b.*?\b(banir|bane|ban|mutar|muta|silenciar)\b/iu))) {
       const nomeVig = (mNat[1].replace(/@\d+/g, ' ').match(/@?[\p{L}][\p{L}\p{N}_-]*/gu) || [])
         .map((t) => t.replace(/^@/, ''))
@@ -3867,7 +3907,8 @@ async function iniciar() {
           || !!(remetenteAlt && ehAdmin(participantesIA, remetenteAlt));
       }
       const pedidoVigiar = ehGrupoMsg && souDonoOuSub
-        && /(?:fica\s+de\s+olho|fica\s+vigiando|vigia(?:r)?|olha)\b.*?\bse\s+(?:ele\s+|ela\s+)?xing\w*\b.*?\b(?:banir|bane|ban|mutar|muta|silenciar)\b/iu.test(texto);
+        && (/(?:fica\s+de\s+olho|fica\s+vigiando|vigia(?:r)?|olha)\b.*?\bse\s+(?:ele\s+|ela\s+)?xing\w*\b.*?\b(?:banir|bane|ban|mutar|muta|silenciar)\b/iu.test(texto)
+          || /(?:para|pare|pode\s+parar|deixa\s+de|n[aã]o\s+precisa\s+mais)\s+(?:de\s+)?(?:ficar\s+de\s+olho|ficar\s+vigiando|vigiar|vigiando)\b/iu.test(texto));
       if (((chamada.chamar && iaLigada) || pedidoVigiar) && respeitaModoDono) {
         const citada = textoDaMensagemCitada(msg);
         const textoParaIA = pedidoVigiar && !chamada.chamar
