@@ -1454,7 +1454,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       if (responderAudio) { try { await enviarVozSants(sock, chatId, msg, textoResp); return; } catch {} }
       await sock.sendMessage(chatId, { text: textoResp }, { quoted: msg }).catch(() => {});
     };
-    const acharPorNome = (nomeBusca) => {
+    const acharPorNome = (nomeBusca) => { const menc=(contextoDaMensagem(msg)?.mentionedJid||[]).filter(j=>j&&!String(j).includes(sock.user?.id?.split(':')[0]||'__')); if(menc.length) return menc[0];
       const mapa = nomesRecentes.get(chatId);
       if (!mapa) return null;
       const alvoNome = nomeBusca.trim().toLowerCase();
@@ -1499,7 +1499,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       await responderNat(`Pode deixar! Tô de olho no ${mNat[1]}. Se xingar, eu ${mNat[2].toLowerCase() === 'banir' ? 'bano' : 'muto'} na hora.`);
       return true;
     }
-    if ((mNat = tNat.match(/(?:o |a )?([\p{L}]+) t[aá] (?:muito )?chato.*(?:pode )?(banir|mutar)/iu))) {
+    if ((mNat = tNat.match(/(?:o |a )?@?([\p{L}]+) t[aá] (?:muito )?chato.*(?:pode )?(banir|mutar)/iu))) {
       const alvoChato = acharPorNome(mNat[1]);
       if (!alvoChato) { await responderNat(`Não sei quem é ${mNat[1]} ainda. Marca a pessoa pra mim.`); return true; }
       const gNat = configGrupo(chatId);
