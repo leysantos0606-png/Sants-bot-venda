@@ -462,12 +462,12 @@ export async function buscarSerie(nome) {
 }
 
 export async function buscarFutebol(time) {
-  const dados = await buscarJson(`https://www.thesportsdb.com/api/v1/json/3/searchteams.php?t=${encodeURIComponent(time)}`);
+  const dados = await buscarJson(`https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=${encodeURIComponent(time)}`);
   const t = dados?.teams?.[0];
   if (!t) return null;
   let proximo = null;
   try {
-    const eventos = await buscarJson(`https://www.thesportsdb.com/api/v1/json/3/eventsnext.php?id=${t.idTeam}`);
+    const eventos = await buscarJson(`https://www.thesportsdb.com/api/v1/json/123/eventsnext.php?id=${t.idTeam}`);
     const e = eventos?.events?.[0];
     if (e) proximo = `${e.strEvent} — ${e.dateEvent} ${e.strTime || ''}`.trim();
   } catch {}
