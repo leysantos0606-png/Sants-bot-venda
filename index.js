@@ -8312,6 +8312,11 @@ async function iniciar() {
       if (comando === 'novidades') {
         await responder([
           '👻 *Novidades da Sants*', '',
+          '🏰 #dungeon | #party criar/entrar | #dungeonparty (até 5)',
+          '👹 #boss | #raid | #torneio | #coliseu @pessoa',
+          '🏟️ #arena | #treinar | #contrato | #expedicao',
+          '🔨 #forjar | ✨ #encantar | #habilidades (níveis 5 e 10)',
+          '',
           '🎵 #fila add <música> | #fila | #fila limpar',
           '🎵 #letra (da última música) | #reconhecer (respondendo um áudio)',
           '⚔️ #pvp @pessoa',
