@@ -8310,13 +8310,17 @@ async function iniciar() {
       // ===== Novidades: fila, PvP, clã, mascote, festa, aniversários,
       // álbum, sorteio, card e figurinhas salvas =====
       if (comando === 'novidades') {
+        // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
+        const novidades = [
+          { data: '2026-12-09', texto: '🏰 #dungeon | #party criar/entrar | #dungeonparty (até 5)' },
+          { data: '2026-12-09', texto: '👹 #boss | #raid | #torneio | #coliseu @pessoa' },
+          { data: '2026-12-09', texto: '🏟️ #arena | #treinar | #contrato | #expedicao' },
+          { data: '2026-12-09', texto: '🔨 #forjar | ✨ #encantar | #habilidades (níveis 5 e 10)' },
+        ];
+        const recentes = novidades.filter((n) => Date.now() - new Date(`${n.data}T12:00:00-03:00`).getTime() < 7 * 24 * 60 * 60 * 1000);
         await responder([
           '👻 *Novidades da Sants*', '',
-          '🏰 #dungeon | #party criar/entrar | #dungeonparty (até 5)',
-          '👹 #boss | #raid | #torneio | #coliseu @pessoa',
-          '🏟️ #arena | #treinar | #contrato | #expedicao',
-          '🔨 #forjar | ✨ #encantar | #habilidades (níveis 5 e 10)',
-          '',
+          ...(recentes.length ? recentes.map((n) => n.texto) : ['Nenhuma novidade nos últimos 7 dias, mortal. 👻']),
         ].join('\n'));
         return;
       }
