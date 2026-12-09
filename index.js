@@ -4424,7 +4424,7 @@ async function iniciar() {
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','habilidade2','habilidade3','habilidades','fugir','curar','dungeon','coliseu','party','dungeonparty','treinar','arena','rankcoliseu','boss','forjar','expedicao','rankdungeon','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','habilidade2','habilidade3','habilidades','fugir','curar','dungeon','coliseu','party','dungeonparty','treinar','arena','contrato','encantar','raid','torneio','rankcoliseu','boss','forjar','expedicao','rankdungeon','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -5470,6 +5470,114 @@ async function iniciar() {
           await responder(`🏮 A Sants acendeu a lanterninha e curou você por ${formatarMoedas(custo)}.\n❤️ HP ${stats.hpMax}/${stats.hpMax} | 🔵 Mana ${stats.manaMax}/${stats.manaMax}`);
           return;
         }
+        if (comando === 'contrato') {
+          if (eu.contrato) {
+            await responder(`📜 Contrato ativo: derrote um(a) ${eu.contrato.emoji} ${eu.contrato.nome} caçando para ganhar ${formatarMoedas(eu.contrato.recompensa)} e ${eu.contrato.xp} XP.`);
+            return;
+          }
+          const alvo = MONSTROS_RPG[Math.floor(Math.random() * MONSTROS_RPG.length)];
+          eu.contrato = { nome: alvo.nome, emoji: alvo.emoji, recompensa: alvo.moedas * 5, xp: alvo.xp * 3 };
+          salvarRpgAgora();
+          await responder(`📜 *NOVO CONTRATO!* Derrote um(a) ${alvo.emoji} ${alvo.nome} com !cacar para ganhar ${formatarMoedas(eu.contrato.recompensa)} e ${eu.contrato.xp} XP.`);
+          return;
+        }
+        if (comando === 'encantar') {
+          const nivelEncanto = eu.encantoNivel || 0;
+          if (nivelEncanto >= 5) { await responder('✨ Sua arma já está no encanto máximo (+5, +25 de ataque).'); return; }
+          const custoGold = 1000 * (nivelEncanto + 1);
+          if ((eu.gold || 0) < custoGold) { await responder(`✨ Encantar pro nível +${nivelEncanto + 1} custa ${formatarGold(custoGold)}. Você tem ${formatarGold(eu.gold || 0)}.`); return; }
+          const elementos = ['🔥 Fogo', '❄️ Gelo', '⚡ Raio', '🌑 Sombra', '🌟 Luz'];
+          eu.gold -= custoGold;
+          eu.encantoNivel = nivelEncanto + 1;
+          eu.encantoElemento = elementos[Math.floor(Math.random() * elementos.length)];
+          salvarRpgAgora();
+          await responder(`✨ *ARMA ENCANTADA +${eu.encantoNivel}!* Elemento ${eu.encantoElemento}, +5 de ataque (total +${eu.encantoNivel * 5}).`);
+          return;
+        }
+        if (comando === 'raid') {
+          const grupo = partyRpg.get(chatId);
+          if (!grupo || grupo.membros.length < 2) { await responder('👥 A raid é em party! Crie com !party criar, o pessoal entra com !party entrar e o líder usa !raid'); return; }
+          if (grupo.lider !== remetente) { await responder('👑 Só o líder da party inicia a raid.'); return; }
+          const membros = grupo.membros.map((jid) => ({ jid, jogador: jogadorRpg(RPG, jid), stats: null }));
+          if (membros.some((m) => !m.jogador.classe)) { await responder('⚔️ Todo mundo precisa de classe (!classes) pra raid.'); return; }
+          for (const m of membros) m.stats = regenerarRpg(m.jogador);
+          const chefes = [
+            { nome: 'Dragão Ancestral', emoji: '🐲' }, { nome: 'Rei Demônio', emoji: '👿' },
+            { nome: 'Titã de Pedra', emoji: '🗿' }, { nome: 'Leviatã do Abismo', emoji: '🐙' },
+          ];
+          const chefe = chefes[Math.floor(Math.random() * chefes.length)];
+          let hpChefe = 2500 * membros.length;
+          const hpMaxChefe = hpChefe;
+          let vivos = membros.filter((m) => m.jogador.hpAtual > 0);
+          const danos = new Map(membros.map((m) => [m.jid, 0]));
+          let rodadas = 0;
+          while (hpChefe > 0 && vivos.length && rodadas < 40) {
+            rodadas++;
+            for (const m of vivos) {
+              const critico = Math.random() * 100 < m.stats.critico;
+              const dano = Math.max(1, Math.round(m.stats.ataque * 2.5 * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1)));
+              hpChefe -= dano;
+              danos.set(m.jid, danos.get(m.jid) + dano);
+              if (hpChefe <= 0) break;
+            }
+            if (hpChefe <= 0) break;
+            const alvo = vivos[Math.floor(Math.random() * vivos.length)];
+            alvo.jogador.hpAtual -= Math.max(1, Math.round(45 * (0.8 + Math.random() * 0.4) - alvo.stats.defesa));
+            vivos = membros.filter((m) => m.jogador.hpAtual > 0);
+          }
+          const linhas = [`👹 *RAID: ${chefe.emoji} ${chefe.nome}* (${membros.length} heróis)`, ''];
+          if (hpChefe <= 0) {
+            const gold = 2000 + Math.floor(Math.random() * 2001);
+            for (const m of membros) { m.jogador.gold = (m.jogador.gold || 0) + gold; m.jogador.totalGoldGanho = (m.jogador.totalGoldGanho || 0) + gold; m.jogador.xp += 250; }
+            linhas.push(`💀 *${chefe.nome} DERROTADO em ${rodadas} rodadas!* Cada herói ganhou ${formatarGold(gold)} e 250 XP!`);
+          } else {
+            linhas.push(`💀 A party caiu! O ${chefe.emoji} ${chefe.nome} ficou com ${hpChefe}/${hpMaxChefe} de HP.`);
+          }
+          linhas.push('', ...membros.map((m) => `⚔️ @${m.jid.split('@')[0]} — ${danos.get(m.jid)} de dano, ❤️ ${Math.max(0, Math.floor(m.jogador.hpAtual))}/${m.stats.hpMax}`));
+          for (const m of membros) if (m.jogador.hpAtual <= 0) m.jogador.hpAtual = Math.floor(m.stats.hpMax / 2);
+          partyRpg.delete(chatId);
+          salvarRpgAgora();
+          await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
+          return;
+        }
+        if (comando === 'torneio') {
+          const jogadores = Object.entries(RPG)
+            .filter(([jid, j]) => j.classe && jid.split('@')[0].replace(/\D/g, '').length >= 10)
+            .map(([jid, j]) => ({ jid, jogador: j, stats: estatisticasRpg(j) }))
+            .sort((a, b) => b.stats.nivel - a.stats.nivel)
+            .slice(0, 8);
+          if (jogadores.length < 2) { await responder('🏆 Precisa de pelo menos 2 jogadores com classe pra ter torneio.'); return; }
+          const linhas = ['🏆 *TORNEIO DA LANTERNA*', ''];
+          let rodada = jogadores;
+          let numeroRodada = 1;
+          while (rodada.length > 1) {
+            const vencedores = [];
+            linhas.push(`— Rodada ${numeroRodada} —`);
+            for (let i = 0; i + 1 < rodada.length; i += 2) {
+              const a = rodada[i]; const b = rodada[i + 1];
+              let hpA = a.stats.hpMax; let hpB = b.stats.hpMax;
+              while (hpA > 0 && hpB > 0) {
+                hpB -= Math.max(1, Math.round(a.stats.ataque * (0.85 + Math.random() * 0.35) - b.stats.defesa));
+                if (hpB <= 0) break;
+                hpA -= Math.max(1, Math.round(b.stats.ataque * (0.85 + Math.random() * 0.35) - a.stats.defesa));
+              }
+              const vencedor = hpA > 0 ? a : b;
+              vencedores.push(vencedor);
+              linhas.push(`⚔️ @${a.jid.split('@')[0]} x @${b.jid.split('@')[0]} → venceu @${vencedor.jid.split('@')[0]}`);
+            }
+            if (rodada.length % 2 === 1) vencedores.push(rodada[rodada.length - 1]);
+            rodada = vencedores;
+            numeroRodada++;
+          }
+          const campeao = rodada[0];
+          campeao.jogador.gold = (campeao.jogador.gold || 0) + 5000;
+          campeao.jogador.totalGoldGanho = (campeao.jogador.totalGoldGanho || 0) + 5000;
+          campeao.jogador.xp += 300;
+          linhas.push('', `👑 *CAMPEÃO: @${campeao.jid.split('@')[0]}* ganhou ${formatarGold(5000)} e 300 XP!`);
+          salvarRpgAgora();
+          await responder(linhas.join('\n'), { mentions: jogadores.map((j) => j.jid) });
+          return;
+        }
         if (comando === 'party') {
           const acao = (args[0] || '').toLowerCase();
           let grupo = partyRpg.get(chatId);
@@ -5908,6 +6016,11 @@ async function iniciar() {
             eu.xp += xpGanho;
             eu.vitorias = (eu.vitorias || 0) + 1;
             eu.monstrosDerrotados = (eu.monstrosDerrotados || 0) + 1;
+            if (eu.contrato && eu.contrato.nome === monstro.nome) {
+              eu.moedas += eu.contrato.recompensa;
+              eu.xp += eu.contrato.xp;
+              eu.contrato = null;
+            }
             eu.pontosSemana = (eu.pontosSemana || 0) + 10;
             progressoMissao(eu, 'monstros', 1);
             progressoMissao(eu, 'vitorias', 1);
