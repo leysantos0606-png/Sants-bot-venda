@@ -1986,7 +1986,7 @@ const GIF_ACAO = {
   tomate: 'yeet', aplaudir: 'clap', matar: 'shoot', rasteira: 'kick',
   puxarorelha: 'bonk', ovo: 'yeet', foda: 'kabedon', foda2: 'kabedon', foda3: 'kabedon',
   esfregar: 'kabedon', dormir: 'sleep', estudar: 'think', jantar: 'nom', lutar: 'punch', ejetar: 'yeet', capa: 'shoot',
-  // louca: GIF direto de lavando prato em GIF_URL_PRESENTE. varrer/cozinhar/banho/chicotear: sem GIF certo na API, só texto temático.
+  // louca/varrer/cozinhar/banho/chicotear: GIF direto conferido frame a frame em GIF_URL_PRESENTE.
   interagir_sorvete: 'feed', interagir_beijo: 'kiss', interagir_dormir: 'sleep',
   interagir_abraco: 'hug', interagir_maos: 'handhold', interagir_danca: 'dance',
   interagir_carinho: 'pat', interagir_cafe: 'feed', interagir_passeio: 'handhold',
@@ -2116,6 +2116,11 @@ const GIF_ACAO = {
 
 // GIFs temáticos de cada presente do casal (flor, chocolate, pelúcia...).
 const GIF_URL_PRESENTE = {
+  louca: 'https://storage0.gifvibe.com/TK9RK4awtlX1CFDghB.gif',
+  varrer: 'https://media1.tenor.com/m/NNGeiDEQwvcAAAAC/ghibli-howls-moving-castle.gif',
+  cozinhar: 'https://i.pinimg.com/originals/9e/ba/c5/9ebac578e8f6a3e8ba293dd5d1a9b89c.gif',
+  banho: 'https://storage0.gifvibe.com/St5pDf8PpGNeWlWbbt.gif',
+  chicotear: 'https://i.pinimg.com/originals/bf/80/6a/bf806a8bb05c8cd66c6eae7b3d66b378.gif',
   rasteira: 'https://c.tenor.com/8tXByVbabXAAAAAd/tripping-anime.gif',
   presente_flor: 'https://i.pinimg.com/originals/43/26/ca/4326ca403ba594911799d5c607b41d74.gif',
   presente_chocolate: 'https://media1.tenor.com/m/ls44B_Zf3Y0AAAAC/chocola-anime.gif',
@@ -2129,7 +2134,7 @@ const GIF_URL_PRESENTE = {
 // Cache de GIFs convertidos: 3 por categoria, em disco (gifs-cache/).
 // A primeira vez de cada ação baixa e converte (lento); as próximas
 // usam o cache e saem na hora. O cache sobrevive a reinícios do bot.
-const PASTA_CACHE_GIF = path.join(__dirname, 'gifs-cache');
+const PASTA_CACHE_GIF = path.join(__dirname, 'gifs-cache-v2');
 const PASTA_GIF_CUSTOM = path.join(__dirname, 'gifs-custom');
 const CACHE_GIF_POR_CATEGORIA = 3;
 
