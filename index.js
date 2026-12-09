@@ -4493,8 +4493,8 @@ async function iniciar() {
           const tentativas = ehLink
             ? [['link', busca]]
             : [
-              ['ytsearch', buscaOriginal],
               ['ytsearch', busca],
+              ['ytsearch', buscaOriginal],
               ['scsearch', busca],
               ['scsearch', buscaOriginal],
               ...(process.env.PLAY_AUDIUS === '1' ? [['audius', '']] : []),
