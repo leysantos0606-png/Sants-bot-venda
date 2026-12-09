@@ -4423,7 +4423,7 @@ async function iniciar() {
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','fugir','curar','dungeon','coliseu','rankcoliseu','boss','forjar','expedicao','rankdungeon','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','habilidade2','habilidade3','habilidades','fugir','curar','dungeon','coliseu','rankcoliseu','boss','forjar','expedicao','rankdungeon','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -4802,6 +4802,7 @@ async function iniciar() {
             await responder(`🌟 ${item.nome} é da Loja Gold. Use !comprargold ${id} (${item.precoGold} Gold).`);
             return;
           }
+          if (item?.nivelMin && nivelRpg(eu.xp) < item.nivelMin) { await responder(`🔒 ${item.nome} libera no nível ${item.nivelMin}. Você está no nível ${nivelRpg(eu.xp)}.`); return; }
           if (!item || eu.moedas < item.preco) {
             await responder(item ? `🛒 Faltam moedas. ${item.nome} custa ${formatarMoedas(item.preco)}.` : '🛒 Veja os itens com !loja');
             return;
@@ -5468,6 +5469,20 @@ async function iniciar() {
           await responder(`🏮 A Sants acendeu a lanterninha e curou você por ${formatarMoedas(custo)}.\n❤️ HP ${stats.hpMax}/${stats.hpMax} | 🔵 Mana ${stats.manaMax}/${stats.manaMax}`);
           return;
         }
+        if (comando === 'habilidades') {
+          const stats = regenerarRpg(eu);
+          await responder([
+            `✨ *SUAS HABILIDADES* (nível ${stats.nivel})`,
+            `⚔️ !atacar — ataque normal`,
+            `✨ !habilidade — ${eu.classe ? CLASSES_RPG[eu.classe].habilidade : 'da sua classe'} (25 mana)`,
+            `${stats.nivel >= 5 ? '💥' : '🔒'} !habilidade2 — Explosão Fantasma, dano 2,2x (40 mana, nível 5)`,
+            `${stats.nivel >= 10 ? '🌟' : '🔒'} !habilidade3 — Golpe Supremo da Lanterna, dano 3x (60 mana, nível 10)`,
+            '',
+            `📈 Cada nível: +15 HP, +6 mana, +3 ataque, +1 defesa.`,
+            `🔨 !forjar melhora o ataque até +10.`,
+          ].join('\n'));
+          return;
+        }
         if (comando === 'boss') {
           if (!eu.classe) { await responder('⚔️ Escolha sua classe primeiro com !classes'); return; }
           if (!CONFIG.bossRpg || CONFIG.bossRpg.hp <= 0) {
@@ -5708,7 +5723,7 @@ async function iniciar() {
           ].join('\n'));
           return;
         }
-        if (['atacar', 'habilidade', 'fugir'].includes(comando)) {
+        if (['atacar', 'habilidade', 'habilidade2', 'habilidade3', 'fugir'].includes(comando)) {
           const chaveBatalha = `${chatId}|${remetente}`;
           const monstro = batalhasRpg.get(chaveBatalha);
           if (!monstro) {
@@ -5732,15 +5747,18 @@ async function iniciar() {
           let multiplicador = 1;
           let textoGolpe = 'atacou';
           let curaHabilidade = 0;
-          if (comando === 'habilidade') {
-            if (eu.manaAtual < 25) {
-              await responder('🔵 Mana insuficiente. A habilidade custa 25 de mana. Use !usar pecaomana ou ataque normal.');
+          if (comando.startsWith('habilidade')) {
+            const nivelHab = comando === 'habilidade3' ? 10 : comando === 'habilidade2' ? 5 : 1;
+            const custoMana = comando === 'habilidade3' ? 60 : comando === 'habilidade2' ? 40 : 25;
+            if (stats.nivel < nivelHab) { await responder(`🔒 Essa habilidade libera no nível ${nivelHab}. Você está no nível ${stats.nivel}. Veja !habilidades`); return; }
+            if (eu.manaAtual < custoMana) {
+              await responder(`🔵 Mana insuficiente. A habilidade custa ${custoMana} de mana. Use !usar pecaomana ou ataque normal.`);
               return;
             }
-            eu.manaAtual -= 25;
-            multiplicador = eu.classe === 'sacerdote' ? 1.25 : 1.7;
-            textoGolpe = `usou ${CLASSES_RPG[eu.classe].habilidade}`;
-            if (eu.classe === 'sacerdote') curaHabilidade = 35;
+            eu.manaAtual -= custoMana;
+            multiplicador = comando === 'habilidade3' ? 3 : comando === 'habilidade2' ? 2.2 : (eu.classe === 'sacerdote' ? 1.25 : 1.7);
+            textoGolpe = comando === 'habilidade3' ? 'usou o Golpe Supremo da Lanterna' : comando === 'habilidade2' ? 'usou a Explosão Fantasma' : `usou ${CLASSES_RPG[eu.classe].habilidade}`;
+            if (eu.classe === 'sacerdote') curaHabilidade = comando === 'habilidade3' ? 80 : comando === 'habilidade2' ? 55 : 35;
           }
           const critico = Math.random() * 100 < stats.critico;
           const dano = Math.max(1, Math.round(stats.ataque * multiplicador * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1) - monstro.defesa));

@@ -613,6 +613,8 @@ export function textoMenuRpg(dono, prefixo = '!') {
       '┃ ⌁ !cacar',
       '┃   ↳ Caçar monstro e entrar em batalha',
       '┃ ⌁ !atacar / !habilidade / !fugir',
+      '┃ ⌁ !habilidades / !habilidade2 / !habilidade3',
+      '┃   ↳ Novas habilidades nos níveis 5 e 10',
       '┃   ↳ Comandos de batalha por turnos',
       '┃ ⌁ !dungeon',
       '┃   ↳ 5 andares com baú de Gold no final (2h)',

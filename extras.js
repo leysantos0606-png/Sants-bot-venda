@@ -36,6 +36,12 @@ export const LOJA_RPG = {
   amuleto: { nome: 'Amuleto da Sorte', emoji: '🍀', preco: 400, descricao: '+8% crítico e sorte nos slots', tipo: 'acessorio', critico: 8 },
   lanterna: { nome: 'Lanterna Fantasma', emoji: '🏮', preco: 800, descricao: '+6 ataque, +4 defesa e +25 mana', tipo: 'acessorio', ataque: 6, defesa: 4, mana: 25 },
   coroa: { nome: 'Coroa do Grupo', emoji: '👑', preco: 2500, descricao: '+10 ataque, +10 defesa e +60 HP', tipo: 'acessorio', ataque: 10, defesa: 10, hp: 60 },
+  espadarunica: { nome: 'Espada Rúnica', emoji: '🗡️', preco: 3000, descricao: '+22 de ataque (nível 5)', tipo: 'arma', ataque: 22, nivelMin: 5 },
+  cajadocosmico: { nome: 'Cajado Cósmico', emoji: '🌌', preco: 4000, descricao: '+26 de ataque e +50 de mana (nível 8)', tipo: 'arma', ataque: 26, mana: 50, nivelMin: 8 },
+  arcolendario: { nome: 'Arco Lendário', emoji: '🏹', preco: 4000, descricao: '+24 de ataque e +20% crítico (nível 8)', tipo: 'arma', ataque: 24, critico: 20, nivelMin: 8 },
+  armaduradragao: { nome: 'Armadura de Dragão', emoji: '🐉', preco: 3500, descricao: '+18 de defesa e +80 de HP (nível 5)', tipo: 'armadura', defesa: 18, hp: 80, nivelMin: 5 },
+  amuletoestrela: { nome: 'Amuleto da Estrela', emoji: '⭐', preco: 2800, descricao: '+15% crítico e +40 de mana (nível 7)', tipo: 'acessorio', critico: 15, mana: 40, nivelMin: 7 },
+  pecaomaior: { nome: 'Poção Maior de Vida', emoji: '❤️', preco: 300, descricao: 'restaura 200 de HP', tipo: 'consumivel', cura: 200 },
   espadadourada: { nome: 'Espada Dourada da Sants', emoji: '🌟', precoGold: 8000, descricao: '+28 de ataque e +10% crítico', tipo: 'arma', ataque: 28, critico: 10 },
   armaduradourada: { nome: 'Armadura Dourada', emoji: '✨', precoGold: 9000, descricao: '+25 de defesa e +120 de HP', tipo: 'armadura', defesa: 25, hp: 120 },
   amuletodourado: { nome: 'Amuleto Dourado', emoji: '🏅', precoGold: 6000, descricao: '+12 ataque, +8 defesa, +15% crítico', tipo: 'acessorio', ataque: 12, defesa: 8, critico: 15 },
@@ -169,9 +175,9 @@ export function estatisticasRpg(jogador) {
   const classe = CLASSES_RPG[jogador.classe] || { hp: 100, mana: 50, ataque: 10, defesa: 5, critico: 10 };
   const stats = {
     nivel,
-    hpMax: classe.hp + (nivel - 1) * 12,
+    hpMax: classe.hp + (nivel - 1) * 15,
     manaMax: classe.mana + (nivel - 1) * 6,
-    ataque: classe.ataque + (nivel - 1) * 2,
+    ataque: classe.ataque + (nivel - 1) * 3,
     defesa: classe.defesa + Math.floor((nivel - 1) * 1.2),
     critico: classe.critico,
   };
