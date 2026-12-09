@@ -1485,6 +1485,57 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       await responderNat(`Ele tava chato mesmo! Mutei o ${mNat[1]} pra ele se acalmar. Se continuar, eu bano.`);
       return true;
     }
+
+    if ((mNat = tNat.match(/muda(?:r)? o nome do grupo (?:para|pra) (.+)/i))) {
+      try { await sock.groupUpdateSubject(chatId, mNat[1].trim()); await responderNat('Pronto! Mudei o nome do grupo.'); }
+      catch { await responderNat('Não consegui mudar o nome. Preciso ser admin do grupo.'); }
+      return true;
+    }
+    if (/manda (?:o )?link do grupo|link de convite/.test(tMin)) {
+      try { const codigo = await sock.groupInviteCode(chatId); await responderNat(`Aqui está o link do grupo: https://chat.whatsapp.com/${codigo}`); }
+      catch { await responderNat('Não consegui pegar o link. Preciso ser admin do grupo.'); }
+      return true;
+    }
+    if (/quantos membros|quantas pessoas tem/.test(tMin)) {
+      try { const meta = await sock.groupMetadata(chatId); await responderNat(`Esse grupo tem ${meta.participants.length} membros.`); }
+      catch { await responderNat('Não consegui contar os membros agora.'); }
+      return true;
+    }
+    if (/quem s[aã]o os adms|quem [eé] adm/.test(tMin)) {
+      try { const meta = await sock.groupMetadata(chatId); const adms = meta.participants.filter((p) => p.admin); await responderNat(`Os admins são ${adms.length}: ${adms.map((p) => '@' + p.id.split('@')[0]).join(', ')}`); }
+      catch { await responderNat('Não consegui ver os admins agora.'); }
+      return true;
+    }
+    if ((mNat = tNat.match(/^(?:sants[, ]*)?(desmuta|promove|rebaixa|adverte) (?:o |a )?([\p{L}]+)/iu))) {
+      const alvoMais = acharPorNome(mNat[2]);
+      if (!alvoMais) { await responderNat(`Não sei quem é ${mNat[2]} ainda. Marca a pessoa pra mim.`); return true; }
+      const gNat = configGrupo(chatId);
+      if (/desmuta/i.test(mNat[1])) { gNat.mutes = gNat.mutes.filter((id) => id !== alvoMais); salvarConfig(); await responderNat(`Pronto! Desmutei o ${mNat[2]}.`); }
+      else if (/adverte/i.test(mNat[1])) { gNat.advertencias = gNat.advertencias || {}; gNat.advertencias[alvoMais] = (gNat.advertencias[alvoMais] || 0) + 1; salvarConfig(); await responderNat(`Adverti o ${mNat[2]}. Ele está com ${gNat.advertencias[alvoMais]} advertência(s).`); }
+      else {
+        try { await sock.groupParticipantsUpdate(chatId, [alvoMais], /promove/i.test(mNat[1]) ? 'promote' : 'demote'); await responderNat(/promove/i.test(mNat[1]) ? `Pronto! Promovi o ${mNat[2]} a admin.` : `Pronto! Rebaixei o ${mNat[2]}.`); }
+        catch { await responderNat('Não consegui. Preciso ser admin do grupo.'); }
+      }
+      return true;
+    }
+    if (/fecha o grupo agora|tranca o grupo/.test(tMin)) {
+      try { await sock.groupSettingUpdate(chatId, 'announcement'); await responderNat('Pronto! Grupo fechado, só admins falam.'); }
+      catch { await responderNat('Não consegui fechar. Preciso ser admin do grupo.'); }
+      return true;
+    }
+    if (/abre o grupo agora|destranca o grupo/.test(tMin)) {
+      try { await sock.groupSettingUpdate(chatId, 'not_announcement'); await responderNat('Pronto! Grupo aberto, todo mundo pode falar.'); }
+      catch { await responderNat('Não consegui abrir. Preciso ser admin do grupo.'); }
+      return true;
+    }
+    if ((mNat = tMin.match(/(liga|desliga) (?:o )?(anti ?link|anti ?spam|boas vindas|bem vindo)/))) {
+      const gNat = configGrupo(chatId);
+      const chaveNat = mNat[2].includes('link') ? 'antilink' : mNat[2].includes('spam') ? 'antispam' : 'boasVindas';
+      gNat[chaveNat] = mNat[1] === 'liga';
+      salvarConfig();
+      await responderNat(`Pronto! ${mNat[1] === 'liga' ? 'Liguei' : 'Desliguei'} o ${mNat[2]}.`);
+      return true;
+    }
     if ((mNat = tNat.match(/^(?:sants[, ]*)?(muta|silencia|bane|expulsa) (?:o |a )?([\p{L}]+)/iu))) {
       const alvoDir = acharPorNome(mNat[2]);
       if (!alvoDir) { await responderNat(`Não sei quem é ${mNat[2]} ainda. Marca a pessoa pra mim.`); return true; }
