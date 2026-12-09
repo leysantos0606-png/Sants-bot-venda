@@ -3453,6 +3453,22 @@ async function iniciar() {
         } catch {}
       }
     }
+
+    // Respondendo uma foto/vídeo chamando ela: ela olha a mídia citada.
+    if (!interpretado && texto && /sants|foto|v[ií]deo|olha/i.test(texto)) {
+      const citadaMidia = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+      if (citadaMidia?.imageMessage || citadaMidia?.videoMessage) {
+        try {
+          const bufCitada = await downloadMediaMessage({ message: citadaMidia }, 'buffer', {});
+          if (bufCitada && bufCitada.length < 15 * 1024 * 1024) {
+            const mimeCitada = citadaMidia.imageMessage?.mimetype || citadaMidia.videoMessage?.mimetype || 'image/jpeg';
+            const comentarioCitada = await analisarMidiaIA(bufCitada, mimeCitada, texto);
+            await sock.sendMessage(chatId, { text: comentarioCitada }, { quoted: msg });
+            return;
+          }
+        } catch {}
+      }
+    }
     // Autofigu: imagem sem comando vira figurinha sozinha.
     if (!interpretado && ehGrupoMsg && msg.message?.imageMessage) {
       const cfgAf = configGrupo(chatId);
