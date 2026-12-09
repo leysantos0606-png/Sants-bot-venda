@@ -1215,6 +1215,18 @@ export function textoMenuBrincadeiras(dono, prefixo = '!') {
       '┃ ⌁ !dormir !estudar !jantar !chicotear',
       '┃ ⌁ !lutar !ejetar !capa',
     ]),
+    ...secaoMenu('𝐉𝐎𝐆𝐎𝐒 𝐂𝐎𝐍𝐓𝐑𝐀 𝐀 𝐒𝐀𝐍𝐓𝐒 👻', [
+      '┃ ⌁ !velha sants',
+      '┃   ↳ Jogo da velha contra ela (mande 1-9)',
+      '┃ ⌁ !jokenpo sants',
+      '┃   ↳ Partida até 3 vitórias (mande pedra/papel/tesoura)',
+      '┃ ⌁ !forca sants',
+      '┃   ↳ Ela escolhe a palavra (mande só a letra)',
+      '┃ ⌁ !adivinhar sants',
+      '┃   ↳ Número secreto de 1 a 100, 7 tentativas',
+      '┃   ↳ Durante o jogo ela conversa e provoca 👻',
+      '┃   ↳ Pra desistir de um jogo, escreva: desistir',
+    ]),
     ...secaoMenu('𝐉𝐎𝐆𝐎𝐒 𝐄 𝐃𝐈𝐕𝐄𝐑𝐒Ã𝐎', [
       '┃ ⌁ !dado [lados] — rola um dado',
       '┃ ⌁ !quiz — pergunta de anime (!quiz <a|b|c|d>)',

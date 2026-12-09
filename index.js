@@ -277,6 +277,11 @@ function melhorJogadaVelha(casas) {
 }
 
 const jogosForca = new Map();
+// Jogos contra a Sants: partida de jokenpô (até 3 vitórias) e
+// adivinhar o número que ela pensou. A forca contra ela usa o
+// jogosForca com a marca contraSants. Um jogo de cada por conversa.
+const jogosJokenpoSants = new Map();
+const jogosNumeroSants = new Map();
 const jogosAdedonha = new Map();
 const batalhasRpg = new Map();
 const partyRpg = new Map();
@@ -806,6 +811,9 @@ const COMANDOS_SEM_PREFIXO = {
   sermembro: 'sermembro', // sermembro — vira membro comum
   sermbro: 'sermembro', // sermbro — igual ao sermembro
   velha: 'velha', // velha sants — joga contra ela
+  jokenpo: 'jokenpo', // jokenpo sants — partida contra ela
+  forca: 'forca', // forca sants — ela escolhe a palavra
+  adivinhar: 'adivinhar', // adivinhar sants — número secreto dela
 };
 // Frases sem prefixo com duas palavras — "fechar gp" / "abrir gp".
 // "abrir" ou "fechar" sozinhos NÃO valem, para não disparar no meio
@@ -3082,6 +3090,30 @@ async function iniciar() {
       interpretado = { comando: 'respostadedonha', args: [texto], partes: [texto] };
     }
 
+    // Jogos contra a Sants conversando: durante a partida, a jogada
+    // solta já vale — pedra/papel/tesoura no jokenpô, uma letra na
+    // forca dela e o número no adivinhar. "desistir" encerra o jogo.
+    if (!interpretado && texto) {
+      const textoJogo = texto.trim().toLowerCase();
+      const partidaJkp = jogosJokenpoSants.get(chatId);
+      const jogoNumero = jogosNumeroSants.get(chatId);
+      const jogoForcaSants = jogosForca.get(chatId);
+      const emojiJkp = { '✊': 'pedra', '✋': 'papel', '✌️': 'tesoura', '✌': 'tesoura' };
+      if (partidaJkp && partidaJkp.jogador === remetente
+        && (['pedra', 'papel', 'tesoura'].includes(textoJogo) || emojiJkp[textoJogo])) {
+        interpretado = { comando: 'jokenpo', args: [emojiJkp[textoJogo] || textoJogo], partes: [] };
+      } else if (jogoNumero && jogoNumero.jogador === remetente && /^\d{1,3}$/.test(textoJogo)) {
+        interpretado = { comando: 'adivinhar', args: [textoJogo], partes: [] };
+      } else if (jogoForcaSants?.contraSants && jogoForcaSants.jogador === remetente
+        && /^[a-zà-ÿ]$/.test(textoJogo)) {
+        interpretado = { comando: 'chute', args: [textoJogo], partes: [] };
+      } else if (textoJogo === 'desistir') {
+        if (partidaJkp && partidaJkp.jogador === remetente) interpretado = { comando: 'jokenpo', args: ['desistir'], partes: [] };
+        else if (jogoNumero && jogoNumero.jogador === remetente) interpretado = { comando: 'adivinhar', args: ['desistir'], partes: [] };
+        else if (jogoForcaSants?.contraSants && jogoForcaSants.jogador === remetente) interpretado = { comando: 'chute', args: ['desistir'], partes: [] };
+      }
+    }
+
     // Bot desligado (!botoff): ela ignora tudo em silêncio, menos o
     // dono/subdona mandando !boton (ou !botoff/!statusbot).
     if (CONFIG.botDesligado
@@ -4698,7 +4730,7 @@ async function iniciar() {
       const comandosExtras = [
         'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','habilidade2','habilidade3','habilidades','fugir','curar','dungeon','coliseu','party','dungeonparty','treinar','arena','contrato','encantar','raid','torneio','rankcoliseu','boss','forjar','expedicao','rankdungeon','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
-        'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','confess','adedonha','stop','respostadedonha',
+        'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
@@ -6806,20 +6838,40 @@ async function iniciar() {
         }
         if (comando === 'forca') {
           const palavra = PALAVRAS_FORCA[Math.floor(Math.random() * PALAVRAS_FORCA.length)];
-          jogosForca.set(chatId, { palavra, acertos: [], erradas: [], erros: 0, participantes: new Set([remetente]) });
-          await responder(`${textoForca(jogosForca.get(chatId))}\nChute uma letra: !chute <a>`);
+          const contraSants = args.some((a) => ['sants', 'bot', 'ela', 'voce', 'você'].includes(String(a).toLowerCase()));
+          jogosForca.set(chatId, { palavra, acertos: [], erradas: [], erros: 0, participantes: new Set([remetente]), contraSants, jogador: remetente });
+          if (contraSants) {
+            const quem = souDono ? 'mestre' : `@${remetente.split('@')[0]}`;
+            await responder(`👻🏮 *Forca contra a Sants*\n\nPensei numa palavra e escondi atrás da lanterninha, ${quem}... tem ${palavra.length} letras. Você tem 6 erros antes da forca!\n\n${textoForca(jogosForca.get(chatId))}\n\n_Manda só a letra pra chutar, ou !chute <letra>. Pra desistir, escreve desistir._`, { mentions: [remetente] });
+          } else {
+            await responder(`${textoForca(jogosForca.get(chatId))}\nChute uma letra: !chute <a>`);
+          }
           return;
         }
         if (comando === 'chute') {
           const jogo = jogosForca.get(chatId);
+          const quem = souDono ? 'mestre' : `@${remetente.split('@')[0]}`;
+          if (jogo?.contraSants && String(args[0] || '').toLowerCase() === 'desistir') {
+            if (jogo.jogador !== remetente) return;
+            jogosForca.delete(chatId);
+            await responder(`👻 A lanterninha apagou, ${quem}... a palavra era *${jogo.palavra.toUpperCase()}*. Quando quiser revanche: !forca sants`, { mentions: [remetente] });
+            return;
+          }
           const letra = String(args[0] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           if (!jogo || !/^[a-z]$/.test(letra)) {
             await responder('🎯 Comece com !forca e chute com !chute <letra>.');
             return;
           }
+          if (jogo.contraSants && jogo.jogador !== remetente) {
+            await responder(`👻 Essa forca é minha contra @${jogo.jogador.split('@')[0]}! Começa a sua com !forca sants`, { mentions: [jogo.jogador] });
+            return;
+          }
           if (!jogo.participantes) jogo.participantes = new Set();
           jogo.participantes.add(remetente);
+          const jaTentou = jogo.acertos.includes(letra) || jogo.erradas.includes(letra);
+          let acertou = false;
           if (jogo.palavra.includes(letra)) {
+            acertou = true;
             if (!jogo.acertos.includes(letra)) jogo.acertos.push(letra);
           } else if (!jogo.erradas.includes(letra)) {
             jogo.erradas.push(letra);
@@ -6831,16 +6883,88 @@ async function iniciar() {
             eu.xp += 30;
             salvarRpgAgora();
             const premiosCasal = premiarCasaisEntre([...jogo.participantes], 10, { jogos: 1, vitorias: 1, interacoes: 1 });
-            await responder(`🎉 Você acertou: *${jogo.palavra.toUpperCase()}*! +100 moedas e +30 XP.${textoBonusCasais(premiosCasal, 10)}`);
+            await responder(jogo.contraSants
+              ? `👻🎉 Você desvendou meu segredo, ${quem}: *${jogo.palavra.toUpperCase()}*! A lanterninha se rende... +100 moedas e +30 XP.${textoBonusCasais(premiosCasal, 10)}`
+              : `🎉 Você acertou: *${jogo.palavra.toUpperCase()}*! +100 moedas e +30 XP.${textoBonusCasais(premiosCasal, 10)}`,
+              { mentions: [remetente] });
             return;
           }
           if (jogo.erros >= 6) {
             jogosForca.delete(chatId);
             const premiosCasal = premiarCasaisEntre([...jogo.participantes], 5, { jogos: 1, interacoes: 1 });
-            await responder(`💀 Fim de jogo! A palavra era *${jogo.palavra.toUpperCase()}*.${textoBonusCasais(premiosCasal, 5)}`);
+            await responder(jogo.contraSants
+              ? `👻💀 A forca venceu, ${quem}! Minha palavra era *${jogo.palavra.toUpperCase()}*... a fantasminha guarda bem os segredos. Revanche: !forca sants${textoBonusCasais(premiosCasal, 5)}`
+              : `💀 Fim de jogo! A palavra era *${jogo.palavra.toUpperCase()}*.${textoBonusCasais(premiosCasal, 5)}`,
+              { mentions: [remetente] });
+            return;
+          }
+          if (jogo.contraSants) {
+            let comentario;
+            if (jaTentou) comentario = [`Essa letra você já tentou, ${quem} 👻`, `De novo essa, ${quem}? A lanterninha já viu 🫣`][Math.floor(Math.random() * 2)];
+            else if (acertou) comentario = [`Ai! Acertou uma, ${quem}... minha palavra tá aparecendo 🫣`, `Hmm, bem chutado, ${quem}!`, `Essa tinha! Tá chegando perto, ${quem} 👻`][Math.floor(Math.random() * 3)];
+            else if (jogo.erros >= 5) comentario = `Último erro, ${quem}... a forca tá quase pronta 💀`;
+            else comentario = [`Não tem essa letra, ${quem}... a forca ganhou um pedaço 👻`, `Errou, ${quem}! Meu segredo continua escondido 🏮`, `Nada dessa letra, ${quem}... tenta outra`][Math.floor(Math.random() * 3)];
+            const dica = jogo.erros === 4 && !acertou ? `\n🕯️ Dica da fantasminha: a palavra começa com *${jogo.palavra[0].toUpperCase()}*.` : '';
+            await responder(`👻 ${comentario}${dica}\n\n${textoForca(jogo)}\n_Manda só a próxima letra!_`, { mentions: [remetente] });
             return;
           }
           await responder(`${textoForca(jogo)}\nChute outra: !chute <letra>`);
+          return;
+        }
+        if (comando === 'adivinhar' || comando === 'adivinharnumero') {
+          const quem = souDono ? 'mestre' : `@${remetente.split('@')[0]}`;
+          const arg = String(args[0] || '').toLowerCase();
+          if (['sants', 'bot', 'ela', 'voce', 'você'].includes(arg)) {
+            jogosNumeroSants.set(chatId, {
+              numero: Math.floor(Math.random() * 100) + 1,
+              tentativas: 0, maxTentativas: 7, jogador: remetente,
+            });
+            await responder(`👻🔢 *Adivinha o número da Sants*\n\nPensei num número de *1 a 100* e guardei atrás da lanterninha, ${quem}. Você tem *7 tentativas* — eu digo se é maior ou menor.\n\n_Manda só o número pra chutar!_`, { mentions: [remetente] });
+            return;
+          }
+          const jogo = jogosNumeroSants.get(chatId);
+          if (arg === 'desistir') {
+            if (!jogo || jogo.jogador !== remetente) return;
+            jogosNumeroSants.delete(chatId);
+            await responder(`👻 Meu número era *${jogo.numero}*, ${quem}. A lanterninha venceu dessa vez... revanche: !adivinhar sants`, { mentions: [remetente] });
+            return;
+          }
+          const chute = Number(arg);
+          if (!jogo) {
+            await responder('👻🔢 Começa com !adivinhar sants que eu penso num número de 1 a 100 pra você adivinhar!');
+            return;
+          }
+          if (jogo.jogador !== remetente) {
+            await responder(`👻 Esse número é meu segredo com @${jogo.jogador.split('@')[0]}! Começa o seu com !adivinhar sants`, { mentions: [jogo.jogador] });
+            return;
+          }
+          if (!Number.isInteger(chute) || chute < 1 || chute > 100) {
+            await responder(`👻 Chuta um número de *1 a 100*, ${quem}!`, { mentions: [remetente] });
+            return;
+          }
+          jogo.tentativas += 1;
+          const restantes = jogo.maxTentativas - jogo.tentativas;
+          if (chute === jogo.numero) {
+            jogosNumeroSants.delete(chatId);
+            const premio = 50 + restantes * 10;
+            eu.moedas += premio;
+            eu.xp += 30;
+            salvarRpgAgora();
+            await responder(`👻🎉 *Acertou, ${quem}!* Era *${jogo.numero}* mesmo — em ${jogo.tentativas} tentativa(s)! A lanterninha se rende: +${premio} moedas e +30 XP.`, { mentions: [remetente] });
+            return;
+          }
+          if (restantes <= 0) {
+            jogosNumeroSants.delete(chatId);
+            await responder(`👻💀 Acabaram as tentativas, ${quem}! Meu número era *${jogo.numero}*. Revanche: !adivinhar sants`, { mentions: [remetente] });
+            return;
+          }
+          const distancia = Math.abs(jogo.numero - chute);
+          const temperatura = distancia <= 5 ? '🔥 Tá fervendo, bem pertinho!' : distancia <= 15 ? '🌤️ Tá morno...' : '❄️ Tá frio, longe ainda...';
+          const direcao = jogo.numero > chute ? 'maior' : 'menor';
+          const comentario = restantes === 1
+            ? `Última tentativa, ${quem}... respira e chuta 👻`
+            : [`Hmm, não é esse, ${quem}...`, `A lanterninha balançou a cabeça, ${quem} 👻`, `Quase lá ou nem tanto, ${quem}?`][Math.floor(Math.random() * 3)];
+          await responder(`👻 ${comentario}\nMeu número é *${direcao}* que ${chute}. ${temperatura}\n🎯 Tentativas restantes: *${restantes}*`, { mentions: [remetente] });
           return;
         }
         if (comando === 'confess') {
@@ -7418,30 +7542,77 @@ async function iniciar() {
         return;
       }
 
-      // !ppt / !jokenpo <pedra|papel|tesoura> — pedra, papel e tesoura
-      // contra o bot. Vitória em grupo conta ponto para o !rankjkp.
+      // !ppt / !jokenpo <pedra|papel|tesoura> — rodada única contra a
+      // Sants. !jokenpo sants abre partida até 3 vitórias, conversando:
+      // durante a partida, mandar só pedra/papel/tesoura já joga.
+      // Vitória em grupo conta ponto para o !rankjkp.
       if (comando === 'ppt' || comando === 'jokenpo') {
         const jogada = (args[0] || '').toLowerCase();
         const mapa = { pedra: 'pedra', p: 'pedra', papel: 'papel', pa: 'papel', tesoura: 'tesoura', t: 'tesoura' };
+        const emoji = { pedra: '✊', papel: '✋', tesoura: '✌️' };
+        const quem = souDono ? 'mestre' : `@${remetente.split('@')[0]}`;
+        if (['sants', 'bot', 'ela', 'voce', 'você'].includes(jogada)) {
+          jogosJokenpoSants.set(chatId, { jogador: remetente, pontosJogador: 0, pontosSants: 0, rodada: 0 });
+          await responder(`👻✊✋✌️ *Jokenpô contra a Sants*\n\nPartida até *3 vitórias*, ${quem}! A lanterninha já tá aquecendo a mãozinha...\n\n_Manda só pedra, papel ou tesoura pra jogar. Pra desistir, escreve desistir._`, { mentions: [remetente] });
+          return;
+        }
+        const partida = jogosJokenpoSants.get(chatId);
+        if (jogada === 'desistir') {
+          if (!partida || partida.jogador !== remetente) return;
+          jogosJokenpoSants.delete(chatId);
+          await responder(`👻 Fugiu da partida, ${quem}? Placar final: você ${partida.pontosJogador} x ${partida.pontosSants} Sants. Revanche: !jokenpo sants`, { mentions: [remetente] });
+          return;
+        }
         const voce = mapa[jogada];
         if (!voce) {
-          await responder('✊✋✌️ Use: !ppt <pedra|papel|tesoura>\nExemplo: !ppt pedra');
+          await responder('✊✋✌️ Use: !jokenpo <pedra|papel|tesoura> ou !jokenpo sants pra partida até 3 vitórias 👻');
           return;
         }
         const opcoes = ['pedra', 'papel', 'tesoura'];
         const bot = opcoes[Math.floor(Math.random() * opcoes.length)];
-        const emoji = { pedra: '✊', papel: '✋', tesoura: '✌️' };
-        let resultado;
         let venceu = false;
-        if (voce === bot) resultado = '🤝 Empate!';
+        let empatou = false;
+        if (voce === bot) empatou = true;
         else if (
           (voce === 'pedra' && bot === 'tesoura') ||
           (voce === 'papel' && bot === 'pedra') ||
           (voce === 'tesoura' && bot === 'papel')
-        ) {
-          resultado = '🎉 Você ganhou! A Hu Tao... digo, a Sants Bot deixa você ganhar dessa vez. Hehe~';
-          venceu = true;
-        } else resultado = '😈 Eu ganhei! Melhor sorte na próxima, mortal!';
+        ) venceu = true;
+        if (partida && partida.jogador === remetente) {
+          partida.rodada += 1;
+          if (venceu) partida.pontosJogador += 1;
+          else if (!empatou) partida.pontosSants += 1;
+          const placar = `🏆 Você ${partida.pontosJogador} x ${partida.pontosSants} Sants`;
+          if (partida.pontosJogador >= 3 || partida.pontosSants >= 3) {
+            jogosJokenpoSants.delete(chatId);
+            if (partida.pontosJogador >= 3) {
+              const jogador = jogadorRpg(RPG, remetente);
+              jogador.moedas += 100;
+              jogador.xp += 30;
+              salvarRpg(CAMINHO_RPG, RPG);
+              if (ehGrupo(chatId)) {
+                const cfgJkp = configGrupo(chatId);
+                cfgJkp.jokenpo[remetente] = (cfgJkp.jokenpo[remetente] || 0) + 1;
+                salvarConfigThrottled();
+              }
+              await responder(`👻✊✋✌️ Você: ${emoji[voce]} ${voce} | Sants: ${emoji[bot]} ${bot}\n\n🎉 *Você venceu a partida, ${quem}!* A fantasminha se rende... +100 moedas e +30 XP.\n${placar}`, { mentions: [remetente] });
+            } else {
+              await responder(`👻✊✋✌️ Você: ${emoji[voce]} ${voce} | Sants: ${emoji[bot]} ${bot}\n\n😈 *A Sants venceu a partida, ${quem}!* A lanterninha não perdoa... revanche: !jokenpo sants\n${placar}`, { mentions: [remetente] });
+            }
+            return;
+          }
+          const comentario = empatou
+            ? [`Empatamos, ${quem}! A lanterninha leu sua mente 👻`, `Igualzinho, ${quem}... de novo!`][Math.floor(Math.random() * 2)]
+            : venceu
+              ? [`Ai, essa doeu, ${quem} 🫣`, `Você ganhou essa rodada, ${quem}... mas a partida não acabou!`, `Hmm, bem jogado, ${quem}!`][Math.floor(Math.random() * 3)]
+              : [`Ganhei essa, ${quem}! A fantasminha tá afiada 👻`, `Essa foi minha, ${quem}... tenta de novo`, `A lanterninha viu sua jogada, ${quem} 😏`][Math.floor(Math.random() * 3)];
+          await responder(`👻 Rodada ${partida.rodada}: você ${emoji[voce]} ${voce} | Sants ${emoji[bot]} ${bot}\n${comentario}\n${placar}\n_Manda pedra, papel ou tesoura pra próxima!_`, { mentions: [remetente] });
+          return;
+        }
+        let resultado;
+        if (empatou) resultado = '🤝 Empate!';
+        else if (venceu) resultado = '🎉 Você ganhou! A Sants deixa você ganhar dessa vez. Hehe~ 👻';
+        else resultado = '😈 Eu ganhei! Melhor sorte na próxima, mortal!';
         if (venceu && ehGrupo(chatId)) {
           const cfgJkp = configGrupo(chatId);
           cfgJkp.jokenpo[remetente] = (cfgJkp.jokenpo[remetente] || 0) + 1;
