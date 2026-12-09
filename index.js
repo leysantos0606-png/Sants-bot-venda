@@ -7998,11 +7998,7 @@ async function iniciar() {
         antifake: ['antifake', 'Anti-fake'],
         anticatalogo: ['anticatalogo', 'Anti-catálogo'],
         antiloc: ['antiloc', 'Anti-localização'],
-        antistatus: ['antigif', !!conteudoMidia.videoMessage?.gifPlayback, 'mandou GIF no grupo'],
-            ['antienquete', !!conteudoMidia.pollCreationMessage, 'mandou enquete no grupo'],
-            ['antievento', !!conteudoMidia.eventMessage, 'mandou evento no grupo'],
-            ['antiencaminhada', Object.values(conteudoMidia).some((v)=>v?.contextInfo?.isForwarded || v?.contextInfo?.forwardingScore>0), 'mandou mensagem encaminhada'],
-            ['antistatus', 'Anti-status'],
+        antistatus: ['antistatus', 'Anti-status'], antigif: ['antigif','Anti-GIF'], antienquete: ['antienquete','Anti-enquete'], antievento: ['antievento','Anti-evento'], antiencaminhada: ['antiencaminhada','Anti-encaminhada'], antitelefone: ['antitelefone','Anti-telefone'],
       };
       if (antiExtrasComandos[comando]) {
         if (!(await exigeAdminGrupo())) return;
