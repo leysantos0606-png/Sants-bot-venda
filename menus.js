@@ -1341,7 +1341,7 @@ export const LINK_REGEX = /https?:\/\/|www\.|wa\.me\/|chat\.whatsapp\.com/i;
 export const LINK2_REGEX = /https?:\/\/|www\.|wa\.me\/|chat\.whatsapp\.com|\b[a-z0-9-]+\.(?:com|net|org|br|io|me|gg|xyz|site|online|link|app|dev|co|tv|info|biz)(?:\/|\b)/i;
 
 export const PAGAMENTO_REGEX =
-  /chave\s+pix|copia\s+e\s+cola|qr\s*code.*pix|pix.*(pagamento|pagar|r\$)|pagamento\s+via\s+pix|pague.*pix|envie.*pix|pix\s*:\s*\S+@|chave\s+aleat[oó]ria/i;
+  /chave\s+pix|copia\s+e\s+cola|qr\s*code.*pix|pix.*(pagamento|pagar|r\$)|pagamento\s+via\s+pix|pague.*pix|envie.*pix|pix\s*:\s*\S+|meu pix|pix e |pix é|chave\s+aleat[oó]ria/i;
 
 export const PALAVROES = [
   'porra', 'caralho', 'merda', 'puta', 'fdp', 'vsf', 'krl', 'buceta',
@@ -1350,7 +1350,7 @@ export const PALAVROES = [
 
 export function temPalavrao(texto) {
   if (!texto) return false;
-  const t = texto.toLowerCase();
+  const t = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return PALAVROES.some((p) => new RegExp(`\\b${p}\\b`, 'i').test(t));
 }
 

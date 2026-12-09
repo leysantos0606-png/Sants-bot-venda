@@ -2855,7 +2855,7 @@ async function iniciar() {
         }
         if (paraRemover.length > 0) {
           await sock.groupParticipantsUpdate(id, paraRemover, 'remove').catch(() => {});
-          for (const jidFake of fakesRemovidos) {
+          for (const jidFake of fakesRemovidos) { if (!cfg.blacklist.includes(jidFake)) { cfg.blacklist.push(jidFake); salvarConfig(); }
             await sock.sendMessage(id, {
               text: textoBanido(jidFake, 'número fake/estrangeiro (anti-fake)'),
               mentions: [jidFake],
@@ -3150,7 +3150,7 @@ async function iniciar() {
       if (cfgGrupo.mural?.ativo && texto && !texto.startsWith(PREFIXO)) {
         registrarMomentoMural(chatId, remetente, texto);
       }
-      if (!souDonoOuSub) {
+      if (!souDonoOuSub && !ehHerdeiro(remetente)) {
         // Regra das proteções anti-*: quem quebra é expulso (admins,
         // dono e subdona são isentos da expulsão).
         const blacklistAutomaticaProtecao = async (motivo) => {
@@ -3358,7 +3358,7 @@ async function iniciar() {
               // Anti-link bane: apaga a mensagem e expulsa quem mandou.
               // Se o bot não for admin e não conseguir expulsar, a
               // mensagem continua apagada e fica só o aviso.
-              if (await apagarAtual()) {
+              await apagarAtual(); {
                 try {
                   await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
                   await avisar(textoBanido(remetente, 'mandou link no grupo'));
@@ -3371,7 +3371,7 @@ async function iniciar() {
               // Anti-pay bane: apaga a mensagem e expulsa quem mandou.
               // Se o bot não for admin e não conseguir expulsar, a
               // mensagem continua apagada e fica só o aviso.
-              if (await apagarAtual()) {
+              await apagarAtual(); {
                 try {
                   await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
                   await avisar(textoBanido(remetente, 'mensagem de pagamento'));
@@ -3382,7 +3382,7 @@ async function iniciar() {
               }
             } else if (cfgGrupo.antifantasma && (ehMensagemFantasma(textoBrutoFiltro) || temMuitosInvisiveis(textoBrutoFiltro))) {
               // Anti-fantasma bane: apaga a mensagem e expulsa quem mandou.
-              if (await apagarAtual()) {
+              await apagarAtual(); {
                 try {
                   await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
                   await avisar(textoBanido(remetente, 'mensagem invisível'));
@@ -3393,7 +3393,7 @@ async function iniciar() {
               }
             } else if (cfgGrupo.antipalavrao && temPalavrao(textoFiltro)) {
               // Anti-palavrão: apaga e dá advertência; 3 advertências = ban.
-              if (await apagarAtual()) {
+              await apagarAtual(); {
                 cfgGrupo.advertencias[remetente] = (cfgGrupo.advertencias[remetente] || 0) + 1;
                 const nAdvXing = cfgGrupo.advertencias[remetente];
                 salvarConfig();
