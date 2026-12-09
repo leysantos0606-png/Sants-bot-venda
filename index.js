@@ -4403,7 +4403,7 @@ async function iniciar() {
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','fugir','curar','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','modogold','tirargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','profissoes','profissao','cacar','atacar','habilidade','fugir','curar','missao','resgatarmissao','equipar','equipamentos','ranklevel','rankrpg','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','rankmonstros','rankmissoes','rankvitorias','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -4953,6 +4953,7 @@ async function iniciar() {
             return;
           }
           if (id === 'passeassalto' && (eu.inventario.passeassalto || 0) >= 2) { await responder('🏦 Você já tem 2 Passes Assalto, o máximo.'); return; }
+          if ((['arma', 'armadura', 'acessorio', 'ferramenta'].includes(item.tipo)) && (eu.inventario[id] || 0) > 0) { await responder(`🌟 Você já tem ${item.emoji} ${item.nome}, não precisa comprar de novo.`); return; }
           eu.gold -= item.precoGold;
           eu.inventario[id] = (eu.inventario[id] || 0) + 1;
           let equipou = '';
@@ -5010,7 +5011,7 @@ async function iniciar() {
         }
         if (comando === 'rankgold') {
           const lista = Object.entries(RPG)
-            .map(([jid, j]) => ({ jid, gold: j.gold || 0 }))
+            .map(([jid, j]) => ({ jid, gold: (j.gold || 0) + (j.goldBanco || 0) }))
             .filter((item) => item.gold > 0)
             .sort((a, b) => b.gold - a.gold)
             .slice(0, 10);
@@ -5056,6 +5057,7 @@ async function iniciar() {
           }
         };
         if (['statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','modogold','sorteiogold','zerarrankgold'].includes(comando)) {
+          if (CONFIG.modoGold === false && comando !== 'modogold') { await responderGold('🪙 O Modo Gold está desligado pelo dono.'); return; }
           const alvoGold = extrairAlvo(msg, partes);
           const valorGold = valorArg(args.length - 1);
           if (comando === 'statusgold' || comando === 'infogold' || comando === 'bancogold') {
@@ -5068,7 +5070,7 @@ async function iniciar() {
             else await responderGold('🏦 Saldo insuficiente.');
           } else if (comando === 'doargold' || comando === 'pix' || comando === 'emprestargold') {
             if (!alvoGold || alvoGold === remetente || !valorGold || valorGold === 'tudo' || (eu.gold || 0) < valorGold) await responderGold(`🪙 Use: ${PREFIXO}${comando} @pessoa <valor>`);
-            else { eu.gold -= valorGold; const outro = jogadorRpg(RPG, alvoGold); outro.gold = (outro.gold || 0) + valorGold; if (comando === 'emprestargold') outro.dividaGold = (outro.dividaGold || 0) + valorGold; salvarRpgAgora(); await responderGold(`🪙 ${comando === 'emprestargold' ? 'Emprestou' : 'Enviou'} ${formatarGold(valorGold)} para @${alvoGold.split('@')[0]}.`, { mentions: [alvoGold] }); }
+            else { eu.gold -= valorGold; const outro = jogadorRpg(RPG, alvoGold); outro.gold = (outro.gold || 0) + valorGold; if (comando === 'emprestargold') { outro.dividaGold = (outro.dividaGold || 0) + valorGold; outro.dividaGoldPara = remetente; } salvarRpgAgora(); await responderGold(`🪙 ${comando === 'emprestargold' ? 'Emprestou' : 'Enviou'} ${formatarGold(valorGold)} para @${alvoGold.split('@')[0]}.`, { mentions: [alvoGold] }); }
           } else if (comando === 'minerar_gold' || comando === 'pescargold') {
             const campo = comando === 'minerar_gold' ? 'ultimoMinerarGold' : 'ultimoPescarGold';
             const espera = 8 * 60 * 60 * 1000 - (Date.now() - (eu[campo] || 0));
@@ -5100,11 +5102,19 @@ async function iniciar() {
             else {
               const outro = jogadorRpg(RPG, alvoGold);
               if (comando === 'enviarcachaca') { if ((eu.inventario?.cachaca || 0) > 0) { eu.inventario.cachaca -= 1; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } else if ((eu.gold || 0) < 5000) await responderGold('🍺 Enviar cachaça custa 5.000 Gold.'); else { eu.gold -= 5000; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } }
+              else if ((outro.escudoGoldAte || 0) > Date.now()) await responderGold(`🛡️ @${alvoGold.split('@')[0]} está com Escudo Gold. Ninguém rouba esse Gold!`, { mentions: [alvoGold] });
               else if ((outro.gold || 0) <= 0) await responderGold(`🌟 @${alvoGold.split('@')[0]} não tem Gold.`, { mentions: [alvoGold] });
               else if (4 * 60 * 60 * 1000 - (Date.now() - (eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] || 0)) > 0) await responderGold(`⏳ Volte em ${Math.ceil((4 * 60 * 60 * 1000 - (Date.now() - (eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] || 0))) / 3600000)}h.`);
               else if (comando === 'vingancagold' && (eu.inventario?.fichavinganca || 0) > 0 ? (eu.inventario.fichavinganca -= 1, true) : Math.random() < 0.5) { eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] = Date.now(); const roubado = Math.max(1, Math.floor(outro.gold * 0.1)); outro.gold -= roubado; eu.gold = (eu.gold || 0) + roubado; salvarRpgAgora(); await responderGold(`⚔️ Você venceu e levou ${formatarGold(roubado)} de @${alvoGold.split('@')[0]}!`, { mentions: [alvoGold] }); }
               else { eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] = Date.now(); salvarRpgAgora(); await responderGold(`⚔️ @${alvoGold.split('@')[0]} escapou dessa vez!`, { mentions: [alvoGold] }); }
             }
+          } else if (comando === 'pagardivida') {
+            const divida = eu.dividaGold || 0;
+            const credor = alvoGold || eu.dividaGoldPara;
+            const pagamento = Math.min(divida, valorGold && valorGold !== 'tudo' ? valorGold : divida, eu.gold || 0);
+            if (!divida) await responderGold('🪙 Você não tem dívida de Gold.');
+            else if (!credor || credor === remetente || !pagamento) await responderGold(`🪙 Sua dívida é ${formatarGold(divida)}. Use: ${PREFIXO}pagardivida @pessoa <valor>`);
+            else { eu.gold -= pagamento; eu.dividaGold = divida - pagamento; const outro = jogadorRpg(RPG, credor); outro.gold = (outro.gold || 0) + pagamento; salvarRpgAgora(); await responderGold(`🪙 Pagou ${formatarGold(pagamento)} da dívida para @${credor.split('@')[0]}. Dívida restante: ${formatarGold(eu.dividaGold)}`, { mentions: [credor] }); }
           } else if (comando === 'modogold') {
             if (!souDonoOuSub) await responderGold(`🪙 Modo Gold: ${CONFIG.modoGold === false ? 'desligado' : 'ligado'}.`);
             else { CONFIG.modoGold = CONFIG.modoGold === false; salvarConfig(); await responderGold(`🪙 Modo Gold ${CONFIG.modoGold ? 'ligado' : 'desligado'}.`); }
@@ -5216,9 +5226,7 @@ async function iniciar() {
             await responderGold('🦹 Use: !roubargold @pessoa');
             return;
           }
-          if (espera > 0 && (eu.inventario?.passeassalto || 0) > 0) {
-            eu.inventario.passeassalto -= 1;
-          } else if (espera > 0) {
+          if (espera > 0 && !((eu.inventario?.passeassalto || 0) > 0)) {
             await responderGold(`🦹 A Sants está vigiando. Tente roubar Gold de novo em ${Math.ceil(espera / 60000)} min.`);
             return;
           }
@@ -5231,6 +5239,7 @@ async function iniciar() {
             await responderGold(`🌟 @${alvo.split('@')[0]} não tem Gold para roubar.`, { mentions: [alvo] });
             return;
           }
+          if (espera > 0) eu.inventario.passeassalto -= 1;
           eu.ultimoRouboGold = Date.now();
           const chance = Math.max(0.2, Math.min(0.65, 0.4 + (nivelRpg(eu.xp) - nivelRpg(vitima.xp)) * 0.03));
           if (Math.random() < chance) {

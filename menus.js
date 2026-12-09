@@ -586,7 +586,7 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃ ⌁ !caraoucoroa / !dadogold / !raspadinha',
       '┃ ⌁ !roletadasorte / !bolaogold <valor>',
       '┃ ⌁ !vingancagold / !enviarcachaca @pessoa',
-      '┃ ⌁ !emprestargold @pessoa <valor>',
+      '┃ ⌁ !emprestargold @pessoa <valor> / !pagardivida',
       '┃ ⌁ !modogold / !tirargold / !sorteiogold',
       '┃ ⌁ !zerarrankgold confirmar (dono)',
     ]),
