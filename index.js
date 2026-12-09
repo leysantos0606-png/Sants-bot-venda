@@ -1502,7 +1502,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       return true;
     }
     if (/quem s[aã]o os adms|quem [eé] adm/.test(tMin)) {
-      try { const meta = await sock.groupMetadata(chatId); const adms = meta.participants.filter((p) => p.admin); await responderNat(`Os admins são ${adms.length}: ${adms.map((p) => '@' + p.id.split('@')[0]).join(', ')}`); }
+      try { const meta = await sock.groupMetadata(chatId); const adms = meta.participants.filter((p) => p.admin); await sock.sendMessage(chatId, { text: `Os admins são ${adms.length}: ${adms.map((p) => '@' + (p.phoneNumber || p.id).split('@')[0]).join(', ')}`, mentions: adms.map((p) => p.phoneNumber || p.id) }, { quoted: msg }); }
       catch { await responderNat('Não consegui ver os admins agora.'); }
       return true;
     }
