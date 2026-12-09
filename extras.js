@@ -184,6 +184,7 @@ export function estatisticasRpg(jogador) {
     stats.defesa += item.defesa || 0;
     stats.critico += item.critico || 0;
   }
+  stats.ataque += (jogador.forjaNivel || 0) * 3;
   stats.critico = Math.min(60, stats.critico);
   return stats;
 }

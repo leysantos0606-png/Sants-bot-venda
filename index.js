@@ -5468,6 +5468,93 @@ async function iniciar() {
           await responder(`🏮 A Sants acendeu a lanterninha e curou você por ${formatarMoedas(custo)}.\n❤️ HP ${stats.hpMax}/${stats.hpMax} | 🔵 Mana ${stats.manaMax}/${stats.manaMax}`);
           return;
         }
+        if (comando === 'boss') {
+          if (!eu.classe) { await responder('⚔️ Escolha sua classe primeiro com !classes'); return; }
+          if (!CONFIG.bossRpg || CONFIG.bossRpg.hp <= 0) {
+            const chefes = [
+              { nome: 'Dragão Ancestral', emoji: '🐲' }, { nome: 'Rei Demônio', emoji: '👿' },
+              { nome: 'Titã de Pedra', emoji: '🗿' }, { nome: 'Rainha das Sombras', emoji: '👸' },
+              { nome: 'Leviatã do Abismo', emoji: '🐙' },
+            ];
+            const chefe = chefes[Math.floor(Math.random() * chefes.length)];
+            CONFIG.bossRpg = { ...chefe, hp: 5000, hpMax: 5000, danos: {} };
+            salvarConfig();
+            await responder(`👹 *UM BOSS APARECEU!* ${chefe.emoji} ${chefe.nome} com 5.000 de HP!\nTodo mundo ataca com !boss — quem causar mais dano leva a maior recompensa!`);
+            return;
+          }
+          const esperaBoss = 30 * 60 * 1000 - (Date.now() - (eu.ultimoBoss || 0));
+          if (esperaBoss > 0) { await responder(`👹 ${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome}: HP ${CONFIG.bossRpg.hp}/${CONFIG.bossRpg.hpMax}\n⏳ Você ataca de novo em ${Math.ceil(esperaBoss / 60000)} min.`); return; }
+          eu.ultimoBoss = Date.now();
+          const stats = regenerarRpg(eu);
+          const critico = Math.random() * 100 < stats.critico;
+          const dano = Math.max(1, Math.round(stats.ataque * 3 * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1)));
+          CONFIG.bossRpg.hp -= dano;
+          CONFIG.bossRpg.danos[remetente] = (CONFIG.bossRpg.danos[remetente] || 0) + dano;
+          if (CONFIG.bossRpg.hp > 0) {
+            salvarConfig(); salvarRpgAgora();
+            await responder(`⚔️ Você causou ${dano}${critico ? ' CRÍTICO!' : ''} no ${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome}!\n❤️ HP do boss: ${CONFIG.bossRpg.hp}/${CONFIG.bossRpg.hpMax}`);
+            return;
+          }
+          const ranking = Object.entries(CONFIG.bossRpg.danos).sort((a, b) => b[1] - a[1]);
+          const linhas = [`💀 *${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome} DERROTADO!*`, ''];
+          const premios = [3000, 2000, 1000];
+          ranking.slice(0, 3).forEach(([jid, danoTotal], i) => {
+            const jogador = jogadorRpg(RPG, jid);
+            jogador.gold = (jogador.gold || 0) + premios[i];
+            jogador.xp += 200 - i * 50;
+            linhas.push(`${i === 0 ? '👑' : `${i + 1}º`} @${jid.split('@')[0]} — ${danoTotal} de dano, +${formatarGold(premios[i])}`);
+          });
+          CONFIG.bossRpg = null;
+          salvarConfig(); salvarRpgAgora();
+          await responder(linhas.join('\n'), { mentions: ranking.slice(0, 3).map(([jid]) => jid) });
+          return;
+        }
+        if (comando === 'forjar') {
+          const nivelForja = eu.forjaNivel || 0;
+          if (nivelForja >= 10) { await responder('🔨 Sua forja já está no nível máximo (+10, +30 de ataque).'); return; }
+          const custoMoedas = 500 * (nivelForja + 1);
+          const custoGold = 200 * (nivelForja + 1);
+          if (eu.moedas < custoMoedas || (eu.gold || 0) < custoGold) {
+            await responder(`🔨 Forjar pro nível +${nivelForja + 1} custa ${formatarMoedas(custoMoedas)} e ${formatarGold(custoGold)}.\nVocê tem ${formatarMoedas(eu.moedas)} e ${formatarGold(eu.gold || 0)}.`);
+            return;
+          }
+          eu.moedas -= custoMoedas; eu.gold -= custoGold; eu.forjaNivel = nivelForja + 1;
+          salvarRpgAgora();
+          await responder(`🔨 *FORJA +${eu.forjaNivel}!* Seu ataque aumentou em +3 (total +${eu.forjaNivel * 3}).`);
+          return;
+        }
+        if (comando === 'expedicao') {
+          const esperaExp = 4 * 60 * 60 * 1000 - (Date.now() - (eu.ultimaExpedicao || 0));
+          if (esperaExp > 0) { await responder(`🗺️ Nova expedição em ${Math.ceil(esperaExp / 60000)} min.`); return; }
+          eu.ultimaExpedicao = Date.now();
+          const eventos = [
+            { texto: '🗺️ Você achou um baú enterrado na floresta!', moedas: 800, xp: 80 },
+            { texto: '🏴‍☠️ Um navio fantasma te deu parte do tesouro!', moedas: 1200, xp: 100, gold: 300 },
+            { texto: '🌋 Você escapou de um vulcão com cristais raros!', moedas: 1000, xp: 120 },
+            { texto: '🏜️ No deserto, um mercador pagou bem pelo seu mapa!', moedas: 900, xp: 90 },
+            { texto: '❄️ Você atravessou a montanha gelada e achou ouro!', moedas: 1100, xp: 110, gold: 400 },
+            { texto: '🌊 Uma sereia te guiou até uma ilha de tesouros!', moedas: 1300, xp: 130, gold: 500 },
+          ];
+          const evento = eventos[Math.floor(Math.random() * eventos.length)];
+          eu.moedas += evento.moedas; eu.xp += evento.xp;
+          if (evento.gold) { eu.gold = (eu.gold || 0) + evento.gold; eu.totalGoldGanho = (eu.totalGoldGanho || 0) + evento.gold; }
+          eu.pontosSemana = (eu.pontosSemana || 0) + 5;
+          salvarRpgAgora();
+          await responder(`${evento.texto}\n+${formatarMoedas(evento.moedas)} | +${evento.xp} XP${evento.gold ? ` | +${formatarGold(evento.gold)}` : ''}`);
+          return;
+        }
+        if (comando === 'rankdungeon') {
+          const lista = Object.entries(RPG)
+            .map(([jid, j]) => ({ jid, feitas: j.dungeonsFeitas || 0 }))
+            .filter((item) => item.feitas > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10)
+            .sort((a, b) => b.feitas - a.feitas)
+            .slice(0, 10);
+          await responder([
+            '🏰 *RANK DA DUNGEON*',
+            ...(lista.length ? lista.map((item, i) => `${i === 0 ? '👑' : `${i + 1}º`} @${item.jid.split('@')[0]} — ${item.feitas} dungeon(s) completa(s)`) : ['Ninguém completou a dungeon ainda. Use !dungeon']),
+          ].join('\n'), { mentions: lista.map((i) => i.jid) });
+          return;
+        }
         if (comando === 'dungeon') {
           if (!eu.classe) { await responder('⚔️ Escolha sua classe primeiro com !classes'); return; }
           const esperaDungeon = 2 * 60 * 60 * 1000 - (Date.now() - (eu.ultimaDungeon || 0));
