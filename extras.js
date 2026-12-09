@@ -364,8 +364,8 @@ export function textoForca(jogo) {
 // Utilidades
 // ---------------------------------------------------------------------------
 export function calcularExpressao(texto) {
-  const expr = String(texto || '').replace(/,/g, '.').replace(/x/gi, '*');
-  if (!/^[0-9+\-*/().\s%]+$/.test(expr) || !/[0-9]/.test(expr)) return null;
+  const sup={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9'}; const expr = String(texto || '').replace(/,/g, '.').replace(/x/gi, '*').replace(/([0-9)])([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g,(m,a,b)=>a+'**'+[...b].map(c=>sup[c]).join('')).replace(/\^/g,'**');
+  if (!/^[0-9+\-*/().\s%*]+$/.test(expr) || !/[0-9]/.test(expr)) return null;
   try {
     // Expressão validada: só números e operadores básicos.
     const valor = Function(`"use strict"; return (${expr})`)();
