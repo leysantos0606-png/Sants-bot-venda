@@ -3298,16 +3298,16 @@ async function iniciar() {
             }
           }
         }
-        // Anti-spam: mais de 7 mensagens em 10 segundos = flood.
+        // Anti-spam: 5 mensagens em 8 segundos = flood.
         if (cfgGrupo.antispam) {
           const chaveSpam = `${chatId}:${remetente}`;
           const agoraSpam = Date.now();
-          const recentes = (historicoSpam.get(chaveSpam) || []).filter((t) => agoraSpam - t < 10000);
+          const recentes = (historicoSpam.get(chaveSpam) || []).filter((t) => agoraSpam - t < 8000);
           recentes.push(agoraSpam);
           historicoSpam.set(chaveSpam, recentes);
-          if (recentes.length > 7) {
+          if (recentes.length >= 5) {
             await apagarAtual();
-            if (recentes.length === 8) {
+            if (recentes.length === 5) {
               // Anti-spam dá advertência; 3 advertências = ban.
               const participantesSpam = await participantesDoGrupo(sock, chatId).catch(() => []);
               if (ehAdmin(participantesSpam, remetente)) {
