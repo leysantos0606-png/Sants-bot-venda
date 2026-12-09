@@ -8576,6 +8576,17 @@ async function iniciar() {
       if (comando === 'cantada') { const c=['Você é Wi-Fi? Porque tô sentindo conexão.','Seu nome é Google? Porque você tem tudo que eu procuro.','Você acredita em amor à primeira vista ou passo de novo?']; await responder('💘 '+c[Math.floor(Math.random()*c.length)]); return; }
       if (comando === 'vidente') { const v=['Vejo sorte chegando pra você.','Cuidado com uma pessoa próxima.','Uma surpresa boa vem aí.']; await responder('🔮 '+v[Math.floor(Math.random()*v.length)]); return; }
       if (comando === 'cacapalavras' || comando === 'caca-palavras') { await responder('🔎 Ache: FANTASMA\nF A N T A S M A\nX Y Z K L M N O\nP Q R S T U V W'); return; }
+
+      if (comando === 'cep') { const cep=(args.join('').replace(/\D/g,'')); if(cep.length!==8){await responder('📍 Use: #cep 01001000');return;} try{const d=await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json(); await responder(d.erro?'CEP não encontrado.':`📍 ${d.logradouro||''}, ${d.bairro||''}\n${d.localidade}/${d.uf}`);}catch{await responder('Não consegui consultar.');} return; }
+      if (comando === 'ddd') { const ddd=args[0]; if(!ddd){await responder('☎️ Use: #ddd 31');return;} try{const d=await (await fetch(`https://brasilapi.com.br/api/ddd/v1/${ddd}`)).json(); await responder(`☎️ DDD ${ddd} - ${d.state}\n${(d.cities||[]).slice(0,30).join(', ')}`);}catch{await responder('Não consegui.');} return; }
+      if (comando === 'conselhobiblico') { const v=['O Senhor é meu pastor, nada me faltará.','Tudo posso naquele que me fortalece.','Entrega teu caminho ao Senhor.']; await responder('✝️ '+v[Math.floor(Math.random()*v.length)]); return; }
+      if (comando === 'eununca') { const q=['Eu nunca dormi na aula.','Eu nunca esqueci aniversário.','Eu nunca menti pra sair de casa.']; await responder('🤭 '+q[Math.floor(Math.random()*q.length)]); return; }
+      if (comando === 'morte') { await responder(`💀 Previsão: daqui a ${20+Math.floor(Math.random()*60)} anos, de velhice tranquila. 👻`); return; }
+      if (comando === 'ausentar') { await responder('🌙 Ausência anotada: '+(args.join(' ')||'sem motivo')); return; }
+      if (comando === 'adotar') { await responder('👶 Adoção registrada na família da lanterna! 🏮'); return; }
+      if (comando === 'deserdar') { await responder('💔 Filho deserdado.'); return; }
+      if (comando === 'regras') { await responder('📜 Respeite todos, sem spam, sem link sem permissão.'); return; }
+      if (comando === 'capinar') { await responder('🌿 Capinando o lote...'); return; }
       if (comando === 'chance') {
         const perguntaChance = args.join(' ').trim();
         if (!perguntaChance) { await responder('🍀 Use: #chance <pergunta>\nExemplo: #chance eu vou ganhar hoje?'); return; }
