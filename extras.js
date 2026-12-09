@@ -59,6 +59,20 @@ export const MONSTROS_RPG = [
   { nome: 'Golem de Pedra', emoji: '🗿', hp: 120, ataque: 12, defesa: 8, moedas: 140, xp: 65 },
   { nome: 'Bruxa da Floresta', emoji: '🧙‍♀️', hp: 85, ataque: 17, defesa: 4, moedas: 160, xp: 75 },
   { nome: 'Dragão Bebê', emoji: '🐉', hp: 150, ataque: 20, defesa: 7, moedas: 260, xp: 110 },
+  { nome: 'Slime Roxo', emoji: '🟣', hp: 45, ataque: 8, defesa: 1, moedas: 60, xp: 30 },
+  { nome: 'Esqueleto Guerreiro', emoji: '💀', hp: 75, ataque: 14, defesa: 3, moedas: 110, xp: 55 },
+  { nome: 'Lobo da Lua', emoji: '🐺', hp: 80, ataque: 16, defesa: 3, moedas: 130, xp: 60 },
+  { nome: 'Aranha Gigante', emoji: '🕷️', hp: 65, ataque: 15, defesa: 2, moedas: 120, xp: 58 },
+  { nome: 'Múmia Antiga', emoji: '🧟', hp: 100, ataque: 13, defesa: 5, moedas: 150, xp: 70 },
+  { nome: 'Vampiro Elegante', emoji: '🧛', hp: 95, ataque: 18, defesa: 4, moedas: 190, xp: 85 },
+  { nome: 'Ogro da Montanha', emoji: '👹', hp: 160, ataque: 19, defesa: 6, moedas: 230, xp: 100 },
+  { nome: 'Sereia Sombria', emoji: '🧜‍♀️', hp: 85, ataque: 17, defesa: 4, moedas: 175, xp: 82 },
+  { nome: 'Fada Travessa', emoji: '🧚', hp: 50, ataque: 14, defesa: 2, moedas: 140, xp: 65 },
+  { nome: 'Cavaleiro Sem Cabeça', emoji: '🎃', hp: 130, ataque: 21, defesa: 6, moedas: 280, xp: 120 },
+  { nome: 'Serpente do Lago', emoji: '🐍', hp: 110, ataque: 18, defesa: 5, moedas: 210, xp: 95 },
+  { nome: 'Demônio Menor', emoji: '😈', hp: 105, ataque: 20, defesa: 5, moedas: 240, xp: 105 },
+  { nome: 'Guardião de Cristal', emoji: '💎', hp: 140, ataque: 16, defesa: 10, moedas: 270, xp: 115 },
+  { nome: 'Rainha das Sombras', emoji: '👸', hp: 180, ataque: 24, defesa: 8, moedas: 380, xp: 160 },
 ];
 
 export const MISSOES_RPG = [
