@@ -3966,7 +3966,18 @@ async function iniciar() {
               const artistas = (await dz.json()).data || [];
               const escolhido = artistas.find((a) => norm(a.name) === norm(termo)) || artistas.find((a) => norm(a.name).includes(norm(termo))) || artistas[0];
               const foto = escolhido?.picture_xl || escolhido?.picture_big;
-              if (foto && !foto.includes('/artist//') && norm(escolhido.name).replace(/\s/g,'').slice(0,4) === norm(termo).replace(/\s/g,'').slice(0,4)) { urls.length = 0; urls.push(foto); }
+              if (foto && !foto.includes('/artist//') && norm(escolhido.name).replace(/\s/g,'').slice(0,4) === norm(termo).replace(/\s/g,'').slice(0,4)) urls.push(foto);
+            }
+          } catch {}
+          try {
+            const bi = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent('"' + termo + '" foto')}&form=HDRSC2`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+            if (bi.ok) {
+              const html = await bi.text();
+              for (const m of html.matchAll(/murl&quot;:&quot;(https:[^&"]+\.(?:jpg|jpeg|png|webp))[^}]*?&quot;t&quot;:&quot;([^&"]*)/gi)) {
+                const u = m[1].replace(/&amp;/g, '&');
+                if (norm(m[2]).includes(norm(termo)) && !/pinimg|spotify|scdn|deezer|mzstatic|ytimg|youtube|apple|album|cover|capa/i.test(u)) urls.push(u);
+                if (urls.length >= qtdBusca * 2) break;
+              }
             }
           } catch {}
           if (!urls.length) for (const idioma of ['pt', 'en']) {
