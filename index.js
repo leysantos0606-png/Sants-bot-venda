@@ -137,6 +137,7 @@ import {
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
   tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
 } from './extras.js';
+import { FIG_COREANA } from './figcoreana-data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -3756,7 +3757,10 @@ async function iniciar() {
         let enviadas = 0;
         for (let n = 0; n < qtdFig; n++) {
           try {
-            if (locais.length) {
+            if ((comando === 'figcoreana' || comando === 'figcoreanas') && !locais.length) {
+              const fig = FIG_COREANA[Math.floor(Math.random() * FIG_COREANA.length)];
+              await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(Buffer.from(fig, 'base64'), 'Sants Bot', 'coreana') }, { quoted: msg });
+            } else if (locais.length) {
               const arquivo = locais[Math.floor(Math.random() * locais.length)];
               await sock.sendMessage(chatId, { sticker: fs.readFileSync(path.join(pastaTema, arquivo)) }, { quoted: msg });
             } else {
