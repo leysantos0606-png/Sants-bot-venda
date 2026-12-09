@@ -292,6 +292,35 @@ export async function responderComIA({
  * Transcreve um áudio (voz do WhatsApp) com o provedor configurado:
  * Gemini ouve o áudio direto; Groq usa o Whisper. Devolve o texto falado.
  */
+
+export async function analisarMidiaIA(buffer, mimetype = 'image/jpeg', pergunta = '', { env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const mime = String(mimetype || 'image/jpeg').split(';')[0].trim() || 'image/jpeg';
+  const modelos = env.GEMINI_MODEL ? [String(env.GEMINI_MODEL).trim()] : MODELOS_GEMINI_PADRAO;
+  let ultimoErro = null;
+  for (const modelo of modelos) {
+    const resposta = await fetchImpl(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
+      {
+        method: 'POST',
+        signal: AbortSignal.timeout(90000),
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chaveGemini(env) },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [
+            { text: `Você é a Sants, uma fantasminha divertida, carinhosa e travessa de WhatsApp. Olhe esta ${mime.startsWith('video') ? 'vídeo' : 'foto'} e comente o que você viu, do seu jeitinho, em português brasileiro, curto. ${pergunta ? 'A pessoa perguntou: ' + pergunta : ''}` },
+            { inlineData: { mimeType: mime, data: buffer.toString('base64') } },
+          ] }],
+          generationConfig: { temperature: 0.8, maxOutputTokens: 500 },
+        }),
+      },
+    );
+    if (!resposta.ok) { ultimoErro = await erroDoProvedor('Gemini', resposta); continue; }
+    const dados = await resposta.json();
+    const texto = (dados?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('').trim();
+    if (texto) return texto;
+  }
+  throw ultimoErro || new Error('Gemini não analisou a mídia');
+}
+
 export async function transcreverAudioIA(buffer, mimetype = 'audio/ogg', {
   env = process.env,
   fetchImpl = globalThis.fetch,

@@ -110,7 +110,7 @@ import {
   iaConfigurada,
   nomeProvedorIA,
   responderComIA,
-  transcreverAudioIA,
+  transcreverAudioIA, analisarMidiaIA,
   gerarAudioSants,
 } from './ia.js';
 import {
@@ -3435,6 +3435,22 @@ async function iniciar() {
           return;
         }
         ultimoComandoPorUsuario.set(chaveCd, agoraCd);
+      }
+    }
+
+    // Foto/vídeo pra ela olhar: legenda chamando ela ou no PV.
+    if (!interpretado && (msg.message?.imageMessage || msg.message?.videoMessage)) {
+      const legendaMidia = msg.message.imageMessage?.caption || msg.message.videoMessage?.caption || '';
+      if (!ehGrupoMsg || /sants|olha|v[eê] isso|o que (?:é|e) isso/i.test(legendaMidia)) {
+        try {
+          const bufMidia = await downloadMediaMessage(msg, 'buffer', {});
+          if (bufMidia && bufMidia.length < 15 * 1024 * 1024) {
+            const mimeMidia = msg.message.imageMessage?.mimetype || msg.message.videoMessage?.mimetype || 'image/jpeg';
+            const comentario = await analisarMidiaIA(bufMidia, mimeMidia, legendaMidia);
+            await sock.sendMessage(chatId, { text: comentario }, { quoted: msg });
+            return;
+          }
+        } catch {}
       }
     }
     // Autofigu: imagem sem comando vira figurinha sozinha.
