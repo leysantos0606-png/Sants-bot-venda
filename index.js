@@ -3779,10 +3779,11 @@ async function iniciar() {
             '-f', 'bestaudio/best', '-x', '--audio-format', 'm4a',
             '-o', `${baseAudio}.%(ext)s`, urlFrase,
           ];
+          let erroBaixar = null;
           await execFileAsync('yt-dlp', [...argsBaixarFrase.slice(0, -2), '--js-runtimes', 'node', ...argsBaixarFrase.slice(-2)], optsAudio)
-            .catch(() => execFileAsync('yt-dlp', argsBaixarFrase, optsAudio).catch(() => {}));
+            .catch(() => execFileAsync('yt-dlp', argsBaixarFrase, optsAudio).catch((e) => { erroBaixar = e; }));
           const arquivoAudio = fs.readdirSync(__dirname).find((f) => f.startsWith(`.frase-${sufixoAudio}.`) && !/\.(json|part|ytdl|temp)$/i.test(f));
-          if (!arquivoAudio) throw new Error('sem arquivo');
+          if (!arquivoAudio) throw new Error(String(erroBaixar?.stderr || erroBaixar?.message || 'sem arquivo').slice(-300));
           const corteAudio = path.join(__dirname, `.frase-${sufixoAudio}-corte.ogg`);
           await execFileAsync('ffmpeg', ['-y', '-i', path.join(__dirname, arquivoAudio), '-t', '20', '-c:a', 'libopus', '-b:a', '64k', corteAudio], { timeout: 60000 });
           const bufferAudio = fs.readFileSync(corteAudio);
