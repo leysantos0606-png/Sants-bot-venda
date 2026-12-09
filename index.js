@@ -1539,7 +1539,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       const gNat = configGrupo(chatId);
       if (/apresentar|apresenta[cç][aã]o/.test(pedidoToggle)) {
         gNat.welcome = ligarToggle;
-        if (ligarToggle) gNat.welcomeTexto = '👻 Bem-vindo(a), @pessoa! Se apresenta pra gente: manda sua foto, seu nome, idade e cidade! 🏮';
+        if (ligarToggle) gNat.welcomeTexto = '👻 Bem-vindo(a), @user! Se apresenta pra gente: manda sua foto, seu nome, idade e cidade! 🏮';
         salvarConfig();
         await responderNat(ligarToggle ? 'Pronto! Quando alguém entrar, eu peço pra se apresentar com foto, nome, idade e cidade.' : 'Pronto! Desliguei a apresentação de quem entra.');
         return true;
