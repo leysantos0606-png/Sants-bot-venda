@@ -8076,7 +8076,7 @@ async function iniciar() {
         const midiaRev = voRev?.message?.imageMessage || voRev?.message?.videoMessage || citadaRev?.imageMessage || citadaRev?.videoMessage;
         if (!midiaRev) { await responder('👁️ Responda uma foto/vídeo de visualização única com !revelar'); return; }
         const cacheRev = midiasViewOnce.get(msg.message?.extendedTextMessage?.contextInfo?.stanzaId); if (cacheRev) { await sock.sendMessage(chatId, cacheRev.video ? { video: cacheRev.buf, caption: '👁️ Mídia revelada!' } : { image: cacheRev.buf, caption: '👁️ Mídia revelada!' }, { quoted: msg }); return; } try { const streamRev = await downloadContentFromMessage(midiaRev, midiaRev.mimetype?.startsWith('video') ? 'video' : 'image'); const partesRev=[]; for await (const cRev of streamRev) partesRev.push(cRev); const bufRev = Buffer.concat(partesRev); await sock.sendMessage(chatId, midiaRev.mimetype?.startsWith('video') ? { video: bufRev, caption: '👁️ Mídia revelada!' } : { image: bufRev, caption: '👁️ Mídia revelada!' }, { quoted: msg }); }
-        catch (e) { await responder(`👁️ Não consegui revelar essa mídia. Motivo: ${String(e?.message||e).slice(0,80)}`); }
+        catch (e) { await responder('👁️ O WhatsApp não entrega essa mídia pra mim, então não consigo revelar.'); }
         return;
       }
       if (comando === 'views') {
