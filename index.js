@@ -5071,12 +5071,14 @@ async function iniciar() {
             else { const ganho = comando === 'minerar_gold' ? 5000 + Math.floor(Math.random() * 5001) : Math.floor((1000 + Math.floor(Math.random() * 4001)) * (eu.inventario?.varapesca ? 1.5 : 1)); eu[campo] = Date.now(); eu.gold = (eu.gold || 0) + ganho; salvarRpgAgora(); await responderGold(`${comando === 'minerar_gold' ? '⛏️ Minerou' : '🎣 Pescou tesouro'}: +${formatarGold(ganho)}! Saldo: ${formatarGold(eu.gold)}`); }
           } else if (comando === 'quiznumero') {
             const chute = Number(args[0]); const sorteado = Math.floor(Math.random() * 3);
+            const esperaQuiz = 60 * 60 * 1000 - (Date.now() - (eu.ultimoQuizGold || 0));
             if (![0,1,2].includes(chute)) await responderGold(`🔢 Use: ${PREFIXO}quiznumero <0-2>`);
-            else if (chute === sorteado) { eu.gold = (eu.gold || 0) + 2000; salvarRpgAgora(); await responderGold(`🎉 Acertou, era ${sorteado}! +2.000 Gold. Saldo: ${formatarGold(eu.gold)}`); }
-            else await responderGold(`❌ Era ${sorteado}. Tenta de novo!`);
+            else if (esperaQuiz > 0) await responderGold(`⏳ Quiz de novo em ${Math.ceil(esperaQuiz / 60000)} min.`);
+            else { eu.ultimoQuizGold = Date.now(); if (chute === sorteado) eu.gold = (eu.gold || 0) + 2000; salvarRpgAgora(); await responderGold(chute === sorteado ? `🎉 Acertou, era ${sorteado}! +2.000 Gold. Saldo: ${formatarGold(eu.gold)}` : `❌ Era ${sorteado}. Tenta de novo daqui a 1h!`); }
           } else if (comando === 'caraoucoroa' || comando === 'dadogold' || comando === 'bolaogold') {
-            const aposta = valorGold;
-            if (!aposta || aposta === 'tudo' || (eu.gold || 0) < aposta) await responderGold(`🎰 Use: ${PREFIXO}${comando} ${comando === 'caraoucoroa' ? '<cara|coroa> ' : comando === 'dadogold' ? '<1-6> ' : ''}<valor>`);
+            const aposta = comando === 'bolaogold' ? valorArg(0) : valorArg(1);
+            const chuteValido = comando === 'bolaogold' || (comando === 'caraoucoroa' ? ['cara', 'coroa'].includes(String(args[0]).toLowerCase()) : [1,2,3,4,5,6].includes(Number(args[0])));
+            if (!chuteValido || !aposta || aposta === 'tudo' || (eu.gold || 0) < aposta) await responderGold(`🎰 Use: ${PREFIXO}${comando} ${comando === 'caraoucoroa' ? '<cara|coroa> ' : comando === 'dadogold' ? '<1-6> ' : ''}<valor>`);
             else {
               eu.gold -= aposta; let premio = 0; let detalhe = '';
               if (comando === 'caraoucoroa') { const lado = Math.random() < 0.5 ? 'cara' : 'coroa'; detalhe = `Deu ${lado}!`; if (String(args[0]).toLowerCase() === lado) premio = aposta * 2; }
