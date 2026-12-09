@@ -212,6 +212,7 @@ let CONFIG = carregarConfig();
 const CAMINHO_RPG = path.join(__dirname, 'rpg.json');
 let RPG = carregarRpg(CAMINHO_RPG);
 let ultimoSaveRpg = 0;
+let ATUALIZANDO_SANTS = false;
 function salvarRpgThrottled() {
   const agora = Date.now();
   if (agora - ultimoSaveRpg > 10000) {
@@ -4700,10 +4701,22 @@ async function iniciar() {
           return;
         }
         if (comando === 'inventario') {
-          const itens = Object.entries(eu.inventario || {}).filter(([, q]) => q > 0);
-          await responder(itens.length
-            ? `🎒 *Seu inventário:*\n${itens.map(([id, q]) => `• ${LOJA_RPG[id]?.nome || id} x${q}`).join('\n')}`
-            : '🎒 Inventário vazio. Veja a !loja');
+          const inv = eu.inventario || {};
+          const armas = Object.entries(inv).filter(([id]) => LOJA_RPG[id]?.tipo === 'arma').reduce((t, [, q]) => t + q, 0);
+          const outros = Object.entries(inv).filter(([id, q]) => q > 0 && !['escudogold','picareta','fichavinganca','cachaca','varapesca','passeassalto','bombaatomica','bunker'].includes(id) && LOJA_RPG[id]?.tipo !== 'arma');
+          await responder([
+            '📦 *Seu inventário:*',
+            `🛡️ Escudos: ${inv.escudogold || 0}`,
+            `⛏️ Picaretas: ${inv.picareta || 0}`,
+            `⚔️ Fichas Vingança: ${inv.fichavinganca || 0}`,
+            `🔫 Armas: ${armas}`,
+            `🍺 Cachaças: ${inv.cachaca || 0}`,
+            `🎣 Vara de Pesca: ${inv.varapesca || 0}`,
+            `🏦 Passe Assalto: ${inv.passeassalto || 0}/2`,
+            `☢️ Bomba Atômica: ${inv.bombaatomica || 0}`,
+            `🧱 Bunker: ${(eu.bunkerAte || 0) > Date.now() ? 'Ativo' : (inv.bunker || 0) > 0 ? `${inv.bunker} guardado(s)` : 'Nenhum'}`,
+            ...outros.map(([id, q]) => `• ${LOJA_RPG[id]?.emoji || '🎒'} ${LOJA_RPG[id]?.nome || id} x${q}`),
+          ].join('\n'));
           return;
         }
         if (comando === 'equipamentos') {
@@ -4738,6 +4751,8 @@ async function iniciar() {
             await responder(`⚔️ Você equipou ${item.emoji} ${item.nome}!`);
             return;
           }
+          if (item.tipo === 'ferramenta') { await responder(`${item.emoji} ${item.nome} já está ativa: ${item.descricao}.`); return; }
+          if (['fichavinganca','cachaca','passeassalto'].includes(id)) { await responder(`${item.emoji} ${item.nome}: ${item.descricao}.`); return; }
           eu.inventario[id] -= 1;
           const stats = regenerarRpg(eu);
           let efeito = '';
@@ -4839,6 +4854,7 @@ async function iniciar() {
             await responder(`🌟 Faltam Gold. ${item.nome} custa ${item.precoGold} Gold e você tem ${eu.gold || 0}.`);
             return;
           }
+          if (id === 'passeassalto' && (eu.inventario.passeassalto || 0) >= 2) { await responder('🏦 Você já tem 2 Passes Assalto, o máximo.'); return; }
           eu.gold -= item.precoGold;
           eu.inventario[id] = (eu.inventario[id] || 0) + 1;
           let equipou = '';
@@ -4958,7 +4974,7 @@ async function iniciar() {
             const campo = comando === 'minerar_gold' ? 'ultimoMinerarGold' : 'ultimoPescarGold';
             const espera = 8 * 60 * 60 * 1000 - (Date.now() - (eu[campo] || 0));
             if (espera > 0) await responderGold(`⏳ Volte em ${Math.ceil(espera / 3600000)}h.`);
-            else { const ganho = 10 + Math.floor(Math.random() * 41); eu[campo] = Date.now(); eu.gold = (eu.gold || 0) + ganho; salvarRpgAgora(); await responderGold(`${comando === 'minerar_gold' ? '⛏️ Minerou' : '🎣 Pescou tesouro'}: +${formatarGold(ganho)}! Saldo: ${formatarGold(eu.gold)}`); }
+            else { const ganho = Math.floor((10 + Math.floor(Math.random() * 41)) * ((comando === 'minerar_gold' ? eu.inventario?.picareta : eu.inventario?.varapesca) ? 1.5 : 1)); eu[campo] = Date.now(); eu.gold = (eu.gold || 0) + ganho; salvarRpgAgora(); await responderGold(`${comando === 'minerar_gold' ? '⛏️ Minerou' : '🎣 Pescou tesouro'}: +${formatarGold(ganho)}! Saldo: ${formatarGold(eu.gold)}`); }
           } else if (comando === 'quiznumero') {
             const chute = Number(args[0]); const sorteado = Math.floor(Math.random() * 3);
             if (![0,1,2].includes(chute)) await responderGold(`🔢 Use: ${PREFIXO}quiznumero <0-2>`);
@@ -4982,9 +4998,9 @@ async function iniciar() {
             if (!alvoGold || alvoGold === remetente) await responderGold(`🎡 Use: ${PREFIXO}${comando} @pessoa`);
             else {
               const outro = jogadorRpg(RPG, alvoGold);
-              if (comando === 'enviarcachaca') { if ((eu.gold || 0) < 50) await responderGold('🍺 Enviar cachaça custa 50 Gold.'); else { eu.gold -= 50; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } }
+              if (comando === 'enviarcachaca') { if ((eu.inventario?.cachaca || 0) > 0) { eu.inventario.cachaca -= 1; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } else if ((eu.gold || 0) < 50) await responderGold('🍺 Enviar cachaça custa 50 Gold.'); else { eu.gold -= 50; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } }
               else if ((outro.gold || 0) <= 0) await responderGold(`🌟 @${alvoGold.split('@')[0]} não tem Gold.`, { mentions: [alvoGold] });
-              else if (Math.random() < 0.5) { const roubado = Math.max(1, Math.floor(outro.gold * 0.1)); outro.gold -= roubado; eu.gold = (eu.gold || 0) + roubado; salvarRpgAgora(); await responderGold(`⚔️ Você venceu e levou ${formatarGold(roubado)} de @${alvoGold.split('@')[0]}!`, { mentions: [alvoGold] }); }
+              else if (comando === 'vingancagold' && (eu.inventario?.fichavinganca || 0) > 0 ? (eu.inventario.fichavinganca -= 1, true) : Math.random() < 0.5) { const roubado = Math.max(1, Math.floor(outro.gold * 0.1)); outro.gold -= roubado; eu.gold = (eu.gold || 0) + roubado; salvarRpgAgora(); await responderGold(`⚔️ Você venceu e levou ${formatarGold(roubado)} de @${alvoGold.split('@')[0]}!`, { mentions: [alvoGold] }); }
               else await responderGold(`⚔️ @${alvoGold.split('@')[0]} escapou dessa vez!`, { mentions: [alvoGold] });
             }
           } else if (comando === 'modogold') {
@@ -5098,7 +5114,9 @@ async function iniciar() {
             await responderGold('🦹 Use: !roubargold @pessoa');
             return;
           }
-          if (espera > 0) {
+          if (espera > 0 && (eu.inventario?.passeassalto || 0) > 0) {
+            eu.inventario.passeassalto -= 1;
+          } else if (espera > 0) {
             await responderGold(`🦹 A Sants está vigiando. Tente roubar Gold de novo em ${Math.ceil(espera / 60000)} min.`);
             return;
           }
@@ -5148,7 +5166,7 @@ async function iniciar() {
             if (sorteio < item.chance) { peixe = item; break; }
             sorteio -= item.chance;
           }
-          const bonus = eu.profissao === 'pescador' ? 1.5 : 1;
+          const bonus = (eu.profissao === 'pescador' ? 1.5 : 1) * (eu.inventario?.varapesca ? 1.5 : 1);
           const moedas = Math.floor(peixe.moedas * bonus * (eventoFimDeSemana() ? 1.5 : 1));
           eu.moedas += moedas;
           eu.xp += peixe.xp;
@@ -5180,7 +5198,7 @@ async function iniciar() {
             { nome: 'Veio de Gold', emoji: '🌟', moedas: 300, xp: 90, gold: 15 },
           ];
           const minerio = minerios[Math.floor(Math.random() * minerios.length)];
-          const bonus = eu.profissao === 'minerador' ? 1.5 : 1;
+          const bonus = (eu.profissao === 'minerador' ? 1.5 : 1) * (eu.inventario?.picareta ? 1.5 : 1);
           const moedas = Math.floor(minerio.moedas * bonus * (eventoFimDeSemana() ? 1.5 : 1));
           eu.moedas += moedas;
           eu.xp += minerio.xp;
@@ -8747,6 +8765,8 @@ async function iniciar() {
           await responder('👑 Só o dono (ou subdona) pode atualizar o bot.');
           return;
         }
+        if (ATUALIZANDO_SANTS) { await responder('🔄 Já estou atualizando, mestre... Espera ela terminar e reiniciar, não precisa mandar de novo.'); return; }
+        ATUALIZANDO_SANTS = true;
         await responder('🔄 Atualizando a Sants pelo GitHub, mestre...');
         try {
           let stdout;
@@ -8764,6 +8784,7 @@ async function iniciar() {
           await responder(`✅ Atualizado!\n${String(stdout).trim().slice(0, 500)}\nReiniciando...`);
           setTimeout(() => process.exit(0), 1500);
         } catch (erro) {
+          ATUALIZANDO_SANTS = false;
           await responder(`⚠️ Não consegui atualizar pelo GitHub agora: ${String(erro.message || erro).slice(0, 300)}`);
         }
         return;
