@@ -5102,11 +5102,18 @@ async function iniciar() {
             else {
               const outro = jogadorRpg(RPG, alvoGold);
               if (comando === 'enviarcachaca') { if ((eu.inventario?.cachaca || 0) > 0) { eu.inventario.cachaca -= 1; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } else if ((eu.gold || 0) < 5000) await responderGold('🍺 Enviar cachaça custa 5.000 Gold.'); else { eu.gold -= 5000; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } }
+              else if (!valorGold || valorGold === 'tudo' || (eu.gold || 0) < valorGold) await responderGold(`🎡 Use: ${PREFIXO}${comando} @pessoa <valor da aposta>`);
               else if ((outro.escudoGoldAte || 0) > Date.now()) await responderGold(`🛡️ @${alvoGold.split('@')[0]} está com Escudo Gold. Ninguém rouba esse Gold!`, { mentions: [alvoGold] });
-              else if ((outro.gold || 0) <= 0) await responderGold(`🌟 @${alvoGold.split('@')[0]} não tem Gold.`, { mentions: [alvoGold] });
+              else if ((outro.gold || 0) < valorGold) await responderGold(`🌟 @${alvoGold.split('@')[0]} não tem ${formatarGold(valorGold)} pra cobrir a aposta.`, { mentions: [alvoGold] });
               else if (4 * 60 * 60 * 1000 - (Date.now() - (eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] || 0)) > 0) await responderGold(`⏳ Volte em ${Math.ceil((4 * 60 * 60 * 1000 - (Date.now() - (eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] || 0))) / 3600000)}h.`);
-              else if (comando === 'vingancagold' && (eu.inventario?.fichavinganca || 0) > 0 ? (eu.inventario.fichavinganca -= 1, true) : Math.random() < 0.5) { eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] = Date.now(); const roubado = Math.max(1, Math.floor(outro.gold * 0.1)); outro.gold -= roubado; eu.gold = (eu.gold || 0) + roubado; salvarRpgAgora(); await responderGold(`⚔️ Você venceu e levou ${formatarGold(roubado)} de @${alvoGold.split('@')[0]}!`, { mentions: [alvoGold] }); }
-              else { eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] = Date.now(); salvarRpgAgora(); await responderGold(`⚔️ @${alvoGold.split('@')[0]} escapou dessa vez!`, { mentions: [alvoGold] }); }
+              else {
+                eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] = Date.now();
+                const venceu = comando === 'vingancagold' && (eu.inventario?.fichavinganca || 0) > 0 ? (eu.inventario.fichavinganca -= 1, true) : Math.random() < 0.5;
+                if (venceu) { outro.gold -= valorGold; eu.gold = (eu.gold || 0) + valorGold; }
+                else { eu.gold -= valorGold; outro.gold = (outro.gold || 0) + valorGold; }
+                salvarRpgAgora();
+                await responderGold(venceu ? `🎡 Você venceu e levou ${formatarGold(valorGold)} de @${alvoGold.split('@')[0]}! Saldo: ${formatarGold(eu.gold)}` : `🎡 @${alvoGold.split('@')[0]} venceu e levou sua aposta de ${formatarGold(valorGold)}! Saldo: ${formatarGold(eu.gold)}`, { mentions: [alvoGold] });
+              }
             }
           } else if (comando === 'pagardivida') {
             const divida = eu.dividaGold || 0;
