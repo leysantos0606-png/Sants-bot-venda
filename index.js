@@ -3760,15 +3760,17 @@ async function iniciar() {
           await execFileAsync('yt-dlp', [
             '--no-playlist', '--max-downloads', '1',
             '--match-filter', 'duration > 20 & duration < 3600',
-            '--download-sections', '*0-20',
+            '-f', 'bestaudio/best',
             '-x', '--audio-format', 'opus', '--audio-quality', '64K',
             '--js-runtimes', 'node',
             '-o', `${baseAudio}.%(ext)s`,
             `ytsearch10:${nomeCantor} podcast corte frase`,
-          ], { timeout: 180000 }).catch(() => {});
-          const arquivoAudio = fs.readdirSync(__dirname).find((f) => f.startsWith(`.frase-${sufixoAudio}.`));
+          ], { timeout: 180000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } }).catch(() => {});
+          const arquivoAudio = fs.readdirSync(__dirname).find((f) => f.startsWith(`.frase-${sufixoAudio}.`) && !/\.(json|part|ytdl|temp)$/i.test(f));
           if (!arquivoAudio) throw new Error('sem arquivo');
-          const bufferAudio = fs.readFileSync(path.join(__dirname, arquivoAudio));
+          const corteAudio = path.join(__dirname, `.frase-${sufixoAudio}-corte.ogg`);
+          await execFileAsync('ffmpeg', ['-y', '-i', path.join(__dirname, arquivoAudio), '-t', '20', '-c:a', 'libopus', '-b:a', '64k', corteAudio], { timeout: 60000 });
+          const bufferAudio = fs.readFileSync(corteAudio);
           await sock.sendMessage(chatId, { audio: bufferAudio, mimetype: 'audio/ogg; codecs=opus', ptt: true }, { quoted: msg });
         } catch {
           await responder(`⚠️ Não achei frase gravada do ${nomeCantor}. Tenta outro nome.`);
