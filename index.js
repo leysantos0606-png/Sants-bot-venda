@@ -3757,15 +3757,28 @@ async function iniciar() {
         const baseAudio = path.join(__dirname, `.frase-${sufixoAudio}`);
         try {
           await responder(`🎙️ Procurando uma frase do ${nomeCantor}...`);
+          try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
+          const optsAudio = { timeout: 120000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
+          let urlFrase = null;
+          for (const termoFrase of [`${nomeCantor} podcast corte`, `${nomeCantor} entrevista frase`, `${nomeCantor} falando`]) {
+            try {
+              const { stdout } = await execFileAsync('yt-dlp', [
+                '--flat-playlist', '--no-warnings', '--socket-timeout', '8',
+                '--print', '%(title)s\t%(url)s\t%(duration)s', `ytsearch10:${termoFrase}`,
+              ], optsAudio);
+              const candidatos = stdout.trim().split('\n').map((l) => l.split('\t'))
+                .filter((p) => p[1] && /^https?:\/\//i.test(p[1]))
+                .map(([titulo, url, duracao]) => ({ titulo, url, duracao: Number(duracao) }))
+                .filter((c) => !c.duracao || (c.duracao > 15 && c.duracao < 1800));
+              if (candidatos.length) { urlFrase = candidatos[0].url; break; }
+            } catch {}
+          }
+          if (!urlFrase) throw new Error('sem resultado');
           await execFileAsync('yt-dlp', [
-            '--no-playlist', '--max-downloads', '1',
-            '--match-filter', 'duration > 20 & duration < 3600',
-            '-f', 'bestaudio/best',
-            '-x', '--audio-format', 'opus', '--audio-quality', '64K',
-            '--js-runtimes', 'node',
-            '-o', `${baseAudio}.%(ext)s`,
-            `ytsearch10:${nomeCantor} podcast corte frase`,
-          ], { timeout: 180000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } }).catch(() => {});
+            '--no-playlist', '--no-warnings', '--max-filesize', '25M', '--socket-timeout', '8',
+            '-f', 'bestaudio/best', '-x', '--audio-format', 'm4a', '--js-runtimes', 'node',
+            '-o', `${baseAudio}.%(ext)s`, urlFrase,
+          ], optsAudio).catch(() => {});
           const arquivoAudio = fs.readdirSync(__dirname).find((f) => f.startsWith(`.frase-${sufixoAudio}.`) && !/\.(json|part|ytdl|temp)$/i.test(f));
           if (!arquivoAudio) throw new Error('sem arquivo');
           const corteAudio = path.join(__dirname, `.frase-${sufixoAudio}-corte.ogg`);
