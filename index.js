@@ -3773,9 +3773,13 @@ async function iniciar() {
                     if (!resCat.ok) continue;
                     urlFig = (await resCat.json()).results?.[0]?.url;
                   } else {
-                    const resFig = await fetch('https://api.waifu.pics/sfw/waifu', { signal: AbortSignal.timeout(20000) });
-                    if (!resFig.ok) continue;
-                    urlFig = (await resFig.json()).url;
+                    const resFig = await fetch('https://api.waifu.pics/sfw/waifu', { signal: AbortSignal.timeout(20000) }).catch(() => null);
+                    if (resFig?.ok) urlFig = (await resFig.json()).url;
+                    if (!urlFig) {
+                      const resNekos = await fetch('https://nekos.best/api/v2/waifu', { signal: AbortSignal.timeout(20000) });
+                      if (!resNekos.ok) continue;
+                      urlFig = (await resNekos.json()).results?.[0]?.url;
+                    }
                   }
                   if (!urlFig) continue;
                   const resImg = await fetch(urlFig, { signal: AbortSignal.timeout(20000) });
