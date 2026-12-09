@@ -1400,7 +1400,7 @@ async function enviarVozSants(sock, chatId, msg, texto) {
 }
 
 async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome, papel, ehGrupoMsg, responderAudio = false }) {
-  const chave = `${chatId}:${remetente}`;
+  const chave = ehGrupoMsg ? chatId : `${chatId}:${remetente}`;
   const agora = Date.now();
   // Dono/subdona são reconhecidos pelo número: mesmo trocando o nome
   // no WhatsApp, ela continua chamando pelo nome de sempre.
@@ -1606,7 +1606,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       atualizadoEm: Date.now(),
       mensagens: [
         ...historico,
-        { role: 'user', content: textoUsuario },
+        { role: 'user', content: ehGrupoMsg ? `${nome || 'alguém'}: ${textoUsuario}` : textoUsuario },
         { role: 'assistant', content: resposta.texto },
       ].slice(-30),
     });
