@@ -12,9 +12,9 @@ fi
 cat > yt-dlp <<'WRAPPER'
 #!/bin/sh
 if [ -f ./cookies.txt ]; then
-  exec ./yt-dlp-bin --cookies ./cookies.txt "$@"
+  exec ./yt-dlp-bin --js-runtimes node --cookies ./cookies.txt "$@"
 else
-  exec ./yt-dlp-bin "$@"
+  exec ./yt-dlp-bin --js-runtimes node "$@"
 fi
 WRAPPER
 chmod +x yt-dlp
