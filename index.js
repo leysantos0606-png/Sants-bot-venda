@@ -1444,10 +1444,10 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     });
     const querAudio = responderAudio || /manda (um )?áudio|fala em áudio|responde em áudio|quero ouvir sua voz/i.test(textoUsuario);
     if (querAudio) {
-      try { await enviarVozSants(sock, chatId, msg, resposta.texto); }
-      catch {
-        try { await enviarVozSants(sock, chatId, msg, resposta.texto); }
-        catch (e) { console.error('Erro na voz da Sants:', e?.message || e); await sock.sendMessage(chatId, { text: resposta.texto }, { quoted: msg }); }
+      let vozEnviada = false;
+      for (let tentativa = 0; tentativa < 3 && !vozEnviada; tentativa++) {
+        try { await enviarVozSants(sock, chatId, msg, resposta.texto); vozEnviada = true; }
+        catch (e) { if (tentativa === 2) console.error('Erro na voz da Sants:', e?.message || e); }
       }
     } else {
       await sock.sendMessage(chatId, { text: resposta.texto }, { quoted: msg });
