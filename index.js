@@ -7801,7 +7801,7 @@ async function iniciar() {
         try { const figBan = await obterFigBan(); if (figBan) await sock.sendMessage(chatId, { sticker: figBan }, { quoted: msg }); } catch {}
         await responder(textoBanido(alvoBam), { mentions: [alvoBam] });
         await new Promise((r)=>setTimeout(r,10000));
-        await responder(`👻 KKKKK caiu, @${alvoBam.split('@')[0]}! Era só brincadeira da fantasminha, minha lanterninha continua acesa pra você! 🏮✨`, { mentions: [alvoBam] });
+        await responder(`😂 Relaxa, @${alvoBam.split('@')[0]}! Você não foi banido de verdade... ainda! 👻🏮`, { mentions: [alvoBam] });
         return;
       }
       // !kick — remove alguém do grupo (só admins, só em grupo).
