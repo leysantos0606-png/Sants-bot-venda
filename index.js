@@ -3815,22 +3815,23 @@ async function iniciar() {
         return;
       }
 
+        const progressoMissao = (jogador, tipo, quantidade = 1) => {
+        const missao = jogador.missaoAtual;
+        if (!missao || missao.expiraEm < Date.now()) return;
+        const definicao = MISSOES_RPG.find((m) => m.id === missao.id);
+        if (definicao?.tipo === tipo) missao.progresso = (missao.progresso || 0) + quantidade;
+      };
+      const garantirMissao = (jogador) => {
+        if (!jogador.missaoAtual || jogador.missaoAtual.expiraEm < Date.now()) {
+          const definicao = MISSOES_RPG[Math.floor(Math.random() * MISSOES_RPG.length)];
+          jogador.missaoAtual = { id: definicao.id, progresso: 0, expiraEm: Date.now() + 24 * 60 * 60 * 1000 };
+        }
+        return MISSOES_RPG.find((m) => m.id === jogador.missaoAtual.id);
+      };
+
       // !sticker / !figurinha — responda uma imagem ou um vídeo
       // (até 10 segundos) com o comando. Vídeo vira figurinha animada.
       if (comando === 'sticker' || comando === 'figurinha') {
-        const progressoMissao = (jogador, tipo, quantidade = 1) => {
-          const missao = jogador.missaoAtual;
-          if (!missao || missao.expiraEm < Date.now()) return;
-          const definicao = MISSOES_RPG.find((m) => m.id === missao.id);
-          if (definicao?.tipo === tipo) missao.progresso = (missao.progresso || 0) + quantidade;
-        };
-        const garantirMissao = (jogador) => {
-          if (!jogador.missaoAtual || jogador.missaoAtual.expiraEm < Date.now()) {
-            const definicao = MISSOES_RPG[Math.floor(Math.random() * MISSOES_RPG.length)];
-            jogador.missaoAtual = { id: definicao.id, progresso: 0, expiraEm: Date.now() + 24 * 60 * 60 * 1000 };
-          }
-          return MISSOES_RPG.find((m) => m.id === jogador.missaoAtual.id);
-        };
         const citada = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
         const imagemCitada = citada?.imageMessage;
         const videoCitada = citada?.videoMessage;
@@ -4348,7 +4349,7 @@ async function iniciar() {
           const bruto = String(args[indice] || '').toLowerCase();
           if (bruto === 'tudo' || bruto === 'all') return 'tudo';
           const n = Number(bruto.replace(/\./g, ''));
-          return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+          return Number.isFinite(n) && n > 0 ? Math.min(999999999999, Math.floor(n)) : null;
         };
         const citada = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
         const baixarMidiaCitada = async (tipos) => {
@@ -4960,6 +4961,7 @@ async function iniciar() {
             await responder(`🌟 Use: !${comando} @pessoa <quantidade>`);
             return;
           }
+          if (quantidade > 10000000) { await responder('🌟 Máximo de 10.000.000 Gold por vez no addgold/removegold.'); return; }
           const outro = jogadorRpg(RPG, alvo);
           if (comando === 'addgold') {
             outro.gold = (outro.gold || 0) + quantidade;

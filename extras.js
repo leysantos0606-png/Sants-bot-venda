@@ -112,6 +112,10 @@ export function jogadorRpg(dados, jid) {
   }
   if (!j.inventario || typeof j.inventario !== 'object') j.inventario = {};
   if (!j.equipamentos || typeof j.equipamentos !== 'object') j.equipamentos = { arma: null, armadura: null, acessorio: null };
+  for (const campo of ['gold', 'goldBanco', 'moedas', 'banco', 'totalGoldGanho']) {
+    if (!Number.isFinite(j[campo]) || j[campo] < 0) j[campo] = 0;
+    if (j[campo] > 999999999999) j[campo] = 999999999999;
+  }
   for (const slot of ['arma', 'armadura', 'acessorio']) {
     if (j.equipamentos[slot] === undefined) j.equipamentos[slot] = null;
   }
