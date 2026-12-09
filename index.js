@@ -5010,15 +5010,22 @@ async function iniciar() {
           return;
         }
         if (comando === 'rankgold') {
-          const lista = Object.entries(RPG)
-            .map(([jid, j]) => ({ jid, gold: (j.gold || 0) + (j.goldBanco || 0) }))
-            .filter((item) => item.gold > 0)
-            .sort((a, b) => b.gold - a.gold)
-            .slice(0, 10);
-          await responder(
-            `🌟 *Top Gold da Sants — todos os grupos:*\n${lista.map((item, i) => `${i === 0 ? '👑' : `${i + 1}º`} @${item.jid.split('@')[0]} — ${formatarGold(item.gold)}`).join('\n') || 'Ninguém ainda.'}`,
-            { mentions: lista.map((i) => i.jid) },
-          );
+          const todos = Object.entries(RPG)
+            .map(([jid, j]) => ({ jid, carteira: j.gold || 0, cofre: j.goldBanco || 0, gold: (j.gold || 0) + (j.goldBanco || 0) }))
+            .filter((item) => item.gold > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10 && ![sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(item.jid, idBot)))
+            .sort((a, b) => b.gold - a.gold);
+          const lista = todos.slice(0, 10);
+          const minhaPosicao = todos.findIndex((item) => mesmoJid(item.jid, remetente)) + 1;
+          const medalhas = ['👑', '🥈', '🥉'];
+          await responder([
+            '╭─「 🌟 *RANK GOLD DA SANTS* 🌟 」',
+            '│ 🏮 Os mais ricos de todos os grupos',
+            '├─────────────────',
+            ...(lista.length ? lista.map((item, i) => `│ ${medalhas[i] || `*${i + 1}º*`} @${item.jid.split('@')[0]}\n│    💰 ${formatarGold(item.gold)}${item.cofre ? ` (🏦 ${formatarGold(item.cofre)} no cofre)` : ''}`) : ['│ Ninguém tem Gold ainda.']),
+            '├─────────────────',
+            minhaPosicao ? `│ 📍 Você está em *${minhaPosicao}º* lugar` : '│ 📍 Você ainda não tem Gold',
+            '╰─「 👻 Sants Bot 」',
+          ].join('\n'), { mentions: lista.map((i) => i.jid) });
           return;
         }
         if (comando === 'addgold' || comando === 'removegold' || comando === 'tirargold') {
