@@ -8589,8 +8589,8 @@ async function iniciar() {
       if (comando === 'bola' || comando === 'boladecristal' || comando === 'cristal') {
         const perguntaBola = args.join(' ').trim();
         if (!perguntaBola) { await responder('🔮 Use: #bola <pergunta>\nExemplo: #bola vou ficar rico?'); return; }
-        const respostasBola = ['Sim, com certeza! ✨','Os espíritos dizem que sim... 👻','Tudo indica que sim. 🏮','Melhor não contar com isso. 🕯️','Minhas lanternas dizem que não. 💀','Pergunte de novo mais tarde... 🌙','É bem provável! ✨','Não vejo isso acontecendo, mortal. 👻','O destino está a seu favor! 🍀','Hmm... a névoa não deixa ver. Pergunte de novo. 🌫️'];
-        await responder(`🔮 *Bola de Cristal da Sants*\n\n"${perguntaBola}"\n\n${respostasBola[Math.floor(Math.random() * respostasBola.length)]}`);
+        const respostasBola = ['Vejo na bola, meu filho... sim, com certeza! ✨','Os espíritos sussurram que sim, querida alma... 👻','As cartas do destino dizem que sim. 🏮','Ai, meu filho... melhor não contar com isso. 🕯️','A bola escureceu... a resposta é não. 💀','A névoa está grossa hoje, pergunte de novo mais tarde... 🌙','Vejo um caminho brilhante: é bem provável! ✨','Não vejo isso no seu destino, mortal. 👻','A sorte sorri pra você! O destino está a seu favor! 🍀','Hmm... a bola não quer falar agora. Tente de novo. 🌫️'];
+        await responder(`🔮 *Bola de Cristal da Cigana Sants* 🔮\n\n"${perguntaBola}"\n\n${respostasBola[Math.floor(Math.random() * respostasBola.length)]}`);
         return;
       }
       if (comando === 'novidades') {
