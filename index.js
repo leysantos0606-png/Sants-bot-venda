@@ -417,7 +417,7 @@ function configGrupo(chatId) {
     antilink: false, antipay: false, antifantasma: false,
     antipalavrao: false, autofigu: false, welcome: false,
     despedida: false, ia: true,
-    antiviewonce: false, brincadeiras: true, cooldownSeg: 0,
+    brincadeiras: true, cooldownSeg: 0,
     soDono: false, soAdm: false, aluguel: null,
     antidelete: false, antispam: false, antitrava: false, antiroubo: false,
     antivideo: false, antiimg: false, antiaudio: false, antidoc: false,
@@ -1530,7 +1530,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
         'anti figurinha': 'antisticker', 'anti sticker': 'antisticker', 'anti catalogo': 'anticatalogo', 'anti catálogo': 'anticatalogo',
         'anti localizacao': 'antiloc', 'anti localização': 'antiloc', 'anti status': 'antistatus',
         'anti palavrão': 'antipalavrao', 'anti xingamento': 'antipalavrao', 'anti fantasma': 'antifantasma',
-        'anti pay': 'antipay', 'anti pagamento': 'antipay', 'anti view once': 'antiviewonce',
+        'anti pay': 'antipay', 'anti pagamento': 'antipay',
         'bem vindo': 'welcome', 'boas vindas': 'welcome', 'welcome': 'welcome',
         'saida': 'despedida', 'saída': 'despedida', 'despedida': 'despedida',
         'so adm': 'soAdm', 'só adm': 'soAdm', 'soadm': 'soAdm', 'só adms': 'soAdm',
@@ -3153,14 +3153,6 @@ async function iniciar() {
       if (cfgGrupo.mural?.ativo && texto && !texto.startsWith(PREFIXO)) {
         registrarMomentoMural(chatId, remetente, texto);
       }
-      {
-        mensagensGuardadas.set(msg.key.id, msg.message); const interno0 = msg.message?.ephemeralMessage?.message || msg.message; const vo0 = interno0?.viewOnceMessage || interno0?.viewOnceMessageV2 || interno0?.viewOnceMessageV2Extension;
-        const midia0 = vo0?.message?.imageMessage || vo0?.message?.videoMessage || (interno0?.imageMessage?.viewOnce ? interno0.imageMessage : null) || (interno0?.videoMessage?.viewOnce ? interno0.videoMessage : null);
-        if (midia0) {
-          try { const buf0 = await downloadMediaMessage(msg, 'buffer', { reuploadRequest: sock.updateMediaMessage }); midiasViewOnce.set(msg.key.id,{buf:buf0,video:!!(midia0.mimetype?.startsWith('video')||vo0?.message?.videoMessage)}); if (cfgGrupo.antiviewonce && buf0) await sock.sendMessage(chatId, midia0.mimetype?.startsWith('video') || vo0?.message?.videoMessage ? { video: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] } : { image: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] }); } catch (e) { console.error('Erro view-once:', e?.message); }
-          if (cfgGrupo.antiviewonce) return;
-        }
-      }
       if (!souDonoOuSub && !ehHerdeiro(remetente)) {
         // Regra das proteções anti-*: quem quebra é expulso (admins,
         // dono e subdona são isentos da expulsão).
@@ -3333,30 +3325,6 @@ async function iniciar() {
         // Mute / blacklist: a mensagem é apagada (o bot precisa ser admin).
         if (cfgGrupo.mutes.includes(remetente) || cfgGrupo.blacklist.includes(remetente)) {
           await apagarAtual();
-          return;
-        }
-        // Anti view-once: revela foto/vídeo de visualização única.
-        const vo = msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2;
-        const midiaVo = vo?.message?.imageMessage || vo?.message?.videoMessage;
-        if (cfgGrupo.antiviewonce && midiaVo) {
-          try {
-            const bufVo = await downloadMediaMessage(msg, 'buffer', {});
-            if (bufVo) {
-              if (vo.message.imageMessage) {
-                await sock.sendMessage(chatId, {
-                  image: bufVo,
-                  caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`,
-                  mentions: [remetente],
-                });
-              } else {
-                await sock.sendMessage(chatId, {
-                  video: bufVo,
-                  caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`,
-                  mentions: [remetente],
-                });
-              }
-            }
-          } catch {}
           return;
         }
         // Filtros de texto (só se a mensagem tem texto/legenda).
@@ -8070,20 +8038,6 @@ async function iniciar() {
         await toggleGrupo('despedida', 'Despedida (saiu do grupo)', 'despedida');
         return;
       }
-      if (comando === 'revelar') {
-        const citadaRev = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-        const voRev = citadaRev?.viewOnceMessage || citadaRev?.viewOnceMessageV2 || citadaRev?.viewOnceMessageV2Extension;
-        const midiaRev = voRev?.message?.imageMessage || voRev?.message?.videoMessage || citadaRev?.imageMessage || citadaRev?.videoMessage;
-        if (!midiaRev) { await responder('👁️ Responda uma foto/vídeo de visualização única com !revelar'); return; }
-        const cacheRev = midiasViewOnce.get(msg.message?.extendedTextMessage?.contextInfo?.stanzaId); if (cacheRev) { await sock.sendMessage(chatId, cacheRev.video ? { video: cacheRev.buf, caption: '👁️ Mídia revelada!' } : { image: cacheRev.buf, caption: '👁️ Mídia revelada!' }, { quoted: msg }); return; } try { const streamRev = await downloadContentFromMessage(midiaRev, midiaRev.mimetype?.startsWith('video') ? 'video' : 'image'); const partesRev=[]; for await (const cRev of streamRev) partesRev.push(cRev); const bufRev = Buffer.concat(partesRev); await sock.sendMessage(chatId, midiaRev.mimetype?.startsWith('video') ? { video: bufRev, caption: '👁️ Mídia revelada!' } : { image: bufRev, caption: '👁️ Mídia revelada!' }, { quoted: msg }); }
-        catch (e) { await responder('👁️ O WhatsApp não entrega essa mídia pra mim, então não consigo revelar.'); }
-        return;
-      }
-      if (comando === 'views') {
-        if (!(await exigeAdminGrupo())) return;
-        await toggleGrupo('antiviewonce', 'Anti view-once', 'views');
-        return;
-      }
       if (comando === 'antidelete') {
         if (!(await exigeAdminGrupo())) return;
         await toggleGrupo('antidelete', 'Anti-delete', 'antidelete');
@@ -8284,7 +8238,6 @@ async function iniciar() {
             `💸 Anti-pay: ${sim(g.antipay)}\n` +
             `👻 Anti-fantasma: ${sim(g.antifantasma)}\n` +
             `🤬 Anti-palavrão: ${sim(g.antipalavrao)}\n` +
-            `👁️ Anti view-once: ${sim(g.antiviewonce)}\n` +
             `🕵️ Anti-delete: ${sim(g.antidelete)}\n` +
             `🚫 Anti-spam: ${sim(g.antispam)}\n` +
             `🧱 Anti-trava: ${sim(g.antitrava)}\n` +

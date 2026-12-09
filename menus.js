@@ -108,7 +108,6 @@ export function textoMenuAdm(dono, prefixo = '!') {
   return comPrefixo([
     ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐀𝐃𝐌𝐈𝐍', dono),
     ...secaoMenu('𝐂𝐎𝐍𝐅𝐈𝐆𝐔𝐑𝐀ÇÕ𝐄𝐒 𝐆𝐄𝐑𝐀𝐈𝐒', [
-      '┃ ⌁ !views on/off',
       '┃   ↳ Anti view-once: revela foto/vídeo de visualização única',
       '┃',
       '┃ ⌁ !welcome on/off',
