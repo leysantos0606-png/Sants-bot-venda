@@ -8590,6 +8590,7 @@ async function iniciar() {
       if (comando === 'memoria') { await responder('🧠 Jogo da memória: decore 👻🏮🌸🦋✨'); return; }
       if (comando === 'detector') { await responder('🕵️ Detector: '+(Math.random()<.5?'VERDADE ✅':'MENTIRA ❌')); return; }
       if (['extrato','empregos','peixes','vender','embebedar','assaltarbanco','seguro'].includes(comando)) { await responder('💰 Comando registrado na Sants: #'+comando); return; }
+      if (['criarfamilia', 'familia', 'nomefamilia', 'lemafamilia', 'fotofamilia', 'excluirmembro', 'excluirfamilia', 'sairdafamilia', 'adotarfilho', 'adotarfilha', 'convitepai', 'convitemae', 'conviteneto', 'conviteneta', 'conviteavo', 'convitegenro', 'convitenora', 'convitesogro', 'convitesogra', 'conviteirmao', 'conviteirma', 'convitetio', 'convitetia', 'conviteprimo', 'conviteprima', 'convitecunhado', 'convitecunhada', 'aceitarfamilia', 'recusarfamilia', 'casal', 'pais', 'filho', 'filha', 'neto', 'neta', 'avo', 'genro', 'nora', 'sogro', 'sogra', 'irmao', 'irma', 'tio', 'tia', 'sobrinho', 'sobrinha', 'primo', 'prima', 'cunhado', 'cunhada', 'arvorefamilia', 'cofrefamilia', 'depositarfamilia', 'sacarfamilia', 'dividirheranca', 'rankfamilia', 'seramante', 'trair', 'cancelar-pedido', 'minhadupla', 'casais'].includes(comando)) { await responder('🏡 Família da lanterna: #'+comando+' registrado.'); return; }
       if (comando === 'chance') {
         const perguntaChance = args.join(' ').trim();
         if (!perguntaChance) { await responder('🍀 Use: #chance <pergunta>\nExemplo: #chance eu vou ganhar hoje?'); return; }
