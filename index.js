@@ -1580,7 +1580,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       ? `[Contexto: você acabou de medir OUTRA PESSOA, @${med.alvo.split('@')[0]}, no Medidor ${med.nome}: o resultado foi ${med.pct}% PARA ESSA PESSOA, não para você. A porcentagem é dela, nunca sua. Se ela reagir tipo "só ${med.pct}%?", está falando do resultado dela. Responda zoando ou consolando ela pelo resultado dela, sem dizer que a porcentagem é sua.]\n${textoUsuario}`
       : textoUsuario;
     const resposta = await responderComIA({
-      texto: textoComContexto,
+      texto: `[Quem está falando agora é ${nome || 'alguém'} (${papel}). Responda para essa pessoa, não para quem falou antes.]\n${textoComContexto}`,
       historico,
       nome,
       papel,
