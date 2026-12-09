@@ -20,7 +20,7 @@ const RUIDO_TITULO = new Set([
 ]);
 // Versões alteradas: só aceitas se a pessoa pediu na busca.
 const TAGS_INDESEJADAS = [
-  ['sped', 'up'], ['speed', 'up'], ['slowed'], ['nightcore'], ['remix'], ['edit'], ['edited'],
+  ['react'],['reagindo'],['analise'],['análise'],['sped', 'up'], ['speed', 'up'], ['slowed'], ['nightcore'], ['remix'], ['edit'], ['edited'],
   ['cover'], ['ao', 'vivo'], ['live'], ['karaoke'], ['reverb'], ['8d'], ['mashup'], ['instrumental'],
 ];
 
