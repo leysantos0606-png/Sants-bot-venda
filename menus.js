@@ -1342,14 +1342,26 @@ export const PAGAMENTO_REGEX =
   /chave\s+pix|copia\s+e\s+cola|qr\s*code.*pix|pix.*(pagamento|pagar|r\$)|pagamento\s+via\s+pix|pague.*pix|envie.*pix|pix\s*:\s*\S+|meu pix|pix e |pix é|chave\s+aleat[oó]ria/i;
 
 export const PALAVROES = [
-  'porra', 'caralho', 'merda', 'puta', 'fdp', 'vsf', 'krl', 'buceta',
-  'pica', 'fodase', 'foda-se', 'arrombado', 'cuzao', 'cacete', 'bosta',
+  'porra', 'caralho', 'merda', 'puta', 'puto', 'fdp', 'vsf', 'krl', 'crlh', 'buceta',
+  'pica', 'fodase', 'foda-se', 'foda', 'arrombado', 'arrombada', 'cuzao', 'cuzona', 'cacete', 'bosta',
+  'tmnc', 'vtnc', 'tnc', 'pqp', 'cu', 'viado', 'corno', 'corna', 'desgraca', 'desgracado', 'desgracada',
+  'vagabundo', 'vagabunda', 'piranha', 'otario', 'otaria', 'idiota', 'imbecil', 'babaca', 'trouxa',
+  'filho da puta', 'filha da puta', 'puta que pariu', 'tomar no cu', 'toma no cu', 'vai se foder',
+  'se fode', 'foder', 'fudido', 'fudida', 'safado', 'safada', 'canalha', 'lixo', 'inutil',
+  'chifrudo', 'bucetuda', 'piroca', 'pau no cu', 'cagado', 'cagada', 'mijado', 'escroto', 'escrota',
+  'retardado', 'retardada', 'mongol', 'burro', 'burra', 'animal', 'nojento', 'nojenta', 'maldito', 'maldita',
 ];
 
 export function temPalavrao(texto) {
   if (!texto) return false;
-  const t = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return PALAVROES.some((p) => new RegExp(`\\b${p}\\b`, 'i').test(t));
+  let t = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  t = t.replace(/0/g,'o').replace(/1/g,'i').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/7/g,'t').replace(/@/g,'a').replace(/\$/g,'s');
+  const semRepetir = t.replace(/(.)\1{2,}/g, '$1$1');
+  const junto = t.replace(/[^a-z]/g, '');
+  return PALAVROES.some((p) => {
+    const limpo = p.replace(/[^a-z]/g, '');
+    return new RegExp(`\\b${p.replace(/ /g, '\\s+')}\\b`, 'i').test(semRepetir) || (limpo.length >= 4 && junto.includes(limpo));
+  });
 }
 
 // Caracteres invisíveis usados na "mensagem fantasma" (só preenchem a
