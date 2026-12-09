@@ -1733,6 +1733,11 @@ function iconeGold(comando) {
     sorteiogold: `<rect x="355" y="190" width="190" height="125" fill="#ff5b8f"/><rect x="340" y="155" width="220" height="42" fill="${ouro}"/><rect x="432" y="155" width="36" height="160" fill="${ouro}"/>`,
     zerarrankgold: `<line x1="380" y1="140" x2="520" y2="290" stroke="#ff5b5b" stroke-width="26" stroke-linecap="round"/><line x1="520" y1="140" x2="380" y2="290" stroke="#ff5b5b" stroke-width="26" stroke-linecap="round"/>`,
   };
+  if (String(comando).startsWith('dadogold')) {
+    const valor = Math.min(6, Math.max(1, Number(String(comando).slice(-1)) || 5));
+    const posicoes = { 1: [[450,215]], 2: [[410,175],[490,255]], 3: [[410,175],[450,215],[490,255]], 4: [[410,175],[490,175],[410,255],[490,255]], 5: [[410,175],[490,175],[450,215],[410,255],[490,255]], 6: [[410,165],[490,165],[410,215],[490,215],[410,265],[490,265]] };
+    return `<rect x="360" y="125" width="180" height="180" rx="30" fill="${branco}"/>` + posicoes[valor].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="18" fill="#2b1055"/>`).join('');
+  }
   return icones[comando] || moeda;
 }
 
@@ -1752,7 +1757,7 @@ function fundoGold(comando) {
     sacargold: ['#5c2e00', '#e67e22'], modogold: ['#212121', '#616161'],
     sorteiogold: ['#4a1042', '#c2188b'], zerarrankgold: ['#330000', '#a93226'],
   };
-  const [c1, c2] = temas[comando] || ['#2b1055', '#7597de'];
+  const [c1, c2] = temas[String(comando).replace(/\d$/, '')] || ['#2b1055', '#7597de'];
   let enfeites = '';
   let seed = [...String(comando)].reduce((n, ch) => n + ch.charCodeAt(0) * 37, 7);
   const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -1770,7 +1775,7 @@ function fundoGold(comando) {
 const cacheImagemGold = new Map();
 async function gerarImagemGold(comando) {
   if (cacheImagemGold.has(comando)) return cacheImagemGold.get(comando);
-  const titulo = (IMAGEM_GOLD[comando] || ['', 'GOLD DA SANTS'])[1];
+  const titulo = (IMAGEM_GOLD[String(comando).replace(/\d$/, '')] || ['', 'GOLD DA SANTS'])[1];
   const fundo = fundoGold(comando);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${fundo.c1}"/><stop offset="1" stop-color="${fundo.c2}"/></linearGradient></defs><rect width="900" height="560" fill="url(#g)"/>${fundo.enfeites}<circle cx="450" cy="215" r="130" fill="#ffd700" opacity="0.25"/>${iconeGold(comando)}<text x="450" y="420" font-family="sans-serif" font-size="58" font-weight="bold" fill="#ffd700" text-anchor="middle">${titulo}</text><text x="450" y="485" font-family="sans-serif" font-size="34" fill="#ffffff" text-anchor="middle">Sants Bot</text></svg>`;
   try {
@@ -5042,8 +5047,8 @@ async function iniciar() {
 
 
 
-        const responderGold = async (textoGold, opcoesGold) => {
-          const imagemGold = await gerarImagemGold(comando).catch(() => null);
+        const responderGold = async (textoGold, opcoesGold, imagemComando = comando) => {
+          const imagemGold = await gerarImagemGold(imagemComando).catch(() => null);
           if (imagemGold) {
             await sock.sendMessage(chatId, { image: imagemGold, caption: comPrefixo(textoGold, PREFIXO), mentions: opcoesGold?.mentions || [] }, { quoted: msg });
           } else {
@@ -5080,12 +5085,12 @@ async function iniciar() {
             const chuteValido = comando === 'bolaogold' || (comando === 'caraoucoroa' ? ['cara', 'coroa'].includes(String(args[0]).toLowerCase()) : [1,2,3,4,5,6].includes(Number(args[0])));
             if (!chuteValido || !aposta || aposta === 'tudo' || (eu.gold || 0) < aposta) await responderGold(`🎰 Use: ${PREFIXO}${comando} ${comando === 'caraoucoroa' ? '<cara|coroa> ' : comando === 'dadogold' ? '<1-6> ' : ''}<valor>`);
             else {
-              eu.gold -= aposta; let premio = 0; let detalhe = '';
+              eu.gold -= aposta; let premio = 0; let detalhe = ''; let imagemAposta = comando;
               if (comando === 'caraoucoroa') { const lado = Math.random() < 0.5 ? 'cara' : 'coroa'; detalhe = `Deu ${lado}!`; if (String(args[0]).toLowerCase() === lado) premio = aposta * 2; }
-              else if (comando === 'dadogold') { const dado = 1 + Math.floor(Math.random() * 6); detalhe = `Dado: ${dado}`; if (Number(args[0]) === dado) premio = aposta * 4; }
+              else if (comando === 'dadogold') { const dado = 1 + Math.floor(Math.random() * 6); detalhe = `Dado: ${dado}`; imagemAposta = `dadogold${dado}`; if (Number(args[0]) === dado) premio = aposta * 4; }
               else { detalhe = 'Bolão de 5 jogadores'; if (Math.random() < 0.2) premio = aposta * 5; }
               eu.gold += premio; salvarRpgAgora();
-              await responderGold(`🎰 ${detalhe} ${premio ? `Ganhou ${formatarGold(premio)}!` : 'Perdeu a aposta.'} Saldo: ${formatarGold(eu.gold)}`);
+              await responderGold(`🎰 ${detalhe} ${premio ? `Ganhou ${formatarGold(premio)}!` : 'Perdeu a aposta.'} Saldo: ${formatarGold(eu.gold)}`, undefined, imagemAposta);
             }
           } else if (comando === 'raspadinha') {
             if ((eu.gold || 0) < 2500) await responderGold('🎟️ A raspadinha custa 2.500 Gold.');
