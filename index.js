@@ -3760,21 +3760,24 @@ async function iniciar() {
           const urls = [];
           const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
           try {
+            const bi = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(termo + ' cantor foto')}&form=HDRSC2`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+            if (bi.ok) {
+              const html = await bi.text();
+              for (const m of html.matchAll(/murl&quot;:&quot;(https:[^&"]+\.(?:jpg|jpeg|png|webp))/gi)) {
+                const u = m[1].replace(/&amp;/g, '&');
+                if (!u.includes('pinimg.com')) urls.push(u);
+                if (urls.length >= qtdBusca * 2) break;
+              }
+            }
+          } catch {}
+          try {
             const dz = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(termo)}&limit=5`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } });
             if (dz.ok) {
               const artistas = (await dz.json()).data || [];
               const escolhido = artistas.find((a) => norm(a.name) === norm(termo)) || artistas.find((a) => norm(a.name).includes(norm(termo))) || artistas[0];
               const foto = escolhido?.picture_xl || escolhido?.picture_big;
               if (foto && !foto.includes('/artist//')) urls.push(foto);
-              if (escolhido?.id) {
-                const alb = await fetch(`https://api.deezer.com/artist/${escolhido.id}/albums?limit=10`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } });
-                if (alb.ok) for (const a of (await alb.json()).data || []) { const capa = a.cover_xl || a.cover_big; if (capa && !capa.includes('/cover//')) urls.push(capa); }
-              }
             }
-          } catch {}
-          if (urls.length < qtdBusca) try {
-            const it = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(termo)}&media=music&entity=album&limit=10&country=BR`, { signal: AbortSignal.timeout(20000) });
-            if (it.ok) for (const a of (await it.json()).results || []) if (a.artworkUrl100) urls.push(a.artworkUrl100.replace('100x100bb', '600x600bb'));
           } catch {}
           if (!urls.length) for (const idioma of ['pt', 'en']) {
             const busca = await fetch(`https://${idioma}.wikipedia.org/w/api.php?action=query&format=json&list=search&srlimit=1&srsearch=${encodeURIComponent(termo)}`, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'SantsBot/1.0' } });
