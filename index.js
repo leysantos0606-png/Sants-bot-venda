@@ -6788,31 +6788,6 @@ async function iniciar() {
           await responder(resultado === null ? '🧮 Use: !calculadora <conta>\nEx.: !calculadora 12*8+5' : `🧮 Resultado: *${resultado}*`);
           return;
         }
-        if (comando === 'letra') {
-          let [artista, musica] = args.join(' ').includes('-') ? args.join(' ').split('-').map((t) => t.trim()) : [args[0], args.slice(1).join(' ')];
-          if (!artista || !musica) {
-            const ultima = CONFIG.ultimaMusica?.[chatId];
-            if (ultima && ultima.includes('-')) [artista, musica] = ultima.split('-').map((t) => t.trim());
-          }
-          if (!artista || !musica) {
-            await responder('🎵 Use: !letra <artista> - <música>');
-            return;
-          }
-          try {
-            let letra = await letraMusica(artista, musica);
-            if (!letra && !args.join(' ').includes('-')) {
-              const palavras = args.filter(Boolean);
-              for (let i = 1; i < palavras.length && !letra; i++) {
-                letra = await letraMusica(palavras.slice(0, i).join(' '), palavras.slice(i).join(' '));
-                if (letra) { artista = palavras.slice(0, i).join(' '); musica = palavras.slice(i).join(' '); }
-              }
-            }
-            await responder(letra ? `🎵 *${musica} — ${artista}*\n\n${letra.slice(0, 3500)}` : `🎵 Não achei essa letra.\nMotivo: ${letraMusica.ultimoMotivo || 'sem fonte'}`);
-          } catch (e) {
-            await responder(`🎵 Não achei essa letra.\nMotivo: ${String(e?.message || e).slice(0, 300)}`);
-          }
-          return;
-        }
         if (comando === 'futebol') {
           const time = args.join(' ').trim();
           if (!time) {

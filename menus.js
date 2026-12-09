@@ -763,7 +763,6 @@ export function textoMenuUtilidades(dono, prefixo = '!') {
       '┃   ↳ Responda uma imagem para ler o texto',
       '┃ ⌁ !calculadora <conta>',
       '┃   ↳ Ex.: !calculadora 12*8+5',
-      '┃ ⌁ !letra <artista> - <música>',
       '┃   ↳ Letra da música',
       '┃ ⌁ !futebol <time>',
       '┃   ↳ Time, liga e próximo jogo',
