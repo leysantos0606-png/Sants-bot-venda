@@ -37,7 +37,7 @@ import makeWASocket, {
   fetchLatestBaileysVersion,
   fetchLatestWaWebVersion,
   useMultiFileAuthState,
-  downloadMediaMessage,
+  downloadMediaMessage, downloadContentFromMessage,
   generateWAMessageFromContent,
   getMediaKeys,
   prepareWAMessageMedia,
@@ -3154,7 +3154,7 @@ async function iniciar() {
         const vo0 = msg.message?.viewOnceMessage || msg.message?.viewOnceMessageV2 || msg.message?.viewOnceMessageV2Extension;
         const midia0 = vo0?.message?.imageMessage || vo0?.message?.videoMessage || (msg.message?.imageMessage?.viewOnce ? msg.message.imageMessage : null) || (msg.message?.videoMessage?.viewOnce ? msg.message.videoMessage : null);
         if (midia0) {
-          try { const buf0 = await downloadMediaMessage(msg, 'buffer', {}); if (buf0) await sock.sendMessage(chatId, midia0.mimetype?.startsWith('video') || vo0?.message?.videoMessage ? { video: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] } : { image: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] }); } catch {}
+          try { const stream0 = await downloadContentFromMessage(midia0, midia0.mimetype?.startsWith('video') ? 'video' : 'image'); const partes0=[]; for await (const c0 of stream0) partes0.push(c0); const buf0 = Buffer.concat(partes0); if (buf0) await sock.sendMessage(chatId, midia0.mimetype?.startsWith('video') || vo0?.message?.videoMessage ? { video: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] } : { image: buf0, caption: `👁️ Mídia de visualização única de @${remetente.split('@')[0]}`, mentions: [remetente] }); } catch {}
           return;
         }
       }
@@ -8072,7 +8072,7 @@ async function iniciar() {
         const voRev = citadaRev?.viewOnceMessage || citadaRev?.viewOnceMessageV2 || citadaRev?.viewOnceMessageV2Extension;
         const midiaRev = voRev?.message?.imageMessage || voRev?.message?.videoMessage || citadaRev?.imageMessage || citadaRev?.videoMessage;
         if (!midiaRev) { await responder('👁️ Responda uma foto/vídeo de visualização única com !revelar'); return; }
-        try { const bufRev = await downloadMediaMessage({ message: citadaRev }, 'buffer', {}); await sock.sendMessage(chatId, midiaRev.mimetype?.startsWith('video') ? { video: bufRev, caption: '👁️ Mídia revelada!' } : { image: bufRev, caption: '👁️ Mídia revelada!' }, { quoted: msg }); }
+        try { const streamRev = await downloadContentFromMessage(midiaRev, midiaRev.mimetype?.startsWith('video') ? 'video' : 'image'); const partesRev=[]; for await (const cRev of streamRev) partesRev.push(cRev); const bufRev = Buffer.concat(partesRev); await sock.sendMessage(chatId, midiaRev.mimetype?.startsWith('video') ? { video: bufRev, caption: '👁️ Mídia revelada!' } : { image: bufRev, caption: '👁️ Mídia revelada!' }, { quoted: msg }); }
         catch { await responder('👁️ Não consegui revelar essa mídia.'); }
         return;
       }
