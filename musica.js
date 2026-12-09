@@ -61,6 +61,8 @@ export function rankearCandidatos(busca, candidatos) {
     const extras = titTokens.filter((t) => !buscaSet.has(t) && !RUIDO_TITULO.has(t)).length;
     let pontos = -extras;
     if (/topic$/i.test(String(c.canal || '').trim())) pontos += 2;
+    if (palavras.some((p)=>tokens(c.canal).includes(p))) pontos += 5;
+    if (/lives|react/i.test(String(c.canal||''))) pontos -= 10;
     if (/official audio|audio oficial/i.test(c.titulo)) pontos += 1;
     resultado.push({ ...c, pontos });
   }
