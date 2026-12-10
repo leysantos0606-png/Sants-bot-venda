@@ -1885,10 +1885,11 @@ function interpretarComando(texto) {
     const argsMusica = buscaMusica.split(/\s+/);
     return { comando: 'play', args: argsMusica, partes: ['play', ...argsMusica] };
   }
+  const chamouSantsNatural = /^(@\d+|sants\b)/i.test(texto.trim());
   const natural = texto.trim().toLowerCase().replace(/^@\d+\s*/, '').replace(/^sants[,!]?\s+/, '');
   {
     const mHorario = natural.match(/^(fecha|feche|fechar|abre|abrir) (o )?(grupo|gp)\b.*?(\d{1,2})(?::(\d{2})|h(\d{2})?)?\s*(?:horas?\s*)?(da noite|da manh[aã]|da tarde|h|horas?)?/);
-    if (mHorario && (mHorario[5] || mHorario[6] || mHorario[7])) {
+    if (chamouSantsNatural && mHorario && (mHorario[5] || mHorario[6] || mHorario[7])) {
       let hora = Number(mHorario[4]);
       const minuto = Number(mHorario[5] || mHorario[6] || 0);
       const periodo = mHorario[7] || '';
@@ -1907,7 +1908,7 @@ function interpretarComando(texto) {
     [/^(remova|remove|remover|expulsa|expulsar|bane|banir)\b/, 'kick'],
     [/^(esse|essa) (e|é) (o|a)? ?(dono|dona) do grupo\b/, 'donogrupo'],
   ];
-  for (const [re, cmd] of mapaNatural) if (re.test(natural)) return { comando: cmd, args: [], partes: [cmd], natural: true };
+  for (const [re, cmd] of mapaNatural) if (chamouSantsNatural && re.test(natural)) return { comando: cmd, args: [], partes: [cmd], natural: true };
   const textoMin = texto.trim().toLowerCase();
   for (const [frase, mapeado] of Object.entries(FRASES_SEM_PREFIXO)) {
     if (textoMin === frase || textoMin.startsWith(frase + ' ')) {
