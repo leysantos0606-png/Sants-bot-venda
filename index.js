@@ -617,6 +617,49 @@ function permitirJogadaIrmao(chatId, ehInicio) {
 // Decisão dela sobre o alerta de vigilância do irmão: racismo/insulto
 // grave = ban; quebra de proteção = mute; regra/xingamento =
 // advertência (3 = ban, como nas proteções dela).
+
+// Cobertura entre irmãos: ping interno no PV bot<->bot (não é conversa,
+// não ativa comando natural). Sem pong no prazo, avisa dono/subdona no PV.
+const coberturaIrmao = { pendenteDesde: 0, ultimoPing: 0, ultimoPong: 0, alertado: false, timer: null };
+const ultimoAvisoPvCobertura = new Map();
+async function avisarPvDonoSubCobertura(sock, texto) {
+  const agora = Date.now();
+  if (agora - (ultimoAvisoPvCobertura.get('haru-caido') || 0) < 6 * 60 * 60000) return;
+  ultimoAvisoPvCobertura.set('haru-caido', agora);
+  const destinos = [
+    ...(CONFIG.dono ? [{ jid: CONFIG.dono, tratamento: 'mestre' }] : []),
+    ...(CONFIG.donoExtras || []).filter((j) => String(j).endsWith('@s.whatsapp.net')).map((jid) => ({ jid, tratamento: 'mestre' })),
+    ...(CONFIG.subdonos || []).filter((j) => String(j).endsWith('@s.whatsapp.net')).map((jid) => ({ jid, tratamento: 'mãe' })),
+  ].filter((d, i, arr) => arr.findIndex((x) => x.jid === d.jid) === i);
+  for (const d of destinos) {
+    await sock.sendMessage(d.jid, {
+      text: `👁️ ${d.tratamento}, o Haru não respondeu meu sinal interno. Ele pode estar caído. Dá uma olhada nele, por favor. 👻`,
+    }).catch(() => {});
+  }
+}
+async function verificarCoberturaIrmao(sock) {
+  const destino = CONFIG.haru && String(CONFIG.haru).endsWith('@s.whatsapp.net') ? CONFIG.haru : null;
+  if (!destino || !sock) return;
+  const agora = Date.now();
+  if (coberturaIrmao.pendenteDesde && agora - coberturaIrmao.pendenteDesde > 3 * 60000) {
+    if (!coberturaIrmao.alertado) {
+      coberturaIrmao.alertado = true;
+      await avisarPvDonoSubCobertura(sock).catch(() => {});
+    }
+    coberturaIrmao.pendenteDesde = 0;
+    return;
+  }
+  if (!coberturaIrmao.pendenteDesde && agora - coberturaIrmao.ultimoPing > 10 * 60000) {
+    coberturaIrmao.ultimoPing = agora;
+    coberturaIrmao.pendenteDesde = agora;
+    try { await sock.sendMessage(destino, { text: `[SANTS-PING] ${agora}` }); } catch {}
+  }
+}
+function agendarCoberturaIrmao(sock) {
+  if (coberturaIrmao.timer) clearInterval(coberturaIrmao.timer);
+  coberturaIrmao.timer = setInterval(() => verificarCoberturaIrmao(sock).catch(() => {}), 2 * 60000);
+  if (coberturaIrmao.timer.unref) coberturaIrmao.timer.unref();
+}
 function decidirAlertaIrmao(motivo) {
   const m = String(motivo || '').toLowerCase();
   if (/racismo|racista|preconceito/.test(m)) return 'ban';
@@ -2961,6 +3004,7 @@ async function iniciar() {
       // Reativa as programações de fechar/abrir (!tempo-pg) salvas.
       agendarTempoPg(sock);
       agendarAvisosAluguel(sock);
+      agendarCoberturaIrmao(sock);
       agendarEventosRpg(sock);
       agendarLembretes(sock);
     }
@@ -3266,6 +3310,20 @@ async function iniciar() {
     const souDonoOuSub =
       souDono || ehSubdono(remetente) || (remetenteAlt ? ehSubdono(remetenteAlt) : false);
     const souIrmao = ehIrmao(remetente) || (remetenteAlt ? ehIrmao(remetenteAlt) : false);
+    // Sinal interno do irmão (cobertura): pong e encerra, sem conversa/comando.
+    if (souIrmao) {
+      const textoSinal = extrairTexto(msg).trim();
+      if (/^\[HARU-PING\]/.test(textoSinal)) {
+        await sock.sendMessage(chatId, { text: `[SANTS-PONG] ${Date.now()}` }).catch(() => {});
+        return;
+      }
+      if (/^\[HARU-PONG\]/.test(textoSinal)) {
+        coberturaIrmao.ultimoPong = Date.now();
+        coberturaIrmao.pendenteDesde = 0;
+        coberturaIrmao.alertado = false;
+        return;
+      }
+    }
     // Grupo banido (!bangp): as pessoas do grupo ficam banidas de usar
     // o bot — só o dono continua usando (inclusive !unbangp de dentro
     // do próprio grupo para desbanir).
