@@ -4494,15 +4494,26 @@ async function iniciar() {
     // a resposta pra quem mandou o último recado.
     if (texto && souDono && !ehGrupoMsg && !interpretado) {
       const mResp = texto.match(/^(?:sants[, ]*)?(?:responde|responder|manda resposta|entrega minha resposta)\b\s*(?:pra ela|pra ele|pra pessoa)?\s*(?:que|:)?\s*(.+)/i);
-      if (mResp && CONFIG.ultimoRecadoDe) {
+      // Citando a mensagem do recado, a resposta vai pra quem mandou
+      // (a menção dentro do recado), mesmo se o recado for antigo.
+      const citadaRec = textoDaMensagemCitada(msg);
+      const ehCitacaoRecado = /recado para você/i.test(citadaRec);
+      const mencCitada = (contextoDaMensagem(msg)?.contextInfo?.mentionedJid || contextoDaMensagem(msg)?.mentionedJid || []);
+      const destinoResp = (ehCitacaoRecado && mencCitada[0]) || CONFIG.ultimoRecadoDe;
+      const textoResp = mResp ? mResp[1].trim() : (ehCitacaoRecado ? texto.trim() : null);
+      if (textoResp && destinoResp) {
         try {
-          await sock.sendMessage(CONFIG.ultimoRecadoDe, {
-            text: `💌 *Resposta do meu mestre:*\n\n"${mResp[1].trim().slice(0, 1000)}"`,
+          await sock.sendMessage(destinoResp, {
+            text: `💌 *Resposta do meu mestre:*\n\n"${textoResp.slice(0, 1000)}"`,
           });
           await sock.sendMessage(chatId, { text: '💌 Pronto, mestre! Entreguei sua resposta.' }, { quoted: msg }).catch(() => {});
         } catch {
           await sock.sendMessage(chatId, { text: '💌 Não consegui entregar sua resposta agora, mestre.' }, { quoted: msg }).catch(() => {});
         }
+        return;
+      }
+      if (mResp && !destinoResp) {
+        await sock.sendMessage(chatId, { text: '💌 Não tenho nenhum recado recente pra responder, mestre. Cita a mensagem do recado que eu entrego.' }, { quoted: msg }).catch(() => {});
         return;
       }
     }
