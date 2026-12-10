@@ -1959,6 +1959,28 @@ function ehAdmin(participantes, userId) {
  * vem no Termux). Devolve null se nenhum dos dois funcionar — o handler
  * do !figurinha responde um erro claro nesse caso, sem quebrar o bot.
  */
+
+async function figurinhaBalao(nome, texto, foto) {
+  const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const palavras = String(texto || '').slice(0, 220).split(/\s+/);
+  const linhas = []; let linha = '';
+  for (const p of palavras) { if ((linha + ' ' + p).trim().length > 24) { linhas.push(linha.trim()); linha = p; } else linha += ' ' + p; }
+  if (linha.trim()) linhas.push(linha.trim());
+  const altura = Math.min(512, 150 + linhas.slice(0,8).length * 42);
+  const avatar = foto ? `<clipPath id="c"><circle cx="62" cy="62" r="42"/></clipPath><image href="data:image/jpeg;base64,${foto.toString('base64')}" x="20" y="20" width="84" height="84" clip-path="url(#c)" preserveAspectRatio="xMidYMid slice"/>` : `<circle cx="62" cy="62" r="42" fill="#7c3aed"/><text x="62" y="76" text-anchor="middle" font-size="42" fill="white" font-family="sans-serif">${esc(String(nome||'?').slice(0,1).toUpperCase())}</text>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="${altura}"><rect x="118" y="18" width="376" height="${altura-36}" rx="28" fill="#1f2c34"/><path d="M118 52 L92 42 L118 82 Z" fill="#1f2c34"/>${avatar}<text x="142" y="58" font-size="27" font-weight="bold" fill="#53bdeb" font-family="sans-serif">${esc(String(nome||'').slice(0,24))}</text>${linhas.slice(0,8).map((l,i)=>`<text x="142" y="${104+i*42}" font-size="30" fill="white" font-family="sans-serif">${esc(l)}</text>`).join('')}</svg>`;
+  let png = null;
+  try { const { default: sharp } = await import('sharp'); png = await sharp(Buffer.from(svg)).png().toBuffer(); } catch {}
+  if (!png) {
+    const suf = `${Date.now()}-${Math.floor(Math.random()*1e6)}`;
+    const inp = path.join(__dirname, `.qc-${suf}.svg`), out = path.join(__dirname, `.qc-${suf}.png`);
+    fs.writeFileSync(inp, svg);
+    try { await execFileAsync('ffmpeg', ['-y','-i',inp,out], { timeout: 30000 }); png = fs.readFileSync(out); }
+    finally { fs.rmSync(inp,{force:true}); fs.rmSync(out,{force:true}); }
+  }
+  return converterParaSticker(png);
+}
+
 async function converterParaSticker(buffer) {
   try {
     const { default: sharp } = await import('sharp');
@@ -4571,6 +4593,25 @@ async function iniciar() {
 
       // !sticker / !figurinha — responda uma imagem ou um vídeo
       // (até 10 segundos) com o comando. Vídeo vira figurinha animada.
+
+      if (comando === 'qc' || comando === 'fakechat') {
+        const ctxQc = msg.message?.extendedTextMessage?.contextInfo || {};
+        const citadaQc = ctxQc.quotedMessage || {};
+        let alvoQc = extrairAlvo(msg, partes);
+        let textoQc = args.join(' ').replace(/@\d{5,}/g, '').trim();
+        if (comando === 'qc' && !textoQc) textoQc = citadaQc.conversation || citadaQc.extendedTextMessage?.text || citadaQc.imageMessage?.caption || '';
+        if (!alvoQc && ctxQc.participant) alvoQc = ctxQc.participant;
+        if (!alvoQc || !textoQc) { await responder(comando === 'qc' ? '💬 Responda a mensagem da pessoa com !qc ou use !qc @pessoa texto' : '💬 Use !fakechat @pessoa texto'); return; }
+        let nomeQc = '@' + alvoQc.split('@')[0];
+        try { const ps = await participantesDoGrupo(sock, chatId); const p = ps.find((x) => mesmoJid(x.id, alvoQc) || mesmoJid(x.lid, alvoQc) || mesmoJid(x.phoneNumber, alvoQc)); nomeQc = p?.notify || p?.name || p?.verifiedName || nomeQc; } catch {}
+        let fotoQc = null;
+        try { const u = await sock.profilePictureUrl(alvoQc, 'image'); if (u) { const r = await fetch(u); if (r.ok) fotoQc = Buffer.from(await r.arrayBuffer()); } } catch {}
+        const webpQc = await figurinhaBalao(nomeQc, textoQc, fotoQc).catch(() => null);
+        if (!webpQc) { await responder('⚠️ Não consegui fazer essa figurinha agora.'); return; }
+        await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpQc, 'Sants Bot', comando) }, { quoted: msg });
+        return;
+      }
+
       if (comando === 'sticker' || comando === 'figurinha') {
         const citada = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
         const imagemCitada = citada?.imageMessage;
@@ -9371,6 +9412,7 @@ async function iniciar() {
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-10', texto: '💬 #qc e #fakechat @pessoa texto — figurinha de balãozinho' },
           { data: '2026-12-09', texto: '👁️ Agora tenho um irmão: o Haru vigia o grupo e eu decido as punições (#setharu | #conversarirmao on/off)' },
           { data: '2026-12-09', texto: '👻 Comandos novos organizados por menu, temáticos da Sants — agora são 674!' },
           { data: '2026-12-09', texto: '🏡 #criarfamilia | #familia | #rankfamilia — Família da Lanterna' },
