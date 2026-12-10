@@ -4490,44 +4490,32 @@ async function iniciar() {
 
 
 
-    // Recado para o dono: se alguém pede para mandar/falar algo para o
-    // dono/mestre, a Sants entrega de verdade no PV dele na hora,
-    // em vez de só prometer na conversa com IA.
-    if (texto && !souDono && CONFIG.dono
-      && (!interpretado || interpretado.comando === 'recado')) {
+    // Recado para dono/subdona: entrega de verdade no PV na hora,
+    // em vez de guardar e a IA só prometer que vai mandar.
+    if (texto && (!interpretado || interpretado.comando === 'recado')) {
+      const mRec = texto.match(/(?:manda|envia|fala|diz|avisa|passa|entrega|recado)\b[^.!?]*?\b(?:pro|pra|para|ao|a)\s+(?:o\s+|a\s+|teu\s+|seu\s+|tua\s+|sua\s+)?(dono|mestre|haruki|subdona|chefinha|mãe|mainha|momor|neneca)\b\s*(?:que|:)?\s*(.+)/i);
+      const alvoRecado = mRec && /subdona|chefinha|mãe|mainha|momor|neneca/i.test(mRec[1]) ? 'subdona' : 'dono';
       const textoRecado = interpretado?.comando === 'recado'
         ? interpretado.args.join(' ').trim()
-        : (() => {
-          const m = texto.match(/(?:manda|envia|fala|diz|avisa|passa|recado)\b[^.!?]*?\b(?:pro|pra|para|ao)\s+(?:o\s+|teu\s+|seu\s+)?(?:dono|mestre|haruki|lucas)\b\s*(?:que|:)?\s*(.+)/i);
-          return m ? m[1].trim() : null;
-        })();
-      if (textoRecado) {
+        : (mRec ? mRec[2].trim() : null);
+      const destinoRecado = alvoRecado === 'subdona'
+        ? (CONFIG.subdonos || []).find((j) => String(j).endsWith('@s.whatsapp.net'))
+        : CONFIG.dono;
+      const souAlvoRecado = alvoRecado === 'subdona' ? (souDonoOuSub && !souDono) : souDono;
+      if (textoRecado && destinoRecado && !souAlvoRecado) {
         const nomeRemetente = String(msg.pushName || '').trim().slice(0, 40);
-        if (ehGrupoMsg && nomeRemetente) { if (!nomesRecentes.has(chatId)) nomesRecentes.set(chatId, new Map()); nomesRecentes.get(chatId).set(nomeRemetente.toLowerCase(), remetente); }
-        if (ehGrupoMsg) {
-          const gRecado = configGrupo(chatId);
-          gRecado.recadosPendentes.push({
-            de: remetente,
-            nome: nomeRemetente,
-            texto: textoRecado.slice(0, 1000),
-          });
-          salvarConfig();
-          await sock.sendMessage(chatId, {
-            text: '💌 Recado guardado com carinho! Assim que meu mestre aparecer aqui no grupo, eu entrego para ele.',
-          }, { quoted: msg }).catch(() => {});
-          return;
-        }
+        const rotuloAlvo = alvoRecado === 'subdona' ? 'minha mãe' : 'meu mestre';
         try {
-          await sock.sendMessage(CONFIG.dono, {
-            text: `💌 *Recado para você, mestre!*\n\nDe: ${nomeRemetente || 'alguém'} (@${remetente.split('@')[0]})\n${ehGrupoMsg ? 'Onde: num grupo' : 'Onde: no privado'}\n\n"${textoRecado.slice(0, 1000)}"`,
+          await sock.sendMessage(destinoRecado, {
+            text: `💌 *Recado para você, ${alvoRecado === 'subdona' ? 'mãe' : 'mestre'}!*\n\nDe: ${nomeRemetente || 'alguém'} (@${remetente.split('@')[0]})\nOnde: ${ehGrupoMsg ? 'num grupo' : 'no privado'}\n\n"${textoRecado.slice(0, 1000)}"`,
             mentions: [remetente],
           });
           await sock.sendMessage(chatId, {
-            text: '💌 Pronto! Mandei o recado pro meu mestre agora mesmo.',
+            text: `💌 Pronto! Mandei o recado pra ${rotuloAlvo} agora mesmo.`,
           }, { quoted: msg }).catch(() => {});
         } catch {
           await sock.sendMessage(chatId, {
-            text: '💌 Tentei mandar o recado pro meu mestre, mas não consegui agora. Tenta de novo daqui a pouco?',
+            text: `💌 Tentei mandar o recado pra ${rotuloAlvo}, mas não consegui agora. Tenta de novo daqui a pouco?`,
           }, { quoted: msg }).catch(() => {});
         }
         return;
