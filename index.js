@@ -3704,6 +3704,43 @@ async function iniciar() {
     if (msg.key.remoteJid === 'status@broadcast') return;
 
     const chatId = msg.key.remoteJid; // conversa (grupo ou privado)
+    // Clique nos botões do play: trata logo na entrada, antes de
+    // qualquer trava, e reemite como comando de play com formato.
+    {
+      let mB = msg.message || {};
+      for (let i = 0; i < 4; i++) {
+        const dentro = mB.viewOnceMessage?.message || mB.viewOnceMessageV2?.message || mB.ephemeralMessage?.message;
+        if (!dentro) break;
+        mB = dentro;
+      }
+      const respB = mB.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
+        || mB.buttonsResponseMessage?.selectedButtonId || '';
+      let formatoB = null;
+      try { formatoB = JSON.parse(respB)?.id?.split(':')[1] || null; } catch {}
+      if (!formatoB) {
+        const corpoB = String(mB.interactiveResponseMessage?.body?.text || mB.buttonsResponseMessage?.selectedDisplayText || '');
+        const mCorpoB = corpoB.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\b(audio|video|documento)\b/i);
+        if (mCorpoB) formatoB = mCorpoB[1].toLowerCase();
+      }
+      if (formatoB && (mB.interactiveResponseMessage || mB.buttonsResponseMessage)) {
+        let pendenteB = playPendente.get(chatId) || CONFIG.playPendente?.[chatId] || null;
+        if (!pendenteB) {
+          const citadaB = JSON.stringify(mB.interactiveResponseMessage?.contextInfo?.quotedMessage || {});
+          const urlB = citadaB.match(/youtube\.com\/watch\?v=[\w-]+/i)?.[0];
+          if (urlB) pendenteB = { busca: `https://www.${urlB}`, quando: Date.now() };
+        }
+        console.log('Play botão (entrada):', formatoB, 'pendente:', !!pendenteB);
+        if (pendenteB) {
+          sock.ev.emit('messages.upsert', { messages: [{
+            key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `playbotao-${Date.now()}` },
+            pushName: msg.pushName,
+            messageTimestamp: Math.floor(Date.now() / 1000),
+            message: { conversation: `${PREFIXO}play __formato:${formatoB} ${pendenteB.busca}` },
+          }] });
+          return;
+        }
+      }
+    }
     const remetente = msg.key.participant || chatId; // quem enviou
     // Baileys 7: o remetente pode vir como LID (@lid) e o número de
     // telefone fica no campo alternativo (participantAlt / remoteJidAlt).
