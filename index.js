@@ -3899,9 +3899,16 @@ async function iniciar() {
         formatoEscolhido = texto.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (formatoEscolhido === 'doc') formatoEscolhido = 'documento';
       }
-      if (formatoEscolhido && playPendente.has(chatId)) {
-        const pendente = playPendente.get(chatId);
-        if (Date.now() - pendente.quando < 10 * 60000) {
+      if (formatoEscolhido) {
+        let pendente = playPendente.get(chatId) || CONFIG.playPendente?.[chatId] || null;
+        if (!pendente) {
+          // Card antigo (antes de reiniciar): pega o link do card citado.
+          const citadaBotao = JSON.stringify(mBotao.interactiveResponseMessage?.contextInfo?.quotedMessage || {});
+          const urlCitada = citadaBotao.match(/youtube\.com\/watch\?v=[\w-]+/i)?.[0];
+          const buscaCitada = urlCitada ? `https://www.${urlCitada}` : null;
+          if (buscaCitada) pendente = { busca: buscaCitada, quando: Date.now() };
+        }
+        if (pendente && Date.now() - pendente.quando < 60 * 60000) {
           interpretado = { comando: 'play', args: [`__formato:${formatoEscolhido}`, pendente.busca], partes: [] };
         }
       }
@@ -5520,6 +5527,8 @@ async function iniciar() {
             if (ranqueadosPlay.length) infoPlay = ranqueadosPlay[0];
           } catch {}
           playPendente.set(chatId, { busca: infoPlay?.url || busca, quando: Date.now() });
+          CONFIG.playPendente = CONFIG.playPendente || {};
+          CONFIG.playPendente[chatId] = playPendente.get(chatId); salvarConfig();
           await enviarBotoesPlay(sock, chatId, msg, busca, infoPlay);
           return;
         }
