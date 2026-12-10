@@ -1354,6 +1354,7 @@ const ultimoAvisoCooldown = new Map();
 // Não salva conversa em arquivo; ao reiniciar, a Sants esquece o assunto.
 const historicoIA = new Map();
 const nomesRecentes = new Map();
+const nomesPorJid = new Map();
 const midiasViewOnce = new Map();
 const mensagensGuardadas = new Map();
 try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
@@ -1966,9 +1967,9 @@ async function figurinhaBalao(nome, texto, foto) {
   const linhas = []; let linha = '';
   for (const p of palavras) { if ((linha + ' ' + p).trim().length > 24) { linhas.push(linha.trim()); linha = p; } else linha += ' ' + p; }
   if (linha.trim()) linhas.push(linha.trim());
-  const altura = Math.min(512, 150 + linhas.slice(0,8).length * 42);
+  const altura = Math.max(260, Math.min(512, 170 + linhas.slice(0,8).length * 48));
   const avatar = foto ? `<clipPath id="c"><circle cx="62" cy="62" r="42"/></clipPath><image href="data:image/jpeg;base64,${foto.toString('base64')}" x="20" y="20" width="84" height="84" clip-path="url(#c)" preserveAspectRatio="xMidYMid slice"/>` : `<circle cx="62" cy="62" r="42" fill="#7c3aed"/><text x="62" y="76" text-anchor="middle" font-size="42" fill="white" font-family="sans-serif">${esc(String(nome||'?').slice(0,1).toUpperCase())}</text>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="${altura}"><rect x="112" y="12" width="382" height="${altura-24}" rx="24" fill="#1f2c34"/><path d="M118 52 L92 42 L118 82 Z" fill="#1f2c34"/>${avatar}<text x="142" y="58" font-size="27" font-weight="bold" fill="#53bdeb" font-family="sans-serif">${esc(String(nome||'').slice(0,24))}</text>${linhas.slice(0,8).map((l,i)=>`<text x="142" y="${104+i*42}" font-size="30" fill="white" font-family="sans-serif">${esc(l)}</text>`).join('')}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="${altura}"><rect x="112" y="12" width="382" height="${altura-24}" rx="24" fill="#1f2c34"/><path d="M118 52 L92 42 L118 82 Z" fill="#1f2c34"/>${avatar}<text x="142" y="58" font-size="27" font-weight="bold" fill="#53bdeb" font-family="sans-serif">${esc(String(nome||'').slice(0,24))}</text>${linhas.slice(0,8).map((l,i)=>`<text x="142" y="${104+i*42}" font-size="36" fill="white" font-family="sans-serif">${esc(l)}</text>`).join('')}</svg>`;
   let png = null;
   try { const { default: sharp } = await import('sharp'); png = await sharp(Buffer.from(svg)).png().toBuffer(); } catch {}
   if (!png) {
@@ -2207,7 +2208,7 @@ async function gerarImagemGold(comando) {
           const foto = await fetch(urlFoto, { signal: AbortSignal.timeout(15000) });
           if (foto.ok) {
             const bufFoto = Buffer.from(await foto.arrayBuffer());
-            const faixa = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.85"/></linearGradient></defs><rect width="900" height="560" fill="url(#f)"/><rect x="14" y="14" width="872" height="532" fill="none" stroke="#ffd700" stroke-width="6" rx="24"/><text x="450" y="478" font-family="sans-serif" font-size="56" font-weight="bold" fill="#ffd700" stroke="#000000" stroke-width="2" text-anchor="middle">${titulo}</text><text x="450" y="522" font-family="sans-serif" font-size="30" fill="#ffffff" text-anchor="middle">Sants Bot</text></svg>`;
+            const faixa = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0.55" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.85"/></linearGradient></defs><rect width="900" height="560" fill="url(#f)"/><rect x="14" y="14" width="872" height="532" fill="none" stroke="#ffd700" stroke-width="6" rx="24"/><text x="450" y="478" font-family="sans-serif" font-size="56" font-weight="bold" fill="#ffd700" stroke="#000000" stroke-width="2" text-anchor="middle">${titulo}</text><text x="450" y="522" font-family="sans-serif" font-size="36" fill="#ffffff" text-anchor="middle">Sants Bot</text></svg>`;
             const imagem = await sharp(bufFoto).resize(900, 560, { fit: 'cover' }).composite([{ input: Buffer.from(faixa) }]).png().toBuffer();
             cacheImagemGold.set(comando, imagem);
             return imagem;
@@ -3249,6 +3250,7 @@ async function iniciar() {
     // O dono/subdona pode estar salvo com o número — por isso as
     // verificações de dono consideram as duas formas.
     const remetenteAlt = msg.key.participantAlt || msg.key.remoteJidAlt || null;
+    if (msg.pushName) { nomesPorJid.set(remetente, msg.pushName); if (remetenteAlt) nomesPorJid.set(remetenteAlt, msg.pushName); }
     const souDono = ehDono(remetente) || (remetenteAlt ? ehDono(remetenteAlt) : false);
     const souDonoOuSub =
       souDono || ehSubdono(remetente) || (remetenteAlt ? ehSubdono(remetenteAlt) : false);
@@ -4603,7 +4605,7 @@ async function iniciar() {
         if (!alvoQc && ctxQc.participant) alvoQc = ctxQc.participant;
         if (!alvoQc || !textoQc) { await responder(comando === 'qc' ? '💬 Responda a mensagem da pessoa com !qc ou use !qc @pessoa texto' : '💬 Use !fakechat @pessoa texto'); return; }
         let nomeQc = '@' + alvoQc.split('@')[0];
-        try { const ps = await participantesDoGrupo(sock, chatId); const p = ps.find((x) => mesmoJid(x.id, alvoQc) || mesmoJid(x.lid, alvoQc) || mesmoJid(x.phoneNumber, alvoQc)); nomeQc = p?.notify || p?.name || p?.verifiedName || p?.pushName || [...(nomesRecentes.get(chatId)?.entries() || [])].find(([,jid]) => mesmoJid(jid, alvoQc))?.[0] || nomeQc; if (nomeQc && !nomeQc.startsWith('@')) nomeQc = nomeQc.replace(/^./, c => c.toUpperCase()); } catch {}
+        try { const ps = await participantesDoGrupo(sock, chatId); const p = ps.find((x) => mesmoJid(x.id, alvoQc) || mesmoJid(x.lid, alvoQc) || mesmoJid(x.phoneNumber, alvoQc)); nomeQc = nomesPorJid.get(alvoQc) || p?.notify || p?.name || p?.verifiedName || p?.pushName || [...(nomesRecentes.get(chatId)?.entries() || [])].find(([,jid]) => mesmoJid(jid, alvoQc))?.[0] || nomeQc; if (nomeQc && !nomeQc.startsWith('@')) nomeQc = nomeQc.replace(/^./, c => c.toUpperCase()); } catch {}
         let fotoQc = null;
         try { const u = await sock.profilePictureUrl(alvoQc, 'image'); if (u) { const r = await fetch(u); if (r.ok) fotoQc = Buffer.from(await r.arrayBuffer()); } } catch {}
         const webpQc = await figurinhaBalao(nomeQc, textoQc, fotoQc).catch(() => null);
