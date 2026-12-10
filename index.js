@@ -3887,6 +3887,13 @@ async function iniciar() {
       let formatoEscolhido = null;
       try { formatoEscolhido = JSON.parse(respBotao)?.id?.split(':')[1] || null; } catch {}
       if (!formatoEscolhido && String(respBotao).startsWith('playformato:')) formatoEscolhido = String(respBotao).split(':')[1];
+      if (!formatoEscolhido) {
+        const corpoBotao = String(mBotao.interactiveResponseMessage?.body?.text || mBotao.buttonsResponseMessage?.selectedDisplayText || '');
+        const mCorpo = corpoBotao.match(/playformato:(audio|video|documento)/i)
+          || corpoBotao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\b(audio|video|documento)\b/i);
+        if (mCorpo) formatoEscolhido = mCorpo[1].toLowerCase();
+      }
+      if (formatoEscolhido) console.log('Play botão clicado:', formatoEscolhido, 'pendente:', playPendente.has(chatId));
       if (!formatoEscolhido && playPendente.has(chatId)
         && /^(audio|áudio|video|vídeo|documento|doc)$/i.test(texto.trim())) {
         formatoEscolhido = texto.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
