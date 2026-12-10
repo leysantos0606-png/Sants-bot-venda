@@ -4492,7 +4492,7 @@ async function iniciar() {
 
     // Dono/subdona perguntando se tem recado: responde de verdade
     // olhando os pendentes guardados, sem a IA inventar que não tem.
-    if (texto && souDonoOuSub && !interpretado
+    if (texto && souDono && !interpretado
       && /(?:tem|têm|chegou|algum|alguma|quais|meus|minhas)[^.!?]*recado|recado[^.!?]*(?:pra mim|para mim|meu|minha)/i.test(texto)) {
       const todosRecados = [];
       for (const gRec of Object.values(CONFIG.grupos || {})) {
@@ -4514,7 +4514,7 @@ async function iniciar() {
     // em vez de guardar e a IA só prometer que vai mandar.
     if (texto && (!interpretado || interpretado.comando === 'recado')) {
       const mRec = texto.match(/(?:manda|envia|fala|diz|avisa|passa|entrega|recado)\b[^.!?]*?\b(?:pro|pra|para|ao|a)\s+(?:o\s+|a\s+|teu\s+|seu\s+|tua\s+|sua\s+)?(dono|mestre|haruki|subdona|chefinha|mãe|mainha|momor|neneca)\b\s*(?:que|:)?\s*(.+)/i);
-      const alvoRecado = mRec && /subdona|chefinha|mãe|mainha|momor|neneca/i.test(mRec[1]) ? 'subdona' : 'dono';
+      const alvoRecado = 'dono'; // recado só notifica o dono, nunca a subdona
       const textoRecado = interpretado?.comando === 'recado'
         ? interpretado.args.join(' ').trim()
         : (mRec ? mRec[2].trim() : null);
