@@ -608,6 +608,82 @@ const sortearFrase = (lista) => lista[Math.floor(Math.random() * lista.length)];
 function podeConversarIrmao() {
   return CONFIG.conversarIrmao === true;
 }
+// Fim da conversa entre irmãos: tchau encerra de verdade. A espera de
+// 20-40s fazia respostas atrasadas (fila) saírem depois do tchau e a
+// briga continuar. Cada grupo tem geração + corte: encerrar sobe a
+// geração (cancela qualquer resposta pendente/agendada da geração
+// anterior), marca encerrada com cooldown e ignora mensagem do irmão
+// anterior ao tchau. Só reabre se dono/subdona liberar de novo.
+const COOLDOWN_CONVERSA_IRMAO_MS = 10 * 60 * 1000;
+const conversaIrmaoPorGrupo = new Map();
+function normalizarTchau(texto = '') {
+  return String(texto || '')
+    .replace(/^\[A pessoa mandou um áudio dizendo:\s*/i, '')
+    .replace(/\]$/, '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function ehTchauConversa(texto = '') {
+  const t = normalizarTchau(texto);
+  if (!t || /\b(nao|nunca|sem)\b[^.!?]{0,24}\btchau\b/.test(t)) return false;
+  return /(^|[.!?]\s*)tchau\b/.test(t)
+    || /\btchau[.!?\s]*$/.test(t)
+    || /\bate (mais|logo)\b/.test(t)
+    || /\badeus\b/.test(t)
+    || /\bvou nessa\b/.test(t)
+    || /^fui\b/.test(t)
+    || /\bconversa encerrada\b/.test(t)
+    || /\bchega de (conversa|conversar|briga|brigar)\b/.test(t)
+    || /\bpara de falar comigo\b/.test(t)
+    || /\bencerrando( a conversa)?\b/.test(t);
+}
+function timestampMensagemMs(msg) {
+  const bruto = msg?.messageTimestamp;
+  if (!bruto) return 0;
+  let segundos = 0;
+  if (typeof bruto === 'number') segundos = bruto;
+  else if (typeof bruto === 'string') segundos = Number(bruto) || 0;
+  else if (typeof bruto.toNumber === 'function') segundos = bruto.toNumber();
+  else if (typeof bruto.low === 'number') segundos = bruto.low + (bruto.high || 0) * 4294967296;
+  if (!segundos) return 0;
+  return segundos > 1e12 ? segundos : segundos * 1000;
+}
+function estadoConversaIrmao(chatId) {
+  let estado = conversaIrmaoPorGrupo.get(chatId);
+  if (!estado) {
+    estado = { geracao: 0, encerrada: false, encerradaEm: 0, corteEm: 0, cooldownAte: 0 };
+    conversaIrmaoPorGrupo.set(chatId, estado);
+  }
+  return estado;
+}
+function encerrarConversaIrmao(chatId, agora = Date.now(), corteEm = agora) {
+  const estado = estadoConversaIrmao(chatId);
+  estado.geracao += 1;
+  estado.encerrada = true;
+  estado.encerradaEm = agora;
+  estado.corteEm = Math.max(estado.corteEm || 0, corteEm || agora);
+  estado.cooldownAte = agora + COOLDOWN_CONVERSA_IRMAO_MS;
+  return estado;
+}
+function reabrirConversaIrmao(chatId) {
+  const estado = estadoConversaIrmao(chatId);
+  estado.geracao += 1;
+  estado.encerrada = false;
+  estado.cooldownAte = 0;
+  return estado;
+}
+function conversaIrmaoAtiva(chatId, geracao) {
+  const estado = conversaIrmaoPorGrupo.get(chatId);
+  if (!estado) return geracao === undefined || geracao === 0;
+  if (estado.encerrada) return false;
+  return geracao === undefined || estado.geracao === geracao;
+}
+function deveIgnorarMensagemIrmao(chatId, timestampMs = 0) {
+  const estado = conversaIrmaoPorGrupo.get(chatId);
+  if (!estado) return false;
+  if (timestampMs && estado.corteEm && timestampMs <= estado.corteEm) return true;
+  return estado.encerrada === true;
+}
 // Anti-loop dos jogos Haru x Sants: um jogo por grupo, teto de jogadas,
 // timeout de 5 min e cooldown de 2 min depois de estourar o limite.
 const jogoIrmaoPorGrupo = new Map();
@@ -1794,9 +1870,27 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
   // no WhatsApp, ela continua chamando pelo nome de sempre.
   const nomeFixoPapel = papel === 'dono' ? 'Haruki' : papel === 'subdona' ? (CONFIG.nomeSubdona || 'Neneca') : papel === 'irmao' ? 'Haru' : null;
   if (nomeFixoPapel) nome = nomeFixoPapel;
+  // Irmão: conversa encerrada pelo tchau ou mensagem anterior ao tchau
+  // é ignorada; tchau dele encerra na hora (cancela a fila atrasada) e
+  // só sai um tchau curto dela, sem continuar a briga depois.
+  let geracaoIrmao;
+  if (papel === 'irmao') {
+    const tsIrmao = timestampMensagemMs(msg);
+    if (deveIgnorarMensagemIrmao(chatId, tsIrmao)) return false;
+    if (ehTchauConversa(textoUsuario)) {
+      encerrarConversaIrmao(chatId, Date.now(), tsIrmao || Date.now());
+      await sock.sendMessage(chatId, { text: 'Tchau, irmãozinho! 👻' }, { quoted: msg }).catch(() => {});
+      return true;
+    }
+    geracaoIrmao = estadoConversaIrmao(chatId).geracao;
+  }
   if (agora - (ultimoUsoIA.get(chave) || 0) < 4000) return false;
   ultimoUsoIA.set(chave, agora);
-  if (papel === 'irmao') await new Promise((r) => setTimeout(r, 20000 + Math.random() * 20000));
+  if (papel === 'irmao') {
+    await new Promise((r) => setTimeout(r, 20000 + Math.random() * 20000));
+    // Tchau/encerramento durante a espera: cancela esta resposta.
+    if (!conversaIrmaoAtiva(chatId, geracaoIrmao)) return false;
+  }
   if (/quantos? comandos?/i.test(textoUsuario)) {
     await sock.sendMessage(chatId, { text: textoQuantosComandosMenu(textoUsuario, papel) || textoQuantosComandos(papel) }, { quoted: msg }).catch(() => {});
     return true;
@@ -2051,6 +2145,8 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       ehGrupo: ehGrupoMsg,
       nomeSubdona: CONFIG.nomeSubdona || '',
     });
+    // Tchau pode ter chegado durante a geração da IA: não envia atrasado.
+    if (papel === 'irmao' && !conversaIrmaoAtiva(chatId, geracaoIrmao)) return false;
     const querAudio = responderAudio || /manda (um )?áudio|fala em áudio|responde em áudio|quero ouvir sua voz/i.test(textoUsuario);
     if (querAudio) {
       let vozEnviada = false;
@@ -2065,6 +2161,10 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       }
     } else {
       await sock.sendMessage(chatId, { text: resposta.texto }, { quoted: msg });
+    }
+    // Ela mesma deu tchau: encerra e cancela qualquer outra pendente.
+    if (papel === 'irmao' && ehTchauConversa(resposta.texto)) {
+      encerrarConversaIrmao(chatId);
     }
     if (falaDoMedidor) ultimoMedidor.delete(chatId);
     historicoIA.set(chave, {
@@ -2089,9 +2189,11 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       '🕯️ A lanterna piscou e eu perdi o fio da conversa. Manda de novo?',
       '👻 Deu um nó no meu pensamento agora. Tenta outra vez?',
     ];
-    await sock.sendMessage(chatId, {
-      text: frases[Math.floor(Math.random() * frases.length)],
-    }, { quoted: msg }).catch(() => {});
+    if (papel !== 'irmao' || conversaIrmaoAtiva(chatId, geracaoIrmao)) {
+      await sock.sendMessage(chatId, {
+        text: frases[Math.floor(Math.random() * frases.length)],
+      }, { quoted: msg }).catch(() => {});
+    }
   } finally {
     await sock.sendPresenceUpdate?.('paused', chatId).catch(() => {});
   }
@@ -3568,6 +3670,16 @@ async function iniciar() {
     // quem não é dono/subdona — comandos e conversa com IA.
     if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub) return;
     const texto = extrairTexto(msg);
+    // Dono/subdona encerra ("chega") ou reabre a conversa entre irmãos.
+    if (ehGrupoMsg && souDonoOuSub && texto) {
+      const tDono = normalizarTchau(texto);
+      if (/^(chega|para|parem|encerrar|tchau)\b/.test(tDono) && tDono.split(' ').length <= 5) {
+        encerrarConversaIrmao(chatId);
+      } else if (!/\b(nao|para|chega)\b/.test(tDono)
+        && /\b(podem conversar|conversar de novo|falar de novo|conversa com (o |seu )?irmao|fala com (o |seu )?irmao|conversem)\b/.test(tDono)) {
+        reabrirConversaIrmao(chatId);
+      }
+    }
     // Irmão Haru: sem permissão do dono/subdona, ela ignora ele
     // (não conversa, não joga, não obedece alerta). Com permissão,
     // alerta de vigilância dele é decidido por ela aqui.
@@ -4597,8 +4709,13 @@ async function iniciar() {
       if (comando === 'conversarirmao') {
         if (!souDonoOuSub) { await responder('👑 Só o dono e a subdona liberam conversa com meu irmão.'); return; }
         const argIrmao = (args[0] || '').toLowerCase();
-        if (argIrmao === 'on') CONFIG.conversarIrmao = true;
-        else if (argIrmao === 'off') CONFIG.conversarIrmao = false;
+        if (argIrmao === 'on') {
+          CONFIG.conversarIrmao = true;
+          reabrirConversaIrmao(chatId);
+        } else if (argIrmao === 'off') {
+          CONFIG.conversarIrmao = false;
+          encerrarConversaIrmao(chatId);
+        }
         else {
           await responder(`👻 Conversa com meu irmão Haru: ${podeConversarIrmao() ? 'permitida' : 'bloqueada'}. Use ${PREFIXO}conversarirmao on/off.`);
           return;
