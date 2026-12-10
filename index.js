@@ -4490,6 +4490,23 @@ async function iniciar() {
 
 
 
+    // Dono respondendo recado: "responde que ..." no PV dela entrega
+    // a resposta pra quem mandou o último recado.
+    if (texto && souDono && !ehGrupoMsg && !interpretado) {
+      const mResp = texto.match(/^(?:sants[, ]*)?(?:responde|responder|manda resposta|entrega minha resposta)\b\s*(?:pra ela|pra ele|pra pessoa)?\s*(?:que|:)?\s*(.+)/i);
+      if (mResp && CONFIG.ultimoRecadoDe) {
+        try {
+          await sock.sendMessage(CONFIG.ultimoRecadoDe, {
+            text: `💌 *Resposta do meu mestre:*\n\n"${mResp[1].trim().slice(0, 1000)}"`,
+          });
+          await sock.sendMessage(chatId, { text: '💌 Pronto, mestre! Entreguei sua resposta.' }, { quoted: msg }).catch(() => {});
+        } catch {
+          await sock.sendMessage(chatId, { text: '💌 Não consegui entregar sua resposta agora, mestre.' }, { quoted: msg }).catch(() => {});
+        }
+        return;
+      }
+    }
+
     // Dono/subdona perguntando se tem recado: responde de verdade
     // olhando os pendentes guardados, sem a IA inventar que não tem.
     if (texto && souDono && !interpretado
@@ -4536,6 +4553,7 @@ async function iniciar() {
           const destinosRecado = souSubRecado || !jidSubRecado
             ? [destinoRecado]
             : [destinoRecado, jidSubRecado];
+          CONFIG.ultimoRecadoDe = remetente; salvarConfig();
           for (const destRec of destinosRecado) {
             await sock.sendMessage(destRec, {
               text: `💌 *Recado para você, ${destRec === destinoRecado ? 'mestre' : 'mãe'}!*\n\nDe: ${nomeRemetente || 'alguém'} (@${remetente.split('@')[0]})\nOnde: ${ehGrupoMsg ? 'num grupo' : 'no privado'}\n\n"${textoRecado.slice(0, 1000)}"`,
