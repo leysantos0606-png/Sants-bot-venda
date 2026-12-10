@@ -4515,9 +4515,12 @@ async function iniciar() {
     if (texto && (!interpretado || interpretado.comando === 'recado')) {
       const mRec = texto.match(/(?:manda|envia|fala|diz|avisa|passa|entrega|recado)\b[^.!?]*?\b(?:pro|pra|para|ao|a)\s+(?:o\s+|a\s+|teu\s+|seu\s+|tua\s+|sua\s+)?(dono|mestre|haruki|subdona|chefinha|mãe|mainha|momor|neneca)\b\s*(?:que|:)?\s*(.+)/i);
       const alvoRecado = 'dono'; // recado só notifica o dono, nunca a subdona
+      const mRecPv = !ehGrupoMsg && !mRec
+        ? texto.match(/(?:manda|envia|fala|diz|avisa|passa|entrega)(?:\s+recado)?\s+(?:pra|pro|para)\s+ele\b\s*(?:que|:)?\s*(.+)|^recado\s*:\s*(.+)/i)
+        : null;
       const textoRecado = interpretado?.comando === 'recado'
         ? interpretado.args.join(' ').trim()
-        : (mRec ? mRec[2].trim() : null);
+        : (mRec ? mRec[2].trim() : (mRecPv ? (mRecPv[1] || mRecPv[2]).trim() : null));
       const destinoRecado = alvoRecado === 'subdona'
         ? (CONFIG.subdonos || []).find((j) => String(j).endsWith('@s.whatsapp.net'))
         : CONFIG.dono;
