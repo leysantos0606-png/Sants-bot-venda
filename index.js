@@ -708,6 +708,29 @@ function permitirJogadaIrmao(chatId, ehInicio) {
 // grave = ban; quebra de proteção = mute; regra/xingamento =
 // advertência (3 = ban, como nas proteções dela).
 
+// Play com botões: guarda a busca esperando a escolha do formato.
+const playPendente = new Map();
+async function enviarBotoesPlay(sock, chatId, msg, busca) {
+  const corpo = `🎵 *${busca}*\n\nEscolhe o formato nos botões abaixo 👻\n(ou responde: áudio, vídeo ou documento)`;
+  const botoes = [
+    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🎧 ÁUDIO', id: 'playformato:audio' }) },
+    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🎬 VÍDEO', id: 'playformato:video' }) },
+    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '📄 DOCUMENTO', id: 'playformato:documento' }) },
+  ];
+  try {
+    const conteudo = generateWAMessageFromContent(chatId, {
+      viewOnceMessage: { message: { interactiveMessage: {
+        body: { text: corpo },
+        footer: { text: 'SANTS BOT 👻' },
+        nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
+      } } },
+    }, { quoted: msg });
+    await sock.relayMessage(chatId, conteudo.message, { messageId: conteudo.key.id });
+  } catch {
+    await sock.sendMessage(chatId, { text: corpo }, { quoted: msg }).catch(() => {});
+  }
+}
+
 // Cobertura entre irmãos: ping interno no PV bot<->bot (não é conversa,
 // não ativa comando natural). Sem pong no prazo, avisa dono/subdona no PV.
 const coberturaIrmao = { pendenteDesde: 0, ultimoPing: 0, ultimoPong: 0, alertado: false, timer: null, aguardandoPong: [] };
@@ -3806,6 +3829,26 @@ async function iniciar() {
     // Com prefixo (!) ou sem prefixo (D, S, take, ban...).
     // Texto normal de conversa devolve null e o bot ignora em silêncio.
     let interpretado = interpretarComando(texto);
+    // Clique nos botões do play (ou responder áudio/vídeo/documento).
+    {
+      const respBotao = msg.message?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
+        || msg.message?.buttonsResponseMessage?.selectedButtonId || '';
+      let formatoEscolhido = null;
+      try { formatoEscolhido = JSON.parse(respBotao)?.id?.split(':')[1] || null; } catch {}
+      if (!formatoEscolhido && String(respBotao).startsWith('playformato:')) formatoEscolhido = String(respBotao).split(':')[1];
+      if (!formatoEscolhido && playPendente.has(chatId)
+        && /^(audio|áudio|video|vídeo|documento|doc)$/i.test(texto.trim())) {
+        formatoEscolhido = texto.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (formatoEscolhido === 'doc') formatoEscolhido = 'documento';
+      }
+      if (formatoEscolhido && playPendente.has(chatId)) {
+        const pendente = playPendente.get(chatId);
+        playPendente.delete(chatId);
+        if (Date.now() - pendente.quando < 10 * 60000) {
+          interpretado = { comando: 'play', args: [`__formato:${formatoEscolhido}`, pendente.busca], partes: [] };
+        }
+      }
+    }
     if (souIrmao && ehGrupoMsg && (!interpretado || interpretado.comando === 'tchau')) {
       const tsIrmaoGate = timestampMensagemMs(msg);
       if (texto && ehTchauConversa(texto)) {
@@ -5392,7 +5435,18 @@ async function iniciar() {
         return;
       }
       if (comando === 'play') {
-        const busca = args.join(' ').trim();
+        let formatoPlay = null;
+        let argsPlay = args;
+        if (String(args[0] || '').startsWith('__formato:')) {
+          formatoPlay = String(args[0]).split(':')[1];
+          argsPlay = args.slice(1);
+        }
+        const busca = argsPlay.join(' ').trim();
+        if (busca && !formatoPlay) {
+          playPendente.set(chatId, { busca, quando: Date.now() });
+          await enviarBotoesPlay(sock, chatId, msg, busca);
+          return;
+        }
         if (!busca) {
           await responder('🎵 Use: play <nome da música ou link do YouTube>\nExemplo: play Imagine Dragons Believer');
           return;
@@ -5402,7 +5456,7 @@ async function iniciar() {
         const chaveCachePlay = crypto.createHash('sha1').update(busca.toLowerCase().trim()).digest('hex');
         const dirCachePlay = path.join(__dirname, 'musicas-cache');
         try {
-          const arqCache = fs.readdirSync(dirCachePlay).find((f) => f.startsWith(chaveCachePlay) && !f.endsWith('.json'));
+          const arqCache = formatoPlay === 'audio' ? fs.readdirSync(dirCachePlay).find((f) => f.startsWith(chaveCachePlay) && !f.endsWith('.json')) : null;
           if (arqCache) {
             let metaCache = {};
             try { metaCache = JSON.parse(fs.readFileSync(path.join(dirCachePlay, `${chaveCachePlay}.json`), 'utf8')); } catch {}
@@ -5429,7 +5483,7 @@ async function iniciar() {
           );
           return;
         }
-        await responder('🎵 Baixando o áudio, aguarde... 🎧');
+        await responder(formatoPlay === 'video' ? '🎬 Baixando o vídeo, aguarde...' : '🎵 Baixando o áudio, aguarde... 🎧');
         const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
         const base = path.join(__dirname, `.play-${sufixo}`);
         const ehLink = /^https?:\/\//i.test(busca);
@@ -5451,10 +5505,12 @@ async function iniciar() {
         try {
           try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
           const baixarMusica = async (fonte, ehSoundCloud) => {
-            const comum = ['--no-playlist', '--no-warnings', '--max-filesize', '25M', '--socket-timeout', '8', '--retries', '2', '--fragment-retries', '2'];
-            const formato = ehSoundCloud
-              ? ['-f', 'bestaudio[ext=mp3]/bestaudio[ext=m4a]/bestaudio', '--ignore-errors']
-              : ['-f', 'bestaudio/best', '-x', '--audio-format', 'm4a'];
+            const comum = ['--no-playlist', '--no-warnings', '--max-filesize', formatoPlay === 'video' ? '45M' : '25M', '--socket-timeout', '8', '--retries', '2', '--fragment-retries', '2'];
+            const formato = formatoPlay === 'video'
+              ? ['-f', 'bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b', '--merge-output-format', 'mp4']
+              : ehSoundCloud
+                ? ['-f', 'bestaudio[ext=mp3]/bestaudio[ext=m4a]/bestaudio', '--ignore-errors']
+                : ['-f', 'bestaudio/best', '-x', '--audio-format', 'm4a'];
             const saida = ['--write-info-json', '-o', `${base}.%(ext)s`, fonte];
             const opts = { timeout: 60000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
             try {
@@ -5602,11 +5658,17 @@ async function iniciar() {
           }
           const ext = path.extname(nomeArquivo).toLowerCase();
           const mimetype = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg; codecs=opus', '.opus': 'audio/ogg; codecs=opus' }[ext] || 'audio/mpeg';
-          await sock.sendMessage(
-            chatId,
-            { audio: fs.readFileSync(arquivo), mimetype, fileName: `${String(tituloMusica).slice(0, 50)}${ext}` },
-            { quoted: msg },
-          );
+          if (formatoPlay === 'video') {
+            await sock.sendMessage(chatId, { video: fs.readFileSync(arquivo), mimetype: 'video/mp4', caption: `🎬 *${tituloMusica}*` }, { quoted: msg });
+          } else if (formatoPlay === 'documento') {
+            await sock.sendMessage(chatId, { document: fs.readFileSync(arquivo), mimetype, fileName: `${String(tituloMusica).slice(0, 50)}${ext}` }, { quoted: msg });
+          } else {
+            await sock.sendMessage(
+              chatId,
+              { audio: fs.readFileSync(arquivo), mimetype, fileName: `${String(tituloMusica).slice(0, 50)}${ext}` },
+              { quoted: msg },
+            );
+          }
           try {
             fs.mkdirSync(dirCachePlay, { recursive: true });
             fs.copyFileSync(arquivo, path.join(dirCachePlay, `${chaveCachePlay}${ext}`));
