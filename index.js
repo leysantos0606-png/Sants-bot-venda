@@ -592,8 +592,19 @@ function ehHerdeiro(userId) {
 // nenhum número real fica no código. Só conversa/joga/trabalha com ela
 // se o dono ou a subdona permitir (conversarIrmao, padrão desligado).
 function ehIrmao(userId) {
-  return !!userId && (userId === CONFIG.haru || userId === CONFIG.haruLid);
+  // mesmoJid ignora o sufixo de aparelho (:12) — igualdade crua fazia
+  // o Haru virar "membro comum" quando o JID vinha com aparelho.
+  return !!userId && (mesmoJid(userId, CONFIG.haru) || mesmoJid(userId, CONFIG.haruLid));
 }
+// Tratamento nos jogos contra ela: mestre/mãe respeitados, irmão é
+// irmão (nunca @genérico), membro comum continua marcado.
+function quemNoJogo(remetente, souDono, souDonoOuSub, souIrmao) {
+  if (souDono) return 'mestre';
+  if (souDonoOuSub) return 'mãe';
+  if (souIrmao) return 'irmãozinho';
+  return `@${String(remetente).split('@')[0]}`;
+}
+const sortearFrase = (lista) => lista[Math.floor(Math.random() * lista.length)];
 function podeConversarIrmao() {
   return CONFIG.conversarIrmao === true;
 }
@@ -3515,7 +3526,11 @@ async function iniciar() {
       } else if (!souDono && ehSubdono(remetenteAlt) && !(CONFIG.subdonosLid || []).includes(remetente)) {
         CONFIG.subdonosLid.push(remetente);
         salvarConfig();
-      } else if (souIrmao && remetenteAlt === CONFIG.haru && CONFIG.haruLid !== remetente) {
+      } else if (souIrmao && remetenteAlt && String(remetenteAlt).endsWith('@s.whatsapp.net')
+        && (CONFIG.haru !== remetenteAlt || CONFIG.haruLid !== remetente)) {
+        // Aprende o par LID+telefone do irmão mesmo se o #setharu
+        // guardou só o LID (marcação) — sem isso ele some do reconhecimento.
+        CONFIG.haru = remetenteAlt;
         CONFIG.haruLid = remetente;
         salvarConfig();
       }
@@ -4573,7 +4588,8 @@ async function iniciar() {
           || ((args[0] || '').replace(/\D/g, '').length >= 10
             ? `${(args[0] || '').replace(/\D/g, '')}@s.whatsapp.net` : null);
         if (!alvoHaru) { await responder(`👻 Use ${PREFIXO}setharu <número> ou marque ele.`); return; }
-        CONFIG.haru = alvoHaru;
+        if (String(alvoHaru).endsWith('@lid')) CONFIG.haruLid = alvoHaru;
+        else CONFIG.haru = alvoHaru;
         salvarConfig();
         await responder(`👁️ Irmão registrado: @${String(alvoHaru).split('@')[0]}. Agora eu sei quem é o Haru. 👻`, { mentions: [alvoHaru] });
         return;
@@ -7376,6 +7392,16 @@ async function iniciar() {
             return;
           }
           jogosVelha.set(chatId, { casas: Array(9).fill(null), jogadores: [remetente, alvo], vez: 0, contraSants: alvo === 'sants' });
+          if (souIrmao && alvo === 'sants') {
+            const abertura = sortearFrase([
+              '👻 Opa, meu irmãozinho quer apanhar na velha? Bora então, Haru 😏',
+              '🏮 Desafio aceito, irmão. Não chora depois, viu?',
+              '👻 Tá bom, Haru... mas eu não vou pegar leve só porque você é meu irmão 😏',
+              '😏 Velha comigo, irmãozinho? Você sabe que a lanterninha não erra...',
+            ]);
+            await responder(`${abertura}\n\n${tabuleiroVelha(Array(9).fill(null))}\n\nVai, irmão, manda o número da casa.`, { mentions: [remetente] });
+            return;
+          }
           await responder(`🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${remetente.split('@')[0]}\n⭕ : ${alvo === 'sants' ? 'Sants 👻' : `@${alvo.split('@')[0]}`}\n\n🎯 Sua vez: @${remetente.split('@')[0]}\n\n${tabuleiroVelha(Array(9).fill(null))}\n\n_Envie um número de *1 a 9* para jogar!_`, { mentions: alvo === 'sants' ? [remetente] : [remetente, alvo] });
           return;
         }
@@ -7396,7 +7422,9 @@ async function iniciar() {
               jogadorRpg(RPG, ganhador).xp += 30;
               salvarRpgAgora();
               const premiosCasal = premiarCasaisEntre(jogo.jogadores, 10, { jogos: 1, vitorias: 1, interacoes: 1 });
-              await responder(`🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${jogo.jogadores[0].split('@')[0]}\n⭕ : ${jogo.jogadores[1] === 'sants' ? 'Sants 👻' : `@${jogo.jogadores[1].split('@')[0]}`}\n\n${tabuleiroVelha(jogo.casas)}\n\n🏆 @${ganhador.split('@')[0]} venceu e ganhou 100 moedas + 30 XP!${textoBonusCasais(premiosCasal, 10)}`, { mentions: [...jogo.jogadores.filter((j) => j !== 'sants'), ganhador].filter((j) => j !== 'sants') });
+              await responder(souIrmao && jogo.contraSants
+                ? `${sortearFrase(['👻 Tá bom, irmãozinho, você ganhou essa... não acostuma, Haru 😤', '🏮 Perdi pro meu irmão? A lanterninha piscou, foi isso...', '😏 Ganhou, Haru. Na próxima eu não deixo, irmãozinho.'])}\n\n${tabuleiroVelha(jogo.casas)}`
+                : `🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${jogo.jogadores[0].split('@')[0]}\n⭕ : ${jogo.jogadores[1] === 'sants' ? 'Sants 👻' : `@${jogo.jogadores[1].split('@')[0]}`}\n\n${tabuleiroVelha(jogo.casas)}\n\n🏆 @${ganhador.split('@')[0]} venceu e ganhou 100 moedas + 30 XP!${textoBonusCasais(premiosCasal, 10)}`, { mentions: [...jogo.jogadores.filter((j) => j !== 'sants'), ganhador].filter((j) => j !== 'sants') });
             } else {
               const premiosCasal = premiarCasaisEntre(jogo.jogadores, 8, { jogos: 1, interacoes: 1 });
               await responder(`🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${jogo.jogadores[0].split('@')[0]}\n⭕ : ${jogo.jogadores[1] === 'sants' ? 'Sants 👻' : `@${jogo.jogadores[1].split('@')[0]}`}\n\n${tabuleiroVelha(jogo.casas)}\n\n🤝 *Empate!* Ninguém venceu desta vez.${textoBonusCasais(premiosCasal, 8)}`, { mentions: jogo.jogadores.filter((j) => j !== 'sants') });
@@ -7405,7 +7433,7 @@ async function iniciar() {
           }
           if (jogo.contraSants) {
             const avaliacao = avaliarVelha(jogo.casas);
-            const quem = souDono ? 'mestre' : `@${remetente.split('@')[0]}`;
+            const quem = quemNoJogo(remetente, souDono, souDonoOuSub, souIrmao);
             const linhasVelha = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
             const ameaca = (simbolo) => linhasVelha.some((l) => l.filter((i) => jogo.casas[i] === simbolo).length === 2 && l.some((i) => !jogo.casas[i]));
             const ameacaJogador = ameaca('❌');
@@ -7413,6 +7441,7 @@ async function iniciar() {
             if (avaliacao < 0) comentario = [`Calma, ${quem}... você tá me apertando, tô perdendo 👻`, `Ai, ${quem}, assim você me ganha... minha lanterninha tremeu 🫣`, `Você tá jogando muito, ${quem}, tô encurralada!`][Math.floor(Math.random() * 3)];
             else if (ameacaJogador) comentario = [`Quase, ${quem}! Vi sua armadilha e vou bloquear 👻`, `Boa tentativa, ${quem}... mas a Sants viu 👀`, `Você quase me pegou, ${quem}!`][Math.floor(Math.random() * 3)];
             else if (avaliacao > 0) comentario = [`Você jogou mal, ${quem}... vai perder facilmente pra mim 👻`, `Ops, ${quem}, essa casa aí me entregou o jogo 🫣`, `Hmm, ${quem}, a lanterninha viu esse erro...`][Math.floor(Math.random() * 3)];
+            else if (souIrmao) comentario = sortearFrase([`Hmm, tá se achando, irmãozinho?`, `Só isso, Haru? Achei que o vigia era mais esperto 😏`, `Tá bom, irmão, vou fingir que fiquei com medo 👻`, `Jogada de quem vigia grupo, né, irmãozinho...`]);
             else comentario = [`Boa jogada, ${quem}!`, `Hmm, bem jogado, ${quem}...`, `Você tá esperto hoje, ${quem} 👻`][Math.floor(Math.random() * 3)];
             const posSants = melhorJogadaVelha(jogo.casas);
             if (posSants >= 0) jogo.casas[posSants] = '⭕';
@@ -7421,13 +7450,21 @@ async function iniciar() {
               jogosVelha.delete(chatId);
               if (vencedor2 === 'empate') {
                 jogadorRpg(RPG, remetente).moedas += 50; salvarRpgAgora();
-                await responder(`🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${remetente.split('@')[0]}\n⭕ : Sants 👻\n\n${tabuleiroVelha(jogo.casas)}\n\n🤝 *Empate!* Você jogou certinho, ganhou 50 moedas.`, { mentions: [remetente] });
+                await responder(souIrmao
+                  ? `${sortearFrase(['🤝 Empatou, irmãozinho... você escapou dessa vez 👻', 'Empate, Haru. A lanterninha deixou, tá? 😏', '🤝 Ninguém ganhou, irmão. Revanche quando quiser.'])}\n\n${tabuleiroVelha(jogo.casas)}`
+                  : `🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${remetente.split('@')[0]}\n⭕ : Sants 👻\n\n${tabuleiroVelha(jogo.casas)}\n\n🤝 *Empate!* Você jogou certinho, ganhou 50 moedas.`, { mentions: [remetente] });
               } else {
-                await responder(`🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${remetente.split('@')[0]}\n⭕ : Sants 👻\n\n${tabuleiroVelha(jogo.casas)}\n\n👻 *A Sants venceu!* A lanterninha não erra... tenta de novo com #velha sants`, { mentions: [remetente] });
+                await responder(souIrmao
+                  ? `${sortearFrase(['👻 Ganhei, irmãozinho! Volta a vigiar o grupo, vai 😏', '🏮 A lanterninha venceu, Haru. Não fica emburrado, irmão...', '😏 Falei que não pegava leve, irmãozinho.'])}\n\n${tabuleiroVelha(jogo.casas)}`
+                  : `🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${remetente.split('@')[0]}\n⭕ : Sants 👻\n\n${tabuleiroVelha(jogo.casas)}\n\n👻 *A Sants venceu!* A lanterninha não erra... tenta de novo com #velha sants`, { mentions: [remetente] });
               }
               return;
             }
             jogo.vez = 0;
+            if (souIrmao) {
+              await responder(`👻 ${comentario} Vou no *${posSants + 1}*.${ameaca('⭕') ? ' Quero ver você bloquear essa, irmãozinho 😏' : ''}\n\n${tabuleiroVelha(jogo.casas)}\n\nSua vez, Haru.`, { mentions: [remetente] });
+              return;
+            }
             await responder(`🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${remetente.split('@')[0]}\n⭕ : Sants 👻\n\n👻 ${comentario} Vou no *${posSants + 1}* agora.${ameaca('⭕') ? ` Quero ver você bloquear essa, ${quem} 😏` : ''} Sua vez, ${quem}!\n\n${tabuleiroVelha(jogo.casas)}\n\n_Envie um número de *1 a 9* para jogar!_`, { mentions: [remetente] });
             return;
           }
@@ -7503,7 +7540,7 @@ async function iniciar() {
           const contraSants = args.some((a) => ['sants', 'bot', 'ela', 'voce', 'você'].includes(String(a).toLowerCase()));
           jogosForca.set(chatId, { palavra, acertos: [], erradas: [], erros: 0, participantes: new Set([remetente]), contraSants, jogador: remetente });
           if (contraSants) {
-            const quem = souDono ? 'mestre' : `@${remetente.split('@')[0]}`;
+            const quem = quemNoJogo(remetente, souDono, souDonoOuSub, souIrmao);
             await responder(`👻🏮 *Forca contra a Sants*\n\nPensei numa palavra e escondi atrás da lanterninha, ${quem}... tem ${palavra.length} letras. Você tem 6 erros antes da forca!\n\n${textoForca(jogosForca.get(chatId))}\n\n_Manda só a letra pra chutar, ou !chute <letra>. Pra desistir, escreve desistir._`, { mentions: [remetente] });
           } else {
             await responder(`${textoForca(jogosForca.get(chatId))}\nChute uma letra: !chute <a>`);
@@ -7512,7 +7549,7 @@ async function iniciar() {
         }
         if (comando === 'chute') {
           const jogo = jogosForca.get(chatId);
-          const quem = souDono ? 'mestre' : `@${remetente.split('@')[0]}`;
+          const quem = quemNoJogo(remetente, souDono, souDonoOuSub, souIrmao);
           if (jogo?.contraSants && String(args[0] || '').toLowerCase() === 'desistir') {
             if (jogo.jogador !== remetente) return;
             jogosForca.delete(chatId);
@@ -7574,7 +7611,7 @@ async function iniciar() {
           return;
         }
         if (comando === 'adivinhar' || comando === 'adivinharnumero') {
-          const quem = souDono ? 'mestre' : `@${remetente.split('@')[0]}`;
+          const quem = quemNoJogo(remetente, souDono, souDonoOuSub, souIrmao);
           const arg = String(args[0] || '').toLowerCase();
           if (['sants', 'bot', 'ela', 'voce', 'você'].includes(arg)) {
             jogosNumeroSants.set(chatId, {
@@ -8212,7 +8249,7 @@ async function iniciar() {
         const jogada = (args[0] || '').toLowerCase();
         const mapa = { pedra: 'pedra', p: 'pedra', papel: 'papel', pa: 'papel', tesoura: 'tesoura', t: 'tesoura' };
         const emoji = { pedra: '✊', papel: '✋', tesoura: '✌️' };
-        const quem = souDono ? 'mestre' : `@${remetente.split('@')[0]}`;
+        const quem = quemNoJogo(remetente, souDono, souDonoOuSub, souIrmao);
         if (['sants', 'bot', 'ela', 'voce', 'você'].includes(jogada)) {
           jogosJokenpoSants.set(chatId, { jogador: remetente, pontosJogador: 0, pontosSants: 0, rodada: 0 });
           await responder(`👻✊✋✌️ *Jokenpô contra a Sants*\n\nPartida até *3 vitórias*, ${quem}! A lanterninha já tá aquecendo a mãozinha...\n\n_Manda só pedra, papel ou tesoura pra jogar. Pra desistir, escreve desistir._`, { mentions: [remetente] });
