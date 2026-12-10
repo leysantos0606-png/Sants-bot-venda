@@ -794,6 +794,21 @@ function agendarCoberturaIrmao(sock) {
   if (coberturaIrmao.timer) clearInterval(coberturaIrmao.timer);
   coberturaIrmao.timer = setInterval(() => verificarCoberturaIrmao(sock).catch(() => {}), 2 * 60000);
   if (coberturaIrmao.timer.unref) coberturaIrmao.timer.unref();
+  // A cada 2 horas ela checa o Haru de verdade e conta pro mestre.
+  if (coberturaIrmao.timer2h) clearInterval(coberturaIrmao.timer2h);
+  coberturaIrmao.timer2h = setInterval(async () => {
+    try {
+      if (!CONFIG.dono || CONFIG.botDesligado) return;
+      const r = await checarIrmaoOnline(sock);
+      const texto = r.estado === 'online'
+        ? `👁️ Mestre, chequei: o Haru tá online. Respondeu em ${r.ms}ms. 👻`
+        : r.estado === 'sem-registro'
+          ? '👁️ Mestre, não tenho o número do Haru registrado pra checar se ele tá online.'
+          : '👁️ Mestre, chequei e o Haru não respondeu meu sinal. Ele pode estar caído, dá uma olhada nele. 👻';
+      await sock.sendMessage(CONFIG.dono, { text: texto }).catch(() => {});
+    } catch {}
+  }, 2 * 60 * 60000);
+  if (coberturaIrmao.timer2h.unref) coberturaIrmao.timer2h.unref();
 }
 
 // ------------------------------------------------------------------
