@@ -7039,7 +7039,8 @@ async function iniciar() {
         }
         if (comando === 'velha') {
           const querSants = args.some((a) => ['sants', 'bot', 'ela', 'voce', 'você'].includes(String(a).toLowerCase()));
-          const alvo = querSants ? 'sants' : extrairAlvo(msg, partes);
+          let alvo = querSants ? 'sants' : extrairAlvo(msg, partes);
+          if (alvo && [sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(alvo, idBot))) alvo = 'sants';
           if (!alvo || alvo === remetente) {
             await responder('❌⭕ Use: !velha @pessoa ou !velha sants pra jogar contra mim 👻');
             return;
