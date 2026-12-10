@@ -4498,8 +4498,15 @@ async function iniciar() {
       // (a menção dentro do recado), mesmo se o recado for antigo.
       const citadaRec = textoDaMensagemCitada(msg);
       const ehCitacaoRecado = /recado para você/i.test(citadaRec);
-      const mencCitada = (contextoDaMensagem(msg)?.contextInfo?.mentionedJid || contextoDaMensagem(msg)?.mentionedJid || []);
-      const destinoResp = (ehCitacaoRecado && mencCitada[0]) || CONFIG.ultimoRecadoDe;
+      // A citação não traz as menções do recado original: lê quem
+      // mandou do próprio texto citado ("De: ... (@Momor)" / @número).
+      const numCitada = citadaRec.match(/@(\d{10,})/);
+      const destinoCitada = !ehCitacaoRecado ? null
+        : numCitada ? `${numCitada[1]}@s.whatsapp.net`
+        : /momor|neneca/i.test(citadaRec)
+          ? (CONFIG.subdonos || []).find((j) => String(j).endsWith('@s.whatsapp.net'))
+          : null;
+      const destinoResp = destinoCitada || CONFIG.ultimoRecadoDe;
       const textoResp = mResp ? mResp[1].trim() : (ehCitacaoRecado ? texto.trim() : null);
       if (textoResp && destinoResp) {
         try {
