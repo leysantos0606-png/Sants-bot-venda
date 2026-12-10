@@ -3584,10 +3584,42 @@ async function iniciar() {
     // verificações de dono consideram as duas formas.
     const remetenteAlt = msg.key.participantAlt || msg.key.remoteJidAlt || null;
     if (msg.pushName) { nomesPorJid.set(remetente, msg.pushName); if (remetenteAlt) nomesPorJid.set(remetenteAlt, msg.pushName); salvarNomesQc(); }
-    const souDono = ehDono(remetente) || (remetenteAlt ? ehDono(remetenteAlt) : false);
-    const souDonoOuSub =
+    let souDono = ehDono(remetente) || (remetenteAlt ? ehDono(remetenteAlt) : false);
+    let souDonoOuSub =
       souDono || ehSubdono(remetente) || (remetenteAlt ? ehSubdono(remetenteAlt) : false);
-    const souIrmao = ehIrmao(remetente) || (remetenteAlt ? ehIrmao(remetenteAlt) : false);
+    let souIrmao = ehIrmao(remetente) || (remetenteAlt ? ehIrmao(remetenteAlt) : false);
+    // LID sem participantAlt (ou PN com só o LID salvo): sem resolver o
+    // par LID<->telefone, o irmão vira "membro comum" e o tchau dele
+    // cai na IA em vez do portão de encerramento. Resolve e aprende.
+    if (!souIrmao || !souDonoOuSub) {
+      const candidatosId = [remetente, remetenteAlt].filter(Boolean);
+      for (const cand of [...candidatosId]) {
+        try {
+          if (String(cand).endsWith('@lid')) {
+            const pn = await pnDeJid(sock, cand).catch(() => null);
+            if (pn) candidatosId.push(pn);
+          } else if (String(cand).endsWith('@s.whatsapp.net')) {
+            const lid = await sock.signalRepository?.lidMapping?.getLIDForPN?.(cand).catch(() => null);
+            if (lid) candidatosId.push(lid);
+          }
+        } catch {}
+      }
+      if (candidatosId.length > [remetente, remetenteAlt].filter(Boolean).length) {
+        souDono = souDono || candidatosId.some((j) => ehDono(j) || j === CONFIG.donoLid);
+        souDonoOuSub = souDonoOuSub || souDono
+          || candidatosId.some((j) => ehSubdono(j) || (CONFIG.subdonosLid || []).includes(j));
+        souIrmao = souIrmao || candidatosId.some((j) => ehIrmao(j));
+        if (souIrmao) {
+          const pnIrmao = candidatosId.find((j) => String(j).endsWith('@s.whatsapp.net'));
+          const lidIrmao = candidatosId.find((j) => String(j).endsWith('@lid'));
+          if ((pnIrmao && CONFIG.haru !== pnIrmao) || (lidIrmao && CONFIG.haruLid !== lidIrmao)) {
+            if (pnIrmao) CONFIG.haru = pnIrmao;
+            if (lidIrmao) CONFIG.haruLid = lidIrmao;
+            salvarConfig();
+          }
+        }
+      }
+    }
     // Sinal interno do irmão (cobertura): pong e encerra, sem conversa/comando.
     if (souIrmao) {
       const textoSinal = extrairTexto(msg).trim();
@@ -3690,6 +3722,22 @@ async function iniciar() {
     // Com prefixo (!) ou sem prefixo (D, S, take, ban...).
     // Texto normal de conversa devolve null e o bot ignora em silêncio.
     let interpretado = interpretarComando(texto);
+    if (souIrmao && ehGrupoMsg && (!interpretado || interpretado.comando === 'tchau')) {
+      const tsIrmaoGate = timestampMensagemMs(msg);
+      if (texto && ehTchauConversa(texto)) {
+        // Check + encerrar síncronos (sem await no meio): dois tchaus
+        // simultâneos não passam os dois pelo portão.
+        if (!deveIgnorarMensagemIrmao(chatId, tsIrmaoGate)) {
+          encerrarConversaIrmao(chatId, Date.now(), tsIrmaoGate || Date.now());
+          await sock.sendMessage(chatId, { text: 'Tchau, irmãozinho! 👻' }, { quoted: msg }).catch(() => {});
+        }
+        return;
+      }
+      // Conversa encerrada: silêncio em todo caminho de conversa
+      // (IA, autoresposta, figauto/meme, reação, foto, áudio).
+      // Comando/jogo/alerta/sinal interno continuam valendo.
+      if (deveIgnorarMensagemIrmao(chatId, tsIrmaoGate)) return;
+    }
     // Um chama o outro: resumo/ocorrências é vigia do Haru. Chama o
     // irmão no grupo marcando ele (cooldown + marcador anti-loop).
     // Resumo continua só pro mestre e pra mãe.
@@ -8686,7 +8734,8 @@ async function iniciar() {
 
       // Comando criado com IA (!criarcomando): a IA responde seguindo a
       // instrução guardada. Não é código livre rodando no aparelho.
-      if (CONFIG.comandosIA && CONFIG.comandosIA[comando]) {
+      if (CONFIG.comandosIA && CONFIG.comandosIA[comando]
+        && !(souIrmao && deveIgnorarMensagemIrmao(chatId, timestampMensagemMs(msg)))) {
         const personalizado = CONFIG.comandosIA[comando];
         if (!iaConfigurada()) {
           await responder('👻 Esse comando usa minha IA, mas ela ainda não foi ligada pelo mestre.');
