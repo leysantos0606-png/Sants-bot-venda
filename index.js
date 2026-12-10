@@ -171,7 +171,7 @@ function carregarConfig() {
   // advertências, placar do jokenpô, atividade, programação fechar/abrir).
   // gruposBanidos: grupos que não podem usar o bot (!bangp / !desbangp).
   // aluguelObrigatorio: quando ligado, grupo só funciona com aluguel ativo.
-  const padrao = { dono: null, donoLid: null, donoExtras: [], subdonos: [], subdonosLid: [], prefixo: '!', figBanHash: null, grupos: {}, gruposBanidos: [], aluguelObrigatorio: false, lembretes: [], pvSoDono: false, autoVisualizar: false, nomeSubdona: '', botDesligado: false, haru: null, haruLid: null, conversarIrmao: false, eventosRpg: { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] } };
+  const padrao = { dono: null, donoLid: null, donoExtras: [], subdonos: [], subdonosLid: [], prefixo: '!', figBanHash: null, grupos: {}, gruposBanidos: [], aluguelObrigatorio: false, lembretes: [], pvSoDono: false, autoVisualizar: false, nomeSubdona: '', botDesligado: false, haru: null, haruLid: null, conversarIrmao: false, blacklistCompartilhada: [], advertenciasCompartilhadas: {}, syncIrmaos: { blacklist: {}, adv: {}, ids: [] }, eventosRpg: { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] } };
   // DONO_BOT no ambiente (ex.: DONO_BOT=5511999999999 npm start) vale
   // como dono inicial quando ainda não tem config salva.
   const donoEnv = String(process.env.DONO_BOT || '').replace(/\D/g, '');
@@ -202,6 +202,9 @@ function carregarConfig() {
         haru: typeof salvo.haru === 'string' ? salvo.haru : padrao.haru,
         haruLid: typeof salvo.haruLid === 'string' ? salvo.haruLid : null,
         conversarIrmao: salvo.conversarIrmao === true,
+        blacklistCompartilhada: Array.isArray(salvo.blacklistCompartilhada) ? salvo.blacklistCompartilhada : [],
+        advertenciasCompartilhadas: salvo.advertenciasCompartilhadas && typeof salvo.advertenciasCompartilhadas === 'object' ? salvo.advertenciasCompartilhadas : {},
+        syncIrmaos: salvo.syncIrmaos && typeof salvo.syncIrmaos === 'object' ? salvo.syncIrmaos : { blacklist: {}, adv: {}, ids: [] },
         eventosRpg: salvo.eventosRpg && typeof salvo.eventosRpg === 'object' ? salvo.eventosRpg : { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] },
       };
     }
@@ -660,6 +663,168 @@ function agendarCoberturaIrmao(sock) {
   coberturaIrmao.timer = setInterval(() => verificarCoberturaIrmao(sock).catch(() => {}), 2 * 60000);
   if (coberturaIrmao.timer.unref) coberturaIrmao.timer.unref();
 }
+
+// ------------------------------------------------------------------
+// Trabalho conjunto Sants<->Haru: lista negra e advertências
+// compartilhadas por sinal interno no PV bot<->bot (mesmo padrão do
+// ping de cobertura; não é conversa nem comando natural). Só número
+// real (PN) sincroniza; dono/subdona/herdeiro/irmão nunca entram.
+// Id + timestamp evitam duplicar o mesmo evento ou sinal velho.
+// ------------------------------------------------------------------
+function garantirSyncIrmaos() {
+  if (!Array.isArray(CONFIG.blacklistCompartilhada)) CONFIG.blacklistCompartilhada = [];
+  if (!CONFIG.advertenciasCompartilhadas || typeof CONFIG.advertenciasCompartilhadas !== 'object') CONFIG.advertenciasCompartilhadas = {};
+  if (!CONFIG.syncIrmaos || typeof CONFIG.syncIrmaos !== 'object') CONFIG.syncIrmaos = { blacklist: {}, adv: {}, ids: [] };
+  if (!CONFIG.syncIrmaos.blacklist) CONFIG.syncIrmaos.blacklist = {};
+  if (!CONFIG.syncIrmaos.adv) CONFIG.syncIrmaos.adv = {};
+  if (!Array.isArray(CONFIG.syncIrmaos.ids)) CONFIG.syncIrmaos.ids = [];
+  return CONFIG;
+}
+function numeroRealSync(...jids) {
+  for (const jid of jids) {
+    if (jid && String(jid).endsWith('@s.whatsapp.net')) {
+      const numero = String(jid).split('@')[0].replace(/\D/g, '');
+      if (numero.length >= 8 && numero.length <= 15) return numero;
+    }
+  }
+  return '';
+}
+function numeroProtegidoSync(numero) {
+  if (!numero) return true;
+  const jid = `${numero}@s.whatsapp.net`;
+  return ehDonoOuSub(jid) || ehHerdeiro(jid) || ehIrmao(jid);
+}
+function advertenciaCompartilhadaDe(numero) {
+  garantirSyncIrmaos();
+  return numero ? Number(CONFIG.advertenciasCompartilhadas[numero] || 0) : 0;
+}
+async function enviarSinalIrmao(sock, tipo, numero, extra = '') {
+  const destino = CONFIG.haru && String(CONFIG.haru).endsWith('@s.whatsapp.net') ? CONFIG.haru : null;
+  if (!destino || !sock) return false;
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    await sock.sendMessage(destino, { text: `[SANTS-SYNC] tipo=${tipo} numero=${numero || '-'} id=${id} ts=${Date.now()}${extra ? ` ${extra}` : ''}` });
+    return true;
+  } catch { return false; }
+}
+async function sincronizarBlacklistLocal(sock, numero, tipo) {
+  garantirSyncIrmaos();
+  if (!numero || numeroProtegidoSync(numero)) return false;
+  if (tipo === 'blacklist-add' && !CONFIG.blacklistCompartilhada.includes(numero)) CONFIG.blacklistCompartilhada.push(numero);
+  if (tipo === 'blacklist-remove') CONFIG.blacklistCompartilhada = CONFIG.blacklistCompartilhada.filter((n) => n !== numero);
+  CONFIG.syncIrmaos.blacklist[numero] = Date.now();
+  salvarConfig();
+  return enviarSinalIrmao(sock, tipo, numero);
+}
+async function registrarAdvertenciaCompartilhada(sock, grupo, alvo, alt = null, forcarTotal = null) {
+  garantirSyncIrmaos();
+  grupo.advertencias = grupo.advertencias || {};
+  const numero = numeroRealSync(alt, alvo);
+  const pnJid = numero ? `${numero}@s.whatsapp.net` : null;
+  const seed = Math.max(grupo.advertencias[alvo] || 0, pnJid ? grupo.advertencias[pnJid] || 0 : 0,
+    numero ? CONFIG.advertenciasCompartilhadas[numero] || 0 : 0);
+  const total = forcarTotal !== null ? forcarTotal : seed + 1;
+  grupo.advertencias[alvo] = total;
+  if (numero && !numeroProtegidoSync(numero)) {
+    // Na 3ª a contagem zera (regra atual); o sinal leva total=3 pro
+    // irmão banir/blacklistar lá também, sem contar o evento 2x.
+    if (total >= 3) delete CONFIG.advertenciasCompartilhadas[numero];
+    else CONFIG.advertenciasCompartilhadas[numero] = total;
+    CONFIG.syncIrmaos.adv[numero] = Date.now();
+    salvarConfig();
+    await enviarSinalIrmao(sock, 'adv', numero, `total=${total}`).catch(() => {});
+  }
+  return total;
+}
+async function definirAdvertenciaCompartilhada(sock, numero, total) {
+  garantirSyncIrmaos();
+  if (!numero || numeroProtegidoSync(numero)) return false;
+  if (total > 0) CONFIG.advertenciasCompartilhadas[numero] = total;
+  else delete CONFIG.advertenciasCompartilhadas[numero];
+  CONFIG.syncIrmaos.adv[numero] = Date.now();
+  salvarConfig();
+  return enviarSinalIrmao(sock, 'adv', numero, `total=${total}`);
+}
+async function expulsarDeGruposConhecidos(sock, numero) {
+  const pnJid = `${numero}@s.whatsapp.net`;
+  for (const chatId of Object.keys(CONFIG.grupos || {})) {
+    try {
+      const meta = await sock.groupMetadata(chatId);
+      const part = (meta.participants || []).find((pp) =>
+        jidsDoParticipante(pp).some((j) => mesmoJid(j, pnJid)));
+      if (!part || part.admin) continue; // admin/dono/subdona/herdeiro/irmão não sai por sync
+      const ids = jidsDoParticipante(part);
+      if (ids.some((j) => ehDonoOuSub(j) || ehHerdeiro(j) || ehIrmao(j))) continue;
+      await sock.groupParticipantsUpdate(chatId, [jidDoParticipante(part)], 'remove').catch(() => {});
+    } catch {}
+  }
+}
+function aplicarBlacklistCompartilhada(numero, adicionar) {
+  garantirSyncIrmaos();
+  const pnJid = `${numero}@s.whatsapp.net`;
+  if (adicionar && !CONFIG.blacklistCompartilhada.includes(numero)) CONFIG.blacklistCompartilhada.push(numero);
+  if (!adicionar) CONFIG.blacklistCompartilhada = CONFIG.blacklistCompartilhada.filter((n) => n !== numero);
+  for (const chatId of Object.keys(CONFIG.grupos || {})) {
+    const grupo = configGrupo(chatId);
+    if (adicionar) {
+      if (!grupo.blacklist.includes(pnJid)) grupo.blacklist.push(pnJid);
+    } else {
+      grupo.blacklist = grupo.blacklist.filter((j) => String(j).split('@')[0].replace(/\D/g, '') !== numero);
+    }
+  }
+}
+async function processarSinalIrmao(sock, texto) {
+  const m = String(texto || '').trim().match(/^\[HARU-SYNC\]\s+tipo=([\w-]+)\s+numero=(\d{8,15}|-)\s+id=([\w-]+)\s+ts=(\d+)(?:\s+total=(\d+))?/);
+  if (!m) return false;
+  garantirSyncIrmaos();
+  const [, tipo, numeroBruto, id, tsBruto, totalBruto] = m;
+  const numero = numeroBruto === '-' ? '' : numeroBruto;
+  const ts = Number(tsBruto) || 0;
+  if (CONFIG.syncIrmaos.ids.includes(id)) return true; // mesmo evento, não duplica
+  CONFIG.syncIrmaos.ids.push(id);
+  if (CONFIG.syncIrmaos.ids.length > 200) CONFIG.syncIrmaos.ids = CONFIG.syncIrmaos.ids.slice(-200);
+  if (numero && numeroProtegidoSync(numero)) { salvarConfig(); return true; }
+  const categoria = tipo.startsWith('blacklist') ? 'blacklist' : 'adv';
+  if (numero && ts && ts < (CONFIG.syncIrmaos[categoria][numero] || 0)) { salvarConfig(); return true; }
+  if (numero) CONFIG.syncIrmaos[categoria][numero] = Math.max(ts, Date.now());
+  if (tipo === 'blacklist-add' && numero) {
+    aplicarBlacklistCompartilhada(numero, true);
+    salvarConfig();
+    await expulsarDeGruposConhecidos(sock, numero).catch(() => {});
+  } else if (tipo === 'blacklist-remove' && numero) {
+    aplicarBlacklistCompartilhada(numero, false);
+    salvarConfig();
+  } else if (tipo === 'adv' && numero) {
+    const total = Number(totalBruto || 0);
+    const pnJid = `${numero}@s.whatsapp.net`;
+    if (total >= 3) {
+      delete CONFIG.advertenciasCompartilhadas[numero];
+      for (const chatId of Object.keys(CONFIG.grupos || {})) delete configGrupo(chatId).advertencias[pnJid];
+      aplicarBlacklistCompartilhada(numero, true);
+      salvarConfig();
+      await expulsarDeGruposConhecidos(sock, numero).catch(() => {});
+    } else {
+      if (total > 0) CONFIG.advertenciasCompartilhadas[numero] = total;
+      else delete CONFIG.advertenciasCompartilhadas[numero];
+      for (const chatId of Object.keys(CONFIG.grupos || {})) {
+        const grupo = configGrupo(chatId);
+        grupo.advertencias = grupo.advertencias || {};
+        if (total > 0) grupo.advertencias[pnJid] = total;
+        else delete grupo.advertencias[pnJid];
+      }
+      salvarConfig();
+    }
+  } else if (tipo === 'adv-clear') {
+    CONFIG.advertenciasCompartilhadas = {};
+    salvarConfig();
+  }
+  return true;
+}
+// Um chama o outro: pedido de resumo/ocorrências (vigia do Haru)
+// chama o irmão no grupo marcando ele. Resumo continua só pro
+// mestre e pra mãe; cooldown e marcador anti-loop.
+const ultimoChamaIrmao = new Map();
+
 function decidirAlertaIrmao(motivo) {
   const m = String(motivo || '').toLowerCase();
   if (/racismo|racista|preconceito/.test(m)) return 'ban';
@@ -702,6 +867,7 @@ async function processarAlertaIrmao(sock, chatId, texto, msg) {
       grupo.blacklist = grupo.blacklist || [];
       if (!grupo.blacklist.includes(alvo)) grupo.blacklist.push(alvo);
       salvarConfig();
+      await sincronizarBlacklistLocal(sock, numero, 'blacklist-add').catch(() => {});
       await sock.sendMessage(chatId, {
         text: `🚫 @${numero} expulso e na lista negra: ${motivo}. Meu irmão viu, eu decidi. 👻🏮`,
         mentions: [alvo],
@@ -727,15 +893,14 @@ async function processarAlertaIrmao(sock, chatId, texto, msg) {
     }).catch(() => {});
     return true;
   }
-  grupo.advertencias = grupo.advertencias || {};
-  grupo.advertencias[alvo] = (grupo.advertencias[alvo] || 0) + 1;
-  const totalAdv = grupo.advertencias[alvo];
+  const totalAdv = await registrarAdvertenciaCompartilhada(sock, grupo, alvo);
   salvarConfig();
   if (totalAdv >= 3) {
     try {
       await sock.groupParticipantsUpdate(chatId, [alvo], 'remove');
       grupo.blacklist = grupo.blacklist || [];
       if (!grupo.blacklist.includes(alvo)) grupo.blacklist.push(alvo);
+      await sincronizarBlacklistLocal(sock, numero, 'blacklist-add').catch(() => {});
       delete grupo.advertencias[alvo];
       salvarConfig();
       await sock.sendMessage(chatId, {
@@ -1774,7 +1939,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       if (!alvoMais) { await responderNat(`Não sei quem é ${mNat[2]} ainda. Marca a pessoa pra mim.`); return true; }
       const gNat = configGrupo(chatId);
       if (/desmuta/i.test(mNat[1])) { gNat.mutes = gNat.mutes.filter((id) => id !== alvoMais); if (gNat.muteChato) delete gNat.muteChato[alvoMais]; salvarConfig(); await responderNat(`Pronto! Desmutei o ${mNat[2]}.`); }
-      else if (/adverte/i.test(mNat[1])) { gNat.advertencias = gNat.advertencias || {}; gNat.advertencias[alvoMais] = (gNat.advertencias[alvoMais] || 0) + 1; salvarConfig(); await responderNat(`Adverti o ${mNat[2]}. Ele está com ${gNat.advertencias[alvoMais]} advertência(s).`); }
+      else if (/adverte/i.test(mNat[1])) { const totalNat = await registrarAdvertenciaCompartilhada(sock, gNat, alvoMais); salvarConfig(); await responderNat(`Adverti o ${mNat[2]}. Ele está com ${totalNat} advertência(s).`); }
       else {
         try { await sock.groupParticipantsUpdate(chatId, [alvoMais], /promove/i.test(mNat[1]) ? 'promote' : 'demote'); await responderNat(/promove/i.test(mNat[1]) ? `Pronto! Promovi o ${mNat[2]} a admin.` : `Pronto! Rebaixei o ${mNat[2]}.`); }
         catch { await responderNat('Não consegui. Preciso ser admin do grupo.'); }
@@ -3159,7 +3324,7 @@ async function iniciar() {
         const fakesRemovidos = [];
         for (const p of participants) {
           const jids = jidsDoParticipante(p);
-          const naBlacklist = jids.some((j) => cfg.blacklist.includes(j));
+          const naBlacklist = jids.some((j) => cfg.blacklist.includes(j)) || jids.some((j) => numeroRealSync(j) && (garantirSyncIrmaos().blacklistCompartilhada || []).includes(numeroRealSync(j)));
           // Anti-fake: número de fora do Brasil (+55) que entra é expulso.
           // Sem número conhecido (só LID), não expulsa para não errar.
           const telefoneFake = jidTelefoneDoParticipante(p);
@@ -3176,7 +3341,7 @@ async function iniciar() {
         }
         if (paraRemover.length > 0) {
           await sock.groupParticipantsUpdate(id, paraRemover, 'remove').catch(() => {});
-          for (const jidFake of fakesRemovidos) { if (!cfg.blacklist.includes(jidFake)) { cfg.blacklist.push(jidFake); salvarConfig(); }
+          for (const jidFake of fakesRemovidos) { if (!cfg.blacklist.includes(jidFake)) { cfg.blacklist.push(jidFake); salvarConfig(); await sincronizarBlacklistLocal(sock, numeroRealSync(jidFake), 'blacklist-add').catch(() => {}); }
             await sock.sendMessage(id, {
               text: textoBanido(jidFake, 'número fake/estrangeiro (anti-fake)'),
               mentions: [jidFake],
@@ -3323,6 +3488,10 @@ async function iniciar() {
         coberturaIrmao.alertado = false;
         return;
       }
+      if (/^\[HARU-SYNC\]/.test(textoSinal)) {
+        await processarSinalIrmao(sock, textoSinal).catch(() => {});
+        return;
+      }
     }
     // Grupo banido (!bangp): as pessoas do grupo ficam banidas de usar
     // o bot — só o dono continua usando (inclusive !unbangp de dentro
@@ -3394,6 +3563,40 @@ async function iniciar() {
     // Com prefixo (!) ou sem prefixo (D, S, take, ban...).
     // Texto normal de conversa devolve null e o bot ignora em silêncio.
     let interpretado = interpretarComando(texto);
+    // Um chama o outro: resumo/ocorrências é vigia do Haru. Chama o
+    // irmão no grupo marcando ele (cooldown + marcador anti-loop).
+    // Resumo continua só pro mestre e pra mãe.
+    if (ehGrupoMsg && !souIrmao && texto && !/\[SANTS-CHAMA\]|\[HARU-CHAMA\]/.test(texto)) {
+      const ctxChama = contextoDaMensagem(msg);
+      const idsBotChama = [sock.user?.id, sock.user?.lid].filter(Boolean);
+      const chamadoChama = /\bsants\b/i.test(texto)
+        || (ctxChama?.mentionedJid || []).some((jid) => idsBotChama.some((id) => mesmoJid(jid, id)))
+        || (!!ctxChama?.participant && idsBotChama.some((id) => mesmoJid(ctxChama.participant, id)));
+      const pedidoResumo = ['resumo', 'ocorrencias', 'ocorrências'].includes(interpretado?.comando || '')
+        || (chamadoChama && /\b(resumo|ocorrencias|ocorrências)\b|o que aconteceu|quem (xingou|quebrou)/i.test(texto));
+      if (pedidoResumo) {
+        if (!souDonoOuSub) {
+          await sock.sendMessage(chatId, {
+            text: `👻 @${remetente.split('@')[0]}, o resumo da vigia é só pro mestre e pra mãe. 🏮`,
+            mentions: [remetente],
+          }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        const irmaoJid = CONFIG.haru || CONFIG.haruLid;
+        if (irmaoJid) {
+          const chaveChama = `${chatId}:${remetente}`;
+          if (Date.now() - (ultimoChamaIrmao.get(chaveChama) || 0) >= 2 * 60000) {
+            ultimoChamaIrmao.set(chaveChama, Date.now());
+            const tratChama = souDono ? 'mestre' : 'mãe';
+            await sock.sendMessage(chatId, {
+              text: `👻 ${tratChama}, isso é com meu irmão @${String(irmaoJid).split('@')[0]}. Ei, irmãozinho, manda o resumo da vigia aqui. [SANTS-CHAMA] papel=${souDono ? 'dono' : 'subdona'}`,
+              mentions: [irmaoJid],
+            }, { quoted: msg }).catch(() => {});
+          }
+          return;
+        }
+      }
+    }
     // Jogo da velha: só escrever o número (1-9) no grupo já marca,
     // e escrever "resetar" reinicia o jogo.
     if (!interpretado && jogosVelha.has(chatId)) {
@@ -3537,6 +3740,7 @@ async function iniciar() {
         const blacklistAutomaticaProtecao = async (motivo) => {
           const jaEstava = cfgGrupo.blacklist.includes(remetente);
           if (!jaEstava) { cfgGrupo.blacklist.push(remetente); salvarConfig(); }
+          await sincronizarBlacklistLocal(sock, numeroRealSync(remetenteAlt, remetente), 'blacklist-add').catch(() => {});
           const participantesAdm = await participantesDoGrupo(sock, chatId).catch(() => []);
           const admins = participantesAdm.filter((p) => p.admin === 'admin' || p.admin === 'superadmin').map((p) => p.id).filter(Boolean);
           await sock.sendMessage(chatId, {
@@ -3669,8 +3873,7 @@ async function iniciar() {
               const sorteioXing = Math.random();
               const banDiretoXing = qtdXing >= 2 ? sorteioXing < 0.5 : sorteioXing < 0.15;
               const mutaDiretoXing = !banDiretoXing && (qtdXing >= 2 || sorteioXing < 0.3);
-              cfgGrupo.advertencias[remetente] = banDiretoXing ? 3 : (cfgGrupo.advertencias[remetente] || 0) + 1;
-              const nAdvSants = cfgGrupo.advertencias[remetente];
+              const nAdvSants = await registrarAdvertenciaCompartilhada(sock, cfgGrupo, remetente, remetenteAlt, banDiretoXing ? 3 : null);
               salvarConfig();
               if (mutaDiretoXing && nAdvSants < 3) {
                 if (!cfgGrupo.mutes.includes(remetente)) cfgGrupo.mutes.push(remetente);
@@ -3710,8 +3913,7 @@ async function iniciar() {
               if (ehAdmin(participantesSpam, remetente)) {
                 await avisar(`🚫 @${remetente.split('@')[0]} para de floodar o grupo!`);
               } else {
-                cfgGrupo.advertencias[remetente] = (cfgGrupo.advertencias[remetente] || 0) + 1;
-                const nAdvSpam = cfgGrupo.advertencias[remetente];
+                const nAdvSpam = await registrarAdvertenciaCompartilhada(sock, cfgGrupo, remetente, remetenteAlt);
                 salvarConfig();
                 if (nAdvSpam >= 3) {
                   delete cfgGrupo.advertencias[remetente];
@@ -3732,7 +3934,7 @@ async function iniciar() {
           }
         }
         // Mute / blacklist: a mensagem é apagada (o bot precisa ser admin).
-        if (cfgGrupo.mutes.includes(remetente) || cfgGrupo.blacklist.includes(remetente)) {
+        if (cfgGrupo.mutes.includes(remetente) || cfgGrupo.blacklist.includes(remetente) || (numeroRealSync(remetenteAlt, remetente) && (garantirSyncIrmaos().blacklistCompartilhada || []).includes(numeroRealSync(remetenteAlt, remetente)))) {
           await apagarAtual();
           // Mute do "tá chato, pode banir": continuar mandando mensagem
           // (5 em 5 minutos) vira ban de verdade. Dono/subdona e herdeiro
@@ -3825,8 +4027,7 @@ async function iniciar() {
             } else if (cfgGrupo.antipalavrao && temPalavrao(textoFiltro)) {
               // Anti-palavrão: apaga e dá advertência; 3 advertências = ban.
               await apagarAtual(); {
-                cfgGrupo.advertencias[remetente] = (cfgGrupo.advertencias[remetente] || 0) + 1;
-                const nAdvXing = cfgGrupo.advertencias[remetente];
+                const nAdvXing = await registrarAdvertenciaCompartilhada(sock, cfgGrupo, remetente, remetenteAlt);
                 salvarConfig();
                 if (nAdvXing >= 3) {
                   delete cfgGrupo.advertencias[remetente];
@@ -4140,6 +4341,7 @@ async function iniciar() {
               await responder(`🚫 @${pendenteBl.alvo.split('@')[0]} já estava na lista negra. Se entrar de novo, eu expulso na hora! 👻`, { mentions: [pendenteBl.alvo] });
             } else {
               gBl.blacklist.push(pendenteBl.alvo); salvarConfig();
+              await sincronizarBlacklistLocal(sock, numeroRealSync(await pnDeJid(sock, pendenteBl.alvo).catch(() => null), pendenteBl.alvo), 'blacklist-add').catch(() => {});
               await responder(`🚫 Pronto! @${pendenteBl.alvo.split('@')[0]} entrou pra lista negra. Se voltar pro grupo, eu expulso automaticamente! 👻\nPra tirar: ${PREFIXO}unblacklist (mostra a lista numerada)`, { mentions: [pendenteBl.alvo] });
             }
           } else {
@@ -9090,6 +9292,7 @@ async function iniciar() {
           const removerDaBlacklist = async (id) => {
             g.blacklist = g.blacklist.filter((x) => x !== id);
             salvarConfig();
+            await sincronizarBlacklistLocal(sock, numeroRealSync(await pnDeJid(sock, id).catch(() => null), id), 'blacklist-remove').catch(() => {});
             await responder(`✅ @${id.split('@')[0]} saiu da blacklist.`, { mentions: [id] });
           };
           // @pessoa marcada ou mensagem citada: resolve LID -> telefone
@@ -9164,6 +9367,7 @@ async function iniciar() {
           g.blacklist.push(alvo);
           salvarConfig();
         }
+        await sincronizarBlacklistLocal(sock, numeroRealSync(await pnDeJid(sock, alvo).catch(() => null), alvo), 'blacklist-add').catch(() => {});
         await responder(`🚫 @${alvo.split('@')[0]} entrou para a blacklist.`, { mentions: [alvo] });
         return;
       }
@@ -9192,8 +9396,7 @@ async function iniciar() {
           return;
         }
         const g = configGrupo(chatId);
-        g.advertencias[alvo] = (g.advertencias[alvo] || 0) + 1;
-        const n = g.advertencias[alvo];
+        const n = await registrarAdvertenciaCompartilhada(sock, g, alvo, await pnDeJid(sock, alvo).catch(() => null));
         salvarConfig();
         if (n >= 3) {
           delete g.advertencias[alvo];
@@ -9220,7 +9423,8 @@ async function iniciar() {
           return;
         }
         const g = configGrupo(chatId);
-        const atual = g.advertencias[alvo] || 0;
+        const numeroAdv = numeroRealSync(await pnDeJid(sock, alvo).catch(() => null), alvo);
+        const atual = Math.max(g.advertencias[alvo] || 0, advertenciaCompartilhadaDe(numeroAdv));
         if (comando === 'advs') {
           await responder(`⚠️ @${alvo.split('@')[0]} tem ${atual}/3 advertência(s).`, { mentions: [alvo] });
           return;
@@ -9231,6 +9435,7 @@ async function iniciar() {
         }
         if (atual <= 1) delete g.advertencias[alvo];
         else g.advertencias[alvo] = atual - 1;
+        await definirAdvertenciaCompartilhada(sock, numeroAdv, Math.max(0, atual - 1)).catch(() => {});
         salvarConfig();
         await responder(`✅ Tirei uma advertência de @${alvo.split('@')[0]}. Agora: ${(g.advertencias[alvo] || 0)}/3.`, { mentions: [alvo] });
         return;
