@@ -731,14 +731,28 @@ async function enviarBotoesPlay(sock, chatId, msg, busca, info = null) {
   ];
   try {
     let header = null;
-    if (info?.thumb) {
+    // Capa: thumb do resultado ou, se não vier, a do próprio vídeo.
+    const idVideo = String(info?.url || '').match(/[?&]v=([\w-]{6,})/)?.[1];
+    const urlCapa = info?.thumb || (idVideo ? `https://i.ytimg.com/vi/${idVideo}/hqdefault.jpg` : null);
+    if (urlCapa) {
       try {
-        const midia = await prepareWAMessageMedia(
-          { image: { url: info.thumb } },
-          { upload: sock.waUploadToServer },
-        );
-        if (midia?.imageMessage) header = { hasMediaAttachment: true, imageMessage: midia.imageMessage };
-      } catch {}
+        const resCapa = await fetch(urlCapa, { signal: AbortSignal.timeout(15000) });
+        if (resCapa.ok) {
+          const bufferCapa = Buffer.from(await resCapa.arrayBuffer());
+          const midia = await prepareWAMessageMedia(
+            { image: bufferCapa },
+            { upload: sock.waUploadToServer },
+          );
+          if (midia?.imageMessage) {
+            header = {
+              title: '👻🏮 SANTS PLAY 🏮👻',
+              subtitle: info?.titulo || busca,
+              hasMediaAttachment: true,
+              imageMessage: midia.imageMessage,
+            };
+          }
+        }
+      } catch (e) { console.error('Capa do play falhou:', e?.message || e); }
     }
     const conteudo = generateWAMessageFromContent(chatId, {
       viewOnceMessage: { message: { interactiveMessage: {
