@@ -2064,7 +2064,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       return true;
     }
 
-    if ((mNat = tNat.match(/muda(?:r)? o nome do grupo (?:para|pra) (.+)/i))) {
+    if ((mNat = tNat.match(/(?:muda(?:r)?|troca(?:r)?|altera(?:r)?) (?:o )?nome do grupo (?:para|pra) (.+)/i))) {
       try { await sock.groupUpdateSubject(chatId, mNat[1].trim()); await responderNat('Pronto! Mudei o nome do grupo.'); }
       catch { await responderNat('Não consegui mudar o nome. Preciso ser admin do grupo.'); }
       return true;
