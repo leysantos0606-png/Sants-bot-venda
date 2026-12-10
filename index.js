@@ -714,8 +714,6 @@ async function enviarBotoesPlay(sock, chatId, msg, busca, info = null) {
   const dur = Number(info?.duracao) || 0;
   const durTexto = dur ? `${Math.floor(dur / 60)}:${String(Math.floor(dur % 60)).padStart(2, '0')}` : null;
   const corpo = [
-    '👻🏮 *SANTS PLAY* 🏮👻',
-    '',
     `🎵 *${info?.titulo || busca}*`,
     info?.canal ? `🎤 Canal: ${info.canal}` : null,
     durTexto ? `⏱️ Duração: ${durTexto}` : null,
@@ -3877,8 +3875,15 @@ async function iniciar() {
     let interpretado = interpretarComando(texto);
     // Clique nos botões do play (ou responder áudio/vídeo/documento).
     {
-      const respBotao = msg.message?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
-        || msg.message?.buttonsResponseMessage?.selectedButtonId || '';
+      let mBotao = msg.message || {};
+      for (let i = 0; i < 4; i++) {
+        const dentroBotao = mBotao.viewOnceMessage?.message || mBotao.viewOnceMessageV2?.message
+          || mBotao.ephemeralMessage?.message;
+        if (!dentroBotao) break;
+        mBotao = dentroBotao;
+      }
+      const respBotao = mBotao.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
+        || mBotao.buttonsResponseMessage?.selectedButtonId || '';
       let formatoEscolhido = null;
       try { formatoEscolhido = JSON.parse(respBotao)?.id?.split(':')[1] || null; } catch {}
       if (!formatoEscolhido && String(respBotao).startsWith('playformato:')) formatoEscolhido = String(respBotao).split(':')[1];
@@ -3889,7 +3894,6 @@ async function iniciar() {
       }
       if (formatoEscolhido && playPendente.has(chatId)) {
         const pendente = playPendente.get(chatId);
-        playPendente.delete(chatId);
         if (Date.now() - pendente.quando < 10 * 60000) {
           interpretado = { comando: 'play', args: [`__formato:${formatoEscolhido}`, pendente.busca], partes: [] };
         }
