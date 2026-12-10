@@ -710,7 +710,52 @@ function permitirJogadaIrmao(chatId, ehInicio) {
 
 // Cobertura entre irmãos: ping interno no PV bot<->bot (não é conversa,
 // não ativa comando natural). Sem pong no prazo, avisa dono/subdona no PV.
-const coberturaIrmao = { pendenteDesde: 0, ultimoPing: 0, ultimoPong: 0, alertado: false, timer: null };
+const coberturaIrmao = { pendenteDesde: 0, ultimoPing: 0, ultimoPong: 0, alertado: false, timer: null, aguardandoPong: [] };
+const TIMEOUT_CHECAGEM_IRMAO_MS = 20000;
+const ultimaChecagemIrmaoPorChat = new Map();
+function registrarPongIrmao() {
+  coberturaIrmao.ultimoPong = Date.now();
+  coberturaIrmao.pendenteDesde = 0;
+  coberturaIrmao.alertado = false;
+  const aguardando = coberturaIrmao.aguardandoPong.splice(0);
+  for (const resolver of aguardando) resolver(true);
+}
+// Checagem REAL a pedido do dono/subdona: manda o ping interno agora e
+// espera o pong. Nunca responde de cabeça nem finge que olhou.
+async function checarIrmaoOnline(sock, timeoutMs = TIMEOUT_CHECAGEM_IRMAO_MS) {
+  const destino = CONFIG.haru && String(CONFIG.haru).endsWith('@s.whatsapp.net') ? CONFIG.haru : null;
+  if (!destino) return { estado: 'sem-registro' };
+  if (!sock) return { estado: 'erro' };
+  const inicio = Date.now();
+  let resolverPong;
+  const promessaPong = new Promise((r) => { resolverPong = r; });
+  coberturaIrmao.aguardandoPong.push(resolverPong);
+  try {
+    await sock.sendMessage(destino, { text: `[SANTS-PING] ${inicio}` });
+  } catch {
+    coberturaIrmao.aguardandoPong = coberturaIrmao.aguardandoPong.filter((r) => r !== resolverPong);
+    return { estado: 'erro' };
+  }
+  coberturaIrmao.ultimoPing = inicio;
+  coberturaIrmao.pendenteDesde = inicio;
+  const respondeu = await Promise.race([
+    promessaPong,
+    new Promise((r) => { const t = setTimeout(() => r(false), timeoutMs); if (t.unref) t.unref(); }),
+  ]);
+  coberturaIrmao.aguardandoPong = coberturaIrmao.aguardandoPong.filter((r) => r !== resolverPong);
+  if (respondeu) return { estado: 'online', ms: Date.now() - inicio };
+  return { estado: 'sem-resposta', segundos: Math.round(timeoutMs / 1000) };
+}
+function pedidoIrmaoOnline(textoOriginal) {
+  const t = normalizarTchau(textoOriginal).replace(/@\d+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  const irmao = /\b(haru|irmao|irmaozinho)\b/.test(t);
+  const estado = /\b(online|acordado|vivo|ligado|respondendo|responde|responder|ai|de pe|funcionando)\b/.test(t);
+  const olhar = /\b(ver|ve|olha|olhar|checa|checar|confere|conferir|testa|testar)\b/.test(t);
+  if (irmao && (estado || olhar)) return true;
+  if (olhar && estado) return true;
+  return false;
+}
 const ultimoAvisoPvCobertura = new Map();
 async function avisarPvDonoSubCobertura(sock, texto) {
   const agora = Date.now();
@@ -3628,9 +3673,7 @@ async function iniciar() {
         return;
       }
       if (/^\[HARU-PONG\]/.test(textoSinal)) {
-        coberturaIrmao.ultimoPong = Date.now();
-        coberturaIrmao.pendenteDesde = 0;
-        coberturaIrmao.alertado = false;
+        registrarPongIrmao();
         return;
       }
       if (/^\[HARU-SYNC\]/.test(textoSinal)) {
@@ -3710,6 +3753,32 @@ async function iniciar() {
       } else if (!/\b(nao|para|chega)\b/.test(tDono)
         && /\b(podem conversar|conversar de novo|falar de novo|conversa com (o |seu )?irmao|fala com (o |seu )?irmao|conversem)\b/.test(tDono)) {
         reabrirConversaIrmao(chatId);
+      }
+    }
+    // Dono/subdona perguntando se o Haru tá online: checagem REAL pelo
+    // ping interno, antes da IA (ela não pode fingir que vai olhar).
+    // Vale natural ("ver se o Haru tá online", "olha dnv" depois de uma
+    // checagem recente) e comando (#irmaoonline).
+    if (souDonoOuSub && !souIrmao && texto && !CONFIG.botDesligado) {
+      const tOnline = normalizarTchau(texto).trim();
+      const comandoOnline = new RegExp(`^\\${PREFIXO}(irmaoonline|haruonline)\\b`).test(tOnline)
+        || (Array.isArray(CONFIG.multiprefix) && CONFIG.multiprefix.some((pf) => new RegExp(`^\\${pf}(irmaoonline|haruonline)\\b`).test(tOnline)));
+      const olharDeNovo = /^(sants[,! ]*)?(olha|ve|checa|confere)( ai)? (dnv|de novo|outra vez|novamente)[.!?]*$/.test(tOnline)
+        && Date.now() - (ultimaChecagemIrmaoPorChat.get(chatId) || 0) < 30 * 60000;
+      if (comandoOnline || pedidoIrmaoOnline(texto) || olharDeNovo) {
+        ultimaChecagemIrmaoPorChat.set(chatId, Date.now());
+        const tratOnline = souDono ? 'mestre' : 'mãe';
+        await sock.sendMessage(chatId, { text: `👁️ Checando o Haru de verdade agora, ${tratOnline}. Mandei o sinal interno pra ele. 👻` }, { quoted: msg }).catch(() => {});
+        const rOnline = await checarIrmaoOnline(sock);
+        const textoOnline = rOnline.estado === 'online'
+          ? `👁️ O Haru tá online, ${tratOnline}! Respondeu meu sinal em ${Math.max(1, Math.round(rOnline.ms / 1000))}s. 👻`
+          : rOnline.estado === 'sem-resposta'
+            ? `👁️ O Haru não respondeu meu sinal em ${rOnline.segundos}s, ${tratOnline}. Pode estar caído ou sem rede. 👻`
+            : rOnline.estado === 'sem-registro'
+              ? `👁️ Não tenho o número do Haru registrado, ${tratOnline}. Registra com ${PREFIXO}setharu <número>. 👻`
+              : `👁️ Não consegui mandar o sinal pro Haru, ${tratOnline}. Tenta de novo. 👻`;
+        await sock.sendMessage(chatId, { text: textoOnline }, { quoted: msg }).catch(() => {});
+        return;
       }
     }
     // Irmão Haru: sem permissão do dono/subdona, ela ignora ele
