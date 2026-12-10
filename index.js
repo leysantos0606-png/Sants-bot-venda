@@ -1355,6 +1355,17 @@ const ultimoAvisoCooldown = new Map();
 const historicoIA = new Map();
 const nomesRecentes = new Map();
 const nomesPorJid = new Map();
+// Nomes aprendidos das mensagens (pushName) persistidos: sem isso o
+// #atualizar zerava a memória e o #qc voltava a mostrar @número.
+try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'nomes.json'), 'utf8')))) if (k && v) nomesPorJid.set(k, String(v).slice(0, 60)); } catch {}
+let salvarNomesTimer = null;
+function salvarNomesQc() {
+  if (salvarNomesTimer) return;
+  salvarNomesTimer = setTimeout(() => {
+    salvarNomesTimer = null;
+    try { fs.writeFileSync(path.join(__dirname, 'nomes.json'), JSON.stringify(Object.fromEntries([...nomesPorJid.entries()].slice(-2000)))); } catch {}
+  }, 5000);
+}
 const midiasViewOnce = new Map();
 const mensagensGuardadas = new Map();
 try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
@@ -1963,7 +1974,7 @@ function ehAdmin(participantes, userId) {
 
 async function figurinhaBalao(nome, texto, foto) {
   const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  const palavras = String(texto || '').slice(0, 220).split(/\s+/);
+  const palavras = String(texto || '').slice(0, 220).split(/\s+/).flatMap((p) => p.length > 24 ? p.match(/.{1,24}/g) : [p]);
   const linhas = []; let linha = '';
   for (const p of palavras) { if ((linha + ' ' + p).trim().length > 24) { linhas.push(linha.trim()); linha = p; } else linha += ' ' + p; }
   if (linha.trim()) linhas.push(linha.trim());
@@ -3250,7 +3261,7 @@ async function iniciar() {
     // O dono/subdona pode estar salvo com o número — por isso as
     // verificações de dono consideram as duas formas.
     const remetenteAlt = msg.key.participantAlt || msg.key.remoteJidAlt || null;
-    if (msg.pushName) { nomesPorJid.set(remetente, msg.pushName); if (remetenteAlt) nomesPorJid.set(remetenteAlt, msg.pushName); }
+    if (msg.pushName) { nomesPorJid.set(remetente, msg.pushName); if (remetenteAlt) nomesPorJid.set(remetenteAlt, msg.pushName); salvarNomesQc(); }
     const souDono = ehDono(remetente) || (remetenteAlt ? ehDono(remetenteAlt) : false);
     const souDonoOuSub =
       souDono || ehSubdono(remetente) || (remetenteAlt ? ehSubdono(remetenteAlt) : false);
@@ -4605,7 +4616,18 @@ async function iniciar() {
         if (!alvoQc && ctxQc.participant) alvoQc = ctxQc.participant;
         if (!alvoQc || !textoQc) { await responder(comando === 'qc' ? '💬 Responda a mensagem da pessoa com !qc ou use !qc @pessoa texto' : '💬 Use !fakechat @pessoa texto'); return; }
         let nomeQc = '@' + alvoQc.split('@')[0];
-        try { const ps = await participantesDoGrupo(sock, chatId); const p = ps.find((x) => mesmoJid(x.id, alvoQc) || mesmoJid(x.lid, alvoQc) || mesmoJid(x.phoneNumber, alvoQc)); nomeQc = (ehDono(alvoQc) ? 'Haruki' : ehSubdono(alvoQc) ? 'Momor' : ehIrmao(alvoQc) ? 'Haru' : [...nomesPorJid.entries()].find(([jid]) => mesmoJid(jid, alvoQc))?.[1]) || p?.notify || p?.name || p?.verifiedName || p?.pushName || [...(nomesRecentes.get(chatId)?.entries() || [])].find(([,jid]) => mesmoJid(jid, alvoQc))?.[0] || nomeQc; if (nomeQc && !nomeQc.startsWith('@')) nomeQc = nomeQc.replace(/^./, c => c.toUpperCase()); } catch {}
+        try {
+          const candidatosQc = [alvoQc, ctxQc.participantPn, ctxQc.participant_pn].filter(Boolean);
+          const pnAlvoQc = await pnDeJid(sock, alvoQc).catch(() => null);
+          if (pnAlvoQc) candidatosQc.push(pnAlvoQc);
+          try { const lidAlvoQc = await sock.signalRepository?.lidMapping?.getLIDForPN?.(pnAlvoQc || alvoQc); if (lidAlvoQc) candidatosQc.push(lidAlvoQc); } catch {}
+          const algumQc = (fn) => candidatosQc.some(fn);
+          const ps = await participantesDoGrupo(sock, chatId);
+          const p = ps.find((x) => jidsDoParticipante(x).some((j) => candidatosQc.some((c) => mesmoJid(j, c))));
+          const nomeCacheQc = candidatosQc.map((c) => nomesPorJid.get(c)).find(Boolean) || [...nomesPorJid.entries()].find(([jid]) => candidatosQc.some((c) => mesmoJid(jid, c)))?.[1];
+          nomeQc = (algumQc((c) => ehDono(c) || c === CONFIG.donoLid) ? 'Haruki' : algumQc((c) => ehSubdono(c) || (CONFIG.subdonosLid || []).includes(c)) ? 'Momor' : algumQc((c) => ehIrmao(c)) ? 'Haru' : nomeCacheQc) || p?.notify || p?.name || p?.verifiedName || p?.pushName || p?.username || [...(nomesRecentes.get(chatId)?.entries() || [])].find(([,jid]) => candidatosQc.some((c) => mesmoJid(jid, c)))?.[0] || nomeQc;
+          if (nomeQc && !nomeQc.startsWith('@')) nomeQc = nomeQc.replace(/^./, c => c.toUpperCase());
+        } catch {}
         let fotoQc = null;
         try { const u = await sock.profilePictureUrl(alvoQc, 'image'); if (u) { const r = await fetch(u); if (r.ok) fotoQc = Buffer.from(await r.arrayBuffer()); } } catch {}
         const webpQc = await figurinhaBalao(nomeQc, textoQc, fotoQc).catch(() => null);
