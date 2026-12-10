@@ -4529,10 +4529,19 @@ async function iniciar() {
         const nomeRemetente = String(msg.pushName || '').trim().slice(0, 40);
         const rotuloAlvo = alvoRecado === 'subdona' ? 'minha mãe' : 'meu mestre';
         try {
-          await sock.sendMessage(destinoRecado, {
-            text: `💌 *Recado para você, ${alvoRecado === 'subdona' ? 'mãe' : 'mestre'}!*\n\nDe: ${nomeRemetente || 'alguém'} (@${remetente.split('@')[0]})\nOnde: ${ehGrupoMsg ? 'num grupo' : 'no privado'}\n\n"${textoRecado.slice(0, 1000)}"`,
-            mentions: [remetente],
-          });
+          // Recado da subdona: só o dono é notificado. Recado de
+          // qualquer outra pessoa: dono e subdona são notificados.
+          const souSubRecado = souDonoOuSub && !souDono;
+          const jidSubRecado = (CONFIG.subdonos || []).find((j) => String(j).endsWith('@s.whatsapp.net'));
+          const destinosRecado = souSubRecado || !jidSubRecado
+            ? [destinoRecado]
+            : [destinoRecado, jidSubRecado];
+          for (const destRec of destinosRecado) {
+            await sock.sendMessage(destRec, {
+              text: `💌 *Recado para você, ${destRec === destinoRecado ? 'mestre' : 'mãe'}!*\n\nDe: ${nomeRemetente || 'alguém'} (@${remetente.split('@')[0]})\nOnde: ${ehGrupoMsg ? 'num grupo' : 'no privado'}\n\n"${textoRecado.slice(0, 1000)}"`,
+              mentions: [remetente],
+            });
+          }
           await sock.sendMessage(chatId, {
             text: `💌 Pronto! Mandei o recado pra ${rotuloAlvo} agora mesmo.`,
           }, { quoted: msg }).catch(() => {});
