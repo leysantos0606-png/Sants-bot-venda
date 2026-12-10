@@ -3718,11 +3718,15 @@ async function iniciar() {
       let formatoB = null;
       try { formatoB = JSON.parse(respB)?.id?.split(':')[1] || null; } catch {}
       if (!formatoB) {
-        const corpoB = String(mB.interactiveResponseMessage?.body?.text || mB.buttonsResponseMessage?.selectedDisplayText || '');
+        const corpoB = String(mB.interactiveResponseMessage?.body?.text || mB.buttonsResponseMessage?.selectedDisplayText || mB.templateButtonReplyMessage?.selectedDisplayText || '');
         const mCorpoB = corpoB.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\b(audio|video|documento)\b/i);
         if (mCorpoB) formatoB = mCorpoB[1].toLowerCase();
       }
-      if (formatoB && (mB.interactiveResponseMessage || mB.buttonsResponseMessage)) {
+      if (!formatoB) {
+        const mJsonB = JSON.stringify(mB).match(/playformato:(audio|video|documento)/i);
+        if (mJsonB) formatoB = mJsonB[1].toLowerCase();
+      }
+      if (formatoB && (mB.interactiveResponseMessage || mB.buttonsResponseMessage || mB.templateButtonReplyMessage || JSON.stringify(mB).includes('playformato:'))) {
         let pendenteB = playPendente.get(chatId) || CONFIG.playPendente?.[chatId] || null;
         if (!pendenteB) {
           const citadaB = JSON.stringify(mB.interactiveResponseMessage?.contextInfo?.quotedMessage || {});
