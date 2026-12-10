@@ -1823,12 +1823,14 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     const querAudio = responderAudio || /manda (um )?áudio|fala em áudio|responde em áudio|quero ouvir sua voz/i.test(textoUsuario);
     if (querAudio) {
       let vozEnviada = false;
+      let erroVoz = null;
       for (let tentativa = 0; tentativa < 3 && !vozEnviada; tentativa++) {
         try { await enviarVozSants(sock, chatId, msg, resposta.texto); vozEnviada = true; }
-        catch (e) { if (tentativa === 2) console.error('Erro na voz da Sants:', e?.message || e); }
+        catch (e) { erroVoz = e; if (String(e?.message || e).includes('429')) break; }
       }
       if (!vozEnviada) {
-        try { await enviarVozSants(sock, chatId, msg, 'Não entendi o que você falou. Manda o áudio de novo pra mim?'); } catch {}
+        console.error('Erro na voz da Sants:', erroVoz?.message || erroVoz);
+        await sock.sendMessage(chatId, { text: resposta.texto + '\n\n(voz falhou: ' + String(erroVoz?.message || 'erro').slice(0, 120) + ')' }, { quoted: msg }).catch(() => {});
       }
     } else {
       await sock.sendMessage(chatId, { text: resposta.texto }, { quoted: msg });
