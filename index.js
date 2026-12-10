@@ -4490,6 +4490,26 @@ async function iniciar() {
 
 
 
+    // Dono/subdona perguntando se tem recado: responde de verdade
+    // olhando os pendentes guardados, sem a IA inventar que não tem.
+    if (texto && souDonoOuSub && !interpretado
+      && /(?:tem|têm|chegou|algum|alguma|quais|meus|minhas)[^.!?]*recado|recado[^.!?]*(?:pra mim|para mim|meu|minha)/i.test(texto)) {
+      const todosRecados = [];
+      for (const gRec of Object.values(CONFIG.grupos || {})) {
+        for (const r of (gRec.recadosPendentes || [])) todosRecados.push(r);
+        gRec.recadosPendentes = [];
+      }
+      if (todosRecados.length) salvarConfig();
+      const rotuloQuem = souDono ? 'mestre' : 'mãe';
+      await sock.sendMessage(chatId, {
+        text: todosRecados.length
+          ? `💌 Tem sim, ${rotuloQuem}! Guardaram pra você:\n\n${todosRecados.map((r) => `De ${r.nome || 'alguém'} (@${String(r.de || '').split('@')[0]}): "${r.texto}"`).join('\n\n')}`
+          : `💌 Não tem nenhum recado guardado agora, ${rotuloQuem}. Quando mandarem, eu entrego no seu PV na hora.`,
+        mentions: todosRecados.map((r) => r.de).filter(Boolean),
+      }, { quoted: msg }).catch(() => {});
+      return;
+    }
+
     // Recado para dono/subdona: entrega de verdade no PV na hora,
     // em vez de guardar e a IA só prometer que vai mandar.
     if (texto && (!interpretado || interpretado.comando === 'recado')) {
