@@ -3911,7 +3911,10 @@ async function iniciar() {
             return;
           }
           const bufferAudio = await downloadMediaMessage(msg, 'buffer', {});
-          const transcricao = await transcreverAudioIA(bufferAudio, msg.message.audioMessage.mimetype || 'audio/ogg');
+          let transcricao = '';
+          for (let tentativa = 0; tentativa < 3 && !transcricao.trim(); tentativa++) {
+            transcricao = await transcreverAudioIA(bufferAudio, msg.message.audioMessage.mimetype || 'audio/ogg').catch(() => '');
+          }
           if (!transcricao.trim() || transcricao.includes('[inaudível]')) {
             await enviarVozSants(sock, chatId, msg, 'Oi! Não entendi seu áudio direito. Manda de novo pra mim?');
             return;
