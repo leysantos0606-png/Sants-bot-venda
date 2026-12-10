@@ -710,16 +710,39 @@ function permitirJogadaIrmao(chatId, ehInicio) {
 
 // Play com botões: guarda a busca esperando a escolha do formato.
 const playPendente = new Map();
-async function enviarBotoesPlay(sock, chatId, msg, busca) {
-  const corpo = `🎵 *${busca}*\n\nEscolhe o formato nos botões abaixo 👻\n(ou responde: áudio, vídeo ou documento)`;
+async function enviarBotoesPlay(sock, chatId, msg, busca, info = null) {
+  const dur = Number(info?.duracao) || 0;
+  const durTexto = dur ? `${Math.floor(dur / 60)}:${String(Math.floor(dur % 60)).padStart(2, '0')}` : null;
+  const corpo = [
+    '👻🏮 *SANTS PLAY* 🏮👻',
+    '',
+    `🎵 *${info?.titulo || busca}*`,
+    info?.canal ? `🎤 Canal: ${info.canal}` : null,
+    durTexto ? `⏱️ Duração: ${durTexto}` : null,
+    info?.views ? `👀 Views: ${Number(info.views).toLocaleString('pt-BR')}` : null,
+    info?.url ? `🔗 ${info.url}` : null,
+    '',
+    '_Escolhe um formato nos botões abaixo_ 👇',
+  ].filter(Boolean).join('\n');
   const botoes = [
     { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🎧 ÁUDIO', id: 'playformato:audio' }) },
     { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🎬 VÍDEO', id: 'playformato:video' }) },
     { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '📄 DOCUMENTO', id: 'playformato:documento' }) },
   ];
   try {
+    let header = null;
+    if (info?.thumb) {
+      try {
+        const midia = await prepareWAMessageMedia(
+          { image: { url: info.thumb } },
+          { upload: sock.waUploadToServer },
+        );
+        if (midia?.imageMessage) header = { hasMediaAttachment: true, imageMessage: midia.imageMessage };
+      } catch {}
+    }
     const conteudo = generateWAMessageFromContent(chatId, {
       viewOnceMessage: { message: { interactiveMessage: {
+        ...(header ? { header } : {}),
         body: { text: corpo },
         footer: { text: 'SANTS BOT 👻' },
         nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
@@ -5452,8 +5475,27 @@ async function iniciar() {
         }
         const busca = argsPlay.join(' ').trim();
         if (busca && !formatoPlay) {
-          playPendente.set(chatId, { busca, quando: Date.now() });
-          await enviarBotoesPlay(sock, chatId, msg, busca);
+          // Busca a capa/info da versão certa antes de mostrar os botões.
+          let infoPlay = null;
+          try {
+            const ehLinkPlay = /^https?:\/\//i.test(busca);
+            const { stdout } = await execFileAsync('yt-dlp', [
+              '--flat-playlist', '--no-warnings', '--socket-timeout', '8',
+              '--print', '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s\t%(thumbnail)s\t%(view_count)s',
+              ehLinkPlay ? busca : `ytsearch10:${busca}`,
+            ], { timeout: 45000 });
+            const candidatosPlay = stdout.trim().split('\n').map((l) => l.split('\t'))
+              .filter((p) => p[1] && /^https?:\/\//i.test(p[1]))
+              .map(([titulo, url, duracao, canal, thumb, views]) => ({
+                titulo, url, duracao: Number(duracao), canal: canal === 'NA' ? '' : canal,
+                thumb: thumb && thumb !== 'NA' ? thumb : null,
+                views: Number(views) || 0,
+              }));
+            const ranqueadosPlay = ehLinkPlay ? candidatosPlay : rankearCandidatos(busca, candidatosPlay);
+            if (ranqueadosPlay.length) infoPlay = ranqueadosPlay[0];
+          } catch {}
+          playPendente.set(chatId, { busca: infoPlay?.url || busca, quando: Date.now() });
+          await enviarBotoesPlay(sock, chatId, msg, busca, infoPlay);
           return;
         }
         if (!busca) {
