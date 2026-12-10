@@ -725,7 +725,16 @@ async function enviarBotoesPlay(sock, chatId, msg, busca) {
         nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
       } } },
     }, { quoted: msg });
-    await sock.relayMessage(chatId, conteudo.message, { messageId: conteudo.key.id });
+    await sock.relayMessage(chatId, conteudo.message, {
+      messageId: conteudo.key.id,
+      additionalNodes: [{
+        tag: 'biz', attrs: {}, content: [{
+          tag: 'interactive', attrs: { type: 'native_flow', v: '1' }, content: [{
+            tag: 'native_flow', attrs: { v: '9', name: 'mixed' },
+          }],
+        }],
+      }],
+    });
   } catch {
     await sock.sendMessage(chatId, { text: corpo }, { quoted: msg }).catch(() => {});
   }
