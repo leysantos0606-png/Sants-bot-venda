@@ -4528,6 +4528,12 @@ async function iniciar() {
           await sock.sendMessage(destinoResp, {
             text: `💌 *Resposta do meu mestre:*\n\n"${textoResp.slice(0, 1000)}"`,
           });
+          // Respondido, o recado some: não fica pra responder de novo.
+          if (CONFIG.ultimoRecadoDe === destinoResp) CONFIG.ultimoRecadoDe = null;
+          for (const gRec of Object.values(CONFIG.grupos || {})) {
+            if (Array.isArray(gRec.recadosPendentes)) gRec.recadosPendentes = gRec.recadosPendentes.filter((r) => r.de !== destinoResp);
+          }
+          salvarConfig();
           await sock.sendMessage(chatId, { text: '💌 Pronto, mestre! Entreguei sua resposta.' }, { quoted: msg }).catch(() => {});
         } catch {
           await sock.sendMessage(chatId, { text: '💌 Não consegui entregar sua resposta agora, mestre.' }, { quoted: msg }).catch(() => {});
@@ -4549,6 +4555,11 @@ async function iniciar() {
         for (const r of (gRec.recadosPendentes || [])) todosRecados.push(r);
         gRec.recadosPendentes = [];
       }
+      // Só o recado mais novo de cada pessoa, não todos que ela já mandou.
+      const ultimoPorPessoa = new Map();
+      for (const r of todosRecados) ultimoPorPessoa.set(r.de || r.nome || Math.random(), r);
+      todosRecados.length = 0;
+      todosRecados.push(...ultimoPorPessoa.values());
       if (todosRecados.length) salvarConfig();
       const rotuloQuem = souDono ? 'mestre' : 'mãe';
       await sock.sendMessage(chatId, {
