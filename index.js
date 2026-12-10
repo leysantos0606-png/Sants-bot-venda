@@ -3709,7 +3709,7 @@ async function iniciar() {
     {
       let mB = msg.message || {};
       for (let i = 0; i < 4; i++) {
-        const dentro = mB.viewOnceMessage?.message || mB.viewOnceMessageV2?.message || mB.ephemeralMessage?.message;
+        const dentro = mB.viewOnceMessage?.message || mB.viewOnceMessageV2?.message || mB.ephemeralMessage?.message || mB.deviceSentMessage?.message;
         if (!dentro) break;
         mB = dentro;
       }
@@ -3730,6 +3730,7 @@ async function iniciar() {
           if (urlB) pendenteB = { busca: `https://www.${urlB}`, quando: Date.now() };
         }
         console.log('Play botão (entrada):', formatoB, 'pendente:', !!pendenteB);
+        sock.sendMessage(chatId, { text: pendenteB ? `🎵 Recebi! Baixando em ${formatoB}...` : '🎵 Recebi o clique, mas não achei a música. Pede o #play de novo.' }).catch(() => {});
         if (pendenteB) {
           sock.ev.emit('messages.upsert', { messages: [{
             key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `playbotao-${Date.now()}` },
