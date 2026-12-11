@@ -4511,6 +4511,8 @@ async function iniciar() {
             '👣 Pegadas apareceram do nada, andando ao seu lado... e sumiram.',
             '🕯️ Todas as luzes apagaram por 3 segundos. No escuro, alguém sussurrou seu nome.',
             '⭐ Uma estrela cadente riscou o céu. Faça um pedido rápido!',
+            '🏮 A Sants apareceu por um instante com a lanterna, sorriu e sumiu no escuro — ela tá de olho em você.',
+            '👑 Haruki passou por você no escuro, com a capa esvoaçando, e sussurrou: "não morre não, mortal."',
           ];
           consequenciaCh += `\n${eventosCh[Math.floor(Math.random() * eventosCh.length)]}`;
         }
