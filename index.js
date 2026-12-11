@@ -5107,7 +5107,7 @@ async function iniciar() {
       if (chf?.escolha && Date.now() - chf.ts < 30 * 60000) {
         if (tCh === '1') {
           chf.escolha = false; chf.hpBoss = chf.boss.hp; chf.hpJog = 100; chf.escudo = chf.boss.escudo || 0; chf.ts = Date.now();
-          try { const jogE = jogadorRpg(RPG, remetente); jogE.anomaliaChefeDia = dataHojeAnomalia(); salvarRpgThrottled(); } catch {}
+          try { const jogE = jogadorRpg(RPG, remetente); jogE.anomaliaChefeDia = dataHojeAnomalia(); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*. Seu HP: *100*.\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!` }, { quoted: msg }).catch(() => {});
           return;
         }
