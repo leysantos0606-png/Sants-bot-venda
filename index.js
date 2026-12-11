@@ -4463,16 +4463,11 @@ async function iniciar() {
         if (ch.raiva >= 70 && Math.random() < 0.4) {
           escolhaDesesperadaCh = true;
         }
-        const acertouCh = !escolhaDesesperadaCh && tCh === (ch.pesos ? ch.pesos[ch.fase] : '1');
-        if (acertouCh) ch.pontos++;
-        const consequenciasBoas = ['✨ Boa escolha! O caminho clareou um pouco...', '🏮 A lanterna da Sants brilhou: "isso aí, mortal!"', '🍀 A sorte sorriu pra você dessa vez.', '👻 Você ouviu um suspiro de alívio no escuro.', '⭐ Algo bom se mexeu nas sombras a seu favor.'];
-        const consequenciasRuins = ['🌑 Má escolha... o ar ficou mais pesado.', '💀 Um riso ecoou no escuro. Não foi a Sants.', '🩸 Você sentiu um arrepio gelado na espinha.', '👁️ Olhos se abriram nas sombras, te observando.', '😤 A Sants sussurrou: "eu avisei..."'];
-        let consequenciaCh = acertouCh ? consequenciasBoas[Math.floor(Math.random() * consequenciasBoas.length)] : consequenciasRuins[Math.floor(Math.random() * consequenciasRuins.length)];
-        if (!acertouCh && ch.vidaCompanheiro > 0) {
-          ch.vidaCompanheiro--;
-          if (ch.vidaCompanheiro <= 0) consequenciaCh += `\n💀 *${ch.companheiro} morreu* por causa da sua escolha.\n💬 Últimas palavras: "eu confiei em você..."\n🌑 O silêncio depois disso pesa mais que qualquer grito. Essa escolha não tem volta.`;
-          else consequenciaCh += `\n🩸 ${ch.companheiro} se machucou por sua culpa! Vida: ${'❤️'.repeat(ch.vidaCompanheiro)}\n💬 ${ch.companheiro.split(',')[0]}: "por favor... pensa antes de escolher de novo..."`;
-        }
+        // Sem escolha certa/errada: cada escolha é um caminho válido, com consequência própria.
+        const acertouCh = true;
+        ch.pontos++;
+        const consequenciasCaminho = ['🌀 Esse caminho te levou pra outro lado da história...', '🏮 A lanterna da Sants balançou: "foi por aqui, mortal."', '🌑 O ar mudou quando você escolheu. Algo percebeu.', '👻 Um suspiro passou no escuro. A história seguiu por esse caminho.', '⭐ Sua escolha abriu uma porta que só existia pra você.'];
+        let consequenciaCh = consequenciasCaminho[Math.floor(Math.random() * consequenciasCaminho.length)];
         // Consequências reais: itens, sanidade e estado da história.
         const faseEscolhidaCh = (ch.ordem || CHOICES_FASES)[ch.fase];
         const opcaoEscolhidaCh = faseEscolhidaCh.opcoes[Number(tCh) - 1].toLowerCase();
@@ -4484,23 +4479,13 @@ async function iniciar() {
           }
         }
         if (escolhaDesesperadaCh) consequenciaCh = '😡 *DECISÃO DESESPERADA:* você perdeu a cabeça. Gritando, tremendo de raiva, fez a pior coisa possível sem pensar — e agora vai pagar por isso.\n' + consequenciaCh;
-        if (acertouCh) { ch.sanidade = Math.min(100, ch.sanidade + 5); ch.raiva = Math.max(0, ch.raiva - 10); }
-        else ch.raiva = Math.min(100, ch.raiva + 20);
+        ch.sanidade = Math.max(0, ch.sanidade - 3); ch.raiva = Math.min(100, ch.raiva + 5);
         if (ch.raiva >= 70) consequenciaCh += `\n😡 Raiva: *${ch.raiva}%* — você tá a um passo de perder o controle e decidir no desespero.`;
         else if (ch.raiva >= 40) consequenciaCh += `\n😤 Raiva: *${ch.raiva}%* — seu sangue tá fervendo.`;
         else if (ch.raiva > 0) consequenciaCh += `\n😠 Raiva: *${ch.raiva}%*.`;
-        else {
-          ch.sanidade -= 15;
-          consequenciaCh += `\n🧠 Sua sanidade caiu pra *${Math.max(0, ch.sanidade)}%*.`;
-          if (ch.sanidade <= 30 && ch.sanidade > 0) consequenciaCh += '\n😵 Você tá ouvindo vozes que não existem...';
-          const ferimentosCh = ['🩸 Um corte fundo abriu no seu braço e não para de sangrar.', '🦴 Você ouviu o estalo seco: um dedo quebrou.', '🤕 Sua cabeça bateu forte e a visão ficou dobrada por um tempo.', '🦵 Seu tornozelo torceu feio — cada passo agora é uma facada de dor.', '🩹 Um corte na testa faz o sangue escorrer pros seus olhos.', '💀 Uma costela trincou. Respirar fundo virou tortura.', '🖐️ Sua mão foi esmagada contra a parede e dois dedos não mexem mais.', '👁️ Algo arranhou seu rosto perto do olho. Por pouco não cegou.'];
-          if (!Array.isArray(ch.ferimentos)) ch.ferimentos = [];
-          const ferimentoCh = ferimentosCh[Math.floor(Math.random() * ferimentosCh.length)];
-          ch.ferimentos.push(ferimentoCh);
-          consequenciaCh += `\n${ferimentoCh}`;
-          if (ch.sanidade <= 55) consequenciaCh += '\n🌀 *Alucinação:* por um segundo você viu seu próprio corpo caído no chão, de olhos abertos, olhando pra você.';
-          if (ch.sanidade <= 30) consequenciaCh += '\n😵‍💫 Você tá falando sozinho, rindo sem motivo e respondendo vozes que ninguém mais ouve. Tá ficando maluco.';
-        }
+        consequenciaCh += `\n🧠 Sanidade: *${Math.max(0, ch.sanidade)}%*.`;
+        if (ch.sanidade <= 30 && ch.sanidade > 0) consequenciaCh += '\n😵 Você tá ouvindo vozes que não existem...';
+        if (ch.sanidade <= 55) consequenciaCh += '\n🌀 *Alucinação:* por um segundo você viu seu próprio corpo caído no chão, de olhos abertos, olhando pra você.';
         if (Math.random() < 0.25) {
           const eventosCh = [
             '🌩️ Um raio caiu perto e revelou um atalho escondido!',
@@ -4532,7 +4517,7 @@ async function iniciar() {
         }
         const faseAtualCh = (ch.ordem || CHOICES_FASES)[ch.fase];
         if (!ch.resumo) ch.resumo = [];
-        ch.resumo.push(`Fase ${ch.fase + 1}: você escolheu "${faseAtualCh.opcoes[Number(tCh) - 1]}" — ${acertouCh ? 'deu bom ✨' : 'deu ruim 🌑'}`);
+        ch.resumo.push(`Fase ${ch.fase + 1}: você escolheu "${faseAtualCh.opcoes[Number(tCh) - 1]}" — esse caminho te levou pra outro lado da história`);
         ch.fase++;
         if (ch.fase < CHOICES_FASES.length) {
           ch.aguardando = true;
