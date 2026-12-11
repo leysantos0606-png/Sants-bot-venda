@@ -946,12 +946,14 @@ async function passoAkinator(sock, chatId, msg, chave, estado) {
   const sortear = (arr) => arr[Math.floor(Math.random() * arr.length)];
   let reacao = '';
   if (n === 0) reacao = sortear(['🤔 *Sants pensativa:* hmm, deixa eu ler sua mente...', '🔮 *Sants pensativa:* a lanterna acendeu. Vamos lá!', '🤔 *Sants pensativa:* pensa bem forte nesse personagem...']);
-  else if (ultima.includes('sei') || ultima === 'talvez') reacao = sortear(['😤 *Sants brava:* nem você sabe? Tá difícil hein...', '😤 *Sants brava:* "não sei" não me ajuda, mortal!', '😅 *Sants desconfiada:* tá me enrolando, né?']);
+  else if (ultima.includes('sei') || ultima === 'talvez') reacao = sortear(['😤 *Sants brava:* nem você sabe? Tá difícil hein...', '😤 *Sants brava:* "não sei" não me ajuda, mortal!', '😅 *Sants desconfiada:* tá me enrolando, né?', '🙄 *Sants brava:* de novo não sei??', '👻 *Sants pensativa:* tá, vou fingir que isso ajudou.']);
   else if (n < 5) reacao = sortear(['👀 *Sants esperta:* interessante...', '👻 *Sants pensativa:* anotado no meu grimório.', '🔮 *Sants esperta:* as peças tão se juntando...', '😏 *Sants esperta:* hmm, já eliminei um monte.']);
   else if (n < 9) reacao = sortear(['😏 *Sants esperta:* tô chegando perto, sinto o cheiro...', '👻 *Sants feliz:* acho que já sei quem é hehe... só confirmando.', '🔮 *Sants esperta:* minha lanterna tá brilhando mais forte...', '👀 *Sants debochada:* você tá suando aí, né?']);
   else if (n < 15) reacao = sortear(['😤 *Sants com raiva:* nossa, tá muito difícil!', '😤 *Sants brava:* você escolheu um personagem impossível, fala a verdade.', '🤔 *Sants pensativa:* calma, calma... a resposta tá na ponta da língua.', '😅 *Sants brava:* se eu errar, a culpa é das suas respostas.']);
   else reacao = sortear(['🥵 *Sants exausta:* socorro, quanta pergunta!', '😤 *Sants com raiva:* tá, esse personagem é lenda mesmo.', '🔮 *Sants pensativa:* últimas cartas na mesa...', '😵 *Sants tonta:* minha cabeça de fantasminha tá girando.']);
   if (estado.errados.length && n > 0) reacao = sortear(['😳 *Sants envergonhada:* errei feio, mas não desisto!', '😤 *Sants brava:* tá bom, tá bom, não era ele. Próxima!', '🔮 *Sants esperta:* a lanterna falhou uma vez, não falha duas.']);
+  if (reacao === estado.ultimaReacao) reacao = '👻 Hmm... deixa eu pensar mais um pouco.';
+  estado.ultimaReacao = reacao;
   const mPalpite = saida.match(/PALPITE:\s*(.+)/i);
   const mPergunta = saida.match(/PERGUNTA:\s*(.+)/i);
   if (mPalpite && podePalpitar) {
@@ -959,7 +961,11 @@ async function passoAkinator(sock, chatId, msg, chave, estado) {
     await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS*\n\n${reacao}\n👻 Já sei! É *${estado.palpite}*?\nResponde *sim* ou *não*.` }, { quoted: msg }).catch(() => {});
     return;
   }
-  const pergunta = (mPergunta ? mPergunta[1] : saida).trim().slice(0, 200) || 'É um personagem de anime?';
+  const reservas = ['É um personagem de anime?', 'É homem?', 'Tem poderes?', 'Usa alguma arma?', 'É o protagonista da história?', 'Tem cabelo colorido?', 'É de um desenho animado?', 'É um personagem de jogo?', 'Usa capa ou manto?', 'É famoso no Brasil?'];
+  let pergunta = mPergunta ? mPergunta[1].trim().slice(0, 200) : '';
+  if (!pergunta || pergunta.length > 160 || /comando|menu|mensagem|desculpa/i.test(pergunta)) {
+    pergunta = reservas.find((r) => !estado.historico.some((h) => h.pergunta === r)) || 'É um personagem conhecido?';
+  }
   estado.perguntaAtual = pergunta;
   await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS* — pergunta ${estado.historico.length + 1}\n\n${reacao}\n👻 ${pergunta}\n\nResponde: *sim*, *não* ou *não sei*` }, { quoted: msg }).catch(() => {});
 }
