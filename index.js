@@ -4552,6 +4552,7 @@ async function iniciar() {
           if (!jogCh.finaisChoices.includes(chaveFinal)) jogCh.finaisChoices.push(chaveFinal);
           desbloqueadosCh = jogCh.finaisChoices;
           if (final.premio > 0) jogCh.moedas += final.premio;
+          if (!jogCh.choicesProgresso) jogCh.choicesProgresso = { jogadas: [], zeradas: [] }; if (!jogCh.choicesProgresso.zeradas.includes(ch.historia)) jogCh.choicesProgresso.zeradas.push(ch.historia);
           if (ch.historia.includes('Paranoia')) { if (!jogCh.paranoia) jogCh.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogCh.paranoia.finais++; }
           salvarRpgThrottled();
         } catch {}
@@ -6093,7 +6094,18 @@ async function iniciar() {
         return;
       }
         const chaveCh = `${chatId}:${remetente}`;
-        const historiaCh = CHOICES_HISTORIAS[Math.floor(Math.random() * CHOICES_HISTORIAS.length)];
+        let progressoCh = { jogadas: [], zeradas: [] };
+        try { const jogProg = jogadorRpg(RPG, remetente); if (!jogProg.choicesProgresso) jogProg.choicesProgresso = { jogadas: [], zeradas: [] }; progressoCh = jogProg.choicesProgresso; } catch {}
+        const argCh = (args || []).join(' ').toLowerCase();
+        const numHistoriaCh = Number((argCh.match(/^(\d{1,2})\b/) || [])[1]);
+        const faseInicialCh = Math.min(15, Math.max(1, Number((argCh.match(/fase\s*(\d{1,2})/) || [])[1]) || 1));
+        let historiaCh;
+        if (numHistoriaCh >= 1 && numHistoriaCh <= CHOICES_HISTORIAS.length) historiaCh = CHOICES_HISTORIAS[numHistoriaCh - 1];
+        else if (/pular|nova|outra/.test(argCh)) {
+          const naoJogadas = CHOICES_HISTORIAS.filter((h) => !progressoCh.jogadas.includes(h.nome));
+          historiaCh = (naoJogadas.length ? naoJogadas : CHOICES_HISTORIAS)[Math.floor(Math.random() * (naoJogadas.length || CHOICES_HISTORIAS.length))];
+        } else historiaCh = CHOICES_HISTORIAS[Math.floor(Math.random() * CHOICES_HISTORIAS.length)];
+        try { if (!progressoCh.jogadas.includes(historiaCh.nome)) progressoCh.jogadas.push(historiaCh.nome); salvarRpgThrottled(); } catch {}
         const fasesCh = historiaCh.fases.map(([texto, ...opcoes]) => ({ texto, opcoes }));
         const ordemCh = fasesCh; // ordem da história: cada fase conta uma parte
         const pesosCh = ordemCh.map((f) => String(1 + Math.floor(Math.random() * f.opcoes.length)));
@@ -6105,8 +6117,8 @@ async function iniciar() {
           if (!jogP.paranoia) jogP.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 };
           if (historiaCh.nome.includes('Paranoia')) { jogP.paranoia.partidas++; memoriaParanoia = { ...jogP.paranoia }; salvarRpgThrottled(); }
         } catch {}
-        choicesPendentes.set(chaveCh, { memoriaParanoia, fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
-        const fase = ordemCh[0];
+        choicesPendentes.set(chaveCh, { memoriaParanoia, fase: faseInicialCh - 1, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
+        const fase = ordemCh[faseInicialCh - 1];
         let aberturaExtra = '';
         if (memoriaParanoia && memoriaParanoia.partidas > 1) {
           aberturaExtra = `
@@ -6115,9 +6127,12 @@ async function iniciar() {
         }
         await responder(`🏮 *CHOICES* 🏮
 👻 ${String(msg.pushName || 'você')}, isso não é um personagem. É você. Seu coração tá batendo forte — 15 fases, 6 finais escondidos e cada escolha é sua, sem volta.
-🧑‍🤝‍🧑 Ao seu lado: ${companheiroCh}
+🧑‍🤝‍🧑 Ao seu lado: ${companheiroCh}${aberturaExtra}
+📚 Histórias zeradas: *${progressoCh.zeradas.length}/${CHOICES_HISTORIAS.length}*${progressoCh.zeradas.length ? ` (${progressoCh.zeradas.join(', ')})` : ''}
+🔓 Finais: ${(() => { try { const fin = jogadorRpg(RPG, remetente).finaisChoices || []; return ['1','2','3','4','5','secreto'].map((k) => fin.includes(k) ? (k === 'secreto' ? '🌟✅' : k + '✅') : (k === 'secreto' ? '🌟🔒' : k + '🔒')).join(' · '); } catch { return ''; } })()}
+💡 Já jogou essa? *#choices pular* troca pra uma nova · *#choices 1-9* escolhe a história · *#choices fase 5* começa da fase que quiser
 
-${molduraChoices(historiaCh.nome, 1, fase.texto, fase.opcoes)}`);
+${molduraChoices(historiaCh.nome, faseInicialCh, textoChoices(choicesPendentes.get(chaveCh), fase.texto), fase.opcoes)}`);
         return;
       }
       // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
