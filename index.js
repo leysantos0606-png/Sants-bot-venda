@@ -4559,7 +4559,7 @@ async function iniciar() {
           if (final.premio > 0) jogCh.moedas += final.premio;
           if (!jogCh.choicesProgresso) jogCh.choicesProgresso = { jogadas: [], zeradas: [] }; if (!jogCh.choicesProgresso.zeradas.includes(ch.historia)) jogCh.choicesProgresso.zeradas.push(ch.historia);
           if (ch.historia.includes('Paranoia')) { if (!jogCh.paranoia) jogCh.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogCh.paranoia.finais++; }
-          salvarRpgThrottled();
+          salvarRpg(CAMINHO_RPG, RPG); // final salva NA HORA: finais, zeradas e premio nao se perdem no reinicio
         } catch {}
         let platinaCh = '';
         try {
@@ -4572,7 +4572,7 @@ async function iniciar() {
             jogPlat.gold = (jogPlat.gold || 0) + 50000;
             if (!jogPlat.titulos) jogPlat.titulos = [];
             if (!jogPlat.titulos.includes('🏆 Lenda do Choices')) jogPlat.titulos.push('🏆 Lenda do Choices');
-            salvarRpgThrottled();
+            salvarRpg(CAMINHO_RPG, RPG); // platina salva NA HORA
             platinaCh = `\n\n🏆🏆🏆 *PLATINA DO CHOICES* 🏆🏆🏆\nVocê zerou TODAS as ${CHOICES_HISTORIAS.length} histórias e desbloqueou TODOS os finais, incluindo o secreto. Ninguém faz isso.\n🪙 Bônus: *500.000 moedas* + *50.000 Gold*\n👑 Título exclusivo desbloqueado: *🏆 Lenda do Choices*\n🌟 A Sants se curva pra você, mortal. Você é a lenda que as histórias temem.`;
           }
         } catch {}
