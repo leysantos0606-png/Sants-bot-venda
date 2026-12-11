@@ -6133,7 +6133,7 @@ async function iniciar() {
         const fasesCh = historiaCh.fases.map(([texto, ...opcoes]) => ({ texto, opcoes }));
         const ordemCh = fasesCh; // ordem da história: cada fase conta uma parte
         const pesosCh = ordemCh.map((f) => String(1 + Math.floor(Math.random() * f.opcoes.length)));
-        const companheirosCh = ['🩸 Rafael, seu amigo de infância', '🌑 Marina, que não devia ter vindo', '💀 Seu Elias, o coveiro aposentado', '🔪 André, que esconde alguma coisa', '👁️ Clara, que ouve o que você não ouve'];
+        const companheirosCh = ['🩸 Rafael, seu amigo de infância', '🌑 Marina, que não devia ter vindo', '💀 Seu Elias, o coveiro aposentado', '🔪 André, que esconde alguma coisa', '👁️ Clara, que ouve o que você não ouve', '🏮 Sants, a guardiã da lanterna', '👑 Haruki, o mestre'];
         const companheiroCh = companheirosCh[Math.floor(Math.random() * companheirosCh.length)];
         let memoriaParanoia = null;
         try {
