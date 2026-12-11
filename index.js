@@ -4438,14 +4438,14 @@ async function iniciar() {
       const chaveCh = `${chatId}:${remetente}`;
       const ch = choicesPendentes.get(chaveCh);
       const tCh = String(texto || '').trim();
-      if (ch && ch.aguardando && /^(continuar|continua|desistir|desisto|parar|sair)$/i.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
+      if (ch && ch.aguardando && /^(continuar|continua|desistir|desisto|parar|sair)$/i.test(tCh) && Date.now() - ch.ts < 2 * 60 * 60000) {
         if (/desist|parar|sair/i.test(tCh)) {
           choicesPendentes.delete(chaveCh);
           try { const jogP3 = jogadorRpg(RPG, remetente); if (!jogP3.paranoia) jogP3.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogP3.paranoia.desistencias++; salvarRpgThrottled(); } catch {}
           await sock.sendMessage(chatId, { text: `🏳️ Você desistiu na fase ${ch.fase + 1}/15 da história *${ch.historia}*.\n\n📜 *Resumo da sua jornada:*\n${(ch.resumo || []).join('\n')}\n\n${ch.vidaCompanheiro > 0 ? `🧑‍🤝‍🧑 ${ch.companheiro} voltou com você.` : `🪦 ${ch.companheiro} ficou pra trás...`}\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
           return;
         }
-        ch.aguardando = false;
+        ch.aguardando = false; ch.ts = Date.now();
         const faseCont = (ch.ordem || CHOICES_FASES)[ch.fase];
         if (ch.companheiroAssassino && ch.fase === 12 && ch.vidaCompanheiro > 0) {
           ch.vidaCompanheiro = 0;
@@ -4457,7 +4457,8 @@ async function iniciar() {
         await sock.sendMessage(chatId, { text: molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseCont.texto), faseCont.opcoes, alucinacaoCh) }, { quoted: msg }).catch(() => {});
         return;
       }
-      if (ch && !ch.aguardando && /^[1-4]$/.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
+      if (ch && !ch.aguardando && /^[1-4]$/.test(tCh) && Date.now() - ch.ts < 2 * 60 * 60000) {
+        ch.ts = Date.now();
         if (typeof ch.raiva !== 'number') ch.raiva = 0;
         let escolhaDesesperadaCh = false;
         if (ch.raiva >= 70 && Math.random() < 0.4) {
