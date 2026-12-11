@@ -903,19 +903,30 @@ const jogosAkinator = new Map();
 async function passoAkinator(sock, chatId, msg, chave, estado) {
   const lista = estado.historico.map((h, i) => `${i + 1}. ${h.pergunta} -> ${h.resposta}`).join('\n') || '(nenhuma ainda)';
   const podePalpitar = estado.historico.length >= 8;
-  const prompt = `Você é a Sants jogando Akinator. A pessoa pensou num personagem (anime, desenho, filme, jogo, famoso ou pessoa real conhecida). Faça perguntas de sim ou não para adivinhar. Perguntas e respostas até agora:\n${lista}\nPalpites errados: ${estado.errados.join(', ') || 'nenhum'}\nResponda SOMENTE em um destes formatos, sem mais nada:\nPERGUNTA: <pergunta curta de sim ou não, sem repetir pergunta já feita>\n${podePalpitar ? 'ou, se já tiver certeza razoável:\nPALPITE: <nome do personagem>' : ''}`;
+  const prompt = `Você é a Sants jogando Akinator. A pessoa pensou num personagem (anime, desenho, filme, jogo, famoso ou pessoa real conhecida). Faça perguntas de sim ou não para adivinhar. Pense internamente nos candidatos mais prováveis e escolha sempre a pergunta que melhor separa esses candidatos (origem: anime/desenho/filme/jogo/famoso, gênero, cabelo, poderes, arma, roupa, franquia). Comece amplo e vá afunilando; não desperdice pergunta óbvia nem repita informação já respondida. Perguntas e respostas até agora:\n${lista}\nPalpites errados: ${estado.errados.join(', ') || 'nenhum'}\nResponda SOMENTE em um destes formatos, sem mais nada:\nPERGUNTA: <pergunta curta de sim ou não, sem repetir pergunta já feita>\n${podePalpitar ? 'ou, se já tiver certeza razoável:\nPALPITE: <nome do personagem>' : ''}`;
   let saida = '';
   try { saida = (await responderComIA({ texto: prompt, prefixo: PREFIXO })).texto || ''; } catch {}
+  const n = estado.historico.length;
+  const ultima = estado.historico[n - 1]?.resposta || '';
+  const sortear = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  let reacao = '';
+  if (n === 0) reacao = sortear(['👻 Hmm, deixa eu ler sua mente...', '🔮 A lanterna acendeu. Vamos lá!', '👻 Pensa bem forte nesse personagem...']);
+  else if (ultima.includes('sei') || ultima === 'talvez') reacao = sortear(['🤔 Nem você sabe? Tá difícil hein...', '👻 "Não sei" não me ajuda, mortal!', '😅 Tá me enrolando, né?']);
+  else if (n < 5) reacao = sortear(['👀 Interessante...', '👻 Anotado no meu grimório.', '🔮 As peças tão se juntando...', '👻 Hmm, já eliminei um monte.']);
+  else if (n < 9) reacao = sortear(['😏 Tô chegando perto, sinto o cheiro...', '👻 Acho que já sei quem é hehe... só confirmando.', '🔮 Minha lanterna tá brilhando mais forte...', '👀 Você tá suando aí, né?']);
+  else if (n < 15) reacao = sortear(['😤 Nossa, tá muito difícil!', '👻 Você escolheu um personagem impossível, fala a verdade.', '🔮 Calma, calma... a resposta tá na ponta da língua.', '😅 Se eu errar, a culpa é das suas respostas.']);
+  else reacao = sortear(['🥵 Socorro, quanta pergunta!', '👻 Tá, esse personagem é lenda mesmo.', '🔮 Últimas cartas na mesa...', '😵 Minha cabeça de fantasminha tá girando.']);
+  if (estado.errados.length && n > 0) reacao = sortear(['😳 Errei feio, mas não desisto!', '👻 Tá bom, tá bom, não era ele. Próxima!', '🔮 A lanterna falhou uma vez, não falha duas.']);
   const mPalpite = saida.match(/PALPITE:\s*(.+)/i);
   const mPergunta = saida.match(/PERGUNTA:\s*(.+)/i);
   if (mPalpite && podePalpitar) {
     estado.palpite = mPalpite[1].trim().slice(0, 80);
-    await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS*\n\n👻 Já sei! É *${estado.palpite}*?\nResponde *sim* ou *não*.` }, { quoted: msg }).catch(() => {});
+    await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS*\n\n${reacao}\n👻 Já sei! É *${estado.palpite}*?\nResponde *sim* ou *não*.` }, { quoted: msg }).catch(() => {});
     return;
   }
   const pergunta = (mPergunta ? mPergunta[1] : saida).trim().slice(0, 200) || 'É um personagem de anime?';
   estado.perguntaAtual = pergunta;
-  await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS* — pergunta ${estado.historico.length + 1}\n\n👻 ${pergunta}\n\nResponde: *sim*, *não* ou *não sei*` }, { quoted: msg }).catch(() => {});
+  await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS* — pergunta ${estado.historico.length + 1}\n\n${reacao}\n👻 ${pergunta}\n\nResponde: *sim*, *não* ou *não sei*` }, { quoted: msg }).catch(() => {});
 }
 
 // Aniversário do grupo: 1 mês, 3, 6 meses, 1 ano, 2 anos...
