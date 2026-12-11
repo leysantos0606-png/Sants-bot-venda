@@ -2861,6 +2861,12 @@ function ehAdmin(participantes, userId) {
  */
 
 
+
+function molduraChoices(historia, faseNum, texto, opcoes, extra = '') {
+  const barra = '🏮'.repeat(Math.ceil(faseNum / 2)) + '🌑'.repeat(8 - Math.ceil(faseNum / 2));
+  return `╭━━━ 🏮 *CHOICES* 🏮 ━━━╮\n┃ ${historia}\n┃ 🌑 *Fase ${faseNum}/15*  ${barra}\n╰━━━━━━━━━━━━━━━━╯\n\n${texto}${extra}\n\n╭─ 🌑 *O que você faz?*\n│ *1* ➜ ${opcoes[0]}\n│ *2* ➜ ${opcoes[1]}\n╰─ 👻 Responde *1* ou *2*... sem volta.`;
+}
+
 async function cardFinalChoices(final, historia, nomeJogador, desbloqueados) {
   const esc = (x) => String(x || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const cores = { '💀': '#3f0d0d', '🌑': '#111827', '👻': '#1e1b4b', '🏆': '#422006', '👑': '#3b0764', '🌟': '#713f12' };
@@ -4422,7 +4428,7 @@ async function iniciar() {
         const sensacoesCh = ['🫀 Seu coração dispara.', '🥶 Um frio sobe pela sua espinha.', '👂 Você ouve sua própria respiração, tremendo.', '🖐️ Suas mãos tão suando frio.', '🌑 O escuro parece respirar junto com você.'];
         const sensacaoCh = Math.random() < 0.5 ? `\n${sensacoesCh[Math.floor(Math.random() * sensacoesCh.length)]}\n` : '';
         const alucinacaoCh = sensacaoCh + (ch.sanidade <= 30 ? '\n😵 *Sua mente tá quebrando: você não sabe mais o que é real.*\n' : ch.sanidade <= 55 ? '\n🧠 *Sua sanidade tá abalada. Cada escolha pesa mais agora.*\n' : '');
-        await sock.sendMessage(chatId, { text: `🌀 *CHOICES — Fase ${ch.fase + 1}/15*${alucinacaoCh}\n\n${faseCont.texto}\n\n*1)* ${faseCont.opcoes[0]}\n*2)* ${faseCont.opcoes[1]}` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: molduraChoices(ch.historia, ch.fase + 1, faseCont.texto, faseCont.opcoes, alucinacaoCh) }, { quoted: msg }).catch(() => {});
         return;
       }
       if (ch && !ch.aguardando && /^[12]$/.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
@@ -6053,16 +6059,11 @@ async function iniciar() {
         const companheiroCh = companheirosCh[Math.floor(Math.random() * companheirosCh.length)];
         choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
         const fase = ordemCh[0];
-        await responder(`🌀 *CHOICES* 🌀
-👻 15 fases, 5 finais possíveis. Suas escolhas decidem seu destino...
+        await responder(`🏮 *CHOICES* 🏮
+👻 ${String(msg.pushName || 'você')}, isso não é um personagem. É você. Seu coração tá batendo forte — 15 fases, 6 finais escondidos e cada escolha é sua, sem volta.
+🧑‍🤝‍🧑 Ao seu lado: ${companheiroCh}
 
-*Fase 1/15*
-${fase.texto}
-
-*1)* ${fase.opcoes[0]}
-*2)* ${fase.opcoes[1]}
-
-Responde *1* ou *2*.`);
+${molduraChoices(historiaCh.nome, 1, fase.texto, fase.opcoes)}`);
         return;
       }
       // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
