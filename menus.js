@@ -45,11 +45,18 @@ function secaoMenu(titulo, linhas) {
 // Menu Anomalia — organizado no mesmo estilo dos outros menus.
 // ---------------------------------------------------------------------------
 export function textoMenuAnomalia(prefixo = '!', dono = null) {
+  const natalAn = (() => {
+    try {
+      const partes = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+      return Number(partes.find((x) => x.type === 'month').value) === 12 && Number(partes.find((x) => x.type === 'day').value) <= 25;
+    } catch { return false; }
+  })();
   return comPrefixo([
     ...cabecalhoMenu('🌀 𝐀𝐍𝐎𝐌𝐀𝐋𝐈𝐀 🌀', dono),
     ...secaoMenu('🎲 𝐉𝐎𝐆𝐀𝐑', [
       '┃ ⌁ !anomalia',
       '┃   ↳ Acontecimento, enigma, labirinto, cursed ou chefe (8%)',
+      ...(natalAn ? ['┃   ↳ 🎄 Natal: 10% de vir um presente em vez da anomalia!'] : []),
       '┃',
       '┃ ⌁ !anomalia audio',
       '┃   ↳ A Sants narra a anomalia em voz',

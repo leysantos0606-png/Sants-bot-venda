@@ -2149,6 +2149,67 @@ function eventoFimDeSemana(agora = Date.now()) {
   const dia = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short' }).format(new Date(agora));
   return dia === 'Sat' || dia === 'Sun';
 }
+// 🎄 Evento de Natal: ativo em dezembro ate o dia 25. Depois disso os presentes param de cair.
+function eventoNatalAtivo(agora = Date.now()) {
+  const partes = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', month: 'numeric', day: 'numeric' }).formatToParts(new Date(agora));
+  const mes = Number(partes.find((x) => x.type === 'month').value);
+  const dia = Number(partes.find((x) => x.type === 'day').value);
+  return mes === 12 && dia <= 25;
+}
+const PRESENTES_NATAL_PETS = ['gato', 'morcego', 'fantasminha', 'freddy', 'huggy', 'enderman'];
+function abrirPresenteNatal(jog) {
+  const loja = lojaAnomalia(jog);
+  const r = Math.random() * 100;
+  let texto = '';
+  let moedasPresente = 0;
+  if (r < 45) {
+    moedasPresente = 500 + Math.floor(Math.random() * 1501);
+    jog.moedas = (jog.moedas || 0) + moedasPresente;
+    texto = `🪙 *+${moedasPresente.toLocaleString('pt-BR')} moedas!*`;
+  } else if (r < 65) {
+    moedasPresente = 2000 + Math.floor(Math.random() * 2001);
+    jog.moedas = (jog.moedas || 0) + moedasPresente;
+    jog.xp = (jog.xp || 0) + 50;
+    texto = `🪙 *+${moedasPresente.toLocaleString('pt-BR')} moedas!*\n⭐ *+50 XP!*`;
+  } else if (r < 80) {
+    const g = 100 + Math.floor(Math.random() * 151);
+    jog.gold = (jog.gold || 0) + g;
+    texto = `🌟 *+${g} Gold!*`;
+  } else if (r < 90) {
+    const cons = Math.random() < 0.5 ? 'sal' : 'olho';
+    loja.consumiveis[cons] = (loja.consumiveis[cons] || 0) + 1;
+    const nomeCons = cons === 'sal' ? '🧂 Amuleto de Sal' : '🔮 Olho da Sorte';
+    texto = `🎒 *${nomeCons}* guardado! Ele usa sozinho na próxima anomalia.`;
+  } else if (r < 97) {
+    const faltam = PRESENTES_NATAL_PETS.filter((id) => !loja.pets.includes(id));
+    if (!faltam.length) {
+      moedasPresente = 3000;
+      jog.moedas = (jog.moedas || 0) + moedasPresente;
+      texto = `🪙 *+3.000 moedas!* (você já tem todos os pets do Natal)`;
+    } else {
+      const idPet = faltam[Math.floor(Math.random() * faltam.length)];
+      const itemPet = LOJA_ANOMALIA.find((i) => i.id === idPet);
+      loja.pets.push(idPet);
+      let shinyTxt = '';
+      const chanceShiny = temLojaAnomalia(jog, 'amuletos', 'shiny-charm') ? 0.15 : 0.05;
+      if (Math.random() < chanceShiny) {
+        if (!Array.isArray(jog.anomaliaShiny)) jog.anomaliaShiny = [];
+        if (!jog.anomaliaShiny.includes(idPet)) jog.anomaliaShiny.push(idPet);
+        if (!Array.isArray(jog.titulos)) jog.titulos = [];
+        const titSh = `✨ Shiny — ${itemPet.nome}`;
+        if (!jog.titulos.includes(titSh)) jog.titulos.push(titSh);
+        shinyTxt = '\n✨✨ *PET SHINY!* ✨✨ Ele veio BRILHANTE! Efeito 1.5x!';
+      }
+      texto = `🐾 *Novo pet: ${itemPet.nome}!*${shinyTxt}\n${itemPet.desc}`;
+    }
+  } else {
+    jog.gold = (jog.gold || 0) + 500;
+    texto = `🌟🌟 *+500 Gold!* O presente mais raro da árvore!`;
+  }
+  if (moedasPresente > 0) somarCotaAnomalia(jog, moedasPresente);
+  salvarRpg(CAMINHO_RPG, RPG);
+  return `🎄🎁 *PRESENTE DE NATAL!* 🎁🎄\n\nEm vez de uma anomalia, caiu um presente na sua cabeça! Você abriu e achou...\n\n${texto}\n\n🎄 Evento de Natal — só até 25/12!`;
+}
 function estadoEventosRpg() {
   if (!CONFIG.eventosRpg || typeof CONFIG.eventosRpg !== 'object') {
     CONFIG.eventosRpg = { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] };
@@ -7063,6 +7124,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         } else if (persAn) perseguicaoAnomalia.delete(chaveEn);
         // Progressao da anomalia nunca pode se perder: salva na hora (jogadas, evidencia, Peixe).
         try { salvarRpg(CAMINHO_RPG, RPG); } catch {}
+        // 🎄 Natal: 10% de chance de vir um presente em vez da anomalia (só até 25/12).
+        if (eventoNatalAtivo() && Math.random() < 0.10) {
+          await responder(`${abrirPresenteNatal(jogAn)}${avisoEntidadeAn}`);
+          if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Presente de Natal! Em vez de uma anomalia, caiu um presente na sua cabeça! Abre e vê o que veio dentro!'); } catch {} }
+          return;
+        }
         let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temLojaAnomalia(jogAn, 'pets', 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temLojaAnomalia(jogAn, 'pets', 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0));
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
