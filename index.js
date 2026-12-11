@@ -4525,7 +4525,7 @@ async function iniciar() {
           return;
         }
         choicesPendentes.delete(chaveCh);
-        let indiceFinal = ch.pontos <= 2 ? 0 : ch.pontos <= 4 ? 1 : ch.pontos <= 6 ? 2 : ch.pontos <= 9 ? 3 : 4;
+        let indiceFinal = ch.itens.length >= 4 ? 4 : ch.itens.length >= 3 ? 3 : ch.itens.length >= 2 ? 2 : ch.itens.length >= 1 ? 1 : 0;
         if (ch.itens.length >= 2 && indiceFinal < 4) indiceFinal++;
         if (ch.vidaCompanheiro <= 0 && indiceFinal > 0) indiceFinal--;
         if (ch.sanidade < 40 && indiceFinal > 1) indiceFinal--;
