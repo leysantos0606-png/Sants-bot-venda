@@ -4432,7 +4432,12 @@ async function iniciar() {
         return;
       }
       if (ch && !ch.aguardando && /^[1-4]$/.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
-        const acertouCh = tCh === (ch.pesos ? ch.pesos[ch.fase] : '1');
+        if (typeof ch.raiva !== 'number') ch.raiva = 0;
+        let escolhaDesesperadaCh = false;
+        if (ch.raiva >= 70 && Math.random() < 0.4) {
+          escolhaDesesperadaCh = true;
+        }
+        const acertouCh = !escolhaDesesperadaCh && tCh === (ch.pesos ? ch.pesos[ch.fase] : '1');
         if (acertouCh) ch.pontos++;
         const consequenciasBoas = ['✨ Boa escolha! O caminho clareou um pouco...', '🏮 A lanterna da Sants brilhou: "isso aí, mortal!"', '🍀 A sorte sorriu pra você dessa vez.', '👻 Você ouviu um suspiro de alívio no escuro.', '⭐ Algo bom se mexeu nas sombras a seu favor.'];
         const consequenciasRuins = ['🌑 Má escolha... o ar ficou mais pesado.', '💀 Um riso ecoou no escuro. Não foi a Sants.', '🩸 Você sentiu um arrepio gelado na espinha.', '👁️ Olhos se abriram nas sombras, te observando.', '😤 A Sants sussurrou: "eu avisei..."'];
@@ -4452,7 +4457,12 @@ async function iniciar() {
             consequenciaCh += `\n🎒 Você pegou: *${nomeItem}*. Isso pode salvar sua vida depois.`;
           }
         }
-        if (acertouCh) { ch.sanidade = Math.min(100, ch.sanidade + 5); }
+        if (escolhaDesesperadaCh) consequenciaCh = '😡 *DECISÃO DESESPERADA:* você perdeu a cabeça. Gritando, tremendo de raiva, fez a pior coisa possível sem pensar — e agora vai pagar por isso.\n' + consequenciaCh;
+        if (acertouCh) { ch.sanidade = Math.min(100, ch.sanidade + 5); ch.raiva = Math.max(0, ch.raiva - 10); }
+        else ch.raiva = Math.min(100, ch.raiva + 20);
+        if (ch.raiva >= 70) consequenciaCh += `\n😡 Raiva: *${ch.raiva}%* — você tá a um passo de perder o controle e decidir no desespero.`;
+        else if (ch.raiva >= 40) consequenciaCh += `\n😤 Raiva: *${ch.raiva}%* — seu sangue tá fervendo.`;
+        else if (ch.raiva > 0) consequenciaCh += `\n😠 Raiva: *${ch.raiva}%*.`;
         else {
           ch.sanidade -= 15;
           consequenciaCh += `\n🧠 Sua sanidade caiu pra *${Math.max(0, ch.sanidade)}%*.`;
