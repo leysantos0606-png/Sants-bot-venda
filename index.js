@@ -1486,7 +1486,7 @@ function verificarInsigniasAnomalia(jog) {
   return novas;
 }
 const LOJA_ANOMALIA = [
-  { id: 'sal', cat: 'Amuletos', nome: '🧿 Amuleto de Sal', preco: 3000, desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
+  { id: 'sal', cat: 'Amuletos', nome: '🧂 Amuleto de Sal', preco: 3000, desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
   { id: 'olho', cat: 'Amuletos', nome: '🔮 Olho da Sorte', preco: 5000, desc: 'Próxima anomalia: 25% de ser lendária.', uso: 'consumivel' },
   { id: 'lua', cat: 'Amuletos', nome: '🌙 Amuleto da Lua', preco: 9000, desc: 'RARO: enigmas com 4 tentativas em vez de 3.', uso: 'passivo' },
   { id: 'gato', cat: 'Pets', nome: '🐈‍⬛ Gato Preto', preco: 8000, desc: '50% de anular efeito cursed negativo.', uso: 'passivo' },
@@ -1509,21 +1509,21 @@ const LOJA_ANOMALIA = [
   { id: 'pocao-sorte', cat: 'Poções', nome: '🧪 Poção de Sorte', preco: 4000, desc: 'Bebe na hora: próxima anomalia 25% lendária.', uso: 'instantaneo' },
   { id: 'pocao-cura', cat: 'Poções', nome: '💚 Poção de Cura Sombria', preco: 1500, desc: 'Bebe na hora: restaura vida e mana.', uso: 'instantaneo' },
   { id: 'pocao-sangue', cat: 'Poções', nome: '🩸 Poção de Sangue', preco: 2500, desc: 'Bebe na hora: +400 XP.', uso: 'instantaneo' },
-  { id: 'agua', cat: 'Poções', nome: '🧪 Água de Amêndoa', preco: 1500, desc: 'Bebe na hora: restaura vida/mana e +200 XP.', uso: 'instantaneo' },
+  { id: 'agua', cat: 'Poções', nome: '🥛 Água de Amêndoa', preco: 1500, desc: 'Bebe na hora: restaura vida/mana e +200 XP.', uso: 'instantaneo' },
   { id: 'chave', cat: 'Raras', nome: '🗝️ Chave do Nível', preco: 4000, desc: 'Usa na hora: sobe 1 nível dos Backrooms.', uso: 'instantaneo' },
   { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 25000, desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
   { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 50000, desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado + título.', uso: 'passivo' },
-  { id: 'manto', cat: 'Exclusivas', nome: '🟨 Manto da Entidade', preco: 30000, desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
-  { id: 'coroa-rei', cat: 'Exclusivas', nome: '👑 Coroa do Rei Amaldiçoado', preco: 100000, desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 3x + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'manto', cat: 'Exclusivas', nome: '🧥 Manto da Entidade', preco: 30000, desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
+  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 100000, desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 3x + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
   { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 80000, desc: 'ÚNICO NO MUNDO (1 só): +30% de final bom no labirinto + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
   { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 60000, desc: 'SÓ 3 NO MUNDO: escapes dão +2.000 moedas + título. Só quem comprar usa.', uso: 'passivo', unico: 3 },
   { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 40000, desc: 'LIMITADO (5 cópias): enigmas dão +1.000 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 35000, desc: 'LIMITADO (5 cópias): escapes dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 45000, desc: 'LIMITADO (5 cópias): anomalia lendária dá +50 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'vela', cat: 'Exclusivas', nome: '🕯️ Vela Eterna', preco: 25000, desc: 'LIMITADO (10 cópias): +5% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 10 },
-  { id: 'cristal', cat: 'Exclusivas', nome: '🔮 Cristal Sombrio', preco: 10000, desc: 'LIMITADO (100 cópias): enigmas dão +300 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'cristal', cat: 'Exclusivas', nome: '💎 Cristal Sombrio', preco: 10000, desc: 'LIMITADO (100 cópias): enigmas dão +300 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
   { id: 'carta', cat: 'Exclusivas', nome: '🎴 Carta Amaldiçoada', preco: 8000, desc: 'LIMITADO (100 cópias): escapes dão +500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
-  { id: 'vela-negra', cat: 'Exclusivas', nome: '🕯️ Vela Negra', preco: 5000, desc: 'LIMITADO (100 cópias): +2% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'vela-negra', cat: 'Exclusivas', nome: '🪔 Vela Negra', preco: 5000, desc: 'LIMITADO (100 cópias): +2% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
   { id: 'olho-gato', cat: 'Exclusivas', nome: '🧿 Olho de Gato', preco: 12000, desc: 'LIMITADO (100 cópias): efeito cursed bom dá +300 moedas extra. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
 ];
 function requisitoLojaAnomalia(item, st) {
