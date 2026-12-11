@@ -4214,7 +4214,9 @@ async function iniciar() {
           '💀 Era uma armadilha! Você virou parte da anomalia por um minuto.',
           '👁️ Algo te pegou pelo tornozelo. Você escapou, mas perdeu um sapato. E a dignidade.',
         ];
-        if (Math.random() < 0.6) {
+        const maldEsc = maldicoesAtivas.get(chaveEsc);
+        const chanceFinal = maldEsc && Date.now() - maldEsc.ts < 10 * 60000 ? (maldEsc.tipo === 'ganha' ? 0.85 : 0.35) : 0.6;
+        if (Math.random() < chanceFinal) {
           const premio = 800 + Math.floor(Math.random() * 2200);
           try { jogadorRpg(RPG, remetente).moedas += premio; salvarRpgThrottled(); } catch {}
           await sock.sendMessage(chatId, { text: `${finaisBons[Math.floor(Math.random() * finaisBons.length)]}\n🪙 Você ganhou *${premio} moedas* por sobreviver!` }, { quoted: msg }).catch(() => {});
@@ -4233,9 +4235,15 @@ async function iniciar() {
         const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (en.respostas.some((r) => norm(tEn).includes(norm(r)))) {
           enigmasPendentes.delete(chaveEn);
-          const premio = 500 + Math.floor(Math.random() * 1500);
+          let premio = 500 + Math.floor(Math.random() * 1500);
+          const maldEn = maldicoesAtivas.get(chaveEn);
+          let notaMaldEn = '';
+          if (maldEn && Date.now() - maldEn.ts < 10 * 60000) {
+            if (maldEn.tipo === 'ganha') { premio *= 2; notaMaldEn = `\n💀 O efeito cursed *${maldEn.nome}* dobrou seu prêmio!`; }
+            else { premio = Math.floor(premio / 2); notaMaldEn = `\n💀 O efeito cursed *${maldEn.nome}* cortou seu prêmio pela metade...`; }
+          }
           try { jogadorRpg(RPG, remetente).moedas += premio; salvarRpgThrottled(); } catch {}
-          await sock.sendMessage(chatId, { text: `🎉 *ENIGMA DESCOBERTO!* Era *${en.respostas[0]}* mesmo! 👻🏮\n🪙 Você ganhou *${premio} moedas* da anomalia!` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `🎉 *ENIGMA DESCOBERTO!* Era *${en.respostas[0]}* mesmo! 👻🏮\n🪙 Você ganhou *${premio} moedas* da anomalia!${notaMaldEn}` }, { quoted: msg }).catch(() => {});
           return;
         }
         en.tentativas++;
@@ -5722,7 +5730,7 @@ async function iniciar() {
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
         } else if (sorteioAn < 0.8) {
           const ef = EFEITOS_CURSED[Math.floor(Math.random() * EFEITOS_CURSED.length)];
-          maldicoesAtivas.set(chaveEn, { nome: ef.nome, ts: Date.now() });
+          maldicoesAtivas.set(chaveEn, { nome: ef.nome, tipo: ef.tipo, ts: Date.now() });
           try {
             const jog = jogadorRpg(RPG, remetente);
             if (ef.tipo === 'ganha') jog.moedas += ef.valor;
