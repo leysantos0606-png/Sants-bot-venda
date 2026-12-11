@@ -1074,7 +1074,7 @@ const CHOICES_HISTORIAS = [
     ['A Sants aparece entre as árvores, séria: "ele tá perto, mortal. Não olha pra trás".', '🏮 Seguir a Sants', '👀 Olhar pra trás'],
     ['Você ouve passos atrás de você, no seu ritmo. Se você para, eles param um segundo depois.', '🏃 Correr', '🛑 Parar de repente'],
     ['A saída da floresta aparece: uma estrada vazia. Mas algo segura seu tornozelo no escuro.', '🏃 Arrancar e correr', '👀 Olhar o que segura'],
-  ]},,
+  ]},
   { nome: '🔪 O Assassino', fases: [
     ['Você tá sozinho em casa à noite. Alguém bate na porta, devagar. Três batidas. Silêncio.', '🚪 Abrir a porta', '🤫 Ficar em silêncio'],
     ['Pelo olho mágico, ninguém. Mas tem pegadas molhadas até sua porta... e elas param ali.', '👀 Olhar de novo', '🔒 Trancar tudo'],
@@ -1091,7 +1091,7 @@ const CHOICES_HISTORIAS = [
     ['Batidas na porta de novo. A voz do seu amigo: "sou eu, abre, rápido!"', '🚪 Abrir', '🤫 Não abrir'],
     ['A janela do quarto quebra. Passos correndo pelo corredor, direto pra você.', '🫥 Se esconder no banheiro', '🏃 Pular a janela'],
     ['No escuro do banheiro, alguém respira atrás da cortina do chuveiro. A porta tá trancada por dentro.', '🚿 Abrir a cortina', '🚪 Forçar a porta'],
-  ]},,
+  ]},
   { nome: '👁️ A Entidade (creepypasta)', fases: [
     ['Você achou um vídeo sem título no seu celular. Você não gravou. Nele, você dormindo.', '📱 Assistir o vídeo', '🗑️ Apagar o vídeo'],
     ['No vídeo, uma figura alta demais entra no seu quarto e fica te olhando por 3 horas.', '👀 Continuar assistindo', '📴 Desligar o celular'],
@@ -1159,7 +1159,7 @@ const EFEITOS_CURSED = [
   { nome: '🪞 Reflexo Rebelde', texto: 'Seu reflexo saiu do espelho e gastou suas moedas por aí.', tipo: 'perde', valor: 700 },
   { nome: '🧛 Sede Vampírica', texto: 'Você virou vampiro por uma noite. Não achou sangue, mas achou moedas no castelo.', tipo: 'ganha', valor: 900 },
   { nome: '⚰️ Sono Eterno (quase)', texto: 'Você dormiu num caixão e acordou 100 anos depois. Suas moedas viraram antiguidades... sem valor.', tipo: 'perde', valor: 600 },
-  { nome: '🏮 Bênção da Lanterna', texto: 'A lanterna da Sants brilhou pra você. Sorte amaldiçoada é sorte do mesmo jeito!', tipo: 'ganha', valor: 1200 },,
+  { nome: '🏮 Bênção da Lanterna', texto: 'A lanterna da Sants brilhou pra você. Sorte amaldiçoada é sorte do mesmo jeito!', tipo: 'ganha', valor: 1200 },
   { nome: '🧪 Poção da Bruxa', texto: 'Uma bruxa te deu uma poção borbulhante. Você bebeu. Corajoso... ou bobo.', tipo: 'ganha', acao: 'pocao', valor: 2 },
   { nome: '⭐ Chuva de XP', texto: 'Estrelas cadentes caíram em você e viraram experiência!', tipo: 'ganha', acao: 'xp', valor: 300 },
   { nome: '🌟 Gold Amaldiçoado', texto: 'Moedas de Gold surgiram no seu bolso. Elas sussurram à noite, mas são suas.', tipo: 'ganha', acao: 'gold', valor: 500 },
