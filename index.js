@@ -1539,7 +1539,7 @@ function somarCotaAnomalia(jog, valor) {
   if (Date.now() - (c.inicio || 0) > 3 * 24 * 60 * 60000) return;
   c.acumulado = (c.acumulado || 0) + (valor || 0);
 }
-function dobrarLeshyAnomalia(jog) { try { return temLojaAnomalia(jog, 'pets', 'leshy') && Math.random() < bonusPetAnomalia(jog, 'leshy', 0.1); } catch { return false; } }
+function dobrarLeshyAnomalia(jog) { try { return temPetAtivoAnomalia(jog, 'leshy') && Math.random() < bonusPetAnomalia(jog, 'leshy', 0.1); } catch { return false; } }
 const CHEFES_ANOMALIA = [
   { nome: '👁️ A Entidade Suprema', hp: 120, danoMin: 10, danoMax: 22, premioMoedas: 8000, premioGold: 100, titulo: '👑 Caçador da Entidade', nivel: 5 },
   { nome: '🟨 O Rei dos Backrooms', hp: 150, danoMin: 12, danoMax: 26, premioMoedas: 12000, premioGold: 150, titulo: '🟨 Rei dos Backrooms', nivel: 6 },
@@ -1691,6 +1691,37 @@ function lojaAnomalia(jog) {
   return jog.anomaliaLoja;
 }
 function temLojaAnomalia(jog, lista, id) { return lojaAnomalia(jog)[lista].includes(id); }
+// Pets em uso (até 3): só os ativos dão efeito. Guardados: até 10 no total.
+// O pet comprado já entra em uso se tiver vaga; senão fica guardado.
+function petsAtivosAnomalia(jog) {
+  const loja = lojaAnomalia(jog);
+  if (!Array.isArray(loja.petsAtivos)) {
+    // Migração: quem já tinha pets fica com os 3 primeiros em uso.
+    loja.petsAtivos = (loja.pets || []).filter((id) => LOJA_ANOMALIA.some((it) => it.id === id && it.cat === 'Pets')).slice(0, 3);
+  }
+  // Só troca o array se algo foi limpo — quem segura a referência (ativar/desativar)
+  // precisa continuar mexendo no mesmo array.
+  const limpos = loja.petsAtivos.filter((id) => LOJA_ANOMALIA.some((it) => it.id === id && it.cat === 'Pets') && loja.pets.includes(id)).slice(0, 3);
+  if (limpos.length !== loja.petsAtivos.length || limpos.some((id, i) => id !== loja.petsAtivos[i])) loja.petsAtivos = limpos;
+  return loja.petsAtivos;
+}
+function temPetAtivoAnomalia(jog, petId) { return petsAtivosAnomalia(jog).includes(petId); }
+function textoMeusPets(jog) {
+  const loja = lojaAnomalia(jog);
+  const ativos = petsAtivosAnomalia(jog);
+  const todos = loja.pets.filter((id) => LOJA_ANOMALIA.some((it) => it.id === id && it.cat === 'Pets'));
+  const guardados = todos.filter((id) => !ativos.includes(id));
+  const linhas = ['🐾 *MEUS PETS* 🐾', ''];
+  linhas.push(`⚔️ *Em uso (${ativos.length}/3):*`);
+  if (!ativos.length) linhas.push('  nenhum — ativa com #ativarpet <nº ou nome>');
+  else ativos.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
+  linhas.push('', `📦 *Guardados (${todos.length}/10):*`);
+  if (!guardados.length) linhas.push('  nenhum guardado.');
+  else guardados.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
+  linhas.push('', '✅ Ativar um guardado: #ativarpet <nº ou nome> · 💤 Desativar um em uso: #desativarpet <nº ou nome>');
+  linhas.push('🛒 Comprar mais: #lojaanomalia (só o efeito dos 3 em uso vale!)');
+  return linhas.join('\n');
+}
 // Classes guardadas (até 5): normaliza em cima do jogador e devolve o array (mesma referência).
 function classesGuardadas(jog) {
   if (!Array.isArray(jog.classesGuardadas)) jog.classesGuardadas = [];
@@ -1833,7 +1864,8 @@ function linhasLojaAnomalia(jogLj) {
     const req = item.origem === 'rpg' ? (item.nivelMin ? `nível ${item.nivelMin}` : '') : requisitoLojaAnomalia(item, stLj);
     const donoL = (item.unico || item.limitado) ? ` ${donoExclusivoAnomalia(item)}` : '';
     const rar = item.origem === 'rpg' ? textoRaridade(item.raridade) : raridadeAnomalia(item);
-    linhas.push(`${i + 1}. ${item.nome} — *${item.preco.toLocaleString('pt-BR')} moedas* 〔${rar}〕${req ? ` 🔒 (${req})` : ''}${donoL}\n   ${item.desc}`);
+    const marcaPet = item.cat === 'Pets' ? (temPetAtivoAnomalia(jogLj, item.id) ? ' ⚔️ EM USO' : (lojaAnomalia(jogLj).pets.includes(item.id) ? ' ✅ SEU (guardado)' : '')) : '';
+    linhas.push(`${i + 1}. ${item.nome} — *${item.preco.toLocaleString('pt-BR')} moedas* 〔${rar}〕${req ? ` 🔒 (${req})` : ''}${donoL}${marcaPet}\n   ${item.desc}`);
   });
   return linhas;
 }
@@ -2314,14 +2346,17 @@ function abrirPresenteNatal(jog) {
     texto = `🎒 *${nomeCons}* guardado! Ele usa sozinho na próxima anomalia.`;
   } else if (r < 97) {
     const faltam = PRESENTES_NATAL_PETS.filter((id) => !loja.pets.includes(id));
-    if (!faltam.length) {
+    if (!faltam.length || loja.pets.length >= 10) {
       moedasPresente = 3000;
       jog.moedas = (jog.moedas || 0) + moedasPresente;
-      texto = `🪙 *+3.000 moedas!* (você já tem todos os pets do Natal)`;
+      texto = `🪙 *+3.000 moedas!* (${!faltam.length ? 'você já tem todos os pets do Natal' : 'seu armazenamento de pets tá cheio — 10/10'})`;
     } else {
       const idPet = faltam[Math.floor(Math.random() * faltam.length)];
       const itemPet = LOJA_ANOMALIA.find((i) => i.id === idPet);
       loja.pets.push(idPet);
+      const atG = petsAtivosAnomalia(jog);
+      if (!atG.includes(idPet) && atG.length < 3) atG.push(idPet);
+      const msgPetG = atG.includes(idPet) ? '\n⚔️ Já tá em uso!' : '\n📦 Guardado — ativa com #ativarpet.';
       let shinyTxt = '';
       const chanceShiny = temLojaAnomalia(jog, 'amuletos', 'shiny-charm') ? 0.15 : 0.05;
       if (Math.random() < chanceShiny) {
@@ -2332,7 +2367,7 @@ function abrirPresenteNatal(jog) {
         if (!jog.titulos.includes(titSh)) jog.titulos.push(titSh);
         shinyTxt = '\n✨✨ *PET SHINY!* ✨✨ Ele veio BRILHANTE! Efeito 1.5x!';
       }
-      texto = `🐾 *Novo pet: ${itemPet.nome}!*${shinyTxt}\n${itemPet.desc}`;
+      texto = `🐾 *Novo pet: ${itemPet.nome}!*${shinyTxt}\n${itemPet.desc}${msgPetG}`;
     }
   } else {
     jog.gold = (jog.gold || 0) + 500;
@@ -5524,7 +5559,7 @@ async function iniciar() {
         if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh = `⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
         else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
         else { textoCh = `🛡️ Você se defendeu!`; }
-        if (temLojaAnomalia(jogCh, 'pets', 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
+        if (temPetAtivoAnomalia(jogCh, 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
@@ -5588,16 +5623,16 @@ async function iniciar() {
           let notaCeifador = '';
           try {
             const j = jogadorRpg(RPG, remetente);
-            if (temLojaAnomalia(j, 'pets', 'lobo')) premioEsc += Math.round(bonusPetAnomalia(j, 'lobo', 1000));
+            if (temPetAtivoAnomalia(j, 'lobo')) premioEsc += Math.round(bonusPetAnomalia(j, 'lobo', 1000));
             if (temLojaAnomalia(j, 'exclusivos', 'dragao')) premioEsc += 3500;
             if (temLojaAnomalia(j, 'exclusivos', 'coroa-rei')) premioEsc += 2000;
             if (temLojaAnomalia(j, 'exclusivos', 'coracao')) premioEsc += 2500;
             if (temLojaAnomalia(j, 'exclusivos', 'carta')) premioEsc += 500;
-            if (temLojaAnomalia(j, 'pets', 'freddy')) premioEsc += Math.round(bonusPetAnomalia(j, 'freddy', 800));
-            if (temLojaAnomalia(j, 'pets', 'scp096')) premioEsc += Math.round(bonusPetAnomalia(j, 'scp096', 1200));
+            if (temPetAtivoAnomalia(j, 'freddy')) premioEsc += Math.round(bonusPetAnomalia(j, 'freddy', 800));
+            if (temPetAtivoAnomalia(j, 'scp096')) premioEsc += Math.round(bonusPetAnomalia(j, 'scp096', 1200));
             premioEsc = Math.round(premioEsc * multLongaAnomalia(j));
-            if (nivelEsc === 3 && temLojaAnomalia(j, 'pets', 'wendigo')) premioEsc += Math.round(bonusPetAnomalia(j, 'wendigo', 2000));
-            if (temLojaAnomalia(j, 'pets', 'ceifador')) { premioEsc += Math.round(bonusPetAnomalia(j, 'ceifador', 2000)); if (Math.random() < 0.15 && !perseguicaoAnomalia.has(chaveEsc)) { const entCf = ENTIDADES_ANOMALIA[Math.floor(Math.random() * ENTIDADES_ANOMALIA.length)]; perseguicaoAnomalia.set(chaveEsc, { nome: entCf, ts: Date.now() }); notaCeifador = `\n💀 *${entCf} começou a te seguir...* seu Ceifador cobrou o pedágio!`; } }
+            if (nivelEsc === 3 && temPetAtivoAnomalia(j, 'wendigo')) premioEsc += Math.round(bonusPetAnomalia(j, 'wendigo', 2000));
+            if (temPetAtivoAnomalia(j, 'ceifador')) { premioEsc += Math.round(bonusPetAnomalia(j, 'ceifador', 2000)); if (Math.random() < 0.15 && !perseguicaoAnomalia.has(chaveEsc)) { const entCf = ENTIDADES_ANOMALIA[Math.floor(Math.random() * ENTIDADES_ANOMALIA.length)]; perseguicaoAnomalia.set(chaveEsc, { nome: entCf, ts: Date.now() }); notaCeifador = `\n💀 *${entCf} começou a te seguir...* seu Ceifador cobrou o pedágio!`; } }
             if (dobrarLeshyAnomalia(j)) premioEsc *= 2;
             const bEqEsc = bonusEquipRpgAnomalia(j); if (bEqEsc.premioPct > 0) premioEsc = Math.round(premioEsc * (1 + bEqEsc.premioPct));
             j.moedas = (j.moedas || 0) + premioEsc;
@@ -5630,19 +5665,19 @@ async function iniciar() {
           if (temLojaAnomalia(jogF, 'exclusivos', 'coroa')) chanceFinal += 0.1;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela')) chanceFinal += 0.05;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela-negra')) chanceFinal += 0.02;
-          if (temLojaAnomalia(jogF, 'pets', 'morcego')) chanceFinal += bonusPetAnomalia(jogF, 'morcego', 0.1);
-          if (temLojaAnomalia(jogF, 'pets', 'entidade-br')) chanceFinal += bonusPetAnomalia(jogF, 'entidade-br', 0.2);
-          if (temLojaAnomalia(jogF, 'pets', 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
+          if (temPetAtivoAnomalia(jogF, 'morcego')) chanceFinal += bonusPetAnomalia(jogF, 'morcego', 0.1);
+          if (temPetAtivoAnomalia(jogF, 'entidade-br')) chanceFinal += bonusPetAnomalia(jogF, 'entidade-br', 0.2);
+          if (temPetAtivoAnomalia(jogF, 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
           chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
         if (Math.random() < chanceFinal) {
           let premio = 800 + Math.floor(Math.random() * 2200);
-          try { const jLb = jogadorRpg(RPG, remetente); if (dobrarLeshyAnomalia(jLb)) premio *= 2; if (temLojaAnomalia(jLb, 'pets', 'boneco')) { premio += Math.round(bonusPetAnomalia(jLb, 'boneco', 1000)); if (Math.random() < 0.1) premio = Math.max(0, premio - 400); } const bEqLb = bonusEquipRpgAnomalia(jLb); if (bEqLb.premioPct > 0) premio = Math.round(premio * (1 + bEqLb.premioPct)); jLb.moedas += premio; jLb.xp = (jLb.xp || 0) + 120; somarCotaAnomalia(jLb, premio); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { const jLb = jogadorRpg(RPG, remetente); if (dobrarLeshyAnomalia(jLb)) premio *= 2; if (temPetAtivoAnomalia(jLb, 'boneco')) { premio += Math.round(bonusPetAnomalia(jLb, 'boneco', 1000)); if (Math.random() < 0.1) premio = Math.max(0, premio - 400); } const bEqLb = bonusEquipRpgAnomalia(jLb); if (bEqLb.premioPct > 0) premio = Math.round(premio * (1 + bEqLb.premioPct)); jLb.moedas += premio; jLb.xp = (jLb.xp || 0) + 120; somarCotaAnomalia(jLb, premio); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `${finaisBons[Math.floor(Math.random() * finaisBons.length)]}\n🪙 Você ganhou *${premio} moedas* por sobreviver!` }, { quoted: msg }).catch(() => {});
         } else {
           let virouBom = false;
-          try { if (temLojaAnomalia(jogadorRpg(RPG, remetente), 'pets', 'seek') && Math.random() < bonusPetAnomalia(jogadorRpg(RPG, remetente), 'seek', 0.3)) virouBom = true; } catch {}
+          try { if (temPetAtivoAnomalia(jogadorRpg(RPG, remetente), 'seek') && Math.random() < bonusPetAnomalia(jogadorRpg(RPG, remetente), 'seek', 0.3)) virouBom = true; } catch {}
           if (virouBom) {
             const premioSeek = 800 + Math.floor(Math.random() * 1200);
             try { jogadorRpg(RPG, remetente).moedas += premioSeek; salvarRpg(CAMINHO_RPG, RPG); } catch {}
@@ -5673,11 +5708,11 @@ async function iniciar() {
           let novasEn = [];
           try {
             const jogEn = jogadorRpg(RPG, remetente);
-            if (temLojaAnomalia(jogEn, 'pets', 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 500));
+            if (temPetAtivoAnomalia(jogEn, 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 500));
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1500;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'dragao')) { premio += 1000; notaMaldEn += `\n🐉 Seu *Dragão Sombrio* cuspiu +1.000 moedas no prêmio!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
-            if (temLojaAnomalia(jogEn, 'pets', 'slender')) {
+            if (temPetAtivoAnomalia(jogEn, 'slender')) {
               premio += Math.round(bonusPetAnomalia(jogEn, 'slender', 800));
               if (Math.random() < 0.25) {
                 jogEn.anomaliaPaginas = (jogEn.anomaliaPaginas || 0) + 1;
@@ -5689,8 +5724,8 @@ async function iniciar() {
                 } else notaMaldEn += `\n🎩 Seu *Slender* achou uma Página! (${jogEn.anomaliaPaginas}/8)`;
               }
             }
-            if (temLojaAnomalia(jogEn, 'pets', 'enderman') && Math.random() < bonusPetAnomalia(jogEn, 'enderman', 0.2)) { premio *= 2; notaMaldEn += `\n⬛ Seu *Enderman* teleportou o prêmio e dobrou tudo!`; }
-            if (temLojaAnomalia(jogEn, 'pets', 'demonio-fome')) { premio += Math.round(bonusPetAnomalia(jogEn, 'demonio-fome', 1500)); if (Math.random() < 0.1) { premio = Math.max(0, premio - 500); notaMaldEn += `\n😈 Seu *Demônio da Fome* cobrou 500 moedas do prêmio!`; } else notaMaldEn += `\n😈 Seu *Demônio da Fome* te deu +1.500 moedas!`; }
+            if (temPetAtivoAnomalia(jogEn, 'enderman') && Math.random() < bonusPetAnomalia(jogEn, 'enderman', 0.2)) { premio *= 2; notaMaldEn += `\n⬛ Seu *Enderman* teleportou o prêmio e dobrou tudo!`; }
+            if (temPetAtivoAnomalia(jogEn, 'demonio-fome')) { premio += Math.round(bonusPetAnomalia(jogEn, 'demonio-fome', 1500)); if (Math.random() < 0.1) { premio = Math.max(0, premio - 500); notaMaldEn += `\n😈 Seu *Demônio da Fome* cobrou 500 moedas do prêmio!`; } else notaMaldEn += `\n😈 Seu *Demônio da Fome* te deu +1.500 moedas!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa-rei')) premio *= 4;
             else if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa')) premio *= 2;
             const multEn = multLongaAnomalia(jogEn);
@@ -7309,7 +7344,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const stAn = statsAnomalia(jogAn); stAn.jogadas++; jogAn.xp = (jogAn.xp || 0) + 30; jogAn.pontosSemana = (jogAn.pontosSemana || 0) + 3; // evoluir jogando #anomalia
         const lojaAn = lojaAnomalia(jogAn);
         let avisoEntidadeAn = '';
-        if (temLojaAnomalia(jogAn, 'pets', 'peixe-abissal')) { jogAn.moedas = (jogAn.moedas || 0) + Math.round(bonusPetAnomalia(jogAn, 'peixe-abissal', 300)); avisoEntidadeAn += '\n🐟 Seu *Peixe Abissal* pescou +300 moedas no escuro!'; }
+        if (temPetAtivoAnomalia(jogAn, 'peixe-abissal')) { jogAn.moedas = (jogAn.moedas || 0) + Math.round(bonusPetAnomalia(jogAn, 'peixe-abissal', 300)); avisoEntidadeAn += '\n🐟 Seu *Peixe Abissal* pescou +300 moedas no escuro!'; }
         const invAn = jogAn.anomaliaInvestigacao;
         if (invAn && Array.isArray(invAn.evidencias) && invAn.evidencias.length < 3) {
           const chanceEv = 0.25 + (temLojaAnomalia(jogAn, 'amuletos', 'emf') ? 0.15 : 0);
@@ -7322,7 +7357,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         const persAn = perseguicaoAnomalia.get(chaveEn);
         if (persAn && Date.now() - persAn.ts < 10 * 60000) {
-          if (temLojaAnomalia(jogAn, 'pets', 'scp173') && Math.random() < bonusPetAnomalia(jogAn, 'scp173', 0.5)) {
+          if (temPetAtivoAnomalia(jogAn, 'scp173') && Math.random() < bonusPetAnomalia(jogAn, 'scp173', 0.5)) {
             perseguicaoAnomalia.delete(chaveEn);
             avisoEntidadeAn = `\n🗿 Seu *SCP-173* encarou ${persAn.nome} sem piscar... e a entidade foi embora!`;
           } else {
@@ -7331,7 +7366,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               const bEqAn = bonusEquipRpgAnomalia(jogAn);
               if (bEqAn.danoChefe > 0 && Math.random() < 0.25) {
                 avisoEntidadeAn += ` Ele tentou roubar, mas você sacou sua *${bEqAn.nomeArma}* e ele recuou!`;
-              } else if (temLojaAnomalia(jogAn, 'pets', 'freddy') && Math.random() < bonusPetAnomalia(jogAn, 'freddy', 0.5)) {
+              } else if (temPetAtivoAnomalia(jogAn, 'freddy') && Math.random() < bonusPetAnomalia(jogAn, 'freddy', 0.5)) {
                 avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Freddy* assustou ele!';
               } else {
                 try { jogAn.moedas = Math.max(0, (jogAn.moedas || 0) - 200); salvarRpg(CAMINHO_RPG, RPG); } catch {}
@@ -7348,7 +7383,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Presente de Natal! Em vez de uma anomalia, caiu um presente na sua cabeça! Abre e vê o que veio dentro!'); } catch {} }
           return;
         }
-        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temLojaAnomalia(jogAn, 'pets', 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temLojaAnomalia(jogAn, 'pets', 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0));
+        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0));
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
@@ -7389,7 +7424,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const idxEfAn = Math.floor(Math.random() * EFEITOS_CURSED.length);
           let ef = EFEITOS_CURSED[idxEfAn];
           let invertidoBullet = false;
-          if (ef.tipo === 'perde' && temLojaAnomalia(jogAn, 'pets', 'bullet') && Math.random() < bonusPetAnomalia(jogAn, 'bullet', 0.25)) { ef = { ...ef, tipo: 'ganha' }; invertidoBullet = true; }
+          if (ef.tipo === 'perde' && temPetAtivoAnomalia(jogAn, 'bullet') && Math.random() < bonusPetAnomalia(jogAn, 'bullet', 0.25)) { ef = { ...ef, tipo: 'ganha' }; invertidoBullet = true; }
           try { registrarDiarioAnomalia(jogAn, 'cursed', idxEfAn); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           maldicoesAtivas.set(chaveEn, { nome: ef.nome, tipo: ef.tipo, ts: Date.now() });
           let resultadoEf = '';
@@ -7397,8 +7432,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const jogEf0 = jogadorRpg(RPG, remetente);
           if (ef.tipo === 'perde') {
             if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
-            else if (temLojaAnomalia(jogEf0, 'pets', 'gato') && Math.random() < bonusPetAnomalia(jogEf0, 'gato', 0.5)) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
-            else if (temLojaAnomalia(jogEf0, 'pets', 'scp173') && Math.random() < bonusPetAnomalia(jogEf0, 'scp173', 0.6)) anuladoEf = '\n🗿 Seu *SCP-173* não se mexeu... e a maldição travou junto!';
+            else if (temPetAtivoAnomalia(jogEf0, 'gato') && Math.random() < bonusPetAnomalia(jogEf0, 'gato', 0.5)) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
+            else if (temPetAtivoAnomalia(jogEf0, 'scp173') && Math.random() < bonusPetAnomalia(jogEf0, 'scp173', 0.6)) anuladoEf = '\n🗿 Seu *SCP-173* não se mexeu... e a maldição travou junto!';
           }
           try {
             const jog = jogEf0;
@@ -7411,10 +7446,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else if (ef.acao === 'cura') { jog.hpAtual = null; jog.manaAtual = null; resultadoEf = '💚 Vida e mana *restauradas*!'; }
             else if (ef.acao === 'dano') { jog.hpAtual = Math.max(1, (jog.hpAtual ?? 100) - 30); resultadoEf = '🩸 Você perdeu *30 de HP*!'; }
             else if (ef.acao === 'pontos') { jog.pontosSemana = Math.max(0, (jog.pontosSemana || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '🏆 Você ganhou' : '🏆 Você perdeu'} *${ef.valor} pontos da semana*!`; }
-            else { const valorEf = (ef.tipo === 'perde' && temLojaAnomalia(jog, 'pets', 'olho-vazio')) ? ef.valor * 2 : ef.valor; jog.moedas = Math.max(0, jog.moedas + sinal * valorEf); resultadoEf = sinal > 0 ? `🪙 Você ganhou *${valorEf} moedas* amaldiçoadas!` : `🪙 Você perdeu *${valorEf} moedas* pra maldição...${valorEf !== ef.valor ? ' 👁️ Seu Olho do Vazio dobrou a perda!' : ''}`; }
+            else { const valorEf = (ef.tipo === 'perde' && temPetAtivoAnomalia(jog, 'olho-vazio')) ? ef.valor * 2 : ef.valor; jog.moedas = Math.max(0, jog.moedas + sinal * valorEf); resultadoEf = sinal > 0 ? `🪙 Você ganhou *${valorEf} moedas* amaldiçoadas!` : `🪙 Você perdeu *${valorEf} moedas* pra maldição...${valorEf !== ef.valor ? ' 👁️ Seu Olho do Vazio dobrou a perda!' : ''}`; }
             if (ef.tipo === 'ganha' && temLojaAnomalia(jog, 'exclusivos', 'olho-gato')) { jog.moedas = (jog.moedas || 0) + 300; resultadoEf += ' 🧿 Seu *Olho de Gato* achou +300 moedas escondidas!'; }
-            if (ef.tipo === 'ganha' && temLojaAnomalia(jog, 'pets', 'huggy')) { jog.moedas = (jog.moedas || 0) + Math.round(bonusPetAnomalia(jog, 'huggy', 500)); resultadoEf += ' 👹 Seu *Huggy Wuggy* te abraçou e achou +500 moedas!'; }
-            if (ef.tipo === 'ganha' && !ef.acao) somarCotaAnomalia(jog, ef.valor + (temLojaAnomalia(jog, 'exclusivos', 'olho-gato') ? 300 : 0) + (temLojaAnomalia(jog, 'pets', 'huggy') ? Math.round(bonusPetAnomalia(jog, 'huggy', 500)) : 0));
+            if (ef.tipo === 'ganha' && temPetAtivoAnomalia(jog, 'huggy')) { jog.moedas = (jog.moedas || 0) + Math.round(bonusPetAnomalia(jog, 'huggy', 500)); resultadoEf += ' 👹 Seu *Huggy Wuggy* te abraçou e achou +500 moedas!'; }
+            if (ef.tipo === 'ganha' && !ef.acao) somarCotaAnomalia(jog, ef.valor + (temLojaAnomalia(jog, 'exclusivos', 'olho-gato') ? 300 : 0) + (temPetAtivoAnomalia(jog, 'huggy') ? Math.round(bonusPetAnomalia(jog, 'huggy', 500)) : 0));
             if (!anuladoEf && !jog.anomaliaLonga && Math.random() < 0.1) {
               const tipoLonga = Math.random() < 0.5 ? 'maldicao' : 'bencao';
               jog.anomaliaLonga = { tipo: tipoLonga, ate: Date.now() + 3 * 24 * 60 * 60000 };
@@ -7530,6 +7565,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const listaC = itemC.cat === 'Pets' ? 'pets' : itemC.cat === 'Armas' ? 'armas' : itemC.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
         if (itemC.uso === 'passivo' && lojaC[listaC].includes(itemC.id)) { await responder(`🛒 Você já tem ${itemC.nome}!`); return; }
         if ((jogC.moedas || 0) < itemC.preco) { await responder(`🪙 Faltam moedas! ${itemC.nome} custa *${itemC.preco.toLocaleString('pt-BR')}* e você tem *${(jogC.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
+        if (itemC.cat === 'Pets' && lojaC.pets.length >= 10) { await responder('📦 Seu armazenamento de pets tá cheio (10/10)! Vende um no #mercado pra liberar lugar.'); return; }
         jogC.moedas -= itemC.preco;
         if (itemC.uso === 'consumivel') lojaC.consumiveis[itemC.id] = (lojaC.consumiveis[itemC.id] || 0) + 1;
         else if (itemC.uso === 'passivo') lojaC[listaC].push(itemC.id);
@@ -7567,8 +7603,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
         }
         if (['coroa', 'manto', 'coroa-rei', 'lamina', 'dragao'].includes(itemC.id)) { if (!Array.isArray(jogC.titulos)) jogC.titulos = []; const titC = { coroa: '👑 Coroa da Anomalia', manto: '🟨 Manto da Entidade', 'coroa-rei': '👑 Rei Amaldiçoado', lamina: '🗡️ Portador da Lâmina', dragao: '🐉 Domador de Dragão' }[itemC.id]; if (titC && !jogC.titulos.includes(titC)) jogC.titulos.push(titC); }
+        let msgPetC = '';
+        if (itemC.cat === 'Pets') {
+          const atC = petsAtivosAnomalia(jogC);
+          if (!atC.includes(itemC.id) && atC.length < 3) atC.push(itemC.id);
+          msgPetC = atC.includes(itemC.id) ? '\n🐾 Já tá em uso! O efeito vale a partir de agora.' : '\n📦 Guardado — você já tá usando 3 pets. Desativa um com #desativarpet e ativa esse com #ativarpet.';
+        }
         salvarRpg(CAMINHO_RPG, RPG);
-        await responder(`🛒 *Comprado: ${itemC.nome}!*${veioShiny ? '\n✨✨ *PET SHINY!* ✨✨ Seu pet veio BRILHANTE igual Pokémon! Efeito 1.5x mais forte! Título: ✨ Shiny — ' + itemC.nome : ''}${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
+        await responder(`🛒 *Comprado: ${itemC.nome}!*${veioShiny ? '\n✨✨ *PET SHINY!* ✨✨ Seu pet veio BRILHANTE igual Pokémon! Efeito 1.5x mais forte! Título: ✨ Shiny — ' + itemC.nome : ''}${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.cat === 'Pets' ? msgPetC : itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
         return;
       }
       // #shinys — lista os pets Shiny da pessoa.
@@ -7576,6 +7618,47 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const jogSh = jogadorRpg(RPG, remetente);
         const listaSh = (jogSh.anomaliaShiny || []).map((id) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); return it ? `✨ ${it.nome} — efeito 1.5x mais forte` : null; }).filter(Boolean);
         await responder(listaSh.length ? `✨ *SEUS PETS SHINY* ✨\n\n${listaSh.map((t) => `• ${t}`).join('\n')}\n\nIgual Pokémon: raro, brilhante e mais forte!` : '✨ Você ainda não tem nenhum pet Shiny. Cada pet comprado tem 5% de vir Shiny (15% com o 🌟 Shiny Charm da loja)!');
+        return;
+      }
+      // #meuspets / #ativarpet / #desativarpet — time de pets (até 3 em uso, até 10 guardados).
+      if (comando === 'meuspets') {
+        await responder(textoMeusPets(jogadorRpg(RPG, remetente)));
+        return;
+      }
+      if (comando === 'ativarpet' || comando === 'desativarpet') {
+        const jogP = jogadorRpg(RPG, remetente);
+        const lojaP = lojaAnomalia(jogP);
+        const ativosP = petsAtivosAnomalia(jogP);
+        const guardadosP = lojaP.pets.filter((id) => !ativosP.includes(id));
+        const argP = (args || []).join(' ').trim();
+        if (!argP) { await responder(textoMeusPets(jogP)); return; }
+        const normP = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const listaP = comando === 'ativarpet' ? guardadosP : ativosP;
+        if (!listaP.length) { await responder(comando === 'ativarpet' ? '🐾 Você não tem nenhum pet guardado. Compra na #lojaanomalia!' : '🐾 Você não tem nenhum pet em uso. Ativa com #ativarpet!'); return; }
+        let alvoP = null;
+        const numP = Number(argP);
+        if (Number.isInteger(numP) && numP >= 1 && numP <= listaP.length) alvoP = listaP[numP - 1];
+        else {
+          const exato = listaP.find((id) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); return normP(it.nome) === normP(argP) || id === normP(argP); });
+          if (exato) alvoP = exato;
+          else {
+            const cands = listaP.filter((id) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); return normP(it.nome).includes(normP(argP)); });
+            if (cands.length === 1) alvoP = cands[0];
+            else if (cands.length > 1) { await responder(`🤔 Qual pet? ${cands.map((id) => LOJA_ANOMALIA.find((x) => x.id === id).nome).join(', ')} — escreve o nome completo.`); return; }
+          }
+        }
+        if (!alvoP) { await responder(`❓ Não achei esse pet ${comando === 'ativarpet' ? 'nos seus guardados' : 'nos seus em uso'}. Vê com #meuspets.`); return; }
+        const itP = LOJA_ANOMALIA.find((x) => x.id === alvoP);
+        if (comando === 'ativarpet') {
+          if (ativosP.length >= 3) { await responder('⚔️ Você já tá usando 3 pets! Desativa um com #desativarpet primeiro.'); return; }
+          ativosP.push(alvoP);
+          salvarRpgAgora();
+          await responder(`✅ *${itP.nome} agora tá em uso!* (${ativosP.length}/3) O efeito dele já tá valendo.`);
+        } else {
+          ativosP.splice(ativosP.indexOf(alvoP), 1);
+          salvarRpgAgora();
+          await responder(`💤 *${itP.nome} desativado.* Ele continua guardado — ativa de novo com #ativarpet quando quiser.`);
+        }
         return;
       }
       // #menuanomalia — menu de tudo da anomalia.
@@ -7721,6 +7804,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const listaV = itemV.cat === 'Pets' ? 'pets' : itemV.cat === 'Armas' ? 'armas' : itemV.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
         if (!lojaAnomalia(jogV)[listaV].includes(itemV.id)) { await responder(`🏴‍☠️ Você não tem *${itemV.nome}* pra vender.`); return; }
         lojaAnomalia(jogV)[listaV] = lojaAnomalia(jogV)[listaV].filter((x) => x !== itemV.id);
+        if (itemV.cat === 'Pets') { const atV = petsAtivosAnomalia(jogV); const ixV = atV.indexOf(itemV.id); if (ixV >= 0) atV.splice(ixV, 1); }
         if (jogV.anomaliaCopias) delete jogV.anomaliaCopias[itemV.id];
         mercadoAnomalia.push({ id: itemV.id, nome: itemV.nome, preco: precoV, vendedor: remetente, copia: (jogV.anomaliaCopias || {})[itemV.id] || null, ts: Date.now() });
         salvarMercadoAnomalia(); salvarRpg(CAMINHO_RPG, RPG);
@@ -7739,11 +7823,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (!itemK) { await responder('🏴‍☠️ Esse item não existe mais.'); return; }
         const listaK = itemK.cat === 'Pets' ? 'pets' : itemK.cat === 'Armas' ? 'armas' : itemK.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
         if (lojaAnomalia(jogK)[listaK].includes(itemK.id)) { await responder(`🏴‍☠️ Você já tem *${itemK.nome}*.`); return; }
+        if (itemK.cat === 'Pets' && lojaAnomalia(jogK).pets.length >= 10) { await responder('📦 Seu armazenamento de pets tá cheio (10/10)! Vende um no #mercado pra liberar lugar.'); return; }
         try {
           jogK.moedas -= of.preco;
           const vendK = jogadorRpg(RPG, of.vendedor);
           vendK.moedas = (vendK.moedas || 0) + of.preco;
           lojaAnomalia(jogK)[listaK].push(itemK.id);
+          if (itemK.cat === 'Pets') { const atK = petsAtivosAnomalia(jogK); if (!atK.includes(itemK.id) && atK.length < 3) atK.push(itemK.id); }
           if (of.copia) { if (!jogK.anomaliaCopias || typeof jogK.anomaliaCopias !== 'object') jogK.anomaliaCopias = {}; jogK.anomaliaCopias[itemK.id] = of.copia; if (!Array.isArray(jogK.titulos)) jogK.titulos = []; if (of.copia === 1) { const titK = `🥇 Primeira Cópia — ${itemK.nome}`; if (!jogK.titulos.includes(titK)) jogK.titulos.push(titK); } }
           if (itemK.unico || itemK.limitado) transferirExclusivoAnomalia(itemK.id, of.vendedor, remetente);
           mercadoAnomalia.splice(numK - 1, 1);
@@ -12346,6 +12432,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-11', texto: '🐾 Pets agora ficam salvos: até 3 em uso ao mesmo tempo, até 10 guardados — #meuspets | #ativarpet | #desativarpet' },
           { data: '2026-12-11', texto: '🎄 Evento de Natal no #anomalia: presentes, labirintos e eventos de Natal — só até 25/12!' },
           { data: '2026-12-11', texto: '👹 #rolarclasse — 6 classes amaldiçoadas de Natal (tem Krampus!) — só até 25/12, 1º rolê grátis' },
           { data: '2026-12-11', texto: '📦 #minhasclasses | #trocarclasse | #descartarclasse — guarda até 5 classes (as de Natal ficam pra sempre)' },

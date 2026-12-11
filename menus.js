@@ -128,6 +128,9 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃',
       '┃ ⌁ !comprar <nº ou id>',
       '┃   ↳ Comprar item da loja',
+      '┃',
+      '┃ ⌁ !meuspets / !ativarpet <nº> / !desativarpet <nº>',
+      '┃   ↳ Seus pets: até 3 em uso, até 10 guardados',
     ]),
     ...secaoMenu('📊 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒𝐎', [
       '┃ ⌁ !rankanomalia',
