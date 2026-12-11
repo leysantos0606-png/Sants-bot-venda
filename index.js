@@ -903,7 +903,7 @@ const jogosAkinator = new Map();
 async function passoAkinator(sock, chatId, msg, chave, estado) {
   const lista = estado.historico.map((h, i) => `${i + 1}. ${h.pergunta} -> ${h.resposta}`).join('\n') || '(nenhuma ainda)';
   const podePalpitar = estado.historico.length >= 8;
-  const prompt = `Você é a Sants jogando Akinator. A pessoa pensou num personagem (anime, desenho, filme, jogo, famoso ou pessoa real conhecida). Faça perguntas de sim ou não para adivinhar. Pense internamente nos candidatos mais prováveis e escolha sempre a pergunta que melhor separa esses candidatos (origem: anime/desenho/filme/jogo/famoso, gênero, cabelo, poderes, arma, roupa, franquia). Comece amplo e vá afunilando; não desperdice pergunta óbvia nem repita informação já respondida. Perguntas e respostas até agora:\n${lista}\nPalpites errados: ${estado.errados.join(', ') || 'nenhum'}\nResponda SOMENTE em um destes formatos, sem mais nada:\nPERGUNTA: <pergunta curta de sim ou não, sem repetir pergunta já feita>\n${podePalpitar ? 'ou, se já tiver certeza razoável:\nPALPITE: <nome do personagem>' : ''}`;
+  const prompt = `Você é a Sants jogando Akinator. A pessoa pensou num personagem (anime, desenho, filme, jogo, famoso ou pessoa real conhecida). Faça perguntas de sim ou não para adivinhar. Pense internamente nos candidatos mais prováveis e escolha sempre a pergunta que melhor separa esses candidatos (origem: anime/desenho/filme/jogo/famoso, gênero, cabelo, poderes, arma, roupa, franquia). Comece amplo e vá afunilando; não desperdice pergunta óbvia nem repita informação já respondida. NUNCA pergunte 'é o/a <nome>?' como PERGUNTA: se acha que sabe o nome, use PALPITE. Perguntas e respostas até agora:\n${lista}\nPalpites errados: ${estado.errados.join(', ') || 'nenhum'}\nResponda SOMENTE em um destes formatos, sem mais nada:\nPERGUNTA: <pergunta curta de sim ou não, sem repetir pergunta já feita>\n${podePalpitar ? 'ou, se já tiver certeza razoável:\nPALPITE: <nome do personagem>' : ''}`;
   let saida = '';
   try { saida = (await responderComIA({ texto: prompt, prefixo: PREFIXO })).texto || ''; } catch {}
   const n = estado.historico.length;
@@ -3993,6 +3993,12 @@ async function iniciar() {
           await passoAkinator(sock, chatId, msg, chaveAk, jogoAk);
           return;
         }
+        const mNome = String(jogoAk.perguntaAtual || '').match(/[ée] (?:o |a )?([A-ZÀ-Ú][\wÀ-ú]*(?: [A-ZÀ-Ú][\wÀ-ú]*)*)\?/);
+        if (tAk === 'sim' && mNome) {
+          jogosAkinator.delete(chaveAk);
+          await sock.sendMessage(chatId, { text: `🎉 *ACERTEI!* Era *${mNome[1]}* mesmo! 👻🏮\nA Sants lê mentes, mortais.` }, { quoted: msg }).catch(() => {});
+          return;
+        }
         jogoAk.historico.push({ pergunta: jogoAk.perguntaAtual || '?', resposta: tAk });
         if (jogoAk.historico.length >= 25) {
           jogosAkinator.delete(chaveAk);
@@ -4001,6 +4007,19 @@ async function iniciar() {
         }
         await passoAkinator(sock, chatId, msg, chaveAk, jogoAk);
         return;
+      }
+      // Jogador falou outra coisa no meio do jogo: ela não esquece.
+      if (jogoAk && tAk && !tAk.startsWith(PREFIXO) && Date.now() - jogoAk.ts < 15 * 60000) {
+        const revelou = tAk.match(/^(?:e|é|era) (?:o |a )?(.{2,40})$/);
+        if (revelou && jogoAk.palpite) {
+          jogosAkinator.delete(chaveAk);
+          await sock.sendMessage(chatId, { text: `😵 *PERDI!* Era ${revelou[1]} e eu chutei ${jogoAk.palpite}... 👻\nVocê venceu dessa vez. Revanche? #akinator` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        if (jogoAk.palpite) {
+          await sock.sendMessage(chatId, { text: `👻 Ei, tamo no meio do Akinator! É *${jogoAk.palpite}*? Responde *sim* ou *não* (ou *parar* pra encerrar).` }, { quoted: msg }).catch(() => {});
+          return;
+        }
       }
     }
     // Resposta de enigma da #anomalia.
