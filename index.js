@@ -4185,6 +4185,16 @@ const PRESENTES_SANTS_MENU = [
   { emoji: '❄️', nome: 'Boneco de neve de pelúcia' },
   { emoji: '🍪', nome: 'Biscoitos de Natal' },
   { emoji: '🎀', nome: 'Laço vermelho' },
+  { emoji: '💐', nome: 'Buquê de flores' },
+  { emoji: '🌙', nome: 'Luminária de lua' },
+  { emoji: '👻', nome: 'Fantasminha de pelúcia' },
+  { emoji: '🧦', nome: 'Meias quentinhas' },
+  { emoji: '🎨', nome: 'Kit de desenho' },
+  { emoji: '🎮', nome: 'Jogo de tabuleiro' },
+  { emoji: '🍬', nome: 'Saco de doces' },
+  { emoji: '🎧', nome: 'Fone de ouvido' },
+  { emoji: '🧁', nome: 'Cupcake de Natal' },
+  { emoji: '🎒', nome: 'Mochilinha' },
 ];
 function textoMenuPresentesSants() {
   const linhas = PRESENTES_SANTS_MENU.map((p, i) => `${i + 1}. ${p.emoji} ${p.nome}`).join('\n');
