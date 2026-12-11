@@ -6120,6 +6120,12 @@ async function iniciar() {
           const naoJogadas = CHOICES_HISTORIAS.filter((h) => !progressoCh.jogadas.includes(h.nome));
           historiaCh = (naoJogadas.length ? naoJogadas : CHOICES_HISTORIAS)[Math.floor(Math.random() * (naoJogadas.length || CHOICES_HISTORIAS.length))];
         } else historiaCh = CHOICES_HISTORIAS[Math.floor(Math.random() * CHOICES_HISTORIAS.length)];
+        const jaJogouHistoria = progressoCh.jogadas.includes(historiaCh.nome);
+        let faseInicialEfetiva = faseInicialCh;
+        if (faseInicialCh > 1 && !jaJogouHistoria) {
+          faseInicialEfetiva = 1;
+          await responder(`🚫 Você ainda não jogou *${historiaCh.nome}* — não dá pra começar da fase ${faseInicialCh}. Começando do começo, fase 1.`);
+        }
         try { if (!progressoCh.jogadas.includes(historiaCh.nome)) progressoCh.jogadas.push(historiaCh.nome); salvarRpgThrottled(); } catch {}
         const fasesCh = historiaCh.fases.map(([texto, ...opcoes]) => ({ texto, opcoes }));
         const ordemCh = fasesCh; // ordem da história: cada fase conta uma parte
@@ -6132,8 +6138,8 @@ async function iniciar() {
           if (!jogP.paranoia) jogP.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 };
           if (historiaCh.nome.includes('Paranoia')) { jogP.paranoia.partidas++; memoriaParanoia = { ...jogP.paranoia }; salvarRpgThrottled(); }
         } catch {}
-        choicesPendentes.set(chaveCh, { memoriaParanoia, fase: faseInicialCh - 1, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
-        const fase = ordemCh[faseInicialCh - 1];
+        choicesPendentes.set(chaveCh, { memoriaParanoia, fase: faseInicialEfetiva - 1, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
+        const fase = ordemCh[faseInicialEfetiva - 1];
         let aberturaExtra = '';
         if (memoriaParanoia && memoriaParanoia.partidas > 1) {
           aberturaExtra = `
@@ -6147,7 +6153,7 @@ async function iniciar() {
 🔓 Finais: ${(() => { try { const fin = jogadorRpg(RPG, remetente).finaisChoices || []; return ['1','2','3','4','5','secreto'].map((k) => fin.includes(k) ? (k === 'secreto' ? '🌟✅' : k + '✅') : (k === 'secreto' ? '🌟🔒' : k + '🔒')).join(' · '); } catch { return ''; } })()}
 💡 Já jogou essa? *#choices pular* troca pra uma nova · *#choices 1-9* escolhe a história · *#choices fase 5* começa da fase que quiser
 
-${molduraChoices(historiaCh.nome, faseInicialCh, textoChoices(choicesPendentes.get(chaveCh), fase.texto), fase.opcoes)}`);
+${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPendentes.get(chaveCh), fase.texto), fase.opcoes)}`);
         return;
       }
       if (comando === 'trofeu' || comando === 'lenda' || comando === 'platina') {
