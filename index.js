@@ -8303,7 +8303,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'classes') {
-          await responder(textoClassesRpg());
+          await responder(textoClassesRpg(eventoNatalAtivo()));
           return;
         }
         if (comando === 'rolarclasse') {
@@ -8312,7 +8312,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const precoRoleta = 5000;
           if (temClasseValida && (jogR.moedas || 0) < precoRoleta) { await responder(`🪙 Faltam moedas! Rolar de novo custa *${precoRoleta.toLocaleString('pt-BR')} moedas* e você tem *${(jogR.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
           if (temClasseValida) jogR.moedas -= precoRoleta;
-          const idR = rolarClasseAmaldicoada();
+          const idR = rolarClasseAmaldicoada(eventoNatalAtivo());
           jogR.classe = idR;
           const cR = CLASSES_RPG[idR];
           const statsR = estatisticasRpg(jogR);
@@ -8320,12 +8320,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           jogR.manaAtual = statsR.manaMax;
           jogR.ultimoRegen = Date.now();
           salvarRpgAgora();
-          await responder(`🎲 *${temClasseValida ? 'VOCÊ ROLOU DE NOVO!' : 'VOCÊ ROLOU SUA CLASSE AMALDIÇOADA!'}* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}${temClasseValida ? '' : '\n\n👻 Essa é a sua classe agora. Quer tentar outra? !rolarclasse (5.000 moedas)'}\nVeja com !statusrpg`);
+          await responder(`🎲 *${temClasseValida ? 'VOCÊ ROLOU DE NOVO!' : 'VOCÊ ROLOU SUA CLASSE AMALDIÇOADA!'}* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}${temClasseValida ? '' : '\n\n👻 Essa é a sua classe agora. Quer tentar outra? !rolarclasse (5.000 moedas)'}\nVeja com !statusrpg`);
           return;
         }
         if (comando === 'classe') {
           // Não dá mais pra escolher classe: só rolando (!rolarclasse).
-          await responder(textoClassesRpg());
+          await responder(textoClassesRpg(eventoNatalAtivo()));
           return;
         }
         if (comando === 'profissoes') {

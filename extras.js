@@ -20,14 +20,21 @@ export const CLASSES_RPG = {
   filho: { nome: 'Filho da Entidade', emoji: '🌚', hp: 125, mana: 100, ataque: 17, defesa: 8, critico: 18, habilidade: 'Sussurro da Entidade', raridade: 'epico' },
   rei: { nome: 'Rei Amaldiçoado', emoji: '👑', hp: 160, mana: 80, ataque: 21, defesa: 12, critico: 15, habilidade: 'Coroa da Maldição', raridade: 'lendario' },
   anomalia: { nome: 'A Própria Anomalia', emoji: '🌀', hp: 150, mana: 130, ataque: 24, defesa: 10, critico: 20, habilidade: 'Eu Sou a Anomalia', raridade: 'mitico' },
+  // 🎄 Classes de Natal — só rolam durante o evento (até 25/12). Quem rolou, fica com ela.
+  'boneco-neve': { nome: 'Boneco de Neve Amaldiçoado', emoji: '⛄', hp: 125, mana: 55, ataque: 13, defesa: 9, critico: 9, habilidade: 'Coração de Carvão', raridade: 'comum', natal: true },
+  rena: { nome: 'Rena Sombria', emoji: '🦌', hp: 115, mana: 75, ataque: 16, defesa: 7, critico: 13, habilidade: 'Voo da Meia-Noite', raridade: 'incomum', natal: true },
+  arvore: { nome: 'Espírito da Árvore', emoji: '🎄', hp: 130, mana: 95, ataque: 15, defesa: 11, critico: 11, habilidade: 'Galhos que Apertam', raridade: 'raro', natal: true },
+  presente: { nome: 'Presente Vivo', emoji: '🎁', hp: 120, mana: 110, ataque: 18, defesa: 8, critico: 17, habilidade: 'Surpresa Mortal', raridade: 'epico', natal: true },
+  noel: { nome: 'Papai Noel Amaldiçoado', emoji: '🎅', hp: 155, mana: 90, ataque: 22, defesa: 11, critico: 16, habilidade: 'Saco Sem Fundo', raridade: 'lendario', natal: true },
+  krampus: { nome: 'Krampus', emoji: '👹', hp: 160, mana: 100, ataque: 23, defesa: 12, critico: 19, habilidade: 'Corrente do Castigo', raridade: 'mitico', natal: true },
 };
 export const CHANCES_CLASSE = [['comum', 40], ['incomum', 30], ['raro', 15], ['epico', 10], ['lendario', 4], ['mitico', 1]];
-export function rolarClasseAmaldicoada() {
+export function rolarClasseAmaldicoada(natal = false) {
   const r = Math.random() * 100;
   let acc = 0;
   let rar = 'comum';
   for (const [nome, chance] of CHANCES_CLASSE) { acc += chance; if (r < acc) { rar = nome; break; } }
-  const pool = Object.entries(CLASSES_RPG).filter(([, c]) => c.raridade === rar);
+  const pool = Object.entries(CLASSES_RPG).filter(([, c]) => c.raridade === rar && (natal || !c.natal));
   return pool[Math.floor(Math.random() * pool.length)][0];
 }
 
@@ -295,7 +302,7 @@ export function textoPersonagemRpg(jogador, jid) {
   ].join('\n');
 }
 
-export function textoClassesRpg() {
+export function textoClassesRpg(natal = false) {
   const ordemRar = ['comum', 'incomum', 'raro', 'epico', 'lendario', 'mitico'];
   const linhas = [
     '🌀 *CLASSES AMALDIÇOADAS* 🌀',
@@ -305,11 +312,12 @@ export function textoClassesRpg() {
     'Chances: ⚪ Comum 40% · 🟢 Incomum 30% · 🔵 Raro 15% · 🟣 Épico 10% · 🟡 Lendário 4% · 🌌 Mítico 1%',
     '',
   ];
+  if (natal) linhas.push('🎄 *CLASSES DE NATAL!* 🎄 — dá pra rolar elas só até 25/12! Quem rolou, fica com ela pra sempre.', '');
   for (const rar of ordemRar) {
     const chance = CHANCES_CLASSE.find(([n]) => n === rar)[1];
     linhas.push(`*${textoRaridade(rar).toUpperCase()}* (${chance}%)`);
-    for (const [id, c] of Object.entries(CLASSES_RPG).filter(([, x]) => x.raridade === rar)) {
-      linhas.push(`${c.emoji} *${c.nome}*\nHP ${c.hp} | Mana ${c.mana} | Ataque ${c.ataque} | Defesa ${c.defesa} | Crítico ${c.critico}%\nHabilidade: ${c.habilidade}`);
+    for (const [id, c] of Object.entries(CLASSES_RPG).filter(([, x]) => x.raridade === rar && (natal || !x.natal))) {
+      linhas.push(`${c.emoji} *${c.nome}*${c.natal ? ' 🎄' : ''}\nHP ${c.hp} | Mana ${c.mana} | Ataque ${c.ataque} | Defesa ${c.defesa} | Crítico ${c.critico}%\nHabilidade: ${c.habilidade}`);
     }
     linhas.push('');
   }
