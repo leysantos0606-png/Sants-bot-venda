@@ -2906,6 +2906,22 @@ function textoChoices(ch, texto) {
   return String(texto || '').replace(/\{mortes\}/g, String((ch.mortes || 0) + (ch.memoriaParanoia ? ch.memoriaParanoia.mortes : 0))).replace(/\{nome\}/g, ch.nomeJogador || 'jogador');
 }
 
+// O companheiro tem opinião própria: sugere uma opção (às vezes erra), avisa do perigo e reage.
+function opiniaoCompanheiro(ch) {
+  if (!ch || !ch.companheiro || ch.vidaCompanheiro <= 0) return '';
+  const nome = String(ch.companheiro).split(',')[0];
+  const correta = ch.pesos ? Number(ch.pesos[ch.fase]) : 1;
+  const sugereCerta = Math.random() < 0.6;
+  const sugestao = sugereCerta ? correta : (1 + Math.floor(Math.random() * 4));
+  const falas = [
+    `💬 ${nome}: "Eu iria na ${sugestao}. Confia em mim... ou não."`,
+    `💬 ${nome}: "Não sei não... esse lugar tá errado. Eu escolheria a ${sugestao}."`,
+    `💬 ${nome}: "Se fosse eu, ia de ${sugestao}. Mas a escolha é sua."`,
+    `💬 ${nome}: "Tô com um pressentimento ruim. A ${sugestao} parece menos pior."`,
+    `💬 ${nome}: "Escolhe logo! Eu tô com medo e você aí parado..."`,
+  ];
+  return `\n\n${falas[Math.floor(Math.random() * falas.length)]}`;
+}
 function molduraChoices(historia, faseNum, texto, opcoes, extra = '') {
   // fases curtas: só 2 estrofes por fase
   const partesTexto = String(texto || '').split(/\n\n+/).filter(Boolean);
@@ -4476,7 +4492,7 @@ async function iniciar() {
         const sensacoesCh = ['🫀 Seu coração dispara.', '🥶 Um frio sobe pela sua espinha.', '👂 Você ouve sua própria respiração, tremendo.', '🖐️ Suas mãos tão suando frio.', '🌑 O escuro parece respirar junto com você.'];
         const sensacaoCh = Math.random() < 0.5 ? `\n${sensacoesCh[Math.floor(Math.random() * sensacoesCh.length)]}\n` : '';
         const alucinacaoCh = sensacaoCh + (ch.sanidade <= 30 ? '\n😵 *Sua mente tá quebrando: você não sabe mais o que é real.*\n' : ch.sanidade <= 55 ? '\n🧠 *Sua sanidade tá abalada. Cada escolha pesa mais agora.*\n' : '');
-        await sock.sendMessage(chatId, { text: molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseCont.texto), faseCont.opcoes, alucinacaoCh) }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseCont.texto), faseCont.opcoes, alucinacaoCh + opiniaoCompanheiro(ch)) }, { quoted: msg }).catch(() => {});
         return;
       }
       if (ch && !ch.aguardando && /^[1-4]$/.test(tCh) && Date.now() - ch.ts < 2 * 60 * 60000) {
@@ -4491,7 +4507,9 @@ async function iniciar() {
         const consequenciasBoas = ['✨ Boa escolha! O caminho clareou um pouco...', '🏮 A lanterna da Sants brilhou: "isso aí, mortal!"', '🍀 A sorte sorriu pra você dessa vez.', '👻 Você ouviu um suspiro de alívio no escuro.', '⭐ Algo bom se mexeu nas sombras a seu favor.'];
         const consequenciasRuins = ['🌑 Má escolha... o ar ficou mais pesado.', '💀 Um riso ecoou no escuro. Não foi a Sants.', '🩸 Você sentiu um arrepio gelado na espinha.', '👁️ Olhos se abriram nas sombras, te observando.', '😤 A Sants sussurrou: "eu avisei..."'];
         let consequenciaCh = acertouCh ? consequenciasBoas[Math.floor(Math.random() * consequenciasBoas.length)] : consequenciasRuins[Math.floor(Math.random() * consequenciasRuins.length)];
-        if (!acertouCh && ch.vidaCompanheiro > 0) {
+        if (!acertouCh && ch.vidaCompanheiro > 0 && Math.random() < 0.3) {
+          consequenciaCh += `\n🛡️ *${ch.companheiro.split(',')[0]} se jogou na sua frente e te protegeu!* Ele(a) tomou o golpe por você dessa vez.`;
+        } else if (!acertouCh && ch.vidaCompanheiro > 0) {
           ch.vidaCompanheiro--;
           if (ch.vidaCompanheiro <= 0) consequenciaCh += `\n💀 *${ch.companheiro} morreu* por causa da sua escolha.\n💬 Últimas palavras: "eu confiei em você..."\n🌑 O silêncio depois disso pesa mais que qualquer grito. Essa escolha não tem volta.`;
           else consequenciaCh += `\n🩸 ${ch.companheiro} se machucou por sua culpa! Vida: ${'❤️'.repeat(ch.vidaCompanheiro)}\n💬 ${ch.companheiro.split(',')[0]}: "por favor... pensa antes de escolher de novo..."`;
@@ -4549,10 +4567,10 @@ async function iniciar() {
             ch.trocouPersonagem = true;
             const antigoNome = ch.nomeJogador;
             ch.nomeJogador = ch.companheiro.split(',')[0].replace(/^[^\p{L}]+/u, '').trim();
-            await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n💀 *${antigoNome} MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história continua sem você. Agora você é *${ch.companheiro}*, que viu tudo acontecer e precisa terminar o que ${antigoNome} começou — ou morrer tentando.\n🧠 Sanidade: *50%*. Mortes: *${ch.mortes}*\n\n${molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseMorte.texto), faseMorte.opcoes)}` }, { quoted: msg }).catch(() => {});
+            await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n💀 *${antigoNome} MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história continua sem você. Agora você é *${ch.companheiro}*, que viu tudo acontecer e precisa terminar o que ${antigoNome} começou — ou morrer tentando.\n🧠 Sanidade: *50%*. Mortes: *${ch.mortes}*\n\n${molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseMorte.texto), faseMorte.opcoes, opiniaoCompanheiro(ch))}` }, { quoted: msg }).catch(() => {});
             return;
           }
-          await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n💀 *VOCÊ MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história não te deixa ir. Você acorda de novo no começo da fase ${ch.fase + 1}, com o coração disparado e a lembrança da morte fresca na mente.\n🧠 Sanidade restaurada pra *50%*. Mortes: *${ch.mortes}*\n\n${molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseMorte.texto), faseMorte.opcoes)}` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n💀 *VOCÊ MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história não te deixa ir. Você acorda de novo no começo da fase ${ch.fase + 1}, com o coração disparado e a lembrança da morte fresca na mente.\n🧠 Sanidade restaurada pra *50%*. Mortes: *${ch.mortes}*\n\n${molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseMorte.texto), faseMorte.opcoes, opiniaoCompanheiro(ch))}` }, { quoted: msg }).catch(() => {});
           return;
         }
         const faseAtualCh = (ch.ordem || CHOICES_FASES)[ch.fase];
@@ -6186,7 +6204,7 @@ async function iniciar() {
 🔓 Finais: ${(() => { try { const fin = jogadorRpg(RPG, remetente).finaisChoices || []; return ['1','2','3','4','5','secreto'].map((k) => fin.includes(k) ? (k === 'secreto' ? '🌟✅' : k + '✅') : (k === 'secreto' ? '🌟🔒' : k + '🔒')).join(' · '); } catch { return ''; } })()}
 💡 Já jogou essa? *#choices pular* troca pra uma nova · *#choices 1-9* escolhe a história · *#choices fase 5* começa da fase que quiser
 
-${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPendentes.get(chaveCh), fase.texto), fase.opcoes)}`);
+${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPendentes.get(chaveCh), fase.texto), fase.opcoes, opiniaoCompanheiro(choicesPendentes.get(chaveCh)))}`);
         return;
       }
       if (comando === 'trofeu' || comando === 'lenda' || comando === 'platina') {
