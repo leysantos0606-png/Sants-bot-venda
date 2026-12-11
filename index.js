@@ -4526,11 +4526,8 @@ async function iniciar() {
         }
         if (escolhaDesesperadaCh) consequenciaCh = '😡 *DECISÃO DESESPERADA:* você perdeu a cabeça. Gritando, tremendo de raiva, fez a pior coisa possível sem pensar — e agora vai pagar por isso.\n' + consequenciaCh;
         if (acertouCh) { ch.sanidade = Math.min(100, ch.sanidade + 5); ch.raiva = Math.max(0, ch.raiva - 10); }
-        else ch.raiva = Math.min(100, ch.raiva + 20);
-        if (ch.raiva >= 70) consequenciaCh += `\n😡 Raiva: *${ch.raiva}%* — você tá a um passo de perder o controle e decidir no desespero.`;
-        else if (ch.raiva >= 40) consequenciaCh += `\n😤 Raiva: *${ch.raiva}%* — seu sangue tá fervendo.`;
-        else if (ch.raiva > 0) consequenciaCh += `\n😠 Raiva: *${ch.raiva}%*.`;
         else {
+          ch.raiva = Math.min(100, ch.raiva + 20);
           ch.sanidade -= 15;
           consequenciaCh += `\n🧠 Sua sanidade caiu pra *${Math.max(0, ch.sanidade)}%*.`;
           if (ch.sanidade <= 30 && ch.sanidade > 0) consequenciaCh += '\n😵 Você tá ouvindo vozes que não existem...';
@@ -4542,6 +4539,9 @@ async function iniciar() {
           if (ch.sanidade <= 55) consequenciaCh += '\n🌀 *Alucinação:* por um segundo você viu seu próprio corpo caído no chão, de olhos abertos, olhando pra você.';
           if (ch.sanidade <= 30) consequenciaCh += '\n😵‍💫 Você tá falando sozinho, rindo sem motivo e respondendo vozes que ninguém mais ouve. Tá ficando maluco.';
         }
+        if (ch.raiva >= 70) consequenciaCh += `\n😡 Raiva: *${ch.raiva}%* — você tá a um passo de perder o controle e decidir no desespero.`;
+        else if (ch.raiva >= 40) consequenciaCh += `\n😤 Raiva: *${ch.raiva}%* — seu sangue tá fervendo.`;
+        else if (ch.raiva > 0) consequenciaCh += `\n😠 Raiva: *${ch.raiva}%*.`;
         if (Math.random() < 0.25) {
           const eventosCh = [
             '🌩️ Um raio caiu perto e revelou um atalho escondido!',
