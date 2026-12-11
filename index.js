@@ -1614,7 +1614,7 @@ const LOJA_ANOMALIA = [
   { id: 'huggy', cat: 'Pets', nome: '👹 Huggy Wuggy', preco: 20000, raridade: 'incomum', desc: '🐾 PET (Poppy Playtime): efeito cursed bom dá +500 moedas. Abraço apertado.', uso: 'passivo' },
   { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 18000, raridade: 'incomum', desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
   { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 40000, raridade: 'epico', desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
-  { id: 'herobrine', cat: 'Pets', nome: '🕷️ Herobrine', preco: 60000, raridade: 'lendario', desc: '🐾 PET ANOMALIA (Minecraft): +2% de chance de anomalia lendária. Ele existe. Você viu.', uso: 'passivo' },
+  { id: 'herobrine', cat: 'Pets', nome: '🕷️ Herobrine', preco: 100000, raridade: 'lendario', desc: '🐾 PET ANOMALIA (Minecraft): +4% de chance de anomalia lendária. Ele existe. Você viu.', uso: 'passivo' },
   { id: 'bullet', cat: 'Pets', nome: '🐶 Bullet', preco: 30000, raridade: 'raro', desc: '🐾 PET (Blair Witch): 25% de inverter um efeito cursed negativo em positivo. Ele late antes do perigo.', uso: 'passivo' },
   { id: 'xeno', cat: 'Pets', nome: '👽 Xenomorfo', preco: 40000, raridade: 'epico', desc: '🐾 PET (Alien): +10 de dano por golpe no chefe. Impossível de matar, agora do seu lado.', uso: 'passivo' },
   { id: 'peixe-abissal', cat: 'Pets', nome: '🐟 Peixe Abissal', preco: 22000, raridade: 'incomum', desc: '🐾 PET (Dredge): +300 moedas toda vez que você joga #anomalia. Ele pesca no escuro por você.', uso: 'passivo' },
@@ -1636,14 +1636,14 @@ const LOJA_ANOMALIA = [
   { id: 'agua', cat: 'Poções', nome: '🥛 Água de Amêndoa', preco: 2500, raridade: 'comum', desc: 'Bebe na hora: restaura vida/mana e +200 XP.', uso: 'instantaneo' },
   { id: 'chave', cat: 'Raras', nome: '🗝️ Chave do Nível', preco: 8000, raridade: 'incomum', desc: 'Usa na hora: sobe 1 nível dos Backrooms.', uso: 'instantaneo' },
   { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 40000, raridade: 'epico', desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
-  { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 80000, raridade: 'lendario', desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado + título.', uso: 'passivo' },
+  { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 150000, raridade: 'lendario', desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado, +10% de final bom no labirinto + título.', uso: 'passivo' },
   { id: 'manto', cat: 'Exclusivas', nome: '🧥 Manto da Entidade', preco: 50000, raridade: 'epico', desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
-  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 250000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 3x + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 180000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): +30% de final bom no labirinto + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 150000, raridade: 'mitico', desc: 'SÓ 3 NO MUNDO: escapes dão +2.000 moedas + título. Só quem comprar usa.', uso: 'passivo', unico: 3 },
-  { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 70000, raridade: 'epico', desc: 'LIMITADO (5 cópias): enigmas dão +1.000 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
-  { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 60000, raridade: 'epico', desc: 'LIMITADO (5 cópias): escapes dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
-  { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 80000, raridade: 'epico', desc: 'LIMITADO (5 cópias): anomalia lendária dá +50 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 500000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 4x, escapes +2.000 moedas, lendária +100 Gold + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 350000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): +40% de final bom no labirinto, +15 de dano no chefe + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 300000, raridade: 'mitico', desc: 'SÓ 3 NO MUNDO: escapes dão +3.500 moedas, enigmas +1.000 moedas + título. Só quem comprar usa.', uso: 'passivo', unico: 3 },
+  { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 120000, raridade: 'epico', desc: 'LIMITADO (5 cópias): enigmas dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 100000, raridade: 'epico', desc: 'LIMITADO (5 cópias): escapes dão +2.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 150000, raridade: 'epico', desc: 'LIMITADO (5 cópias): anomalia lendária dá +100 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'vela', cat: 'Exclusivas', nome: '🕯️ Vela Eterna', preco: 40000, raridade: 'raro', desc: 'LIMITADO (10 cópias): +5% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 10 },
   { id: 'cristal', cat: 'Exclusivas', nome: '💎 Cristal Sombrio', preco: 20000, raridade: 'raro', desc: 'LIMITADO (100 cópias): enigmas dão +300 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
   { id: 'carta', cat: 'Exclusivas', nome: '🎴 Carta Amaldiçoada', preco: 15000, raridade: 'incomum', desc: 'LIMITADO (100 cópias): escapes dão +500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
@@ -5129,7 +5129,7 @@ async function iniciar() {
       }
       if (chf && !chf.escolha && /^[123]$/.test(tCh) && Date.now() - chf.ts < 30 * 60000) {
         const jogCh = jogadorRpg(RPG, remetente);
-        const bonusCh = temLojaAnomalia(jogCh, 'exclusivos', 'lamina') ? 5 : 0;
+        const bonusCh = temLojaAnomalia(jogCh, 'exclusivos', 'lamina') ? 15 : 0;
         let danoCh = 0, textoCh = '';
         if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh = `⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
         else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
@@ -5199,8 +5199,9 @@ async function iniciar() {
           try {
             const j = jogadorRpg(RPG, remetente);
             if (temLojaAnomalia(j, 'pets', 'lobo')) premioEsc += Math.round(bonusPetAnomalia(j, 'lobo', 1000));
-            if (temLojaAnomalia(j, 'exclusivos', 'dragao')) premioEsc += 2000;
-            if (temLojaAnomalia(j, 'exclusivos', 'coracao')) premioEsc += 1500;
+            if (temLojaAnomalia(j, 'exclusivos', 'dragao')) premioEsc += 3500;
+            if (temLojaAnomalia(j, 'exclusivos', 'coroa-rei')) premioEsc += 2000;
+            if (temLojaAnomalia(j, 'exclusivos', 'coracao')) premioEsc += 2500;
             if (temLojaAnomalia(j, 'exclusivos', 'carta')) premioEsc += 500;
             if (temLojaAnomalia(j, 'pets', 'freddy')) premioEsc += Math.round(bonusPetAnomalia(j, 'freddy', 800));
             if (temLojaAnomalia(j, 'pets', 'scp096')) premioEsc += Math.round(bonusPetAnomalia(j, 'scp096', 1200));
@@ -5234,7 +5235,8 @@ async function iniciar() {
           const jogF = jogadorRpg(RPG, remetente);
           if (temLojaAnomalia(jogF, 'armas', 'faca')) chanceFinal += 0.15;
           if (temLojaAnomalia(jogF, 'armas', 'machado')) chanceFinal += 0.2;
-          if (temLojaAnomalia(jogF, 'exclusivos', 'lamina')) chanceFinal += 0.3;
+          if (temLojaAnomalia(jogF, 'exclusivos', 'lamina')) chanceFinal += 0.4;
+          if (temLojaAnomalia(jogF, 'exclusivos', 'coroa')) chanceFinal += 0.1;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela')) chanceFinal += 0.05;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela-negra')) chanceFinal += 0.02;
           if (temLojaAnomalia(jogF, 'pets', 'morcego')) chanceFinal += bonusPetAnomalia(jogF, 'morcego', 0.1);
@@ -5281,7 +5283,8 @@ async function iniciar() {
           try {
             const jogEn = jogadorRpg(RPG, remetente);
             if (temLojaAnomalia(jogEn, 'pets', 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 500));
-            if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1000;
+            if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1500;
+            if (temLojaAnomalia(jogEn, 'exclusivos', 'dragao')) { premio += 1000; notaMaldEn += `\n🐉 Seu *Dragão Sombrio* cuspiu +1.000 moedas no prêmio!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
             if (temLojaAnomalia(jogEn, 'pets', 'slender')) {
               premio += Math.round(bonusPetAnomalia(jogEn, 'slender', 800));
@@ -5297,7 +5300,7 @@ async function iniciar() {
             }
             if (temLojaAnomalia(jogEn, 'pets', 'enderman') && Math.random() < bonusPetAnomalia(jogEn, 'enderman', 0.2)) { premio *= 2; notaMaldEn += `\n⬛ Seu *Enderman* teleportou o prêmio e dobrou tudo!`; }
             if (temLojaAnomalia(jogEn, 'pets', 'demonio-fome')) { premio += Math.round(bonusPetAnomalia(jogEn, 'demonio-fome', 1500)); if (Math.random() < 0.1) { premio = Math.max(0, premio - 500); notaMaldEn += `\n😈 Seu *Demônio da Fome* cobrou 500 moedas do prêmio!`; } else notaMaldEn += `\n😈 Seu *Demônio da Fome* te deu +1.500 moedas!`; }
-            if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa-rei')) premio *= 3;
+            if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa-rei')) premio *= 4;
             else if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa')) premio *= 2;
             const multEn = multLongaAnomalia(jogEn);
             if (multEn !== 1) { premio = Math.round(premio * multEn); notaMaldEn += multEn > 1 ? `\n✨ Sua *bênção longa* aumentou o prêmio!` : `\n🌑 Sua *maldição longa* diminuiu o prêmio...`; }
@@ -6949,13 +6952,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
           }
         } else if (persAn) perseguicaoAnomalia.delete(chaveEn);
-        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temLojaAnomalia(jogAn, 'pets', 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.02) : 0) + (temLojaAnomalia(jogAn, 'pets', 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0));
+        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temLojaAnomalia(jogAn, 'pets', 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temLojaAnomalia(jogAn, 'pets', 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0));
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
-          try { jogAn.moedas = (jogAn.moedas || 0) + 5000; jogAn.gold = (jogAn.gold || 0) + 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 50 : 0); stAn.lendarias++; const novasL = verificarInsigniasAnomalia(jogAn); somarCotaAnomalia(jogAn, 5000); salvarRpg(CAMINHO_RPG, RPG); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`; } catch {}
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *ANOMALIA LENDÁRIA — O PORTAL DOURADO* 🌟\n\nUm portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.\n\n🪙 Você ganhou *5.000 moedas*!\n🌟 Você ganhou *${100 + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 50 : 0)} Gold*!${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
-          if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Um portal dourado se abriu no meio do grupo! Você ganhou cinco mil moedas e cem Gold. Só cinco por cento das anomalias são lendárias. Você é um sortudo amaldiçoado.'); } catch {} }
+          try { jogAn.moedas = (jogAn.moedas || 0) + 5000; jogAn.gold = (jogAn.gold || 0) + 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'coroa-rei') ? 100 : 0); stAn.lendarias++; const novasL = verificarInsigniasAnomalia(jogAn); somarCotaAnomalia(jogAn, 5000); salvarRpg(CAMINHO_RPG, RPG); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`; } catch {}
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *ANOMALIA LENDÁRIA — O PORTAL DOURADO* 🌟\n\nUm portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.\n\n🪙 Você ganhou *5.000 moedas*!\n🌟 Você ganhou *${100 + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'coroa-rei') ? 100 : 0)} Gold*!${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
+          if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Um portal dourado se abriu no meio do grupo! Você ganhou cinco mil moedas e Gold extra. Só cinco por cento das anomalias são lendárias. Você é um sortudo amaldiçoado.'); } catch {} }
           return;
         }
         // Encontro aleatorio de chefe: 8% de chance no #anomalia (só se ainda não lutou o chefe do dia).
