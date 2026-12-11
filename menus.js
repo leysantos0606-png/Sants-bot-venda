@@ -61,7 +61,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Enigma em dupla · 1.500 + 500 moedas',
       '┃',
       '┃ ⌁ !chefe',
-      '┃   ↳ Enfrenta o chefe · 1x por dia',
+      '┃   ↳ Chefe do dia: vê ele, escolhe lutar ou fugir · 1x por dia',
       '┃',
       '┃ ⌁ !investigar',
       '┃   ↳ Caça-fantasma · 3 evidências',
