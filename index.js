@@ -6611,7 +6611,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'lojaanomalia') {
         const jogLj = jogadorRpg(RPG, remetente);
         const stLj = statsAnomalia(jogLj);
-        const linhas = ['🛒 *LOJA DA ANOMALIA* 🛒', '', `🪙 Suas moedas: *${(jogLj.moedas || 0).toLocaleString('pt-BR')}*`, '🔒 Tudo aqui é só seu: só quem compra pode usar. Nada de emprestar.', 'Compra com: #compraranomalia <número>', ''];
+        const linhas = ['🛒 *#LOJAANOMALIA* 🛒', '', `🪙 Suas moedas: *${(jogLj.moedas || 0).toLocaleString('pt-BR')}*`, '🔒 Tudo aqui é só seu: só quem compra pode usar. Nada de emprestar.', 'Compra com: #compraranomalia <número>', ''];
         let n = 0;
         for (const cat of ['Amuletos', 'Pets', 'Armas', 'Poções', 'Raras', 'Exclusivas']) {
           linhas.push(`*— ${cat} —*`);
