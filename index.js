@@ -5248,24 +5248,70 @@ async function iniciar() {
     // Resposta do turno de vigia (#trabalhar): 1 = pessoa, 2 = anomalia.
     {
       const chaveV = `${chatId}:${remetente}`;
-      const vig = vigiasTrabalho.get(chaveV);
+      const chaveVAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
+      // Acha o turno mesmo com o identificador trocado (número <-> LID):
+      // senão a resposta "1"/"2" é ignorada em silêncio, igual ao bug da rolagem.
+      let vig = vigiasTrabalho.get(chaveV) || (chaveVAlt ? vigiasTrabalho.get(chaveVAlt) : null);
+      let chaveVigia = vig ? (vigiasTrabalho.get(chaveV) ? chaveV : chaveVAlt) : null;
+      if (!vig) {
+        const idsV = [remetente, remetenteAlt].filter(Boolean);
+        for (const cand of [...idsV]) {
+          try {
+            if (String(cand).endsWith('@lid')) {
+              const pn = await pnDeJid(sock, cand).catch(() => null);
+              if (pn && !idsV.includes(pn)) idsV.push(pn);
+            } else if (String(cand).endsWith('@s.whatsapp.net')) {
+              const lid = await sock.signalRepository?.lidMapping?.getLIDForPN?.(cand).catch(() => null);
+              if (lid && !idsV.includes(lid)) idsV.push(lid);
+            }
+          } catch {}
+        }
+        for (const id of idsV) {
+          const ch = `${chatId}:${id}`;
+          const v = vigiasTrabalho.get(ch);
+          if (v) { vig = v; chaveVigia = ch; break; }
+        }
+      }
+      if (!vig) {
+        // Último recurso: se só UM turno distinto existe neste grupo, a
+        // resposta só pode ser dele. (Um turno pode ocupar 2 chaves, então
+        // conta turnos distintos, não entradas — igual à rolagem de classe.)
+        const candsV = [...vigiasTrabalho.entries()].filter(([k]) => k.startsWith(`${chatId}:`));
+        const unicosV = [...new Set(candsV.map(([, v]) => v))];
+        if (unicosV.length === 1) {
+          vig = unicosV[0];
+          chaveVigia = candsV.find(([, v]) => v === vig)[0];
+        }
+      }
+      const limparVigia = () => {
+        vigiasTrabalho.delete(chaveV);
+        if (chaveVAlt) vigiasTrabalho.delete(chaveVAlt);
+        if (chaveVigia) vigiasTrabalho.delete(chaveVigia);
+      };
       const tV = String(texto || '').trim().toLowerCase();
       if (vig) {
         const palpite = (tV === '1' || /^(pessoa|humano|humana|deixa|deixa entrar|entra|real|verdade|de verdade)$/.test(tV)) ? 'pessoa'
           : ((tV === '2' || /^(anomalia|monstro|barra|barrar|nao|não|falso|falsa|impostor|impostora)$/.test(tV)) ? 'anomalia' : null);
-        const rolV = rolagemClassePendente.get(chaveV);
+        // Recência da rolagem: olha a chave, a alt e o registro do jogador,
+        // pra não deixar o vigia roubar o "1"/"2" da classe quando o id trocou.
+        const jogV = jogadorRpg(RPG, remetente);
+        const jogVAlt = remetenteAlt ? RPG[remetenteAlt] : null;
+        const rolV = rolagemClassePendente.get(chaveV)
+          || (chaveVAlt ? rolagemClassePendente.get(chaveVAlt) : null)
+          || (jogV && jogV.rolagemPendente)
+          || (jogVAlt && jogVAlt.rolagemPendente);
         const rolMaisRecente = !!(rolV && rolV.ts > vig.ts);
         if (palpite && rolMaisRecente) {
           // A rolagem de classe é mais recente que o turno: o "1"/"2" é dela, não do vigia.
         } else if (Date.now() - vig.ts >= 10 * 60000) {
-          vigiasTrabalho.delete(chaveV);
+          limparVigia();
           if (palpite) {
             await sock.sendMessage(chatId, { text: '👁️ O turno acabou — a pessoa foi embora e você não decidiu. Volta daqui a 1h com #trabalhar.' }, { quoted: msg }).catch(() => {});
             return;
           }
           // Expirou mas nao era resposta: limpa em silencio e deixa o comando seguir.
         } else if (palpite) {
-          vigiasTrabalho.delete(chaveV);
+          limparVigia();
           const jV = jogadorRpg(RPG, remetente);
           const acertou = (palpite === 'pessoa') !== vig.anomalia;
           if (acertou) {
@@ -8745,7 +8791,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'trabalhar') {
           const chaveV = `${chatId}:${remetente}`;
-          if (vigiasTrabalho.has(chaveV)) {
+          const chaveVAltT = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
+          if (vigiasTrabalho.has(chaveV) || (chaveVAltT && vigiasTrabalho.has(chaveVAltT))) {
             await responder('👁️ Você já tá no turno! Responde *1* (pessoa de verdade) ou *2* (anomalia) — ou escreve pessoa/anomalia.');
             return;
           }
@@ -8757,7 +8804,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const sus = SUSPEITOS_TRABALHO[Math.floor(Math.random() * SUSPEITOS_TRABALHO.length)];
           eu.ultimoTrabalho = Date.now(); // o turno consome a hora, responda ou nao
           salvarRpgAgora();
-          vigiasTrabalho.set(chaveV, { anomalia: sus.anomalia, ts: Date.now() });
+          // Um só objeto nas 2 chaves (número e LID): a resposta acha o turno
+          // mesmo que o identificador troque no meio do jogo.
+          const vigObj = { anomalia: sus.anomalia, ts: Date.now() };
+          vigiasTrabalho.set(chaveV, vigObj);
+          if (chaveVAltT && chaveVAltT !== chaveV) vigiasTrabalho.set(chaveVAltT, vigObj);
           await responder(`👁️ *TURNO DE VIGIA — ALGUÉM BATEU NA PORTA!* 👁️\n\n${sus.texto}\n\nÉ uma pessoa de verdade ou uma anomalia disfarçada? Olha bem nos detalhes...\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2* (ou escreve pessoa/anomalia). Você tem 10 min!`);
           return;
         }
