@@ -826,8 +826,9 @@ function pedidoIrmaoOnline(textoOriginal) {
 const ultimoAvisoPvCobertura = new Map();
 async function avisarPvDonoSubCobertura(sock, texto) {
   const agora = Date.now();
-  if (agora - (ultimoAvisoPvCobertura.get('haru-caido') || 0) < 6 * 60 * 60000) return;
+  if (agora - (CONFIG.ultimoAvisoHaruCaido || ultimoAvisoPvCobertura.get('haru-caido') || 0) < 6 * 60 * 60000) return;
   ultimoAvisoPvCobertura.set('haru-caido', agora);
+  CONFIG.ultimoAvisoHaruCaido = agora; salvarConfig();
   const destinos = [
     ...(CONFIG.dono ? [{ jid: CONFIG.dono, tratamento: 'mestre' }] : []),
     ...(CONFIG.donoExtras || []).filter((j) => String(j).endsWith('@s.whatsapp.net')).map((jid) => ({ jid, tratamento: 'mestre' })),
