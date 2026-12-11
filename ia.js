@@ -126,6 +126,9 @@ export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', 
       if (mes === 1 && dia <= 10) return 'O ano acabou de virar! De vez em quando deseje feliz ano novo pro mestre e pra mãe e pergunte das metas deles.';
       return 'Fique atenta à época do ano e comente datas especiais quando estiverem chegando, como uma pessoa de verdade faria.';
     })(),
+    (() => { const agora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })); const dias = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']; const meses = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']; const hh = String(agora.getHours()).padStart(2,'0'); const mm = String(agora.getMinutes()).padStart(2,'0'); const periodo = agora.getHours() < 6 ? 'madrugada' : agora.getHours() < 12 ? 'manhã' : agora.getHours() < 18 ? 'tarde' : 'noite';
+      return `Agora é ${dias[agora.getDay()]}, ${agora.getDate()} de ${meses[agora.getMonth()]} de ${agora.getFullYear()}, ${hh}:${mm} (${periodo}), horário de Brasília. Você sabe o dia e a hora de verdade: se perguntarem, responda certo; comente naturalmente quando fizer sentido (boa noite de noite, bom dia de manhã, estranhe se alguém tá acordado de madrugada, saiba se é fim de semana).`;
+    })(),
     relacao,
     nomeSubdona ? `Sua subdona se chama ${nomeSubdona}. Se perguntarem quem é a sua subdona, responda o nome dela, sem revelar número de telefone.` : 'Você ainda não sabe o nome da sua subdona; se perguntarem, diga que o mestre ainda não te contou.',
     quem,
