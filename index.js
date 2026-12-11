@@ -8817,8 +8817,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'usar') {
-          const id = (args[0] || '').toLowerCase();
-          if (!LOJA_RPG[id] || !(eu.inventario[id] > 0)) {
+          const buscaUsar = (args || []).join(' ').trim();
+          const normUsar = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+          const buscaN = normUsar(buscaUsar);
+          let id = null;
+          if (buscaN && LOJA_RPG[buscaN]) id = buscaN; // por id direto (#usar pocao)
+          if (!id) id = Object.keys(LOJA_RPG).find((k) => normUsar(LOJA_RPG[k].nome) === buscaN); // por nome exato (#usar poção de XP)
+          if (!id && buscaN.length >= 3) {
+            const candidatos = Object.keys(LOJA_RPG).filter((k) => normUsar(LOJA_RPG[k].nome).includes(buscaN));
+            if (candidatos.length === 1) id = candidatos[0];
+            else if (candidatos.length > 1) { await responder(`🤔 Qual delas? ${candidatos.map((k) => LOJA_RPG[k].nome).join(', ')} — escreve o nome completo.`); return; }
+          }
+          if (!id || !(eu.inventario[id] > 0)) {
             await responder('🎒 Você não tem esse item. Veja !inventario');
             return;
           }
