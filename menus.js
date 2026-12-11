@@ -49,7 +49,8 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
     ...cabecalhoMenu('🌀 𝐀𝐍𝐎𝐌𝐀𝐋𝐈𝐀 🌀', dono),
     ...secaoMenu('🎲 𝐉𝐎𝐆𝐀𝐑', [
       '┃ ⌁ !anomalia',
-      '┃   ↳ Sorteia acontecimento, enigma, labirinto ou cursed',
+      '┃   ↳ Sorteia acontecimento, enigma, labirinto, cursed...',
+      '┃   ↳ ...ou um chefe aparece (8%)! Luta ou foge!',
       '┃',
       '┃ ⌁ !anomalia audio',
       '┃   ↳ A Sants narra a anomalia em voz',

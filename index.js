@@ -1509,12 +1509,12 @@ function dobrarLeshyAnomalia(jog) { try { return temLojaAnomalia(jog, 'pets', 'l
 const CHEFES_ANOMALIA = [
   { nome: '👁️ A Entidade Suprema', hp: 120, danoMin: 10, danoMax: 22, premioMoedas: 8000, premioGold: 100, titulo: '👑 Caçador da Entidade', nivel: 5 },
   { nome: '🟨 O Rei dos Backrooms', hp: 150, danoMin: 12, danoMax: 26, premioMoedas: 12000, premioGold: 150, titulo: '🟨 Rei dos Backrooms', nivel: 6 },
-  { nome: '🦎 SCP-682, o Réptil Difícil de Destruir', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🦎 Sobrevivente do 682', nivel: 12 },
+  { nome: '🦎 SCP-682, o Réptil Difícil de Destruir', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🦎 Sobrevivente do 682', nivel: 12, semFuga: true },
   { nome: '🌑 A Presença Sombria', hp: 100, escudo: 60, danoMin: 12, danoMax: 24, premioMoedas: 15000, premioGold: 150, titulo: '🔦 Portador da Luz', nivel: 7 },
   { nome: '🧟 Necromorfo', hp: 130, danoMin: 10, danoMax: 22, premioMoedas: 10000, premioGold: 120, titulo: '🪚 Desmembrador', membros: true, nivel: 6 },
   { nome: '👽 Xenomorfo', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '👽 Sobrevivente da Sevastopol', nivel: 10 },
-  { nome: '🔪 Nemesis', hp: 220, danoMin: 16, danoMax: 32, premioMoedas: 22000, premioGold: 280, titulo: '🔪 Caçador do Nemesis', nivel: 12 },
-  { nome: '🎩 Pyramid Head', hp: 170, danoMin: 13, danoMax: 26, premioMoedas: 16000, premioGold: 200, titulo: '🎩 Juiz de Silent Hill', nivel: 10 },
+  { nome: '🔪 Nemesis', hp: 220, danoMin: 16, danoMax: 32, premioMoedas: 22000, premioGold: 280, titulo: '🔪 Caçador do Nemesis', nivel: 12, semFuga: true },
+  { nome: '🎩 Pyramid Head', hp: 170, danoMin: 13, danoMax: 26, premioMoedas: 16000, premioGold: 200, titulo: '🎩 Juiz de Silent Hill', nivel: 10, semFuga: true },
   { nome: '🐰 Springtrap', hp: 140, danoMin: 11, danoMax: 22, premioMoedas: 12000, premioGold: 150, titulo: '🐰 Sobrevivente da Pizzaria', nivel: 8 },
   { nome: '🧛 Lady Dimitrescu', hp: 190, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🧛 Caçador de Vampira', nivel: 12 },
   { nome: '👁️ The Figure', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 13000, premioGold: 160, titulo: '👁️ Sobrevivente da Biblioteca', nivel: 8 },
@@ -1523,7 +1523,7 @@ const CHEFES_ANOMALIA = [
   { nome: '👹 Bracken', hp: 120, danoMin: 10, danoMax: 20, premioMoedas: 9000, premioGold: 110, titulo: '👹 Caçador de Bracken', nivel: 6 },
   { nome: '🎪 Jester', hp: 135, danoMin: 11, danoMax: 23, premioMoedas: 10000, premioGold: 130, titulo: '🎪 O Bobo Calou', nivel: 7 },
   { nome: '🪓 Chris Walker', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '🪓 Sobrevivente do Manicômio', nivel: 11 },
-  { nome: '🔪 Michael Myers', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 190, titulo: '🔪 Sobrevivente de Haddonfield', nivel: 9 },
+  { nome: '🔪 Michael Myers', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 190, titulo: '🔪 Sobrevivente de Haddonfield', nivel: 9, semFuga: true },
 ];
 const chefesAnomalia = new Map();
 const duplasAnomalia = new Map();
@@ -5107,6 +5107,10 @@ async function iniciar() {
           return;
         }
         if (tCh === '2') {
+          if (chf.boss.semFuga) {
+            await sock.sendMessage(chatId, { text: `❌ *NÃO DÁ PRA FUGIR DE ${chf.boss.nome}!* ❌\n\nEle bloqueou todas as saídas e tá vindo pra cima de você... não tem escolha: responde *1* e luta!` }, { quoted: msg }).catch(() => {});
+            return;
+          }
           chefesAnomalia.delete(chaveCh);
           await sock.sendMessage(chatId, { text: `🏃 *VOCÊ FUGIU!* 🏃\n\nVocê recuou devagar, sem virar as costas... ${chf.boss.nome} ficou lá, te olhando. Melhor viver pra lutar outro dia. O chefe de hoje continua lá — manda #chefe quando tiver pronto 👻` }, { quoted: msg }).catch(() => {});
           return;
@@ -6940,6 +6944,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Um portal dourado se abriu no meio do grupo! Você ganhou cinco mil moedas e cem Gold. Só cinco por cento das anomalias são lendárias. Você é um sortudo amaldiçoado.'); } catch {} }
           return;
         }
+        // Encontro aleatorio de chefe: 8% de chance no #anomalia (só se ainda não lutou o chefe do dia).
+        if (Math.random() < 0.08 && jogAn.anomaliaChefeDia !== dataHojeAnomalia() && !chefesAnomalia.has(chaveEn)) {
+          const bossAn = CHEFES_ANOMALIA[Math.floor(Math.random() * CHEFES_ANOMALIA.length)];
+          const nivelAn = nivelRpg(jogAn.xp);
+          let statsAn = null; try { statsAn = estatisticasRpg(jogAn); } catch {}
+          const fracoAn = nivelAn < (bossAn.nivel || 1);
+          chefesAnomalia.set(chaveEn, { boss: bossAn, escolha: true, ts: Date.now(), aleatorio: true });
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${bossAn.hp}* · 💥 Dano: *${bossAn.danoMin}-${bossAn.danoMax}* por golpe${bossAn.escudo ? ` · 🌑 Escudo de trevas: *${bossAn.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${bossAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${bossAn.premioGold} Gold* · 👑 Título: *${bossAn.titulo}*\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`);
+          return;
+        }
         const sorteioAn = Math.random();
         if (sorteioAn < 0.25) {
           const indice = Math.floor(Math.random() * ESCOLHAS_ANOMALIA.length);
@@ -7255,7 +7269,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const fracoB = nivelB < (boss.nivel || 1);
         const bEqB = bonusEquipRpgAnomalia(jogB);
         chefesAnomalia.set(chaveB, { boss, escolha: true, ts: Date.now() });
-        await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}\n\n*1)* ⚔️ Ir pra cima!\n*2)* 🏃 Fugir\n\nResponde *1* ou *2*!`);
+        await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`);
         return;
       }
       // #anomaliadupla — enigma em dupla.
