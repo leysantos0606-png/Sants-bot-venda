@@ -4499,16 +4499,22 @@ async function iniciar() {
         ch.ts = Date.now();
         if (typeof ch.raiva !== 'number') ch.raiva = 0;
         let escolhaDesesperadaCh = false;
+        let consequenciaAmuletoCh = '';
         if (ch.raiva >= 70 && Math.random() < 0.4) {
-          escolhaDesesperadaCh = true;
+          if (!ch.amuletoUsado && ch.itens && (ch.itens.some(i => i.includes('Amuleto') || i.includes('Crucifixo')))) {
+            ch.amuletoUsado = true;
+            consequenciaAmuletoCh = '\n🧿 Seu amuleto/crucifixo brilhou e te segurou — você NÃO perdeu a cabeça dessa vez. (só funciona 1 vez por partida)';
+          } else escolhaDesesperadaCh = true;
         }
         const acertouCh = !escolhaDesesperadaCh && tCh === (ch.pesos ? ch.pesos[ch.fase] : '1');
         if (acertouCh) ch.pontos++;
         const consequenciasBoas = ['✨ Boa escolha! O caminho clareou um pouco...', '🏮 A lanterna da Sants brilhou: "isso aí, mortal!"', '🍀 A sorte sorriu pra você dessa vez.', '👻 Você ouviu um suspiro de alívio no escuro.', '⭐ Algo bom se mexeu nas sombras a seu favor.'];
         const consequenciasRuins = ['🌑 Má escolha... o ar ficou mais pesado.', '💀 Um riso ecoou no escuro. Não foi a Sants.', '🩸 Você sentiu um arrepio gelado na espinha.', '👁️ Olhos se abriram nas sombras, te observando.', '😤 A Sants sussurrou: "eu avisei..."'];
         let consequenciaCh = acertouCh ? consequenciasBoas[Math.floor(Math.random() * consequenciasBoas.length)] : consequenciasRuins[Math.floor(Math.random() * consequenciasRuins.length)];
-        if (!acertouCh && ch.vidaCompanheiro > 0 && Math.random() < 0.3) {
-          consequenciaCh += `\n🛡️ *${ch.companheiro.split(',')[0]} se jogou na sua frente e te protegeu!* Ele(a) tomou o golpe por você dessa vez.`;
+        if (consequenciaAmuletoCh) consequenciaCh += consequenciaAmuletoCh;
+        const temArmaCh = ch.itens && ch.itens.some(i => /Faca|Machado|Espingarda|Bisturi/.test(i));
+        if (!acertouCh && ch.vidaCompanheiro > 0 && (Math.random() < 0.3 || (temArmaCh && Math.random() < 0.5))) {
+          consequenciaCh += temArmaCh && Math.random() < 0.5 ? `\n🛡️ Você se defendeu com sua arma e protegeu ${ch.companheiro.split(',')[0]}!` : `\n🛡️ *${ch.companheiro.split(',')[0]} se jogou na sua frente e te protegeu!* Ele(a) tomou o golpe por você dessa vez.`;
         } else if (!acertouCh && ch.vidaCompanheiro > 0) {
           ch.vidaCompanheiro--;
           if (ch.vidaCompanheiro <= 0) consequenciaCh += `\n💀 *${ch.companheiro} morreu* por causa da sua escolha.\n💬 Últimas palavras: "eu confiei em você..."\n🌑 O silêncio depois disso pesa mais que qualquer grito. Essa escolha não tem volta.`;
@@ -4528,15 +4534,22 @@ async function iniciar() {
         if (acertouCh) { ch.sanidade = Math.min(100, ch.sanidade + 5); ch.raiva = Math.max(0, ch.raiva - 10); }
         else {
           ch.raiva = Math.min(100, ch.raiva + 20);
-          ch.sanidade -= 15;
-          consequenciaCh += `\n🧠 Sua sanidade caiu pra *${Math.max(0, ch.sanidade)}%*.`;
+          const temLanternaCh = ch.itens && ch.itens.some(i => i.includes('Lanterna'));
+          const perdaSanCh = temLanternaCh ? 10 : 15;
+          ch.sanidade -= perdaSanCh;
+          consequenciaCh += temLanternaCh ? `\n🏮 Sua lanterna afastou parte do escuro: sanidade caiu só *${perdaSanCh}%* (agora *${Math.max(0, ch.sanidade)}%*).` : `\n🧠 Sua sanidade caiu pra *${Math.max(0, ch.sanidade)}%*.`;
+          if (ch.sanidade <= 30 && ch.sanidade > 0 && ch.itens && ch.itens.some(i => i.includes('Remédio'))) {
+            ch.itens = ch.itens.filter(i => !i.includes('Remédio'));
+            ch.sanidade = Math.min(100, ch.sanidade + 25);
+            consequenciaCh += `\n💊 Você tomou o remédio (consumido): sanidade recuperada pra *${ch.sanidade}%*.`;
+          }
           if (ch.sanidade <= 30 && ch.sanidade > 0) consequenciaCh += '\n😵 Você tá ouvindo vozes que não existem...';
           const ferimentosCh = ['🩸 Um corte fundo abriu no seu braço e não para de sangrar.', '🦴 Você ouviu o estalo seco: um dedo quebrou.', '🤕 Sua cabeça bateu forte e a visão ficou dobrada por um tempo.', '🦵 Seu tornozelo torceu feio — cada passo agora é uma facada de dor.', '🩹 Um corte na testa faz o sangue escorrer pros seus olhos.', '💀 Uma costela trincou. Respirar fundo virou tortura.', '🖐️ Sua mão foi esmagada contra a parede e dois dedos não mexem mais.', '👁️ Algo arranhou seu rosto perto do olho. Por pouco não cegou.'];
           if (!Array.isArray(ch.ferimentos)) ch.ferimentos = [];
           const ferimentoCh = ferimentosCh[Math.floor(Math.random() * ferimentosCh.length)];
           ch.ferimentos.push(ferimentoCh);
           consequenciaCh += `\n${ferimentoCh}`;
-          if (ch.sanidade <= 55) consequenciaCh += '\n🌀 *Alucinação:* por um segundo você viu seu próprio corpo caído no chão, de olhos abertos, olhando pra você.';
+          if (ch.sanidade <= 55 && !temLanternaCh) consequenciaCh += '\n🌀 *Alucinação:* por um segundo você viu seu próprio corpo caído no chão, de olhos abertos, olhando pra você.';
           if (ch.sanidade <= 30) consequenciaCh += '\n😵‍💫 Você tá falando sozinho, rindo sem motivo e respondendo vozes que ninguém mais ouve. Tá ficando maluco.';
         }
         if (ch.raiva >= 70) consequenciaCh += `\n😡 Raiva: *${ch.raiva}%* — você tá a um passo de perder o controle e decidir no desespero.`;
