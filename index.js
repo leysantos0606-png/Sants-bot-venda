@@ -2908,7 +2908,7 @@ function textoChoices(ch, texto) {
 
 // O companheiro tem opinião própria: sugere uma opção (às vezes erra), avisa do perigo e reage.
 function opiniaoCompanheiro(ch) {
-  if (!ch || !ch.companheiro || ch.vidaCompanheiro <= 0) return '';
+  if (!ch || !ch.companheiro || ch.vidaCompanheiro <= 0 || ch.trocouPersonagem) return '';
   const nome = String(ch.companheiro).split(',')[0];
   const correta = ch.pesos ? Number(ch.pesos[ch.fase]) : 1;
   const sugereCerta = Math.random() < 0.6;
@@ -4513,9 +4513,10 @@ async function iniciar() {
         let consequenciaCh = acertouCh ? consequenciasBoas[Math.floor(Math.random() * consequenciasBoas.length)] : consequenciasRuins[Math.floor(Math.random() * consequenciasRuins.length)];
         if (consequenciaAmuletoCh) consequenciaCh += consequenciaAmuletoCh;
         const temArmaCh = ch.itens && ch.itens.some(i => /Faca|Machado|Espingarda|Bisturi/.test(i));
-        if (!acertouCh && ch.vidaCompanheiro > 0 && (Math.random() < 0.3 || (temArmaCh && Math.random() < 0.5))) {
-          consequenciaCh += temArmaCh && Math.random() < 0.5 ? `\n🛡️ Você se defendeu com sua arma e protegeu ${ch.companheiro.split(',')[0]}!` : `\n🛡️ *${ch.companheiro.split(',')[0]} se jogou na sua frente e te protegeu!* Ele(a) tomou o golpe por você dessa vez.`;
-        } else if (!acertouCh && ch.vidaCompanheiro > 0) {
+        const protegeuPorArmaCh = temArmaCh && Math.random() < 0.5;
+        if (!acertouCh && ch.vidaCompanheiro > 0 && !ch.trocouPersonagem && (Math.random() < 0.3 || protegeuPorArmaCh)) {
+          consequenciaCh += protegeuPorArmaCh ? `\n🛡️ Você se defendeu com sua arma e protegeu ${ch.companheiro.split(',')[0]}!` : `\n🛡️ *${ch.companheiro.split(',')[0]} se jogou na sua frente e te protegeu!* Ele(a) tomou o golpe por você dessa vez.`;
+        } else if (!acertouCh && ch.vidaCompanheiro > 0 && !ch.trocouPersonagem) {
           ch.vidaCompanheiro--;
           if (ch.vidaCompanheiro <= 0) consequenciaCh += `\n💀 *${ch.companheiro} morreu* por causa da sua escolha.\n💬 Últimas palavras: "eu confiei em você..."\n🌑 O silêncio depois disso pesa mais que qualquer grito. Essa escolha não tem volta.`;
           else consequenciaCh += `\n🩸 ${ch.companheiro} se machucou por sua culpa! Vida: ${'❤️'.repeat(ch.vidaCompanheiro)}\n💬 ${ch.companheiro.split(',')[0]}: "por favor... pensa antes de escolher de novo..."`;
