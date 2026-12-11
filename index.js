@@ -858,6 +858,32 @@ async function verificarCoberturaIrmao(sock) {
     try { await sock.sendMessage(destino, { text: `[SANTS-PING] ${agora}` }); } catch {}
   }
 }
+
+// Aniversário do grupo: 1 mês, 3, 6 meses, 1 ano, 2 anos...
+const ultimaChecagemAniversario = new Map();
+async function verificarAniversarioGrupo(sock, chatId) {
+  const agora = Date.now();
+  if (agora - (ultimaChecagemAniversario.get(chatId) || 0) < 6 * 60 * 60000) return;
+  ultimaChecagemAniversario.set(chatId, agora);
+  const cfg = configGrupo(chatId);
+  if (!cfg.criadoEm) {
+    try {
+      const meta = await sock.groupMetadata(chatId);
+      cfg.criadoEm = meta.creation ? meta.creation * 1000 : agora;
+      cfg.nomeGrupoAniversario = meta.subject || '';
+      salvarConfig();
+    } catch { return; }
+  }
+  const dias = Math.floor((agora - cfg.criadoEm) / 86400000);
+  const marcos = [[30,'1 mês'],[90,'3 meses'],[180,'6 meses'],[365,'1 ano'],[730,'2 anos'],[1095,'3 anos']];
+  const marco = marcos.find(([d]) => dias >= d && dias < d + 2);
+  if (!marco) return;
+  cfg.aniversariosAnunciados = cfg.aniversariosAnunciados || [];
+  if (cfg.aniversariosAnunciados.includes(marco[0])) return;
+  cfg.aniversariosAnunciados.push(marco[0]); salvarConfig();
+  await sock.sendMessage(chatId, { text: `🎂🏮 *ANIVERSÁRIO DO GRUPO* 🏮🎂\n\n👻 Hoje esse grupo faz *${marco[1]}* de vida!\n🕯️ Obrigada por ficarem comigo esse tempo todo, mortais. Que venham muitos meses mais! 🌸` }).catch(() => {});
+}
+
 function agendarCoberturaIrmao(sock) {
   if (coberturaIrmao.timer) clearInterval(coberturaIrmao.timer);
   coberturaIrmao.timer = setInterval(() => verificarCoberturaIrmao(sock).catch(() => {}), 2 * 60000);
@@ -3865,6 +3891,7 @@ async function iniciar() {
     // Só vale em grupo; admins e dono/subdona são isentos das exclusões.
     // ------------------------------------------------------------------
     const ehGrupoMsg = ehGrupo(chatId);
+    if (ehGrupoMsg && !CONFIG.botDesligado) verificarAniversarioGrupo(sock, chatId).catch(() => {});
     // Modo PV só dono (!modopv on): no privado, ela ignora em silêncio
     // quem não é dono/subdona — comandos e conversa com IA.
     if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub) return;
