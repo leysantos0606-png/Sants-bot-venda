@@ -4318,7 +4318,18 @@ async function iniciar() {
       const chaveCh = `${chatId}:${remetente}`;
       const ch = choicesPendentes.get(chaveCh);
       const tCh = String(texto || '').trim();
-      if (ch && /^[12]$/.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
+      if (ch && ch.aguardando && /^(continuar|continua|desistir|desisto|parar|sair)$/i.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
+        if (/desist|parar|sair/i.test(tCh)) {
+          choicesPendentes.delete(chaveCh);
+          await sock.sendMessage(chatId, { text: `🏳️ Você desistiu na fase ${ch.fase + 1}/15 da história *${ch.historia}*.\n\n📜 *Resumo da sua jornada:*\n${(ch.resumo || []).join('\n')}\n\n${ch.vidaCompanheiro > 0 ? `🧑‍🤝‍🧑 ${ch.companheiro} voltou com você.` : `🪦 ${ch.companheiro} ficou pra trás...`}\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        ch.aguardando = false;
+        const faseCont = (ch.ordem || CHOICES_FASES)[ch.fase];
+        await sock.sendMessage(chatId, { text: `🌀 *CHOICES — Fase ${ch.fase + 1}/15*\n\n${faseCont.texto}\n\n*1)* ${faseCont.opcoes[0]}\n*2)* ${faseCont.opcoes[1]}` }, { quoted: msg }).catch(() => {});
+        return;
+      }
+      if (ch && !ch.aguardando && /^[12]$/.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
         const acertouCh = tCh === (ch.pesos ? ch.pesos[ch.fase] : '1');
         if (acertouCh) ch.pontos++;
         const consequenciasBoas = ['✨ Boa escolha! O caminho clareou um pouco...', '🏮 A lanterna da Sants brilhou: "isso aí, mortal!"', '🍀 A sorte sorriu pra você dessa vez.', '👻 Você ouviu um suspiro de alívio no escuro.', '⭐ Algo bom se mexeu nas sombras a seu favor.'];
@@ -4342,17 +4353,20 @@ async function iniciar() {
           ];
           consequenciaCh += `\n${eventosCh[Math.floor(Math.random() * eventosCh.length)]}`;
         }
+        const faseAtualCh = (ch.ordem || CHOICES_FASES)[ch.fase];
+        if (!ch.resumo) ch.resumo = [];
+        ch.resumo.push(`Fase ${ch.fase + 1}: você escolheu "${faseAtualCh.opcoes[Number(tCh) - 1]}" — ${acertouCh ? 'deu bom ✨' : 'deu ruim 🌑'}`);
         ch.fase++;
         if (ch.fase < CHOICES_FASES.length) {
-          const fase = (ch.ordem || CHOICES_FASES)[ch.fase];
-          await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n🌀 *CHOICES — Fase ${ch.fase + 1}/15*\n\n${fase.texto}\n\n*1)* ${fase.opcoes[0]}\n*2)* ${fase.opcoes[1]}` }, { quoted: msg }).catch(() => {});
+          ch.aguardando = true;
+          await sock.sendMessage(chatId, { text: `📜 *RESUMO DA FASE ${ch.fase}/15*\n\nVocê escolheu: *${faseAtualCh.opcoes[Number(tCh) - 1]}*\n${consequenciaCh}\n\n🧑‍🤝‍🧑 ${ch.companheiro}: ${ch.vidaCompanheiro > 0 ? '❤️'.repeat(ch.vidaCompanheiro) : '💀 morto'}\n\n👻 Quer *continuar* a história ou *desistir*?\nResponde *continuar* ou *desistir*.` }, { quoted: msg }).catch(() => {});
           return;
         }
         choicesPendentes.delete(chaveCh);
         const indiceFinal = ch.pontos <= 3 ? 0 : ch.pontos <= 6 ? 1 : ch.pontos <= 9 ? 2 : ch.pontos <= 12 ? 3 : 4;
         const final = CHOICES_FINAIS[indiceFinal];
         if (final.premio > 0) { try { jogadorRpg(RPG, remetente).moedas += final.premio; salvarRpgThrottled(); } catch {} }
-        await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
         return;
       }
     }
