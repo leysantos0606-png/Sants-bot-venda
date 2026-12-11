@@ -2860,6 +2860,27 @@ function ehAdmin(participantes, userId) {
  * do !figurinha responde um erro claro nesse caso, sem quebrar o bot.
  */
 
+
+async function cardFinalChoices(final, historia, nomeJogador, desbloqueados) {
+  const esc = (x) => String(x || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const cores = { '💀': '#3f0d0d', '🌑': '#111827', '👻': '#1e1b4b', '🏆': '#422006', '👑': '#3b0764', '🌟': '#713f12' };
+  const emoji = Object.keys(cores).find((e) => final.titulo.includes(e)) || '👻';
+  const fundo = cores[emoji];
+  const tituloLimpo = final.titulo.replace(/\*/g, '');
+  const colecao = ['1','2','3','4','5','secreto'].map((k, i) => {
+    const tem = desbloqueados.includes(k);
+    return `<g transform="translate(${110 + i * 110} 470)"><circle r="34" fill="${tem ? '#f59e0b' : '#374151'}" stroke="#fbbf24" stroke-width="3"/><text y="10" text-anchor="middle" font-size="30" fill="${tem ? '#111827' : '#9ca3af'}" font-family="sans-serif" font-weight="bold">${k === 'secreto' ? '★' : k}</text></g>`;
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="${fundo}"/><rect x="24" y="24" width="752" height="552" rx="28" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="400" y="90" text-anchor="middle" font-size="34" fill="#fbbf24" font-family="sans-serif" letter-spacing="6">🏮 CHOICES 🏮</text><text x="400" y="185" text-anchor="middle" font-size="84">${emoji}</text><text x="400" y="265" text-anchor="middle" font-size="40" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(tituloLimpo.slice(0, 42))}</text><text x="400" y="320" text-anchor="middle" font-size="28" fill="#e5e7eb" font-family="sans-serif">${esc(historia)}</text><text x="400" y="365" text-anchor="middle" font-size="28" fill="#fde68a" font-family="sans-serif">${esc(nomeJogador)} completou as 15 fases</text><text x="400" y="415" text-anchor="middle" font-size="30" font-weight="bold" fill="#fbbf24" font-family="sans-serif">+${final.premio.toLocaleString('pt-BR')} moedas 🪙</text>${colecao}<text x="400" y="545" text-anchor="middle" font-size="22" fill="#d1d5db" font-family="sans-serif">Finais desbloqueados: ${desbloqueados.length}/6 — a Sants guarda seu segredo 👻</text></svg>`;
+  try { const { default: sharp } = await import('sharp'); return await sharp(Buffer.from(svg)).png().toBuffer(); } catch {}
+  const suf = `${Date.now()}-${Math.floor(Math.random()*1e6)}`;
+  const inp = path.join(__dirname, `.choices-${suf}.svg`), out = path.join(__dirname, `.choices-${suf}.png`);
+  fs.writeFileSync(inp, svg);
+  try { await execFileAsync('ffmpeg', ['-y','-i',inp,out], { timeout: 30000 }); return fs.readFileSync(out); }
+  catch { return null; }
+  finally { fs.rmSync(inp,{force:true}); fs.rmSync(out,{force:true}); }
+}
+
 async function figurinhaBalao(nome, texto, foto) {
   const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const palavras = String(texto || '').slice(0, 220).split(/\s+/).flatMap((p) => p.length > 24 ? p.match(/.{1,24}/g) : [p]);
@@ -4486,6 +4507,7 @@ async function iniciar() {
           if (final.premio > 0) jogCh.moedas += final.premio;
           salvarRpgThrottled();
         } catch {}
+        try { const cardCh = await cardFinalChoices(final, ch.historia, ch.nomeJogador, desbloqueadosCh); if (cardCh) await sock.sendMessage(chatId, { image: cardCh, caption: `${final.titulo} 🏮` }, { quoted: msg }); } catch {}
         await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n🔓 *Final desbloqueado!* (${desbloqueadosCh.length}/6)\n${['1','2','3','4','5','secreto'].map((k) => desbloqueadosCh.includes(k) ? (k === 'secreto' ? '🌟 Secreto ✅' : `Final ${k} ✅`) : (k === 'secreto' ? '🌟 Secreto 🔒' : `Final ${k} 🔒`)).join(' · ')}\n👻 Tem outros finais escondidos... tenta desbloquear todos, inclusive o *final secreto*. Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
         return;
       }
@@ -6017,6 +6039,11 @@ async function iniciar() {
 
       // #choices — labirinto de 15 fases, 5 finais.
       if (comando === 'choices' || comando === 'escolhas' || comando === 'labirinto') {
+      const jogandoCh = [...choicesPendentes.entries()].find(([k, v]) => k.startsWith(chatId + ':') && Date.now() - v.ts < 30 * 60 * 1000);
+      if (jogandoCh && jogandoCh[0] !== `${chatId}:${remetente}`) {
+        await responder(sock, chatId, msg, '🌀 Calma, mortal... já tem alguém preso numa história aqui. Uma pessoa por vez pra não bugar — espera a vez dele acabar ou desistir. 👻');
+        return;
+      }
         const chaveCh = `${chatId}:${remetente}`;
         const historiaCh = CHOICES_HISTORIAS[Math.floor(Math.random() * CHOICES_HISTORIAS.length)];
         const fasesCh = historiaCh.fases.map(([texto, o1, o2]) => ({ texto, opcoes: [o1, o2] }));
