@@ -8350,7 +8350,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
-        'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal',
+        'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -9877,7 +9877,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responderFotoCasal(textoStatusCasal(remetente, eu.relacionamento), [remetente, eu.relacionamento.parceiro]);
           return;
         }
-        if (comando === 'bonuscasal') {
+        if (comando === 'bonuscasal' || comando === 'recompensa' || comando === 'recompensacasal') {
           if (!eu.relacionamento) {
             await responder('💘 Você precisa estar namorando ou casado(a) para pegar o bônus do casal.');
             return;

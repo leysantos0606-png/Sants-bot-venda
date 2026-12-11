@@ -780,7 +780,7 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃   ↳ Comprar presente para seu par',
       '┃ ⌁ !interagir',
       '┃   ↳ Cena diária do casal com GIF (+10 pontos)',
-      '┃ ⌁ !pontoscasal / !bonuscasal',
+      '┃ ⌁ !pontoscasal / !bonuscasal / !recompensa',
       '┃   ↳ Pontos, título e bônus diário do casal',
       '┃   ↳ Jogos e interações juntos contam pontos!',
       '┃ ⌁ !criarfamilia <nome> / !familia',
