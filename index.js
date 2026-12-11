@@ -4340,6 +4340,22 @@ async function iniciar() {
           if (ch.vidaCompanheiro <= 0) consequenciaCh += `\n💀 *${ch.companheiro} morreu* por causa da sua escolha... o silêncio ficou pesado.`;
           else consequenciaCh += `\n🩸 ${ch.companheiro} se machucou! Vida: ${'❤️'.repeat(ch.vidaCompanheiro)}`;
         }
+        // Consequências reais: itens, sanidade e estado da história.
+        const faseEscolhidaCh = (ch.ordem || CHOICES_FASES)[ch.fase];
+        const opcaoEscolhidaCh = faseEscolhidaCh.opcoes[Number(tCh) - 1].toLowerCase();
+        const itensPossiveis = [['chave', '🗝️ Chave'], ['faca', '🔪 Faca ritual'], ['lanterna', '🏮 Lanterna'], ['mapa', '🗺️ Mapa'], ['livro', '📖 Livro'], ['boneco', '🪆 Boneco'], ['sino', '🔔 Sino'], ['coroa', '👑 Coroa']];
+        for (const [palavraItem, nomeItem] of itensPossiveis) {
+          if (opcaoEscolhidaCh.includes(palavraItem) && !ch.itens.includes(nomeItem)) {
+            ch.itens.push(nomeItem);
+            consequenciaCh += `\n🎒 Você pegou: *${nomeItem}*. Isso pode salvar sua vida depois.`;
+          }
+        }
+        if (acertouCh) { ch.sanidade = Math.min(100, ch.sanidade + 5); }
+        else {
+          ch.sanidade -= 15;
+          consequenciaCh += `\n🧠 Sua sanidade caiu pra *${Math.max(0, ch.sanidade)}%*.`;
+          if (ch.sanidade <= 30 && ch.sanidade > 0) consequenciaCh += '\n😵 Você tá ouvindo vozes que não existem...';
+        }
         if (Math.random() < 0.25) {
           const eventosCh = [
             '🌩️ Um raio caiu perto e revelou um atalho escondido!',
@@ -4353,17 +4369,25 @@ async function iniciar() {
           ];
           consequenciaCh += `\n${eventosCh[Math.floor(Math.random() * eventosCh.length)]}`;
         }
+        if (ch.sanidade <= 0) {
+          choicesPendentes.delete(chaveCh);
+          await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n🧠 *SUA MENTE QUEBROU*\n\nVocê perdeu a sanidade na fase ${ch.fase + 1}/15 e ficou vagando pela história pra sempre, rindo sozinho no escuro.\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
+          return;
+        }
         const faseAtualCh = (ch.ordem || CHOICES_FASES)[ch.fase];
         if (!ch.resumo) ch.resumo = [];
         ch.resumo.push(`Fase ${ch.fase + 1}: você escolheu "${faseAtualCh.opcoes[Number(tCh) - 1]}" — ${acertouCh ? 'deu bom ✨' : 'deu ruim 🌑'}`);
         ch.fase++;
         if (ch.fase < CHOICES_FASES.length) {
           ch.aguardando = true;
-          await sock.sendMessage(chatId, { text: `📜 *RESUMO DA FASE ${ch.fase}/15*\n\nVocê escolheu: *${faseAtualCh.opcoes[Number(tCh) - 1]}*\n${consequenciaCh}\n\n🧑‍🤝‍🧑 ${ch.companheiro}: ${ch.vidaCompanheiro > 0 ? '❤️'.repeat(ch.vidaCompanheiro) : '💀 morto'}\n\n👻 Quer *continuar* a história ou *desistir*?\nResponde *continuar* ou *desistir*.` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `📜 *RESUMO DA FASE ${ch.fase}/15*\n\nVocê escolheu: *${faseAtualCh.opcoes[Number(tCh) - 1]}*\n${consequenciaCh}\n\n🧑‍🤝‍🧑 ${ch.companheiro}: ${ch.vidaCompanheiro > 0 ? '❤️'.repeat(ch.vidaCompanheiro) : '💀 morto'}\n🧠 Sanidade: *${Math.max(0, ch.sanidade)}%*${ch.itens.length ? `\n🎒 Itens: ${ch.itens.join(', ')}` : ''}\n\n👻 Quer *continuar* a história ou *desistir*?\nResponde *continuar* ou *desistir*.` }, { quoted: msg }).catch(() => {});
           return;
         }
         choicesPendentes.delete(chaveCh);
-        const indiceFinal = ch.pontos <= 3 ? 0 : ch.pontos <= 6 ? 1 : ch.pontos <= 9 ? 2 : ch.pontos <= 12 ? 3 : 4;
+        let indiceFinal = ch.pontos <= 3 ? 0 : ch.pontos <= 6 ? 1 : ch.pontos <= 9 ? 2 : ch.pontos <= 12 ? 3 : 4;
+        if (ch.itens.length >= 2 && indiceFinal < 4) indiceFinal++;
+        if (ch.vidaCompanheiro <= 0 && indiceFinal > 0) indiceFinal--;
+        if (ch.sanidade < 40 && indiceFinal > 1) indiceFinal--;
         const final = CHOICES_FINAIS[indiceFinal];
         if (final.premio > 0) { try { jogadorRpg(RPG, remetente).moedas += final.premio; salvarRpgThrottled(); } catch {} }
         await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
@@ -5904,7 +5928,7 @@ async function iniciar() {
         const pesosCh = ordemCh.map(() => (Math.random() < 0.5 ? '1' : '2'));
         const companheirosCh = ['👦 Tim, o garoto curioso', '👧 Luna, a exploradora', '🧓 Seu Zé, o velho sábio', '🐈‍⬛ Salem, o gato preto', '👻 Gaspar, o fantasminha medroso'];
         const companheiroCh = companheirosCh[Math.floor(Math.random() * companheirosCh.length)];
-        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiro: companheiroCh, vidaCompanheiro: 3 });
+        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
         const fase = ordemCh[0];
         await responder(`🌀 *CHOICES* 🌀
 👻 15 fases, 5 finais possíveis. Suas escolhas decidem seu destino...
