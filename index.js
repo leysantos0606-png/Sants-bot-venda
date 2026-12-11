@@ -4169,6 +4169,27 @@ function textoPresentesSantsIA() {
     return `${quem} te deu ${p.presente}${quando}`;
   }).join('; ');
 }
+// Menu de presentes que dá pra dar pra Sants (dar pelo número ou pelo nome).
+const PRESENTES_SANTS_MENU = [
+  { emoji: '🏮', nome: 'Lanterna nova' },
+  { emoji: '🎄', nome: 'Árvore de Natal miniatura' },
+  { emoji: '🎁', nome: 'Caixa de bombons' },
+  { emoji: '🧸', nome: 'Ursinho fantasma de pelúcia' },
+  { emoji: '🎅', nome: 'Gorro de Papai Noel' },
+  { emoji: '☕', nome: 'Caneca de chocolate quente' },
+  { emoji: '🧣', nome: 'Cachecol quentinho' },
+  { emoji: '🕯️', nome: 'Vela aromática' },
+  { emoji: '📖', nome: 'Livro de histórias de terror' },
+  { emoji: '🎵', nome: 'Caixinha de música' },
+  { emoji: '🌟', nome: 'Pisca-pisca' },
+  { emoji: '❄️', nome: 'Boneco de neve de pelúcia' },
+  { emoji: '🍪', nome: 'Biscoitos de Natal' },
+  { emoji: '🎀', nome: 'Laço vermelho' },
+];
+function textoMenuPresentesSants() {
+  const linhas = PRESENTES_SANTS_MENU.map((p, i) => `${i + 1}. ${p.emoji} ${p.nome}`).join('\n');
+  return `🎁 *MENU DE PRESENTES PRA SANTS* 🎁\n\n${linhas}\n\nPra dar um: ${PREFIXO}prasants <número> — ex: ${PREFIXO}prasants 1\nOu escreva o seu: ${PREFIXO}prasants <presente> — ex: ${PREFIXO}prasants uma lanterna nova\nPra ver o que eu já ganhei: ${PREFIXO}presentesants`;
+}
 try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
 const ultimoMedidor = new Map();
 const ultimoUsoIA = new Map();
@@ -9797,7 +9818,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants',
+        'prasants','darpresente','presentesants','menupresentes',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -11268,11 +11289,21 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         // 🎁 Presente pra Sants: ela guarda e lembra quem deu cada um.
+        if (comando === 'menupresentes') {
+          await responder(textoMenuPresentesSants());
+          return;
+        }
         if (comando === 'prasants' || comando === 'darpresente') {
-          const textoPresente = args.join(' ').trim().slice(0, 200);
-          if (!textoPresente) {
-            await responder(`🎁 Use: ${PREFIXO}prasants <presente> — ex: ${PREFIXO}prasants uma lanterna nova\nEu guardo e lembro quem me deu cada coisa!`);
+          const brutoPresente = args.join(' ').trim();
+          if (!brutoPresente) {
+            await responder(textoMenuPresentesSants());
             return;
+          }
+          const numPresente = Number(brutoPresente);
+          let textoPresente = brutoPresente.slice(0, 200);
+          if (Number.isInteger(numPresente) && numPresente >= 1 && numPresente <= PRESENTES_SANTS_MENU.length) {
+            const itemMenu = PRESENTES_SANTS_MENU[numPresente - 1];
+            textoPresente = `${itemMenu.emoji} ${itemMenu.nome}`;
           }
           const nomeQuem = String(msg.pushName || nomesPorJid.get(remetente) || '').trim().slice(0, 60) || 'alguém';
           presentesSants.push({ jid: remetente, nome: nomeQuem, presente: textoPresente, data: new Date().toISOString() });
@@ -11287,7 +11318,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'presentesants') {
           if (!presentesSants.length) {
-            await responder(`🎁 Eu ainda não ganhei nenhum presente... 😢\nQuer me dar um? Use ${PREFIXO}prasants <presente> — ex: ${PREFIXO}prasants uma lanterna nova`);
+            await responder(`🎁 Eu ainda não ganhei nenhum presente... 😢\nQuer me dar um? Use ${PREFIXO}menupresentes pra ver o menu, ou ${PREFIXO}prasants <presente> — ex: ${PREFIXO}prasants uma lanterna nova`);
             return;
           }
           const linhas = presentesSants.slice(-20).map((p, i) => {
@@ -11295,7 +11326,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             try { const d = new Date(p.data); if (!Number.isNaN(d.getTime())) quando = ` — ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; } catch {}
             return `${i + 1}. ${p.presente} — de ${p.nome || 'alguém'}${quando}`;
           }).join('\n');
-          await responder(`🎁 *PRESENTES QUE EU GANHEI* 🎁\n\n${linhas}\n\nEu lembro de cada um e de quem me deu! 💜\nQuer me dar um? ${PREFIXO}prasants <presente>`);
+          await responder(`🎁 *PRESENTES QUE EU GANHEI* 🎁\n\n${linhas}\n\nEu lembro de cada um e de quem me deu! 💜\nQuer me dar um? ${PREFIXO}menupresentes`);
           return;
         }
         if (comando === 'interagir') {

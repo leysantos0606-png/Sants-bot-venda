@@ -788,6 +788,8 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃   ↳ Jogos e interações juntos contam pontos!',
       '┃ ⌁ !prasants <presente> / !presentesants',
       '┃   ↳ Dar um presente pra Sants (ela lembra quem deu!)',
+      '┃ ⌁ !menupresentes',
+      '┃   ↳ Menu de presentes pra dar pra Sants',
       '┃ ⌁ !criarfamilia <nome> / !familia',
       '┃   ↳ Família da Lanterna: criar e ver a sua',
       '┃ ⌁ !nomefamilia / !lemafamilia / !arvorefamilia',
