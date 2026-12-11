@@ -7997,9 +7997,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           catch { return null; }
         };
         const [yt, ff] = await Promise.all([checar('yt-dlp', ['--version']), checar('ffmpeg', ['-version'])]);
+        let commit = null;
+        try {
+          const r = await execFileAsync('git', ['rev-parse', '--short', 'HEAD'], { cwd: __dirname, timeout: 10000 });
+          commit = String(r.stdout).trim().slice(0, 20);
+        } catch { commit = null; }
         const filaTotal = Object.values(CONFIG.filaMusica || {}).reduce((n, f) => n + (Array.isArray(f) ? f.length : 0), 0);
         await responder([
           '🩺 *Diagnóstico da Sants*', '',
+          `📌 Versão (commit): ${commit || 'não consegui ver'}`,
           `⏱️ Online há: ${formatarUptime(Date.now() - INICIO)}`,
           `🟢 Node: ${process.version} | Memória: ${Math.round(process.memoryUsage().rss / 1048576)} MB`,
           `${yt ? '✅' : '❌'} yt-dlp: ${yt || 'não achei'}`,
@@ -13666,8 +13672,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await responder('🔄 Atualizando a Sants pelo GitHub, mestre...');
         try {
           let stdout;
+          // fetch + reset --hard (em vez de só git pull): garante que o código
+          // fique IGUAL ao do GitHub, mesmo se o pull disser "já atualizado"
+          // com o código velho (branch divergente, HEAD solto, etc.).
           try {
-            ({ stdout } = await execFileAsync('git', ['pull'], { cwd: __dirname, timeout: 120000 }));
+            await execFileAsync('git', ['fetch', 'origin', 'main'], { cwd: __dirname, timeout: 120000 });
+            ({ stdout } = await execFileAsync('git', ['reset', '--hard', 'origin/main'], { cwd: __dirname, timeout: 60000 }));
           } catch {
             // Primeira vez: liga a pasta ao GitHub novo e baixa tudo,
             // sem apagar config.json, .env nem a sessão (auth).
