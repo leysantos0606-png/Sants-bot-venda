@@ -999,10 +999,10 @@ const CHOICES_FASES = [
 ];
 const CHOICES_FINAIS = [
   { titulo: '💀 *FINAL 1/5 — ALMA PERDIDA*', texto: 'A porta se fechou atrás de você pra sempre. Agora você é mais um sussurro no labirinto...', premio: 0 },
-  { titulo: '🌑 *FINAL 2/5 — MARCA DA ESCURIDÃO*', texto: 'Você escapou, mas a escuridão ficou em você. Toda meia-noite, você ouve seu nome sussurrado.', premio: 500 },
-  { titulo: '👻 *FINAL 3/5 — SOBREVIVENTE*', texto: 'Você saiu vivo, tremendo, com a roupa rasgada. A Sants riu: "quase virou fantasma igual eu!"', premio: 1500 },
-  { titulo: '🏆 *FINAL 4/5 — CAÇADOR DE TESOUROS*', texto: 'Você escapou carregando o tesouro do labirinto! As criaturas da noite agora te respeitam.', premio: 3000 },
-  { titulo: '👑 *FINAL 5/5 — LENDA DO LABIRINTO*', texto: 'Você dominou o labirinto e saiu como lenda! Até a Sants fez reverência com a lanterna.', premio: 6000 },
+  { titulo: '🌑 *FINAL 2/5 — MARCA DA ESCURIDÃO*', texto: 'Você escapou, mas a escuridão ficou em você. Toda meia-noite, você ouve seu nome sussurrado.', premio: 2000 },
+  { titulo: '👻 *FINAL 3/5 — SOBREVIVENTE*', texto: 'Você saiu vivo, tremendo, com a roupa rasgada. A Sants riu: "quase virou fantasma igual eu!"', premio: 5000 },
+  { titulo: '🏆 *FINAL 4/5 — CAÇADOR DE TESOUROS*', texto: 'Você escapou carregando o tesouro do labirinto! As criaturas da noite agora te respeitam.', premio: 10000 },
+  { titulo: '👑 *FINAL 5/5 — LENDA DO LABIRINTO*', texto: 'Você dominou o labirinto e saiu como lenda! Até a Sants fez reverência com a lanterna.', premio: 20000 },
 ];
 const choicesPendentes = new Map();
 
@@ -4473,9 +4473,20 @@ async function iniciar() {
         if (ch.itens.length >= 2 && indiceFinal < 4) indiceFinal++;
         if (ch.vidaCompanheiro <= 0 && indiceFinal > 0) indiceFinal--;
         if (ch.sanidade < 40 && indiceFinal > 1) indiceFinal--;
-        const final = CHOICES_FINAIS[indiceFinal];
-        if (final.premio > 0) { try { jogadorRpg(RPG, remetente).moedas += final.premio; salvarRpgThrottled(); } catch {} }
-        await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
+        let final = CHOICES_FINAIS[indiceFinal];
+        const finalSecreto = ch.mortes === 0 && ch.vidaCompanheiro > 0 && ch.sanidade >= 70 && ch.itens.length >= 2 && !ch.trocouPersonagem;
+        if (finalSecreto) final = { titulo: '🌟 *FINAL SECRETO — O QUE A HISTÓRIA ESCONDIA*', texto: 'Você fez tudo certo: ninguém morreu, sua mente ficou intacta e você descobriu o que a história escondia de todos. A Sants sussurra: "você é o primeiro a ver isso, mortal..."', premio: 50000 };
+        let desbloqueadosCh = [];
+        try {
+          const jogCh = jogadorRpg(RPG, remetente);
+          if (!Array.isArray(jogCh.finaisChoices)) jogCh.finaisChoices = [];
+          const chaveFinal = finalSecreto ? 'secreto' : String(indiceFinal + 1);
+          if (!jogCh.finaisChoices.includes(chaveFinal)) jogCh.finaisChoices.push(chaveFinal);
+          desbloqueadosCh = jogCh.finaisChoices;
+          if (final.premio > 0) jogCh.moedas += final.premio;
+          salvarRpgThrottled();
+        } catch {}
+        await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n🔓 *Final desbloqueado!* (${desbloqueadosCh.length}/6)\n${['1','2','3','4','5','secreto'].map((k) => desbloqueadosCh.includes(k) ? (k === 'secreto' ? '🌟 Secreto ✅' : `Final ${k} ✅`) : (k === 'secreto' ? '🌟 Secreto 🔒' : `Final ${k} 🔒`)).join(' · ')}\n👻 Tem outros finais escondidos... tenta desbloquear todos, inclusive o *final secreto*. Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
         return;
       }
     }
