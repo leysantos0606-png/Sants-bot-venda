@@ -112,7 +112,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
     ]),
     ...secaoMenu('🛒 𝐋𝐎𝐉𝐀 𝐄 𝐌𝐄𝐑𝐂𝐀𝐃𝐎', [
       '┃ ⌁ !lojaanomalia',
-      '┃   ↳ Pets, armas, amuletos, poções, raras e exclusivas',
+      '┃   ↳ Anomalia + equipamento RPG — tudo em moedas',
       '┃',
       '┃ ⌁ !compraranomalia <nº>',
       '┃   ↳ Compra o item da loja',
@@ -127,9 +127,9 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Compra uma oferta do mercado',
       '┃',
       '┃ ⌁ !loja',
-      '┃   ↳ Itens do RPG para comprar',
+      '┃   ↳ A mesma loja da anomalia',
       '┃',
-      '┃ ⌁ !comprar <item>',
+      '┃ ⌁ !comprar <nº ou id>',
       '┃   ↳ Comprar item da loja',
     ]),
     ...secaoMenu('📊 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒𝐎', [

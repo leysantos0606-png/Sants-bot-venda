@@ -238,6 +238,8 @@ function barraRpg(atual, maximo, emoji) {
 
 export function textoPersonagemRpg(jogador, jid) {
   const stats = regenerarRpg(jogador);
+  const stAn = jogador.anomaliaStats || {};
+  const insAn = [(stAn.escapes || 0) >= 1, (stAn.escapes || 0) >= 3, (stAn.escapes || 0) >= 5, (stAn.enigmas || 0) >= 5, (stAn.lendarias || 0) >= 1, (stAn.jogadas || 0) >= 20].filter(Boolean).length;
   const classe = CLASSES_RPG[jogador.classe];
   const profissao = PROFISSOES_RPG[jogador.profissao];
   const equipamento = (slot) => {
@@ -246,7 +248,7 @@ export function textoPersonagemRpg(jogador, jid) {
   };
   return [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
-    '┃ 👻 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐆𝐄𝐌 𝐑𝐏𝐆 🏮',
+    '┃ 👻 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐆𝐄𝐌 🏮',
     '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
     `┃ 👤 @${String(jid).split('@')[0]}${jogador.choicesPlatina ? ' 👑🏆' : ''}`,
     ...(jogador.choicesPlatina ? ['┃ 🏆👑 *LENDA DO CHOICES* — platinou tudo: 9 histórias, 6 finais', '┃ 🌟 Coroa da Lenda: só quem platinou tem essa marca'] : []),
@@ -257,6 +259,8 @@ export function textoPersonagemRpg(jogador, jid) {
     `┃ ${classe ? `${classe.emoji} Classe: ${classe.nome}` : '❔ Classe: use !classes'}`,
     `┃ ${profissao ? `${profissao.emoji} Profissão: ${profissao.nome}` : '💼 Profissão: use !profissoes'}`,
     `┃ ⭐ Level ${stats.nivel} — ${jogador.xp || 0} XP`,
+    `┃ 🌀 ANOMALIA — ${(stAn.jogadas || 0)} jogadas · 🟨 ${(stAn.escapes || 0)} escapes · 🧠 ${(stAn.enigmas || 0)} enigmas · 🌟 ${(stAn.lendarias || 0)} lendárias`,
+    `┃ 🟨 Backrooms nível ${(stAn.nivelBR || 0)} · 👁️ ${(stAn.vigias || 0)} identificações certas · 🏅 ${insAn}/6 insígnias`,
     `┃ ❤️ HP ${Math.floor(jogador.hpAtual)}/${stats.hpMax}`,
     `┃ ${barraRpg(jogador.hpAtual, stats.hpMax, '❤️')}`,
     `┃ 🔵 Mana ${Math.floor(jogador.manaAtual)}/${stats.manaMax}`,
