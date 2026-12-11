@@ -8248,7 +8248,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','profissoes','profissao','dungeon','coliseu','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -12084,15 +12084,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-11', texto: '🎄 Evento de Natal no #anomalia: presentes, labirintos e eventos de Natal — só até 25/12!' },
+          { data: '2026-12-11', texto: '👹 #rolarclasse — 6 classes amaldiçoadas de Natal (tem Krampus!) — só até 25/12, 1º rolê grátis' },
+          { data: '2026-12-11', texto: '🛒 #loja unificada com a #lojaanomalia — 89 itens em moedas' },
+          { data: '2026-12-11', texto: '👁️ #trabalhar virou Turno de Vigia — responde 1 (pessoa) ou 2 (anomalia)' },
+          { data: '2026-12-11', texto: '💀 #chefe — 22 chefes, escolha lutar ou fugir' },
           { data: '2026-12-10', texto: '💬 #qc e #fakechat @pessoa texto — figurinha de balãozinho' },
           { data: '2026-12-09', texto: '👁️ Agora tenho um irmão: o Haru vigia o grupo e eu decido as punições (#setharu | #conversarirmao on/off)' },
-          { data: '2026-12-09', texto: '👻 Comandos novos organizados por menu, temáticos da Sants — agora são 674!' },
           { data: '2026-12-09', texto: '🏡 #criarfamilia | #familia | #rankfamilia — Família da Lanterna' },
           { data: '2026-12-09', texto: '🎡 #anagrama | #cantada | #vidente | #louca @pessoa' },
           { data: '2026-12-09', texto: '🏰 #dungeon | #party criar/entrar | #dungeonparty (até 5)' },
-          { data: '2026-12-09', texto: '👹 #boss | #raid | #torneio | #coliseu @pessoa' },
-          { data: '2026-12-09', texto: '🏟️ #arena | #treinar | #contrato | #expedicao' },
-          { data: '2026-12-09', texto: '🔨 #forjar | ✨ #encantar | #habilidades (níveis 5 e 10)' },
         ];
         const recentes = novidades.filter((n) => Date.now() - new Date(`${n.data}T12:00:00-03:00`).getTime() < 7 * 24 * 60 * 60 * 1000);
         await responder([
