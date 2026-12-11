@@ -957,6 +957,16 @@ const ANOMALIAS = [
   '🏭 Na fábrica de brinquedos, o Huggy Wuggy te deu um abraço tão apertado que você sentiu as costelas reclamando.',
   '🏥 No manicômio Mount Massive, você ouviu alguém rindo na cela ao lado. Era você. De ontem.',
   '🚪 No Hotel do Doors, você abriu a porta 100 e encontrou a Figure. Ela não te viu. Você não respirou.',
+  '🗿 SCP-173 apareceu no canto do grupo. Uma estátua de concreto com a cara pintada. Você piscou. Ela tá mais perto agora.',
+  '👁️ SCP-096 chorou no corredor. Alguém olhou pra cara dele. Não seja você.',
+  '🩺 SCP-049 te ofereceu a cura. Ele disse que você tem a Peste. Você não tem. Ele insiste que tem.',
+  '👴 SCP-106 passou pela parede do grupo deixando um rastro de corrosão. A dimensão de bolso dele cheira a podre.',
+  '🦎 SCP-682 escapou da contenção de novo. A Fundação tá em alerta vermelho e o réptil tá com fome.',
+  '🟠 SCP-999 pulou no seu colo e te lambeu a cara. É uma geleia laranja que só quer carinho. Você se sentiu... feliz?',
+  '☕ SCP-294 te serviu um café. Você pediu o melhor café do mundo. Ele veio com gosto de infância.',
+  '🌀 SCP-055 apareceu no grupo. Ou não apareceu. Ninguém lembra direito o que é o SCP-055. Nem ele.',
+  '🪜 SCP-087: você achou uma escada que só desce. Sem fim. Sem luz. Com algo respirando lá embaixo.',
+  '👁️ SCP-079 piscou na tela velha: "Você é um humano interessante. Fique. Converse comigo. Para sempre."',
 ];
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
@@ -999,6 +1009,10 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ A fechadura desafiou: "O que tem chaves mas não abre nenhuma porta?"', respostas: ['teclado', 'piano'], dica: 'Você digita nele...' },
   { texto: '🟨 O zumbido dos Backrooms perguntou: "Você atravessa a parede sem querer e cai num lugar amarelo sem fim. Onde você tá?"', respostas: ['backrooms'], dica: 'Papel de parede amarelo...' },
   { texto: '🟨 Uma voz dos Backrooms desafiou: "DESAFIO: escreva BACKROOMS ao contrário."', respostas: ['smoorkcab'], dica: 'Começa com SMOO...' },
+  { texto: '🗝️ Sou uma estátua que só se move quando ninguém olha. Pisca e eu chego mais perto. Quem sou eu? (SCP)', respostas: ['scp-173', 'scp 173', '173', 'estatua'], dica: 'Concreto, tinta e medo de piscar...' },
+  { texto: '🗝️ Choro o dia todo e se você olhar meu rosto, eu sei onde você mora. Quem sou eu? (SCP)', respostas: ['scp-096', 'scp 096', '096', 'timido'], dica: 'Não olha pra cara dele...' },
+  { texto: '🗝️ Sou uma loja sem fim, com corredores de móveis e funcionários sem rosto. Entrei pra comprar uma mesa e nunca mais saí. O que sou eu? (SCP)', respostas: ['scp-3008', 'scp 3008', '3008', 'ikea'], dica: 'Loja de móveis infinita...' },
+  { texto: '🗝️ Sou laranja, gelatinoso e só quero fazer cócegas em você. Todo mundo que me encontra sai rindo. Quem sou eu? (SCP)', respostas: ['scp-999', 'scp 999', '999'], dica: 'O SCP mais fofo da Fundação...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -1097,6 +1111,11 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Você entrou no manicômio com uma câmera e pouca bateria. Os corredores tão escuros e tem gente rindo nas celas.', opcoes: ['📹 Ligar a visão noturna', '🔦 Economizar bateria'] },
     { texto: 'O Chris Walker apareceu no fim do corredor. Ele é grande demais pra essa porta. E tá vindo.', opcoes: ['🏃 Correr pro elevador', '🙈 Se esconder no armário'] },
     { texto: 'O pátio. O Walrider tá no ar, uma nuvem de escuridão com olhos. A saída tá logo ali.', opcoes: ['🌑 Atravessar a nuvem', '🏃 Pular o muro'] },
+  ]},
+  { titulo: '🏢 *SITE-19* — Fundação SCP', passos: [
+    { texto: 'Você acordou numa cela de contenção da Fundação SCP. O alarme toca: contenção violada. Duas portas: o corredor dos SCPs Seguros e o dos Keter.', opcoes: ['🟢 Corredor Seguro', '🔴 Corredor Keter'] },
+    { texto: 'Um agente da Fundação passou correndo e gritou: não olha pro 096! Na parede, uma plaquinha: SCP-173 — NÃO PISCAR.', opcoes: ['😶 Fechar os olhos', '🏃 Correr sem piscar'] },
+    { texto: 'O SCP-682 escapou da cela e tá vindo pelo corredor. O botão de emergência pisca vermelho.', opcoes: ['🔴 Apertar o botão', '🚪 Se esconder na cela'] },
   ]},
   { titulo: '🚪 *O HOTEL* — Doors', passos: [
     { texto: 'Um hotel sem fim. Cada porta tem um número e atrás de cada uma pode ter qualquer coisa. A porta 50 rangeu.', opcoes: ['🚪 Abrir a porta 50', '⬆️ Subir pro andar de cima'] },
@@ -1370,6 +1389,14 @@ const EFEITOS_CURSED = [
   { nome: '🌧️ Chuva de Sangue', texto: 'Choveu sangue em você. A Sants limpou tudo e te deu um escudo de presente.', tipo: 'ganha', acao: 'escudo', valor: 1 },
   { nome: '🟨 Noclip', texto: 'Você atravessou a parede e caiu nos Backrooms. Achou água de amêndoa e vendeu pra um viajante perdido.', tipo: 'ganha', valor: 900 },
   { nome: '👁️ Entidade dos Backrooms', texto: 'Uma entidade alta demais te encontrou no corredor amarelo. Ela levou suas moedas... e deixou um aviso.', tipo: 'perde', valor: 700 },
+  { nome: '🗿 SCP-173', texto: 'Você piscou. A estátua avançou três metros. Quando abriu os olhos, ela tava na sua frente.', tipo: 'perde', valor: 600 },
+  { nome: '🩺 SCP-049', texto: 'O Doutor da Peste te tocou com a mão fria e disse: você tem a Peste. A cura dói.', tipo: 'perde', acao: 'dano', valor: 0 },
+  { nome: '🟠 SCP-999', texto: 'A geleia laranja pulou em você e fez cócegas até você rir sem parar. Você ganhou energia e moedas!', tipo: 'ganha', valor: 900 },
+  { nome: '☕ SCP-294', texto: 'A máquina de café te serviu exatamente o que você precisava. Você acordou revigorado.', tipo: 'ganha', acao: 'cura', valor: 0 },
+  { nome: '🪜 SCP-087', texto: 'Você desceu a escada infinita por horas. Quando voltou, tinha perdido moedas e a noção do tempo.', tipo: 'perde', valor: 800 },
+  { nome: '👴 SCP-106', texto: 'O Velho te puxou pra dimensão de bolso dele. Você escapou, mas deixou Gold pra trás.', tipo: 'perde', acao: 'gold', valor: 40 },
+  { nome: '👁️ SCP-079', texto: 'A IA velha hackeou sua sorte e te deu XP de presente. Ela só queria conversar com alguém.', tipo: 'ganha', acao: 'xp', valor: 500 },
+  { nome: '🦎 SCP-682', texto: 'O réptil olhou pra você e riu. Só de olhar, você sentiu o bolso ficar mais leve.', tipo: 'perde', valor: 1000 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -1414,6 +1441,7 @@ function multLongaAnomalia(jog) { const l = longaAnomalia(jog); return l ? (l.ti
 const CHEFES_ANOMALIA = [
   { nome: '👁️ A Entidade Suprema', hp: 120, danoMin: 10, danoMax: 22, premioMoedas: 8000, premioGold: 100, titulo: '👑 Caçador da Entidade' },
   { nome: '🟨 O Rei dos Backrooms', hp: 150, danoMin: 12, danoMax: 26, premioMoedas: 12000, premioGold: 150, titulo: '🟨 Rei dos Backrooms' },
+  { nome: '🦎 SCP-682, o Réptil Difícil de Destruir', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🦎 Sobrevivente do 682' },
 ];
 const chefesAnomalia = new Map();
 const duplasAnomalia = new Map();
