@@ -5293,6 +5293,55 @@ async function iniciar() {
         return;
       }
 
+
+      // #brat texto — figurinha estilo brat (fundo verde-limão, texto preto).
+      if (comando === 'brat') {
+        const textoBrat = args.join(' ').trim().toLowerCase();
+        if (!textoBrat) { await responder(`🧊 Uso: ${PREFIXO}brat seu texto`); return; }
+        try {
+          const { default: sharp } = await import('sharp');
+          const esc = textoBrat.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const palavras = esc.split(/\s+/); const linhas = []; let atual = '';
+          for (const p of palavras) { if ((atual + ' ' + p).trim().length > 14 && atual) { linhas.push(atual); atual = p; } else atual = (atual + ' ' + p).trim(); }
+          if (atual) linhas.push(atual);
+          const fonte = linhas.length > 4 ? 44 : linhas.length > 2 ? 58 : 74;
+          const tspans = linhas.slice(0, 7).map((l, i) => `<tspan x="256" dy="${i === 0 ? 0 : fonte + 8}">${l}</tspan>`).join('');
+          const y0 = 256 - ((Math.min(linhas.length, 7) - 1) * (fonte + 8)) / 2;
+          const svg = `<svg width="512" height="512" xmlns="http://www.w3.org/2000/svg"><rect width="512" height="512" fill="#8ace00"/><text x="256" y="${y0}" font-family="Arial, sans-serif" font-size="${fonte}" fill="#000" text-anchor="middle" dominant-baseline="middle">${tspans}</text></svg>`;
+          const webp = await sharp(Buffer.from(svg)).blur(1.2).webp({ quality: 90 }).toBuffer();
+          await sock.sendMessage(chatId, { sticker: webp }, { quoted: msg });
+        } catch { await responder('👻 Não consegui fazer o brat agora.'); }
+        return;
+      }
+      // #getfoto @pessoa — foto de perfil.
+      if (comando === 'getfoto') {
+        const alvo = extrairAlvo(msg, partes) || remetente;
+        try {
+          const url = await sock.profilePictureUrl(alvo, 'image');
+          if (!url) throw new Error('sem foto');
+          await sock.sendMessage(chatId, { image: { url }, caption: `🖼️ Foto de @${alvo.split('@')[0]}`, mentions: [alvo] }, { quoted: msg });
+        } catch { await responder('👻 Essa pessoa não tem foto de perfil ou escondeu ela.'); }
+        return;
+      }
+      // #grupos / #statusgps — só dono/subdona.
+      if (comando === 'grupos' || comando === 'statusgps' || comando === 'statusgrupos') {
+        if (!souDonoOuSub) { await responder('👻 Só meu mestre e a subdona veem isso.'); return; }
+        try {
+          const todos = Object.values(await sock.groupFetchAllParticipating());
+          if (comando === 'grupos') {
+            const linhas = todos.map((g, i) => `${i + 1}. ${g.subject || 'sem nome'} — ${g.participants?.length || 0} membros`);
+            await responder(`👥 *Meus grupos (${todos.length})*\n\n${linhas.join('\n') || 'nenhum'}`);
+          } else {
+            const membros = todos.reduce((n, g) => n + (g.participants?.length || 0), 0);
+            const meuId = (sock.user?.id || '').split(':')[0];
+            const adm = todos.filter((g) => (g.participants || []).some((p) => (p.id || '').startsWith(meuId) && p.admin)).length;
+            const comAluguel = todos.filter((g) => { const a = CONFIG.grupos?.[g.id]?.aluguel; return a && (a.vitalicio || statusAluguel(a).estado === 'ativo'); }).length;
+            await responder(`📢 *Status dos grupos*\n\n👥 Grupos: ${todos.length}\n🧑 Membros no total: ${membros}\n🛡️ Sou admin em: ${adm}\n🏠 Com aluguel ativo: ${comAluguel}\n⏱️ Online há: ${formatarUptime(Date.now() - INICIO)}`);
+          }
+        } catch { await responder('👻 Não consegui listar os grupos agora.'); }
+        return;
+      }
+
       // !diagnostico — saúde da bot (só dono/subdona).
       if (comando === 'diagnostico' || comando === 'diagnóstico') {
         if (!souDonoOuSub) { await responder('👻 Só meu mestre e a subdona podem ver o diagnóstico.'); return; }
