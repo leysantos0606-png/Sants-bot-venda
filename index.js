@@ -4457,6 +4457,13 @@ async function iniciar() {
           ch.sanidade -= 15;
           consequenciaCh += `\n🧠 Sua sanidade caiu pra *${Math.max(0, ch.sanidade)}%*.`;
           if (ch.sanidade <= 30 && ch.sanidade > 0) consequenciaCh += '\n😵 Você tá ouvindo vozes que não existem...';
+          const ferimentosCh = ['🩸 Um corte fundo abriu no seu braço e não para de sangrar.', '🦴 Você ouviu o estalo seco: um dedo quebrou.', '🤕 Sua cabeça bateu forte e a visão ficou dobrada por um tempo.', '🦵 Seu tornozelo torceu feio — cada passo agora é uma facada de dor.', '🩹 Um corte na testa faz o sangue escorrer pros seus olhos.', '💀 Uma costela trincou. Respirar fundo virou tortura.', '🖐️ Sua mão foi esmagada contra a parede e dois dedos não mexem mais.', '👁️ Algo arranhou seu rosto perto do olho. Por pouco não cegou.'];
+          if (!Array.isArray(ch.ferimentos)) ch.ferimentos = [];
+          const ferimentoCh = ferimentosCh[Math.floor(Math.random() * ferimentosCh.length)];
+          ch.ferimentos.push(ferimentoCh);
+          consequenciaCh += `\n${ferimentoCh}`;
+          if (ch.sanidade <= 55) consequenciaCh += '\n🌀 *Alucinação:* por um segundo você viu seu próprio corpo caído no chão, de olhos abertos, olhando pra você.';
+          if (ch.sanidade <= 30) consequenciaCh += '\n😵‍💫 Você tá falando sozinho, rindo sem motivo e respondendo vozes que ninguém mais ouve. Tá ficando maluco.';
         }
         if (Math.random() < 0.25) {
           const eventosCh = [
@@ -4492,7 +4499,7 @@ async function iniciar() {
         ch.fase++;
         if (ch.fase < CHOICES_FASES.length) {
           ch.aguardando = true;
-          await sock.sendMessage(chatId, { text: `📜 *RESUMO DA FASE ${ch.fase}/15*\n\nVocê escolheu: *${faseAtualCh.opcoes[Number(tCh) - 1]}*\n${consequenciaCh}\n\n🧑‍🤝‍🧑 ${ch.companheiro}: ${ch.vidaCompanheiro > 0 ? '❤️'.repeat(ch.vidaCompanheiro) : '💀 morto'}\n🧠 Sanidade: *${Math.max(0, ch.sanidade)}%*${ch.itens.length ? `\n🎒 Itens: ${ch.itens.join(', ')}` : ''}\n\n👻 Quer *continuar* a história ou *desistir*?\nResponde *continuar* ou *desistir*.` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `📜 *RESUMO DA FASE ${ch.fase}/15*\n\nVocê escolheu: *${faseAtualCh.opcoes[Number(tCh) - 1]}*\n${consequenciaCh}\n\n🧑‍🤝‍🧑 ${ch.companheiro}: ${ch.vidaCompanheiro > 0 ? '❤️'.repeat(ch.vidaCompanheiro) : '💀 morto'}\n🧠 Sanidade: *${Math.max(0, ch.sanidade)}%*${ch.ferimentos && ch.ferimentos.length ? `\n🩸 Ferimentos: ${ch.ferimentos.length}` : ''}${ch.itens.length ? `\n🎒 Itens: ${ch.itens.join(', ')}` : ''}\n\n👻 Quer *continuar* a história ou *desistir*?\nResponde *continuar* ou *desistir*.` }, { quoted: msg }).catch(() => {});
           return;
         }
         choicesPendentes.delete(chaveCh);
