@@ -6640,6 +6640,23 @@ async function iniciar() {
       const chaveCh = `${chatId}:${remetente}`;
       const ch = choicesPendentes.get(chaveCh);
       const tCh = String(texto || '').trim();
+      // "ajuda" durante o #choices: a Sants ajuda de verdade — mostra a
+      // situação e aponta a opção mais segura da fase atual (1x por fase).
+      // Antes ela só zoava ("se vira") e não ajudava em nada.
+      const textoAjudaCh = tCh.replace(/@\S+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^sants\b[,!:?\s]*/i, '').trim();
+      if (ch && !ch.aguardando && /^(ajuda|me ajuda|ajuda choices|qual (eu )?escolho|nao sei o que (escolher|fazer)|me da uma dica|dica|socorro|help)$/i.test(textoAjudaCh) && Date.now() - ch.ts < 2 * 60 * 60000) {
+        if (ch.ultimaAjudaFase === ch.fase) {
+          await sock.sendMessage(chatId, { text: `👻 Eu já te dei a dica dessa fase, ${ch.nomeJogador || 'mortal'}! Agora escolhe logo, vai — 1, 2, 3 ou 4. Não vou ficar repetindo não! 🏮` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        ch.ultimaAjudaFase = ch.fase; ch.ts = Date.now(); salvarChoicesAtivos();
+        const faseAtualCh = (ch.ordem || CHOICES_FASES)[ch.fase];
+        const certaCh = ch.pesos ? String(ch.pesos[ch.fase] || '1') : '1';
+        const textoCertaCh = faseAtualCh.opcoes[Number(certaCh) - 1] || '';
+        const itensCh = Array.isArray(ch.itens) && ch.itens.length ? ch.itens.join(', ') : 'nenhum';
+        await sock.sendMessage(chatId, { text: `👻 *AJUDA DA SANTS* 👻\n\n📖 *${ch.historia}* — fase ${ch.fase + 1}/15\n🧠 Sanidade: ${Math.max(0, ch.sanidade)}%\n🧑‍🤝‍🧑 ${ch.companheiro} — vida ${'❤️'.repeat(Math.max(0, ch.vidaCompanheiro)) || '💀'}\n🎒 Itens: ${itensCh}\n\n💡 Dica: a opção *${certaCh}* parece a mais segura agora...\n"${textoCertaCh}"\n\nMas ó, ${ch.nomeJogador || 'mortal'} — eu te ajudei dessa vez. Escolhe logo antes que a sanidade zere! 🏮` }, { quoted: msg }).catch(() => {});
+        return;
+      }
       if (ch && ch.aguardando && /^(continuar|continua|desistir|desisto|parar|sair)$/i.test(tCh) && Date.now() - ch.ts < 2 * 60 * 60000) {
         if (/desist|parar|sair/i.test(tCh)) {
           choicesPendentes.delete(chaveCh); salvarChoicesAtivos();
