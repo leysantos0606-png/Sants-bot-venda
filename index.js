@@ -4326,7 +4326,9 @@ async function iniciar() {
         }
         ch.aguardando = false;
         const faseCont = (ch.ordem || CHOICES_FASES)[ch.fase];
-        const alucinacaoCh = ch.sanidade <= 30 ? '\n😵 *Sua mente tá quebrando: você não sabe mais o que é real.*\n' : ch.sanidade <= 55 ? '\n🧠 *Sua sanidade tá abalada. Cada escolha pesa mais agora.*\n' : '';
+        const sensacoesCh = ['🫀 Seu coração dispara.', '🥶 Um frio sobe pela sua espinha.', '👂 Você ouve sua própria respiração, tremendo.', '🖐️ Suas mãos tão suando frio.', '🌑 O escuro parece respirar junto com você.'];
+        const sensacaoCh = Math.random() < 0.5 ? `\n${sensacoesCh[Math.floor(Math.random() * sensacoesCh.length)]}\n` : '';
+        const alucinacaoCh = sensacaoCh + (ch.sanidade <= 30 ? '\n😵 *Sua mente tá quebrando: você não sabe mais o que é real.*\n' : ch.sanidade <= 55 ? '\n🧠 *Sua sanidade tá abalada. Cada escolha pesa mais agora.*\n' : '');
         await sock.sendMessage(chatId, { text: `🌀 *CHOICES — Fase ${ch.fase + 1}/15*${alucinacaoCh}\n\n${faseCont.texto}\n\n*1)* ${faseCont.opcoes[0]}\n*2)* ${faseCont.opcoes[1]}` }, { quoted: msg }).catch(() => {});
         return;
       }
@@ -5929,7 +5931,7 @@ async function iniciar() {
         const pesosCh = ordemCh.map(() => (Math.random() < 0.5 ? '1' : '2'));
         const companheirosCh = ['👦 Tim, o garoto curioso', '👧 Luna, a exploradora', '🧓 Seu Zé, o velho sábio', '🐈‍⬛ Salem, o gato preto', '👻 Gaspar, o fantasminha medroso'];
         const companheiroCh = companheirosCh[Math.floor(Math.random() * companheirosCh.length)];
-        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
+        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
         const fase = ordemCh[0];
         await responder(`🌀 *CHOICES* 🌀
 👻 15 fases, 5 finais possíveis. Suas escolhas decidem seu destino...
