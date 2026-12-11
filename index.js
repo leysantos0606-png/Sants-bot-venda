@@ -4994,7 +4994,7 @@ async function iniciar() {
         }
         if (chf.hpBoss <= 0) {
           chefesAnomalia.delete(chaveCh);
-          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + chf.boss.premioMoedas; jV.gold = (jV.gold || 0) + chf.boss.premioGold; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; salvarRpgThrottled(); } catch {}
+          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + chf.boss.premioMoedas; jV.gold = (jV.gold || 0) + chf.boss.premioGold; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${chf.boss.premioMoedas.toLocaleString('pt-BR')} moedas*\n🌟 *${chf.boss.premioGold} Gold*\n👑 Título: *${chf.boss.titulo}*` }, { quoted: msg }).catch(() => {});
           return;
         }
@@ -6914,7 +6914,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (copiaC === 1) { const tit1 = `🥇 Primeira Cópia — ${itemC.nome}`; if (!jogC.titulos.includes(tit1)) jogC.titulos.push(tit1); }
         }
         if (['coroa', 'manto', 'coroa-rei', 'lamina', 'dragao'].includes(itemC.id)) { if (!Array.isArray(jogC.titulos)) jogC.titulos = []; const titC = { coroa: '👑 Coroa da Anomalia', manto: '🟨 Manto da Entidade', 'coroa-rei': '👑 Rei Amaldiçoado', lamina: '🗡️ Portador da Lâmina', dragao: '🐉 Domador de Dragão' }[itemC.id]; if (titC && !jogC.titulos.includes(titC)) jogC.titulos.push(titC); }
-        salvarRpgThrottled();
+        salvarRpg(CAMINHO_RPG, RPG);
         await responder(`🛒 *Comprado: ${itemC.nome}!*${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
         return;
       }
@@ -6958,7 +6958,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (/resgatar|pegar|recompensa/.test(argM)) {
           if (resgatada) { await responder('🎁 Você já resgatou a missão dessa semana. Volta na próxima!'); return; }
           if (progresso < missao.meta) { await responder(`⏳ Ainda não completou: ${progresso}/${missao.meta}. Continua jogando!`); return; }
-          try { jogM.anomaliaMissao.resgatada = true; jogM.moedas = (jogM.moedas || 0) + missao.premioMoedas; jogM.gold = (jogM.gold || 0) + missao.premioGold; salvarRpgThrottled(); } catch {}
+          try { jogM.anomaliaMissao.resgatada = true; jogM.moedas = (jogM.moedas || 0) + missao.premioMoedas; jogM.gold = (jogM.gold || 0) + missao.premioGold; salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await responder(`🎁 *MISSÃO DA SEMANA COMPLETA!* 🎁\n\n${missao.titulo}\n\n🪙 *${missao.premioMoedas.toLocaleString('pt-BR')} moedas*\n🌟 *${missao.premioGold} Gold*`);
           return;
         }
@@ -7021,7 +7021,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         lojaAnomalia(jogV)[listaV] = lojaAnomalia(jogV)[listaV].filter((x) => x !== itemV.id);
         if (jogV.anomaliaCopias) delete jogV.anomaliaCopias[itemV.id];
         mercadoAnomalia.push({ id: itemV.id, nome: itemV.nome, preco: precoV, vendedor: remetente, copia: (jogV.anomaliaCopias || {})[itemV.id] || null, ts: Date.now() });
-        salvarMercadoAnomalia(); salvarRpgThrottled();
+        salvarMercadoAnomalia(); salvarRpg(CAMINHO_RPG, RPG);
         await responder(`🏴‍☠️ *À venda!* ${itemV.nome} por *${precoV.toLocaleString('pt-BR')} moedas* no mercado. Quem quiser: #comprarmercado ${mercadoAnomalia.length}`);
         return;
       }
@@ -7045,7 +7045,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (of.copia) { if (!jogK.anomaliaCopias || typeof jogK.anomaliaCopias !== 'object') jogK.anomaliaCopias = {}; jogK.anomaliaCopias[itemK.id] = of.copia; if (!Array.isArray(jogK.titulos)) jogK.titulos = []; if (of.copia === 1) { const titK = `🥇 Primeira Cópia — ${itemK.nome}`; if (!jogK.titulos.includes(titK)) jogK.titulos.push(titK); } }
           if (itemK.unico || itemK.limitado) transferirExclusivoAnomalia(itemK.id, of.vendedor, remetente);
           mercadoAnomalia.splice(numK - 1, 1);
-          salvarMercadoAnomalia(); salvarRpgThrottled();
+          salvarMercadoAnomalia(); salvarRpg(CAMINHO_RPG, RPG);
         } catch {}
         await responder(`🏴‍☠️ *Comprado no mercado!* ${itemK.nome} agora é seu por *${of.preco.toLocaleString('pt-BR')} moedas*! 👻`);
         return;
@@ -13127,6 +13127,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await execFileAsync('git', ['fetch', 'origin', 'main'], { cwd: __dirname, timeout: 120000 });
             ({ stdout } = await execFileAsync('git', ['reset', '--hard', 'origin/main'], { cwd: __dirname, timeout: 60000 }));
           }
+          try { salvarRpg(CAMINHO_RPG, RPG); salvarConfig(); salvarChoicesAtivos(); } catch {}
           await responder(`✅ Atualizado!\n${String(stdout).trim().slice(0, 500)}\nReiniciando...`);
           setTimeout(() => process.exit(0), 1500);
         } catch (erro) {
@@ -13143,6 +13144,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('👑 Só o dono (ou subdona) pode reiniciar o bot.');
           return;
         }
+        try { salvarRpg(CAMINHO_RPG, RPG); salvarConfig(); salvarChoicesAtivos(); } catch {}
         await responder('🔄 Reiniciando o Sants Bot... Rode npm start de novo no Termux para ligar.');
         setTimeout(() => process.exit(0), 1000);
         return;
