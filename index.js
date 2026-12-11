@@ -2885,6 +2885,9 @@ function textoChoices(ch, texto) {
 }
 
 function molduraChoices(historia, faseNum, texto, opcoes, extra = '') {
+  // fases curtas: só 2 estrofes por fase
+  const partesTexto = String(texto || '').split(/\n\n+/).filter(Boolean);
+  texto = partesTexto.slice(0, 2).join('\n\n');
   const barra = '🏮'.repeat(Math.ceil(faseNum / 2)) + '🌑'.repeat(8 - Math.ceil(faseNum / 2));
   return `╭━━━ 🏮 *CHOICES* 🏮 ━━━╮\n┃ ${historia}\n┃ 🌑 *Fase ${faseNum}/15*  ${barra}\n╰━━━━━━━━━━━━━━━━╯\n\n${texto}${extra}\n\n╭─ 🌑 *O que você faz?*\n${opcoes.map((o, i) => `│ *${i + 1}* ➜ ${o}`).join('\n')}\n╰─ 👻 Responde *1*, *2*, *3* ou *4*... sem volta.`;
 }
