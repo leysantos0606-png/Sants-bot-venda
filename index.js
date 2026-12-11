@@ -4726,6 +4726,8 @@ async function iniciar() {
       const esc = escolhasPendentes.get(chaveEsc);
       const tEsc = String(texto || '').trim();
       if (esc && /^[12]$/.test(tEsc) && Date.now() - esc.ts < 10 * 60000) {
+        if (!Array.isArray(esc.escolhas)) esc.escolhas = [];
+        esc.escolhas.push(tEsc);
         esc.etapa++;
         const cenario = ESCOLHAS_ANOMALIA[esc.indice];
         if (esc.etapa < cenario.passos.length) {
@@ -4734,6 +4736,11 @@ async function iniciar() {
           return;
         }
         escolhasPendentes.delete(chaveEsc);
+        if (cenario.titulo.includes('BACKROOMS') && (esc.escolhas || []).join('') === '211') {
+          try { const j = jogadorRpg(RPG, remetente); j.moedas = (j.moedas || 0) + 3000; salvarRpgThrottled(); } catch {}
+          await sock.sendMessage(chatId, { text: '🟨 *VOCÊ ESCAPOU DOS BACKROOMS!* 🟨\n\nVocê foi pra direita, abriu a porta com seu nome e correu sem olhar pra trás — e de repente o carpete virou piso normal, o zumbido parou e você tava de volta no grupo, suando frio.\n\n🪙 Você ganhou *3.000 moedas* por escapar!\n👻 Poucos conseguem. A entidade ainda tá lá dentro... esperando o próximo.' }, { quoted: msg }).catch(() => {});
+          return;
+        }
         const finaisBons = [
           '🌅 Você escapou quando o sol nasceu... mas algo te seguiu até em casa.',
           '💰 No fim do caminho, um tesouro amaldiçoado! Você pegou mesmo assim.',
