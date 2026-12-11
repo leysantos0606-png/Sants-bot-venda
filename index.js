@@ -4904,7 +4904,7 @@ async function iniciar() {
     // comPrefixo troca o "!" dos comandos pelo prefixo atual (ex.: #roll),
     // para as ajudas/erros combinarem com o prefixo que o dono escolheu.
     const responder = (textoResposta, opcoes = {}) =>
-      sock.sendMessage(chatId, { text: comPrefixo(textoResposta, PREFIXO), ...opcoes }, { quoted: msg });
+      sock.sendMessage(chatId, { text: comPrefixo(textoResposta, PREFIXO), ...opcoes }, { quoted: msg.__quoted || msg });
 
     // Relacionamento: manda a foto anime do casal com o quadro de amor
     // como legenda. Se a foto falhar, cai para o texto sozinho.
@@ -5609,7 +5609,7 @@ async function iniciar() {
           );
           return;
         }
-        const msgBaixando = await responder(formatoPlay === 'video' ? '🎬 Baixando o vídeo...\n🌑🌑🌑🌑🌑🌑🌑🌑🌑🌑 0% 👻' : '🎵 Baixando o áudio... 🎧\n🌑🌑🌑🌑🌑🌑🌑🌑🌑🌑 0% 👻').catch(() => null);
+        const msgBaixando = await responder(formatoPlay === 'video' ? '🎬 Baixando o vídeo...\n🌑🌑🌑🌑🌑 0% 👻' : '🎵 Baixando o áudio... 🎧\n🌑🌑🌑🌑🌑 0% 👻').catch(() => null);
         const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
         const base = path.join(__dirname, `.play-${sufixo}`);
         const ehLink = /^https?:\/\//i.test(busca);
@@ -5643,16 +5643,18 @@ async function iniciar() {
               const procYt = spawn('yt-dlp', argsYt, { env: opts.env });
               let erroYt = ''; let ultimoPct = -1; let ultimoEdit = 0;
               const timerYt = setTimeout(() => { procYt.kill('SIGKILL'); rejectYt(new Error('timeout yt-dlp')); }, opts.timeout);
-              procYt.stdout.on('data', (dYt) => {
+              const aoProgressoYt = (dYt) => {
                 const mPct = String(dYt).match(/(\d+(?:\.\d+)?)%/);
                 if (!mPct || !msgBaixando?.key) return;
                 const pct = Math.min(100, Math.floor(Number(mPct[1])));
                 if (pct === ultimoPct || Date.now() - ultimoEdit < 2000) return;
                 ultimoPct = pct; ultimoEdit = Date.now();
-                const cheios = Math.round(pct / 10);
-                const barra = '🏮'.repeat(cheios) + '🌑'.repeat(10 - cheios);
+                const cheios = Math.round(pct / 20);
+                const barra = '🏮'.repeat(cheios) + '🌑'.repeat(5 - cheios);
                 sock.sendMessage(chatId, { text: `${formatoPlay === 'video' ? '🎬 Baixando o vídeo...' : '🎵 Baixando o áudio... 🎧'}\n${barra} ${pct}% 👻`, edit: msgBaixando.key }).catch(() => {});
-              });
+              };
+              procYt.stdout.on('data', aoProgressoYt);
+              procYt.stderr.on('data', aoProgressoYt);
               procYt.stderr.on('data', (dYt) => { erroYt += dYt; });
               procYt.on('error', (eYt) => { clearTimeout(timerYt); rejectYt(eYt); });
               procYt.on('close', (codeYt) => {
