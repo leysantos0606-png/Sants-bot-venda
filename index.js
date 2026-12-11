@@ -918,6 +918,25 @@ const ANOMALIAS = [
   '🌕 Lobos uivaram e sua sombra ganhou orelhas pontudas por um minuto.',
   '⚰️ Vampiros, múmias e fantasmas fizeram fila na sua porta pedindo doces... ou travessuras.',
   '🕯️ Um ritual de velas em círculo apareceu no chão do grupo. No meio, seu nome.',
+  '🛗 O elevador parou no 13º andar. Seu prédio só tem 7 andares.',
+  '🪆 Uma boneca de porcelana apareceu na sua cama. De manhã ela tava na sala. De noite, na porta do quarto.',
+  '📱 Seu celular digitou sozinho: "eu vejo você". Você não tava segurando ele.',
+  '🏫 A escola abandonada acendeu as luzes à meia-noite. No quadro, seu nome escrito 100 vezes.',
+  '🚂 Um trem passou e ninguém ouviu o apito. Só você viu os passageiros olhando pra você.',
+  '🪟 Todas as janelas da rua fecharam ao mesmo tempo quando você passou.',
+  '👤 Sua sombra chegou 3 segundos atrasada hoje. Ela parece cansada.',
+  '📻 O rádio trocou sozinho pra uma estação que só toca seu nome em código morse.',
+  '🧸 Um ursinho de pelúcia sussurrou "não dorme" no seu ouvido. Você tava acordado.',
+  '🪦 No cemitério, uma lápide nova apareceu. Sem nome. Só a data de hoje.',
+  '🌑 Você piscou e o grupo inteiro tava de cabeça pra baixo por um segundo.',
+  '🔮 Uma bola de cristal rolou até você e dentro dela você se viu... mais velho e sorrindo.',
+  '🧛 Um morcego pousou no seu ombro e sussurrou uma senha que você nunca contou a ninguém.',
+  '🎠 Um carrossel abandonado começou a girar sozinho. Todos os cavalinhos olhavam pra você.',
+  '📷 Uma foto sua de hoje apareceu num álbum de 1920. Você tá igualzinho.',
+  '🕳️ O espelho do banheiro mostrou o quarto... mas com você dormindo. Você tava acordado.',
+  '🦴 Um esqueleto de cachorro te seguiu até em casa e sentou na porta, esperando.',
+  '🌧️ Choveu sangue por 10 segundos. Depois voltou a chover água, como se nada tivesse acontecido.',
+  '🎭 Alguém com sua cara passou por você na rua e acenou. Você não acenou de volta.',
 ];
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
@@ -948,6 +967,16 @@ const ENIGMAS_ANOMALIA = [
   { texto: '👻 A Sants travessa desafiou: "DESAFIO: qual é a palavra mágica pra me invocar?"', respostas: ['sants'], dica: 'Você já sabe...' },
   { texto: '🏮 A lanterna acendeu sozinha: "DESAFIO: quantas letras tem meu nome? Responde só o número."', respostas: ['5', 'cinco'], dica: 'S-A-N-T-S...' },
   { texto: '🌑 A sombra desafiou: "DESAFIO: escreva ANOMALIA ao contrário."', respostas: ['ailamona'], dica: 'Começa com AILA...' },
+  { texto: '🕯️ A vela sussurrou: "Tenho cidades sem casas e montanhas sem pedras. O que sou eu?"', respostas: ['mapa'], dica: 'Você dobra ele...' },
+  { texto: '💀 O crânio perguntou: "O que tem boca mas nunca fala e tem cama mas nunca dorme?"', respostas: ['rio'], dica: 'Água corrente...' },
+  { texto: '🪞 O espelho rachado desafiou: "Quanto mais você tira de mim, maior eu fico. O que sou eu?"', respostas: ['buraco'], dica: 'Cavar...' },
+  { texto: '🎃 A abóbora riu: "Nasço de dia e morro de noite, mas nunca vejo o sol. O que sou eu?"', respostas: ['vela', 'lamparina'], dica: 'Derrete...' },
+  { texto: '👻 O fantasma perguntou: "O que passa na frente do sol sem fazer sombra?"', respostas: ['vento', 'ar'], dica: 'Você sente, mas não vê...' },
+  { texto: '🕸️ A aranha teceu: "Tenho pernas mas não ando, tenho braços mas não abraço. O que sou eu?"', respostas: ['cadeira', 'mesa'], dica: 'Você senta...' },
+  { texto: '⚰️ De dentro do caixão: "O que é mais leve que uma pena, mas nem o homem mais forte segura por muito tempo?"', respostas: ['respiracao', 'respiração', 'folego', 'fôlego'], dica: 'Você prende...' },
+  { texto: '🌑 A escuridão sussurrou: "O que anda o dia inteiro sem sair do lugar?"', respostas: ['relogio', 'relógio'], dica: 'Ponteiros...' },
+  { texto: '🔔 O sino perguntou: "DESAFIO: escreva FANTASMA ao contrário."', respostas: ['amsatnaf'], dica: 'Começa com AMSA...' },
+  { texto: '🗝️ A fechadura desafiou: "O que tem chaves mas não abre nenhuma porta?"', respostas: ['teclado', 'piano'], dica: 'Você digita nele...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -976,6 +1005,16 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Você achou uma caixa enterrada no quintal. Dentro: uma foto antiga sua... de 100 anos atrás.', opcoes: ['📸 Virar a foto', '📦 Fechar a caixa'] },
     { texto: 'Atrás da foto, um endereço escrito com sangue seco e um mapa desenhado à mão.', opcoes: ['🏚️ Ir ao endereço', '🗺️ Seguir o mapa'] },
     { texto: 'No destino, uma porta com seu nome gravado e uma chave de osso no chão.', opcoes: ['🗝️ Usar a chave de osso', '🚪 Bater na porta'] },
+  ]},
+  { titulo: '🛗 *O ELEVADOR 13*', passos: [
+    { texto: 'Você entrou no elevador. Ele subiu sozinho até o 13º andar. As portas abriram num corredor que não existe.', opcoes: ['🚶 Sair no 13º', '🔘 Apertar o térreo'] },
+    { texto: 'No corredor, um espelho mostra você envelhecido e uma porta com luz vermelha piscando.', opcoes: ['🪞 Olhar o espelho', '🔴 Entrar na porta vermelha'] },
+    { texto: 'Dentro, um elevador menor. Um bilhete: "desce quem merece". Os botões são só 13 e 0.', opcoes: ['1️⃣3️⃣ Apertar 13', '0️⃣ Apertar 0'] },
+  ]},
+  { titulo: '🏫 *ESCOLA ABANDONADA*', passos: [
+    { texto: 'A escola fechada há 30 anos acendeu as luzes. No quadro da sala 7, seu nome escrito 100 vezes.', opcoes: ['🏫 Entrar na sala 7', '🏃 Fugir da escola'] },
+    { texto: 'Carteiras arrastadas sozinhas formam um círculo. No meio, um caderno com sua letra... de criança.', opcoes: ['📓 Abrir o caderno', '🪑 Desfazer o círculo'] },
+    { texto: 'O sino tocou sozinho. A porta da diretoria abriu e uma voz chamou seu nome completo.', opcoes: ['🚪 Entrar na diretoria', '🔔 Ignorar e sair'] },
   ]},
 ];
 const escolhasPendentes = new Map();
@@ -1223,7 +1262,17 @@ const EFEITOS_CURSED = [
   { nome: '🔮 Bola de Cristal Quebrada', texto: 'Você viu seu futuro... e ele custou caro.', tipo: 'perde', acao: 'gold', valor: 300 },
   { nome: '🍬 Doces Envenenados', texto: 'Os doces de Halloween tavam envenenados! Você passou mal e perdeu vida.', tipo: 'perde', acao: 'dano', valor: 1 },
   { nome: '🧙 Feitiço de Sorte', texto: 'Uma bruxa boa te abençoou (raro!). Moedas e sorte pra você.', tipo: 'ganha', valor: 1300 },
-
+  { nome: '🛗 Elevador Fantasma', texto: 'Você subiu 13 andares sem sair do lugar. No topo, um baú de moedas.', tipo: 'ganha', valor: 1100 },
+  { nome: '🪆 Boneca Amaldiçoada', texto: 'Uma boneca te seguiu até em casa e escondeu suas moedas no porão.', tipo: 'perde', valor: 800 },
+  { nome: '📱 Ligação do Além', texto: 'Seu celular tocou do além. A conta veio em moedas.', tipo: 'perde', valor: 450 },
+  { nome: '🏫 Prova Final', texto: 'Um fantasma professor te aplicou uma prova. Você passou de raspão e ganhou XP.', tipo: 'ganha', acao: 'xp', valor: 400 },
+  { nome: '🚂 Trem da Meia-Noite', texto: 'Você embarcou no trem errado e desceu numa estação de ouro.', tipo: 'ganha', acao: 'gold', valor: 300 },
+  { nome: '🧸 Urso Guardião', texto: 'Um ursinho de pelúcia te protegeu a noite toda. Em troca, só pediu uma poção.', tipo: 'ganha', acao: 'pocao', valor: 1 },
+  { nome: '🕳️ Espelho Quebrado', texto: 'Você quebrou o espelho e levou 7 anos de azar... em HP.', tipo: 'perde', acao: 'dano', valor: 1 },
+  { nome: '🔮 Visão do Futuro', texto: 'A bola de cristal mostrou você rico. Os pontos da semana concordaram.', tipo: 'ganha', acao: 'pontos', valor: 40 },
+  { nome: '🎠 Carrossel Amaldiçoado', texto: 'Você rodou no carrossel fantasma e desceu tonto... e mais pobre.', tipo: 'perde', valor: 550 },
+  { nome: '📷 Foto de 1920', texto: 'Sua foto apareceu num álbum antigo. O museu te pagou direitos de imagem.', tipo: 'ganha', valor: 1400 },
+  { nome: '🌧️ Chuva de Sangue', texto: 'Choveu sangue em você. A Sants limpou tudo e te deu um escudo de presente.', tipo: 'ganha', acao: 'escudo', valor: 1 },
 ];
 const maldicoesAtivas = new Map();
 
@@ -6269,6 +6318,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
       if (comando === 'anomalia') {
         const chaveEn = `${chatId}:${remetente}`;
+        if (Math.random() < 0.05) {
+          try { const jogL = jogadorRpg(RPG, remetente); jogL.moedas = (jogL.moedas || 0) + 5000; jogL.gold = (jogL.gold || 0) + 100; salvarRpgThrottled(); } catch {}
+          await responder('🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *ANOMALIA LENDÁRIA — O PORTAL DOURADO* 🌟\n\nUm portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.\n\n🪙 Você ganhou *5.000 moedas*!\n🌟 Você ganhou *100 Gold*!\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.');
+          return;
+        }
         const sorteioAn = Math.random();
         if (sorteioAn < 0.25) {
           const indice = Math.floor(Math.random() * ESCOLHAS_ANOMALIA.length);
