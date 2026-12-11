@@ -4548,7 +4548,7 @@ async function iniciar() {
         if (ch.sanidade < 40 && indiceFinal > 1) indiceFinal--;
         let final = CHOICES_FINAIS[indiceFinal];
         const finalSecreto = ch.mortes === 0 && ch.vidaCompanheiro > 0 && ch.sanidade >= 70 && ch.itens.length >= 2 && !ch.trocouPersonagem;
-        if (finalSecreto) final = { titulo: '🌟 *FINAL SECRETO — O QUE A HISTÓRIA ESCONDIA*', texto: 'Você fez tudo certo: ninguém morreu, sua mente ficou intacta e você descobriu o que a história escondia de todos. A Sants sussurra: "você é o primeiro a ver isso, mortal..."', premio: 50000 };
+        if (finalSecreto) final = { titulo: '🌟 *FINAL SECRETO — O QUE A HISTÓRIA ESCONDIA*', texto: 'Você fez tudo certo: ninguém morreu, sua mente ficou intacta. E então a porta se abre — a família inteira tá lá: Sants com a lanterna, Haruki, Neneca e Haru. Era esse o segredo da história: só quem sobrevive com todo mundo junto vê a família reunida no final.', premio: 50000 };
         let desbloqueadosCh = [];
         try {
           const jogCh = jogadorRpg(RPG, remetente);
@@ -6135,7 +6135,11 @@ async function iniciar() {
         const fasesCh = historiaCh.fases.map(([texto, ...opcoes]) => ({ texto, opcoes }));
         const ordemCh = fasesCh; // ordem da história: cada fase conta uma parte
         const pesosCh = ordemCh.map((f) => String(1 + Math.floor(Math.random() * f.opcoes.length)));
-        const companheirosCh = ['🩸 Rafael, seu amigo de infância', '🌑 Marina, que não devia ter vindo', '💀 Seu Elias, o coveiro aposentado', '🔪 André, que esconde alguma coisa', '👁️ Clara, que ouve o que você não ouve', '🏮 Sants, a guardiã da lanterna', '👑 Haruki, o mestre', '💖 Neneca, a mãe', '🩸 Haru, o irmão vigilante'];
+        // Família só em algumas histórias: Paranoia (Sants+Haruki), Assassino (Haruki+Neneca), Casa (Sants+Haru), Entidade (Haru). Nas outras, só os companheiros normais.
+        const baseCompanheiros = ['🩸 Rafael, seu amigo de infância', '🌑 Marina, que não devia ter vindo', '💀 Seu Elias, o coveiro aposentado', '🔪 André, que esconde alguma coisa', '👁️ Clara, que ouve o que você não ouve'];
+        const familiaPorHistoria = { 'Paranoia': ['🏮 Sants, a guardiã da lanterna', '👑 Haruki, o mestre'], 'Assassino': ['👑 Haruki, o mestre', '💖 Neneca, a mãe'], 'Casa dos Gritos': ['🏮 Sants, a guardiã da lanterna', '🩸 Haru, o irmão vigilante'], 'Entidade': ['🩸 Haru, o irmão vigilante'] };
+        const familiaCh = Object.keys(familiaPorHistoria).find((k) => historiaCh.nome.includes(k));
+        const companheirosCh = familiaCh ? [...baseCompanheiros, ...familiaPorHistoria[familiaCh]] : baseCompanheiros;
         const companheiroCh = companheirosCh[Math.floor(Math.random() * companheirosCh.length)];
         let memoriaParanoia = null;
         try {
