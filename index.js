@@ -1138,6 +1138,56 @@ const ANOMALIAS = [
   '🌑 O Haru apareceu do nada e avisou: tem uma anomalia vindo. Ele sumiu antes de você responder.',
   '🩸 O Haru te salvou de uma anomalia no último segundo. Ele cobrou depois, do jeito dele.',
   '👁️ Você sentiu alguém te observando do escuro a noite inteira. Era o Haru. Ele não falou nada.',
+  '🕯️ A Verônica invocou o espírito com a tábua ouija no porão: o copo se mexeu sozinho e soletrou o SEU nome.',
+  '😈 A Verônica olhou no espelho e viu a irmã gêmea dela sorrindo do lado de dentro: a gêmea piscou primeiro.',
+  '🏚️ No orfanato, o Tomás apareceu de saco na cabeça pedindo pra brincar de esconde-esconde: ele sempre acha você.',
+  '👦 Os desenhos das crianças do orfanato mudaram sozinhos: agora todos têm o SEU rosto.',
+  '🕯️ A Grace apagou todas as luzes da mansão e trancou as cortinas: os outros moradores não gostam de luz.',
+  '👻 Os Outros sussurram que a casa é deles: você ouviu passos no andar de cima e a casa estava vazia.',
+  '👦 O Cole sussurrou no seu ouvido: vejo gente morta — e um deles tá parado atrás de você agora.',
+  '❄️ A temperatura caiu de repente no quarto: o Cole disse que é assim que a gente sente quando eles chegam.',
+  '📹 A câmera do quarto gravou você dormindo: às 3h da manhã você levantou e ficou parado olhando pra cama por 2 horas.',
+  '👣 Pegadas de farinha apareceram no chão da cozinha em Atividade Paranormal: elas param na porta do seu quarto.',
+  '📹 A repórter Ángela entrou no prédio em quarentena em REC: a câmera gravou algo correndo no escuro do corredor.',
+  '🧟 Em REC, um morador infectado bateu na porta do apartamento pedindo ajuda: a voz dele virou um rosnado.',
+  '🌲 Na floresta de Blair, você achou bonequinhos de graveto pendurados nas árvores: são 7. Faltava um com o seu nome.',
+  '📹 A câmera da Bruxa de Blair gravou você dormindo na barraca: de manhã tinha uma pilha de pedras do lado de fora.',
+  '🌫️ O Nevoeiro cobriu a cidade inteira e trouxe tentáculos: o supermercado trancou as portas e ninguém sai.',
+  '🦟 No Nevoeiro, algo gigante passou do lado de fora da janela: as luzes piscaram e o vidro rachou.',
+  '🐕 Na base da Antártida, o cachorro resgatado se contorceu e virou tentáculos em A Coisa: o teste de sangue falhou.',
+  '🧪 Em A Coisa, o teste de sangue estourou na amostra de um amigo seu: ninguém sabe quem é o original agora.',
+  '📺 A Carol Anne sumiu dentro da TV em Poltergeist: a estática sussurra o nome dela e o seu.',
+  '🪑 Em Poltergeist, as cadeiras da cozinha se empilharam sozinhas no balcão: a casa tá com fome de gente.',
+  '🐱 O gato Church voltou do cemitério micmac em Cemitério Maldito: os olhos dele brilham e ele não mia mais.',
+  '🪦 Você enterrou algo no cemitério micmac e ele voltou diferente: o solo lá não deixa nada descansar.',
+  '✨ A Abra brilhou no seu quarto em Doutor Sono: o Nó Verdadeiro sentiu o cheiro do seu brilho de longe.',
+  '🏨 O Overlook chamou de novo em Doutor Sono: o Dan Torrance ouviu o hotel sussurrando o nome dele.',
+  '🔪 O Jason apareceu na beira do lago Crystal Lake: a máscara de hóquei reflete a lua e o facão tá afiado.',
+  '🏕️ No acampamento Crystal Lake, o rádio tocou sozinho: ki ki ki, ma ma ma — e os passos na mata pararam.',
+  '🪚 O Leatherface ligou a serra elétrica na casa do Texas: o som ecoa e a porta da frente trancou sozinha.',
+  '🍖 Em Massacre da Serra Elétrica, a família te convidou pro jantar: a cadeira tá posta e o prato tem o seu nome.',
+  '🏚️ Na mansão Baker, a Marguerite te ofereceu um jantar podre em Resident Evil 7: recusar é ofensa e aceitar é pior.',
+  '👧 A Eveline apareceu como uma velhinha na cadeira de rodas em Resident Evil 7: ela controla a casa inteira com a mente.',
+  '🏰 A Lady Dimitrescu te convidou pro castelo em Resident Evil 8: as filhas dela já escolheram quem vai ser o jantar.',
+  '🐺 Em Resident Evil 8, o lobisomem da vila uivou na neblina: a aldeia trancou as portas e apagou as luzes.',
+  '👽 O xenomorfo passou pelo duto de ventilação da Sevastopol em Alien Isolation: o sensor de movimento apitou 3 vezes.',
+  '🤖 O androide da Sevastopol sorriu torto em Alien Isolation: ele disse que a tripulação não precisa mais de você.',
+  '🚀 Na USG Ishimura, um necromorfo se arrastou pelo duto em Dead Space: o som de carne rasgando ecoou no corredor.',
+  '🪚 O Marcador vermelho pulsou na Ishimura em Dead Space: sua cabeça doeu e você ouviu vozes chamando seu nome.',
+  '🏔️ Na montanha de Until Dawn, o wendigo imitou a voz de um amigo seu: ele chamou você pelo nome lá de dentro da mina.',
+  '🦋 A borboleta de Until Dawn bateu as asas no seu ombro: cada escolha agora pesa mais que a última.',
+  '🌕 Em The Quarry, a lua cheia transformou o caçador em lobisomem: a prata é a única coisa que para ele.',
+  '🏕️ No acampamento de The Quarry, o rádio do xerife chiou: ninguém entra nem sai da pedreira depois da meia-noite.',
+  '🐕 O Bullet farejou uma cabana abandonada em Blair Witch: dentro tinha uma fita com a sua voz gravada.',
+  '🌲 Em Blair Witch, a câmera filmou você de costas no meio da floresta: você nunca esteve lá.',
+  '🏥 No manicômio Mount Massive de Outlast 1, o Chris Walker quebrou a porta da cela: ele quer brincar de esconde-esconde.',
+  '📹 Em Outlast 1, o Padre Martin te trancou na capela do manicômio: ele disse que o Walrider vai te escolher.',
+  '🏜️ A Tasi acordou no deserto de Amnesia Rebirth: a sombra no teto da caverna segue cada passo dela.',
+  '🪖 No bunker de Amnesia, a Besta fareja no escuro: o gerador falhou e a luz do túnel apagou.',
+  '⛏️ Na mina da Groenlândia em Penumbra, o Clarence sussurrou na sua cabeça: ele quer o seu corpo emprestado.',
+  '🐕 O cachorro infectado de Penumbra rosna no escuro da mina: a lanterna pisca e ele some quando a luz volta.',
+  '🌃 Em Cry of Fear, o Simon acordou numa rua vazia de madrugada: os postes apagam um por um conforme você anda.',
+  '🔪 A Sophie apareceu no espelho quebrado de Cry of Fear: ela disse que o pesadelo não termina quando você acorda.',
 ];
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
 const ANOMALIAS_NATAL = [
@@ -1150,6 +1200,23 @@ const ANOMALIAS_NATAL = [
 ];
 const INDICE_NATAL_EV = ANOMALIAS.length;
 ANOMALIAS.push(...ANOMALIAS_NATAL);
+// 🌟 Anomalias lendárias — sorteio raro da #anomalia (5% base, a chance NÃO muda).
+// Formato: { titulo, texto, moedas, gold [, pet: id da LOJA_ANOMALIA] [, item: id da LOJA_RPG, itemQtd] }.
+const LENDARIAS_ANOMALIA = [
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O PORTAL DOURADO', texto: 'Um portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.', moedas: 5000, gold: 100 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A COROA QUE CHORA OURO', texto: 'Uma coroa flutua no meio do grupo, chorando moedas de ouro que nunca chegam ao chão. Você estendeu a mão e ela te coroou com o choro dela.', moedas: 4500, gold: 150 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O DRAGÃO DE OURO ADORMECIDO', texto: 'Um dragão feito de ouro derretido dormia em cima de um monte de moedas. Você pegou um punhado do tesouro dele sem acordar... dessa vez.', moedas: 7000, gold: 100 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A CHAVE DOURADA DO FIM DO MUNDO', texto: 'Uma chave dourada caiu do céu e abriu uma porta que não existia. Atrás dela: um cofre com o fim do mundo dentro, e o seu nome na tampa.', moedas: 5000, gold: 130 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A LUA DE OURO SANGRENTO', texto: 'A lua ficou dourada e sangrou ouro sobre o grupo. Cada gota que te tocou virou moeda no seu bolso.', moedas: 5500, gold: 110 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O VIOLINO DOURADO DO DIABO', texto: 'Um violino dourado tocou sozinho uma música que ninguém devia ouvir. Você dançou até o fim e o diabo pagou o show em Gold.', moedas: 4000, gold: 150 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O ESPELHO DOURADO', texto: 'Um espelho dourado mostrou você... rico. A versão rica piscou e te passou as moedas por dentro do vidro.', moedas: 5000, gold: 100 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O OVO DOURADO', texto: 'Um ovo dourado rachou no seu colo e de dentro saiu um bichinho que brilha no escuro. Ele te escolheu como dono.', moedas: 4000, gold: 50, pet: 'gato' },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A ÂNFORA DOURADA', texto: 'Uma ânfora dourada apareceu cheia de moedas antigas. Você virou ela de cabeça pra baixo e não parava de cair moeda.', moedas: 8000, gold: 80 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A URNA DO FARAÓ DOURADO', texto: 'A urna do faraó dourado se abriu sozinha e o faraó te olhou... e te pagou tributo. Até os mortos respeitam quem tem sorte.', moedas: 6500, gold: 120 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A CAIXA DOURADA QUE RESPIRA', texto: 'Uma caixa dourada respirava no canto do grupo. Você abriu com cuidado: dentro tinha moedas, Gold e uma poção dourada que brilha como sol.', moedas: 5000, gold: 100, item: 'pecaodourada', itemQtd: 1 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A ESTRELA DOURADA CADENTE', texto: 'Uma estrela dourada caiu do céu e pousou na sua mão. Você fez um pedido e ela pagou adiantado, em Gold.', moedas: 5000, gold: 200 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A VELA DOURADA QUE NUNCA APAGA', texto: 'Uma vela dourada acendeu sozinha e a chama nunca apaga. Na luz dela, moedas aparecem do nada, uma por uma, até encher seu bolso.', moedas: 6000, gold: 120 },
+];
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
   { texto: '🕯️ Uma vela que nunca apaga sussurra: "Quanto mais de mim você tira, maior eu fico. O que sou eu?"', respostas: ['buraco', 'cova'], dica: 'Cavar...' },
@@ -1304,6 +1371,36 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🤡 O palhaço perguntou: "Sou um palhaço que mora no esgoto e me alimento de medo. Quem sou?" (It: A Coisa)', respostas: ['pennywise'], dica: 'Balão vermelho...' },
   { texto: '🏙️ A cidade perguntou: "Sou uma cidade que esquece as crianças que somem. Onde estou?" (It: A Coisa)', respostas: ['derry'], dica: 'Maine...' },
   { texto: '🌑 O irmão perguntou: "Sou o irmão que vigia no escuro, e minha língua corta mais que minha lâmina. Quem sou?" (Haru)', respostas: ['haru'], dica: 'Irmão da Sants...' },
+  { texto: '🕯️ A tábua ouija perguntou: "Sou uma menina que invocou um espírito no porão e o espelho me devolveu outra eu. Quem sou?" (Verônica)', respostas: ['veronica', 'verônica'], dica: 'Tábua ouija no porão...' },
+  { texto: '🏚️ O orfanato perguntou: "Sou um lugar com crianças de saco na cabeça e um menino que nunca sai daqui. O que sou?" (O Orfanato)', respostas: ['orfanato'], dica: 'Crianças órfãs...' },
+  { texto: '🕯️ A mansão perguntou: "Somos os que moram aqui há mais tempo e não gostamos de luz nem de intrusos. Quem somos?" (Os Outros)', respostas: ['os outros', 'outros'], dica: 'A Grace tranca as cortinas...' },
+  { texto: '👦 O menino perguntou: "Vejo gente morta o tempo todo, e eles nem sabem que morreram. Quem sou?" (O Sexto Sentido)', respostas: ['cole', 'cole sear'], dica: 'Vejo gente morta...' },
+  { texto: '📹 A câmera perguntou: "Sou uma das irmãs assombradas pelo demônio Toby e minha família paga o preço. Quem sou?" (Atividade Paranormal)', respostas: ['kristi'], dica: 'Irmã da Katie...' },
+  { texto: '📹 A repórter perguntou: "Entrei num prédio em quarentena com uma câmera e nunca mais saí. Quem sou?" (REC)', respostas: ['angela', 'ángela'], dica: 'Repórter com câmera...' },
+  { texto: '🌲 A floresta perguntou: "Sou uma estudante que filmou a bruxa e sumiu com a câmera ligada. Quem sou?" (A Bruxa de Blair)', respostas: ['heather'], dica: 'Filmou a floresta...' },
+  { texto: '🌫️ A cidade perguntou: "Sou uma névoa que trouxe monstros e trancou todo mundo no supermercado. O que sou?" (O Nevoeiro)', respostas: ['nevoeiro'], dica: 'Névoa com tentáculos...' },
+  { texto: '🐕 O cachorro perguntou: "Sou um bicho que imita qualquer ser vivo e ninguém sabe quem é o original. O que sou?" (A Coisa)', respostas: ['a coisa', 'coisa'], dica: 'Imita tudo...' },
+  { texto: '📺 A TV perguntou: "Sou uma casa construída sobre um cemitério e engoli uma menina pela tela. O que sou?" (Poltergeist)', respostas: ['poltergeist'], dica: 'Eles estão aqui...' },
+  { texto: '🐱 O gato perguntou: "Morri, me enterraram no cemitério micmac e voltei com os olhos brilhando. Quem sou?" (Cemitério Maldito)', respostas: ['church'], dica: 'Gato que voltou...' },
+  { texto: '✨ A menina perguntou: "Tenho o brilho mais forte que o Nó Verdadeiro já sentiu e eles querem beber ele. Quem sou?" (Doutor Sono)', respostas: ['abra'], dica: 'Brilho forte...' },
+  { texto: '🔪 O assassino perguntou: "Uso máscara de hóquei, moro no lago e nunca morro de verdade. Quem sou?" (Sexta-Feira 13)', respostas: ['jason', 'jason voorhees'], dica: 'Crystal Lake...' },
+  { texto: '🪚 O açougueiro perguntou: "Uso máscara de pele, serra elétrica e minha família serve jantar de gente. Quem sou?" (O Massacre da Serra Elétrica)', respostas: ['leatherface'], dica: 'Serra elétrica...' },
+  { texto: '👧 A menina perguntou: "Sou uma arma biológica em forma de criança e controlo a família Baker com mofo. Quem sou?" (Resident Evil 7)', respostas: ['eveline'], dica: 'Mansão Baker...' },
+  { texto: '🏰 A condessa perguntou: "Tenho 3 metros de altura, três filhas e um castelo cheio de sangue. Quem sou?" (Resident Evil 8)', respostas: ['dimitrescu', 'lady dimitrescu'], dica: 'Castelo na vila...' },
+  { texto: '👽 A criatura perguntou: "Nasci de um ovo, tenho sangue ácido e caço no escuro da Sevastopol. O que sou?" (Alien: Isolation)', respostas: ['xenomorfo', 'alien'], dica: 'Sangue ácido...' },
+  { texto: '🚀 O cadáver perguntou: "O Marcador me reanimou na Ishimura e agora eu rasgo tudo que respira. O que sou?" (Dead Space)', respostas: ['necromorfo'], dica: 'USG Ishimura...' },
+  { texto: '🏔️ O monstro perguntou: "Fui humano, comi carne humana na montanha e agora imito vozes pra caçar. O que sou?" (Until Dawn)', respostas: ['wendigo'], dica: 'Imita vozes...' },
+  { texto: '🌕 O caçador perguntou: "Na lua cheia eu viro fera na pedreira Hackett e só a prata me para. O que sou?" (The Quarry)', respostas: ['lobisomem'], dica: 'Lua cheia...' },
+  { texto: '🌲 O homem perguntou: "Sou a bruxa de verdade escondida na floresta e o Bullet sente meu cheiro. Quem sou?" (Blair Witch)', respostas: ['carver'], dica: 'Floresta de Blair...' },
+  { texto: '🏥 O gigante perguntou: "Sou um paciente enorme do Mount Massive que arranca cabeças e quer brincar. Quem sou?" (Outlast)', respostas: ['walker', 'chris walker'], dica: 'Manicômio...' },
+  { texto: '🪖 A criatura perguntou: "Moro no bunker, caço no escuro e farejo seu medo no túnel. O que sou?" (Amnesia: The Bunker)', respostas: ['besta'], dica: 'Bunker escuro...' },
+  { texto: '⛏️ A voz perguntou: "Sou uma entidade que mora na sua cabeça e quer seu corpo emprestado na mina. Quem sou?" (Penumbra)', respostas: ['clarence'], dica: 'Na sua cabeça...' },
+  { texto: '🔪 A menina perguntou: "Sou a amiga do Simon que aparece no espelho quebrado e diz que o pesadelo não acaba. Quem sou?" (Cry of Fear)', respostas: ['sophie'], dica: 'Espelho quebrado...' },
+  { texto: '🧸 O brinquedo perguntou: "Sou azul, peludo, abraço forte demais e moro na fábrica abandonada. Quem sou?" (Poppy Playtime)', respostas: ['huggy wuggy', 'huggy'], dica: 'Abraço apertado...' },
+  { texto: '🚂 O trem perguntou: "Sou uma locomotiva com cara de aranha que caça caçadores na ilha. Quem sou?" (Choo-Choo Charles)', respostas: ['charles', 'choo-choo charles'], dica: 'Trem aranha...' },
+  { texto: '🏚️ A velha perguntou: "Sou surda de um ouvido, ando com um taco e tranco você na minha casa por 5 dias. Quem sou?" (Granny)', respostas: ['granny'], dica: 'Taco na mão...' },
+  { texto: '🏠 O homem perguntou: "Escondo um segredo no porão e minha casa tem mais quartos que janelas. Quem sou?" (Hello Neighbor)', respostas: ['vizinho', 'neighbor'], dica: 'Porão trancado...' },
+  { texto: '📺 A menina perguntou: "Sou uma aventureira de desenho que fala com você pela TV e o Wooly tem medo de mim. Quem sou?" (Amanda the Adventurer)', respostas: ['amanda'], dica: 'Desenho na TV...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -2165,6 +2262,206 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Você aceitou e ele marcou seu pulso com um símbolo que brilha no escuro. As anomalias recuam de você.', opcoes: ['⛓️ Perguntar qual é o preço', '🏃 Fugir do pacto'] },
     { texto: 'O preço: você tem que vigiar com ele uma noite por mês, no escuro, sem falar nada. Ele sorri: combinado.', opcoes: ['🤝 Aceitar o preço', '⛓️ Quebrar o pacto'] },
   ]},
+  { titulo: '🏚️ *A CASA DOS BAKER* — Resident Evil 7', passos: [
+    { texto: 'Você acordou amarrado numa cadeira na casa dos Baker. O cheiro de carne podre toma o ar e passos pesados se aproximam da porta.', opcoes: ['🪑 Se soltar em silêncio', '😱 Gritar por ajuda'] },
+    { texto: 'No corredor, uma mesa de jantar cheia de comida estragada. Jack Baker surge na ponta do corredor com uma pá na mão.', opcoes: ['🏃 Correr pro porão', '🪟 Quebrar a janela e fugir'] },
+    { texto: 'No porão, uma porta trancada com correntes e um buraco na parede por onde sai um líquido preto e vivo.', opcoes: ['🔓 Arrebentar as correntes', '🕳️ Entrar no buraco'] },
+  ]},
+  { titulo: '🌫️ *O PÂNTANO DE DULVEY* — Resident Evil 7', passos: [
+    { texto: 'O barco encalhou no pântano de Dulvey. A água escura borbulha ao redor e algo grande se move sob a superfície.', opcoes: ['🚣 Remar até a margem', '🔦 Mergulhar pra ver o que é'] },
+    { texto: 'Na margem, uma cabana de madeira com a luz acesa. Dentro, fotos da família Baker e um bilhete: ela ainda está aqui.', opcoes: ['📷 Investigar as fotos', '🔥 Queimar a cabana'] },
+    { texto: 'O pântano inteiro começa a tremer. Uma massa de mofo negro se ergue da água e toma a forma de uma mulher.', opcoes: ['🏃 Fugir pela trilha', '🔫 Atirar na massa'] },
+  ]},
+  { titulo: '🛏️ *A CASA DE HÓSPEDES* — Resident Evil 7', passos: [
+    { texto: 'Você está na casa de hóspedes dos Baker. Uma fita de vídeo sobre a mesa mostra Mia correndo pelo mesmo corredor onde você está.', opcoes: ['📼 Assistir a fita inteira', '🚪 Sair da casa agora'] },
+    { texto: 'O vídeo termina com um grito. Atrás de você, a porta do quarto se abre sozinha e uma sombra feminina atravessa o corredor.', opcoes: ['🔦 Seguir a sombra', '🛏️ Se esconder debaixo da cama'] },
+    { texto: 'No fim do corredor, um quarto de criança com desenhos na parede. Um deles mostra você, parado exatamente onde está agora.', opcoes: ['🖍️ Rasgar o desenho', '😨 Ficar parado sem respirar'] },
+  ]},
+  { titulo: '🏘️ *A VILA ENVOLTA EM NÉVOA* — Resident Evil 8 (Village)', passos: [
+    { texto: 'Você entrou numa vila coberta de névoa no leste europeu. As casas estão vazias e lobos famintos uivam entre as ruas.', opcoes: ['🏠 Entrar na primeira casa', '🐺 Seguir o uivo dos lobos'] },
+    { texto: 'Dentro da casa, um porão com um altar estranho e uma foto de uma mulher de véu preto. A porta da frente se tranca sozinha.', opcoes: ['🕯️ Acender as velas do altar', '🪓 Quebrar a porta dos fundos'] },
+    { texto: 'Na praça da vila, um sino toca sozinho. Uma figura alta de chapéu observa você do alto da torre da igreja.', opcoes: ['⛪ Entrar na igreja', '🏃 Fugir pela estrada da floresta'] },
+  ]},
+  { titulo: '🏰 *O CASTELO DIMITRESCU* — Resident Evil 8 (Village)', passos: [
+    { texto: 'O castelo Dimitrescu se ergue diante de você, frio e silencioso. As portas de ferro se abrem sozinhas, como se esperassem sua visita.', opcoes: ['🕯️ Entrar pelo salão principal', '🍷 Seguir o cheiro de vinho'] },
+    { texto: 'No salão, três moças de vestido preto surgem do nada, rindo. A mais alta delas, com um chapéu enorme, desce a escadaria devagar.', opcoes: ['🏃 Correr pra adega', '🗡️ Enfrentar as três de frente'] },
+    { texto: 'Na adega, barris de vinho e um cheiro de sangue fresco. Um espelho no fundo mostra um reflexo que não é o seu.', opcoes: ['🪞 Quebrar o espelho', '🍷 Provar o vinho do barril'] },
+  ]},
+  { titulo: '🏭 *A FÁBRICA DE HEISENBERG* — Resident Evil 8 (Village)', passos: [
+    { texto: 'A fábrica de Heisenberg range com máquinas enferrujadas. Bonecos de metal se mexem sozinhos nas esteiras e uma voz ri pelo alto-falante.', opcoes: ['🔧 Desligar a esteira principal', '🤖 Seguir os bonecos de metal'] },
+    { texto: 'Numa sala de controle, um homem de óculos escuros e um martelo gigante observa você por uma câmera. Ele aciona um alarme.', opcoes: ['🔨 Esconder-se entre as máquinas', '📹 Quebrar a câmera'] },
+    { texto: 'O chão treme e uma parede de metal se abre, revelando um tanque com uma criatura enorme flutuando em líquido verde.', opcoes: ['🧪 Drenar o tanque', '🏃 Fugir pelo túnel de ventilação'] },
+  ]},
+  { titulo: '🏥 *A ENFERMARIA DA SEVASTOPOL* — Alien: Isolation', passos: [
+    { texto: 'A enfermaria da estação Sevastopol está vazia, mas as macas estão manchadas de sangue fresco. Um detector de movimento apita sem parar.', opcoes: ['💉 Vasculhar os armários de remédio', '🔦 Seguir o som do detector'] },
+    { texto: 'O detector apita cada vez mais rápido. No teto, um duto de ventilação se abre e algo comprido e escuro escorrega para dentro da sala.', opcoes: ['🚪 Trancar a porta da enfermaria', '🕳️ Entrar no duto de ventilação'] },
+    { texto: 'No duto, você ouve respiração pesada atrás de você. À frente, uma luz vermelha pisca sobre uma saída de emergência.', opcoes: ['🏃 Rastejar até a saída', '😶 Ficar imóvel no escuro'] },
+  ]},
+  { titulo: '🥚 *O NINHO DO XENOMORFO* — Alien: Isolation', passos: [
+    { texto: 'Você desceu até o setor esquecido da Sevastopol. As paredes estão cobertas de uma gosma orgânica e ovos estranhos pulsam no chão.', opcoes: ['🔥 Queimar os ovos com o lança-chamas', '🥚 Abrir um ovo pra ver dentro'] },
+    { texto: 'Um ovo se abre e uma criaturinha pula em sua direção. Ao mesmo tempo, um rugido ecoa pelo corredor e as luzes se apagam.', opcoes: ['🏃 Correr no escuro', '🔦 Apontar a lanterna pro rugido'] },
+    { texto: 'No fim do corredor, a rainha do ninho protege uma pilha de ovos. O chão inteiro vibra com o coração dela batendo.', opcoes: ['💣 Explodir o ninho', '🤫 Passar em silêncio pelas laterais'] },
+  ]},
+  { titulo: '🩺 *O CONVÉS MÉDICO* — Dead Space', passos: [
+    { texto: 'O convés médico da USG Ishimura está em quarentena. Corpos cobertos por lençóis se mexem nas macas e um alarme de contaminação toca sem parar.', opcoes: ['🔪 Cortar um lençol pra ver o corpo', '🚪 Selar a porta da quarentena'] },
+    { texto: 'Um necromorfo se ergue da maca mais próxima, com os membros retorcidos. A serra de plasma na parede é sua única arma.', opcoes: ['🪚 Pegar a serra de plasma', '🏃 Fugir pelo corredor escuro'] },
+    { texto: 'No laboratório, um registro de áudio conta que a tripulação enlouqueceu depois de tocar no Marcador. A porta atrás de você se fecha.', opcoes: ['🎧 Ouvir o registro até o fim', '🔓 Forçar a porta de saída'] },
+  ]},
+  { titulo: '🛰️ *A PONTE DE COMANDO* — Dead Space', passos: [
+    { texto: 'A ponte de comando da Ishimura está silenciosa demais. As telas mostram a nave inteira em vermelho e uma mensagem pisca: ele está aqui.', opcoes: ['🖥️ Ler a mensagem na tela', '🔒 Trancar a ponte por dentro'] },
+    { texto: 'Um necromorfo enorme atravessa a janela da ponte, quebrando o vidro. O vácuo começa a puxar tudo para fora da nave.', opcoes: ['🪑 Se segurar na cadeira do capitão', '🚨 Acionar o selamento de emergência'] },
+    { texto: 'No meio do caos, um diário do capitão flutua no ar. A última página diz que o Marcador sussurra o nome de quem vai morrer.', opcoes: ['📖 Ler a última página', '🗑️ Jogar o diário no vácuo'] },
+  ]},
+  { titulo: '🏡 *O CHALÉ DE BLACKWOOD* — Until Dawn', passos: [
+    { texto: 'O chalé de Blackwood está coberto de neve e as luzes piscam sem parar. Seus amigos sumiram e só restaram pegadas na neve indo para a floresta.', opcoes: ['🌲 Seguir as pegadas na neve', '🔥 Acender a lareira e esperar'] },
+    { texto: 'Na floresta, um totem antigo brilha entre as árvores. Ao tocá-lo, você vê uma visão: alguém sendo arrastado por uma criatura de olhos brancos.', opcoes: ['🪓 Quebrar o totem', '👀 Olhar a visão até o fim'] },
+    { texto: 'De volta ao chalé, a porta está aberta e a neve entrou pela sala. No espelho, um wendigo reflete atrás de você, mas não há nada no quarto.', opcoes: ['🪞 Quebrar o espelho', '🏃 Fugir pela janela dos fundos'] },
+  ]},
+  { titulo: '🏥 *O SANATÓRIO DE BLACKWOOD* — Until Dawn', passos: [
+    { texto: 'O sanatório abandonado de Blackwood fede a remédio velho e mofo. Nas paredes, relatórios sobre mineiros que enlouqueceram depois do desabamento.', opcoes: ['📋 Ler os relatórios dos mineiros', '⬇️ Descer para o porão do sanatório'] },
+    { texto: 'No porão, celas trancadas com marcas de garras por dentro. Uma delas está aberta e há pegadas frescas na poeira indo para o corredor.', opcoes: ['🔦 Seguir as pegadas frescas', '🔒 Trancar todas as celas'] },
+    { texto: 'No fim do corredor, uma sala de cirurgia com uma maca e um espelho. No espelho, seu reflexo tem os olhos brancos de um wendigo.', opcoes: ['😱 Fugir da sala correndo', '👁️ Encarar o reflexo até ele sumir'] },
+  ]},
+  { titulo: '⛺ *O ACAMPAMENTO HACKETT* — The Quarry', passos: [
+    { texto: 'O acampamento Hackett está vazio no meio da noite. As cabanas têm as portas abertas e um rádio velho toca uma música que ninguém ligou.', opcoes: ['📻 Desligar o rádio', '🛖 Vasculhar as cabanas'] },
+    { texto: 'Na cabana principal, um diário fala de uma criatura que sai na lua cheia. Lá fora, um uivo corta o silêncio e algo rasga a lona da barraca.', opcoes: ['🌕 Olhar pela janela pra lua', '🔦 Sair com a lanterna na mão'] },
+    { texto: 'No lago, a água está agitada mesmo sem vento. Uma mão pálida emerge e agarra a beira do píer, puxando o barco para o fundo.', opcoes: ['🚣 Remar para longe do píer', '🪝 Puxar a mão pra fora da água'] },
+  ]},
+  { titulo: '⛏️ *A PEDREIRA* — The Quarry', passos: [
+    { texto: 'A pedreira de Hackett é um buraco gigante de pedra no meio da floresta. Máquinas abandonadas enferrujam no fundo e um cheiro de sangue sobe do poço.', opcoes: ['⬇️ Descer de rapel até o fundo', '🔦 Observar o poço de cima'] },
+    { texto: 'No fundo, jaulas enferrujadas com marcas de garras e correntes arrebentadas. Uma delas ainda está trancada e algo respira lá dentro.', opcoes: ['🔓 Abrir a jaula trancada', '🏃 Subir de volta correndo'] },
+    { texto: 'A criatura sai da jaula e o chão treme. Acima, a lua cheia ilumina a pedreira inteira e um rugido ecoa entre as pedras.', opcoes: ['🪨 Se esconder atrás das pedras', '🔫 Atirar com a espingarda do caseiro'] },
+  ]},
+  { titulo: '🚢 *O NAVIO OURANG MEDAN* — Man of Medan', passos: [
+    { texto: 'O navio fantasma Ourang Medan flutua no meio do nevoeiro. O convés está coberto de poeira e os corpos da tripulação ainda estão nos seus postos.', opcoes: ['⚓ Subir até a ponte do navio', '⬇️ Descer para o porão de carga'] },
+    { texto: 'Na ponte, o diário do capitão conta que a tripulação viu coisas que não existiam depois que abriram um caixão no porão.', opcoes: ['📖 Ler o diário até o fim', '🔥 Queimar o diário do capitão'] },
+    { texto: 'O nevoeiro invade o navio e os corpos começam a se mexer. Uma figura com máscara de gás aparece no fim do corredor, apontando para você.', opcoes: ['😱 Fugir pelo convés', '🎭 Tirar a máscara da figura'] },
+  ]},
+  { titulo: '⚓ *O PORÃO DO OURANG MEDAN* — Man of Medan', passos: [
+    { texto: 'O porão do Ourang Medan está alagado até o joelho. Caixões militares flutuam na água escura e um deles está aberto, vazio.', opcoes: ['⚰️ Abrir outro caixão', '🔦 Seguir o corredor alagado'] },
+    { texto: 'Na água, algo toca sua perna e some. Nas paredes, manchas de um gás verde brilham no escuro e o ar fica pesado de repente.', opcoes: ['😷 Prender a respiração e correr', '💡 Acender um sinalizador'] },
+    { texto: 'No fundo do porão, uma sala trancada com o símbolo de um crânio. De dentro, batidas ritmadas pedem para você abrir a porta.', opcoes: ['🔓 Abrir a porta do crânio', '🏃 Voltar nadando para a escada'] },
+  ]},
+  { titulo: '🌲 *A FLORESTA BLACK HILLS* — Blair Witch', passos: [
+    { texto: 'A floresta de Black Hills engole qualquer som. As árvores formam um corredor sem fim e bonecos de gravetos pendem dos galhos, balançando sem vento.', opcoes: ['🎥 Filmar os bonecos com a câmera', '🐕 Seguir o cachorro que fareja algo'] },
+    { texto: 'Seu cachorro late para uma árvore oca. Dentro dela, uma fita de vídeo antiga mostra você caminhando pela mesma floresta, horas no futuro.', opcoes: ['📼 Assistir a fita na câmera', '🪓 Derrubar a árvore oca'] },
+    { texto: 'A noite cai de repente e a floresta muda de lugar ao seu redor. Uma voz sussurra seu nome entre as árvores, cada vez mais perto.', opcoes: ['🏃 Correr sem olhar pra trás', '📣 Responder a voz pelo nome'] },
+  ]},
+  { titulo: '🧙 *A CABANA DA BRUXA DE BLAIR* — Blair Witch', passos: [
+    { texto: 'No meio da floresta, uma cabana de madeira apodrecida. Na parede, marcas de mãos pequenas e um círculo de pedras no chão da sala.', opcoes: ['🕯️ Acender uma vela no círculo', '🚪 Sair da cabana imediatamente'] },
+    { texto: 'No porão da cabana, uma criança de costas para você, virada para o canto da parede. Ela não se mexe, mas você ouve ela respirando.', opcoes: ['👧 Chamar a criança pelo nome', '⬆️ Subir as escadas sem fazer barulho'] },
+    { texto: 'A cabana começa a tremer e as paredes se fecham. No espelho quebrado, a bruxa aparece atrás de você, mas olhar pra ela é proibido.', opcoes: ['🙈 Fechar os olhos e correr', '🪞 Quebrar o espelho quebrado'] },
+  ]},
+  { titulo: '🌳 *O PÁTIO DO MANICÔMIO* — Outlast 1', passos: [
+    { texto: 'O pátio do manicômio Mount Massive está cheio de pacientes vagando sem rumo. Um deles, gigante e sem camisa, observa você do outro lado da grade.', opcoes: ['🏃 Atravessar o pátio correndo', '🧱 Se esconder atrás do muro'] },
+    { texto: 'O paciente gigante começa a andar na sua direção, arrastando uma faca. As câmeras de segurança giram sozinhas, seguindo cada passo seu.', opcoes: ['📹 Desligar as câmeras no painel', '🚪 Entrar no prédio principal'] },
+    { texto: 'Dentro do prédio, o corredor está escuro e só a câmera de visão noturna ajuda. Um sussurro diz: ele não é o pior daqui.', opcoes: ['🔦 Ligar a visão noturna', '😶 Andar no escuro total'] },
+  ]},
+  { titulo: '🚰 *OS ESGOTOS DE MOUNT MASSIVE* — Outlast 1', passos: [
+    { texto: 'Os esgotos do manicômio fedem a sangue e remédio. A água suja chega ao tornozelo e algo flutua na sua direção, devagar.', opcoes: ['🔦 Iluminar o que flutua', '🏃 Andar rápido pela água'] },
+    { texto: 'É um prontuário molhado com o nome de um paciente chamado Eddie. Atrás de você, passos na água se aproximam, mas não há ninguém visível.', opcoes: ['📄 Ler o prontuário molhado', '🧱 Se esconder no cano lateral'] },
+    { texto: 'No fim do esgoto, uma grade enferrujada bloqueia a saída. Do outro lado, uma mão ensanguentada alcança você através das barras.', opcoes: ['🔧 Forçar a grade com um cano', '🤝 Segurar a mão ensanguentada'] },
+  ]},
+  { titulo: '🏜️ *O DESERTO DE ARGEL* — Amnesia: Rebirth', passos: [
+    { texto: 'O avião caiu no deserto de Argel e você é a única sobrevivente. O sol queima tudo e, no horizonte, ruínas antigas surgem do meio da areia.', opcoes: ['🏛️ Caminhar até as ruínas', '✈️ Voltar aos destroços do avião'] },
+    { texto: 'Nas ruínas, paredes cobertas de símbolos que você entende sem saber por quê. O chão treme e uma porta de pedra se abre sozinha.', opcoes: ['🕳️ Entrar na porta de pedra', '🔦 Explorar os símbolos da parede'] },
+    { texto: 'Dentro, um altar com um coração de pedra ainda pulsando. Sua sombra na parede não acompanha seus movimentos e sorri para você.', opcoes: ['🖤 Arrancar o coração de pedra', '🏃 Fugir do altar correndo'] },
+  ]},
+  { titulo: '🏛️ *AS RUÍNAS ANTIGAS* — Amnesia: Rebirth', passos: [
+    { texto: 'As ruínas antigas descem fundo na terra. Tochas se acendem sozinhas à sua passagem e vozes em uma língua morta sussurram seu nome.', opcoes: ['🔥 Seguir as tochas acesas', '🙉 Tampar os ouvidos e andar'] },
+    { texto: 'Numa câmara, um portal de pedra mostra um mundo vermelho e vivo. Do outro lado, uma versão sua acena para você entrar.', opcoes: ['🌀 Atravessar o portal', '🪨 Jogar uma pedra no portal'] },
+    { texto: 'O portal se fecha atrás de você e o mundo vermelho respira ao seu redor. O chão é carne, as paredes são osso e algo enorme acorda.', opcoes: ['🏃 Correr pelo mundo de carne', '😴 Deitar e fingir que é um sonho'] },
+  ]},
+  { titulo: '🪖 *O BUNKER* — Amnesia: The Bunker', passos: [
+    { texto: 'Você acordou sozinho num bunker da Primeira Guerra. O gerador está desligado, os corredores estão no escuro e algo arranha as paredes.', opcoes: ['🔧 Ligar o gerador', '🔦 Explorar no escuro com a lanterna'] },
+    { texto: 'O gerador precisa de combustível e o tanque está no fim do corredor mais escuro. O arranhado nas paredes fica mais alto a cada passo.', opcoes: ['⛽ Pegar o combustível correndo', '🕯️ Acender uma vela e ir devagar'] },
+    { texto: 'Com a luz ligada, você vê a criatura pela primeira vez: uma sombra com garras que odeia a luz. Ela recua, mas não vai embora.', opcoes: ['💡 Manter todas as luzes acesas', '🔫 Atirar na sombra com o revólver'] },
+  ]},
+  { titulo: '⛏️ *A MINA DE GROENLANDIA* — Penumbra', passos: [
+    { texto: 'A mina abandonada na Groenlândia está congelada por dentro. O elevador desceu sozinho e as portas se fecharam atrás de você com um estrondo.', opcoes: ['🔦 Explorar o túnel congelado', '🛗 Tentar subir pelo elevador'] },
+    { texto: 'No túnel, túmulos de mineiros com velas acesas. Um cão enorme de olhos vermelhos rosna no escuro, protegendo uma porta de ferro.', opcoes: ['🦴 Jogar um osso pro cachorro', '🚪 Passar correndo pela porta'] },
+    { texto: 'Atrás da porta, um laboratório secreto com um ser preso num tanque. Ele abre os olhos e fala com a sua voz, pedindo para ser solto.', opcoes: ['🔓 Soltar o ser do tanque', '❄️ Congelar o laboratório inteiro'] },
+  ]},
+  { titulo: '🚇 *O METRÔ ABANDONADO* — Cry of Fear', passos: [
+    { texto: 'Você acordou num vagão de metrô abandonado, sozinho. As luzes piscam, as portas não abrem e um grito ecoa do túnel à frente.', opcoes: ['🚪 Forçar a porta do vagão', '🔦 Andar pelo túnel escuro'] },
+    { texto: 'No túnel, pichações contam a história de um homem que perdeu tudo. Uma criatura de rosto costurado surge entre os trilhos, segurando uma faca.', opcoes: ['🏃 Correr de volta pro vagão', '🗡️ Enfrentar a criatura'] },
+    { texto: 'Na estação seguinte, um telefone público toca sozinho. Do outro lado da linha, sua própria voz diz: não confie em ninguém, nem em você.', opcoes: ['📞 Atender o telefone', '🔨 Quebrar o telefone público'] },
+  ]},
+  { titulo: '🧸 *O PLAYCARE* — Poppy Playtime', passos: [
+    { texto: 'O Playcare, o orfanato da fábrica de brinquedos, está em ruínas. Berços vazios balançam sozinhos e um brinquedo de pelúcia sussurra seu nome.', opcoes: ['🧸 Pegar o brinquedo de pelúcia', '🛏️ Vasculhar os berços vazios'] },
+    { texto: 'Numa sala de aula, desenhos de crianças mostram um monstro sorridente engolindo os funcionários da fábrica. A porta se tranca atrás de você.', opcoes: ['🖍️ Olhar todos os desenhos', '🪟 Fugir pela janela da sala'] },
+    { texto: 'No pátio do orfanato, um escorregador gigante range sozinho. No topo dele, uma boneca de pernas compridas acena para você descer.', opcoes: ['🛝 Descer pelo escorregador', '🏃 Fugir pelo portão do orfanato'] },
+  ]},
+  { titulo: '🎮 *A ESTAÇÃO DE JOGOS* — Poppy Playtime', passos: [
+    { texto: 'A estação de jogos da fábrica ainda funciona. Três portas coloridas se abrem: uma com música, uma com risadas e uma em silêncio total.', opcoes: ['🎵 Entrar na porta da música', '🤫 Entrar na porta do silêncio'] },
+    { texto: 'Dentro, um jogo de memória com botões gigantes. Cada erro faz as luzes apagarem e um rosnado ficar mais perto de você.', opcoes: ['🧠 Jogar o jogo de memória', '🔌 Desligar a energia do jogo'] },
+    { texto: 'No centro da estação, Mommy Long Legs desce do teto, esticando os braços até você. Ela sorri e diz que quer brincar para sempre.', opcoes: ['🏃 Correr para a saída de emergência', '🕸️ Enrolar os braços dela nos canos'] },
+  ]},
+  { titulo: '🚂 *A ILHA DE ARANEARUM* — Choo-Choo Charles', passos: [
+    { texto: 'A ilha de Aranearum está coberta de névoa e trilhos enferrujados. Os moradores sumiram e só restaram cartazes: não ande de trem depois do pôr do sol.', opcoes: ['🚂 Subir no trem velho da estação', '🏠 Vasculhar as casas vazias'] },
+    { texto: 'O trem apita sozinho e começa a andar. Nos trilhos à frente, uma aranha gigante com rosto de trem persegue você a toda velocidade.', opcoes: ['💨 Acelerar o trem ao máximo', '🔫 Atirar na aranha pelo vagão'] },
+    { texto: 'A aranha pula sobre o teto do vagão e suas patas arranham o metal. O próximo túnel é estreito demais para os dois passarem juntos.', opcoes: ['🕳️ Entrar no túnel em alta velocidade', '🛑 Frear e pular do trem'] },
+  ]},
+  { titulo: '🕷️ *O TREM AMALDIÇOADO* — Choo-Choo Charles', passos: [
+    { texto: 'Você encontrou o trem amaldiçoado parado no meio da floresta. A caldeira ainda está quente e o apito toca sozinho a cada dez segundos.', opcoes: ['🔥 Alimentar a caldeira com carvão', '🔍 Vasculhar os vagões de carga'] },
+    { texto: 'Nos vagões, caixas com ovos de aranha do tamanho de melancias. Um deles racha e uma aranhazinha com rosto de trem olha para você.', opcoes: ['🥚 Quebrar todos os ovos', '🏃 Fechar o vagão e fugir'] },
+    { texto: 'O trem começa a se mover sozinho e o trilho termina num penhasco. Charles aparece no fim da linha, com a boca aberta, esperando o trem chegar.', opcoes: ['🛑 Puxar o freio de emergência', '💥 Pular do trem em movimento'] },
+  ]},
+  { titulo: '👵 *A CASA DA VOVÓ* — Granny', passos: [
+    { texto: 'Você acordou no quarto escuro da casa da vovó. A porta está trancada, um relógio marca cinco dias e passos de chinelo rangem no corredor.', opcoes: ['🔑 Procurar a chave no quarto', '🛏️ Se esconder embaixo da cama'] },
+    { texto: 'A vovó passa pelo corredor com um taco de beisebol, cantarolando uma música de ninar. O chão range a cada passo seu e ela para de cantar.', opcoes: ['🤫 Ficar imóvel no escuro', '🏃 Correr para o porão'] },
+    { texto: 'No porão, uma porta de saída trancada com três cadeados e um martelo no chão. Lá em cima, a vovó desce as escadas devagar, chamando seu nome.', opcoes: ['🔨 Quebrar os cadeados com o martelo', '🪟 Fugir pela janelinha do porão'] },
+  ]},
+  { titulo: '🏠 *A CASA DO VIZINHO* — Hello Neighbor', passos: [
+    { texto: 'A casa do vizinho é alta, torta e cheia de janelas trancadas. Ele observa você da janela do sótão, sem piscar, segurando uma pá.', opcoes: ['🪟 Entrar pela janela da cozinha', '🚪 Bater na porta da frente'] },
+    { texto: 'Dentro, armadilhas em todos os cômodos: ratoeiras gigantes, câmeras e portas falsas. Um quadro na parede mostra você entrando na casa.', opcoes: ['🖼️ Tirar o quadro da parede', '🪤 Desarmar as ratoeiras gigantes'] },
+    { texto: 'No sótão, uma porta trancada com correntes e o som de uma criança chorando lá dentro. O vizinho sobe as escadas correndo atrás de você.', opcoes: ['🔓 Abrir a porta do sótão', '🏃 Pular do telhado para o quintal'] },
+  ]},
+  { titulo: '🔦 *O PORÃO DO VIZINHO* — Hello Neighbor', passos: [
+    { texto: 'O porão do vizinho é um labirinto de corredores com portas falsas. Uma luz vermelha pisca no fim e um alarme dispara quando você pisa no chão.', opcoes: ['🔴 Seguir a luz vermelha', '🧱 Quebrar a parede do corredor'] },
+    { texto: 'Numa sala secreta, fotos de todas as crianças do bairro coladas na parede. Uma delas é você, com a data de hoje escrita embaixo.', opcoes: ['📷 Rasgar sua foto da parede', '🔦 Investigar as outras fotos'] },
+    { texto: 'Atrás das fotos, uma porta de aço com um cadeado gigante. O vizinho grita do andar de cima que ninguém sai do porão dele.', opcoes: ['🔨 Arrebentar o cadeado de aço', '🕳️ Escapar pelo duto de ventilação'] },
+  ]},
+  { titulo: '📼 *A FITA PERDIDA* — Amanda the Adventurer', passos: [
+    { texto: 'Você achou uma fita VHS antiga no sótão: Amanda, a Aventureira. Ao colocar no videocassete, a Amanda olha direto para você e pergunta seu nome.', opcoes: ['📺 Responder o nome pra TV', '⏏️ Tirar a fita do videocassete'] },
+    { texto: 'A Amanda pede para você ajudar a fazer um bolo, mas os ingredientes estão errados e o Wooly, a ovelha, tenta te avisar em silêncio.', opcoes: ['🍰 Seguir a receita da Amanda', '🐑 Ouvir o aviso do Wooly'] },
+    { texto: 'A tela começa a sangrar e a Amanda estende a mão para fora da TV. O controle remoto na sua mão é a única coisa entre vocês dois.', opcoes: ['📺 Desligar a TV na tomada', '🤝 Segurar a mão da Amanda'] },
+  ]},
+  { titulo: '🌈 *O JARDIM DE INFÂNCIA* — Garten of Banban', passos: [
+    { texto: 'O jardim de infância Banban está vazio há anos. Brinquedos coloridos cobrem o chão e um mascote vermelho gigante observa você da porta da sala.', opcoes: ['🔴 Cumprimentar o mascote vermelho', '🎨 Vasculhar a sala de artes'] },
+    { texto: 'Na sala de artes, desenhos mostram as crianças sendo levadas por monstros sorridentes. Um deles, verde e alto, aparece no espelho atrás de você.', opcoes: ['🪞 Quebrar o espelho da sala', '🏃 Correr para o pátio'] },
+    { texto: 'No pátio, um escorregador leva para um túnel escuro no subsolo. De lá de dentro, vozes de crianças cantam uma música que você nunca ouviu.', opcoes: ['🛝 Descer pelo escorregador', '📣 Chamar as crianças pelo nome'] },
+  ]},
+  { titulo: '🌲 *A PENÍNSULA* — The Forest', passos: [
+    { texto: 'Seu avião caiu numa península isolada e seu filho sumiu. A floresta ao redor está cheia de totens de ossos e cabanas estranhas.', opcoes: ['🪓 Construir um abrigo na praia', '🔦 Entrar na floresta à noite'] },
+    { texto: 'Na floresta, canibais pintados observam você das árvores. Um deles deixa um presente na sua frente: uma boneca feita de gravetos e cabelo.', opcoes: ['🎁 Pegar a boneca de gravetos', '🏃 Fugir de volta pra praia'] },
+    { texto: 'Você achou a entrada de uma caverna sob a montanha. Lá dentro, um laboratório secreto e o som do seu filho chamando por você.', opcoes: ['🕳️ Descer na caverna escura', '🔥 Queimar a entrada da caverna'] },
+  ]},
+  { titulo: '📸 *A CASA DA MADISON* — Madison', passos: [
+    { texto: 'Você acordou trancado na casa da sua avó, com uma câmera polaroid na mão. Cada foto que você tira revela algo que seus olhos não veem.', opcoes: ['📸 Fotografar o corredor escuro', '🚪 Tentar abrir a porta da frente'] },
+    { texto: 'A foto do corredor mostra uma mulher de vestido azul parada no fim dele. Quando você olha de novo, o corredor está vazio, mas há pegadas molhadas.', opcoes: ['👣 Seguir as pegadas molhadas', '📸 Tirar outra foto do corredor'] },
+    { texto: 'No quarto, um ritual desenhado no chão com velas apagadas. A câmera mostra Madison atrás de você na foto, com as mãos no seu ombro.', opcoes: ['🕯️ Acender as velas do ritual', '🏃 Jogar a câmera fora e fugir'] },
+  ]},
+  { titulo: '🏨 *O HOTEL NIWA* — The Medium', passos: [
+    { texto: 'O hotel Niwa está abandonado desde um massacre há décadas. Você é uma médium e vê os dois mundos ao mesmo tempo: o real e o dos espíritos.', opcoes: ['👻 Olhar pelo mundo dos espíritos', '🔑 Explorar o mundo real do hotel'] },
+    { texto: 'No mundo dos espíritos, o hotel está vivo, com paredes de carne e corredores que respiram. Uma criatura chamada Maw persegue você entre os dois mundos.', opcoes: ['🪞 Trocar de mundo no espelho', '🏃 Correr pelos dois mundos ao mesmo tempo'] },
+    { texto: 'No quarto 204, o espírito de uma menina pede para você libertar as almas presas no hotel. O Maw aparece na porta, bloqueando a saída.', opcoes: ['🕯️ Libertar as almas da menina', '🔪 Enfrentar o Maw de frente'] },
+  ]},
+  { titulo: '🛢️ *A PLATAFORMA BEIRA D* — Still Wakes the Deep', passos: [
+    { texto: 'A plataforma de petróleo Beira D está no meio do mar do Norte, isolada por uma tempestade. O rádio só toca estática e a tripulação sumiu.', opcoes: ['📻 Tentar o rádio da ponte', '⬇️ Descer para o convés inferior'] },
+    { texto: 'No convés inferior, os corredores estão tomados por uma massa orgânica que pulsa como um coração. Seus colegas viraram parte da parede.', opcoes: ['🔥 Queimar a massa com o maçarico', '🤫 Passar em silêncio pela massa'] },
+    { texto: 'No heliponto, o helicóptero de resgate não pode pousar por causa da tempestade. Atrás de você, a plataforma inteira geme como se fosse um ser vivo.', opcoes: ['🚁 Sinalizar o helicóptero com um sinalizador', '🏃 Voltar para dentro da plataforma'] },
+  ]},
+  { titulo: '🇮🇹 *A VILA TOSCANA* — Martha Is Dead', passos: [
+    { texto: 'Na Toscana de 1944, você encontrou o corpo da sua irmã gêmea Martha flutuando no lago. A guerra ruge ao longe e a casa está cheia de segredos.', opcoes: ['🌊 Tirar o corpo da Martha do lago', '🏠 Voltar para a casa da família'] },
+    { texto: 'Na casa, sua mãe não percebe que Martha morreu e trata você como se fosse ela. No quarto, uma boneca com o rosto da sua irmã observa você.', opcoes: ['🎎 Pegar a boneca do quarto', '🪞 Olhar no espelho como Martha'] },
+    { texto: 'Na floresta, a lenda da Dama Branca se mistura com a guerra. Um soldado alemão perdido pede ajuda, mas seus olhos são iguais aos da Martha.', opcoes: ['🪖 Ajudar o soldado perdido', '🏃 Fugir da floresta na escuridão'] },
+  ]},
+  { titulo: '🎣 *O MAR CINZENTO* — Dredge', passos: [
+    { texto: 'Você é um pescador novo numa vila isolada no meio de um mar cinzento. Os moradores avisam: nunca pesque depois da meia-noite, o mar muda de noite.', opcoes: ['🎣 Pescar de dia no mar calmo', '🌙 Sair para pescar à meia-noite'] },
+    { texto: 'À noite, o mar fica preto e criaturas com olhos brilhantes nadam ao redor do barco. O sonar apita sem parar e algo enorme passa por baixo de você.', opcoes: ['💡 Acender todas as luzes do barco', '🏃 Voltar para o porto em alta velocidade'] },
+    { texto: 'No fundo do mar, um livro antigo fala de um tesouro amaldiçoado e de um deus adormecido. O barco começa a afundar e a névoa engole o porto.', opcoes: ['📖 Ler o livro antigo até o fim', '⚓ Jogar a carga no mar e fugir'] },
+  ]},
 ];
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
 const LABIRINTOS_NATAL = [
@@ -2598,6 +2895,21 @@ const CHEFES_ANOMALIA = [
   { nome: '🪓 Jack Torrance', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 230, titulo: '🪓 Sobrevivente do Overlook', nivel: 11 },
   { nome: '🤡 Pennywise, a Coisa', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 25000, premioGold: 320, titulo: '🤡 Sobrevivente de Derry', nivel: 13, semFuga: true },
   { nome: '🌑 A Sombra do Andarilho', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '⛓️ Irmão do Andarilho', nivel: 9 },
+  { nome: '🪓 Jack Baker', hp: 185, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '🪓 Sobrevivente da Fazenda Baker', nivel: 10 },
+  { nome: '🕷️ Marguerite Baker', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '🕷️ Sobrevivente da Colmeia', nivel: 9 },
+  { nome: '👧 Eveline', hp: 210, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '👧 Sobrevivente do Mofo', nivel: 12, amaldicoado: true },
+  { nome: '🧥 Mr. X', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🧥 Sobrevivente de Raccoon City', nivel: 11, semFuga: true },
+  { nome: '👁️ William Birkin', hp: 205, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '👁️ Sobrevivente do Laboratório', nivel: 12 },
+  { nome: '🔪 Jason Voorhees', hp: 220, danoMin: 16, danoMax: 32, premioMoedas: 22000, premioGold: 280, titulo: '🔪 Sobrevivente de Crystal Lake', nivel: 12, semFuga: true },
+  { nome: '🚂 Choo-Choo Charles', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '🚂 Sobrevivente da Ilha', nivel: 10 },
+  { nome: '🧸 Mommy Long Legs', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '🧸 Sobrevivente da Fábrica de Brinquedos', nivel: 9 },
+  { nome: '😺 CatNap', hp: 155, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '😺 Sobrevivente da Playtime Co.', nivel: 9 },
+  { nome: '👵 Granny', hp: 140, danoMin: 11, danoMax: 23, premioMoedas: 12000, premioGold: 150, titulo: '👵 Sobrevivente da Casa da Vovó', nivel: 8 },
+  { nome: '🏠 O Vizinho', hp: 145, danoMin: 11, danoMax: 24, premioMoedas: 13000, premioGold: 160, titulo: '🏠 Sobrevivente da Rua Raven Brooks', nivel: 8 },
+  { nome: '📼 Amanda, a Aventureira', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '📼 Sobrevivente das Fitas', nivel: 10, amaldicoado: true },
+  { nome: '🔴 Banban', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '🔴 Sobrevivente do Jardim', nivel: 9 },
+  { nome: '🎩 O Homem Torto', hp: 195, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🎩 Sobrevivente da Mansão Hodgson', nivel: 11, amaldicoado: true },
+  { nome: '😈 O Demônio de Verônica', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '😈 Sobrevivente da Verônica', nivel: 10, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 const vigiasTrabalho = new Map();
@@ -2918,6 +3230,22 @@ function bonusEquipRpgAnomalia(jog) {
       nomeArma: arma?.nome || '', nomeArmadura: arm?.nome || '', nomeAcessorio: ac?.nome || '',
     };
   } catch { return { finalBom: 0, premioPct: 0, danoChefe: 0, reducaoChefe: 0, nomeArma: '', nomeArmadura: '', nomeAcessorio: '' }; }
+}
+function bonusOuroLendario(jog) {
+  // Efeitos especiais dos itens lendários dourados da #lojagold (só valem equipados).
+  // Anel do Portal Dourado e Olho Dourado da Sorte: +chance de lendária.
+  // Amuleto de Ouro Puro: anula todo efeito cursed negativo (Sal permanente).
+  // Coroa do Sol Dourado: lendária dá +150 Gold e a entidade nunca rouba moedas.
+  try {
+    const eq = jog?.equipamentos || {};
+    const ids = [eq.arma, eq.armadura, eq.acessorio].filter(Boolean);
+    return {
+      lendaria: (ids.includes('anel-portal') ? 4 : 0) + (ids.includes('olho-ouro') ? 2 : 0),
+      anulaCursed: ids.includes('amuleto-ouro-puro'),
+      protegeEntidade: ids.includes('coroa-sol'),
+      goldLendaria: ids.includes('coroa-sol') ? 150 : 0,
+    };
+  } catch { return { lendaria: 0, anulaCursed: false, protegeEntidade: false, goldLendaria: 0 }; }
 }
 function textoBonusEquipRpgAnomalia(jog) {
   const b = bonusEquipRpgAnomalia(jog);
@@ -8699,6 +9027,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 avisoEntidadeAn += ` Ele tentou roubar, mas você sacou sua *${bEqAn.nomeArma}* e ele recuou!`;
               } else if (temPetAtivoAnomalia(jogAn, 'freddy') && Math.random() < bonusPetAnomalia(jogAn, 'freddy', 0.5)) {
                 avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Freddy* assustou ele!';
+              } else if (bonusOuroLendario(jogAn).protegeEntidade) {
+                avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas sua *Coroa do Sol Dourado* cegou ele com luz dourada!';
               } else {
                 try { jogAn.moedas = Math.max(0, (jogAn.moedas || 0) - 200); salvarRpg(CAMINHO_RPG, RPG); } catch {}
                 avisoEntidadeAn += ' Ele roubou *200 moedas* suas enquanto você não olhava!';
@@ -8714,13 +9044,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Presente de Natal! Em vez de uma anomalia, caiu um presente na sua cabeça! Abre e vê o que veio dentro!'); } catch {} }
           return;
         }
-        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100);
+        const ouroLendAn = bonusOuroLendario(jogAn);
+        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100);
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
-          try { jogAn.moedas = (jogAn.moedas || 0) + 5000; jogAn.gold = (jogAn.gold || 0) + 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'coroa-rei') ? 100 : 0); stAn.lendarias++; jogAn.xp = (jogAn.xp || 0) + 300; const novasL = verificarInsigniasAnomalia(jogAn); somarCotaAnomalia(jogAn, 5000); salvarRpg(CAMINHO_RPG, RPG); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`; } catch {}
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *ANOMALIA LENDÁRIA — O PORTAL DOURADO* 🌟\n\nUm portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.\n\n🪙 Você ganhou *5.000 moedas*!\n🌟 Você ganhou *${100 + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'coroa-rei') ? 100 : 0)} Gold*!${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
-          if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Um portal dourado se abriu no meio do grupo! Você ganhou cinco mil moedas e Gold extra. Só cinco por cento das anomalias são lendárias. Você é um sortudo amaldiçoado.'); } catch {} }
+          const lendAn = LENDARIAS_ANOMALIA[Math.floor(Math.random() * LENDARIAS_ANOMALIA.length)];
+          const goldLendAn = lendAn.gold + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'coroa-rei') ? 100 : 0) + ouroLendAn.goldLendaria;
+          let extraLendAn = '';
+          try {
+            jogAn.moedas = (jogAn.moedas || 0) + lendAn.moedas; jogAn.gold = (jogAn.gold || 0) + goldLendAn; stAn.lendarias++; jogAn.xp = (jogAn.xp || 0) + 300;
+            if (lendAn.pet) {
+              const lojaLend = lojaAnomalia(jogAn);
+              if (!lojaLend.pets.includes(lendAn.pet) && lojaLend.pets.length < 10) {
+                lojaLend.pets.push(lendAn.pet);
+                const itPet = LOJA_ANOMALIA.find((x) => x.id === lendAn.pet);
+                extraLendAn = `\n🐾 Você ganhou o pet *${itPet ? itPet.nome : lendAn.pet}*!`;
+                if (petsAtivosAnomalia(jogAn).length < 3) { petsAtivosAnomalia(jogAn).push(lendAn.pet); extraLendAn += ' Ele já entrou em uso!'; }
+              } else { jogAn.moedas = (jogAn.moedas || 0) + 3000; extraLendAn = '\n🐾 Você já tinha esse pet — ganhou *3.000 moedas* no lugar!'; }
+            }
+            if (lendAn.item) { jogAn.inventario[lendAn.item] = (jogAn.inventario[lendAn.item] || 0) + (lendAn.itemQtd || 1); const itLend = LOJA_RPG[lendAn.item]; extraLendAn += `\n🎁 Você ganhou *${lendAn.itemQtd || 1}x ${itLend ? itLend.nome : lendAn.item}*!`; }
+            const novasL = verificarInsigniasAnomalia(jogAn); somarCotaAnomalia(jogAn, lendAn.moedas); salvarRpg(CAMINHO_RPG, RPG); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`;
+          } catch {}
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *${lendAn.titulo}* 🌟\n\n${lendAn.texto}\n\n🪙 Você ganhou *${lendAn.moedas.toLocaleString('pt-BR')} moedas*!\n🌟 Você ganhou *${goldLendAn} Gold*!${extraLendAn}${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
+          if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `${lendAn.titulo}. ${lendAn.texto}`); } catch {} }
           return;
         }
         // Encontro aleatorio de chefe: 8% de chance no #anomalia (só se ainda não lutou o chefe do dia).
@@ -8762,7 +9109,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let anuladoEf = '';
           const jogEf0 = jogadorRpg(RPG, remetente);
           if (ef.tipo === 'perde') {
-            if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
+            if (bonusOuroLendario(jogEf0).anulaCursed) { anuladoEf = '\n👑 Seu *Amuleto de Ouro Puro* brilhou e anulou a maldição!'; }
+            else if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
             else if (temPetAtivoAnomalia(jogEf0, 'gato') && Math.random() < bonusPetAnomalia(jogEf0, 'gato', 0.5)) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
             else if (temPetAtivoAnomalia(jogEf0, 'scp173') && Math.random() < bonusPetAnomalia(jogEf0, 'scp173', 0.6)) anuladoEf = '\n🗿 Seu *SCP-173* não se mexeu... e a maldição travou junto!';
           }
@@ -13847,6 +14195,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-11', texto: '🌀 #anomalia com +40 labirintos, +50 acontecimentos, +30 enigmas e +15 chefes novos — Resident Evil, Alien: Isolation, Dead Space, Until Dawn, Poppy Playtime, Choo-Choo Charles, Granny, Sexta-Feira 13, Verônica, REC e muito mais!' },
+          { data: '2026-12-11', texto: '🌟 #anomalia lendária agora tem 13 versões! Além do Portal Dourado, pode cair a Coroa que Chora Ouro, o Dragão de Ouro, a Lua de Ouro Sangrento, o Ovo Dourado (dá pet!) e mais — chance continua 5%' },
+          { data: '2026-12-11', texto: '👑 #lojagold com 10 itens LENDÁRIOS dourados novos! Anel do Portal Dourado (+4% lendária), Amuleto de Ouro Puro (anula cursed pra sempre), Coroa do Sol Dourado (+150 Gold na lendária e entidade nunca rouba) e mais — 15.000 a 60.000 Gold' },
           { data: '2026-12-11', texto: '✨ Classes agora têm habilidade de verdade! Cada classe vem com um poder: desviar, regenerar, dar mais dano, sofrer menos dano, executar chefe fraco ou mais chance de lendária — vê no #statusrpg e no #classes' },
           { data: '2026-12-11', texto: '❤️ #chefe agora usa seu HP de verdade (classe + nível + equipamento) — antes era sempre 100' },
           { data: '2026-12-11', texto: '🐾 Pets agora ficam salvos: até 3 em uso ao mesmo tempo, até 10 guardados — #meuspets | #ativarpet | #desativarpet' },

@@ -119,6 +119,17 @@ export const LOJA_RPG = {
   armvazio: { nome: 'Armadura Amaldiçoada do Vazio', emoji: '🕳️', preco: 22000, raridade: 'epico', descricao: 'AMALDIÇOADA: +25 de defesa e +130 de HP, mas -5 de ataque (nível 8)', tipo: 'armadura', defesa: 25, hp: 130, ataque: -5, nivelMin: 8 },
   armsangue: { nome: 'Armadura de Sangue', emoji: '🩸', preco: 19000, raridade: 'epico', descricao: 'AMALDIÇOADA: +23 de defesa e +120 de HP, mas -4 de ataque (nível 8)', tipo: 'armadura', defesa: 23, hp: 120, ataque: -4, nivelMin: 8 },
   armmaldicao: { nome: 'Armadura da Maldição Eterna', emoji: '🌑', precoGold: 30000, raridade: 'mitico', descricao: 'AMALDIÇOADA: +40 de defesa e +220 de HP, mas -10 de ataque (nível 15)', tipo: 'armadura', defesa: 40, hp: 220, ataque: -10, nivelMin: 15 },
+  // 🌟 Lendários dourados — só Gold, com efeitos reais na #anomalia e no #chefe.
+  'lamina-dourada': { nome: 'Lâmina Dourada da Sants', emoji: '🗡️', precoGold: 25000, raridade: 'lendario', descricao: '+40 de ataque e +15% crítico — a lâmina que corta a própria anomalia (nível 10)', tipo: 'arma', ataque: 40, critico: 15, nivelMin: 10 },
+  'cajado-portal': { nome: 'Cajado do Portal Dourado', emoji: '🔱', precoGold: 30000, raridade: 'lendario', descricao: '+38 de ataque e +120 de mana — canaliza o portal dourado (nível 12)', tipo: 'arma', ataque: 38, mana: 120, nivelMin: 12 },
+  'arco-dourado': { nome: 'Arco Dourado da Caçada', emoji: '🏹', precoGold: 20000, raridade: 'lendario', descricao: '+35 de ataque e +25% crítico — nenhuma anomalia escapa da mira (nível 10)', tipo: 'arma', ataque: 35, critico: 25, nivelMin: 10 },
+  'arm-sol': { nome: 'Armadura do Sol Dourado', emoji: '☀️', precoGold: 35000, raridade: 'lendario', descricao: '+45 de defesa e +250 de HP — o sol te protege até no escuro (nível 12)', tipo: 'armadura', defesa: 45, hp: 250, nivelMin: 12 },
+  'arm-lua': { nome: 'Armadura da Lua Dourada', emoji: '🌙', precoGold: 28000, raridade: 'lendario', descricao: '+42 de defesa, +230 de HP e +60 de mana — a lua guarda quem usa (nível 12)', tipo: 'armadura', defesa: 42, hp: 230, mana: 60, nivelMin: 12 },
+  'manto-guardiao': { nome: 'Manto Dourado do Guardião', emoji: '👑', precoGold: 40000, raridade: 'lendario', descricao: '+48 de defesa e +280 de HP — o manto de quem guarda a lanterna (nível 15)', tipo: 'armadura', defesa: 48, hp: 280, nivelMin: 15 },
+  'anel-portal': { nome: 'Anel do Portal Dourado', emoji: '💍', precoGold: 45000, raridade: 'lendario', descricao: '+10 ataque, +10 defesa, +20% crítico e +4% de chance de anomalia lendária (nível 12)', tipo: 'acessorio', ataque: 10, defesa: 10, critico: 20, nivelMin: 12 },
+  'amuleto-ouro-puro': { nome: 'Amuleto de Ouro Puro', emoji: '🧿', precoGold: 50000, raridade: 'lendario', descricao: '+12 defesa, +100 HP, +10% crítico e ANULA todo efeito cursed negativo, pra sempre (nível 12)', tipo: 'acessorio', defesa: 12, hp: 100, critico: 10, nivelMin: 12 },
+  'coroa-sol': { nome: 'Coroa do Sol Dourado', emoji: '👑', precoGold: 60000, raridade: 'lendario', descricao: '+15 ataque, +15 defesa, +150 HP, +100 mana, +15% crítico — lendária dá +150 Gold e a entidade nunca rouba suas moedas (nível 15)', tipo: 'acessorio', ataque: 15, defesa: 15, hp: 150, mana: 100, critico: 15, nivelMin: 15 },
+  'olho-ouro': { nome: 'Olho Dourado da Sorte', emoji: '👁️', precoGold: 15000, raridade: 'lendario', descricao: '+30% crítico e +2% de chance de anomalia lendária — o olho que só vê ouro (nível 10)', tipo: 'acessorio', critico: 30, nivelMin: 10 },
 };
 
 export const MONSTROS_RPG = [
