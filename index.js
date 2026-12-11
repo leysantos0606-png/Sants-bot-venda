@@ -8003,6 +8003,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           commit = String(r.stdout).trim().slice(0, 20);
         } catch { commit = null; }
         const filaTotal = Object.values(CONFIG.filaMusica || {}).reduce((n, f) => n + (Array.isArray(f) ? f.length : 0), 0);
+        // Debug de jogos pendentes (pra descobrir por que o "1"/"2" não vai):
+        // mostra o identificador de quem pediu e as chaves guardadas neste chat.
+        const chavesChat = (mapa) => [...mapa.keys()].filter((k) => String(k).startsWith(`${chatId}:`));
+        const pendentesDbg = [
+          `🧑 Você: ${remetente}${remetenteAlt ? ` | alt: ${remetenteAlt}` : ''}`,
+          `🌀 Labirinto: ${chavesChat(escolhasPendentes).join(', ') || 'nenhum'}`,
+          `👁️ Vigia: ${chavesChat(vigiasTrabalho).join(', ') || 'nenhum'}`,
+          `🎲 Rolagem classe: ${chavesChat(rolagemClassePendente).join(', ') || 'nenhum'}`,
+          `❓ Enigma: ${chavesChat(enigmasPendentes).join(', ') || 'nenhum'}`,
+          `👹 Chefe: ${chavesChat(chefesAnomalia).join(', ') || 'nenhum'}`,
+        ].join('\n');
         await responder([
           '🩺 *Diagnóstico da Sants*', '',
           `📌 Versão (commit): ${commit || 'não consegui ver'}`,
@@ -8013,6 +8024,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `${nomeProvedorIA() ? '✅' : '❌'} IA: ${nomeProvedorIA() || 'sem chave'}`,
           `👻 Prefixo: ${PREFIXO} | Bot: ${CONFIG.botDesligado ? 'desligada' : 'ligada'}`,
           `🎵 Músicas na fila: ${filaTotal}`,
+          '', '🔍 *Jogos pendentes neste chat:*',
+          pendentesDbg,
           '', '⚠️ *Últimos erros:*',
           ...(ULTIMOS_ERROS.length ? ULTIMOS_ERROS.slice(-5) : ['nenhum desde que liguei 🎉']),
         ].join('\n'));
