@@ -63,7 +63,6 @@ import {
   assinaturaSants,
   textoMenuDownload,
   textoMenuFigurinhas,
-  textoMenuRpg,
   textoMenuGold,
   textoMenuUtilidades,
   textoMenuDono,
@@ -2866,7 +2865,7 @@ function textoQuantosComandosMenu(textoUsuario, papel) {
   const t = String(textoUsuario || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const menus = [
     [/figurinha|fig/, 'Menu Figurinhas', () => textoMenuFigurinhas(CONFIG.dono, '!')],
-    [/rpg/, 'Menu RPG', () => textoMenuRpg(CONFIG.dono, '!')],
+    [/rpg|anomalia/, 'Menu Anomalia', () => textoMenuAnomalia('!', CONFIG.dono)],
     [/gold/, 'Menu Gold', () => textoMenuGold(CONFIG.dono, '!')],
     [/download|baixar/, 'Menu Download', () => textoMenuDownload(CONFIG.dono, '!')],
     [/aluguel/, 'Menu Aluguel', () => textoMenuAluguel(CONFIG.dono, '!')],
@@ -6727,11 +6726,7 @@ async function iniciar() {
         return;
       }
 
-      // !menurpg / !menuutilidades
-      if (comando === 'menurpg') {
-        await responder(textoMenuRpg(CONFIG.dono, PREFIXO), { mentions: CONFIG.dono ? [CONFIG.dono] : [] });
-        return;
-      }
+      // !menuutilidades
       if (comando === 'menugold') {
         await responder(textoMenuGold(CONFIG.dono, PREFIXO), { mentions: CONFIG.dono ? [CONFIG.dono] : [] });
         return;
