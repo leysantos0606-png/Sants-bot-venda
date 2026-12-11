@@ -234,6 +234,11 @@ function salvarRpgThrottled() {
     salvarRpg(CAMINHO_RPG, RPG);
   }
 }
+// Salva o rpg.json na hora. Era definido só dentro do bloco de comandos extras,
+// então os handlers de resposta ("1"/"2" da rolagem/vigia/labirinto) chamavam
+// um nome que não existia no escopo deles — ReferenceError que derrubava o bot
+// e apagava o labirinto da memória. Agora é global do módulo.
+const salvarRpgAgora = () => salvarRpg(CAMINHO_RPG, RPG);
 // Jogos e proteções em memória.
 const jogosVelha = new Map();
 
@@ -5484,11 +5489,20 @@ async function iniciar() {
         if (Date.now() - rol.ts >= 30 * 60000) {
           limparAchado();
           salvarRpgAgora();
-          if (escolha) {
+          // Rolagem expirada não pode roubar o "1"/"2" de um jogo atual
+          // (labirinto/vigia): se há outro jogo pendente neste chat, limpa
+          // em silêncio e deixa a resposta seguir pra ele. Só avisa o
+          // "tempo acabou" quando não há outro jogo esperando.
+          const temOutroJogo = [escolhasPendentes, vigiasTrabalho, enigmasPendentes, chefesAnomalia].some((m) => {
+            for (const k of m.keys()) if (String(k).startsWith(`${chatId}:`)) return true;
+            return false;
+          });
+          if (escolha && !temOutroJogo) {
             await sock.sendMessage(chatId, { text: '⏰ O tempo acabou — a classe rolada foi jogada fora. Você continua com a sua atual.' }, { quoted: msg }).catch(() => {});
             return;
           }
-          // Expirou sem resposta: limpa em silêncio e deixa o comando seguir.
+          // Expirou (com outro jogo pendente ou sem resposta): limpa em
+          // silêncio e deixa o comando/resposta seguir.
         } else if (escolha === 'descartar') {
           limparAchado();
           salvarRpgAgora();
@@ -8743,7 +8757,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       ];
       if (comandosExtras.includes(comando)) {
         const eu = jogadorRpg(RPG, remetente);
-        const salvarRpgAgora = () => salvarRpg(CAMINHO_RPG, RPG);
         const valorArg = (indice = 0) => {
           const bruto = String(args[indice] || '').toLowerCase();
           if (bruto === 'tudo' || bruto === 'all') return 'tudo';
