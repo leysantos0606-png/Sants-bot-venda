@@ -5647,7 +5647,7 @@ async function iniciar() {
                 const mPct = String(dYt).match(/(\d+(?:\.\d+)?)%/);
                 if (!mPct || !msgBaixando?.key) return;
                 const pct = Math.min(100, Math.floor(Number(mPct[1])));
-                if (pct === ultimoPct || Date.now() - ultimoEdit < 2000) return;
+                if (pct === ultimoPct || Date.now() - ultimoEdit < 800) return;
                 ultimoPct = pct; ultimoEdit = Date.now();
                 const cheios = Math.round(pct / 20);
                 const barra = '🏮'.repeat(cheios) + '🌑'.repeat(5 - cheios);
@@ -5664,10 +5664,10 @@ async function iniciar() {
               });
             });
             try {
-              await rodarYt([...comum, '--newline', ...formato, ...(ehSoundCloud ? [] : ['--js-runtimes', 'node']), ...saida]);
+              await rodarYt([ ...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s', ...formato, ...(ehSoundCloud ? [] : ['--js-runtimes', 'node']), ...saida]);
             } catch (e) {
               if (!ehSoundCloud && /no such option|unrecognized arguments|js-runtimes/i.test(`${e.stderr || ''} ${e.message}`)) {
-                await rodarYt([...comum, '--newline', ...formato, ...saida]);
+                await rodarYt([ ...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s', ...formato, ...saida]);
               } else {
                 throw e;
               }
@@ -5805,6 +5805,7 @@ async function iniciar() {
               await responder(linhasInfo);
             }
           }
+          if (msgBaixando?.key) sock.sendMessage(chatId, { text: `${formatoPlay === 'video' ? '🎬 Baixando o vídeo...' : '🎵 Baixando o áudio... 🎧'}\n🏮🏮🏮🏮🏮 100% 👻`, edit: msgBaixando.key }).catch(() => {});
           const ext = path.extname(nomeArquivo).toLowerCase();
           const mimetype = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg; codecs=opus', '.opus': 'audio/ogg; codecs=opus' }[ext] || 'audio/mpeg';
           if (formatoPlay === 'video') {
