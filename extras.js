@@ -56,6 +56,27 @@ export const LOJA_RPG = {
   cachaca: { nome: 'Cachaça', emoji: '🍺', precoGold: 5000, raridade: 'comum', descricao: 'use com !enviarcachaca @pessoa sem pagar de novo', tipo: 'consumivel' },
   passeassalto: { nome: 'Passe Assalto', emoji: '🏦', precoGold: 12000, raridade: 'epico', descricao: 'roubar Gold sem esperar o cooldown (máx. 2)', tipo: 'consumivel' },
   bunker: { nome: 'Bunker Gold', emoji: '🧱', precoGold: 4000, raridade: 'incomum', descricao: 'protege da Bomba Atômica por 7 dias; use com !bunker', tipo: 'consumivel', bunker: true },
+  armdiamante: { nome: 'Armadura de Diamante', emoji: '💎', preco: 1500, raridade: 'incomum', descricao: '+12 de defesa e +50 de HP (Minecraft)', tipo: 'armadura', defesa: 12, hp: 50 },
+  armn7: { nome: 'Armadura N7', emoji: '🚀', preco: 2000, raridade: 'raro', descricao: '+15 de defesa e +65 de HP (Mass Effect)', tipo: 'armadura', defesa: 15, hp: 65 },
+  armchief: { nome: 'Armadura do Master Chief', emoji: '🪖', preco: 2200, raridade: 'raro', descricao: '+16 de defesa e +70 de HP (Halo)', tipo: 'armadura', defesa: 16, hp: 70 },
+  armgeralt: { nome: 'Armadura do Geralt', emoji: '🐺', preco: 1900, raridade: 'raro', descricao: '+14 de defesa e +60 de HP (The Witcher)', tipo: 'armadura', defesa: 14, hp: 60 },
+  armlink: { nome: 'Armadura do Link', emoji: '🗡️', preco: 2100, raridade: 'raro', descricao: '+15 de defesa e +65 de HP (Zelda)', tipo: 'armadura', defesa: 15, hp: 65 },
+  armvault: { nome: 'Armadura Vault-Tec', emoji: '☢️', preco: 1600, raridade: 'incomum', descricao: '+13 de defesa e +55 de HP (Fallout)', tipo: 'armadura', defesa: 13, hp: 55 },
+  armezio: { nome: 'Armadura do Ezio', emoji: '🦅', preco: 1700, raridade: 'incomum', descricao: '+13 de defesa e +50 de HP (Assassin’s Creed)', tipo: 'armadura', defesa: 13, hp: 50 },
+  armnetherite: { nome: 'Armadura de Netherite', emoji: '🔥', preco: 3200, raridade: 'epico', descricao: '+17 de defesa e +75 de HP (Minecraft)', tipo: 'armadura', defesa: 17, hp: 75 },
+  armkratos: { nome: 'Armadura do Kratos', emoji: '🪓', preco: 3800, raridade: 'epico', descricao: '+20 de defesa e +90 de HP (God of War)', tipo: 'armadura', defesa: 20, hp: 90 },
+  armdoom: { nome: 'Armadura do Doom Slayer', emoji: '😈', preco: 3600, raridade: 'epico', descricao: '+19 de defesa e +85 de HP (Doom)', tipo: 'armadura', defesa: 19, hp: 85 },
+  armpegaso: { nome: 'Armadura de Pégaso', emoji: '🐴', preco: 3400, raridade: 'epico', descricao: '+18 de defesa e +80 de HP (Cavaleiros do Zodíaco)', tipo: 'armadura', defesa: 18, hp: 80 },
+  armsagitario: { nome: 'Armadura de Ouro de Sagitário', emoji: '🏹', preco: 4500, raridade: 'lendario', descricao: '+22 de defesa e +100 de HP (Cavaleiros do Zodíaco, nível 8)', tipo: 'armadura', defesa: 22, hp: 100, nivelMin: 8 },
+  armguts: { nome: 'Armadura Berserk do Guts', emoji: '⚔️', preco: 4200, raridade: 'lendario', descricao: '+21 de defesa e +95 de HP (Berserk, nível 8)', tipo: 'armadura', defesa: 21, hp: 95, nivelMin: 8 },
+  armerza: { nome: 'Armadura da Erza', emoji: '⚔️', preco: 3300, raridade: 'epico', descricao: '+17 de defesa e +75 de HP (Fairy Tail)', tipo: 'armadura', defesa: 17, hp: 75 },
+  armalphonse: { nome: 'Armadura do Alphonse', emoji: '🤖', preco: 2400, raridade: 'raro', descricao: '+16 de defesa e +70 de HP (Fullmetal Alchemist)', tipo: 'armadura', defesa: 16, hp: 70 },
+  armkirito: { nome: 'Armadura do Kirito', emoji: '🖤', preco: 2200, raridade: 'raro', descricao: '+15 de defesa e +65 de HP (Sword Art Online)', tipo: 'armadura', defesa: 15, hp: 65 },
+  armsusanoo: { nome: 'Armadura Susanoo', emoji: '👁️', preco: 4600, raridade: 'lendario', descricao: '+22 de defesa e +100 de HP (Naruto, nível 8)', tipo: 'armadura', defesa: 22, hp: 100, nivelMin: 8 },
+  armreidem: { nome: 'Armadura do Rei Demônio', emoji: '👹', preco: 5000, raridade: 'lendario', descricao: 'AMALDIÇOADA: +24 de defesa e +110 de HP, mas -8 de ataque (nível 8)', tipo: 'armadura', defesa: 24, hp: 110, ataque: -8, nivelMin: 8 },
+  armvazio: { nome: 'Armadura Amaldiçoada do Vazio', emoji: '🕳️', preco: 3900, raridade: 'epico', descricao: 'AMALDIÇOADA: +20 de defesa e +90 de HP, mas -5 de ataque', tipo: 'armadura', defesa: 20, hp: 90, ataque: -5 },
+  armsangue: { nome: 'Armadura de Sangue', emoji: '🩸', preco: 3500, raridade: 'epico', descricao: 'AMALDIÇOADA: +18 de defesa e +85 de HP, mas -4 de ataque', tipo: 'armadura', defesa: 18, hp: 85, ataque: -4 },
+  armmaldicao: { nome: 'Armadura da Maldição Eterna', emoji: '🌑', precoGold: 12000, raridade: 'mitico', descricao: 'AMALDIÇOADA: +26 de defesa e +130 de HP, mas -10 de ataque (nível 10)', tipo: 'armadura', defesa: 26, hp: 130, ataque: -10, nivelMin: 10 },
 };
 
 export const MONSTROS_RPG = [
@@ -221,7 +242,7 @@ export function textoPersonagemRpg(jogador, jid) {
   const profissao = PROFISSOES_RPG[jogador.profissao];
   const equipamento = (slot) => {
     const item = LOJA_RPG[jogador.equipamentos?.[slot]];
-    return item ? `${item.emoji} ${item.nome}` : '—';
+    return item ? `${item.emoji} ${item.nome} 〔${textoRaridade(item.raridade)}〕` : '—';
   };
   return [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
