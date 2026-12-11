@@ -4326,7 +4326,8 @@ async function iniciar() {
         }
         ch.aguardando = false;
         const faseCont = (ch.ordem || CHOICES_FASES)[ch.fase];
-        await sock.sendMessage(chatId, { text: `🌀 *CHOICES — Fase ${ch.fase + 1}/15*\n\n${faseCont.texto}\n\n*1)* ${faseCont.opcoes[0]}\n*2)* ${faseCont.opcoes[1]}` }, { quoted: msg }).catch(() => {});
+        const alucinacaoCh = ch.sanidade <= 30 ? '\n😵 *Sua mente tá quebrando: você não sabe mais o que é real.*\n' : ch.sanidade <= 55 ? '\n🧠 *Sua sanidade tá abalada. Cada escolha pesa mais agora.*\n' : '';
+        await sock.sendMessage(chatId, { text: `🌀 *CHOICES — Fase ${ch.fase + 1}/15*${alucinacaoCh}\n\n${faseCont.texto}\n\n*1)* ${faseCont.opcoes[0]}\n*2)* ${faseCont.opcoes[1]}` }, { quoted: msg }).catch(() => {});
         return;
       }
       if (ch && !ch.aguardando && /^[12]$/.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
@@ -4337,8 +4338,8 @@ async function iniciar() {
         let consequenciaCh = acertouCh ? consequenciasBoas[Math.floor(Math.random() * consequenciasBoas.length)] : consequenciasRuins[Math.floor(Math.random() * consequenciasRuins.length)];
         if (!acertouCh && ch.vidaCompanheiro > 0) {
           ch.vidaCompanheiro--;
-          if (ch.vidaCompanheiro <= 0) consequenciaCh += `\n💀 *${ch.companheiro} morreu* por causa da sua escolha... o silêncio ficou pesado.`;
-          else consequenciaCh += `\n🩸 ${ch.companheiro} se machucou! Vida: ${'❤️'.repeat(ch.vidaCompanheiro)}`;
+          if (ch.vidaCompanheiro <= 0) consequenciaCh += `\n💀 *${ch.companheiro} morreu* por causa da sua escolha.\n💬 Últimas palavras: "eu confiei em você..."\n🌑 O silêncio depois disso pesa mais que qualquer grito. Essa escolha não tem volta.`;
+          else consequenciaCh += `\n🩸 ${ch.companheiro} se machucou por sua culpa! Vida: ${'❤️'.repeat(ch.vidaCompanheiro)}\n💬 ${ch.companheiro.split(',')[0]}: "por favor... pensa antes de escolher de novo..."`;
         }
         // Consequências reais: itens, sanidade e estado da história.
         const faseEscolhidaCh = (ch.ordem || CHOICES_FASES)[ch.fase];
