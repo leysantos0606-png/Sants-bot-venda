@@ -138,7 +138,7 @@ import {
   baixarImagemUrl, buscarAnime, buscarFutebol, buscarSerie, buscarWeb,
   calcularExpressao, carregarRpg, climaCidade, formatarMoedas,
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
-  tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
+  tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1554,15 +1554,7 @@ function verificarInsigniasAnomalia(jog) {
   }
   return novas;
 }
-const RARIDADES_ANOMALIA = {
-  comum: { emoji: '⚪', nome: 'Comum' },
-  incomum: { emoji: '🟢', nome: 'Incomum' },
-  raro: { emoji: '🔵', nome: 'Raro' },
-  epico: { emoji: '🟣', nome: 'Épico' },
-  lendario: { emoji: '🟡', nome: 'Lendário' },
-  mitico: { emoji: '🌌', nome: 'Mítico' },
-};
-function raridadeAnomalia(item) { const r = RARIDADES_ANOMALIA[item.raridade || 'comum'] || RARIDADES_ANOMALIA.comum; return `${r.emoji} ${r.nome}`; }
+function raridadeAnomalia(item) { return textoRaridade(item.raridade); }
 function ehShinyAnomalia(jog, petId) { return Array.isArray(jog.anomaliaShiny) && jog.anomaliaShiny.includes(petId); }
 function bonusPetAnomalia(jog, petId, base) { return ehShinyAnomalia(jog, petId) ? base * 1.5 : base; }
 const LOJA_ANOMALIA = [
@@ -8293,7 +8285,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             ...grupos.flatMap(([titulo, tipo]) => [
               `┃ ${titulo}`,
               ...Object.entries(LOJA_RPG).filter(([, item]) => item.tipo === tipo && !item.precoGold)
-                .map(([id, item]) => `┃ ${item.emoji} !comprar ${id} — ${item.nome} (${formatarMoedas(item.preco)})\n┃   ↳ ${item.descricao}`),
+                .map(([id, item]) => `┃ ${item.emoji} !comprar ${id} — ${item.nome} (${formatarMoedas(item.preco)}) 〔${textoRaridade(item.raridade)}〕\n┃   ↳ ${item.descricao}`),
             ]),
             '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
           ].join('\n'));
@@ -8320,7 +8312,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             regenerarRpg(eu);
           }
           salvarRpgAgora();
-          await responder(`🛒 Você comprou ${item.emoji} ${item.nome}!${equipou} Veja com !inventario`);
+          await responder(`🛒 Você comprou ${item.emoji} ${item.nome} 〔${textoRaridade(item.raridade)}〕!${equipou} Veja com !inventario`);
           return;
         }
         if (comando === 'inventario') {
@@ -8338,12 +8330,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `🏦 Passe Assalto: ${inv.passeassalto || 0}/2`,
             `☢️ Bomba Atômica: ${inv.bombaatomica || 0}`,
             `🧱 Bunker: ${(eu.bunkerAte || 0) > Date.now() ? 'Ativo' : (inv.bunker || 0) > 0 ? `${inv.bunker} guardado(s)` : 'Nenhum'}`,
-            ...outros.map(([id, q]) => `• ${LOJA_RPG[id]?.emoji || '🎒'} ${LOJA_RPG[id]?.nome || id} x${q}`),
+            ...outros.map(([id, q]) => `• ${LOJA_RPG[id]?.emoji || '🎒'} ${LOJA_RPG[id]?.nome || id} x${q} 〔${textoRaridade(LOJA_RPG[id]?.raridade)}〕`),
           ].join('\n'));
           return;
         }
         if (comando === 'equipamentos') {
-          const nomeItem = (id) => LOJA_RPG[id] ? `${LOJA_RPG[id].emoji} ${LOJA_RPG[id].nome}` : '—';
+          const nomeItem = (id) => LOJA_RPG[id] ? `${LOJA_RPG[id].emoji} ${LOJA_RPG[id].nome} 〔${textoRaridade(LOJA_RPG[id].raridade)}〕` : '—';
           await responder(`⚔️ *Seus equipamentos*\n🗡️ Arma: ${nomeItem(eu.equipamentos.arma)}\n🛡️ Armadura: ${nomeItem(eu.equipamentos.armadura)}\n✨ Acessório: ${nomeItem(eu.equipamentos.acessorio)}\n\nEquipe com !equipar <item>`);
           return;
         }
@@ -8488,7 +8480,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             regenerarRpg(eu);
           }
           salvarRpgAgora();
-          await responder(`🌟 Você comprou ${item.emoji} ${item.nome} por ${item.precoGold} Gold!${equipou}\nSaldo: ${formatarGold(eu.gold)}`);
+          await responder(`🌟 Você comprou ${item.emoji} ${item.nome} 〔${textoRaridade(item.raridade)}〕 por ${item.precoGold} Gold!${equipou}\nSaldo: ${formatarGold(eu.gold)}`);
           return;
         }
         if (comando === 'trocargold' || comando === 'vendergold') {

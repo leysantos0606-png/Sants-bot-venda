@@ -24,38 +24,38 @@ export const PROFISSOES_RPG = {
 };
 
 export const LOJA_RPG = {
-  pocao: { nome: 'Poção de XP', emoji: '🧪', preco: 150, descricao: '+100 XP ao usar', tipo: 'consumivel' },
-  pecaovida: { nome: 'Poção de Vida', emoji: '❤️', preco: 120, descricao: 'restaura 60 de HP', tipo: 'consumivel', cura: 60 },
-  pecaomana: { nome: 'Poção de Mana', emoji: '🔵', preco: 100, descricao: 'restaura 50 de mana', tipo: 'consumivel', mana: 50 },
-  espadamadeira: { nome: 'Espada de Madeira', emoji: '🗡️', preco: 300, descricao: '+5 de ataque', tipo: 'arma', ataque: 5 },
-  espadaferro: { nome: 'Espada de Ferro', emoji: '⚔️', preco: 900, descricao: '+12 de ataque', tipo: 'arma', ataque: 12 },
-  cajado: { nome: 'Cajado Fantasma', emoji: '🪄', preco: 1000, descricao: '+14 de ataque e +30 de mana', tipo: 'arma', ataque: 14, mana: 30 },
-  arco: { nome: 'Arco da Lua', emoji: '🏹', preco: 950, descricao: '+11 de ataque e +10% crítico', tipo: 'arma', ataque: 11, critico: 10 },
-  armaduracouro: { nome: 'Armadura de Couro', emoji: '🛡️', preco: 450, descricao: '+6 de defesa e +20 de HP', tipo: 'armadura', defesa: 6, hp: 20 },
-  armaduraferro: { nome: 'Armadura de Ferro', emoji: '🛡️', preco: 1300, descricao: '+14 de defesa e +50 de HP', tipo: 'armadura', defesa: 14, hp: 50 },
-  amuleto: { nome: 'Amuleto da Sorte', emoji: '🍀', preco: 400, descricao: '+8% crítico e sorte nos slots', tipo: 'acessorio', critico: 8 },
-  lanterna: { nome: 'Lanterna Fantasma', emoji: '🏮', preco: 800, descricao: '+6 ataque, +4 defesa e +25 mana', tipo: 'acessorio', ataque: 6, defesa: 4, mana: 25 },
-  coroa: { nome: 'Coroa do Grupo', emoji: '👑', preco: 2500, descricao: '+10 ataque, +10 defesa e +60 HP', tipo: 'acessorio', ataque: 10, defesa: 10, hp: 60 },
-  espadarunica: { nome: 'Espada Rúnica', emoji: '🗡️', preco: 3000, descricao: '+22 de ataque (nível 5)', tipo: 'arma', ataque: 22, nivelMin: 5 },
-  cajadocosmico: { nome: 'Cajado Cósmico', emoji: '🌌', preco: 4000, descricao: '+26 de ataque e +50 de mana (nível 8)', tipo: 'arma', ataque: 26, mana: 50, nivelMin: 8 },
-  arcolendario: { nome: 'Arco Lendário', emoji: '🏹', preco: 4000, descricao: '+24 de ataque e +20% crítico (nível 8)', tipo: 'arma', ataque: 24, critico: 20, nivelMin: 8 },
-  armaduradragao: { nome: 'Armadura de Dragão', emoji: '🐉', preco: 3500, descricao: '+18 de defesa e +80 de HP (nível 5)', tipo: 'armadura', defesa: 18, hp: 80, nivelMin: 5 },
-  amuletoestrela: { nome: 'Amuleto da Estrela', emoji: '⭐', preco: 2800, descricao: '+15% crítico e +40 de mana (nível 7)', tipo: 'acessorio', critico: 15, mana: 40, nivelMin: 7 },
-  pecaomaior: { nome: 'Poção Maior de Vida', emoji: '❤️', preco: 300, descricao: 'restaura 200 de HP', tipo: 'consumivel', cura: 200 },
-  espadadourada: { nome: 'Espada Dourada da Sants', emoji: '🌟', precoGold: 8000, descricao: '+28 de ataque e +10% crítico', tipo: 'arma', ataque: 28, critico: 10 },
-  armaduradourada: { nome: 'Armadura Dourada', emoji: '✨', precoGold: 9000, descricao: '+25 de defesa e +120 de HP', tipo: 'armadura', defesa: 25, hp: 120 },
-  amuletodourado: { nome: 'Amuleto Dourado', emoji: '🏅', precoGold: 6000, descricao: '+12 ataque, +8 defesa, +15% crítico', tipo: 'acessorio', ataque: 12, defesa: 8, critico: 15 },
-  pecaodourada: { nome: 'Poção Dourada', emoji: '🍯', precoGold: 1500, descricao: 'restaura todo HP e mana', tipo: 'consumivel', curaTotal: true },
-  caixagold: { nome: 'Caixa Misteriosa Gold', emoji: '🎁', precoGold: 2500, descricao: 'prêmio aleatório de moedas, XP ou Gold', tipo: 'consumivel', caixaGold: true },
-  coroadourada: { nome: 'Coroa Dourada Fantasma', emoji: '👑', precoGold: 18000, descricao: '+20 ataque, +18 defesa, +150 HP e +80 mana', tipo: 'acessorio', ataque: 20, defesa: 18, hp: 150, mana: 80 },
-  escudogold: { nome: 'Escudo Gold', emoji: '🛡️', precoGold: 1500, descricao: 'protege seu Gold de roubo por 24h', tipo: 'consumivel', escudoGold: true },
-  bombaatomica: { nome: 'Bomba Atômica', emoji: '☢️', precoGold: 50000, descricao: 'rouba Gold de vários jogadores; use com !usarbomba', tipo: 'consumivel', bombaAtomica: true },
-  picareta: { nome: 'Picareta', emoji: '⛏️', precoGold: 8000, descricao: '+50% de moedas ao minerar', tipo: 'ferramenta' },
-  varapesca: { nome: 'Vara de Pesca', emoji: '🎣', precoGold: 8000, descricao: '+50% de moedas ao pescar e pescar Gold', tipo: 'ferramenta' },
-  fichavinganca: { nome: 'Ficha Vingança', emoji: '⚔️', precoGold: 6000, descricao: 'vingança garantida no !vingancagold', tipo: 'consumivel' },
-  cachaca: { nome: 'Cachaça', emoji: '🍺', precoGold: 5000, descricao: 'use com !enviarcachaca @pessoa sem pagar de novo', tipo: 'consumivel' },
-  passeassalto: { nome: 'Passe Assalto', emoji: '🏦', precoGold: 12000, descricao: 'roubar Gold sem esperar o cooldown (máx. 2)', tipo: 'consumivel' },
-  bunker: { nome: 'Bunker Gold', emoji: '🧱', precoGold: 4000, descricao: 'protege da Bomba Atômica por 7 dias; use com !bunker', tipo: 'consumivel', bunker: true },
+  pocao: { nome: 'Poção de XP', emoji: '🧪', preco: 150, raridade: 'comum', descricao: '+100 XP ao usar', tipo: 'consumivel' },
+  pecaovida: { nome: 'Poção de Vida', emoji: '❤️', preco: 120, raridade: 'comum', descricao: 'restaura 60 de HP', tipo: 'consumivel', cura: 60 },
+  pecaomana: { nome: 'Poção de Mana', emoji: '🔵', preco: 100, raridade: 'comum', descricao: 'restaura 50 de mana', tipo: 'consumivel', mana: 50 },
+  espadamadeira: { nome: 'Espada de Madeira', emoji: '🗡️', preco: 300, raridade: 'comum', descricao: '+5 de ataque', tipo: 'arma', ataque: 5 },
+  espadaferro: { nome: 'Espada de Ferro', emoji: '⚔️', preco: 900, raridade: 'incomum', descricao: '+12 de ataque', tipo: 'arma', ataque: 12 },
+  cajado: { nome: 'Cajado Fantasma', emoji: '🪄', preco: 1000, raridade: 'incomum', descricao: '+14 de ataque e +30 de mana', tipo: 'arma', ataque: 14, mana: 30 },
+  arco: { nome: 'Arco da Lua', emoji: '🏹', preco: 950, raridade: 'incomum', descricao: '+11 de ataque e +10% crítico', tipo: 'arma', ataque: 11, critico: 10 },
+  armaduracouro: { nome: 'Armadura de Couro', emoji: '🛡️', preco: 450, raridade: 'comum', descricao: '+6 de defesa e +20 de HP', tipo: 'armadura', defesa: 6, hp: 20 },
+  armaduraferro: { nome: 'Armadura de Ferro', emoji: '🛡️', preco: 1300, raridade: 'raro', descricao: '+14 de defesa e +50 de HP', tipo: 'armadura', defesa: 14, hp: 50 },
+  amuleto: { nome: 'Amuleto da Sorte', emoji: '🍀', preco: 400, raridade: 'incomum', descricao: '+8% crítico e sorte nos slots', tipo: 'acessorio', critico: 8 },
+  lanterna: { nome: 'Lanterna Fantasma', emoji: '🏮', preco: 800, raridade: 'raro', descricao: '+6 ataque, +4 defesa e +25 mana', tipo: 'acessorio', ataque: 6, defesa: 4, mana: 25 },
+  coroa: { nome: 'Coroa do Grupo', emoji: '👑', preco: 2500, raridade: 'raro', descricao: '+10 ataque, +10 defesa e +60 HP', tipo: 'acessorio', ataque: 10, defesa: 10, hp: 60 },
+  espadarunica: { nome: 'Espada Rúnica', emoji: '🗡️', preco: 3000, raridade: 'epico', descricao: '+22 de ataque (nível 5)', tipo: 'arma', ataque: 22, nivelMin: 5 },
+  cajadocosmico: { nome: 'Cajado Cósmico', emoji: '🌌', preco: 4000, raridade: 'lendario', descricao: '+26 de ataque e +50 de mana (nível 8)', tipo: 'arma', ataque: 26, mana: 50, nivelMin: 8 },
+  arcolendario: { nome: 'Arco Lendário', emoji: '🏹', preco: 4000, raridade: 'lendario', descricao: '+24 de ataque e +20% crítico (nível 8)', tipo: 'arma', ataque: 24, critico: 20, nivelMin: 8 },
+  armaduradragao: { nome: 'Armadura de Dragão', emoji: '🐉', preco: 3500, raridade: 'epico', descricao: '+18 de defesa e +80 de HP (nível 5)', tipo: 'armadura', defesa: 18, hp: 80, nivelMin: 5 },
+  amuletoestrela: { nome: 'Amuleto da Estrela', emoji: '⭐', preco: 2800, raridade: 'epico', descricao: '+15% crítico e +40 de mana (nível 7)', tipo: 'acessorio', critico: 15, mana: 40, nivelMin: 7 },
+  pecaomaior: { nome: 'Poção Maior de Vida', emoji: '❤️', preco: 300, raridade: 'incomum', descricao: 'restaura 200 de HP', tipo: 'consumivel', cura: 200 },
+  espadadourada: { nome: 'Espada Dourada da Sants', emoji: '🌟', precoGold: 8000, raridade: 'lendario', descricao: '+28 de ataque e +10% crítico', tipo: 'arma', ataque: 28, critico: 10 },
+  armaduradourada: { nome: 'Armadura Dourada', emoji: '✨', precoGold: 9000, raridade: 'lendario', descricao: '+25 de defesa e +120 de HP', tipo: 'armadura', defesa: 25, hp: 120 },
+  amuletodourado: { nome: 'Amuleto Dourado', emoji: '🏅', precoGold: 6000, raridade: 'epico', descricao: '+12 ataque, +8 defesa, +15% crítico', tipo: 'acessorio', ataque: 12, defesa: 8, critico: 15 },
+  pecaodourada: { nome: 'Poção Dourada', emoji: '🍯', precoGold: 1500, raridade: 'raro', descricao: 'restaura todo HP e mana', tipo: 'consumivel', curaTotal: true },
+  caixagold: { nome: 'Caixa Misteriosa Gold', emoji: '🎁', precoGold: 2500, raridade: 'raro', descricao: 'prêmio aleatório de moedas, XP ou Gold', tipo: 'consumivel', caixaGold: true },
+  coroadourada: { nome: 'Coroa Dourada Fantasma', emoji: '👑', precoGold: 18000, raridade: 'mitico', descricao: '+20 ataque, +18 defesa, +150 HP e +80 mana', tipo: 'acessorio', ataque: 20, defesa: 18, hp: 150, mana: 80 },
+  escudogold: { nome: 'Escudo Gold', emoji: '🛡️', precoGold: 1500, raridade: 'incomum', descricao: 'protege seu Gold de roubo por 24h', tipo: 'consumivel', escudoGold: true },
+  bombaatomica: { nome: 'Bomba Atômica', emoji: '☢️', precoGold: 50000, raridade: 'mitico', descricao: 'rouba Gold de vários jogadores; use com !usarbomba', tipo: 'consumivel', bombaAtomica: true },
+  picareta: { nome: 'Picareta', emoji: '⛏️', precoGold: 8000, raridade: 'raro', descricao: '+50% de moedas ao minerar', tipo: 'ferramenta' },
+  varapesca: { nome: 'Vara de Pesca', emoji: '🎣', precoGold: 8000, raridade: 'raro', descricao: '+50% de moedas ao pescar e pescar Gold', tipo: 'ferramenta' },
+  fichavinganca: { nome: 'Ficha Vingança', emoji: '⚔️', precoGold: 6000, raridade: 'raro', descricao: 'vingança garantida no !vingancagold', tipo: 'consumivel' },
+  cachaca: { nome: 'Cachaça', emoji: '🍺', precoGold: 5000, raridade: 'comum', descricao: 'use com !enviarcachaca @pessoa sem pagar de novo', tipo: 'consumivel' },
+  passeassalto: { nome: 'Passe Assalto', emoji: '🏦', precoGold: 12000, raridade: 'epico', descricao: 'roubar Gold sem esperar o cooldown (máx. 2)', tipo: 'consumivel' },
+  bunker: { nome: 'Bunker Gold', emoji: '🧱', precoGold: 4000, raridade: 'incomum', descricao: 'protege da Bomba Atômica por 7 dias; use com !bunker', tipo: 'consumivel', bunker: true },
 };
 
 export const MONSTROS_RPG = [
@@ -296,6 +296,18 @@ export function textoSaldoGold(jogador, jid) {
   ].join('\n');
 }
 
+export const RARIDADES = {
+  comum: { emoji: '⚪', nome: 'Comum' },
+  incomum: { emoji: '🟢', nome: 'Incomum' },
+  raro: { emoji: '🔵', nome: 'Raro' },
+  epico: { emoji: '🟣', nome: 'Épico' },
+  lendario: { emoji: '🟡', nome: 'Lendário' },
+  mitico: { emoji: '🌌', nome: 'Mítico' },
+};
+export function textoRaridade(raridade) {
+  const r = RARIDADES[raridade || 'comum'] || RARIDADES.comum;
+  return `${r.emoji} ${r.nome}`;
+}
 export function textoLojaGold() {
   return [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
@@ -305,7 +317,7 @@ export function textoLojaGold() {
       .filter(([, item]) => item.precoGold)
       .flatMap(([id, item]) => [
         `┃ ${item.emoji} !comprargold ${id}`,
-        `┃   ↳ ${item.nome} — ${item.precoGold} Gold`,
+        `┃   ↳ ${item.nome} — ${item.precoGold} Gold 〔${textoRaridade(item.raridade)}〕`,
         `┃   ↳ ${item.descricao}`,
       ]),
     '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
