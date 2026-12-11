@@ -4153,6 +4153,22 @@ function salvarNomesQc() {
 }
 const midiasViewOnce = new Map();
 const mensagensGuardadas = new Map();
+// Presentes que deram pra Sants: ela lembra quem deu cada um.
+// Formato: [{ jid, nome, presente, data }] — persiste em presentes-sants.json.
+const presentesSants = [];
+try { const listaP = JSON.parse(fs.readFileSync(path.join(__dirname, 'presentes-sants.json'), 'utf8')); if (Array.isArray(listaP)) for (const p of listaP) if (p && p.presente) presentesSants.push({ jid: String(p.jid || ''), nome: String(p.nome || '').slice(0, 60), presente: String(p.presente).slice(0, 200), data: String(p.data || '') }); } catch {}
+function salvarPresentesSants() {
+  try { fs.writeFileSync(path.join(__dirname, 'presentes-sants.json'), JSON.stringify(presentesSants.slice(-100))); } catch {}
+}
+function textoPresentesSantsIA() {
+  if (!presentesSants.length) return '';
+  return presentesSants.slice(-15).map((p) => {
+    const quem = p.nome || 'alguém';
+    let quando = '';
+    try { const d = new Date(p.data); if (!Number.isNaN(d.getTime())) quando = ` em ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; } catch {}
+    return `${quem} te deu ${p.presente}${quando}`;
+  }).join('; ');
+}
 try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
 const ultimoMedidor = new Map();
 const ultimoUsoIA = new Map();
@@ -4653,6 +4669,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       prefixo: PREFIXO,
       ehGrupo: ehGrupoMsg,
       nomeSubdona: CONFIG.nomeSubdona || '',
+      presentes: textoPresentesSantsIA(),
     });
     // Tchau pode ter chegado durante a geração da IA: não envia atrasado.
     if (papel === 'irmao' && !conversaIrmaoAtiva(chatId, geracaoIrmao)) return false;
@@ -9780,6 +9797,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
+        'prasants','darpresente','presentesants',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -11249,6 +11267,37 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           return;
         }
+        // 🎁 Presente pra Sants: ela guarda e lembra quem deu cada um.
+        if (comando === 'prasants' || comando === 'darpresente') {
+          const textoPresente = args.join(' ').trim().slice(0, 200);
+          if (!textoPresente) {
+            await responder(`🎁 Use: ${PREFIXO}prasants <presente> — ex: ${PREFIXO}prasants uma lanterna nova\nEu guardo e lembro quem me deu cada coisa!`);
+            return;
+          }
+          const nomeQuem = String(msg.pushName || nomesPorJid.get(remetente) || '').trim().slice(0, 60) || 'alguém';
+          presentesSants.push({ jid: remetente, nome: nomeQuem, presente: textoPresente, data: new Date().toISOString() });
+          if (presentesSants.length > 100) presentesSants.splice(0, presentesSants.length - 100);
+          salvarPresentesSants();
+          const ehLanterna = textoPresente.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes('lanterna');
+          const agradecimento = ehLanterna
+            ? `🏮✨ UMA LANTERNA NOVA?! ${nomeQuem}, você é o melhor!! Eu AMO lanterna, é o meu símbolo! Vou guardar ela com todo carinho e nunca vou esquecer que foi você que me deu, ${nomeQuem}! Obrigada, obrigada, obrigada!! 💜`
+            : `🎁 Awn, ${nomeQuem}!! Você me deu ${textoPresente}?! Eu amei!! Vou guardar com muito carinho e nunca vou esquecer que foi você que me deu! Obrigada, ${nomeQuem}! 💜`;
+          await responder(agradecimento, { mentions: [remetente] });
+          return;
+        }
+        if (comando === 'presentesants') {
+          if (!presentesSants.length) {
+            await responder(`🎁 Eu ainda não ganhei nenhum presente... 😢\nQuer me dar um? Use ${PREFIXO}prasants <presente> — ex: ${PREFIXO}prasants uma lanterna nova`);
+            return;
+          }
+          const linhas = presentesSants.slice(-20).map((p, i) => {
+            let quando = '';
+            try { const d = new Date(p.data); if (!Number.isNaN(d.getTime())) quando = ` — ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; } catch {}
+            return `${i + 1}. ${p.presente} — de ${p.nome || 'alguém'}${quando}`;
+          }).join('\n');
+          await responder(`🎁 *PRESENTES QUE EU GANHEI* 🎁\n\n${linhas}\n\nEu lembro de cada um e de quem me deu! 💜\nQuer me dar um? ${PREFIXO}prasants <presente>`);
+          return;
+        }
         if (comando === 'interagir') {
           if (!eu.relacionamento) {
             await responder('💘 Você precisa estar namorando ou casado(a) para interagir. Use !namorar @pessoa');
@@ -12559,6 +12608,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             prefixo: PREFIXO,
             ehGrupo: ehGrupo(chatId),
             nomeSubdona: CONFIG.nomeSubdona || '',
+            presentes: textoPresentesSantsIA(),
           });
           const querMarcarTodos = ehGrupo(chatId) && /marca(r)? (todo mundo|todos|o grupo)|marcando (todo mundo|todos)/i.test(personalizado.instrucao);
           const textoLimpo = resposta.texto.replace(/@(everyone|todos|all)\b/gi, '').replace(/\n{3,}/g, '\n\n').trim();

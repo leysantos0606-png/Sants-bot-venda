@@ -786,6 +786,8 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃ ⌁ !pontoscasal / !bonuscasal / !recompensa',
       '┃   ↳ Pontos, título e bônus diário do casal',
       '┃   ↳ Jogos e interações juntos contam pontos!',
+      '┃ ⌁ !prasants <presente> / !presentesants',
+      '┃   ↳ Dar um presente pra Sants (ela lembra quem deu!)',
       '┃ ⌁ !criarfamilia <nome> / !familia',
       '┃   ↳ Família da Lanterna: criar e ver a sua',
       '┃ ⌁ !nomefamilia / !lemafamilia / !arvorefamilia',
