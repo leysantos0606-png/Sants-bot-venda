@@ -4394,8 +4394,11 @@ async function iniciar() {
           consequenciaCh += `\n${eventosCh[Math.floor(Math.random() * eventosCh.length)]}`;
         }
         if (ch.sanidade <= 0) {
-          choicesPendentes.delete(chaveCh);
-          await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n🧠 *SUA MENTE QUEBROU*\n\nVocê perdeu a sanidade na fase ${ch.fase + 1}/15 e ficou vagando pela história pra sempre, rindo sozinho no escuro.\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
+          ch.mortes = (ch.mortes || 0) + 1;
+          ch.sanidade = 50;
+          ch.aguardando = false;
+          const faseMorte = (ch.ordem || CHOICES_FASES)[ch.fase];
+          await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n💀 *VOCÊ MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história não te deixa ir. Você acorda de novo no começo da fase ${ch.fase + 1}, com o coração disparado e a lembrança da morte fresca na mente.\n🧠 Sanidade restaurada pra *50%*. Mortes: *${ch.mortes}*\n\n🌀 *CHOICES — Fase ${ch.fase + 1}/15* (de novo)\n\n${faseMorte.texto}\n\n*1)* ${faseMorte.opcoes[0]}\n*2)* ${faseMorte.opcoes[1]}` }, { quoted: msg }).catch(() => {});
           return;
         }
         const faseAtualCh = (ch.ordem || CHOICES_FASES)[ch.fase];
