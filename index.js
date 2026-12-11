@@ -4537,7 +4537,7 @@ async function iniciar() {
           return;
         }
         choicesPendentes.delete(chaveCh);
-        let indiceFinal = ch.pontos <= 3 ? 0 : ch.pontos <= 6 ? 1 : ch.pontos <= 9 ? 2 : ch.pontos <= 12 ? 3 : 4;
+        let indiceFinal = ch.pontos <= 2 ? 0 : ch.pontos <= 4 ? 1 : ch.pontos <= 6 ? 2 : ch.pontos <= 9 ? 3 : 4;
         if (ch.itens.length >= 2 && indiceFinal < 4) indiceFinal++;
         if (ch.vidaCompanheiro <= 0 && indiceFinal > 0) indiceFinal--;
         if (ch.sanidade < 40 && indiceFinal > 1) indiceFinal--;
@@ -4552,6 +4552,7 @@ async function iniciar() {
           if (!jogCh.finaisChoices.includes(chaveFinal)) jogCh.finaisChoices.push(chaveFinal);
           desbloqueadosCh = jogCh.finaisChoices;
           if (final.premio > 0) jogCh.moedas += final.premio;
+          if (ch.historia.includes('Paranoia')) { if (!jogCh.paranoia) jogCh.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogCh.paranoia.finais++; }
           salvarRpgThrottled();
         } catch {}
         try { const cardCh = await cardFinalChoices(final, ch.historia, ch.nomeJogador, desbloqueadosCh); if (cardCh) await sock.sendMessage(chatId, { image: cardCh, caption: `${final.titulo} 🏮` }, { quoted: msg }); } catch {}
