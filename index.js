@@ -50,7 +50,7 @@ import readline from 'node:readline';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
@@ -5609,7 +5609,7 @@ async function iniciar() {
           );
           return;
         }
-        await responder(formatoPlay === 'video' ? '🎬 Baixando o vídeo, aguarde...' : '🎵 Baixando o áudio, aguarde... 🎧');
+        const msgBaixando = await responder(formatoPlay === 'video' ? '🎬 Baixando o vídeo...\n🌑🌑🌑🌑🌑🌑🌑🌑🌑🌑 0% 👻' : '🎵 Baixando o áudio... 🎧\n🌑🌑🌑🌑🌑🌑🌑🌑🌑🌑 0% 👻').catch(() => null);
         const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
         const base = path.join(__dirname, `.play-${sufixo}`);
         const ehLink = /^https?:\/\//i.test(busca);
@@ -5639,12 +5639,33 @@ async function iniciar() {
                 : ['-f', 'bestaudio/best', '-x', '--audio-format', 'm4a'];
             const saida = ['--write-info-json', '-o', `${base}.%(ext)s`, fonte];
             const opts = { timeout: 60000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
+            const rodarYt = (argsYt) => new Promise((resolveYt, rejectYt) => {
+              const procYt = spawn('yt-dlp', argsYt, { env: opts.env });
+              let erroYt = ''; let ultimoPct = -1; let ultimoEdit = 0;
+              const timerYt = setTimeout(() => { procYt.kill('SIGKILL'); rejectYt(new Error('timeout yt-dlp')); }, opts.timeout);
+              procYt.stdout.on('data', (dYt) => {
+                const mPct = String(dYt).match(/(\d+(?:\.\d+)?)%/);
+                if (!mPct || !msgBaixando?.key) return;
+                const pct = Math.min(100, Math.floor(Number(mPct[1])));
+                if (pct === ultimoPct || Date.now() - ultimoEdit < 2000) return;
+                ultimoPct = pct; ultimoEdit = Date.now();
+                const cheios = Math.round(pct / 10);
+                const barra = '🏮'.repeat(cheios) + '🌑'.repeat(10 - cheios);
+                sock.sendMessage(chatId, { text: `${formatoPlay === 'video' ? '🎬 Baixando o vídeo...' : '🎵 Baixando o áudio... 🎧'}\n${barra} ${pct}% 👻`, edit: msgBaixando.key }).catch(() => {});
+              });
+              procYt.stderr.on('data', (dYt) => { erroYt += dYt; });
+              procYt.on('error', (eYt) => { clearTimeout(timerYt); rejectYt(eYt); });
+              procYt.on('close', (codeYt) => {
+                clearTimeout(timerYt);
+                if (codeYt === 0) resolveYt();
+                else { const eYt = new Error(erroYt.split('\n')[0] || `yt-dlp ${codeYt}`); eYt.stderr = erroYt; rejectYt(eYt); }
+              });
+            });
             try {
-              await execFileAsync('yt-dlp', [...comum, ...formato, ...(ehSoundCloud ? [] : ['--js-runtimes', 'node']), ...saida], opts);
+              await rodarYt([...comum, '--newline', ...formato, ...(ehSoundCloud ? [] : ['--js-runtimes', 'node']), ...saida]);
             } catch (e) {
-              // yt-dlp antigo não conhece --js-runtimes: tenta de novo sem ele.
               if (!ehSoundCloud && /no such option|unrecognized arguments|js-runtimes/i.test(`${e.stderr || ''} ${e.message}`)) {
-                await execFileAsync('yt-dlp', [...comum, ...formato, ...saida], opts);
+                await rodarYt([...comum, '--newline', ...formato, ...saida]);
               } else {
                 throw e;
               }
