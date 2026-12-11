@@ -19,4 +19,14 @@ fi
 WRAPPER
 chmod +x yt-dlp
 export PATH=".:/usr/local/bin:/usr/bin:/bin"
-exec node index.js
+# Reinicia sozinha se o processo cair (crash, #atualizar ou #reiniciar).
+# Antes era só "exec node index.js": qualquer saída do processo desligava
+# a Sants e ela ficava off até ligar na mão no painel. Com o loop, ela
+# volta sozinha em 5s — e o #atualizar/#reiniciar passam a funcionar
+# sem precisar ligar na mão depois.
+while true; do
+  node index.js
+  CODIGO=$?
+  echo "[start.sh] Sants saiu (codigo $CODIGO) — reiniciando em 5s..."
+  sleep 5
+done
