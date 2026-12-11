@@ -903,6 +903,21 @@ const ANOMALIAS = [
   '🌫️ Na névoa, uma figura alta demais ficou parada te observando. Quando piscou, sumiu.',
   '📼 Uma fita sem nome apareceu na sua gaveta. O título escrito à mão: "NÃO ASSISTA".',
   '🕯️ Todas as velas acenderam sozinhas ao mesmo tempo. Não tinha vento.',
+  '🎃 Todas as abóboras da rua acenderam ao mesmo tempo e viraram o rosto pra você.',
+  '🧛 Um vampiro bateu na sua janela pedindo pra entrar. Ele sabia seu nome completo.',
+  '🧟 Pegadas de lama saíram do cemitério e pararam na porta da sua casa.',
+  '🕸️ Teias de aranha cobriram o grupo inteiro em segundos. No centro, um casulo do seu tamanho.',
+  '🦇 Uma nuvem de morcegos formou uma seta apontando pra você.',
+  '💀 Esqueletos dançaram no quintal à meia-noite e sumiram quando você piscou.',
+  '🧙 Uma bruxa deixou uma maçã na sua porta com um bilhete: "come, é de graça".',
+  '👻 Fantasmas de lençol desfilaram pela rua cantando seu nome ao contrário.',
+  '🪦 As lápides do cemitério amanheceram todas viradas pra sua casa.',
+  '🎃 Uma abóbora gigante apareceu no seu quarto. Dentro, barulho de algo se mexendo.',
+  '🧌 Um troll debaixo da ponte cobrou pedágio: "um segredo seu ou não passa".',
+  '🩸 Escrita na parede apareceu do nada: "FELIZ HALLOWEEN" — em letras que escorriam.',
+  '🌕 Lobos uivaram e sua sombra ganhou orelhas pontudas por um minuto.',
+  '⚰️ Vampiros, múmias e fantasmas fizeram fila na sua porta pedindo doces... ou travessuras.',
+  '🕯️ Um ritual de velas em círculo apareceu no chão do grupo. No meio, seu nome.',
 ];
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
@@ -935,6 +950,36 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🌑 A sombra desafiou: "DESAFIO: escreva ANOMALIA ao contrário."', respostas: ['ailamona'], dica: 'Começa com AILA...' },
 ];
 const enigmasPendentes = new Map();
+
+const ESCOLHAS_ANOMALIA = [
+  { titulo: '🏚️ *LABIRINTO DA MANSÃO*', passos: [
+    { texto: 'Você acordou numa mansão abandonada. Duas portas: uma vermelha, uma preta.', opcoes: ['🚪 Porta vermelha', '🚪 Porta preta'] },
+    { texto: 'Um corredor escuro. No fim, uma escada pra cima e um porão com barulho de correntes.', opcoes: ['⬆️ Subir a escada', '⬇️ Descer pro porão'] },
+    { texto: 'Uma sala com um baú trancado e uma janela aberta com a lua cheia.', opcoes: ['📦 Forçar o baú', '🪟 Pular a janela'] },
+  ]},
+  { titulo: '🎃 *NOITE DE HALLOWEEN*', passos: [
+    { texto: 'Doces ou travessuras? Uma casa com luz acesa e outra totalmente escura te esperam.', opcoes: ['💡 Casa com luz', '🌑 Casa escura'] },
+    { texto: 'Uma bruxa oferece uma maçã brilhante. Um vampiro oferece um cálice vermelho.', opcoes: ['🍎 Pegar a maçã', '🍷 Pegar o cálice'] },
+    { texto: 'Meia-noite chegando. Um sino toca ao longe e uma abóbora gigante sorri pra você.', opcoes: ['🔔 Seguir o sino', '🎃 Entrar na abóbora'] },
+  ]},
+  { titulo: '🪦 *CEMITÉRIO À MEIA-NOITE*', passos: [
+    { texto: 'O portão do cemitério rangeu aberto sozinho. Uma trilha de velas e uma de pegadas.', opcoes: ['🕯️ Seguir as velas', '👣 Seguir as pegadas'] },
+    { texto: 'Uma lápide com seu nome... e outra sem nome nenhum, só uma data: hoje.', opcoes: ['🪦 Olhar a sua lápide', '🪦 Olhar a sem nome'] },
+    { texto: 'Algo se mexeu debaixo da terra. Uma pá encostada e um sino de mão no chão.', opcoes: ['⛏️ Cavar', '🔔 Tocar o sino'] },
+  ]},
+  { titulo: '🌲 *FLORESTA SOMBRIA*', passos: [
+    { texto: 'Você se perdeu na floresta. Risadas à esquerda, silêncio total à direita.', opcoes: ['⬅️ Ir pras risadas', '➡️ Ir pro silêncio'] },
+    { texto: 'Uma cabana com fumaça na chaminé e uma caverna com olhos brilhando dentro.', opcoes: ['🏚️ Entrar na cabana', '🕳️ Entrar na caverna'] },
+    { texto: 'Um espelho no meio das árvores mostra você... mas sorrindo diferente.', opcoes: ['🪞 Tocar o espelho', '🏃 Fugir correndo'] },
+  ]},
+  { titulo: '👻 *DESCOBERTA MACABRA*', passos: [
+    { texto: 'Você achou uma caixa enterrada no quintal. Dentro: uma foto antiga sua... de 100 anos atrás.', opcoes: ['📸 Virar a foto', '📦 Fechar a caixa'] },
+    { texto: 'Atrás da foto, um endereço escrito com sangue seco e um mapa desenhado à mão.', opcoes: ['🏚️ Ir ao endereço', '🗺️ Seguir o mapa'] },
+    { texto: 'No destino, uma porta com seu nome gravado e uma chave de osso no chão.', opcoes: ['🗝️ Usar a chave de osso', '🚪 Bater na porta'] },
+  ]},
+];
+const escolhasPendentes = new Map();
+
 
 // #akinator — ela adivinha o personagem com perguntas sim/não (via IA).
 const jogosAkinator = new Map();
@@ -4118,6 +4163,41 @@ async function iniciar() {
         return;
       }
     }
+    // Resposta de escolha/labirinto da #anomalia.
+    {
+      const chaveEsc = `${chatId}:${remetente}`;
+      const esc = escolhasPendentes.get(chaveEsc);
+      const tEsc = String(texto || '').trim();
+      if (esc && /^[12]$/.test(tEsc) && Date.now() - esc.ts < 10 * 60000) {
+        esc.etapa++;
+        const cenario = ESCOLHAS_ANOMALIA[esc.indice];
+        if (esc.etapa < cenario.passos.length) {
+          const passo = cenario.passos[esc.etapa];
+          await sock.sendMessage(chatId, { text: `${cenario.titulo}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*...` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        escolhasPendentes.delete(chaveEsc);
+        const finaisBons = [
+          '🌅 Você escapou quando o sol nasceu... mas algo te seguiu até em casa.',
+          '💰 No fim do caminho, um tesouro amaldiçoado! Você pegou mesmo assim.',
+          '👻 A Sants apareceu com a lanterna e te tirou de lá: "quase virou fantasma igual eu!"',
+          '🎃 Você venceu a anomalia e ganhou o respeito das criaturas da noite.',
+        ];
+        const finaisRuins = [
+          '🌑 A escuridão te engoliu... você acordou no grupo, sem lembrar de nada.',
+          '💀 Era uma armadilha! Você virou parte da anomalia por um minuto.',
+          '👁️ Algo te pegou pelo tornozelo. Você escapou, mas perdeu um sapato. E a dignidade.',
+        ];
+        if (Math.random() < 0.6) {
+          const premio = 800 + Math.floor(Math.random() * 2200);
+          try { jogadorRpg(RPG, remetente).moedas += premio; salvarRpgThrottled(); } catch {}
+          await sock.sendMessage(chatId, { text: `${finaisBons[Math.floor(Math.random() * finaisBons.length)]}\n🪙 Você ganhou *${premio} moedas* por sobreviver!` }, { quoted: msg }).catch(() => {});
+        } else {
+          await sock.sendMessage(chatId, { text: finaisRuins[Math.floor(Math.random() * finaisRuins.length)] }, { quoted: msg }).catch(() => {});
+        }
+        return;
+      }
+    }
     // Resposta de enigma da #anomalia.
     {
       const chaveEn = `${chatId}:${remetente}`;
@@ -5603,7 +5683,14 @@ async function iniciar() {
       // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
       if (comando === 'anomalia') {
         const chaveEn = `${chatId}:${remetente}`;
-        if (Math.random() < 0.6) {
+        const sorteioAn = Math.random();
+        if (sorteioAn < 0.3) {
+          const indice = Math.floor(Math.random() * ESCOLHAS_ANOMALIA.length);
+          const cenario = ESCOLHAS_ANOMALIA[indice];
+          escolhasPendentes.set(chaveEn, { indice, etapa: 0, ts: Date.now() });
+          const passo = cenario.passos[0];
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${cenario.titulo}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*... suas escolhas decidem seu destino.`);
+        } else if (sorteioAn < 0.7) {
           const en = ENIGMAS_ANOMALIA[Math.floor(Math.random() * ENIGMAS_ANOMALIA.length)];
           enigmasPendentes.set(chaveEn, { ...en, tentativas: 0, ts: Date.now() });
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
