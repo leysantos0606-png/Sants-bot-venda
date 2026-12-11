@@ -860,6 +860,44 @@ async function verificarCoberturaIrmao(sock) {
 }
 
 
+
+// #anomalia — acontecimento aleatório; alguns escondem enigma com prêmio.
+const ANOMALIAS = [
+  '🌀 O chão do grupo virou gelatina por 3 segundos. Ninguém caiu, mas todo mundo sentiu.',
+  '🌑 Uma segunda lua apareceu no céu... e piscou pra você.',
+  '⏰ Todos os relógios andaram 1 minuto pra trás. Você ganhou tempo, usa bem.',
+  '👻 Uma versão sua do futuro passou correndo e gritou: "NÃO APERTA O BOTÃO!" Qual botão?',
+  '🐈 Um gato preto atravessou a conversa 7 vezes. Sorte ou azar? Sim.',
+  '📦 Uma caixa misteriosa apareceu com seu nome. Dentro: outra caixa. Dentro: um bilhete "parabéns".',
+  '🌧️ Começou a chover só em cima de você. Nuvem pessoal ativada.',
+  '🔁 Você ouviu seu próprio nome sussurrado... era só o vento. Provavelmente.',
+  '🦋 Uma borboleta pousou e o grupo inteiro ficou em câmera lenta por um instante.',
+  '💡 Todas as luzes piscaram em código morse. Ninguém entendeu, mas parecia urgente.',
+  '🪞 Seu reflexo demorou meio segundo pra te imitar. Ele tá cansado também.',
+  '🎈 Um balão vermelho flutua no canto do grupo. Ninguém sabe quem soltou. Não estoura.',
+  '🌫️ Uma névoa cobriu a conversa e, quando sumiu, suas mensagens estavam em outra ordem.',
+  '⭐ Uma estrela cadente caiu bem na sua frente. Você fez o pedido tarde demais.',
+  '🧲 Todos os objetos de metal apontaram pra você por um minuto. Você é o norte agora.',
+  '🎵 Uma musiquinha tocou do nada, sem fonte. Era a sua música tema.',
+  '🕳️ Um buraco negro miniatura engoliu uma meia sua. Só uma. Como sempre.',
+  '🌈 Um arco-íris terminou exatamente onde você tá. O pote de ouro era... um pote mesmo.',
+  '👣 Pegadas molhadas apareceram do nada e pararam atrás de você.',
+  '🔔 Um sino tocou 13 vezes. A décima terceira ninguém ouviu, só sentiu.',
+];
+const ENIGMAS_ANOMALIA = [
+  { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
+  { texto: '🕯️ Uma vela que nunca apaga sussurra: "Quanto mais de mim você tira, maior eu fico. O que sou eu?"', respostas: ['buraco', 'cova'], dica: 'Cavar...' },
+  { texto: '🌑 A sombra na parede escreveu: "Tenho pescoço, mas não tenho cabeça. O que sou eu?"', respostas: ['garrafa'], dica: 'Guarda líquido...' },
+  { texto: '📜 Um pergaminho caiu do céu: "Corro, mas não tenho pernas. Tenho leito, mas não durmo. O que sou eu?"', respostas: ['rio'], dica: 'Água corrente...' },
+  { texto: '🪞 O espelho perguntou: "O que sobe e nunca desce?"', respostas: ['idade'], dica: 'Todo aniversário aumenta...' },
+  { texto: '🔑 Uma chave dourada flutua com a inscrição: "Tenho dentes, mas não mordo. O que sou eu?"', respostas: ['pente', 'chave'], dica: 'Arruma o cabelo...' },
+  { texto: '🌫️ A névoa formou letras: "Quanto mais seca, mais molhada fica. O que é?"', respostas: ['toalha'], dica: 'Depois do banho...' },
+  { texto: '👁️ Um olho gigante piscou e perguntou: "O que tem um olho, mas não enxerga?"', respostas: ['agulha'], dica: 'Costura...' },
+  { texto: '🕰️ O relógio parou e falou: "Tenho ponteiros, mas não aponto pra ninguém. O que sou eu?"', respostas: ['relogio', 'relógio'], dica: 'Você olha pra saber a hora...' },
+  { texto: '🎭 Uma máscara sem rosto perguntou: "O que é seu, mas os outros usam mais que você?"', respostas: ['nome'], dica: 'Te chamam por ele...' },
+];
+const enigmasPendentes = new Map();
+
 // #akinator — ela adivinha o personagem com perguntas sim/não (via IA).
 const jogosAkinator = new Map();
 async function passoAkinator(sock, chatId, msg, chave, estado) {
@@ -3954,6 +3992,30 @@ async function iniciar() {
         return;
       }
     }
+    // Resposta de enigma da #anomalia.
+    {
+      const chaveEn = `${chatId}:${remetente}`;
+      const en = enigmasPendentes.get(chaveEn);
+      const tEn = String(texto || '').trim().toLowerCase();
+      if (en && tEn && !tEn.startsWith(PREFIXO) && Date.now() - en.ts < 10 * 60000) {
+        const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (en.respostas.some((r) => norm(tEn).includes(norm(r)))) {
+          enigmasPendentes.delete(chaveEn);
+          const premio = 500 + Math.floor(Math.random() * 1500);
+          try { jogadorRpg(RPG, remetente).moedas += premio; salvarRpgThrottled(); } catch {}
+          await sock.sendMessage(chatId, { text: `🎉 *ENIGMA DESCOBERTO!* Era *${en.respostas[0]}* mesmo! 👻🏮\n🪙 Você ganhou *${premio} moedas* da anomalia!` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        en.tentativas++;
+        if (en.tentativas >= 3) {
+          enigmasPendentes.delete(chaveEn);
+          await sock.sendMessage(chatId, { text: `🌫️ A anomalia se fechou... a resposta era *${en.respostas[0]}*. Tenta de novo com #anomalia 👻` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        await sock.sendMessage(chatId, { text: `❌ Não é isso... dica: ${en.dica} (${3 - en.tentativas} tentativa(s) restante(s))` }, { quoted: msg }).catch(() => {});
+        return;
+      }
+    }
     // Dono/subdona encerra ("chega") ou reabre a conversa entre irmãos.
     if (ehGrupoMsg && souDonoOuSub && texto) {
       const tDono = normalizarTchau(texto);
@@ -5408,6 +5470,21 @@ async function iniciar() {
         jogosAkinator.set(chaveAk, estadoAk);
         await responder('🔮 *AKINATOR DA SANTS*\n\n👻 Pensa num personagem (anime, desenho, filme, jogo ou famoso) e não me conta!\nVou fazer perguntas, responde *sim*, *não* ou *não sei*. Pra parar: *parar*.');
         await passoAkinator(sock, chatId, msg, chaveAk, estadoAk);
+        return;
+      }
+
+
+      // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
+      if (comando === 'anomalia') {
+        const chaveEn = `${chatId}:${remetente}`;
+        if (Math.random() < 0.35) {
+          const en = ENIGMAS_ANOMALIA[Math.floor(Math.random() * ENIGMAS_ANOMALIA.length)];
+          enigmasPendentes.set(chaveEn, { ...en, tentativas: 0, ts: Date.now() });
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
+        } else {
+          const ev = ANOMALIAS[Math.floor(Math.random() * ANOMALIAS.length)];
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${ev}`);
+        }
         return;
       }
 
