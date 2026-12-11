@@ -1292,6 +1292,65 @@ const EFEITOS_CURSED = [
   { nome: '👁️ Entidade dos Backrooms', texto: 'Uma entidade alta demais te encontrou no corredor amarelo. Ela levou suas moedas... e deixou um aviso.', tipo: 'perde', valor: 700 },
 ];
 const maldicoesAtivas = new Map();
+const enigmasGrupo = new Map();
+const perseguicaoAnomalia = new Map();
+const ROTAS_BACKROOMS = ['211', '122', '212', '121'];
+function stEsc_nivel(nivelEsc) { return nivelEsc < 3 ? `\n🟨 Você desbloqueou o *NÍVEL ${nivelEsc + 1}* dos Backrooms! Próxima vez será mais fundo... e o prêmio maior.` : '\n🟨 Você zerou todos os níveis dos Backrooms! Ninguém vai mais fundo que você.'; }
+const ENTIDADES_ANOMALIA = ['👁️ O Homem de Preto', '🖤 A Figura Alta', '👤 O Sussurrador', '🌑 A Dama de Preto'];
+function statsAnomalia(jog) {
+  if (!jog.anomaliaStats || typeof jog.anomaliaStats !== 'object') jog.anomaliaStats = { jogadas: 0, escapes: 0, enigmas: 0, lendarias: 0, nivelBR: 0 };
+  return jog.anomaliaStats;
+}
+function lojaAnomalia(jog) {
+  if (!jog.anomaliaLoja || typeof jog.anomaliaLoja !== 'object') jog.anomaliaLoja = { consumiveis: {}, pets: [], armas: [], amuletos: [] };
+  if (!jog.anomaliaLoja.consumiveis) jog.anomaliaLoja.consumiveis = {};
+  for (const k of ['pets', 'armas', 'amuletos', 'exclusivos']) if (!Array.isArray(jog.anomaliaLoja[k])) jog.anomaliaLoja[k] = [];
+  return jog.anomaliaLoja;
+}
+function temLojaAnomalia(jog, lista, id) { return lojaAnomalia(jog)[lista].includes(id); }
+const INSIGNIAS_ANOMALIA = [
+  { titulo: '🟨 Fugitivo dos Backrooms', cond: (st) => st.escapes >= 1 },
+  { titulo: '👁️ Caçador de Anomalias', cond: (st) => st.escapes >= 3 },
+  { titulo: '👑 Lenda dos Backrooms', cond: (st) => st.escapes >= 5 },
+  { titulo: '🧠 Decifrador', cond: (st) => st.enigmas >= 5 },
+  { titulo: '🌟 Amaldiçoado de Ouro', cond: (st) => st.lendarias >= 1 },
+  { titulo: '🌀 Viciado em Anomalia', cond: (st) => st.jogadas >= 20 },
+];
+function verificarInsigniasAnomalia(jog) {
+  if (!Array.isArray(jog.titulos)) jog.titulos = [];
+  const st = statsAnomalia(jog);
+  const novas = [];
+  for (const ins of INSIGNIAS_ANOMALIA) {
+    if (ins.cond(st) && !jog.titulos.includes(ins.titulo)) { jog.titulos.push(ins.titulo); novas.push(ins.titulo); }
+  }
+  return novas;
+}
+const LOJA_ANOMALIA = [
+  { id: 'sal', cat: 'Amuletos', nome: '🧿 Amuleto de Sal', preco: 3000, desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
+  { id: 'olho', cat: 'Amuletos', nome: '🔮 Olho da Sorte', preco: 5000, desc: 'Próxima anomalia: 25% de ser lendária.', uso: 'consumivel' },
+  { id: 'lua', cat: 'Amuletos', nome: '🌙 Amuleto da Lua', preco: 9000, desc: 'RARO: enigmas com 4 tentativas em vez de 3.', uso: 'passivo' },
+  { id: 'gato', cat: 'Pets', nome: '🐈‍⬛ Gato Preto', preco: 8000, desc: '50% de anular efeito cursed negativo.', uso: 'passivo' },
+  { id: 'morcego', cat: 'Pets', nome: '🦇 Morcego Vigia', preco: 6000, desc: '+10% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'fantasminha', cat: 'Pets', nome: '👻 Fantasminha', preco: 10000, desc: 'Enigmas dão +500 moedas a mais.', uso: 'passivo' },
+  { id: 'lobo', cat: 'Pets', nome: '🐺 Lobo Sombrio', preco: 15000, desc: 'RARO: escapes dão +1.000 moedas extra.', uso: 'passivo' },
+  { id: 'faca', cat: 'Armas', nome: '🔪 Faca Amaldiçoada', preco: 7000, desc: '+15% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'machado', cat: 'Armas', nome: '🪓 Machado do Carrasco', preco: 12000, desc: 'RARO: +20% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'espingarda', cat: 'Armas', nome: '🔫 Espingarda de Sal', preco: 20000, desc: 'EXCLUSIVA (3+ escapes): a entidade nunca te rouba.', uso: 'passivo' },
+  { id: 'pocao-sorte', cat: 'Poções', nome: '🧪 Poção de Sorte', preco: 4000, desc: 'Bebe na hora: próxima anomalia 25% lendária.', uso: 'instantaneo' },
+  { id: 'pocao-cura', cat: 'Poções', nome: '💚 Poção de Cura Sombria', preco: 1500, desc: 'Bebe na hora: restaura vida e mana.', uso: 'instantaneo' },
+  { id: 'pocao-sangue', cat: 'Poções', nome: '🩸 Poção de Sangue', preco: 2500, desc: 'Bebe na hora: +400 XP.', uso: 'instantaneo' },
+  { id: 'agua', cat: 'Poções', nome: '🧪 Água de Amêndoa', preco: 1500, desc: 'Bebe na hora: restaura vida/mana e +200 XP.', uso: 'instantaneo' },
+  { id: 'chave', cat: 'Raras', nome: '🗝️ Chave do Nível', preco: 4000, desc: 'Usa na hora: sobe 1 nível dos Backrooms.', uso: 'instantaneo' },
+  { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 25000, desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
+  { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 50000, desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado + título.', uso: 'passivo' },
+  { id: 'manto', cat: 'Exclusivas', nome: '🟨 Manto da Entidade', preco: 30000, desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
+];
+function requisitoLojaAnomalia(item, st) {
+  if (item.id === 'espingarda') return st.escapes >= 3 ? null : 'precisa de 3+ escapes';
+  if (item.id === 'coroa') return st.escapes >= 5 ? null : 'precisa de 5+ escapes';
+  if (item.id === 'manto') return st.lendarias >= 1 ? null : 'precisa de 1+ anomalia lendária';
+  return null;
+}
 
 
 
@@ -4736,9 +4795,18 @@ async function iniciar() {
           return;
         }
         escolhasPendentes.delete(chaveEsc);
-        if (cenario.titulo.includes('BACKROOMS') && (esc.escolhas || []).join('') === '211') {
-          try { const j = jogadorRpg(RPG, remetente); j.moedas = (j.moedas || 0) + 3000; salvarRpgThrottled(); } catch {}
-          await sock.sendMessage(chatId, { text: '🟨 *VOCÊ ESCAPOU DOS BACKROOMS!* 🟨\n\nVocê foi pra direita, abriu a porta com seu nome e correu sem olhar pra trás — e de repente o carpete virou piso normal, o zumbido parou e você tava de volta no grupo, suando frio.\n\n🪙 Você ganhou *3.000 moedas* por escapar!\n👻 Poucos conseguem. A entidade ainda tá lá dentro... esperando o próximo.' }, { quoted: msg }).catch(() => {});
+        if (cenario.titulo.includes('BACKROOMS') && (esc.escolhas || []).join('') === ROTAS_BACKROOMS[Math.min(3, esc.nivelBR || 0)]) {
+          const nivelEsc = Math.min(3, esc.nivelBR || 0);
+          let premioEsc = 3000 * (nivelEsc + 1);
+          let novasEsc = [];
+          try {
+            const j = jogadorRpg(RPG, remetente);
+            if (temLojaAnomalia(j, 'pets', 'lobo')) premioEsc += 1000;
+            j.moedas = (j.moedas || 0) + premioEsc;
+            const stEsc = statsAnomalia(j); stEsc.escapes++; stEsc.nivelBR = Math.min(3, nivelEsc + 1);
+            novasEsc = verificarInsigniasAnomalia(j); salvarRpgThrottled();
+          } catch {}
+          await sock.sendMessage(chatId, { text: `🟨 *VOCÊ ESCAPOU DOS BACKROOMS — NÍVEL ${nivelEsc}!* 🟨\n\nVocê fez a rota certa e de repente o carpete virou piso normal, o zumbido parou e você tava de volta no grupo, suando frio.\n\n🪙 Você ganhou *${premioEsc.toLocaleString('pt-BR')} moedas* por escapar!${stEsc_nivel(nivelEsc)}${novasEsc.length ? `\n🏅 *Nova insígnia:* ${novasEsc.join(', ')}` : ''}\n👻 Poucos conseguem. A entidade ainda tá lá dentro... esperando o próximo.` }, { quoted: msg }).catch(() => {});
           return;
         }
         const finaisBons = [
@@ -4753,7 +4821,14 @@ async function iniciar() {
           '👁️ Algo te pegou pelo tornozelo. Você escapou, mas perdeu um sapato. E a dignidade.',
         ];
         const maldEsc = maldicoesAtivas.get(chaveEsc);
-        const chanceFinal = maldEsc && Date.now() - maldEsc.ts < 10 * 60000 ? (maldEsc.tipo === 'ganha' ? 0.85 : 0.35) : 0.6;
+        let chanceFinal = maldEsc && Date.now() - maldEsc.ts < 10 * 60000 ? (maldEsc.tipo === 'ganha' ? 0.85 : 0.35) : 0.6;
+        try {
+          const jogF = jogadorRpg(RPG, remetente);
+          if (temLojaAnomalia(jogF, 'armas', 'faca')) chanceFinal += 0.15;
+          if (temLojaAnomalia(jogF, 'armas', 'machado')) chanceFinal += 0.2;
+          if (temLojaAnomalia(jogF, 'pets', 'morcego')) chanceFinal += 0.1;
+          chanceFinal = Math.min(0.95, chanceFinal);
+        } catch {}
         if (Math.random() < chanceFinal) {
           const premio = 800 + Math.floor(Math.random() * 2200);
           try { jogadorRpg(RPG, remetente).moedas += premio; salvarRpgThrottled(); } catch {}
@@ -4780,18 +4855,41 @@ async function iniciar() {
             if (maldEn.tipo === 'ganha') { premio *= 2; notaMaldEn = `\n💀 O efeito cursed *${maldEn.nome}* dobrou seu prêmio!`; }
             else { premio = Math.floor(premio / 2); notaMaldEn = `\n💀 O efeito cursed *${maldEn.nome}* cortou seu prêmio pela metade...`; }
           }
-          try { jogadorRpg(RPG, remetente).moedas += premio; salvarRpgThrottled(); } catch {}
-          await sock.sendMessage(chatId, { text: `🎉 *ENIGMA DESCOBERTO!* Era *${en.respostas[0]}* mesmo! 👻🏮\n🪙 Você ganhou *${premio} moedas* da anomalia!${notaMaldEn}` }, { quoted: msg }).catch(() => {});
+          let novasEn = [];
+          try {
+            const jogEn = jogadorRpg(RPG, remetente);
+            if (temLojaAnomalia(jogEn, 'pets', 'fantasminha')) premio += 500;
+            if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa')) premio *= 2;
+            jogEn.moedas += premio;
+            const stEn = statsAnomalia(jogEn); stEn.enigmas++;
+            novasEn = verificarInsigniasAnomalia(jogEn); salvarRpgThrottled();
+          } catch {}
+          await sock.sendMessage(chatId, { text: `🎉 *ENIGMA DESCOBERTO!* Era *${en.respostas[0]}* mesmo! 👻🏮\n🪙 Você ganhou *${premio} moedas* da anomalia!${notaMaldEn}${novasEn.length ? `\n🏅 *Nova insígnia:* ${novasEn.join(', ')}` : ''}` }, { quoted: msg }).catch(() => {});
           return;
         }
         en.tentativas++;
-        if (en.tentativas >= 3) {
+        const maxTentEn = (() => { try { return temLojaAnomalia(jogadorRpg(RPG, remetente), 'amuletos', 'lua') ? 4 : 3; } catch { return 3; } })();
+        if (en.tentativas >= maxTentEn) {
           enigmasPendentes.delete(chaveEn);
           await sock.sendMessage(chatId, { text: `🌫️ A anomalia se fechou... a resposta era *${en.respostas[0]}*. Tenta de novo com #anomalia 👻` }, { quoted: msg }).catch(() => {});
           return;
         }
-        await sock.sendMessage(chatId, { text: `❌ Não é isso... dica: ${en.dica} (${3 - en.tentativas} tentativa(s) restante(s))` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: `❌ Não é isso... dica: ${en.dica} (${maxTentEn - en.tentativas} tentativa(s) restante(s))` }, { quoted: msg }).catch(() => {});
         return;
+      }
+    }
+    // Enigma em grupo da #anomaliagrupo: primeiro que acertar ganha.
+    {
+      const enG = enigmasGrupo.get(chatId);
+      const tG = String(texto || '').trim().toLowerCase();
+      if (enG && tG && !tG.startsWith(PREFIXO) && Date.now() - enG.ts < 10 * 60000) {
+        const normG = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (enG.respostas.some((r) => normG(tG).includes(normG(r)))) {
+          enigmasGrupo.delete(chatId);
+          try { const jG = jogadorRpg(RPG, remetente); jG.moedas = (jG.moedas || 0) + 2000; const stG = statsAnomalia(jG); stG.enigmas++; verificarInsigniasAnomalia(jG); salvarRpgThrottled(); } catch {}
+          await sock.sendMessage(chatId, { text: `🎉 *ENIGMA EM GRUPO DESCOBERTO!* @${remetente.split('@')[0]} acertou: era *${enG.respostas[0]}*!\n🪙 Ele(a) ganhou *2.000 moedas*! 👻🏮`, mentions: [remetente], quoted: msg }).catch(() => {});
+          return;
+        }
       }
     }
     // Dono/subdona encerra ("chega") ou reabre a conversa entre irmãos.
@@ -6342,29 +6440,54 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
       if (comando === 'anomalia') {
         const chaveEn = `${chatId}:${remetente}`;
-        if (Math.random() < 0.05) {
-          try { const jogL = jogadorRpg(RPG, remetente); jogL.moedas = (jogL.moedas || 0) + 5000; jogL.gold = (jogL.gold || 0) + 100; salvarRpgThrottled(); } catch {}
-          await responder('🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *ANOMALIA LENDÁRIA — O PORTAL DOURADO* 🌟\n\nUm portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.\n\n🪙 Você ganhou *5.000 moedas*!\n🌟 Você ganhou *100 Gold*!\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.');
+        const jogAn = jogadorRpg(RPG, remetente);
+        const stAn = statsAnomalia(jogAn); stAn.jogadas++;
+        const lojaAn = lojaAnomalia(jogAn);
+        let avisoEntidadeAn = '';
+        const persAn = perseguicaoAnomalia.get(chaveEn);
+        if (persAn && Date.now() - persAn.ts < 10 * 60000) {
+          avisoEntidadeAn = `\n👁️ *${persAn.nome} ainda tá te seguindo...*`;
+          if (!temLojaAnomalia(jogAn, 'armas', 'espingarda') && Math.random() < 0.25) {
+            try { jogAn.moedas = Math.max(0, (jogAn.moedas || 0) - 200); salvarRpgThrottled(); } catch {}
+            avisoEntidadeAn += ' Ele roubou *200 moedas* suas enquanto você não olhava!';
+          }
+        } else if (persAn) perseguicaoAnomalia.delete(chaveEn);
+        const chanceLendAn = (lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05);
+        if (Math.random() < chanceLendAn) {
+          if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
+          else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
+          try { jogAn.moedas = (jogAn.moedas || 0) + 5000; jogAn.gold = (jogAn.gold || 0) + 100; stAn.lendarias++; const novasL = verificarInsigniasAnomalia(jogAn); salvarRpgThrottled(); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`; } catch {}
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *ANOMALIA LENDÁRIA — O PORTAL DOURADO* 🌟\n\nUm portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.\n\n🪙 Você ganhou *5.000 moedas*!\n🌟 Você ganhou *100 Gold*!${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
           return;
         }
         const sorteioAn = Math.random();
         if (sorteioAn < 0.25) {
           const indice = Math.floor(Math.random() * ESCOLHAS_ANOMALIA.length);
           const cenario = ESCOLHAS_ANOMALIA[indice];
-          escolhasPendentes.set(chaveEn, { indice, etapa: 0, ts: Date.now() });
+          const ehBRAn = cenario.titulo.includes('BACKROOMS');
+          const nivelBRAn = ehBRAn ? Math.min(3, stAn.nivelBR || 0) : 0;
+          escolhasPendentes.set(chaveEn, { indice, etapa: 0, ts: Date.now(), nivelBR: nivelBRAn });
           const passo = cenario.passos[0];
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${cenario.titulo}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*... suas escolhas decidem seu destino.`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${cenario.titulo}${ehBRAn ? ` — *NÍVEL ${nivelBRAn}*` : ''}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*... suas escolhas decidem seu destino.`);
         } else if (sorteioAn < 0.55) {
           const en = ENIGMAS_ANOMALIA[Math.floor(Math.random() * ENIGMAS_ANOMALIA.length)];
           enigmasPendentes.set(chaveEn, { ...en, tentativas: 0, ts: Date.now() });
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
         } else if (sorteioAn < 0.8) {
           const ef = EFEITOS_CURSED[Math.floor(Math.random() * EFEITOS_CURSED.length)];
           maldicoesAtivas.set(chaveEn, { nome: ef.nome, tipo: ef.tipo, ts: Date.now() });
           let resultadoEf = '';
+          let anuladoEf = '';
+          const jogEf0 = jogadorRpg(RPG, remetente);
+          if (ef.tipo === 'perde') {
+            if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
+            else if (temLojaAnomalia(jogEf0, 'pets', 'gato') && Math.random() < 0.5) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
+          }
           try {
-            const jog = jogadorRpg(RPG, remetente);
+            const jog = jogEf0;
             const sinal = ef.tipo === 'ganha' ? 1 : -1;
+            if (anuladoEf) { resultadoEf = '✨ Efeito anulado — você não perdeu nada!'; }
+            else if (ef.acao === 'xp') { jog.xp = Math.max(0, (jog.xp || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '⭐ Você ganhou' : '⭐ Você perdeu'} *${ef.valor} XP*!`; }
             if (ef.acao === 'xp') { jog.xp = Math.max(0, (jog.xp || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '⭐ Você ganhou' : '⭐ Você perdeu'} *${ef.valor} XP*!`; }
             else if (ef.acao === 'gold') { jog.gold = Math.max(0, (jog.gold || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '🌟 Você ganhou' : '🌟 Você perdeu'} *${ef.valor} Gold*!`; }
             else if (ef.acao === 'pocao') { jog.inventario.pocao = (jog.inventario.pocao || 0) + ef.valor; resultadoEf = `🧪 Você ganhou *${ef.valor} poções*!`; }
@@ -6373,16 +6496,109 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else if (ef.acao === 'dano') { jog.hpAtual = Math.max(1, (jog.hpAtual ?? 100) - 30); resultadoEf = '🩸 Você perdeu *30 de HP*!'; }
             else if (ef.acao === 'pontos') { jog.pontosSemana = Math.max(0, (jog.pontosSemana || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '🏆 Você ganhou' : '🏆 Você perdeu'} *${ef.valor} pontos da semana*!`; }
             else { jog.moedas = Math.max(0, jog.moedas + sinal * ef.valor); resultadoEf = sinal > 0 ? `🪙 Você ganhou *${ef.valor} moedas* amaldiçoadas!` : `🪙 Você perdeu *${ef.valor} moedas* pra maldição...`; }
+            if (ef.tipo === 'perde' && !anuladoEf && !temLojaAnomalia(jog, 'exclusivos', 'manto') && Math.random() < 0.3 && !perseguicaoAnomalia.has(chaveEn)) {
+              const entAn = ENTIDADES_ANOMALIA[Math.floor(Math.random() * ENTIDADES_ANOMALIA.length)];
+              perseguicaoAnomalia.set(chaveEn, { nome: entAn, ts: Date.now() });
+              resultadoEf += `\n👁️ *${entAn} começou a te seguir...* ele vai te perseguir por 10 minutos!`;
+            }
             salvarRpgThrottled();
           } catch {}
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${resultadoEf}\n👻 Você está amaldiçoado por 10 minutos.`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${resultadoEf}${anuladoEf}\n👻 Você está amaldiçoado por 10 minutos.`);
         } else {
           const ev = ANOMALIAS[Math.floor(Math.random() * ANOMALIAS.length)];
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${ev}`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${ev}`);
         }
         return;
       }
 
+      // #anomaliagrupo — enigma pro grupo todo: primeiro que acertar ganha.
+      if (comando === 'anomaliagrupo') {
+        const enG2 = ENIGMAS_ANOMALIA[Math.floor(Math.random() * ENIGMAS_ANOMALIA.length)];
+        const evG = ANOMALIAS[Math.floor(Math.random() * ANOMALIAS.length)];
+        enigmasGrupo.set(chatId, { ...enG2, ts: Date.now() });
+        await responder(`🌀 *ANOMALIA EM GRUPO* 🌀\n\n${evG}\n\n👥 E tem enigma pra todo mundo:\n${enG2.texto}\n\n🏆 *Quem acertar primeiro ganha 2.000 moedas!* Responde aqui no grupo.`);
+        return;
+      }
+      // #rankanomalia — quem escapou/sobreviveu mais.
+      if (comando === 'rankanomalia') {
+        const todos = Object.entries(RPG)
+          .map(([jid, j]) => ({ jid, st: j.anomaliaStats || { jogadas: 0, escapes: 0, enigmas: 0, lendarias: 0, nivelBR: 0 } }))
+          .filter((item) => (item.st.jogadas || 0) > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10 && ![sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(item.jid, idBot)))
+          .sort((a, b) => (b.st.escapes - a.st.escapes) || (b.st.enigmas - a.st.enigmas) || (b.st.jogadas - a.st.jogadas));
+        const lista = todos.slice(0, 10);
+        const minhaPos = todos.findIndex((item) => mesmoJid(item.jid, remetente)) + 1;
+        const medalhas = ['👑', '🥈', '🥉'];
+        await responder([
+          '╭─「 🌀 *RANK ANOMALIA* 🌀 」',
+          '│ 🏮 Quem sobreviveu mais às anomalias',
+          '├─────────────────',
+          ...(lista.length ? lista.map((item, i) => `│ ${medalhas[i] || `*${i + 1}º*`} @${item.jid.split('@')[0]}\n│    🟨 ${item.st.escapes} escapes · 🧠 ${item.st.enigmas} enigmas · 🌟 ${item.st.lendarias} lendárias`) : ['│ Ninguém jogou anomalia ainda.']),
+          '├─────────────────',
+          minhaPos ? `│ Sua posição: *${minhaPos}º*` : '│ Você ainda não jogou. Manda #anomalia 👻',
+        ].join('\n'), { mentions: lista.map((item) => item.jid) });
+        return;
+      }
+      // #insignias — suas insígnias da anomalia.
+      if (comando === 'insignias' || comando === 'insignia') {
+        const jogI = jogadorRpg(RPG, remetente);
+        const stI = statsAnomalia(jogI);
+        verificarInsigniasAnomalia(jogI);
+        const minhas = (jogI.titulos || []).filter((t) => INSIGNIAS_ANOMALIA.some((ins) => ins.titulo === t));
+        const faltam = INSIGNIAS_ANOMALIA.filter((ins) => !minhas.includes(ins.titulo));
+        await responder([
+          '🏅 *SUAS INSÍGNIAS DA ANOMALIA*',
+          '',
+          `🟨 Escapes dos Backrooms: *${stI.escapes}* · 🧠 Enigmas: *${stI.enigmas}* · 🌟 Lendárias: *${stI.lendarias}* · 🌀 Jogadas: *${stI.jogadas}* · Nível Backrooms: *${stI.nivelBR}*`,
+          '',
+          minhas.length ? `✅ Você tem:\n${minhas.map((t) => `• ${t}`).join('\n')}` : 'Você ainda não tem nenhuma. Manda #anomalia pra começar 👻',
+          '',
+          faltam.length ? `🔒 Faltam:\n${faltam.map((ins) => `• ${ins.titulo}`).join('\n')}` : '🎉 Você tem TODAS as insígnias!',
+        ].join('\n'));
+        return;
+      }
+      // #lojaanomalia — loja com pets, armas, amuletos, poções, raras e exclusivas.
+      if (comando === 'lojaanomalia') {
+        const jogLj = jogadorRpg(RPG, remetente);
+        const stLj = statsAnomalia(jogLj);
+        const linhas = ['🛒 *LOJA DA ANOMALIA* 🛒', '', `🪙 Suas moedas: *${(jogLj.moedas || 0).toLocaleString('pt-BR')}*`, 'Compra com: #compraranomalia <número>', ''];
+        let n = 0;
+        for (const cat of ['Amuletos', 'Pets', 'Armas', 'Poções', 'Raras', 'Exclusivas']) {
+          linhas.push(`*— ${cat} —*`);
+          for (const item of LOJA_ANOMALIA.filter((it) => it.cat === cat)) {
+            n++;
+            const req = requisitoLojaAnomalia(item, stLj);
+            linhas.push(`${n}. ${item.nome} — *${item.preco.toLocaleString('pt-BR')} moedas*${req ? ` 🔒 (${req})` : ''}\n   ${item.desc}`);
+          }
+          linhas.push('');
+        }
+        await responder(linhas.join('\n'));
+        return;
+      }
+      // #compraranomalia <número> — compra item da loja.
+      if (comando === 'compraranomalia') {
+        const numC = Number((args || [])[0]);
+        const itemC = LOJA_ANOMALIA[numC - 1];
+        if (!itemC) { await responder('🛒 Usa assim: #compraranomalia <número> — vê os números na #lojaanomalia.'); return; }
+        const jogC = jogadorRpg(RPG, remetente);
+        const stC = statsAnomalia(jogC);
+        const reqC = requisitoLojaAnomalia(itemC, stC);
+        if (reqC) { await responder(`🔒 ${itemC.nome} é exclusivo: ${reqC}.`); return; }
+        const lojaC = lojaAnomalia(jogC);
+        const listaC = itemC.cat === 'Pets' ? 'pets' : itemC.cat === 'Armas' ? 'armas' : itemC.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
+        if (itemC.uso === 'passivo' && lojaC[listaC].includes(itemC.id)) { await responder(`🛒 Você já tem ${itemC.nome}!`); return; }
+        if ((jogC.moedas || 0) < itemC.preco) { await responder(`🪙 Faltam moedas! ${itemC.nome} custa *${itemC.preco.toLocaleString('pt-BR')}* e você tem *${(jogC.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
+        jogC.moedas -= itemC.preco;
+        if (itemC.uso === 'consumivel') lojaC.consumiveis[itemC.id] = (lojaC.consumiveis[itemC.id] || 0) + 1;
+        else if (itemC.uso === 'passivo') lojaC[listaC].push(itemC.id);
+        else if (itemC.id === 'chave') { stC.nivelBR = Math.min(3, (stC.nivelBR || 0) + 1); }
+        else if (itemC.id === 'pocao-cura' || itemC.id === 'agua') { jogC.hpAtual = null; jogC.manaAtual = null; if (itemC.id === 'agua') jogC.xp = (jogC.xp || 0) + 200; }
+        else if (itemC.id === 'pocao-sangue') { jogC.xp = (jogC.xp || 0) + 400; }
+        else if (itemC.id === 'pocao-sorte') { lojaC.consumiveis.olho = (lojaC.consumiveis.olho || 0) + 1; }
+        if (itemC.id === 'coroa' || itemC.id === 'manto') { if (!Array.isArray(jogC.titulos)) jogC.titulos = []; const titC = itemC.id === 'coroa' ? '👑 Coroa da Anomalia' : '🟨 Manto da Entidade'; if (!jogC.titulos.includes(titC)) jogC.titulos.push(titC); }
+        salvarRpgThrottled();
+        await responder(`🛒 *Comprado: ${itemC.nome}!*\n${itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
+        return;
+      }
       // !diagnostico — saúde da bot (só dono/subdona).
       if (comando === 'diagnostico' || comando === 'diagnóstico') {
         if (!souDonoOuSub) { await responder('👻 Só meu mestre e a subdona podem ver o diagnóstico.'); return; }
