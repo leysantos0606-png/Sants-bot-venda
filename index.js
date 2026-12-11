@@ -1567,6 +1567,43 @@ const CHEFES_ANOMALIA = [
 ];
 const chefesAnomalia = new Map();
 const vigiasTrabalho = new Map();
+// Jogos pendentes salvos em disco (pendentes.json): se o bot reiniciar/crashar,
+// o labirinto/vigia/enigma/chefe não some — o "1"/"2" continua funcionando.
+// Antes era só memória e qualquer reinício apagava tudo (foi o que matou o "1" da anomalia).
+const ARQ_PENDENTES = path.join(__dirname, 'pendentes.json');
+function salvarPendentes() {
+  try {
+    const obj = {
+      escolhas: Object.fromEntries(escolhasPendentes),
+      enigmas: Object.fromEntries(enigmasPendentes),
+      chefes: Object.fromEntries(chefesAnomalia),
+      vigias: Object.fromEntries(vigiasTrabalho),
+    };
+    fs.writeFileSync(ARQ_PENDENTES, JSON.stringify(obj));
+  } catch {}
+}
+function carregarPendentes() {
+  try {
+    if (!fs.existsSync(ARQ_PENDENTES)) return;
+    const obj = JSON.parse(fs.readFileSync(ARQ_PENDENTES, 'utf8') || '{}');
+    // Re-liga chaves que apontavam pro mesmo objeto (número e LID): agrupa
+    // pelo conteúdo, pra contagem de "estados distintos" continuar certa.
+    const carregarMapa = (mapa, dados) => {
+      if (!dados || typeof dados !== 'object') return;
+      const porConteudo = new Map();
+      for (const [k, v] of Object.entries(dados)) {
+        const s = JSON.stringify(v);
+        if (!porConteudo.has(s)) porConteudo.set(s, v);
+        mapa.set(k, porConteudo.get(s));
+      }
+    };
+    carregarMapa(escolhasPendentes, obj.escolhas);
+    carregarMapa(enigmasPendentes, obj.enigmas);
+    carregarMapa(chefesAnomalia, obj.chefes);
+    carregarMapa(vigiasTrabalho, obj.vigias);
+  } catch {}
+}
+carregarPendentes();
 const rolagemClassePendente = new Map(); // #rolarclasse: classe rolada esperando 1 (ficar) ou 2 (jogar fora), 30 min.
 // Busca a rolagem pendente: mapa (chave e alt, p/ LID/telefone) e depois o registro salvo no jogador (sobrevive a reinício).
 function buscarRolagemPendente(chave, chaveAlt, jog, jogAlt) {
@@ -1695,11 +1732,13 @@ function guardarPendenteAnomalia(mapa, chatId, remetente, remetenteAlt, valor) {
   mapa.set(chave, valor);
   const chaveAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
   if (chaveAlt && chaveAlt !== chave) mapa.set(chaveAlt, valor);
+  salvarPendentes();
 }
 function apagarPendenteAnomalia(mapa, chatId, remetente, remetenteAlt, chaveAchada) {
   mapa.delete(`${chatId}:${remetente}`);
   if (remetenteAlt) mapa.delete(`${chatId}:${remetenteAlt}`);
   if (chaveAchada) mapa.delete(chaveAchada);
+  salvarPendentes();
 }
 // #trabalhar virou jogo de vigia: alguem bate na porta e voce decide se e pessoa
 // de verdade ou anomalia disfarcada. Paga SO em moedas (Gold e do #menugold).
@@ -2669,6 +2708,21 @@ console.error = (...args) => {
   consoleErrorOriginal(...args);
 };
 const filaTimers = new Map();
+// Erro não tratado não pode mais matar o bot em silêncio (era isso que apagava
+// o labirinto: o processo caía, o start.sh religava e a memória zerava).
+// Agora ele registra o erro (na tela do #diagnostico e no arquivo erros-crash.log)
+// e o bot continua vivo.
+const registrarCrash = (origem, erro) => {
+  try {
+    const linha = `${new Date().toLocaleString('pt-BR')} [${origem}] ${String(erro?.stack || erro?.message || erro).slice(0, 500)}`;
+    ULTIMOS_ERROS.push(linha.slice(0, 180));
+    if (ULTIMOS_ERROS.length > 8) ULTIMOS_ERROS.shift();
+    fs.appendFileSync(path.join(__dirname, 'erros-crash.log'), linha + '\n');
+  } catch {}
+  consoleErrorOriginal('[CRASH]', origem, erro);
+};
+process.on('uncaughtException', (erro) => registrarCrash('uncaughtException', erro));
+process.on('unhandledRejection', (erro) => registrarCrash('unhandledRejection', erro));
 const CAMINHO_FOTO_MENU = path.join(__dirname, 'menu.jpg');
 const CAMINHO_FIG_BAN = path.join(__dirname, 'ban.webp');
 const CAMINHO_FOTO_CASAL = path.join(__dirname, 'casal.jpg');
@@ -5344,6 +5398,7 @@ async function iniciar() {
         vigiasTrabalho.delete(chaveV);
         if (chaveVAlt) vigiasTrabalho.delete(chaveVAlt);
         if (chaveVigia) vigiasTrabalho.delete(chaveVigia);
+        salvarPendentes();
       };
       const tV = String(texto || '').trim().toLowerCase();
       if (vig) {
@@ -5753,6 +5808,7 @@ async function iniciar() {
         if (!Array.isArray(esc.escolhas)) esc.escolhas = [];
         esc.escolhas.push(tEsc);
         esc.etapa++;
+        salvarPendentes();
         const cenario = ESCOLHAS_ANOMALIA[esc.indice];
         if (esc.etapa < cenario.passos.length) {
           const passo = cenario.passos[esc.etapa];
@@ -8897,6 +8953,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const vigObj = { anomalia: sus.anomalia, ts: Date.now() };
           vigiasTrabalho.set(chaveV, vigObj);
           if (chaveVAltT && chaveVAltT !== chaveV) vigiasTrabalho.set(chaveVAltT, vigObj);
+          salvarPendentes();
           await responder(`👁️ *TURNO DE VIGIA — ALGUÉM BATEU NA PORTA!* 👁️\n\n${sus.texto}\n\nÉ uma pessoa de verdade ou uma anomalia disfarçada? Olha bem nos detalhes...\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2* (ou escreve pessoa/anomalia). Você tem 10 min!`);
           return;
         }

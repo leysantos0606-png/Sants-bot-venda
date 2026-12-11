@@ -3,3 +3,5 @@ config.json
 .env
 auth/
 cookies.txt
+pendentes.json
+erros-crash.log
