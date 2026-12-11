@@ -6411,8 +6411,12 @@ async function iniciar() {
           const naoJogadas = CHOICES_HISTORIAS.filter((h) => !progressoCh.jogadas.includes(h.nome));
           historiaCh = (naoJogadas.length ? naoJogadas : CHOICES_HISTORIAS)[Math.floor(Math.random() * (naoJogadas.length || CHOICES_HISTORIAS.length))];
         } else {
-          const naoJogadas2 = CHOICES_HISTORIAS.filter((h) => !progressoCh.jogadas.includes(h.nome));
-          historiaCh = (naoJogadas2.length ? naoJogadas2 : CHOICES_HISTORIAS)[Math.floor(Math.random() * (naoJogadas2.length || CHOICES_HISTORIAS.length))];
+          const paranoiaCh = CHOICES_HISTORIAS.find((h) => h.nome.includes('Paranoia'));
+          if (paranoiaCh && !progressoCh.jogadas.includes(paranoiaCh.nome)) historiaCh = paranoiaCh; // 1a historia sempre A Paranoia
+          else {
+            const naoJogadas2 = CHOICES_HISTORIAS.filter((h) => !progressoCh.jogadas.includes(h.nome));
+            historiaCh = (naoJogadas2.length ? naoJogadas2 : CHOICES_HISTORIAS)[Math.floor(Math.random() * (naoJogadas2.length || CHOICES_HISTORIAS.length))]; // depois fica aleatoria
+          }
         }
         const jaJogouHistoria = progressoCh.jogadas.includes(historiaCh.nome);
         let faseInicialEfetiva = faseInicialCh;
@@ -6446,7 +6450,7 @@ async function iniciar() {
 💬 "Você voltou. Eu contei: é a ${memoriaParanoia.partidas}ª vez que você me coloca aqui. Você já me deixou morrer ${memoriaParanoia.mortes} vez(es)${memoriaParanoia.desistencias ? `, desistiu de mim ${memoriaParanoia.desistencias} vez(es) no meio` : ''}. Não finge que é a primeira vez. Eu lembro de tudo."`;
         }
         await responder(`🏮 *CHOICES* 🏮
-👻 ${(() => { try { return jogadorRpg(RPG, remetente).choicesPlatina ? '👑🏆 ' : ''; } catch { return ''; } })()}${String(msg.pushName || 'você')}, isso não é um personagem. É você. Seu coração tá batendo forte — 15 fases, 6 finais escondidos e cada escolha é sua, sem volta.
+👻 ${(() => { try { return jogadorRpg(RPG, remetente).choicesPlatina ? '👑🏆 ' : ''; } catch { return ''; } })()}${String(msg.pushName || 'você')}, isso não é um personagem. É você. Seu coração tá batendo forte — 15 fases, 6 finais escondidos e cada escolha é sua, sem volta.${historiaCh.nome.includes('Paranoia') && progressoCh.jogadas.length <= 1 ? '\n🌀 *Primeira história: A Paranoia.* Depois dela, as próximas são sorteadas.' : ''}
 🧑‍🤝‍🧑 Ao seu lado: ${companheiroCh}${aberturaExtra}
 📚 Histórias zeradas: *${progressoCh.zeradas.length}/${CHOICES_HISTORIAS.length}*${progressoCh.zeradas.length ? ` (${progressoCh.zeradas.join(', ')})` : ''}
 🔓 Finais: ${(() => { try { const fin = jogadorRpg(RPG, remetente).finaisChoices || []; return ['1','2','3','4','5','secreto'].map((k) => fin.includes(k) ? (k === 'secreto' ? '🌟✅' : k + '✅') : (k === 'secreto' ? '🌟🔒' : k + '🔒')).join(' · '); } catch { return ''; } })()}
