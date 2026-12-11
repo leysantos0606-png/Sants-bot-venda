@@ -945,6 +945,18 @@ const ANOMALIAS = [
   '🟨 Você achou uma saída nos Backrooms... que levava pra mais Backrooms. Nível 1. Sempre nível 1.',
   '🟨 Uma entidade dos Backrooms sussurrou seu nome de dentro da parede. Você não respondeu. Ela riu.',
   '🟨 Nos Backrooms, você viu suas próprias pegadas na sua frente. Você ainda não tinha andado até lá.',
+  '🪓 No Hotel Overlook, as portas do elevador abriram sozinhas e uma onda de sangue desceu pelo corredor. Você correu. O sangue te seguiu.',
+  '🎈 Em Derry, um balão vermelho te seguiu o dia todo. Quando você estourou, de dentro saiu uma risada de palhaço.',
+  '📼 Você assistiu a fita. Agora o telefone tocou: sete dias. A Samara tá contando.',
+  '🔪 Na casa de Amityville, as janelas piscaram como olhos. A casa te olhou. Você saiu andando pra trás.',
+  '👻 Na fazenda dos Warren, o relógio parou às 3h07 e a Annabelle piscou pra você. Você não piscou de volta.',
+  '😱 Em Woodsboro, o telefone tocou e a voz perguntou qual seu filme de terror favorito. Você desligou. Ele ligou de novo.',
+  '🌫️ Em Silent Hill, a sirene tocou e a cidade virou ferrugem. O Pyramid Head passou arrastando a espada. Você fingiu ser estátua.',
+  '🏚️ Na Mansão Spencer, um zumbi te pediu em casamento. Você disse que já era casado com o medo.',
+  '🍕 Na pizzaria, o Freddy te chamou pra cantar parabéns. Você cantou. Ele aplaudiu. Com as mãos. De metal.',
+  '🏭 Na fábrica de brinquedos, o Huggy Wuggy te deu um abraço tão apertado que você sentiu as costelas reclamando.',
+  '🏥 No manicômio Mount Massive, você ouviu alguém rindo na cela ao lado. Era você. De ontem.',
+  '🚪 No Hotel do Doors, você abriu a porta 100 e encontrou a Figure. Ela não te viu. Você não respirou.',
 ];
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
@@ -1030,6 +1042,66 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Você atravessou a parede sem querer. Papel de parede amarelo, carpete úmido, luzes zumbindo. Corredores iguais pra todo lado.', opcoes: ['⬅️ Ir pra esquerda', '➡️ Ir pra direita'] },
     { texto: 'No fim do corredor, uma porta com seu nome e uma escada descendo no escuro. O zumbido ficou mais alto.', opcoes: ['🚪 Abrir a porta', '⬇️ Descer a escada'] },
     { texto: 'Você ouviu passos atrás de você. Uma figura alta demais apareceu no fim do corredor, parada, te olhando.', opcoes: ['🏃 Correr sem olhar pra trás', '👁️ Encarar a figura'] },
+  ]},
+  { titulo: '🪓 *HOTEL OVERLOOK* — O Iluminado', passos: [
+    { texto: 'Neve lá fora, silêncio aqui dentro. Um corredor vermelho sem fim e duas portas: a do quarto 237 e a do salão de festas vazio.', opcoes: ['🚪 Entrar no quarto 237', '🎭 Ir pro salão de festas'] },
+    { texto: 'Um barman que não deveria estar aqui te oferece um drinque. Atrás dele, um machado encostado na parede.', opcoes: ['🍷 Aceitar o drinque', '🪓 Pegar o machado'] },
+    { texto: 'A voz no interfone diz: venha brincar conosco, para sempre. O labirinto de cerca viva te espera lá fora.', opcoes: ['🌿 Entrar no labirinto', '🏃 Fugir pelo saguão'] },
+  ]},
+  { titulo: '🎈 *DERRY — OS ESGOTOS* — IT, A Coisa', passos: [
+    { texto: 'Chuva em Derry. Um balão vermelho flutua sozinho na sarjeta, e uma voz lá embaixo sussurra: flutua...', opcoes: ['🎈 Seguir o balão', '🏃 Sair da chuva'] },
+    { texto: 'A casa da rua Neibolt rangeu sozinha. A porta do porão abriu e o cheiro de esgoto subiu.', opcoes: ['⬇️ Descer no porão', '🪟 Entrar pela janela'] },
+    { texto: 'Ele apareceu: o palhaço. Sorriso demais, olhos demais. Ele pergunta se você quer um balão.', opcoes: ['🤡 Aceitar o balão', '🔦 Apontar a luz nele'] },
+  ]},
+  { titulo: '📼 *O POÇO* — O Chamado', passos: [
+    { texto: 'A TV ligou sozinha. Chiado, e depois uma fita: imagens sem sentido, um poço, uma menina de cabelo na cara.', opcoes: ['📺 Assistir até o fim', '🔌 Desligar a TV'] },
+    { texto: 'O telefone tocou. Sete dias, disse a voz. Na parede, pegadas molhadas que vão até o quarto.', opcoes: ['📞 Atender de novo', '👣 Seguir as pegadas'] },
+    { texto: 'O poço. Lá embaixo, ela. Samara subiu pela parede e agora tá atrás de você.', opcoes: ['🪨 Jogar a pedra no poço', '🏃 Correr da casa'] },
+  ]},
+  { titulo: '🔪 *CASA AMITYVILLE*', passos: [
+    { texto: 'A casa respira. As janelas parecem olhos e a porta da frente abriu sozinha pra você.', opcoes: ['🏠 Entrar pela porta', '🪟 Espiar pela janela'] },
+    { texto: 'No porão, o cheiro de sangue seco. Uma mancha vermelha no chão tem o formato de uma pessoa.', opcoes: ['🩸 Tocar na mancha', '⬆️ Subir correndo'] },
+    { texto: 'As vozes da casa começaram a gritar seu nome. Get out! Get out!', opcoes: ['😱 Sair gritando', '🕯️ Acender uma vela'] },
+  ]},
+  { titulo: '👻 *A CASA DA FAZENDA* — Invocação do Mal', passos: [
+    { texto: 'Uma fazenda isolada, 3h07 da manhã — o relógio parou. A boneca Annabelle tá na cadeira de balanço. Sozinha.', opcoes: ['🪆 Pegar a boneca', '⏰ Olhar o relógio parado'] },
+    { texto: 'O porão tem uma porta trancada com correntes e barulho de alguém batendo por dentro.', opcoes: ['⛓️ Abrir as correntes', '🙏 Rezar e subir'] },
+    { texto: 'As luzes apagaram. Uma voz de criança sussurrou no seu ouvido: quer brincar de esconde-esconde?', opcoes: ['🙈 Brincar de esconder', '🏃 Fugir da fazenda'] },
+  ]},
+  { titulo: '😱 *WOODSBOORO* — Pânico', passos: [
+    { texto: 'O telefone tocou. Uma voz rouca: qual seu filme de terror favorito? A faca brilhou na cozinha.', opcoes: ['📞 Continuar no telefone', '🔪 Pegar a faca'] },
+    { texto: 'A máscara branca apareceu na janela. Ghostface. Ele tá dentro da casa agora.', opcoes: ['🏃 Correr pra rua', '🚪 Se trancar no quarto'] },
+    { texto: 'A TV mostra o noticiário: mais um ataque em Woodsboro. E atrás de você, passos.', opcoes: ['📺 Assistir o noticiário', '🔦 Iluminar o corredor'] },
+  ]},
+  { titulo: '🌫️ *SILENT HILL*', passos: [
+    { texto: 'A névoa engoliu a cidade. Sirenes ao longe, e na rua uma escola com a porta aberta, cheia de sangue seco.', opcoes: ['🏫 Entrar na escola', '🌫️ Andar na névoa'] },
+    { texto: 'O rádio começou a chiar — tem algo perto. Um homem de cabeça de pirâmide arrasta uma espada gigante no corredor.', opcoes: ['🎭 Enfrentar o Pyramid Head', '🏃 Se esconder no armário'] },
+    { texto: 'O hospital Brookhaven. No fim do corredor, uma enfermeira sem rosto te espera com uma seringa.', opcoes: ['💉 Aceitar a seringa', '🚪 Entrar no elevador'] },
+  ]},
+  { titulo: '🏚️ *MANSÃO SPENCER* — Resident Evil', passos: [
+    { texto: 'Trovão lá fora. Uma mansão cheia de quadros que te olham e dois corredores: um com cheiro de mofo, outro com som de garras.', opcoes: ['🖼️ Seguir o corredor de quadros', '🐾 Seguir o som de garras'] },
+    { texto: 'Um laboratório secreto atrás da estante. Frascos verdes, um zumbi preso numa maca e uma chave com o símbolo da Umbrella.', opcoes: ['🔑 Pegar a chave', '🧪 Abrir um frasco'] },
+    { texto: 'O Tyrant acordou. Ele atravessou a parede e o helicóptero lá fora já tá partindo.', opcoes: ['🚁 Correr pro helicóptero', '🔫 Atirar no Tyrant'] },
+  ]},
+  { titulo: '🍕 *A PIZZARIA* — Five Nights at Freddy\'s', passos: [
+    { texto: 'Meia-noite na pizzaria. As câmeras mostram o palco vazio — os animatrônicos sumiram. A porta da esquerda rangeu.', opcoes: ['📹 Olhar as câmeras', '🚪 Trancar a porta'] },
+    { texto: 'Freddy tá no corredor, cantando baixinho. A luz pisca e ele some. O telefone do cara da noite tocou.', opcoes: ['📞 Atender o telefone', '🔦 Apontar a luz no corredor'] },
+    { texto: 'As 6h da manhã tão chegando. Foxy correu pelo corredor e a porta tá sem energia.', opcoes: ['🔋 Esperar a energia voltar', '🏃 Correr pro palco'] },
+  ]},
+  { titulo: '🏭 *A FÁBRICA DE BRINQUEDOS* — Poppy Playtime', passos: [
+    { texto: 'Uma fábrica abandonada cheia de brinquedos com olhos. O Huggy Wuggy gigante te observa do alto da prateleira.', opcoes: ['🧸 Falar com o Huggy', '🏭 Entrar na linha de montagem'] },
+    { texto: 'A ventilação tá aberta e tem algo se arrastando lá dentro. Um GrabPack verde brilha no chão.', opcoes: ['🟢 Pegar o GrabPack', '🕳️ Entrar na ventilação'] },
+    { texto: 'A Mommy Long Legs desceu do teto com os braços esticados, sorrindo demais.', opcoes: ['🕷️ Encarar a Mommy', '🏃 Fugir pela saída de emergência'] },
+  ]},
+  { titulo: '🏥 *MANICÔMIO MOUNT MASSIVE* — Outlast', passos: [
+    { texto: 'Você entrou no manicômio com uma câmera e pouca bateria. Os corredores tão escuros e tem gente rindo nas celas.', opcoes: ['📹 Ligar a visão noturna', '🔦 Economizar bateria'] },
+    { texto: 'O Chris Walker apareceu no fim do corredor. Ele é grande demais pra essa porta. E tá vindo.', opcoes: ['🏃 Correr pro elevador', '🙈 Se esconder no armário'] },
+    { texto: 'O pátio. O Walrider tá no ar, uma nuvem de escuridão com olhos. A saída tá logo ali.', opcoes: ['🌑 Atravessar a nuvem', '🏃 Pular o muro'] },
+  ]},
+  { titulo: '🚪 *O HOTEL* — Doors', passos: [
+    { texto: 'Um hotel sem fim. Cada porta tem um número e atrás de cada uma pode ter qualquer coisa. A porta 50 rangeu.', opcoes: ['🚪 Abrir a porta 50', '⬆️ Subir pro andar de cima'] },
+    { texto: 'Os olhos... centenas de olhos no escuro. O Seek tá vindo, e o corredor é longo demais.', opcoes: ['🏃 Correr do Seek', '🛏️ Se esconder debaixo da cama'] },
+    { texto: 'A Figure tá na biblioteca, cega, mas ouvindo tudo. Cada passo seu ecoa no silêncio.', opcoes: ['📚 Andar devagar na biblioteca', '🔑 Pegar a chave correndo'] },
   ]},
 ];
 const escolhasPendentes = new Map();
@@ -6839,7 +6911,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '📊 *Progresso*',
           '• #rankanomalia — quem sobreviveu mais',
           '• #insignias — suas insígnias e itens',
-          '• #diario — sua coleção de anomalias (quantos % já viu)',
+          '• #diarioanomalia — sua coleção de anomalias (quantos % já viu)',
           '• #missaosemanal — missão da semana + resgate',
           '• #maldicao — sua maldição/bênção longa',
           '• #anomaliadodia — o evento especial de hoje (prêmio dobrado)',
@@ -6853,7 +6925,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
       // #diario — colecao de anomalias vividas.
-      if (comando === 'diario') {
+      if (comando === 'diarioanomalia') {
         const jogD = jogadorRpg(RPG, remetente);
         const d = diarioAnomalia(jogD);
         const tot = { eventos: ANOMALIAS.length, enigmas: ENIGMAS_ANOMALIA.length, cursed: EFEITOS_CURSED.length, labirintos: ESCOLHAS_ANOMALIA.length };
@@ -6914,7 +6986,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
       // #anomaliadupla — enigma em dupla.
       if (comando === 'anomaliadupla') {
-        const alvoD = (msg.mentionedJid || [])[0] || null;
+        const alvoD = extrairAlvo(msg, args) || null;
         if (!alvoD) { await responder('👥 Usa assim: #anomaliadupla @pessoa — vocês dois enfrentam um enigma juntos!'); return; }
         if (alvoD === remetente) { await responder('👥 Você não pode fazer dupla consigo mesmo...'); return; }
         if (duplasAnomalia.has(chatId)) { await responder('👥 Já tem uma dupla jogando aqui. Espera acabar.'); return; }
@@ -6943,7 +7015,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (!lojaAnomalia(jogV)[listaV].includes(itemV.id)) { await responder(`🏴‍☠️ Você não tem *${itemV.nome}* pra vender.`); return; }
         lojaAnomalia(jogV)[listaV] = lojaAnomalia(jogV)[listaV].filter((x) => x !== itemV.id);
         if (jogV.anomaliaCopias) delete jogV.anomaliaCopias[itemV.id];
-        mercadoAnomalia.push({ id: itemV.id, nome: itemV.nome, preco: precoV, vendedor: remetente, ts: Date.now() });
+        mercadoAnomalia.push({ id: itemV.id, nome: itemV.nome, preco: precoV, vendedor: remetente, copia: (jogV.anomaliaCopias || {})[itemV.id] || null, ts: Date.now() });
         salvarMercadoAnomalia(); salvarRpgThrottled();
         await responder(`🏴‍☠️ *À venda!* ${itemV.nome} por *${precoV.toLocaleString('pt-BR')} moedas* no mercado. Quem quiser: #comprarmercado ${mercadoAnomalia.length}`);
         return;
@@ -6965,6 +7037,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const vendK = jogadorRpg(RPG, of.vendedor);
           vendK.moedas = (vendK.moedas || 0) + of.preco;
           lojaAnomalia(jogK)[listaK].push(itemK.id);
+          if (of.copia) { if (!jogK.anomaliaCopias || typeof jogK.anomaliaCopias !== 'object') jogK.anomaliaCopias = {}; jogK.anomaliaCopias[itemK.id] = of.copia; if (!Array.isArray(jogK.titulos)) jogK.titulos = []; if (of.copia === 1) { const titK = `🥇 Primeira Cópia — ${itemK.nome}`; if (!jogK.titulos.includes(titK)) jogK.titulos.push(titK); } }
           if (itemK.unico || itemK.limitado) transferirExclusivoAnomalia(itemK.id, of.vendedor, remetente);
           mercadoAnomalia.splice(numK - 1, 1);
           salvarMercadoAnomalia(); salvarRpgThrottled();
