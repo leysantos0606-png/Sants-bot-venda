@@ -1566,7 +1566,22 @@ const CHEFES_ANOMALIA = [
 ];
 const chefesAnomalia = new Map();
 const vigiasTrabalho = new Map();
-const rolagemClassePendente = new Map(); // #rolarclasse: classe rolada esperando 1 (ficar) ou 2 (jogar fora), 10 min.
+const rolagemClassePendente = new Map(); // #rolarclasse: classe rolada esperando 1 (ficar) ou 2 (jogar fora), 30 min.
+// Busca a rolagem pendente: mapa (chave e alt, p/ LID/telefone) e depois o registro salvo no jogador (sobrevive a reinício).
+function buscarRolagemPendente(chave, chaveAlt, jog, jogAlt) {
+  return rolagemClassePendente.get(chave)
+    || (chaveAlt && chaveAlt !== chave ? rolagemClassePendente.get(chaveAlt) : null)
+    || (jog && jog.rolagemPendente)
+    || (jogAlt && jogAlt.rolagemPendente)
+    || null;
+}
+// Limpa a rolagem pendente (mapa + registro salvo no jogador). Quem chama salva depois.
+function limparRolagemClasse(chave, chaveAlt, jog, jogAlt) {
+  rolagemClassePendente.delete(chave);
+  if (chaveAlt && chaveAlt !== chave) rolagemClassePendente.delete(chaveAlt);
+  if (jog) delete jog.rolagemPendente;
+  if (jogAlt) delete jogAlt.rolagemPendente;
+}
 // #trabalhar virou jogo de vigia: alguem bate na porta e voce decide se e pessoa
 // de verdade ou anomalia disfarcada. Paga SO em moedas (Gold e do #menugold).
 const SUSPEITOS_TRABALHO = [
@@ -5131,7 +5146,11 @@ async function iniciar() {
       if (vig) {
         const palpite = (tV === '1' || /^(pessoa|humano|humana|deixa|deixa entrar|entra|real|verdade|de verdade)$/.test(tV)) ? 'pessoa'
           : ((tV === '2' || /^(anomalia|monstro|barra|barrar|nao|não|falso|falsa|impostor|impostora)$/.test(tV)) ? 'anomalia' : null);
-        if (Date.now() - vig.ts >= 10 * 60000) {
+        const rolV = rolagemClassePendente.get(chaveV);
+        const rolMaisRecente = !!(rolV && rolV.ts > vig.ts);
+        if (palpite && rolMaisRecente) {
+          // A rolagem de classe é mais recente que o turno: o "1"/"2" é dela, não do vigia.
+        } else if (Date.now() - vig.ts >= 10 * 60000) {
           vigiasTrabalho.delete(chaveV);
           if (palpite) {
             await sock.sendMessage(chatId, { text: '👁️ O turno acabou — a pessoa foi embora e você não decidiu. Volta daqui a 1h com #trabalhar.' }, { quoted: msg }).catch(() => {});
@@ -5174,25 +5193,30 @@ async function iniciar() {
     // Escolha da classe rolada (#rolarclasse): 1 = ficar, 2 = jogar fora (o valor não volta).
     {
       const chaveR = `${chatId}:${remetente}`;
-      const rol = rolagemClassePendente.get(chaveR);
+      const chaveRAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
+      const jogR = jogadorRpg(RPG, remetente);
+      const jogRAlt = remetenteAlt ? RPG[remetenteAlt] : null;
+      const rol = buscarRolagemPendente(chaveR, chaveRAlt, jogR, jogRAlt);
       const tR = String(texto || '').trim().toLowerCase();
       if (rol) {
         const escolha = (tR === '1' || /^(ficar|fico|quero|sim|usar|pegar)$/.test(tR)) ? 'ficar'
           : ((tR === '2' || /^(jogar fora|jogar|descartar|descarto|nao|não|fora|não quero)$/.test(tR)) ? 'descartar' : null);
-        if (Date.now() - rol.ts >= 10 * 60000) {
-          rolagemClassePendente.delete(chaveR);
+        if (Date.now() - rol.ts >= 30 * 60000) {
+          limparRolagemClasse(chaveR, chaveRAlt, jogR, jogRAlt);
+          salvarRpgAgora();
           if (escolha) {
             await sock.sendMessage(chatId, { text: '⏰ O tempo acabou — a classe rolada foi jogada fora. Você continua com a sua atual.' }, { quoted: msg }).catch(() => {});
             return;
           }
           // Expirou sem resposta: limpa em silêncio e deixa o comando seguir.
         } else if (escolha === 'descartar') {
-          rolagemClassePendente.delete(chaveR);
+          limparRolagemClasse(chaveR, chaveRAlt, jogR, jogRAlt);
+          salvarRpgAgora();
           const cD = CLASSES_RPG[rol.id];
           await sock.sendMessage(chatId, { text: `🗑️ Você jogou fora ${cD.emoji} *${cD.nome}*. Sua classe atual continua a mesma. (O valor não volta.)` }, { quoted: msg }).catch(() => {});
           return;
         } else if (escolha === 'ficar') {
-          const jog = jogadorRpg(RPG, remetente);
+          const jog = (jogR && jogR.rolagemPendente) ? jogR : (jogRAlt && jogRAlt.rolagemPendente ? jogRAlt : jogR);
           const cN = CLASSES_RPG[rol.id];
           const guardadas = classesGuardadas(jog);
           const atualId = jog.classe;
@@ -5212,7 +5236,7 @@ async function iniciar() {
           } else {
             jog.classe = rol.id;
           }
-          rolagemClassePendente.delete(chaveR);
+          limparRolagemClasse(chaveR, chaveRAlt, jogR, jogRAlt);
           const statsR = estatisticasRpg(jog);
           jog.hpAtual = statsR.hpMax;
           jog.manaAtual = statsR.manaMax;
@@ -8322,7 +8346,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -8383,8 +8407,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'rolarclasse') {
           const jogR = jogadorRpg(RPG, remetente);
           const chaveR = `${chatId}:${remetente}`;
-          if (rolagemClassePendente.has(chaveR)) {
-            const pendR = CLASSES_RPG[rolagemClassePendente.get(chaveR).id];
+          const chaveRAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
+          const jogRAlt = remetenteAlt ? RPG[remetenteAlt] : null;
+          let pendenteR = buscarRolagemPendente(chaveR, chaveRAlt, jogR, jogRAlt);
+          if (pendenteR && Date.now() - pendenteR.ts >= 30 * 60000) { limparRolagemClasse(chaveR, chaveRAlt, jogR, jogRAlt); salvarRpgAgora(); pendenteR = null; }
+          if (pendenteR) {
+            const pendR = CLASSES_RPG[pendenteR.id];
             await responder(`🎲 Você já rolou ${pendR.emoji} *${pendR.nome}* e ainda não decidiu! Responde *1* (ficar) ou *2* (jogar fora).`);
             return;
           }
@@ -8394,13 +8422,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (temClasseValida) jogR.moedas -= precoRoleta;
           const idR = rolarClasseAmaldicoada(eventoNatalAtivo());
           const cR = CLASSES_RPG[idR];
-          salvarRpgAgora(); // o desconto fica salvo mesmo se não responder
           if (idR === jogR.classe) {
+            salvarRpgAgora();
             await responder(`🎲 Veio a MESMA classe que você já usa: ${cR.emoji} *${cR.nome}*! Nada mudou — o valor não volta.`);
             return;
           }
+          jogR.rolagemPendente = { id: idR, ts: Date.now() };
           rolagemClassePendente.set(chaveR, { id: idR, ts: Date.now() });
-          await responder(`🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 10 min pra decidir — ou escreve ficar/jogar fora.`);
+          if (chaveRAlt && chaveRAlt !== chaveR) rolagemClassePendente.set(chaveRAlt, { id: idR, ts: Date.now() });
+          salvarRpgAgora(); // o desconto e a rolagem ficam salvos mesmo se não responder (nem se reiniciar)
+          await responder(`🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 30 min pra decidir — ou escreve ficar/jogar fora.`);
           return;
         }
         if (comando === 'classe') {
@@ -8456,6 +8487,23 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           salvarRpgAgora();
           const cD = CLASSES_RPG[alvoId];
           await responder(`🗑️ Você jogou fora ${cD.emoji} *${cD.nome}*. Ela se foi... pra sempre. (Guardadas: ${guardadas.length}/5)`);
+          return;
+        }
+        if (comando === 'restaurarclasse') {
+          if (!souDonoOuSub) { await responder('👑 Só o dono e a subdona restauram classe.'); return; }
+          const alvo = extrairAlvo(msg, partes);
+          if (!alvo) { await responder('📦 Use: #restaurarclasse @pessoa <nome da classe>'); return; }
+          const nomeArg = (partes || []).slice(2).join(' ').trim() || (partes || []).slice(1).join(' ').trim();
+          const norm = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+          const idClasse = Object.keys(CLASSES_RPG).find((id) => norm(CLASSES_RPG[id].nome) === norm(nomeArg) || id === norm(nomeArg) || norm(CLASSES_RPG[id].nome).includes(norm(nomeArg)));
+          if (!idClasse) { await responder('❓ Não achei essa classe. Ex.: #restaurarclasse @Momor Ceifador'); return; }
+          const outro = jogadorRpg(RPG, alvo);
+          const guardadas = classesGuardadas(outro);
+          if (outro.classe === idClasse || guardadas.includes(idClasse)) { await responder(`A pessoa já tem ${CLASSES_RPG[idClasse].emoji} *${CLASSES_RPG[idClasse].nome}* (em uso ou guardada).`); return; }
+          if (guardadas.length >= 5) { await responder('📦 Armazenamento da pessoa tá cheio (5/5)! Libera com #descartarclasse e tenta de novo.'); return; }
+          guardadas.push(idClasse);
+          salvarRpgAgora();
+          await responder(`✅ ${CLASSES_RPG[idClasse].emoji} *${CLASSES_RPG[idClasse].nome}* restaurada e guardada pra @${alvo.split('@')[0]}! Ela troca com #trocarclasse.`, { mentions: [alvo] });
           return;
         }
         if (comando === 'profissoes') {
@@ -12217,6 +12265,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           { data: '2026-12-11', texto: '🎄 Evento de Natal no #anomalia: presentes, labirintos e eventos de Natal — só até 25/12!' },
           { data: '2026-12-11', texto: '👹 #rolarclasse — 6 classes amaldiçoadas de Natal (tem Krampus!) — só até 25/12, 1º rolê grátis' },
           { data: '2026-12-11', texto: '📦 #minhasclasses | #trocarclasse | #descartarclasse — guarda até 5 classes (as de Natal ficam pra sempre)' },
+          { data: '2026-12-11', texto: '🔧 #minhasclasses funcionando + rolagem salva (não some se reiniciar) + #restaurarclasse p/ dono/subdona devolver classe perdida' },
           { data: '2026-12-11', texto: '🛒 #loja unificada com a #lojaanomalia — 89 itens em moedas' },
           { data: '2026-12-11', texto: '👁️ #trabalhar virou Turno de Vigia — responde 1 (pessoa) ou 2 (anomalia)' },
           { data: '2026-12-11', texto: '💀 #chefe — 22 chefes, escolha lutar ou fugir' },
