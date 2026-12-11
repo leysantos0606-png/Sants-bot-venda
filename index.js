@@ -6915,6 +6915,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const idxDiaAn = eventoDoDiaAnomalia();
         const chaveEn = `${chatId}:${remetente}`;
         const jogAn = jogadorRpg(RPG, remetente);
+        const esperaAn = 5 * 60 * 1000 - (Date.now() - (jogAn.ultimoAnomalia || 0));
+        if (esperaAn > 0) { await responder(`🌀 A anomalia ainda tá se formando... tenta de novo em ${Math.ceil(esperaAn / 60000)} min.`); return; }
+        jogAn.ultimoAnomalia = Date.now();
         const stAn = statsAnomalia(jogAn); stAn.jogadas++;
         const lojaAn = lojaAnomalia(jogAn);
         let avisoEntidadeAn = '';
@@ -8142,7 +8145,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const profissao = PROFISSOES_RPG[eu.profissao];
           const empregos = ['entregador de lanterna','caçador de fantasmas','vendedor de figurinhas','programador','entregador de pizza'];
           const nomeTrabalho = profissao ? profissao.nome.toLowerCase() : empregos[Math.floor(Math.random() * empregos.length)];
-          const ganho = Math.floor((80 + Math.floor(Math.random() * 171)) * (profissao?.bonus || 1) * (eventoFimDeSemana() ? 1.5 : 1));
+          const ganho = Math.floor((200 + Math.floor(Math.random() * 301)) * (profissao?.bonus || 1) * (eventoFimDeSemana() ? 1.5 : 1));
           eu.moedas += ganho;
           eu.xp += 20;
           eu.ultimoTrabalho = Date.now();
@@ -8910,11 +8913,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           eu.ultimoPescar = Date.now();
           const peixes = [
-            { nome: 'Peixe Comum', emoji: '🐟', moedas: 60, xp: 15, chance: 0.45 },
-            { nome: 'Peixe Tropical', emoji: '🐠', moedas: 120, xp: 25, chance: 0.3 },
-            { nome: 'Polvo Fofo', emoji: '🐙', moedas: 220, xp: 40, chance: 0.15 },
-            { nome: 'Peixe Dourado', emoji: '🌟', moedas: 400, xp: 70, chance: 0.07, gold: 500 },
-            { nome: 'Tesouro do Lago', emoji: '🎁', moedas: 600, xp: 90, chance: 0.03, gold: 1200 },
+            { nome: 'Peixe Comum', emoji: '🐟', moedas: 80, xp: 15, chance: 0.45 },
+            { nome: 'Peixe Tropical', emoji: '🐠', moedas: 160, xp: 25, chance: 0.3 },
+            { nome: 'Polvo Fofo', emoji: '🐙', moedas: 300, xp: 40, chance: 0.15 },
+            { nome: 'Peixe Dourado', emoji: '🌟', moedas: 550, xp: 70, chance: 0.07, gold: 500 },
+            { nome: 'Tesouro do Lago', emoji: '🎁', moedas: 800, xp: 90, chance: 0.03, gold: 1200 },
           ];
           let sorteio = Math.random();
           let peixe = peixes[0];
@@ -8947,11 +8950,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           eu.ultimoMinerar = Date.now();
           const minerios = [
-            { nome: 'Pedra Comum', emoji: '🪨', moedas: 50, xp: 15 },
-            { nome: 'Carvão', emoji: '⬛', moedas: 100, xp: 25 },
-            { nome: 'Ferro', emoji: '⚙️', moedas: 200, xp: 40 },
-            { nome: 'Cristal Fantasma', emoji: '💎', moedas: 450, xp: 80, gold: 400 },
-            { nome: 'Veio de Gold', emoji: '🌟', moedas: 300, xp: 90, gold: 1500 },
+            { nome: 'Pedra Comum', emoji: '🪨', moedas: 70, xp: 15 },
+            { nome: 'Carvão', emoji: '⬛', moedas: 140, xp: 25 },
+            { nome: 'Ferro', emoji: '⚙️', moedas: 280, xp: 40 },
+            { nome: 'Cristal Fantasma', emoji: '💎', moedas: 600, xp: 80, gold: 400 },
+            { nome: 'Veio de Gold', emoji: '🌟', moedas: 400, xp: 90, gold: 1500 },
           ];
           const minerio = minerios[Math.floor(Math.random() * minerios.length)];
           const bonus = (eu.profissao === 'minerador' ? 1.5 : 1) * (eu.inventario?.picareta ? 1.5 : 1);

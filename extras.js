@@ -103,10 +103,10 @@ export const MONSTROS_RPG = [
 ];
 
 export const MISSOES_RPG = [
-  { id: 'cacar3', nome: 'Caçar 3 monstros', tipo: 'monstros', meta: 3, moedas: 300, xp: 80 },
-  { id: 'vencer2', nome: 'Vencer 2 batalhas', tipo: 'vitorias', meta: 2, moedas: 350, xp: 90 },
-  { id: 'trabalhar2', nome: 'Trabalhar 2 vezes', tipo: 'trabalhos', meta: 2, moedas: 250, xp: 60 },
-  { id: 'ganhar500', nome: 'Ganhar 500 moedas', tipo: 'moedasGanhas', meta: 500, moedas: 300, xp: 70 },
+  { id: 'cacar3', nome: 'Caçar 3 monstros', tipo: 'monstros', meta: 3, moedas: 900, xp: 100 },
+  { id: 'vencer2', nome: 'Vencer 2 batalhas', tipo: 'vitorias', meta: 2, moedas: 1000, xp: 110 },
+  { id: 'trabalhar2', nome: 'Trabalhar 2 vezes', tipo: 'trabalhos', meta: 2, moedas: 800, xp: 80 },
+  { id: 'ganhar500', nome: 'Ganhar 500 moedas', tipo: 'moedasGanhas', meta: 500, moedas: 900, xp: 90 },
 ];
 
 export function novoJogadorRpg() {
