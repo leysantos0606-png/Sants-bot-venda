@@ -6167,7 +6167,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         return;
       }
-      if (comando === 'rvchoices' || comando === 'cancelarchoices' || comando === 'cancelar' && false) {
+      if (comando === 'rvchoices' || comando === 'cancelarchoices') {
         const papelRv = await motivoProtegido(sock, remetente);
         if (papelRv !== 'dono' && papelRv !== 'subdona') {
           await responder('🚫 Só o mestre e a mãe podem cancelar uma história do Choices.');
