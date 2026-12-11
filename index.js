@@ -859,6 +859,27 @@ async function verificarCoberturaIrmao(sock) {
   }
 }
 
+
+// #akinator — ela adivinha o personagem com perguntas sim/não (via IA).
+const jogosAkinator = new Map();
+async function passoAkinator(sock, chatId, msg, chave, estado) {
+  const lista = estado.historico.map((h, i) => `${i + 1}. ${h.pergunta} -> ${h.resposta}`).join('\n') || '(nenhuma ainda)';
+  const podePalpitar = estado.historico.length >= 8;
+  const prompt = `Você é a Sants jogando Akinator. A pessoa pensou num personagem (anime, desenho, filme, jogo, famoso ou pessoa real conhecida). Faça perguntas de sim ou não para adivinhar. Perguntas e respostas até agora:\n${lista}\nPalpites errados: ${estado.errados.join(', ') || 'nenhum'}\nResponda SOMENTE em um destes formatos, sem mais nada:\nPERGUNTA: <pergunta curta de sim ou não, sem repetir pergunta já feita>\n${podePalpitar ? 'ou, se já tiver certeza razoável:\nPALPITE: <nome do personagem>' : ''}`;
+  let saida = '';
+  try { saida = (await responderComIA({ texto: prompt, prefixo: PREFIXO })).texto || ''; } catch {}
+  const mPalpite = saida.match(/PALPITE:\s*(.+)/i);
+  const mPergunta = saida.match(/PERGUNTA:\s*(.+)/i);
+  if (mPalpite && podePalpitar) {
+    estado.palpite = mPalpite[1].trim().slice(0, 80);
+    await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS*\n\n👻 Já sei! É *${estado.palpite}*?\nResponde *sim* ou *não*.` }, { quoted: msg }).catch(() => {});
+    return;
+  }
+  const pergunta = (mPergunta ? mPergunta[1] : saida).trim().slice(0, 200) || 'É um personagem de anime?';
+  estado.perguntaAtual = pergunta;
+  await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS* — pergunta ${estado.historico.length + 1}\n\n👻 ${pergunta}\n\nResponde: *sim*, *não* ou *não sei*` }, { quoted: msg }).catch(() => {});
+}
+
 // Aniversário do grupo: 1 mês, 3, 6 meses, 1 ano, 2 anos...
 const ultimaChecagemAniversario = new Map();
 async function verificarAniversarioGrupo(sock, chatId) {
@@ -3896,6 +3917,43 @@ async function iniciar() {
     // quem não é dono/subdona — comandos e conversa com IA.
     if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub) return;
     const texto = extrairTexto(msg);
+    // Respostas do Akinator (sim/não/não sei/parar) de quem tá jogando.
+    {
+      const chaveAk = `${chatId}:${remetente}`;
+      const jogoAk = jogosAkinator.get(chaveAk);
+      const tAk = String(texto || '').trim().toLowerCase().replace(/[.!?]+$/, '');
+      if (jogoAk && Date.now() - jogoAk.ts < 15 * 60000 && /^(sim|nao|não|nao sei|não sei|provavelmente|talvez|parar|cancelar|sair)$/.test(tAk)) {
+        jogoAk.ts = Date.now();
+        if (/^(parar|cancelar|sair)$/.test(tAk)) {
+          jogosAkinator.delete(chaveAk);
+          await sock.sendMessage(chatId, { text: '🔮 Jogo encerrado. Quando quiser, chama #akinator de novo. 👻' }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        if (jogoAk.palpite) {
+          if (tAk === 'sim') {
+            jogosAkinator.delete(chaveAk);
+            await sock.sendMessage(chatId, { text: `🎉 *ACERTEI!* Era *${jogoAk.palpite}* mesmo! 👻🏮\nA Sants lê mentes, mortais.` }, { quoted: msg }).catch(() => {});
+            return;
+          }
+          jogoAk.errados.push(jogoAk.palpite); jogoAk.palpite = null;
+          if (jogoAk.errados.length >= 3 || jogoAk.historico.length >= 25) {
+            jogosAkinator.delete(chaveAk);
+            await sock.sendMessage(chatId, { text: '😵 Desisto! Você venceu dessa vez. Me conta quem era? 👻' }, { quoted: msg }).catch(() => {});
+            return;
+          }
+          await passoAkinator(sock, chatId, msg, chaveAk, jogoAk);
+          return;
+        }
+        jogoAk.historico.push({ pergunta: jogoAk.perguntaAtual || '?', resposta: tAk });
+        if (jogoAk.historico.length >= 25) {
+          jogosAkinator.delete(chaveAk);
+          await sock.sendMessage(chatId, { text: '😵 25 perguntas e nada... você venceu! Me conta quem era? 👻' }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        await passoAkinator(sock, chatId, msg, chaveAk, jogoAk);
+        return;
+      }
+    }
     // Dono/subdona encerra ("chega") ou reabre a conversa entre irmãos.
     if (ehGrupoMsg && souDonoOuSub && texto) {
       const tDono = normalizarTchau(texto);
@@ -5339,6 +5397,17 @@ async function iniciar() {
             await responder(`📢 *Status dos grupos*\n\n👥 Grupos: ${todos.length}\n🧑 Membros no total: ${membros}\n🛡️ Sou admin em: ${adm}\n🏠 Com aluguel ativo: ${comAluguel}\n⏱️ Online há: ${formatarUptime(Date.now() - INICIO)}`);
           }
         } catch { await responder('👻 Não consegui listar os grupos agora.'); }
+        return;
+      }
+
+
+      // #akinator — pensa num personagem que ela adivinha.
+      if (comando === 'akinator') {
+        const chaveAk = `${chatId}:${remetente}`;
+        const estadoAk = { historico: [], errados: [], palpite: null, perguntaAtual: null, ts: Date.now() };
+        jogosAkinator.set(chaveAk, estadoAk);
+        await responder('🔮 *AKINATOR DA SANTS*\n\n👻 Pensa num personagem (anime, desenho, filme, jogo ou famoso) e não me conta!\nVou fazer perguntas, responde *sim*, *não* ou *não sei*. Pra parar: *parar*.');
+        await passoAkinator(sock, chatId, msg, chaveAk, estadoAk);
         return;
       }
 
