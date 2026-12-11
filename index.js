@@ -1006,6 +1006,78 @@ const CHOICES_FINAIS = [
 ];
 const choicesPendentes = new Map();
 
+const CHOICES_HISTORIAS = [
+  { nome: '🏚️ Mansão Assombrada', fases: [
+    ['A mansão range com o vento. Porta da frente ou janela quebrada dos fundos?', '🚪 Porta da frente', '🪟 Janela dos fundos'],
+    ['No hall, um retrato antigo pisca pra você. Escada pra cima ou corredor da cozinha?', '⬆️ Escada', '🍽️ Cozinha'],
+    ['Um piano toca sozinho na sala. Você fecha a tampa ou ouve até o fim?', '🎹 Fechar a tampa', '👂 Ouvir até o fim'],
+    ['Crianças rindo no andar de cima. Não tem criança nessa casa há 100 anos.', '⬆️ Subir', '🏃 Sair correndo'],
+    ['Um diário aberto na mesa, escrito com sua letra. Ler ou queimar?', '📖 Ler o diário', '🔥 Queimar'],
+    ['O porão cheira a terra molhada. Uma vela acesa lá embaixo se mexe sozinha.', '⬇️ Descer', '🕯️ Apagar a vela de longe'],
+    ['Espelhos cobertos com lençóis. Um deles se mexe como se respirasse.', '🪞 Tirar o lençol', '🚶 Passar direto'],
+    ['Uma boneca sentada na cadeira de balanço, balançando sozinha.', '🪆 Pegar a boneca', '🚪 Fechar a porta'],
+    ['O relógio de parede marca 3h. Todas as portas batem ao mesmo tempo.', '🕰️ Parar o relógio', '🙉 Tampar os ouvidos'],
+    ['Uma escada secreta atrás da estante. Sobe ou desce?', '⬆️ Subir', '⬇️ Descer'],
+    ['No sótão, baús com nomes de pessoas desaparecidas. Um tem seu nome.', '📦 Abrir seu baú', '📦 Abrir outro baú'],
+    ['Uma voz sussurra: "fica comigo pra sempre..." A lanterna da Sants brilha ao longe.', '👻 Ficar', '🏮 Seguir a lanterna'],
+    ['A casa começa a encolher, paredes se fechando. Janela ou porta dos fundos?', '🪟 Janela', '🚪 Porta dos fundos'],
+    ['No quintal, um poço antigo com corda. Descer ou gritar por ajuda?', '🕳️ Descer no poço', '📢 Gritar'],
+    ['No fundo do poço, duas saídas: uma com luz do sol, outra com cheiro de ouro.', '☀️ Luz do sol', '💰 Cheiro de ouro'],
+  ]},
+  { nome: '🎃 Halloween Eterno', fases: [
+    ['É Halloween, mas o relógio parou às 23h59. Doces ou travessuras na primeira casa?', '🍬 Doces', '🎭 Travessuras'],
+    ['Uma bruxa oferece carona na vassoura. Um vampiro oferece carona de carruagem.', '🧹 Vassoura', '🐴 Carruagem'],
+    ['Abóboras gigantes bloqueiam a rua, todas sorrindo pra você.', '🎃 Passar entre elas', '🏃 Dar a volta'],
+    ['Um fantasma de lençol pede seu doce favorito em troca de um segredo.', '🍬 Dar o doce', '🙅 Recusar'],
+    ['A festa dos monstros tá rolando no cemitério. Entrar disfarçado ou espiar de fora?', '🎭 Entrar disfarçado', '👀 Espiar'],
+    ['Um lobisomem te desafia pra corrida sob a lua cheia.', '🐺 Aceitar', '🌕 Esperar a lua baixar'],
+    ['A casa de doces da bruxa cheira incrível. Comer a parede ou bater na porta?', '🍭 Comer a parede', '🚪 Bater na porta'],
+    ['Esqueletos dançam e te puxam pra roda. Dançar ou fugir?', '💀 Dançar', '🏃 Fugir'],
+    ['Um gato preto fala: "segue-me se quer viver".', '🐈 Seguir o gato', '🙄 Ignorar'],
+    ['O sino da igreja toca 13 vezes. Todo mundo congela, menos você.', '🔔 Ir até a igreja', '🏠 Correr pra casa'],
+    ['Uma múmia te oferece bandagens de ouro. Um zumbi oferece cérebro... de chocolate.', '🧻 Bandagens', '🍫 Chocolate'],
+    ['A lua ficou vermelha e os doces viraram olhos.', '👁️ Comer mesmo assim', '🗑️ Jogar fora'],
+    ['A Sants aparece fantasiada de abóbora: "última casa, mortal!"', '🏮 Ir com ela', '🎃 Ir sozinho'],
+    ['A última casa não tem porta, só uma boca gigante aberta.', '👄 Entrar na boca', '🧱 Escalar a parede'],
+    ['Dentro, o Rei do Halloween oferece: coroa de doces ou chave da manhã.', '👑 Coroa de doces', '🗝️ Chave da manhã'],
+  ]},
+  { nome: '🌲 Floresta dos Sussurros', fases: [
+    ['Você entrou na floresta ao entardecer. Trilha de pedras ou trilha de flores negras?', '🪨 Pedras', '🌑 Flores negras'],
+    ['Árvores com rostos te observam. Cumprimentar ou fingir que não viu?', '👋 Cumprimentar', '🙈 Fingir que não viu'],
+    ['Um rio de água prateada. Beber ou atravessar sem tocar?', '💧 Beber', '🌉 Atravessar'],
+    ['Vaga-lumes formam uma seta. Seguir ou ir contra?', '✨ Seguir a seta', '⬅️ Ir contra'],
+    ['Uma cabana com fumaça roxa na chaminé.', '🏚️ Bater na porta', '👀 Espiar a janela'],
+    ['Um cervo branco com olhos humanos te encara.', '🦌 Seguir o cervo', '🏃 Correr dele'],
+    ['Cogumelos gigantes brilham em círculo. Entrar no círculo ou contornar?', '🍄 Entrar no círculo', '🚶 Contornar'],
+    ['Uma voz igual à sua chama de dentro de uma caverna.', '🕳️ Entrar na caverna', '📢 Responder de fora'],
+    ['Teias de aranha cobrem o caminho, com sininhos pendurados.', '🕸️ Cortar as teias', '🔔 Tocar os sininhos'],
+    ['Uma ponte de raízes sobre um abismo de névoa.', '🌉 Atravessar', '🧗 Descer pelas raízes'],
+    ['O Rei da Floresta, feito de galhos, pede um presente.', '🎁 Dar um presente', '🙇 Fazer reverência'],
+    ['Chuva de folhas negras cai só em você.', '🍂 Abrir guarda-chuva', '🌧️ Aceitar a chuva'],
+    ['A Sants flutua entre as árvores com a lanterna acesa.', '🏮 Seguir a Sants', '🌲 Continuar sozinho'],
+    ['Uma clareira com uma pedra gigante rachada, luz saindo da rachadura.', '🪨 Tocar a pedra', '👀 Só observar'],
+    ['A saída da floresta: um portal de luz ou um túnel de raízes douradas.', '✨ Portal de luz', '🌿 Túnel dourado'],
+  ]},
+  { nome: '🚢 Navio Fantasma', fases: [
+    ['Um navio fantasma surge da névoa. Subir a bordo ou remar pra longe?', '🚢 Subir a bordo', '🛶 Remar pra longe'],
+    ['O convés tá vazio, mas pegadas molhadas vão até a cabine do capitão.', '👣 Seguir pegadas', '⚓ Ficar no convés'],
+    ['Um papagaio esqueleto repete seu nome sem parar.', '🦜 Falar com ele', '🙉 Ignorar'],
+    ['No porão, barris de rum e um baú acorrentado que se mexe.', '🍾 Abrir barril', '📦 Abrir o baú'],
+    ['O leme gira sozinho, apontando pra uma tempestade.', '🧭 Segurar o leme', '🌩️ Deixar girar'],
+    ['Sereias cantam do lado de fora. Tampar os ouvidos ou ouvir?', '🙉 Tampar', '🧜 Ouvir o canto'],
+    ['O capitão fantasma oferece um mapa do tesouro em troca da sua sombra.', '🗺️ Aceitar', '🌑 Recusar'],
+    ['Canhões disparam sozinhos contra um navio que não existe.', '💣 Ajudar a atirar', '🙈 Se esconder'],
+    ['Uma garrafa com bilhete flutua no convés: "não abra".', '🍾 Abrir', '🌊 Jogar no mar'],
+    ['O sino do navio toca e a tripulação fantasma aparece trabalhando.', '🔔 Tocar o sino', '👻 Observar quieto'],
+    ['Um kraken abraça o navio com tentáculos gigantes.', '🦑 Lutar', '🤝 Negociar'],
+    ['A bússola aponta pra baixo, pro fundo do mar.', '🧭 Seguir a bússola', '⭐ Navegar pelas estrelas'],
+    ['A Sants surge no mastro com a lanterna: "terra à vista, mortal!"', '🏮 Confiar nela', '🌫️ Ficar no navio'],
+    ['Uma ilha que não tá em nenhum mapa aparece. Desembarcar ou passar direto?', '🏝️ Desembarcar', '⛵ Passar direto'],
+    ['Na ilha, um farol aceso e uma caverna cheia de ouro amaldiçoado.', '🗼 Farol', '💰 Caverna de ouro'],
+  ]},
+];
+
+
 
 const EFEITOS_CURSED = [
   { nome: '👁️ Olho que Tudo Vê', texto: 'Um olho se abriu na sua testa. Você enxerga coisas que não devia...', tipo: 'perde', valor: 300 },
@@ -4247,18 +4319,22 @@ async function iniciar() {
       const ch = choicesPendentes.get(chaveCh);
       const tCh = String(texto || '').trim();
       if (ch && /^[12]$/.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
-        if (tCh === (ch.pesos ? ch.pesos[ch.fase] : '1')) ch.pontos++;
+        const acertouCh = tCh === (ch.pesos ? ch.pesos[ch.fase] : '1');
+        if (acertouCh) ch.pontos++;
+        const consequenciasBoas = ['✨ Boa escolha! O caminho clareou um pouco...', '🏮 A lanterna da Sants brilhou: "isso aí, mortal!"', '🍀 A sorte sorriu pra você dessa vez.', '👻 Você ouviu um suspiro de alívio no escuro.', '⭐ Algo bom se mexeu nas sombras a seu favor.'];
+        const consequenciasRuins = ['🌑 Má escolha... o ar ficou mais pesado.', '💀 Um riso ecoou no escuro. Não foi a Sants.', '🩸 Você sentiu um arrepio gelado na espinha.', '👁️ Olhos se abriram nas sombras, te observando.', '😤 A Sants sussurrou: "eu avisei..."'];
+        const consequenciaCh = acertouCh ? consequenciasBoas[Math.floor(Math.random() * consequenciasBoas.length)] : consequenciasRuins[Math.floor(Math.random() * consequenciasRuins.length)];
         ch.fase++;
         if (ch.fase < CHOICES_FASES.length) {
           const fase = (ch.ordem || CHOICES_FASES)[ch.fase];
-          await sock.sendMessage(chatId, { text: `🌀 *CHOICES — Fase ${ch.fase + 1}/15*\n\n${fase.texto}\n\n*1)* ${fase.opcoes[0]}\n*2)* ${fase.opcoes[1]}` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n🌀 *CHOICES — Fase ${ch.fase + 1}/15*\n\n${fase.texto}\n\n*1)* ${fase.opcoes[0]}\n*2)* ${fase.opcoes[1]}` }, { quoted: msg }).catch(() => {});
           return;
         }
         choicesPendentes.delete(chaveCh);
         const indiceFinal = ch.pontos <= 3 ? 0 : ch.pontos <= 6 ? 1 : ch.pontos <= 9 ? 2 : ch.pontos <= 12 ? 3 : 4;
         const final = CHOICES_FINAIS[indiceFinal];
         if (final.premio > 0) { try { jogadorRpg(RPG, remetente).moedas += final.premio; salvarRpgThrottled(); } catch {} }
-        await sock.sendMessage(chatId, { text: `${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
         return;
       }
     }
@@ -5790,10 +5866,12 @@ async function iniciar() {
       // #choices — labirinto de 15 fases, 5 finais.
       if (comando === 'choices' || comando === 'escolhas' || comando === 'labirinto') {
         const chaveCh = `${chatId}:${remetente}`;
-        const ordemCh = [...CHOICES_FASES.slice(0, -1)].sort(() => Math.random() - 0.5);
-        ordemCh.push(CHOICES_FASES[CHOICES_FASES.length - 1]);
+        const historiaCh = CHOICES_HISTORIAS[Math.floor(Math.random() * CHOICES_HISTORIAS.length)];
+        const fasesCh = historiaCh.fases.map(([texto, o1, o2]) => ({ texto, opcoes: [o1, o2] }));
+        const ordemCh = [...fasesCh.slice(0, -1)].sort(() => Math.random() - 0.5);
+        ordemCh.push(fasesCh[fasesCh.length - 1]);
         const pesosCh = ordemCh.map(() => (Math.random() < 0.5 ? '1' : '2'));
-        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh });
+        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome });
         const fase = ordemCh[0];
         await responder(`🌀 *CHOICES* 🌀
 👻 15 fases, 5 finais possíveis. Suas escolhas decidem seu destino...
