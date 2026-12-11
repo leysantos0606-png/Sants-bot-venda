@@ -2881,7 +2881,7 @@ function ehAdmin(participantes, userId) {
 
 
 function textoChoices(ch, texto) {
-  return String(texto || '').replace(/\{mortes\}/g, String(ch.mortes || 0)).replace(/\{nome\}/g, ch.nomeJogador || 'jogador');
+  return String(texto || '').replace(/\{mortes\}/g, String((ch.mortes || 0) + (ch.memoriaParanoia ? ch.memoriaParanoia.mortes : 0))).replace(/\{nome\}/g, ch.nomeJogador || 'jogador');
 }
 
 function molduraChoices(historia, faseNum, texto, opcoes, extra = '') {
@@ -4438,6 +4438,7 @@ async function iniciar() {
       if (ch && ch.aguardando && /^(continuar|continua|desistir|desisto|parar|sair)$/i.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
         if (/desist|parar|sair/i.test(tCh)) {
           choicesPendentes.delete(chaveCh);
+          try { const jogP3 = jogadorRpg(RPG, remetente); if (!jogP3.paranoia) jogP3.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogP3.paranoia.desistencias++; salvarRpgThrottled(); } catch {}
           await sock.sendMessage(chatId, { text: `🏳️ Você desistiu na fase ${ch.fase + 1}/15 da história *${ch.historia}*.\n\n📜 *Resumo da sua jornada:*\n${(ch.resumo || []).join('\n')}\n\n${ch.vidaCompanheiro > 0 ? `🧑‍🤝‍🧑 ${ch.companheiro} voltou com você.` : `🪦 ${ch.companheiro} ficou pra trás...`}\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
           return;
         }
@@ -4512,6 +4513,7 @@ async function iniciar() {
         }
         if (ch.sanidade <= 0) {
           ch.mortes = (ch.mortes || 0) + 1;
+          try { const jogP2 = jogadorRpg(RPG, remetente); if (!jogP2.paranoia) jogP2.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogP2.paranoia.mortes++; salvarRpgThrottled(); } catch {}
           ch.sanidade = 50;
           ch.aguardando = false;
           const faseMorte = (ch.ordem || CHOICES_FASES)[ch.fase];
@@ -6096,8 +6098,20 @@ async function iniciar() {
         const pesosCh = ordemCh.map((f) => String(1 + Math.floor(Math.random() * f.opcoes.length)));
         const companheirosCh = ['🩸 Rafael, seu amigo de infância', '🌑 Marina, que não devia ter vindo', '💀 Seu Elias, o coveiro aposentado', '🔪 André, que esconde alguma coisa', '👁️ Clara, que ouve o que você não ouve'];
         const companheiroCh = companheirosCh[Math.floor(Math.random() * companheirosCh.length)];
-        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
+        let memoriaParanoia = null;
+        try {
+          const jogP = jogadorRpg(RPG, remetente);
+          if (!jogP.paranoia) jogP.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 };
+          if (historiaCh.nome.includes('Paranoia')) { jogP.paranoia.partidas++; memoriaParanoia = { ...jogP.paranoia }; salvarRpgThrottled(); }
+        } catch {}
+        choicesPendentes.set(chaveCh, { memoriaParanoia, fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
         const fase = ordemCh[0];
+        let aberturaExtra = '';
+        if (memoriaParanoia && memoriaParanoia.partidas > 1) {
+          aberturaExtra = `
+🌀 *Ele lembra de você.*
+💬 "Você voltou. Eu contei: é a ${memoriaParanoia.partidas}ª vez que você me coloca aqui. Você já me deixou morrer ${memoriaParanoia.mortes} vez(es)${memoriaParanoia.desistencias ? `, desistiu de mim ${memoriaParanoia.desistencias} vez(es) no meio` : ''}. Não finge que é a primeira vez. Eu lembro de tudo."`;
+        }
         await responder(`🏮 *CHOICES* 🏮
 👻 ${String(msg.pushName || 'você')}, isso não é um personagem. É você. Seu coração tá batendo forte — 15 fases, 6 finais escondidos e cada escolha é sua, sem volta.
 🧑‍🤝‍🧑 Ao seu lado: ${companheiroCh}
