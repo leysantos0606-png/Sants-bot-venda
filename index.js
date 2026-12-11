@@ -6915,9 +6915,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const idxDiaAn = eventoDoDiaAnomalia();
         const chaveEn = `${chatId}:${remetente}`;
         const jogAn = jogadorRpg(RPG, remetente);
-        const esperaAn = 5 * 60 * 1000 - (Date.now() - (jogAn.ultimoAnomalia || 0));
-        if (esperaAn > 0) { await responder(`🌀 A anomalia ainda tá se formando... tenta de novo em ${Math.ceil(esperaAn / 60000)} min.`); return; }
-        jogAn.ultimoAnomalia = Date.now();
         const stAn = statsAnomalia(jogAn); stAn.jogadas++;
         const lojaAn = lojaAnomalia(jogAn);
         let avisoEntidadeAn = '';
