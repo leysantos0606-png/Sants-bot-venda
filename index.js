@@ -1557,6 +1557,29 @@ function verificarInsigniasAnomalia(jog) {
 function raridadeAnomalia(item) { return textoRaridade(item.raridade); }
 function ehShinyAnomalia(jog, petId) { return Array.isArray(jog.anomaliaShiny) && jog.anomaliaShiny.includes(petId); }
 function bonusPetAnomalia(jog, petId, base) { return ehShinyAnomalia(jog, petId) ? base * 1.5 : base; }
+function bonusEquipRpgAnomalia(jog) {
+  // Equipamento do RPG (espada/armadura/acessorio da #loja) tambem vale na #anomalia.
+  try {
+    const eq = jog?.equipamentos || {};
+    const arma = LOJA_RPG[eq.arma], arm = LOJA_RPG[eq.armadura], ac = LOJA_RPG[eq.acessorio];
+    return {
+      finalBom: Math.min(0.15, Math.floor((arm?.defesa || 0) / 2) / 100) + Math.min(0.10, Math.floor(Math.max(0, arma?.ataque || 0) / 3) / 100),
+      premioPct: (ac?.critico || 0) / 100,
+      danoChefe: Math.floor(Math.max(0, arma?.ataque || 0) / 4),
+      reducaoChefe: Math.min(8, Math.floor((arm?.defesa || 0) / 5)),
+      nomeArma: arma?.nome || '', nomeArmadura: arm?.nome || '', nomeAcessorio: ac?.nome || '',
+    };
+  } catch { return { finalBom: 0, premioPct: 0, danoChefe: 0, reducaoChefe: 0, nomeArma: '', nomeArmadura: '', nomeAcessorio: '' }; }
+}
+function textoBonusEquipRpgAnomalia(jog) {
+  const b = bonusEquipRpgAnomalia(jog);
+  const partes = [];
+  if (b.finalBom > 0) partes.push(`🛡️ ${b.nomeArmadura || 'armadura'} +${Math.round(b.finalBom * 100)}% final bom`);
+  if (b.danoChefe > 0) partes.push(`⚔️ ${b.nomeArma} +${b.danoChefe} dano no #chefe`);
+  if (b.reducaoChefe > 0) partes.push(`🛡️ -${b.reducaoChefe} dano do chefe`);
+  if (b.premioPct > 0) partes.push(`✨ ${b.nomeAcessorio} +${Math.round(b.premioPct * 100)}% prêmio`);
+  return partes.length ? `⚔️ *Seu equipamento RPG na anomalia:* ${partes.join(' · ')}` : '';
+}
 const LOJA_ANOMALIA = [
   { id: 'sal', cat: 'Amuletos', nome: '🧂 Amuleto de Sal', preco: 4000, raridade: 'comum', desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
   { id: 'olho', cat: 'Amuletos', nome: '🔮 Olho da Sorte', preco: 8000, raridade: 'incomum', desc: 'Próxima anomalia: 25% de ser lendária.', uso: 'consumivel' },
@@ -5072,6 +5095,8 @@ async function iniciar() {
         else { textoCh = `🛡️ Você se defendeu!`; }
         if (temLojaAnomalia(jogCh, 'pets', 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
+        const bEqCh = bonusEquipRpgAnomalia(jogCh);
+        if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
         if ((chf.escudo || 0) > 0 && danoCh > 0) {
           const danoEsc = danoCh * (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw') ? 2 : 1);
           const absorvido = Math.min(chf.escudo, danoEsc);
@@ -5083,7 +5108,7 @@ async function iniciar() {
         if (chf.hpBoss > 0) {
           if (chf.boss.membros && tCh === '2' && Math.random() < 0.4) { textoCh += `\n🪚 Você cortou a perna dele — o chefe ficou atordoado e não revidou!`; }
           else if (tCh === '2' && Math.random() < 0.5) { textoCh += `\n💨 Você foi rápido demais — o chefe errou o ataque!`; }
-          else { danoBoss = chf.boss.danoMin + Math.floor(Math.random() * (chf.boss.danoMax - chf.boss.danoMin + 1)); if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(100, chf.hpJog + 5); } chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`; }
+          else { danoBoss = chf.boss.danoMin + Math.floor(Math.random() * (chf.boss.danoMax - chf.boss.danoMin + 1)); if (bEqCh.reducaoChefe > 0) { danoBoss = Math.max(1, danoBoss - bEqCh.reducaoChefe); textoCh += ` 🛡️ Sua ${bEqCh.nomeArmadura} absorveu parte do golpe!`; } if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(100, chf.hpJog + 5); } chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`; }
         }
         if (chf.hpBoss <= 0) {
           chefesAnomalia.delete(chaveCh);
@@ -5133,6 +5158,7 @@ async function iniciar() {
             if (nivelEsc === 3 && temLojaAnomalia(j, 'pets', 'wendigo')) premioEsc += Math.round(bonusPetAnomalia(j, 'wendigo', 2000));
             if (temLojaAnomalia(j, 'pets', 'ceifador')) { premioEsc += Math.round(bonusPetAnomalia(j, 'ceifador', 2000)); if (Math.random() < 0.15 && !perseguicaoAnomalia.has(chaveEsc)) { const entCf = ENTIDADES_ANOMALIA[Math.floor(Math.random() * ENTIDADES_ANOMALIA.length)]; perseguicaoAnomalia.set(chaveEsc, { nome: entCf, ts: Date.now() }); notaCeifador = `\n💀 *${entCf} começou a te seguir...* seu Ceifador cobrou o pedágio!`; } }
             if (dobrarLeshyAnomalia(j)) premioEsc *= 2;
+            const bEqEsc = bonusEquipRpgAnomalia(j); if (bEqEsc.premioPct > 0) premioEsc = Math.round(premioEsc * (1 + bEqEsc.premioPct));
             j.moedas = (j.moedas || 0) + premioEsc;
             somarCotaAnomalia(j, premioEsc);
             const stEsc = statsAnomalia(j); stEsc.escapes++; stEsc.nivelBR = Math.min(3, nivelEsc + 1);
@@ -5164,11 +5190,12 @@ async function iniciar() {
           if (temLojaAnomalia(jogF, 'pets', 'morcego')) chanceFinal += bonusPetAnomalia(jogF, 'morcego', 0.1);
           if (temLojaAnomalia(jogF, 'pets', 'entidade-br')) chanceFinal += bonusPetAnomalia(jogF, 'entidade-br', 0.2);
           if (temLojaAnomalia(jogF, 'pets', 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
+          chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
         if (Math.random() < chanceFinal) {
           let premio = 800 + Math.floor(Math.random() * 2200);
-          try { const jLb = jogadorRpg(RPG, remetente); if (dobrarLeshyAnomalia(jLb)) premio *= 2; if (temLojaAnomalia(jLb, 'pets', 'boneco')) { premio += Math.round(bonusPetAnomalia(jLb, 'boneco', 1000)); if (Math.random() < 0.1) premio = Math.max(0, premio - 400); } jLb.moedas += premio; somarCotaAnomalia(jLb, premio); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { const jLb = jogadorRpg(RPG, remetente); if (dobrarLeshyAnomalia(jLb)) premio *= 2; if (temLojaAnomalia(jLb, 'pets', 'boneco')) { premio += Math.round(bonusPetAnomalia(jLb, 'boneco', 1000)); if (Math.random() < 0.1) premio = Math.max(0, premio - 400); } const bEqLb = bonusEquipRpgAnomalia(jLb); if (bEqLb.premioPct > 0) premio = Math.round(premio * (1 + bEqLb.premioPct)); jLb.moedas += premio; somarCotaAnomalia(jLb, premio); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `${finaisBons[Math.floor(Math.random() * finaisBons.length)]}\n🪙 Você ganhou *${premio} moedas* por sobreviver!` }, { quoted: msg }).catch(() => {});
         } else {
           let virouBom = false;
@@ -5225,6 +5252,7 @@ async function iniciar() {
             const multEn = multLongaAnomalia(jogEn);
             if (multEn !== 1) { premio = Math.round(premio * multEn); notaMaldEn += multEn > 1 ? `\n✨ Sua *bênção longa* aumentou o prêmio!` : `\n🌑 Sua *maldição longa* diminuiu o prêmio...`; }
             if (dobrarLeshyAnomalia(jogEn)) { premio *= 2; notaMaldEn += `\n🃏 Seu *Leshy* dobrou o prêmio na carta!`; }
+            const bEqEn = bonusEquipRpgAnomalia(jogEn); if (bEqEn.premioPct > 0) { premio = Math.round(premio * (1 + bEqEn.premioPct)); notaMaldEn += `\n✨ Seu *${bEqEn.nomeAcessorio}* aumentou o prêmio em ${Math.round(bEqEn.premioPct * 100)}%!`; }
             jogEn.moedas += premio;
             somarCotaAnomalia(jogEn, premio);
             const stEn = statsAnomalia(jogEn); stEn.enigmas++;
@@ -6859,7 +6887,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           } else {
             avisoEntidadeAn = `\n👁️ *${persAn.nome} ainda tá te seguindo...*`;
             if (!temLojaAnomalia(jogAn, 'armas', 'espingarda') && Math.random() < 0.25) {
-              if (temLojaAnomalia(jogAn, 'pets', 'freddy') && Math.random() < bonusPetAnomalia(jogAn, 'freddy', 0.5)) {
+              const bEqAn = bonusEquipRpgAnomalia(jogAn);
+              if (bEqAn.danoChefe > 0 && Math.random() < 0.25) {
+                avisoEntidadeAn += ` Ele tentou roubar, mas você sacou sua *${bEqAn.nomeArma}* e ele recuou!`;
+              } else if (temLojaAnomalia(jogAn, 'pets', 'freddy') && Math.random() < bonusPetAnomalia(jogAn, 'freddy', 0.5)) {
                 avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Freddy* assustou ele!';
               } else {
                 try { jogAn.moedas = Math.max(0, (jogAn.moedas || 0) - 200); salvarRpg(CAMINHO_RPG, RPG); } catch {}
@@ -6995,6 +7026,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           meusItensI.length ? `🛒 Seus itens da loja (só você usa):\n${meusItensI.map((t) => `• ${t}`).join('\n')}` : '🛒 Você não tem itens da loja ainda. Vê na #lojaanomalia',
           '',
           (jogI.anomaliaShiny || []).length ? `✨ *Pets Shiny: ${(jogI.anomaliaShiny || []).length}* — efeito 1.5x! Vê em #shinys` : '✨ Nenhum pet Shiny ainda — 5% de chance ao comprar um pet (15% com Shiny Charm)!',
+          '',
+          textoBonusEquipRpgAnomalia(jogI) || '⚔️ Sem equipamento RPG: equipe espada/armadura/acessório na #loja pra ganhar bônus na #anomalia!',
           '',
           faltam.length ? `🔒 Faltam:\n${faltam.map((ins) => `• ${ins.titulo}`).join('\n')}` : '🎉 Você tem TODAS as insígnias!',
         ].join('\n'));
@@ -8282,6 +8315,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
             '┃ 👻 𝐋𝐎𝐉𝐀 𝐃𝐀 𝐒𝐀𝐍𝐓𝐒 🏮',
             '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+            '┃ ⚔️ Equipamento também vale na #anomalia:',
+            '┃ armadura +final bom · arma +dano no #chefe',
+            '┃ acessório +prêmio · arma espanta a entidade',
             ...grupos.flatMap(([titulo, tipo]) => [
               `┃ ${titulo}`,
               ...Object.entries(LOJA_RPG).filter(([, item]) => item.tipo === tipo && !item.precoGold)
