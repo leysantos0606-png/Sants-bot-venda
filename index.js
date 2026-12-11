@@ -6141,7 +6141,7 @@ async function iniciar() {
           if (!jogP.paranoia) jogP.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 };
           if (historiaCh.nome.includes('Paranoia')) { jogP.paranoia.partidas++; memoriaParanoia = { ...jogP.paranoia }; salvarRpgThrottled(); }
         } catch {}
-        choicesPendentes.set(chaveCh, { memoriaParanoia, fase: faseInicialEfetiva - 1, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
+        choicesPendentes.set(chaveCh, { memoriaParanoia, fase: faseInicialEfetiva - 1, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, raiva: 0, mortes: 0, ferimentos: [], itens: [], resumo: [] });
         const fase = ordemCh[faseInicialEfetiva - 1];
         let aberturaExtra = '';
         if (memoriaParanoia && memoriaParanoia.partidas > 1) {
