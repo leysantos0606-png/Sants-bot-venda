@@ -7036,8 +7036,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const idxEvAn = Math.floor(Math.random() * ANOMALIAS.length);
           const ev = ANOMALIAS[idxEvAn];
           let bonusDiaAn = '';
-          try { registrarDiarioAnomalia(jogAn, 'eventos', idxEvAn); if (idxEvAn === idxDiaAn) { jogAn.moedas = (jogAn.moedas || 0) + 1000; bonusDiaAn = '\n\n✨ *É A ANOMALIA DO DIA!* +1.000 moedas de bônus!'; } salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${ev}${bonusDiaAn}`);
+          const premioEvAn = 150 + Math.floor(Math.random() * 251);
+          try { registrarDiarioAnomalia(jogAn, 'eventos', idxEvAn); jogAn.moedas = (jogAn.moedas || 0) + premioEvAn; if (idxEvAn === idxDiaAn) { jogAn.moedas = (jogAn.moedas || 0) + 1000; bonusDiaAn = '\n\n✨ *É A ANOMALIA DO DIA!* +1.000 moedas de bônus!'; } salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${ev}\n\n🪙 Você achou *${premioEvAn} moedas* no meio da anomalia!${bonusDiaAn}`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, String(ev).replace(/[*_]/g, '')); } catch {} }
         }
         return;
