@@ -232,6 +232,7 @@ export function textoPersonagemRpg(jogador, jid) {
     ...((jogador.anomaliaLoja?.exclusivos || []).includes('coroa-rei') ? ['┃ 👑 *REI AMALDIÇOADO* — único dono da Coroa do Rei no mundo'] : []),
     ...((jogador.anomaliaLoja?.exclusivos || []).includes('lamina') ? ['┃ 🗡️ *PORTADOR DA LÂMINA* — único dono da Lâmina da Entidade'] : []),
     ...((jogador.anomaliaLoja?.exclusivos || []).includes('dragao') ? ['┃ 🐉 *DOMADOR DE DRAGÃO* — um dos 3 donos do Dragão Sombrio'] : []),
+    ...Object.entries(jogador.anomaliaCopias || {}).filter(([, n]) => n === 1).map(([id]) => `┃ 🥇 *PRIMEIRA CÓPIA DO MUNDO* — ${{ 'coroa-rei': 'Coroa do Rei Amaldiçoado', lamina: 'Lâmina da Entidade', dragao: 'Dragão Sombrio', abobora: 'Abóbora de Ouro', coracao: 'Coração Amaldiçoado', pedra: 'Pedra da Lua Negra', vela: 'Vela Eterna' }[id] || id} (#1)`),
     `┃ ${classe ? `${classe.emoji} Classe: ${classe.nome}` : '❔ Classe: use !classes'}`,
     `┃ ${profissao ? `${profissao.emoji} Profissão: ${profissao.nome}` : '💼 Profissão: use !profissoes'}`,
     `┃ ⭐ Level ${stats.nivel} — ${jogador.xp || 0} XP`,

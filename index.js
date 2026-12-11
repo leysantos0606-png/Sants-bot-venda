@@ -1061,10 +1061,11 @@ const CHOICES_FINAIS = [
 const choicesPendentes = new Map();
 const CAMINHO_CHOICES = path.join(__dirname, 'choices.json');
 const CAMINHO_EXCLUSIVOS_ANOMALIA = path.join(__dirname, 'exclusivos-anomalia.json');
-let exclusivosAnomalia = { 'coroa-rei': null, 'lamina': null, 'dragao': [] };
+let exclusivosAnomalia = { 'coroa-rei': null, 'lamina': null, 'dragao': [], limitados: {} };
 function carregarExclusivosAnomalia() {
-  try { const d = JSON.parse(fs.readFileSync(CAMINHO_EXCLUSIVOS_ANOMALIA, 'utf8')); if (d && typeof d === 'object') exclusivosAnomalia = { 'coroa-rei': d['coroa-rei'] || null, 'lamina': d['lamina'] || null, 'dragao': Array.isArray(d.dragao) ? d.dragao : [] }; } catch {}
+  try { const d = JSON.parse(fs.readFileSync(CAMINHO_EXCLUSIVOS_ANOMALIA, 'utf8')); if (d && typeof d === 'object') exclusivosAnomalia = { 'coroa-rei': d['coroa-rei'] || null, 'lamina': d['lamina'] || null, 'dragao': Array.isArray(d.dragao) ? d.dragao : [], limitados: (d.limitados && typeof d.limitados === 'object') ? d.limitados : {} }; } catch {}
 }
+function copiasLimitadoAnomalia(id) { if (!Array.isArray(exclusivosAnomalia.limitados[id])) exclusivosAnomalia.limitados[id] = []; return exclusivosAnomalia.limitados[id]; }
 function salvarExclusivosAnomalia() { try { fs.writeFileSync(CAMINHO_EXCLUSIVOS_ANOMALIA, JSON.stringify(exclusivosAnomalia)); } catch {} }
 function salvarChoicesAtivos() {
   try {
@@ -1354,6 +1355,10 @@ const LOJA_ANOMALIA = [
   { id: 'coroa-rei', cat: 'Exclusivas', nome: '👑 Coroa do Rei Amaldiçoado', preco: 100000, desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 3x + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
   { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 80000, desc: 'ÚNICO NO MUNDO (1 só): +30% de final bom no labirinto + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
   { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 60000, desc: 'SÓ 3 NO MUNDO: escapes dão +2.000 moedas + título. Só quem comprar usa.', uso: 'passivo', unico: 3 },
+  { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 40000, desc: 'LIMITADO (5 cópias): enigmas dão +1.000 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 35000, desc: 'LIMITADO (5 cópias): escapes dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 45000, desc: 'LIMITADO (5 cópias): anomalia lendária dá +50 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'vela', cat: 'Exclusivas', nome: '🕯️ Vela Eterna', preco: 25000, desc: 'LIMITADO (10 cópias): +5% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 10 },
 ];
 function requisitoLojaAnomalia(item, st) {
   if (item.id === 'espingarda') return st.escapes >= 3 ? null : 'precisa de 3+ escapes';
@@ -1361,11 +1366,18 @@ function requisitoLojaAnomalia(item, st) {
   if (item.id === 'manto') return st.lendarias >= 1 ? null : 'precisa de 1+ anomalia lendária';
   if (item.unico === 1 && exclusivosAnomalia[item.id]) return 'já tem dono';
   if (item.unico === 3 && (exclusivosAnomalia.dragao || []).length >= 3) return 'esgotado (só 3 no mundo)';
+  if (item.limitado && copiasLimitadoAnomalia(item.id).length >= item.limitado) return `esgotado (só ${item.limitado} cópias no mundo)`;
   return null;
 }
 function donoExclusivoAnomalia(item) {
   if (item.unico === 1) return exclusivosAnomalia[item.id] ? `👑 Dono: @${String(exclusivosAnomalia[item.id]).split('@')[0]}` : '✨ Disponível — nenhum dono ainda!';
   if (item.unico === 3) { const n = (exclusivosAnomalia.dragao || []).length; return n >= 3 ? '🔒 Esgotado' : `🐉 Restam ${3 - n} de 3`; }
+  if (item.limitado) {
+    const lista = copiasLimitadoAnomalia(item.id);
+    if (!lista.length) return `✨ Disponível — próxima cópia: #1 de ${item.limitado}!`;
+    if (lista.length >= item.limitado) return '🔒 Esgotado';
+    return `📀 Cópias: ${lista.map((jid, i) => `#${i + 1} @${String(jid).split('@')[0]}`).join(', ')} — restam ${item.limitado - lista.length} de ${item.limitado}`;
+  }
   return '';
 }
 
@@ -4820,6 +4832,7 @@ async function iniciar() {
             const j = jogadorRpg(RPG, remetente);
             if (temLojaAnomalia(j, 'pets', 'lobo')) premioEsc += 1000;
             if (temLojaAnomalia(j, 'exclusivos', 'dragao')) premioEsc += 2000;
+            if (temLojaAnomalia(j, 'exclusivos', 'coracao')) premioEsc += 1500;
             j.moedas = (j.moedas || 0) + premioEsc;
             const stEsc = statsAnomalia(j); stEsc.escapes++; stEsc.nivelBR = Math.min(3, nivelEsc + 1);
             novasEsc = verificarInsigniasAnomalia(j); salvarRpgThrottled();
@@ -4845,6 +4858,7 @@ async function iniciar() {
           if (temLojaAnomalia(jogF, 'armas', 'faca')) chanceFinal += 0.15;
           if (temLojaAnomalia(jogF, 'armas', 'machado')) chanceFinal += 0.2;
           if (temLojaAnomalia(jogF, 'exclusivos', 'lamina')) chanceFinal += 0.3;
+          if (temLojaAnomalia(jogF, 'exclusivos', 'vela')) chanceFinal += 0.05;
           if (temLojaAnomalia(jogF, 'pets', 'morcego')) chanceFinal += 0.1;
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
@@ -4878,6 +4892,7 @@ async function iniciar() {
           try {
             const jogEn = jogadorRpg(RPG, remetente);
             if (temLojaAnomalia(jogEn, 'pets', 'fantasminha')) premio += 500;
+            if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1000;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa-rei')) premio *= 3;
             else if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa')) premio *= 2;
             jogEn.moedas += premio;
@@ -6476,7 +6491,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
-          try { jogAn.moedas = (jogAn.moedas || 0) + 5000; jogAn.gold = (jogAn.gold || 0) + 100; stAn.lendarias++; const novasL = verificarInsigniasAnomalia(jogAn); salvarRpgThrottled(); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`; } catch {}
+          try { jogAn.moedas = (jogAn.moedas || 0) + 5000; jogAn.gold = (jogAn.gold || 0) + 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 50 : 0); stAn.lendarias++; const novasL = verificarInsigniasAnomalia(jogAn); salvarRpgThrottled(); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`; } catch {}
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *ANOMALIA LENDÁRIA — O PORTAL DOURADO* 🌟\n\nUm portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.\n\n🪙 Você ganhou *5.000 moedas*!\n🌟 Você ganhou *100 Gold*!${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
           return;
         }
@@ -6566,7 +6581,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const minhas = (jogI.titulos || []).filter((t) => INSIGNIAS_ANOMALIA.some((ins) => ins.titulo === t));
         const faltam = INSIGNIAS_ANOMALIA.filter((ins) => !minhas.includes(ins.titulo));
         const lojaI = lojaAnomalia(jogI);
-        const meusItensI = [...lojaI.pets, ...lojaI.armas, ...lojaI.amuletos, ...lojaI.exclusivos].map((id) => LOJA_ANOMALIA.find((it) => it.id === id)?.nome).filter(Boolean);
+        const meusItensI = [...lojaI.pets, ...lojaI.armas, ...lojaI.amuletos, ...lojaI.exclusivos].map((id) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); if (!it) return null; const cp = jogI.anomaliaCopias?.[id]; const tot = it.limitado || it.unico || null; return it.nome + (cp ? ` — cópia #${cp}${tot ? ` de ${tot}` : ''}${cp === 1 ? ' 🥇 PRIMEIRA CÓPIA' : ''}` : ''); }).filter(Boolean);
         await responder([
           '🏅 *SUAS INSÍGNIAS DA ANOMALIA*',
           '',
@@ -6619,14 +6634,26 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         else if (itemC.id === 'pocao-cura' || itemC.id === 'agua') { jogC.hpAtual = null; jogC.manaAtual = null; if (itemC.id === 'agua') jogC.xp = (jogC.xp || 0) + 200; }
         else if (itemC.id === 'pocao-sangue') { jogC.xp = (jogC.xp || 0) + 400; }
         else if (itemC.id === 'pocao-sorte') { lojaC.consumiveis.olho = (lojaC.consumiveis.olho || 0) + 1; }
+        let copiaC = null;
         if (itemC.unico) {
-          if (itemC.unico === 1) exclusivosAnomalia[itemC.id] = remetente;
-          else exclusivosAnomalia.dragao = [...(exclusivosAnomalia.dragao || []), remetente];
+          if (itemC.unico === 1) { exclusivosAnomalia[itemC.id] = remetente; copiaC = 1; }
+          else { exclusivosAnomalia.dragao = [...(exclusivosAnomalia.dragao || []), remetente]; copiaC = exclusivosAnomalia.dragao.length; }
           salvarExclusivosAnomalia();
+        }
+        if (itemC.limitado) {
+          const listaL = copiasLimitadoAnomalia(itemC.id);
+          listaL.push(remetente); copiaC = listaL.length;
+          salvarExclusivosAnomalia();
+        }
+        if (copiaC) {
+          if (!jogC.anomaliaCopias || typeof jogC.anomaliaCopias !== 'object') jogC.anomaliaCopias = {};
+          jogC.anomaliaCopias[itemC.id] = copiaC;
+          if (!Array.isArray(jogC.titulos)) jogC.titulos = [];
+          if (copiaC === 1) { const tit1 = `🥇 Primeira Cópia — ${itemC.nome}`; if (!jogC.titulos.includes(tit1)) jogC.titulos.push(tit1); }
         }
         if (['coroa', 'manto', 'coroa-rei', 'lamina', 'dragao'].includes(itemC.id)) { if (!Array.isArray(jogC.titulos)) jogC.titulos = []; const titC = { coroa: '👑 Coroa da Anomalia', manto: '🟨 Manto da Entidade', 'coroa-rei': '👑 Rei Amaldiçoado', lamina: '🗡️ Portador da Lâmina', dragao: '🐉 Domador de Dragão' }[itemC.id]; if (titC && !jogC.titulos.includes(titC)) jogC.titulos.push(titC); }
         salvarRpgThrottled();
-        await responder(`🛒 *Comprado: ${itemC.nome}!*\n${itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
+        await responder(`🛒 *Comprado: ${itemC.nome}!*${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
         return;
       }
       // !diagnostico — saúde da bot (só dono/subdona).
