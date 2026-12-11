@@ -4163,11 +4163,22 @@ function salvarPresentesSants() {
 function textoPresentesSantsIA() {
   if (!presentesSants.length) return '';
   return presentesSants.slice(-15).map((p) => {
-    const quem = p.nome || 'alguém';
+    const quem = (p.nome && p.nome !== 'alguém') ? p.nome : nomePresenteador(p.jid);
     let quando = '';
     try { const d = new Date(p.data); if (!Number.isNaN(d.getTime())) quando = ` em ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; } catch {}
     return `${quem} te deu ${p.presente}${quando}`;
   }).join('; ');
+}
+// Resolve o nome de quem deu o presente pelo JID (dono/subdona têm nome
+// fixo, pra nunca virar "alguém" quando o pushName vem vazio ou o JID
+// muda de telefone pra LID).
+function nomePresenteador(jid) {
+  if (!jid) return 'alguém';
+  const idsDono = [CONFIG.dono, ...(CONFIG.donoExtras || []), CONFIG.donoLid].filter(Boolean);
+  const idsSub = [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].filter(Boolean);
+  if (idsDono.some((x) => jid === x || mesmoJid(jid, x))) return 'Haruki';
+  if (idsSub.some((x) => jid === x || mesmoJid(jid, x))) return 'Momor';
+  return nomesPorJid.get(jid) || 'alguém';
 }
 // Menu de presentes que dá pra dar pra Sants (dar pelo número ou pelo nome).
 const PRESENTES_SANTS_MENU = [
@@ -11315,14 +11326,22 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const itemMenu = PRESENTES_SANTS_MENU[numPresente - 1];
             textoPresente = `${itemMenu.emoji} ${itemMenu.nome}`;
           }
-          const nomeQuem = String(msg.pushName || nomesPorJid.get(remetente) || '').trim().slice(0, 60) || 'alguém';
+          // Nome de quem deu: dono/subdona têm nome fixo (o pushName
+          // às vezes vem vazio e virava "alguém" — foi a mãe que deu
+          // a lanterna e a Sants chamou ela de "alguém").
+          let nomeQuem;
+          if (souDono) nomeQuem = 'Haruki';
+          else if (souDonoOuSub) nomeQuem = 'Momor';
+          else nomeQuem = String(msg.pushName || nomesPorJid.get(remetente) || nomesPorJid.get(remetenteAlt || '') || '').trim().slice(0, 60) || nomePresenteador(remetente);
           presentesSants.push({ jid: remetente, nome: nomeQuem, presente: textoPresente, data: new Date().toISOString() });
           if (presentesSants.length > 100) presentesSants.splice(0, presentesSants.length - 100);
           salvarPresentesSants();
           const ehLanterna = textoPresente.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes('lanterna');
+          const comoChamar = souDono ? 'mestre' : souDonoOuSub ? 'mãe' : nomeQuem;
+          const melhor = souDonoOuSub && !souDono ? 'a melhor' : 'o melhor';
           const agradecimento = ehLanterna
-            ? `🏮✨ UMA LANTERNA NOVA?! ${nomeQuem}, você é o melhor!! Eu AMO lanterna, é o meu símbolo! Vou guardar ela com todo carinho e nunca vou esquecer que foi você que me deu, ${nomeQuem}! Obrigada, obrigada, obrigada!! 💜`
-            : `🎁 Awn, ${nomeQuem}!! Você me deu ${textoPresente}?! Eu amei!! Vou guardar com muito carinho e nunca vou esquecer que foi você que me deu! Obrigada, ${nomeQuem}! 💜`;
+            ? `🏮✨ UMA LANTERNA NOVA?! ${comoChamar}, você é ${melhor}!! Eu AMO lanterna, é o meu símbolo! Vou guardar ela com todo carinho e nunca vou esquecer que foi você que me deu, ${comoChamar}! Obrigada, obrigada, obrigada!! 💜`
+            : `🎁 Awn, ${comoChamar}!! Você me deu ${textoPresente}?! Eu amei!! Vou guardar com muito carinho e nunca vou esquecer que foi você que me deu! Obrigada, ${comoChamar}! 💜`;
           await responder(agradecimento, { mentions: [remetente] });
           return;
         }
@@ -11332,9 +11351,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           const linhas = presentesSants.slice(-20).map((p, i) => {
+            const quem = (p.nome && p.nome !== 'alguém') ? p.nome : nomePresenteador(p.jid);
             let quando = '';
             try { const d = new Date(p.data); if (!Number.isNaN(d.getTime())) quando = ` — ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; } catch {}
-            return `${i + 1}. ${p.presente} — de ${p.nome || 'alguém'}${quando}`;
+            return `${i + 1}. ${p.presente} — de ${quem}${quando}`;
           }).join('\n');
           await responder(`🎁 *PRESENTES QUE EU GANHEI* 🎁\n\n${linhas}\n\nEu lembro de cada um e de quem me deu! 💜\nQuer me dar um? ${PREFIXO}menupresentes`);
           return;
