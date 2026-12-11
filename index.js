@@ -1359,6 +1359,10 @@ const LOJA_ANOMALIA = [
   { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 35000, desc: 'LIMITADO (5 cópias): escapes dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 45000, desc: 'LIMITADO (5 cópias): anomalia lendária dá +50 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'vela', cat: 'Exclusivas', nome: '🕯️ Vela Eterna', preco: 25000, desc: 'LIMITADO (10 cópias): +5% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 10 },
+  { id: 'cristal', cat: 'Exclusivas', nome: '🔮 Cristal Sombrio', preco: 10000, desc: 'LIMITADO (100 cópias): enigmas dão +300 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'carta', cat: 'Exclusivas', nome: '🎴 Carta Amaldiçoada', preco: 8000, desc: 'LIMITADO (100 cópias): escapes dão +500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'vela-negra', cat: 'Exclusivas', nome: '🕯️ Vela Negra', preco: 5000, desc: 'LIMITADO (100 cópias): +2% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'olho-gato', cat: 'Exclusivas', nome: '🧿 Olho de Gato', preco: 12000, desc: 'LIMITADO (100 cópias): efeito cursed bom dá +300 moedas extra. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
 ];
 function requisitoLojaAnomalia(item, st) {
   if (item.id === 'espingarda') return st.escapes >= 3 ? null : 'precisa de 3+ escapes';
@@ -4833,6 +4837,7 @@ async function iniciar() {
             if (temLojaAnomalia(j, 'pets', 'lobo')) premioEsc += 1000;
             if (temLojaAnomalia(j, 'exclusivos', 'dragao')) premioEsc += 2000;
             if (temLojaAnomalia(j, 'exclusivos', 'coracao')) premioEsc += 1500;
+            if (temLojaAnomalia(j, 'exclusivos', 'carta')) premioEsc += 500;
             j.moedas = (j.moedas || 0) + premioEsc;
             const stEsc = statsAnomalia(j); stEsc.escapes++; stEsc.nivelBR = Math.min(3, nivelEsc + 1);
             novasEsc = verificarInsigniasAnomalia(j); salvarRpgThrottled();
@@ -4859,6 +4864,7 @@ async function iniciar() {
           if (temLojaAnomalia(jogF, 'armas', 'machado')) chanceFinal += 0.2;
           if (temLojaAnomalia(jogF, 'exclusivos', 'lamina')) chanceFinal += 0.3;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela')) chanceFinal += 0.05;
+          if (temLojaAnomalia(jogF, 'exclusivos', 'vela-negra')) chanceFinal += 0.02;
           if (temLojaAnomalia(jogF, 'pets', 'morcego')) chanceFinal += 0.1;
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
@@ -4893,6 +4899,7 @@ async function iniciar() {
             const jogEn = jogadorRpg(RPG, remetente);
             if (temLojaAnomalia(jogEn, 'pets', 'fantasminha')) premio += 500;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1000;
+            if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa-rei')) premio *= 3;
             else if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa')) premio *= 2;
             jogEn.moedas += premio;
@@ -6531,6 +6538,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else if (ef.acao === 'dano') { jog.hpAtual = Math.max(1, (jog.hpAtual ?? 100) - 30); resultadoEf = '🩸 Você perdeu *30 de HP*!'; }
             else if (ef.acao === 'pontos') { jog.pontosSemana = Math.max(0, (jog.pontosSemana || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '🏆 Você ganhou' : '🏆 Você perdeu'} *${ef.valor} pontos da semana*!`; }
             else { jog.moedas = Math.max(0, jog.moedas + sinal * ef.valor); resultadoEf = sinal > 0 ? `🪙 Você ganhou *${ef.valor} moedas* amaldiçoadas!` : `🪙 Você perdeu *${ef.valor} moedas* pra maldição...`; }
+            if (ef.tipo === 'ganha' && temLojaAnomalia(jog, 'exclusivos', 'olho-gato')) { jog.moedas = (jog.moedas || 0) + 300; resultadoEf += ' 🧿 Seu *Olho de Gato* achou +300 moedas escondidas!'; }
             if (ef.tipo === 'perde' && !anuladoEf && !temLojaAnomalia(jog, 'exclusivos', 'manto') && Math.random() < 0.3 && !perseguicaoAnomalia.has(chaveEn)) {
               const entAn = ENTIDADES_ANOMALIA[Math.floor(Math.random() * ENTIDADES_ANOMALIA.length)];
               perseguicaoAnomalia.set(chaveEn, { nome: entAn, ts: Date.now() });
