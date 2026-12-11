@@ -1623,11 +1623,22 @@ async function acharRolagemClasse(sock, chatId, remetente, remetenteAlt) {
     const jj = RPG[id];
     if (jj && jj.rolagemPendente) return { rol: jj.rolagemPendente, chave: ch, jog: jj };
   }
-  // 3) Último recurso: se só UMA pessoa tem rolagem pendente neste grupo,
-  // a resposta ("1"/"2") só pode ser dela.
+  // 3) Último recurso: se só UMA rolagem distinta existe neste grupo,
+  // a resposta ("1"/"2") só pode ser dela. Uma rolagem pode ocupar 2 chaves
+  // no mapa (número e LID), então conta rolagens distintas — mesmo objeto,
+  // ou mesma classe criada no mesmo instante — e não entradas do mapa.
+  // (Antes contava entradas: 1 rolagem com 2 chaves parecia "2 pendentes"
+  // e o fallback nunca disparava, então o "1"/"2" era ignorado em silêncio.)
   const cands = [...rolagemClassePendente.entries()].filter(([k]) => k.startsWith(`${chatId}:`));
-  if (cands.length === 1) {
-    const [ch, rr] = cands[0];
+  const grupos = [];
+  for (const [ch, rr] of cands) {
+    let g = grupos.find((x) => x.rr === rr || (x.rr.id === rr.id && x.rr.ts === rr.ts));
+    if (!g) { g = { rr, chaves: [] }; grupos.push(g); }
+    if (!g.chaves.includes(ch)) g.chaves.push(ch);
+  }
+  if (grupos.length === 1) {
+    const { rr, chaves } = grupos[0];
+    const ch = chaves[0];
     const id = ch.slice(chatId.length + 1);
     return { rol: rr, chave: ch, jog: RPG[id] || jogadorRpg(RPG, id) };
   }
@@ -8612,9 +8623,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`🎲 Veio a MESMA classe que você já usa: ${cR.emoji} *${cR.nome}*! Nada mudou — o valor não volta.`);
             return;
           }
-          jogR.rolagemPendente = { id: idR, ts: Date.now() };
-          rolagemClassePendente.set(chaveR, { id: idR, ts: Date.now() });
-          if (chaveRAlt && chaveRAlt !== chaveR) rolagemClassePendente.set(chaveRAlt, { id: idR, ts: Date.now() });
+          // Um só objeto pra rolagem: registro do jogador + as 2 chaves do mapa
+          // (número e LID) apontam pro mesmo. Assim a busca conta 1 rolagem,
+          // não 2 entradas — senão o "1"/"2" com o identificador trocado cai
+          // no fallback de "só 1 pendente" e é ignorado em silêncio.
+          const rolObjR = { id: idR, ts: Date.now() };
+          jogR.rolagemPendente = rolObjR;
+          if (jogRAlt) jogRAlt.rolagemPendente = rolObjR;
+          rolagemClassePendente.set(chaveR, rolObjR);
+          if (chaveRAlt && chaveRAlt !== chaveR) rolagemClassePendente.set(chaveRAlt, rolObjR);
           salvarRpgAgora(); // o desconto e a rolagem ficam salvos mesmo se não responder (nem se reiniciar)
           await responder(`🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}${cR.hab?.desc ? ` — ${cR.hab.desc}` : ''}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 30 min pra decidir — ou escreve ficar/jogar fora.`);
           return;
