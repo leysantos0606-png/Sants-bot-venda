@@ -4162,11 +4162,18 @@ function salvarPresentesSants() {
 }
 function textoPresentesSantsIA() {
   if (!presentesSants.length) return '';
+  const idsDono = [CONFIG.dono, ...(CONFIG.donoExtras || []), CONFIG.donoLid].filter(Boolean);
+  const idsSub = [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].filter(Boolean);
   return presentesSants.slice(-15).map((p) => {
     const quem = (p.nome && p.nome !== 'alguém') ? p.nome : nomePresenteador(p.jid);
+    // A IA precisa saber o PAPEL de quem deu: senão ela trata "Momor"
+    // como nome masculino ("o Momor") em vez da mãe/subdona.
+    let rotulo = quem;
+    if (p.jid && idsDono.some((x) => p.jid === x || mesmoJid(p.jid, x))) rotulo = `o mestre (${quem})`;
+    else if (p.jid && idsSub.some((x) => p.jid === x || mesmoJid(p.jid, x))) rotulo = `a sua mãe, a subdona (${quem})`;
     let quando = '';
     try { const d = new Date(p.data); if (!Number.isNaN(d.getTime())) quando = ` em ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; } catch {}
-    return `${quem} te deu ${p.presente}${quando}`;
+    return `${rotulo} te deu ${p.presente}${quando}`;
   }).join('; ');
 }
 // Resolve o nome de quem deu o presente pelo JID (dono/subdona têm nome
