@@ -1582,6 +1582,56 @@ function limparRolagemClasse(chave, chaveAlt, jog, jogAlt) {
   if (jog) delete jog.rolagemPendente;
   if (jogAlt) delete jogAlt.rolagemPendente;
 }
+// Acha a rolagem pendente da pessoa, mesmo que a resposta venha com o
+// identificador trocado (número <-> LID). O WhatsApp às vezes entrega a
+// mensagem da rolagem com um identificador e a resposta com o outro, e o
+// participantAlt nem sempre vem — aí a busca só pela chave falha e o "1"/"2"
+// é ignorado em silêncio. Resolve LID<->telefone e, em último caso, usa a
+// única rolagem pendente do grupo. Devolve { rol, chave, jog } ou null.
+async function acharRolagemClasse(sock, chatId, remetente, remetenteAlt) {
+  const chave = `${chatId}:${remetente}`;
+  const chaveAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
+  const jog = jogadorRpg(RPG, remetente);
+  const jogAlt = remetenteAlt ? RPG[remetenteAlt] : null;
+  // 1) Caminho rápido: chave principal, alternativa, registro do jogador.
+  let r = buscarRolagemPendente(chave, chaveAlt, jog, jogAlt);
+  if (r) {
+    const ch = rolagemClassePendente.get(chave) ? chave : (chaveAlt && rolagemClassePendente.get(chaveAlt) ? chaveAlt : null);
+    const j = (jog && jog.rolagemPendente === r) ? jog : (jogAlt && jogAlt.rolagemPendente === r ? jogAlt : null);
+    const idDono = ch ? ch.slice(chatId.length + 1) : null;
+    const dono = j || (idDono ? (RPG[idDono] || jogadorRpg(RPG, idDono)) : jog);
+    return { rol: r, chave: ch, jog: dono };
+  }
+  // 2) Resolve o outro identificador (LID <-> telefone) e tenta de novo.
+  const ids = [remetente, remetenteAlt].filter(Boolean);
+  for (const cand of [...ids]) {
+    try {
+      if (String(cand).endsWith('@lid')) {
+        const pn = await pnDeJid(sock, cand).catch(() => null);
+        if (pn && !ids.includes(pn)) ids.push(pn);
+      } else if (String(cand).endsWith('@s.whatsapp.net')) {
+        const lid = await sock.signalRepository?.lidMapping?.getLIDForPN?.(cand).catch(() => null);
+        if (lid && !ids.includes(lid)) ids.push(lid);
+      }
+    } catch {}
+  }
+  for (const id of ids) {
+    const ch = `${chatId}:${id}`;
+    const rr = rolagemClassePendente.get(ch);
+    if (rr) return { rol: rr, chave: ch, jog: RPG[id] || jogadorRpg(RPG, id) };
+    const jj = RPG[id];
+    if (jj && jj.rolagemPendente) return { rol: jj.rolagemPendente, chave: ch, jog: jj };
+  }
+  // 3) Último recurso: se só UMA pessoa tem rolagem pendente neste grupo,
+  // a resposta ("1"/"2") só pode ser dela.
+  const cands = [...rolagemClassePendente.entries()].filter(([k]) => k.startsWith(`${chatId}:`));
+  if (cands.length === 1) {
+    const [ch, rr] = cands[0];
+    const id = ch.slice(chatId.length + 1);
+    return { rol: rr, chave: ch, jog: RPG[id] || jogadorRpg(RPG, id) };
+  }
+  return null;
+}
 // #trabalhar virou jogo de vigia: alguem bate na porta e voce decide se e pessoa
 // de verdade ou anomalia disfarcada. Paga SO em moedas (Gold e do #menugold).
 const SUSPEITOS_TRABALHO = [
@@ -5196,13 +5246,28 @@ async function iniciar() {
       const chaveRAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
       const jogR = jogadorRpg(RPG, remetente);
       const jogRAlt = remetenteAlt ? RPG[remetenteAlt] : null;
-      const rol = buscarRolagemPendente(chaveR, chaveRAlt, jogR, jogRAlt);
       const tR = String(texto || '').trim().toLowerCase();
+      const escolha = (tR === '1' || /^(ficar|fico|quero|sim|usar|pegar)$/.test(tR)) ? 'ficar'
+        : ((tR === '2' || /^(jogar fora|jogar|descartar|descarto|nao|não|fora|não quero)$/.test(tR)) ? 'descartar' : null);
+      // Só procura a rolagem se a mensagem é uma resposta ("1"/"2") ou se há
+      // rolagem óbvia por chave — senão a resolução de identidade rodaria em
+      // toda mensagem do grupo.
+      let achado = null;
+      if (escolha || rolagemClassePendente.has(chaveR) || (chaveRAlt && rolagemClassePendente.has(chaveRAlt))) {
+        achado = await acharRolagemClasse(sock, chatId, remetente, remetenteAlt);
+      }
+      const rol = achado ? achado.rol : null;
       if (rol) {
-        const escolha = (tR === '1' || /^(ficar|fico|quero|sim|usar|pegar)$/.test(tR)) ? 'ficar'
-          : ((tR === '2' || /^(jogar fora|jogar|descartar|descarto|nao|não|fora|não quero)$/.test(tR)) ? 'descartar' : null);
-        if (Date.now() - rol.ts >= 30 * 60000) {
+        // O registro que realmente tem a rolagem (a resposta pode vir com o
+        // identificador trocado — o "1"/"2" não pode cair no registro errado).
+        const jog = achado.jog || jogR;
+        const limparAchado = () => {
+          if (achado.chave) rolagemClassePendente.delete(achado.chave);
+          if (achado.jog) delete achado.jog.rolagemPendente;
           limparRolagemClasse(chaveR, chaveRAlt, jogR, jogRAlt);
+        };
+        if (Date.now() - rol.ts >= 30 * 60000) {
+          limparAchado();
           salvarRpgAgora();
           if (escolha) {
             await sock.sendMessage(chatId, { text: '⏰ O tempo acabou — a classe rolada foi jogada fora. Você continua com a sua atual.' }, { quoted: msg }).catch(() => {});
@@ -5210,13 +5275,12 @@ async function iniciar() {
           }
           // Expirou sem resposta: limpa em silêncio e deixa o comando seguir.
         } else if (escolha === 'descartar') {
-          limparRolagemClasse(chaveR, chaveRAlt, jogR, jogRAlt);
+          limparAchado();
           salvarRpgAgora();
           const cD = CLASSES_RPG[rol.id];
           await sock.sendMessage(chatId, { text: `🗑️ Você jogou fora ${cD.emoji} *${cD.nome}*. Sua classe atual continua a mesma. (O valor não volta.)` }, { quoted: msg }).catch(() => {});
           return;
         } else if (escolha === 'ficar') {
-          const jog = (jogR && jogR.rolagemPendente) ? jogR : (jogRAlt && jogRAlt.rolagemPendente ? jogRAlt : jogR);
           const cN = CLASSES_RPG[rol.id];
           const guardadas = classesGuardadas(jog);
           const atualId = jog.classe;
@@ -5236,7 +5300,7 @@ async function iniciar() {
           } else {
             jog.classe = rol.id;
           }
-          limparRolagemClasse(chaveR, chaveRAlt, jogR, jogRAlt);
+          limparAchado();
           const statsR = estatisticasRpg(jog);
           jog.hpAtual = statsR.hpMax;
           jog.manaAtual = statsR.manaMax;
