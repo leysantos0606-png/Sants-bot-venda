@@ -3415,6 +3415,16 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       contextoJogo = `[Contexto de jogo: a pessoa está reagindo à ANOMALIA que você acabou de gerar pra ela no comando #anomalia (acontecimento de terror/enigma/labirinto de escolhas/efeito cursed). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja como a Sants que criou a anomalia: zoa, assusta de brincadeira, comenta o que aconteceu no jogo. NÃO pergunte o que o mestre ou o Haru fizeram, NÃO finja que não sabe do que ela tá falando.]\n`;
     } else if (/AKINATOR|Pergunta \d+|palpite/i.test(textoCitadaCtx) || jogosAkinator.has(chaveJogoCtx)) {
       contextoJogo = `[Contexto de jogo: a pessoa está no meio do jogo Akinator com você (você adivinhando o personagem dela). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja dentro do jogo, sem esquecer dele.]\n`;
+    } else if (textoCitadaCtx) {
+      // Citação genérica: a pessoa marcou uma mensagem (quase sempre da
+      // Sants) e reagiu a ela. Sem isso a IA não sabe do que ela tá
+      // falando e responde "nada com nada".
+      const participanteCitada = contextoDaMensagem(msg)?.participant;
+      const citadaEhMinha = participanteCitada && [sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(participanteCitada, idBot));
+      const quemCitada = citadaEhMinha ? 'mensagem SUA (da Sants)'
+        : participanteCitada ? `mensagem de ${nomesPorJid.get(participanteCitada) || `@${String(participanteCitada).split('@')[0]}`}`
+        : 'mensagem';
+      contextoJogo = `[A pessoa está respondendo à ${quemCitada}: "${String(textoCitadaCtx).slice(0, 300)}". Responda sobre isso — não finja que não sabe do que ela tá falando. Se ela só reagiu (kkkk, "sério?", "não entendi", emoji), reaja ao conteúdo da mensagem citada.]\n`;
     }
     const textoComContexto = contextoJogo + (med && falaDoMedidor && agora - med.quando < 10 * 60 * 1000
       ? `[Contexto: você acabou de medir OUTRA PESSOA, @${med.alvo.split('@')[0]}, no Medidor ${med.nome}: o resultado foi ${med.pct}% PARA ESSA PESSOA, não para você. A porcentagem é dela, nunca sua. Se ela reagir tipo "só ${med.pct}%?", está falando do resultado dela. Responda zoando ou consolando ela pelo resultado dela, sem dizer que a porcentagem é sua.]\n${textoUsuario}`
