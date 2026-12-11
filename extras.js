@@ -8,12 +8,28 @@ import fs from 'node:fs';
 // ---------------------------------------------------------------------------
 // RPG / economia
 // ---------------------------------------------------------------------------
+// Classes amaldiçoadas: só dá pra conseguir rolando (!rolarclasse). 1º rolê grátis, depois 5.000 moedas.
 export const CLASSES_RPG = {
-  guerreiro: { nome: 'Guerreiro', emoji: '⚔️', hp: 140, mana: 40, ataque: 16, defesa: 10, critico: 10, habilidade: 'Golpe da Lanterna' },
-  mago: { nome: 'Mago', emoji: '🔮', hp: 95, mana: 110, ataque: 20, defesa: 5, critico: 12, habilidade: 'Chama Fantasma' },
-  arqueiro: { nome: 'Arqueiro', emoji: '🏹', hp: 110, mana: 60, ataque: 15, defesa: 7, critico: 25, habilidade: 'Flecha de Luz' },
-  sacerdote: { nome: 'Sacerdote', emoji: '🏮', hp: 120, mana: 90, ataque: 12, defesa: 9, critico: 8, habilidade: 'Bênção da Sants' },
+  vigia: { nome: 'Vigia Amaldiçoado', emoji: '👁️', hp: 120, mana: 60, ataque: 13, defesa: 8, critico: 10, habilidade: 'Olho Aberto', raridade: 'comum' },
+  sobrevivente: { nome: 'Sobrevivente Marcado', emoji: '🩸', hp: 135, mana: 50, ataque: 12, defesa: 9, critico: 8, habilidade: 'Cicatriz Viva', raridade: 'comum' },
+  andarilho: { nome: 'Andarilho do Vazio', emoji: '🌑', hp: 110, mana: 80, ataque: 15, defesa: 7, critico: 12, habilidade: 'Passo Silencioso', raridade: 'incomum' },
+  cacador: { nome: 'Caçador de Sombras', emoji: '🔪', hp: 115, mana: 60, ataque: 16, defesa: 7, critico: 15, habilidade: 'Lâmina Sombria', raridade: 'incomum' },
+  guardiao: { nome: 'Guardião da Chama', emoji: '🕯️', hp: 130, mana: 90, ataque: 14, defesa: 10, critico: 10, habilidade: 'Chama que não Apaga', raridade: 'raro' },
+  medium: { nome: 'Médium', emoji: '👻', hp: 100, mana: 120, ataque: 18, defesa: 5, critico: 14, habilidade: 'Voz dos Mortos', raridade: 'raro' },
+  ceifador: { nome: 'Ceifador', emoji: '💀', hp: 140, mana: 70, ataque: 19, defesa: 9, critico: 16, habilidade: 'Colheita Final', raridade: 'epico' },
+  filho: { nome: 'Filho da Entidade', emoji: '🌚', hp: 125, mana: 100, ataque: 17, defesa: 8, critico: 18, habilidade: 'Sussurro da Entidade', raridade: 'epico' },
+  rei: { nome: 'Rei Amaldiçoado', emoji: '👑', hp: 160, mana: 80, ataque: 21, defesa: 12, critico: 15, habilidade: 'Coroa da Maldição', raridade: 'lendario' },
+  anomalia: { nome: 'A Própria Anomalia', emoji: '🌀', hp: 150, mana: 130, ataque: 24, defesa: 10, critico: 20, habilidade: 'Eu Sou a Anomalia', raridade: 'mitico' },
 };
+export const CHANCES_CLASSE = [['comum', 40], ['incomum', 30], ['raro', 15], ['epico', 10], ['lendario', 4], ['mitico', 1]];
+export function rolarClasseAmaldicoada() {
+  const r = Math.random() * 100;
+  let acc = 0;
+  let rar = 'comum';
+  for (const [nome, chance] of CHANCES_CLASSE) { acc += chance; if (r < acc) { rar = nome; break; } }
+  const pool = Object.entries(CLASSES_RPG).filter(([, c]) => c.raridade === rar);
+  return pool[Math.floor(Math.random() * pool.length)][0];
+}
 
 export const PROFISSOES_RPG = {
   minerador: { nome: 'Minerador', emoji: '⛏️', bonus: 1.2 },
@@ -268,7 +284,7 @@ export function textoPersonagemRpg(jogador, jid) {
     `┃ ⚔️ Ataque ${stats.ataque} | 🛡️ Defesa ${stats.defesa} | 💥 Crítico ${stats.critico}%`,
     `┃ 🪙 Carteira ${formatarMoedas(jogador.moedas || 0)} | 🏦 Banco ${formatarMoedas(jogador.banco || 0)}`,
     `┃ 🌟 Gold: ${jogador.gold || 0}`,
-    `┃ 🏆 Vitórias ${jogador.vitorias || 0} | 💀 Derrotas ${jogador.derrotas || 0} | 👹 Monstros ${jogador.monstrosDerrotados || 0}`,
+    `┃ 🏆 Chefes derrotados ${jogador.anomaliaChefeVitorias || 0} | 🟨 Escapes ${stAn.escapes || 0} | 🧠 Enigmas ${stAn.enigmas || 0}`,
     `┃ 🗡️ Arma: ${equipamento('arma')}`,
     `┃ 🛡️ Armadura: ${equipamento('armadura')}`,
     `┃ ✨ Acessório: ${equipamento('acessorio')}`,
@@ -280,13 +296,25 @@ export function textoPersonagemRpg(jogador, jid) {
 }
 
 export function textoClassesRpg() {
-  return [
-    '⚔️ *Classes do RPG*',
-    ...Object.entries(CLASSES_RPG).map(([id, c]) =>
-      `${c.emoji} *${c.nome}* (!classe ${id})\nHP ${c.hp} | Mana ${c.mana} | Ataque ${c.ataque} | Defesa ${c.defesa} | Crítico ${c.critico}%\nHabilidade: ${c.habilidade}`),
+  const ordemRar = ['comum', 'incomum', 'raro', 'epico', 'lendario', 'mitico'];
+  const linhas = [
+    '🌀 *CLASSES AMALDIÇOADAS* 🌀',
     '',
-    'A primeira classe é grátis. Trocar depois custa 500 moedas.',
-  ].join('\n\n');
+    'Só dá pra conseguir rolando: *!rolarclasse*',
+    '🎲 Primeiro rolê é *GRÁTIS*! Depois: 5.000 moedas por rolê.',
+    'Chances: ⚪ Comum 40% · 🟢 Incomum 30% · 🔵 Raro 15% · 🟣 Épico 10% · 🟡 Lendário 4% · 🌌 Mítico 1%',
+    '',
+  ];
+  for (const rar of ordemRar) {
+    const chance = CHANCES_CLASSE.find(([n]) => n === rar)[1];
+    linhas.push(`*${textoRaridade(rar).toUpperCase()}* (${chance}%)`);
+    for (const [id, c] of Object.entries(CLASSES_RPG).filter(([, x]) => x.raridade === rar)) {
+      linhas.push(`${c.emoji} *${c.nome}*\nHP ${c.hp} | Mana ${c.mana} | Ataque ${c.ataque} | Defesa ${c.defesa} | Crítico ${c.critico}%\nHabilidade: ${c.habilidade}`);
+    }
+    linhas.push('');
+  }
+  linhas.push('Sua classe antiga virou pó — role a sua! 👻');
+  return linhas.join('\n');
 }
 
 export function textoProfissoesRpg() {
@@ -315,8 +343,8 @@ export function textoSaldoGold(jogador, jid) {
     '┃',
     '┃ 💱 1 Gold = 10 moedas para comprar',
     '┃ 💱 Vender 1 Gold = 8 moedas',
-    '┃ 🎁 Ganhe Gold no !dailygold, missões',
-    '┃ 👹 e derrotando monstros no !cacar',
+    '┃ 🎁 Ganhe Gold no !dailygold, !anomalia',
+    '┃ 👁️ e vencendo o !chefe todo dia',
     '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
   ].join('\n');
 }
