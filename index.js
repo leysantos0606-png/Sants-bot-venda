@@ -883,6 +883,26 @@ const ANOMALIAS = [
   '🌈 Um arco-íris terminou exatamente onde você tá. O pote de ouro era... um pote mesmo.',
   '👣 Pegadas molhadas apareceram do nada e pararam atrás de você.',
   '🔔 Um sino tocou 13 vezes. A décima terceira ninguém ouviu, só sentiu.',
+  '🩸 Uma boneca antiga apareceu sentada no canto do grupo. Ninguém colocou ela ali. Ela tá olhando pra você.',
+  '📞 Seu telefone tocou de um número que não existe. Do outro lado, só respiração.',
+  '🪦 Um nome igual ao seu apareceu gravado numa lápide velha, com a data de amanhã.',
+  '👁️ Você sentiu alguém atrás de você. Não tinha ninguém. Mas o ar ficou frio.',
+  '🎃 Risadas de criança ecoaram no corredor vazio às 3h da manhã.',
+  '🕷️ Todas as aranhas da casa pararam e olharam pra mesma direção. A sua.',
+  '🚪 Uma porta que você nunca viu apareceu na sua casa. De dentro, batidas. Três batidas.',
+  '🌑 A lua ficou vermelha por um minuto. Os cachorros uivaram todos juntos.',
+  '📺 A TV ligou sozinha num canal de estática... e no meio da estática, um rosto.',
+  '👻 Uma mensagem chegou do seu próprio número: "não olha pra trás".',
+  '🪞 No espelho, seu reflexo sorriu. Você não sorriu.',
+  '🦉 Uma coruja pousou na janela e ficou te encarando sem piscar por 10 minutos.',
+  '⚰️ Um caixão vazio foi entregue no seu endereço, com um cartão: "reservado".',
+  '🔪 Todas as facas da cozinha amanheceram apontadas pra porta do seu quarto.',
+  '👣 Pegadas de terra apareceram do quintal até a beira da sua cama. E param ali.',
+  '🎵 Uma caixinha de música começou a tocar sozinha no quarto escuro.',
+  '🖐️ Uma mão gelada tocou seu ombro no banho. Você tava sozinho em casa.',
+  '🌫️ Na névoa, uma figura alta demais ficou parada te observando. Quando piscou, sumiu.',
+  '📼 Uma fita sem nome apareceu na sua gaveta. O título escrito à mão: "NÃO ASSISTA".',
+  '🕯️ Todas as velas acenderam sozinhas ao mesmo tempo. Não tinha vento.',
 ];
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
@@ -895,11 +915,30 @@ const ENIGMAS_ANOMALIA = [
   { texto: '👁️ Um olho gigante piscou e perguntou: "O que tem um olho, mas não enxerga?"', respostas: ['agulha'], dica: 'Costura...' },
   { texto: '🕰️ O relógio parou e falou: "Tenho ponteiros, mas não aponto pra ninguém. O que sou eu?"', respostas: ['relogio', 'relógio'], dica: 'Você olha pra saber a hora...' },
   { texto: '🎭 Uma máscara sem rosto perguntou: "O que é seu, mas os outros usam mais que você?"', respostas: ['nome'], dica: 'Te chamam por ele...' },
+  { texto: '💀 Um crânio na prateleira abriu a boca: "Estou sempre na sua frente, mas você nunca me vê. O que sou eu?"', respostas: ['futuro'], dica: 'Ainda não aconteceu...' },
+  { texto: '🕸️ A teia formou palavras: "Tenho mãos, mas não bato palmas. O que sou eu?"', respostas: ['relogio', 'relógio'], dica: 'Marca o tempo...' },
+  { texto: '👻 O fantasma desafiou: "O que quebra sem cair e cai sem quebrar?"', respostas: ['noite', 'dia'], dica: 'Acontece todo dia no céu...' },
+  { texto: '🗝️ A fechadura sussurrou: "Quanto mais você me alimenta, mais eu cresço. Se me der água, eu morro. O que sou eu?"', respostas: ['fogo'], dica: 'Queima...' },
+  { texto: '🌑 A escuridão perguntou: "O que você pode segurar sem tocar?"', respostas: ['respiracao', 'respiração', 'folego', 'fôlego'], dica: 'Você faz isso o tempo todo...' },
+  { texto: '📜 O bilhete de sangue dizia: "Tenho cabeça e cauda, mas não tenho corpo. O que sou eu?"', respostas: ['moeda'], dica: 'Cara ou coroa...' },
+  { texto: '🪞 O espelho rachado perguntou: "O que tem muitos olhos, mas não vê nada?"', respostas: ['batata'], dica: 'Vai na panela...' },
+  { texto: '🎭 A máscara riu: "Falo todas as línguas, mas não tenho boca. O que sou eu?"', respostas: ['eco'], dica: 'Repete o que você diz...' },
+  { texto: '⚰️ De dentro do caixão veio a pergunta: "O que anda com os pés na cabeça?"', respostas: ['piolho'], dica: 'Mora no cabelo...' },
+  { texto: '🕯️ A chama formou letras: "Nasço grande e morro pequeno. O que sou eu?"', respostas: ['vela'], dica: 'Derrete...' },
+  { texto: '👁️ O olho na parede piscou: "Quanto mais tiro, mais sobra. O que sou eu?"', respostas: ['buraco', 'foto'], dica: 'Câmera ou pá...' },
+  { texto: '🔔 O sino tocou sozinho e perguntou: "Tenho coroa, mas não sou rei. O que sou eu?"', respostas: ['abacaxi', 'dente'], dica: 'Fruta tropical...' },
+  { texto: '🌫️ A névoa desafiou: "O que enche um quarto sem ocupar espaço?"', respostas: ['luz', 'som', 'ar'], dica: 'Você acende...' },
+  { texto: '🗡️ A lâmina brilhou: "Corto sem faca e corro sem pernas. Quem sou eu?"', respostas: ['vento', 'rio'], dica: 'Sopra...' },
+  { texto: '💀 O esqueleto apontou: "DESAFIO: escreva a palavra que a Sants tá pensando. Dica: ela mora numa lanterna."', respostas: ['sants', 'fantasma', 'fantasminha'], dica: 'É ela mesma...' },
+  { texto: '👻 A Sants travessa desafiou: "DESAFIO: qual é a palavra mágica pra me invocar?"', respostas: ['sants'], dica: 'Você já sabe...' },
+  { texto: '🏮 A lanterna acendeu sozinha: "DESAFIO: quantas letras tem meu nome? Responde só o número."', respostas: ['5', 'cinco'], dica: 'S-A-N-T-S...' },
+  { texto: '🌑 A sombra desafiou: "DESAFIO: escreva ANOMALIA ao contrário."', respostas: ['ailamona'], dica: 'Começa com AILA...' },
 ];
 const enigmasPendentes = new Map();
 
 // #akinator — ela adivinha o personagem com perguntas sim/não (via IA).
 const jogosAkinator = new Map();
+const revelacaoAkinator = new Map();
 
 async function fotoPersonagem(nome) {
   try {
@@ -4028,7 +4067,8 @@ async function iniciar() {
           jogoAk.errados.push(jogoAk.palpite); jogoAk.palpite = null;
           if (jogoAk.errados.length >= 3 || jogoAk.historico.length >= 25) {
             jogosAkinator.delete(chaveAk);
-            await sock.sendMessage(chatId, { text: '😵 Desisto! Você venceu dessa vez. Me conta quem era? 👻' }, { quoted: msg }).catch(() => {});
+            revelacaoAkinator.set(chaveAk, Date.now());
+            await sock.sendMessage(chatId, { text: '😵 *Sants exausta:* desisto! Você venceu dessa vez. Me conta quem era? 👻' }, { quoted: msg }).catch(() => {});
             return;
           }
           await passoAkinator(sock, chatId, msg, chaveAk, jogoAk);
@@ -4043,7 +4083,8 @@ async function iniciar() {
         jogoAk.historico.push({ pergunta: jogoAk.perguntaAtual || '?', resposta: tAk });
         if (jogoAk.historico.length >= 25) {
           jogosAkinator.delete(chaveAk);
-          await sock.sendMessage(chatId, { text: '😵 25 perguntas e nada... você venceu! Me conta quem era? 👻' }, { quoted: msg }).catch(() => {});
+          revelacaoAkinator.set(chaveAk, Date.now());
+          await sock.sendMessage(chatId, { text: '😵 *Sants exausta:* 25 perguntas e nada... você venceu! Me conta quem era? 👻' }, { quoted: msg }).catch(() => {});
           return;
         }
         await passoAkinator(sock, chatId, msg, chaveAk, jogoAk);
@@ -4061,6 +4102,20 @@ async function iniciar() {
           await sock.sendMessage(chatId, { text: `👻 Ei, tamo no meio do Akinator! É *${jogoAk.palpite}*? Responde *sim* ou *não* (ou *parar* pra encerrar).` }, { quoted: msg }).catch(() => {});
           return;
         }
+      }
+    }
+    // Revelação depois que ela desiste no Akinator.
+    {
+      const chaveRev = `${chatId}:${remetente}`;
+      const tRev = String(texto || '').trim();
+      if (revelacaoAkinator.has(chaveRev) && tRev && !tRev.startsWith(PREFIXO) && Date.now() - revelacaoAkinator.get(chaveRev) < 5 * 60000) {
+        revelacaoAkinator.delete(chaveRev);
+        const nomeRev = tRev.replace(/^(era|e|é) (o |a )?/i, '').slice(0, 60);
+        const fotoRev = await fotoPersonagem(nomeRev);
+        const textoRev = `😱 *${nomeRev}?!* Tava na minha frente o tempo todo!\n😤 *Sants com raiva:* você venceu dessa vez... revanche? #akinator`;
+        if (fotoRev) { try { await sock.sendMessage(chatId, { image: { url: fotoRev }, caption: textoRev }, { quoted: msg }); return; } catch {} }
+        await sock.sendMessage(chatId, { text: textoRev }, { quoted: msg }).catch(() => {});
+        return;
       }
     }
     // Resposta de enigma da #anomalia.
@@ -5548,7 +5603,7 @@ async function iniciar() {
       // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
       if (comando === 'anomalia') {
         const chaveEn = `${chatId}:${remetente}`;
-        if (Math.random() < 0.35) {
+        if (Math.random() < 0.6) {
           const en = ENIGMAS_ANOMALIA[Math.floor(Math.random() * ENIGMAS_ANOMALIA.length)];
           enigmasPendentes.set(chaveEn, { ...en, tentativas: 0, ts: Date.now() });
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
