@@ -1531,6 +1531,42 @@ const CHEFES_ANOMALIA = [
 ];
 const chefesAnomalia = new Map();
 const vigiasTrabalho = new Map();
+// #trabalhar virou jogo de vigia: alguem bate na porta e voce decide se e pessoa
+// de verdade ou anomalia disfarcada. Paga SO em moedas (Gold e do #menugold).
+const SUSPEITOS_TRABALHO = [
+  { anomalia: false, texto: 'Dona Cida, moradora do 402, com a sacola de mercado e o cachorrinho no colo. Diz que esqueceu a chave de novo. O cachorro late pra você do jeito de sempre.' },
+  { anomalia: false, texto: 'Seu Jorge, o zelador, com a vassoura no ombro e a chave do depósito. Reclama do elevador quebrado e pede pra você segurar a porta pra ele passar.' },
+  { anomalia: false, texto: 'Uma entregadora de pizza com a caixa quente na mão, uniforme da pizzaria e o boné meio torto. Mostra o pedido no celular: apartamento 701.' },
+  { anomalia: false, texto: 'O menino do 305 com a mochila da escola e o joelho ralado. Diz que a mãe pediu pra ele subir direto e não ficar brincando na portaria.' },
+  { anomalia: false, texto: 'Uma enfermeira de plantão chegando, jaleco branco, bolsa pesada e olheiras de quem trabalhou a noite toda. Mostra o crachá do hospital e boceja.' },
+  { anomalia: false, texto: 'O carteiro com a sacola de cartas, boné dos Correios e a caneta na orelha. Deixa as contas na portaria, te cumprimenta e vai embora.' },
+  { anomalia: false, texto: 'A vizinha do 208 com um bolo na mão, dizendo que fez demais e trouxe um pedaço pra você. O cheiro é de chocolate, e ela tá com farinha na blusa.' },
+  { anomalia: false, texto: 'Um técnico de internet com a caixa de ferramentas e o uniforme da operadora. Veio instalar o Wi-Fi do 603 e mostra a ordem de serviço no celular.' },
+  { anomalia: false, texto: 'A professora do 110 com livros debaixo do braço e a blusa manchada de giz. Cumprimenta você pelo nome e sobe cantarolando.' },
+  { anomalia: false, texto: 'Um idoso com bengala e o jornal debaixo do braço, reclamando do joelho e do preço do pão. Mora no 101 há 20 anos e te chama de “meu filho”.' },
+  { anomalia: false, texto: 'A manicure do salão do térreo com a maleta de esmaltes e o celular tocando. Diz que a cliente do 504 já tá esperando ela lá em cima.' },
+  { anomalia: false, texto: 'Um rapaz com fone de ouvido e a marmita na mão, voltando do trabalho. Mostra a digital na catraca e passa direto, cansado.' },
+  { anomalia: false, texto: 'A síndica com a prancheta da reunião e o molho de chaves. Pede pra você anotar quem entrar depois das 22h.' },
+  { anomalia: false, texto: 'Uma criança com o uniforme do judô e a faixa amarela, segurando a mão da mãe. A mãe acena pra você e diz que a aula acabou mais cedo hoje.' },
+  { anomalia: false, texto: 'O encanador com a caixa de ferramentas pingando água, chamado pelo 702. Reclama que o vazamento é no cano velho de sempre.' },
+  { anomalia: false, texto: 'Uma moça com o guarda-chuva molhado e a sacola da farmácia, tossindo um pouco. Diz que pegou a chuva na volta e só quer subir e tomar um chá.' },
+  { anomalia: true, texto: 'Um homem de terno diz ser o morador do 301. Ele sorri... mas os olhos dele não piscam. Nem uma vez. Nem quando você pisca.' },
+  { anomalia: true, texto: 'Dona Cida, moradora do 402, com a sacola de mercado. Só que ela tá segurando a sacola com a mão errada: a mão tem 6 dedos.' },
+  { anomalia: true, texto: 'O carteiro de sempre, boné dos Correios. Mas hoje ele não tem sombra. A luz bate nele e não aparece nada no chão.' },
+  { anomalia: true, texto: 'Uma entregadora de pizza com a caixa quente. A pizza dentro tá... respirando. A tampa sobe e desce devagar, como se dormisse.' },
+  { anomalia: true, texto: 'Seu Jorge, o zelador. Ele pede a chave do depósito, mas a voz dele sai ao contrário — as palavras ao contrário, como fita rebobinada.' },
+  { anomalia: true, texto: 'Uma enfermeira de jaleco branco. O crachá dela tá em branco, e no reflexo do vidro da portaria ela simplesmente não aparece.' },
+  { anomalia: true, texto: 'O menino do 305 com a mochila. Ele tá andando... mas os pés dele não tocam o chão. Flutua um palmo acima do piso, sem perceber.' },
+  { anomalia: true, texto: 'A vizinha do 208 com um bolo. O bolo é de chocolate, mas o cheiro que vem dele é de carne podre. Ela insiste pra você provar um pedaço.' },
+  { anomalia: true, texto: 'Um técnico de internet com a caixa de ferramentas. As ferramentas dentro são todas feitas de dedos. Dedos humanos. Mexendo.' },
+  { anomalia: true, texto: 'A síndica com a prancheta. Quando ela vira pra anotar, você vê que a nuca dela tem um rosto. Um rosto que te olha e sorri.' },
+  { anomalia: true, texto: 'Um rapaz com fone de ouvido. A música do fone tá tão alta que você ouve... mas é a SUA voz cantando, e você nem sabe essa música.' },
+  { anomalia: true, texto: 'O idoso do 101 com o jornal. A data do jornal é de amanhã. E a foto da capa... é você, dormindo.' },
+  { anomalia: true, texto: 'A manicure com a maleta de esmaltes. Os esmaltes são todos pretos e borbulham sozinhos. Um deles pisca pra você.' },
+  { anomalia: true, texto: 'Uma criança de judô com a faixa amarela. A faixa tá escrita com letras que se mexem e se rearranjam sozinhas o tempo todo.' },
+  { anomalia: true, texto: 'O encanador pingando água. Só que a água que pinga dele é preta e sobe, em vez de cair. As gotas sobem pro teto, devagar.' },
+  { anomalia: true, texto: 'Uma moça com guarda-chuva. Lá fora não tá chovendo. E o guarda-chuva tá seco... mas ela tá encharcada, pingando, e a água dela some no chão.' },
+];
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -5269,14 +5305,16 @@ async function iniciar() {
       const vig = vigiasTrabalho.get(chaveV);
       const tV = String(texto || '').trim().toLowerCase();
       if (vig) {
+        const palpite = (tV === '1' || /^(pessoa|humano|humana|deixa|deixa entrar|entra|real|verdade|de verdade)$/.test(tV)) ? 'pessoa'
+          : ((tV === '2' || /^(anomalia|monstro|barra|barrar|nao|não|falso|falsa|impostor|impostora)$/.test(tV)) ? 'anomalia' : null);
         if (Date.now() - vig.ts >= 10 * 60000) {
           vigiasTrabalho.delete(chaveV);
-          await sock.sendMessage(chatId, { text: '👁️ O turno acabou — a pessoa foi embora e você não decidiu. Volta daqui a 1h com #trabalhar.' }, { quoted: msg }).catch(() => {});
-          return;
-        }
-        const palpite = (tV === '1' || /^(pessoa|humano|humana|deixa|deixa entrar|entra|real|verdade|de verdade)$/.test(tV)) ? 'pessoa'
-          : ((tV === '2' || /^(anomalia|monstro|barra|barrar|nao|não|falso|falsa|impostor|impostora|anomalia)$/.test(tV)) ? 'anomalia' : null);
-        if (palpite) {
+          if (palpite) {
+            await sock.sendMessage(chatId, { text: '👁️ O turno acabou — a pessoa foi embora e você não decidiu. Volta daqui a 1h com #trabalhar.' }, { quoted: msg }).catch(() => {});
+            return;
+          }
+          // Expirou mas nao era resposta: limpa em silencio e deixa o comando seguir.
+        } else if (palpite) {
           vigiasTrabalho.delete(chaveV);
           const jV = jogadorRpg(RPG, remetente);
           const acertou = (palpite === 'pessoa') !== vig.anomalia;
@@ -8180,42 +8218,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(`🎁 Daily resgatado: +${formatarMoedas(premio)} + 30 XP!\n🔥 Sequência: ${eu.dailyStreak} dia(s)${bonusStreak ? ` (+${bonusStreak} de bônus)` : ''}\nCarteira: ${formatarMoedas(eu.moedas)}.`);
           return;
         }
-// #trabalhar virou jogo de vigia: alguem bate na porta e voce decide se e pessoa
-// de verdade ou anomalia disfarcada. Paga SO em moedas (Gold e do #menugold).
-const SUSPEITOS_TRABALHO = [
-  { anomalia: false, texto: 'Dona Cida, moradora do 402, com a sacola de mercado e o cachorrinho no colo. Diz que esqueceu a chave de novo. O cachorro late pra você do jeito de sempre.' },
-  { anomalia: false, texto: 'Seu Jorge, o zelador, com a vassoura no ombro e a chave do depósito. Reclama do elevador quebrado e pede pra você segurar a porta pra ele passar.' },
-  { anomalia: false, texto: 'Uma entregadora de pizza com a caixa quente na mão, uniforme da pizzaria e o boné meio torto. Mostra o pedido no celular: apartamento 701.' },
-  { anomalia: false, texto: 'O menino do 305 com a mochila da escola e o joelho ralado. Diz que a mãe pediu pra ele subir direto e não ficar brincando na portaria.' },
-  { anomalia: false, texto: 'Uma enfermeira de plantão chegando, jaleco branco, bolsa pesada e olheiras de quem trabalhou a noite toda. Mostra o crachá do hospital e boceja.' },
-  { anomalia: false, texto: 'O carteiro com a sacola de cartas, boné dos Correios e a caneta na orelha. Deixa as contas na portaria, te cumprimenta e vai embora.' },
-  { anomalia: false, texto: 'A vizinha do 208 com um bolo na mão, dizendo que fez demais e trouxe um pedaço pra você. O cheiro é de chocolate, e ela tá com farinha na blusa.' },
-  { anomalia: false, texto: 'Um técnico de internet com a caixa de ferramentas e o uniforme da operadora. Veio instalar o Wi-Fi do 603 e mostra a ordem de serviço no celular.' },
-  { anomalia: false, texto: 'A professora do 110 com livros debaixo do braço e a blusa manchada de giz. Cumprimenta você pelo nome e sobe cantarolando.' },
-  { anomalia: false, texto: 'Um idoso com bengala e o jornal debaixo do braço, reclamando do joelho e do preço do pão. Mora no 101 há 20 anos e te chama de “meu filho”.' },
-  { anomalia: false, texto: 'A manicure do salão do térreo com a maleta de esmaltes e o celular tocando. Diz que a cliente do 504 já tá esperando ela lá em cima.' },
-  { anomalia: false, texto: 'Um rapaz com fone de ouvido e a marmita na mão, voltando do trabalho. Mostra a digital na catraca e passa direto, cansado.' },
-  { anomalia: false, texto: 'A síndica com a prancheta da reunião e o molho de chaves. Pede pra você anotar quem entrar depois das 22h.' },
-  { anomalia: false, texto: 'Uma criança com o uniforme do judô e a faixa amarela, segurando a mão da mãe. A mãe acena pra você e diz que a aula acabou mais cedo hoje.' },
-  { anomalia: false, texto: 'O encanador com a caixa de ferramentas pingando água, chamado pelo 702. Reclama que o vazamento é no cano velho de sempre.' },
-  { anomalia: false, texto: 'Uma moça com o guarda-chuva molhado e a sacola da farmácia, tossindo um pouco. Diz que pegou a chuva na volta e só quer subir e tomar um chá.' },
-  { anomalia: true, texto: 'Um homem de terno diz ser o morador do 301. Ele sorri... mas os olhos dele não piscam. Nem uma vez. Nem quando você pisca.' },
-  { anomalia: true, texto: 'Dona Cida, moradora do 402, com a sacola de mercado. Só que ela tá segurando a sacola com a mão errada: a mão tem 6 dedos.' },
-  { anomalia: true, texto: 'O carteiro de sempre, boné dos Correios. Mas hoje ele não tem sombra. A luz bate nele e não aparece nada no chão.' },
-  { anomalia: true, texto: 'Uma entregadora de pizza com a caixa quente. A pizza dentro tá... respirando. A tampa sobe e desce devagar, como se dormisse.' },
-  { anomalia: true, texto: 'Seu Jorge, o zelador. Ele pede a chave do depósito, mas a voz dele sai ao contrário — as palavras ao contrário, como fita rebobinada.' },
-  { anomalia: true, texto: 'Uma enfermeira de jaleco branco. O crachá dela tá em branco, e no reflexo do vidro da portaria ela simplesmente não aparece.' },
-  { anomalia: true, texto: 'O menino do 305 com a mochila. Ele tá andando... mas os pés dele não tocam o chão. Flutua um palmo acima do piso, sem perceber.' },
-  { anomalia: true, texto: 'A vizinha do 208 com um bolo. O bolo é de chocolate, mas o cheiro que vem dele é de carne podre. Ela insiste pra você provar um pedaço.' },
-  { anomalia: true, texto: 'Um técnico de internet com a caixa de ferramentas. As ferramentas dentro são todas feitas de dedos. Dedos humanos. Mexendo.' },
-  { anomalia: true, texto: 'A síndica com a prancheta. Quando ela vira pra anotar, você vê que a nuca dela tem um rosto. Um rosto que te olha e sorri.' },
-  { anomalia: true, texto: 'Um rapaz com fone de ouvido. A música do fone tá tão alta que você ouve... mas é a SUA voz cantando, e você nem sabe essa música.' },
-  { anomalia: true, texto: 'O idoso do 101 com o jornal. A data do jornal é de amanhã. E a foto da capa... é você, dormindo.' },
-  { anomalia: true, texto: 'A manicure com a maleta de esmaltes. Os esmaltes são todos pretos e borbulham sozinhos. Um deles pisca pra você.' },
-  { anomalia: true, texto: 'Uma criança de judô com a faixa amarela. A faixa tá escrita com letras que se mexem e se rearranjam sozinhas o tempo todo.' },
-  { anomalia: true, texto: 'O encanador pingando água. Só que a água que pinga dele é preta e sobe, em vez de cair. As gotas sobem pro teto, devagar.' },
-  { anomalia: true, texto: 'Uma moça com guarda-chuva. Lá fora não tá chovendo. E o guarda-chuva tá seco... mas ela tá encharcada, pingando, e a água dela some no chão.' },
-];
         if (comando === 'trabalhar') {
           const chaveV = `${chatId}:${remetente}`;
           if (vigiasTrabalho.has(chaveV)) {
@@ -12360,20 +12362,20 @@ const SUSPEITOS_TRABALHO = [
           if (comando === 'cofrefamilia') { await responder(`🪙🏮 Cofre da família *${f.nome}*: ${f.cofre || 0} Gold`); return; }
           if (comando === 'depositarfamilia') {
             if (valor <= 0 || (euFam.gold || 0) < valor) { await responder('🪙 Valor inválido ou Gold insuficiente.'); return; }
-            euFam.gold -= valor; f.cofre = (f.cofre || 0) + valor; salvarConfig(); salvarRpgThrottled();
+            euFam.gold -= valor; f.cofre = (f.cofre || 0) + valor; salvarConfig(); salvarRpgAgora();
             await responder(`🏮 ${valor} Gold guardados no cofre da família!`); return;
           }
           if (!minhaFam) { await responder('🏡 Só o fundador saca ou divide o cofre.'); return; }
           if (comando === 'sacarfamilia') {
             if (valor <= 0 || (f.cofre || 0) < valor) { await responder('🪙 Valor inválido ou cofre insuficiente.'); return; }
-            f.cofre -= valor; euFam.gold = (euFam.gold || 0) + valor; salvarConfig(); salvarRpgThrottled();
+            f.cofre -= valor; euFam.gold = (euFam.gold || 0) + valor; salvarConfig(); salvarRpgAgora();
             await responder(`🏮 ${valor} Gold sacados do cofre da família!`); return;
           }
           const todos = [remetente, ...(f.membros || [])];
           const parte = Math.floor((f.cofre || 0) / todos.length);
           if (parte <= 0) { await responder('🪙 Cofre vazio pra dividir.'); return; }
           for (const j of todos) { const jj = jogadorRpg(RPG, j); jj.gold = (jj.gold || 0) + parte; }
-          f.cofre -= parte * todos.length; salvarConfig(); salvarRpgThrottled();
+          f.cofre -= parte * todos.length; salvarConfig(); salvarRpgAgora();
           await responder(`🏮 Herança dividida: ${parte} Gold pra cada um dos ${todos.length} membros!`); return;
         }
         if (comando === 'rankfamilia') {
@@ -12526,7 +12528,7 @@ const SUSPEITOS_TRABALHO = [
         const vencedor = venci ? eu : outro; const perdedor = venci ? outro : eu;
         vencedor.moedas += 100; vencedor.xp += 20; vencedor.vitorias = (vencedor.vitorias || 0) + 1;
         perdedor.xp += 5; perdedor.derrotas = (perdedor.derrotas || 0) + 1;
-        salvarRpgThrottled();
+        salvarRpgAgora();
         await responder(`⚔️ *Duelo PvP*\n\n@${remetente.split('@')[0]} x @${alvo.split('@')[0]}\n\n🏆 Vencedor: @${(venci ? remetente : alvo).split('@')[0]} (+100 moedas, +20 XP)`,
           { mentions: alvo === 'sants' ? [remetente] : [remetente, alvo] });
         return;
@@ -12539,7 +12541,7 @@ const SUSPEITOS_TRABALHO = [
           if (!nomeCla) { await responder('🛡️ Use: #criarcla <nome>'); return; }
           if (CONFIG.clas[nomeCla.toLowerCase()]) { await responder('🛡️ Já existe um clã com esse nome.'); return; }
           CONFIG.clas[nomeCla.toLowerCase()] = { nome: nomeCla, dono: remetente, membros: [remetente] };
-          eu.cla = nomeCla.toLowerCase(); salvarConfig(); salvarRpgThrottled();
+          eu.cla = nomeCla.toLowerCase(); salvarConfig(); salvarRpgAgora();
           await responder(`🛡️ Clã *${nomeCla}* criado! Quem quiser entra com #entrarcla ${nomeCla}`);
           return;
         }
@@ -12547,14 +12549,14 @@ const SUSPEITOS_TRABALHO = [
           const cla = CONFIG.clas[nomeCla.toLowerCase()];
           if (!cla) { await responder('🛡️ Não achei esse clã.'); return; }
           if (!cla.membros.includes(remetente)) cla.membros.push(remetente);
-          eu.cla = nomeCla.toLowerCase(); salvarConfig(); salvarRpgThrottled();
+          eu.cla = nomeCla.toLowerCase(); salvarConfig(); salvarRpgAgora();
           await responder(`🛡️ Você entrou no clã *${cla.nome}*! (${cla.membros.length} membros)`);
           return;
         }
         if (comando === 'saircla') {
           const cla = eu.cla && CONFIG.clas[eu.cla];
           if (cla) cla.membros = cla.membros.filter((m) => m !== remetente);
-          eu.cla = null; salvarConfig(); salvarRpgThrottled();
+          eu.cla = null; salvarConfig(); salvarRpgAgora();
           await responder('🛡️ Você saiu do clã.');
           return;
         }
@@ -12575,14 +12577,14 @@ const SUSPEITOS_TRABALHO = [
         const estagios = ['🥚 Ovinho', '🐣 Filhotinho', '🦊 Jovem', '🐺 Adulto', '🐉 Lendário'];
         if (comando === 'adotarmascote') {
           const nome = args.join(' ').trim() || 'Fantominha';
-          eu.mascote = { nome, xp: 0 }; salvarRpgThrottled();
+          eu.mascote = { nome, xp: 0 }; salvarRpgAgora();
           await responder(`🐾 Você adotou *${nome}*! Alimenta ele com #alimentarmascote pra ele evoluir.`);
           return;
         }
         if (!eu.mascote) { await responder('🐾 Você ainda não tem mascote. #adotarmascote <nome>'); return; }
         if (comando === 'alimentarmascote') {
           if (eu.moedas < 50) { await responder('🐾 Precisa de 50 moedas pra alimentar.'); return; }
-          eu.moedas -= 50; eu.mascote.xp = (eu.mascote.xp || 0) + 25; salvarRpgThrottled();
+          eu.moedas -= 50; eu.mascote.xp = (eu.mascote.xp || 0) + 25; salvarRpgAgora();
         }
         const nivel = Math.min(4, Math.floor((eu.mascote.xp || 0) / 100));
         await responder(`🐾 *${eu.mascote.nome}*\n${estagios[nivel]}\n⭐ XP: ${eu.mascote.xp || 0}${nivel < 4 ? `\nFaltam ${(nivel + 1) * 100 - (eu.mascote.xp || 0)} XP pra evoluir` : '\n👑 Forma final!'}`);
@@ -12599,7 +12601,7 @@ const SUSPEITOS_TRABALHO = [
           rel.ultimaFesta = hoje;
           const outro = jogadorRpg(RPG, rel.parceiro);
           if (outro.relacionamento) outro.relacionamento.ultimaFesta = hoje;
-          salvarRpgThrottled();
+          salvarRpgAgora();
           await responderFotoCasal(`🎉💍 *FESTA DE CASAMENTO* 💍🎉\n\n@${remetente.split('@')[0]} ❤️ @${rel.parceiro.split('@')[0]}\n🎂 Bolo, música e muita lanterninha!\n👻 A Sants abençoa esse casal!`, [remetente, rel.parceiro]);
           return;
         }
@@ -12641,7 +12643,7 @@ const SUSPEITOS_TRABALHO = [
         if (!sorteio.participantes.length) { await responder('🎁 Ninguém participou ainda.'); return; }
         const ganhador = sorteio.participantes[Math.floor(Math.random() * sorteio.participantes.length)];
         const j = jogadorRpg(RPG, ganhador); j.gold = (j.gold || 0) + sorteio.premio;
-        const premio = sorteio.premio; CONFIG.sorteio = null; salvarConfig(); salvarRpgThrottled();
+        const premio = sorteio.premio; CONFIG.sorteio = null; salvarConfig(); salvarRpgAgora();
         await responder(`🎉 *GANHADOR DO SORTEIO!*\n\n🏆 @${ganhador.split('@')[0]} ganhou ${premio} Gold!`, { mentions: [ganhador] });
         return;
       }
