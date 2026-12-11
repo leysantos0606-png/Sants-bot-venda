@@ -1005,6 +1005,26 @@ const CHOICES_FINAIS = [
   { titulo: '👑 *FINAL 5/5 — LENDA DO LABIRINTO*', texto: 'Você dominou o labirinto e saiu como lenda! Até a Sants fez reverência com a lanterna.', premio: 20000 },
 ];
 const choicesPendentes = new Map();
+const CAMINHO_CHOICES = path.join(__dirname, 'choices.json');
+function salvarChoicesAtivos() {
+  try {
+    const dados = {};
+    for (const [k, v] of choicesPendentes.entries()) dados[k] = { ...v, ordem: undefined };
+    fs.writeFileSync(CAMINHO_CHOICES, JSON.stringify(dados));
+  } catch {}
+}
+function carregarChoicesAtivos() {
+  try {
+    const dados = JSON.parse(fs.readFileSync(CAMINHO_CHOICES, 'utf8'));
+    for (const [k, v] of Object.entries(dados || {})) {
+      if (!v || Date.now() - (v.ts || 0) > 2 * 60 * 60000) continue;
+      const hist = CHOICES_HISTORIAS.find((h) => h.nome === v.historia);
+      if (!hist) continue;
+      v.ordem = hist.fases.map(([texto, ...opcoes]) => ({ texto, opcoes }));
+      choicesPendentes.set(k, v);
+    }
+  } catch {}
+}
 
 const CHOICES_HISTORIAS = [
 { nome: '🩸 A Casa dos Gritos', fases: [
@@ -1163,6 +1183,8 @@ const CHOICES_HISTORIAS = [
 ];
 
 
+
+carregarChoicesAtivos();
 
 const EFEITOS_CURSED = [
   { nome: '👁️ Olho que Tudo Vê', texto: 'Um olho se abriu na sua testa. Você enxerga coisas que não devia...', tipo: 'perde', valor: 300 },
@@ -4440,7 +4462,7 @@ async function iniciar() {
       const tCh = String(texto || '').trim();
       if (ch && ch.aguardando && /^(continuar|continua|desistir|desisto|parar|sair)$/i.test(tCh) && Date.now() - ch.ts < 2 * 60 * 60000) {
         if (/desist|parar|sair/i.test(tCh)) {
-          choicesPendentes.delete(chaveCh);
+          choicesPendentes.delete(chaveCh); salvarChoicesAtivos();
           try { const jogP3 = jogadorRpg(RPG, remetente); if (!jogP3.paranoia) jogP3.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogP3.paranoia.desistencias++; salvarRpgThrottled(); } catch {}
           await sock.sendMessage(chatId, { text: `🏳️ Você desistiu na fase ${ch.fase + 1}/15 da história *${ch.historia}*.\n\n📜 *Resumo da sua jornada:*\n${(ch.resumo || []).join('\n')}\n\n${ch.vidaCompanheiro > 0 ? `🧑‍🤝‍🧑 ${ch.companheiro} voltou com você.` : `🪦 ${ch.companheiro} ficou pra trás...`}\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
           return;
@@ -4520,7 +4542,7 @@ async function iniciar() {
         if (ch.sanidade <= 0) {
           ch.mortes = (ch.mortes || 0) + 1;
           try { const jogP2 = jogadorRpg(RPG, remetente); if (!jogP2.paranoia) jogP2.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogP2.paranoia.mortes++; salvarRpgThrottled(); } catch {}
-          ch.sanidade = 50;
+          ch.sanidade = 50; salvarChoicesAtivos();
           ch.aguardando = false;
           const faseMorte = (ch.ordem || CHOICES_FASES)[ch.fase];
           if (!ch.trocouPersonagem && ch.vidaCompanheiro > 0) {
@@ -4536,13 +4558,13 @@ async function iniciar() {
         const faseAtualCh = (ch.ordem || CHOICES_FASES)[ch.fase];
         if (!ch.resumo) ch.resumo = [];
         ch.resumo.push(`Fase ${ch.fase + 1}: você escolheu "${faseAtualCh.opcoes[Number(tCh) - 1]}" — ${acertouCh ? 'deu bom ✨' : 'deu ruim 🌑'}`);
-        ch.fase++;
+        ch.fase++; salvarChoicesAtivos();
         if (ch.fase < CHOICES_FASES.length) {
           ch.aguardando = true;
           await sock.sendMessage(chatId, { text: `📜 *RESUMO DA FASE ${ch.fase}/15*\n\nVocê escolheu: *${faseAtualCh.opcoes[Number(tCh) - 1]}*\n${consequenciaCh}\n\n🧑‍🤝‍🧑 ${ch.companheiro}: ${ch.vidaCompanheiro > 0 ? '❤️'.repeat(ch.vidaCompanheiro) : '💀 morto'}\n🧠 Sanidade: *${Math.max(0, ch.sanidade)}%*${ch.ferimentos && ch.ferimentos.length ? `\n🩸 Ferimentos: ${ch.ferimentos.length}` : ''}${ch.itens.length ? `\n🎒 Itens: ${ch.itens.join(', ')}` : ''}\n\n👻 Quer *continuar* a história ou *desistir*?\nResponde *continuar* ou *desistir*.` }, { quoted: msg }).catch(() => {});
           return;
         }
-        choicesPendentes.delete(chaveCh);
+        choicesPendentes.delete(chaveCh); salvarChoicesAtivos();
         let indiceFinal = ch.pontos <= 2 ? 0 : ch.pontos <= 4 ? 1 : ch.pontos <= 6 ? 2 : ch.pontos <= 9 ? 3 : 4;
         if (ch.itens.length >= 2 && indiceFinal < 4) indiceFinal++;
         if (ch.vidaCompanheiro <= 0 && indiceFinal > 0) indiceFinal--;
@@ -6149,6 +6171,7 @@ async function iniciar() {
           if (historiaCh.nome.includes('Paranoia')) { jogP.paranoia.partidas++; memoriaParanoia = { ...jogP.paranoia }; salvarRpgThrottled(); }
         } catch {}
         choicesPendentes.set(chaveCh, { memoriaParanoia, fase: faseInicialEfetiva - 1, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, raiva: 0, mortes: 0, ferimentos: [], itens: [], resumo: [] });
+        salvarChoicesAtivos();
         const fase = ordemCh[faseInicialEfetiva - 1];
         let aberturaExtra = '';
         if (memoriaParanoia && memoriaParanoia.partidas > 1) {
@@ -6186,7 +6209,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const ativos = [...choicesPendentes.keys()].filter((k) => k.startsWith(chatId + ':'));
         if (!ativos.length) { await responder('👻 Ninguém tá jogando Choices aqui agora.'); return; }
         const nomes = ativos.map((k) => { const c = choicesPendentes.get(k); return c ? `${c.nomeJogador} (${c.historia} — fase ${c.fase + 1}/15)` : k; });
-        ativos.forEach((k) => choicesPendentes.delete(k));
+        ativos.forEach((k) => choicesPendentes.delete(k)); salvarChoicesAtivos();
         await responder(`🛑 *Choices cancelado pelo ${papelRv === 'dono' ? 'mestre' : 'mãe'}.*\n\nHistória(s) encerrada(s):\n${nomes.map((n) => '• ' + n).join('\n')}\n\nQuem quiser joga de novo com #choices`);
         return;
       }
