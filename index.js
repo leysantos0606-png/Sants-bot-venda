@@ -1566,6 +1566,7 @@ const CHEFES_ANOMALIA = [
 ];
 const chefesAnomalia = new Map();
 const vigiasTrabalho = new Map();
+const rolagemClassePendente = new Map(); // #rolarclasse: classe rolada esperando 1 (ficar) ou 2 (jogar fora), 10 min.
 // #trabalhar virou jogo de vigia: alguem bate na porta e voce decide se e pessoa
 // de verdade ou anomalia disfarcada. Paga SO em moedas (Gold e do #menugold).
 const SUSPEITOS_TRABALHO = [
@@ -1625,6 +1626,27 @@ function lojaAnomalia(jog) {
   return jog.anomaliaLoja;
 }
 function temLojaAnomalia(jog, lista, id) { return lojaAnomalia(jog)[lista].includes(id); }
+// Classes guardadas (até 5): normaliza em cima do jogador e devolve o array (mesma referência).
+function classesGuardadas(jog) {
+  if (!Array.isArray(jog.classesGuardadas)) jog.classesGuardadas = [];
+  const vistos = new Set();
+  jog.classesGuardadas = jog.classesGuardadas.filter((id) => CLASSES_RPG[id] && !vistos.has(id) && vistos.add(id) && id !== jog.classe);
+  return jog.classesGuardadas;
+}
+function textoMinhasClasses(jog) {
+  const guardadas = classesGuardadas(jog);
+  const linhas = ['📦 *MINHAS CLASSES* 📦', ''];
+  const atual = jog.classe && CLASSES_RPG[jog.classe];
+  linhas.push(atual ? `⚔️ *Em uso:* ${atual.emoji} ${atual.nome} 〔${textoRaridade(atual.raridade)}〕${atual.natal ? ' 🎄' : ''}` : '⚔️ *Em uso:* nenhuma — rola com #rolarclasse (1º grátis)');
+  linhas.push('');
+  if (!guardadas.length) linhas.push('📦 Guardadas: nenhuma ainda. Quando rolar e ficar com uma classe nova, a atual vai pra cá (até 5).');
+  else {
+    linhas.push(`📦 *Guardadas (${guardadas.length}/5):*`);
+    guardadas.forEach((id, i) => { const c = CLASSES_RPG[id]; linhas.push(`${i + 1}. ${c.emoji} *${c.nome}* 〔${textoRaridade(c.raridade)}〕${c.natal ? ' 🎄' : ''}`); });
+  }
+  linhas.push('', '🔄 Trocar: #trocarclasse <nº ou nome> · 🗑️ Descartar: #descartarclasse <nº ou nome>');
+  return linhas.join('\n');
+}
 const INSIGNIAS_ANOMALIA = [
   { titulo: '🟨 Fugitivo dos Backrooms', cond: (st) => st.escapes >= 1 },
   { titulo: '👁️ Caçador de Anomalias', cond: (st) => st.escapes >= 3 },
@@ -5149,6 +5171,58 @@ async function iniciar() {
       }
     }
 
+    // Escolha da classe rolada (#rolarclasse): 1 = ficar, 2 = jogar fora (o valor não volta).
+    {
+      const chaveR = `${chatId}:${remetente}`;
+      const rol = rolagemClassePendente.get(chaveR);
+      const tR = String(texto || '').trim().toLowerCase();
+      if (rol) {
+        const escolha = (tR === '1' || /^(ficar|fico|quero|sim|usar|pegar)$/.test(tR)) ? 'ficar'
+          : ((tR === '2' || /^(jogar fora|jogar|descartar|descarto|nao|não|fora|não quero)$/.test(tR)) ? 'descartar' : null);
+        if (Date.now() - rol.ts >= 10 * 60000) {
+          rolagemClassePendente.delete(chaveR);
+          if (escolha) {
+            await sock.sendMessage(chatId, { text: '⏰ O tempo acabou — a classe rolada foi jogada fora. Você continua com a sua atual.' }, { quoted: msg }).catch(() => {});
+            return;
+          }
+          // Expirou sem resposta: limpa em silêncio e deixa o comando seguir.
+        } else if (escolha === 'descartar') {
+          rolagemClassePendente.delete(chaveR);
+          const cD = CLASSES_RPG[rol.id];
+          await sock.sendMessage(chatId, { text: `🗑️ Você jogou fora ${cD.emoji} *${cD.nome}*. Sua classe atual continua a mesma. (O valor não volta.)` }, { quoted: msg }).catch(() => {});
+          return;
+        } else if (escolha === 'ficar') {
+          const jog = jogadorRpg(RPG, remetente);
+          const cN = CLASSES_RPG[rol.id];
+          const guardadas = classesGuardadas(jog);
+          const atualId = jog.classe;
+          const idxGuardada = guardadas.indexOf(rol.id);
+          if (idxGuardada >= 0) {
+            // Já tava guardada: troca (a atual vai pro lugar dela).
+            if (atualId && CLASSES_RPG[atualId]) guardadas[idxGuardada] = atualId;
+            else guardadas.splice(idxGuardada, 1);
+            jog.classe = rol.id;
+          } else if (atualId && CLASSES_RPG[atualId]) {
+            if (guardadas.length >= 5) {
+              await sock.sendMessage(chatId, { text: `📦 *Armazenamento cheio (5/5)!* Não cabe sua classe atual (${CLASSES_RPG[atualId].emoji} ${CLASSES_RPG[atualId].nome}) pra você ficar com ${cN.emoji} ${cN.nome}.\n\nJoga uma guardada fora com #descartarclasse <nº> e responde *1* de novo — ou responde *2* pra jogar essa nova fora.` }, { quoted: msg }).catch(() => {});
+              return;
+            }
+            guardadas.push(atualId);
+            jog.classe = rol.id;
+          } else {
+            jog.classe = rol.id;
+          }
+          rolagemClassePendente.delete(chaveR);
+          const statsR = estatisticasRpg(jog);
+          jog.hpAtual = statsR.hpMax;
+          jog.manaAtual = statsR.manaMax;
+          jog.ultimoRegen = Date.now();
+          salvarRpgAgora();
+          await sock.sendMessage(chatId, { text: `✅ *VOCÊ FICOU COM ${cN.emoji} ${cN.nome.toUpperCase()}!*${cN.natal ? ' 🎄' : ''}\n\nHP ${cN.hp} | Mana ${cN.mana} | Ataque ${cN.ataque} | Defesa ${cN.defesa} | Crítico ${cN.critico}%\nHabilidade: ${cN.habilidade}\n\n📦 Guardadas: ${classesGuardadas(jog).length}/5 — vê com #minhasclasses` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+      }
+    }
     // Resposta do #choices (15 fases, 5 finais).
     {
       const chaveCh = `${chatId}:${remetente}`;
@@ -8303,29 +8377,85 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'classes') {
-          await responder(textoClassesRpg(eventoNatalAtivo()));
+          await responder(textoClassesRpg(eventoNatalAtivo()) + '\n\n' + textoMinhasClasses(jogadorRpg(RPG, remetente)));
           return;
         }
         if (comando === 'rolarclasse') {
           const jogR = jogadorRpg(RPG, remetente);
+          const chaveR = `${chatId}:${remetente}`;
+          if (rolagemClassePendente.has(chaveR)) {
+            const pendR = CLASSES_RPG[rolagemClassePendente.get(chaveR).id];
+            await responder(`🎲 Você já rolou ${pendR.emoji} *${pendR.nome}* e ainda não decidiu! Responde *1* (ficar) ou *2* (jogar fora).`);
+            return;
+          }
           const temClasseValida = jogR.classe && CLASSES_RPG[jogR.classe];
           const precoRoleta = 5000;
           if (temClasseValida && (jogR.moedas || 0) < precoRoleta) { await responder(`🪙 Faltam moedas! Rolar de novo custa *${precoRoleta.toLocaleString('pt-BR')} moedas* e você tem *${(jogR.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
           if (temClasseValida) jogR.moedas -= precoRoleta;
           const idR = rolarClasseAmaldicoada(eventoNatalAtivo());
-          jogR.classe = idR;
           const cR = CLASSES_RPG[idR];
-          const statsR = estatisticasRpg(jogR);
-          jogR.hpAtual = statsR.hpMax;
-          jogR.manaAtual = statsR.manaMax;
-          jogR.ultimoRegen = Date.now();
-          salvarRpgAgora();
-          await responder(`🎲 *${temClasseValida ? 'VOCÊ ROLOU DE NOVO!' : 'VOCÊ ROLOU SUA CLASSE AMALDIÇOADA!'}* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}${temClasseValida ? '' : '\n\n👻 Essa é a sua classe agora. Quer tentar outra? !rolarclasse (5.000 moedas)'}\nVeja com !statusrpg`);
+          salvarRpgAgora(); // o desconto fica salvo mesmo se não responder
+          if (idR === jogR.classe) {
+            await responder(`🎲 Veio a MESMA classe que você já usa: ${cR.emoji} *${cR.nome}*! Nada mudou — o valor não volta.`);
+            return;
+          }
+          rolagemClassePendente.set(chaveR, { id: idR, ts: Date.now() });
+          await responder(`🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 10 min pra decidir — ou escreve ficar/jogar fora.`);
           return;
         }
         if (comando === 'classe') {
           // Não dá mais pra escolher classe: só rolando (!rolarclasse).
-          await responder(textoClassesRpg(eventoNatalAtivo()));
+          await responder(textoClassesRpg(eventoNatalAtivo()) + '\n\n' + textoMinhasClasses(jogadorRpg(RPG, remetente)));
+          return;
+        }
+        if (comando === 'minhasclasses') {
+          await responder(textoMinhasClasses(jogadorRpg(RPG, remetente)));
+          return;
+        }
+        if (comando === 'trocarclasse') {
+          const jog = jogadorRpg(RPG, remetente);
+          const guardadas = classesGuardadas(jog);
+          const arg = (args || []).join(' ').trim();
+          if (!guardadas.length) { await responder('📦 Você não tem nenhuma classe guardada. Rola com #rolarclasse e guarda as que gostar!'); return; }
+          if (!arg) { await responder(textoMinhasClasses(jog)); return; }
+          const norm = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+          let alvoId = null;
+          const num = Number(arg);
+          if (Number.isInteger(num) && num >= 1 && num <= guardadas.length) alvoId = guardadas[num - 1];
+          else alvoId = guardadas.find((id) => norm(CLASSES_RPG[id].nome).includes(norm(arg)) || id === norm(arg));
+          if (!alvoId) { await responder('❓ Não achei essa classe nas suas guardadas. Vê com #minhasclasses.'); return; }
+          if (alvoId === jog.classe) { await responder('Você já tá usando essa classe!'); return; }
+          const idx = guardadas.indexOf(alvoId);
+          const atualId = jog.classe;
+          if (atualId && CLASSES_RPG[atualId]) guardadas[idx] = atualId;
+          else guardadas.splice(idx, 1);
+          jog.classe = alvoId;
+          const statsT = estatisticasRpg(jog);
+          jog.hpAtual = statsT.hpMax;
+          jog.manaAtual = statsT.manaMax;
+          jog.ultimoRegen = Date.now();
+          salvarRpgAgora();
+          const cT = CLASSES_RPG[alvoId];
+          await responder(`🔄 *VOCÊ TROCOU DE CLASSE!* Agora você é ${cT.emoji} *${cT.nome}* 〔${textoRaridade(cT.raridade)}〕${cT.natal ? ' 🎄' : ''}\nHP ${cT.hp} | Mana ${cT.mana} | Ataque ${cT.ataque} | Defesa ${cT.defesa} | Crítico ${cT.critico}%\nHabilidade: ${cT.habilidade}\n\nSua classe antiga foi guardada. Vê com #minhasclasses.`);
+          return;
+        }
+        if (comando === 'descartarclasse') {
+          const jog = jogadorRpg(RPG, remetente);
+          const guardadas = classesGuardadas(jog);
+          const arg = (args || []).join(' ').trim();
+          if (!guardadas.length) { await responder('📦 Você não tem nenhuma classe guardada pra descartar.'); return; }
+          if (!arg) { await responder(textoMinhasClasses(jog) + '\n\nPra descartar: #descartarclasse <nº ou nome>'); return; }
+          const norm = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+          let alvoId = null;
+          const num = Number(arg);
+          if (Number.isInteger(num) && num >= 1 && num <= guardadas.length) alvoId = guardadas[num - 1];
+          else alvoId = guardadas.find((id) => norm(CLASSES_RPG[id].nome).includes(norm(arg)) || id === norm(arg));
+          if (!alvoId) { await responder('❓ Não achei essa classe nas suas guardadas. Vê com #minhasclasses.'); return; }
+          const idx = guardadas.indexOf(alvoId);
+          guardadas.splice(idx, 1);
+          salvarRpgAgora();
+          const cD = CLASSES_RPG[alvoId];
+          await responder(`🗑️ Você jogou fora ${cD.emoji} *${cD.nome}*. Ela se foi... pra sempre. (Guardadas: ${guardadas.length}/5)`);
           return;
         }
         if (comando === 'profissoes') {
@@ -12086,6 +12216,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const novidades = [
           { data: '2026-12-11', texto: '🎄 Evento de Natal no #anomalia: presentes, labirintos e eventos de Natal — só até 25/12!' },
           { data: '2026-12-11', texto: '👹 #rolarclasse — 6 classes amaldiçoadas de Natal (tem Krampus!) — só até 25/12, 1º rolê grátis' },
+          { data: '2026-12-11', texto: '📦 #minhasclasses | #trocarclasse | #descartarclasse — guarda até 5 classes (as de Natal ficam pra sempre)' },
           { data: '2026-12-11', texto: '🛒 #loja unificada com a #lojaanomalia — 89 itens em moedas' },
           { data: '2026-12-11', texto: '👁️ #trabalhar virou Turno de Vigia — responde 1 (pessoa) ou 2 (anomalia)' },
           { data: '2026-12-11', texto: '💀 #chefe — 22 chefes, escolha lutar ou fugir' },
