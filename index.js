@@ -4323,7 +4323,25 @@ async function iniciar() {
         if (acertouCh) ch.pontos++;
         const consequenciasBoas = ['✨ Boa escolha! O caminho clareou um pouco...', '🏮 A lanterna da Sants brilhou: "isso aí, mortal!"', '🍀 A sorte sorriu pra você dessa vez.', '👻 Você ouviu um suspiro de alívio no escuro.', '⭐ Algo bom se mexeu nas sombras a seu favor.'];
         const consequenciasRuins = ['🌑 Má escolha... o ar ficou mais pesado.', '💀 Um riso ecoou no escuro. Não foi a Sants.', '🩸 Você sentiu um arrepio gelado na espinha.', '👁️ Olhos se abriram nas sombras, te observando.', '😤 A Sants sussurrou: "eu avisei..."'];
-        const consequenciaCh = acertouCh ? consequenciasBoas[Math.floor(Math.random() * consequenciasBoas.length)] : consequenciasRuins[Math.floor(Math.random() * consequenciasRuins.length)];
+        let consequenciaCh = acertouCh ? consequenciasBoas[Math.floor(Math.random() * consequenciasBoas.length)] : consequenciasRuins[Math.floor(Math.random() * consequenciasRuins.length)];
+        if (!acertouCh && ch.vidaCompanheiro > 0) {
+          ch.vidaCompanheiro--;
+          if (ch.vidaCompanheiro <= 0) consequenciaCh += `\n💀 *${ch.companheiro} morreu* por causa da sua escolha... o silêncio ficou pesado.`;
+          else consequenciaCh += `\n🩸 ${ch.companheiro} se machucou! Vida: ${'❤️'.repeat(ch.vidaCompanheiro)}`;
+        }
+        if (Math.random() < 0.25) {
+          const eventosCh = [
+            '🌩️ Um raio caiu perto e revelou um atalho escondido!',
+            '🦇 Um enxame de morcegos passou voando e derrubou moedas no chão!',
+            '🌫️ A névoa engoliu o caminho por um minuto... quando voltou, tudo tinha mudado de lugar.',
+            '🔔 Um sino tocou sozinho ao longe. Alguém — ou algo — sabe que você tá aqui.',
+            '🎃 Uma abóbora rolou até seus pés e parou, sorrindo.',
+            '👣 Pegadas apareceram do nada, andando ao seu lado... e sumiram.',
+            '🕯️ Todas as luzes apagaram por 3 segundos. No escuro, alguém sussurrou seu nome.',
+            '⭐ Uma estrela cadente riscou o céu. Faça um pedido rápido!',
+          ];
+          consequenciaCh += `\n${eventosCh[Math.floor(Math.random() * eventosCh.length)]}`;
+        }
         ch.fase++;
         if (ch.fase < CHOICES_FASES.length) {
           const fase = (ch.ordem || CHOICES_FASES)[ch.fase];
@@ -4334,7 +4352,7 @@ async function iniciar() {
         const indiceFinal = ch.pontos <= 3 ? 0 : ch.pontos <= 6 ? 1 : ch.pontos <= 9 ? 2 : ch.pontos <= 12 ? 3 : 4;
         const final = CHOICES_FINAIS[indiceFinal];
         if (final.premio > 0) { try { jogadorRpg(RPG, remetente).moedas += final.premio; salvarRpgThrottled(); } catch {} }
-        await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
         return;
       }
     }
@@ -5871,7 +5889,9 @@ async function iniciar() {
         const ordemCh = [...fasesCh.slice(0, -1)].sort(() => Math.random() - 0.5);
         ordemCh.push(fasesCh[fasesCh.length - 1]);
         const pesosCh = ordemCh.map(() => (Math.random() < 0.5 ? '1' : '2'));
-        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome });
+        const companheirosCh = ['👦 Tim, o garoto curioso', '👧 Luna, a exploradora', '🧓 Seu Zé, o velho sábio', '🐈‍⬛ Salem, o gato preto', '👻 Gaspar, o fantasminha medroso'];
+        const companheiroCh = companheirosCh[Math.floor(Math.random() * companheirosCh.length)];
+        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiro: companheiroCh, vidaCompanheiro: 3 });
         const fase = ordemCh[0];
         await responder(`🌀 *CHOICES* 🌀
 👻 15 fases, 5 finais possíveis. Suas escolhas decidem seu destino...
