@@ -138,6 +138,7 @@ import {
   calcularExpressao, carregarRpg, climaCidade, formatarMoedas,
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
   tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
+  efeitosHabilidadeClasse, bonusHabilidadeClasse, textoHabilidadeClasse,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -5351,7 +5352,7 @@ async function iniciar() {
           jog.manaAtual = statsR.manaMax;
           jog.ultimoRegen = Date.now();
           salvarRpgAgora();
-          await sock.sendMessage(chatId, { text: `✅ *VOCÊ FICOU COM ${cN.emoji} ${cN.nome.toUpperCase()}!*${cN.natal ? ' 🎄' : ''}\n\nHP ${cN.hp} | Mana ${cN.mana} | Ataque ${cN.ataque} | Defesa ${cN.defesa} | Crítico ${cN.critico}%\nHabilidade: ${cN.habilidade}\n\n📦 Guardadas: ${classesGuardadas(jog).length}/5 — vê com #minhasclasses` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `✅ *VOCÊ FICOU COM ${cN.emoji} ${cN.nome.toUpperCase()}!*${cN.natal ? ' 🎄' : ''}\n\nHP ${cN.hp} | Mana ${cN.mana} | Ataque ${cN.ataque} | Defesa ${cN.defesa} | Crítico ${cN.critico}%\nHabilidade: ${cN.habilidade}${cN.hab?.desc ? ` — ${cN.hab.desc}` : ''}\n\n📦 Guardadas: ${classesGuardadas(jog).length}/5 — vê com #minhasclasses` }, { quoted: msg }).catch(() => {});
           return;
         }
       }
@@ -5531,9 +5532,13 @@ async function iniciar() {
       // Escolha antes da luta: ir pra cima ou fugir (fugir nao gasta o chefe do dia).
       if (chf?.escolha && Date.now() - chf.ts < 30 * 60000) {
         if (tCh === '1') {
-          chf.escolha = false; chf.hpBoss = chf.boss.hp; chf.hpJog = 100; chf.escudo = chf.boss.escudo || 0; chf.ts = Date.now();
+          // HP da luta é o HP de verdade do jogador (classe + nível + equipamento), não 100 fixo.
+          let hpMaxInicio = 100;
+          try { hpMaxInicio = estatisticasRpg(jogadorRpg(RPG, remetente)).hpMax; } catch {}
+          chf.escolha = false; chf.hpBoss = chf.boss.hp; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = chf.boss.escudo || 0; chf.ts = Date.now();
           try { const jogE = jogadorRpg(RPG, remetente); jogE.anomaliaChefeDia = dataHojeAnomalia(); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await sock.sendMessage(chatId, { text: `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*. Seu HP: *100*.\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!` }, { quoted: msg }).catch(() => {});
+          let habInicio = null; try { habInicio = textoHabilidadeClasse(jogadorRpg(RPG, remetente)); } catch {}
+          await sock.sendMessage(chatId, { text: `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (tCh === '2') {
@@ -5563,6 +5568,11 @@ async function iniciar() {
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
+        // Habilidade da classe: +dano e execução (chefe com pouco HP toma mais dano).
+        const habDanoCh = bonusHabilidadeClasse(jogCh, 'dano');
+        if (danoCh > 0 && habDanoCh > 0) { const addHabD = Math.round(danoCh * habDanoCh / 100); danoCh += addHabD; textoCh += ` ✨ Sua habilidade somou +${addHabD} de dano!`; }
+        const habExecCh = efeitosHabilidadeClasse(jogCh).find((e) => e.tipo === 'execucao');
+        if (danoCh > 0 && habExecCh && chf.hpBoss > 0 && chf.hpBoss / chf.boss.hp <= (habExecCh.limiar || 25) / 100) { const addHabE = Math.round(danoCh * (habExecCh.valor || 50) / 100); danoCh += addHabE; textoCh += ` 💀 *${CLASSES_RPG[jogCh.classe]?.habilidade || 'Execução'}!* +${addHabE} de dano!`; }
         if ((chf.escudo || 0) > 0 && danoCh > 0) {
           const danoEsc = danoCh * (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw') ? 2 : 1);
           const absorvido = Math.min(chf.escudo, danoEsc);
@@ -5574,8 +5584,22 @@ async function iniciar() {
         if (chf.hpBoss > 0) {
           if (chf.boss.membros && tCh === '2' && Math.random() < 0.4) { textoCh += `\n🪚 Você cortou a perna dele — o chefe ficou atordoado e não revidou!`; }
           else if (tCh === '2' && Math.random() < 0.5) { textoCh += `\n💨 Você foi rápido demais — o chefe errou o ataque!`; }
-          else { danoBoss = chf.boss.danoMin + Math.floor(Math.random() * (chf.boss.danoMax - chf.boss.danoMin + 1)); if (bEqCh.reducaoChefe > 0) { danoBoss = Math.max(1, danoBoss - bEqCh.reducaoChefe); textoCh += ` 🛡️ Sua ${bEqCh.nomeArmadura} absorveu parte do golpe!`; } if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(100, chf.hpJog + 5); } chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`; }
+          else {
+            const habEsquivaCh = bonusHabilidadeClasse(jogCh, 'esquiva');
+            if (habEsquivaCh > 0 && Math.random() < habEsquivaCh / 100) { textoCh += `\n💨 Você desviou do golpe do chefe!`; }
+            else {
+              danoBoss = chf.boss.danoMin + Math.floor(Math.random() * (chf.boss.danoMax - chf.boss.danoMin + 1));
+              if (bEqCh.reducaoChefe > 0) { danoBoss = Math.max(1, danoBoss - bEqCh.reducaoChefe); textoCh += ` 🛡️ Sua ${bEqCh.nomeArmadura} absorveu parte do golpe!`; }
+              const habReducaoCh = bonusHabilidadeClasse(jogCh, 'reducao');
+              if (habReducaoCh > 0) { danoBoss = Math.max(1, Math.round(danoBoss * (1 - habReducaoCh / 100))); textoCh += ` ✨ Sua habilidade reduziu o dano!`; }
+              if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 5); }
+              chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`;
+            }
+          }
         }
+        // Habilidade da classe: regeneração por rodada (só enquanto os dois estão de pé).
+        const habRegenCh = bonusHabilidadeClasse(jogCh, 'regen');
+        if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
         // Aura amaldicoada: 20% de chance por rodada de te tirar HP ou curar o chefe.
         if (chf.boss.amaldicoado && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
           if (Math.random() < 0.5) { chf.hpJog -= 10; textoCh += `\n💀 A maldição do chefe te atingiu! Você perdeu *10 HP*!`; }
@@ -5596,7 +5620,7 @@ async function iniciar() {
           await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU!* 💀\n\n${textoCh}\n\n${chf.boss.nome} te venceu dessa vez... Ele riu e sumiu na escuridão. Tenta de novo amanhã com #chefe 👻${maldicaoDerrota}` }, { quoted: msg }).catch(() => {});
           return;
         }
-        await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}/${chf.hpMax || 100}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
         return;
       } else if (chf && Date.now() - chf.ts >= 30 * 60000) chefesAnomalia.delete(chaveCh);
     }
@@ -7383,7 +7407,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Presente de Natal! Em vez de uma anomalia, caiu um presente na sua cabeça! Abre e vê o que veio dentro!'); } catch {} }
           return;
         }
-        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0));
+        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100);
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
@@ -7770,8 +7794,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         let statsB = null; try { statsB = estatisticasRpg(jogB); } catch {}
         const fracoB = nivelB < (boss.nivel || 1);
         const bEqB = bonusEquipRpgAnomalia(jogB);
+        let habB = null; try { habB = textoHabilidadeClasse(jogB); } catch {}
         chefesAnomalia.set(chaveB, { boss, escolha: true, ts: Date.now() });
-        await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`);
+        await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${habB ? `\n${habB}` : ''}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`);
         return;
       }
       // #anomaliadupla — enigma em dupla.
@@ -8591,7 +8616,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           rolagemClassePendente.set(chaveR, { id: idR, ts: Date.now() });
           if (chaveRAlt && chaveRAlt !== chaveR) rolagemClassePendente.set(chaveRAlt, { id: idR, ts: Date.now() });
           salvarRpgAgora(); // o desconto e a rolagem ficam salvos mesmo se não responder (nem se reiniciar)
-          await responder(`🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 30 min pra decidir — ou escreve ficar/jogar fora.`);
+          await responder(`🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}${cR.hab?.desc ? ` — ${cR.hab.desc}` : ''}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 30 min pra decidir — ou escreve ficar/jogar fora.`);
           return;
         }
         if (comando === 'classe') {
@@ -8627,7 +8652,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           jog.ultimoRegen = Date.now();
           salvarRpgAgora();
           const cT = CLASSES_RPG[alvoId];
-          await responder(`🔄 *VOCÊ TROCOU DE CLASSE!* Agora você é ${cT.emoji} *${cT.nome}* 〔${textoRaridade(cT.raridade)}〕${cT.natal ? ' 🎄' : ''}\nHP ${cT.hp} | Mana ${cT.mana} | Ataque ${cT.ataque} | Defesa ${cT.defesa} | Crítico ${cT.critico}%\nHabilidade: ${cT.habilidade}\n\nSua classe antiga foi guardada. Vê com #minhasclasses.`);
+          await responder(`🔄 *VOCÊ TROCOU DE CLASSE!* Agora você é ${cT.emoji} *${cT.nome}* 〔${textoRaridade(cT.raridade)}〕${cT.natal ? ' 🎄' : ''}\nHP ${cT.hp} | Mana ${cT.mana} | Ataque ${cT.ataque} | Defesa ${cT.defesa} | Crítico ${cT.critico}%\nHabilidade: ${cT.habilidade}${cT.hab?.desc ? ` — ${cT.hab.desc}` : ''}\n\nSua classe antiga foi guardada. Vê com #minhasclasses.`);
           return;
         }
         if (comando === 'descartarclasse') {
@@ -12432,6 +12457,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-11', texto: '✨ Classes agora têm habilidade de verdade! Cada classe vem com um poder: desviar, regenerar, dar mais dano, sofrer menos dano, executar chefe fraco ou mais chance de lendária — vê no #statusrpg e no #classes' },
+          { data: '2026-12-11', texto: '❤️ #chefe agora usa seu HP de verdade (classe + nível + equipamento) — antes era sempre 100' },
           { data: '2026-12-11', texto: '🐾 Pets agora ficam salvos: até 3 em uso ao mesmo tempo, até 10 guardados — #meuspets | #ativarpet | #desativarpet' },
           { data: '2026-12-11', texto: '🎄 Evento de Natal no #anomalia: presentes, labirintos e eventos de Natal — só até 25/12!' },
           { data: '2026-12-11', texto: '👹 #rolarclasse — 6 classes amaldiçoadas de Natal (tem Krampus!) — só até 25/12, 1º rolê grátis' },

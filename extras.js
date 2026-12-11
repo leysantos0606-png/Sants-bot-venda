@@ -10,24 +10,43 @@ import fs from 'node:fs';
 // ---------------------------------------------------------------------------
 // Classes amaldiçoadas: só dá pra conseguir rolando (!rolarclasse). 1º rolê grátis, depois 5.000 moedas.
 export const CLASSES_RPG = {
-  vigia: { nome: 'Vigia Amaldiçoado', emoji: '👁️', hp: 120, mana: 60, ataque: 13, defesa: 8, critico: 10, habilidade: 'Olho Aberto', raridade: 'comum' },
-  sobrevivente: { nome: 'Sobrevivente Marcado', emoji: '🩸', hp: 135, mana: 50, ataque: 12, defesa: 9, critico: 8, habilidade: 'Cicatriz Viva', raridade: 'comum' },
-  andarilho: { nome: 'Andarilho do Vazio', emoji: '🌑', hp: 110, mana: 80, ataque: 15, defesa: 7, critico: 12, habilidade: 'Passo Silencioso', raridade: 'incomum' },
-  cacador: { nome: 'Caçador de Sombras', emoji: '🔪', hp: 115, mana: 60, ataque: 16, defesa: 7, critico: 15, habilidade: 'Lâmina Sombria', raridade: 'incomum' },
-  guardiao: { nome: 'Guardião da Chama', emoji: '🕯️', hp: 130, mana: 90, ataque: 14, defesa: 10, critico: 10, habilidade: 'Chama que não Apaga', raridade: 'raro' },
-  medium: { nome: 'Médium', emoji: '👻', hp: 100, mana: 120, ataque: 18, defesa: 5, critico: 14, habilidade: 'Voz dos Mortos', raridade: 'raro' },
-  ceifador: { nome: 'Ceifador', emoji: '💀', hp: 140, mana: 70, ataque: 19, defesa: 9, critico: 16, habilidade: 'Colheita Final', raridade: 'epico' },
-  filho: { nome: 'Filho da Entidade', emoji: '🌚', hp: 125, mana: 100, ataque: 17, defesa: 8, critico: 18, habilidade: 'Sussurro da Entidade', raridade: 'epico' },
-  rei: { nome: 'Rei Amaldiçoado', emoji: '👑', hp: 160, mana: 80, ataque: 21, defesa: 12, critico: 15, habilidade: 'Coroa da Maldição', raridade: 'lendario' },
-  anomalia: { nome: 'A Própria Anomalia', emoji: '🌀', hp: 150, mana: 130, ataque: 24, defesa: 10, critico: 20, habilidade: 'Eu Sou a Anomalia', raridade: 'mitico' },
+  vigia: { nome: 'Vigia Amaldiçoado', emoji: '👁️', hp: 120, mana: 60, ataque: 13, defesa: 8, critico: 10, habilidade: 'Olho Aberto', hab: { tipo: 'esquiva', valor: 10, desc: '10% de chance de desviar do golpe do chefe.' }, raridade: 'comum' },
+  sobrevivente: { nome: 'Sobrevivente Marcado', emoji: '🩸', hp: 135, mana: 50, ataque: 12, defesa: 9, critico: 8, habilidade: 'Cicatriz Viva', hab: { tipo: 'regen', valor: 6, desc: 'Recupera 6 de HP por rodada na luta contra o chefe.' }, raridade: 'comum' },
+  andarilho: { nome: 'Andarilho do Vazio', emoji: '🌑', hp: 110, mana: 80, ataque: 15, defesa: 7, critico: 12, habilidade: 'Passo Silencioso', hab: { tipo: 'esquiva', valor: 15, desc: '15% de chance de desviar do golpe do chefe.' }, raridade: 'incomum' },
+  cacador: { nome: 'Caçador de Sombras', emoji: '🔪', hp: 115, mana: 60, ataque: 16, defesa: 7, critico: 15, habilidade: 'Lâmina Sombria', hab: { tipo: 'dano', valor: 15, desc: '+15% de dano no chefe.' }, raridade: 'incomum' },
+  guardiao: { nome: 'Guardião da Chama', emoji: '🕯️', hp: 130, mana: 90, ataque: 14, defesa: 10, critico: 10, habilidade: 'Chama que não Apaga', hab: { tipo: 'reducao', valor: 15, desc: 'Sofre 15% menos dano do chefe.' }, raridade: 'raro' },
+  medium: { nome: 'Médium', emoji: '👻', hp: 100, mana: 120, ataque: 18, defesa: 5, critico: 14, habilidade: 'Voz dos Mortos', hab: { tipo: 'lendaria', valor: 3, desc: '+3% de chance de anomalia lendária.' }, raridade: 'raro' },
+  ceifador: { nome: 'Ceifador', emoji: '💀', hp: 140, mana: 70, ataque: 19, defesa: 9, critico: 16, habilidade: 'Colheita Final', hab: { tipo: 'execucao', limiar: 25, valor: 50, desc: 'Chefe com 25% ou menos de HP toma +50% de dano.' }, raridade: 'epico' },
+  filho: { nome: 'Filho da Entidade', emoji: '🌚', hp: 125, mana: 100, ataque: 17, defesa: 8, critico: 18, habilidade: 'Sussurro da Entidade', hab: { tipo: 'lendaria', valor: 5, desc: '+5% de chance de anomalia lendária.' }, raridade: 'epico' },
+  rei: { nome: 'Rei Amaldiçoado', emoji: '👑', hp: 160, mana: 80, ataque: 21, defesa: 12, critico: 15, habilidade: 'Coroa da Maldição', hab: { tipo: 'reducao', valor: 25, desc: 'Sofre 25% menos dano do chefe.' }, raridade: 'lendario' },
+  anomalia: { nome: 'A Própria Anomalia', emoji: '🌀', hp: 150, mana: 130, ataque: 24, defesa: 10, critico: 20, habilidade: 'Eu Sou a Anomalia', hab: { tipo: 'lendaria', valor: 8, desc: '+8% de chance de anomalia lendária e +20% de dano no chefe.', extra: { tipo: 'dano', valor: 20 } }, raridade: 'mitico' },
   // 🎄 Classes de Natal — só rolam durante o evento (até 25/12). Quem rolou, fica com ela.
-  'boneco-neve': { nome: 'Boneco de Neve Amaldiçoado', emoji: '⛄', hp: 125, mana: 55, ataque: 13, defesa: 9, critico: 9, habilidade: 'Coração de Carvão', raridade: 'comum', natal: true },
-  rena: { nome: 'Rena Sombria', emoji: '🦌', hp: 115, mana: 75, ataque: 16, defesa: 7, critico: 13, habilidade: 'Voo da Meia-Noite', raridade: 'incomum', natal: true },
-  arvore: { nome: 'Espírito da Árvore', emoji: '🎄', hp: 130, mana: 95, ataque: 15, defesa: 11, critico: 11, habilidade: 'Galhos que Apertam', raridade: 'raro', natal: true },
-  presente: { nome: 'Presente Vivo', emoji: '🎁', hp: 120, mana: 110, ataque: 18, defesa: 8, critico: 17, habilidade: 'Surpresa Mortal', raridade: 'epico', natal: true },
-  noel: { nome: 'Papai Noel Amaldiçoado', emoji: '🎅', hp: 155, mana: 90, ataque: 22, defesa: 11, critico: 16, habilidade: 'Saco Sem Fundo', raridade: 'lendario', natal: true },
-  krampus: { nome: 'Krampus', emoji: '👹', hp: 160, mana: 100, ataque: 23, defesa: 12, critico: 19, habilidade: 'Corrente do Castigo', raridade: 'mitico', natal: true },
+  'boneco-neve': { nome: 'Boneco de Neve Amaldiçoado', emoji: '⛄', hp: 125, mana: 55, ataque: 13, defesa: 9, critico: 9, habilidade: 'Coração de Carvão', hab: { tipo: 'reducao', valor: 10, desc: 'Sofre 10% menos dano do chefe.' }, raridade: 'comum', natal: true },
+  rena: { nome: 'Rena Sombria', emoji: '🦌', hp: 115, mana: 75, ataque: 16, defesa: 7, critico: 13, habilidade: 'Voo da Meia-Noite', hab: { tipo: 'esquiva', valor: 15, desc: '15% de chance de desviar do golpe do chefe.' }, raridade: 'incomum', natal: true },
+  arvore: { nome: 'Espírito da Árvore', emoji: '🎄', hp: 130, mana: 95, ataque: 15, defesa: 11, critico: 11, habilidade: 'Galhos que Apertam', hab: { tipo: 'dano', valor: 20, desc: '+20% de dano no chefe.' }, raridade: 'raro', natal: true },
+  presente: { nome: 'Presente Vivo', emoji: '🎁', hp: 120, mana: 110, ataque: 18, defesa: 8, critico: 17, habilidade: 'Surpresa Mortal', hab: { tipo: 'lendaria', valor: 4, desc: '+4% de chance de anomalia lendária.' }, raridade: 'epico', natal: true },
+  noel: { nome: 'Papai Noel Amaldiçoado', emoji: '🎅', hp: 155, mana: 90, ataque: 22, defesa: 11, critico: 16, habilidade: 'Saco Sem Fundo', hab: { tipo: 'dano', valor: 25, desc: '+25% de dano no chefe.' }, raridade: 'lendario', natal: true },
+  krampus: { nome: 'Krampus', emoji: '👹', hp: 160, mana: 100, ataque: 23, defesa: 12, critico: 19, habilidade: 'Corrente do Castigo', hab: { tipo: 'execucao', limiar: 30, valor: 60, desc: 'Chefe com 30% ou menos de HP toma +60% de dano e você sofre 15% menos dano.', extra: { tipo: 'reducao', valor: 15 } }, raridade: 'mitico', natal: true },
 };
+// Habilidade da classe em uso: efeitos da habilidade (principal + extra, se houver).
+// Tipos: esquiva (% de desviar do golpe do chefe), regen (HP por rodada no chefe),
+// dano (+% de dano no chefe), reducao (-% de dano sofrido do chefe),
+// execucao (chefe com HP <= limiar% toma +valor% de dano), lendaria (+% de chance de lendária).
+export function efeitosHabilidadeClasse(jogador) {
+  const c = CLASSES_RPG[jogador?.classe];
+  if (!c?.hab) return [];
+  const ef = [{ tipo: c.hab.tipo, valor: c.hab.valor, limiar: c.hab.limiar }];
+  if (c.hab.extra) ef.push({ tipo: c.hab.extra.tipo, valor: c.hab.extra.valor, limiar: c.hab.extra.limiar });
+  return ef;
+}
+export function bonusHabilidadeClasse(jogador, tipo) {
+  return efeitosHabilidadeClasse(jogador).filter((e) => e.tipo === tipo).reduce((s, e) => s + (e.valor || 0), 0);
+}
+export function textoHabilidadeClasse(jogador) {
+  const c = CLASSES_RPG[jogador?.classe];
+  if (!c?.hab) return null;
+  return `✨ *Habilidade:* ${c.habilidade} — ${c.hab.desc}`;
+}
 export const CHANCES_CLASSE = [['comum', 40], ['incomum', 30], ['raro', 15], ['epico', 10], ['lendario', 4], ['mitico', 1]];
 export function rolarClasseAmaldicoada(natal = false) {
   const r = Math.random() * 100;
@@ -280,7 +299,7 @@ export function textoPersonagemRpg(jogador, jid) {
     ...((jogador.anomaliaLoja?.exclusivos || []).includes('dragao') ? ['┃ 🐉 *DOMADOR DE DRAGÃO* — um dos 3 donos do Dragão Sombrio'] : []),
     ...Object.entries(jogador.anomaliaCopias || {}).filter(([, n]) => n === 1).map(([id]) => `┃ 🥇 *PRIMEIRA CÓPIA DO MUNDO* — ${{ 'coroa-rei': 'Coroa do Rei Amaldiçoado', lamina: 'Lâmina da Entidade', dragao: 'Dragão Sombrio', abobora: 'Abóbora de Ouro', coracao: 'Coração Amaldiçoado', pedra: 'Pedra da Lua Negra', vela: 'Vela Eterna', cristal: 'Cristal Sombrio', carta: 'Carta Amaldiçoada', 'vela-negra': 'Vela Negra', 'olho-gato': 'Olho de Gato' }[id] || id} (#1)`),
     `┃ ${classe ? `${classe.emoji} Classe: ${classe.nome}` : '❔ Classe: use !classes'}`,
-    `┃ ${profissao ? `${profissao.emoji} Profissão: ${profissao.nome}` : '💼 Profissão: use !profissoes'}`,
+    ...(classe?.hab ? [`┃ ✨ Habilidade: ${classe.habilidade} — ${classe.hab.desc}`] : []),    `┃ ${profissao ? `${profissao.emoji} Profissão: ${profissao.nome}` : '💼 Profissão: use !profissoes'}`,
     `┃ ⭐ Level ${stats.nivel} — ${jogador.xp || 0} XP`,
     `┃ 🌀 ANOMALIA — ${(stAn.jogadas || 0)} jogadas · 🟨 ${(stAn.escapes || 0)} escapes · 🧠 ${(stAn.enigmas || 0)} enigmas · 🌟 ${(stAn.lendarias || 0)} lendárias`,
     `┃ 🟨 Backrooms nível ${(stAn.nivelBR || 0)} · 👁️ ${(stAn.vigias || 0)} identificações certas · 🏅 ${insAn}/6 insígnias`,
@@ -317,7 +336,7 @@ export function textoClassesRpg(natal = false) {
     const chance = CHANCES_CLASSE.find(([n]) => n === rar)[1];
     linhas.push(`*${textoRaridade(rar).toUpperCase()}* (${chance}%)`);
     for (const [id, c] of Object.entries(CLASSES_RPG).filter(([, x]) => x.raridade === rar && (natal || !x.natal))) {
-      linhas.push(`${c.emoji} *${c.nome}*${c.natal ? ' 🎄' : ''}\nHP ${c.hp} | Mana ${c.mana} | Ataque ${c.ataque} | Defesa ${c.defesa} | Crítico ${c.critico}%\nHabilidade: ${c.habilidade}`);
+      linhas.push(`${c.emoji} *${c.nome}*${c.natal ? ' 🎄' : ''}\nHP ${c.hp} | Mana ${c.mana} | Ataque ${c.ataque} | Defesa ${c.defesa} | Crítico ${c.critico}%\nHabilidade: ${c.habilidade}${c.hab?.desc ? ` — ${c.hab.desc}` : ''}`);
     }
     linhas.push('');
   }

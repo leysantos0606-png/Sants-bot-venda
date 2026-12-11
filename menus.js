@@ -81,10 +81,10 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
     ]),
     ...secaoMenu('👻 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐆𝐄𝐌 𝐀𝐌𝐀𝐋𝐃𝐈Ç𝐎𝐀𝐃𝐀', [
       '┃ ⌁ !statusrpg / !personagem',
-      '┃   ↳ Classe amaldiçoada, HP, mana, ataque, defesa e equipamentos',
+      '┃   ↳ Classe amaldiçoada, habilidade, HP, mana, ataque, defesa e equipamentos',
       '┃',
       '┃ ⌁ !classes',
-      '┃   ↳ Ver as classes amaldiçoadas e as chances',
+      '┃   ↳ Ver as classes amaldiçoadas, as chances e as habilidades',
       '┃',
       '┃ ⌁ !rolarclasse',
       '┃   ↳ Rolar sua classe (1º grátis, depois 5.000) — 1 ficar, 2 jogar fora',
