@@ -968,6 +968,14 @@ const ANOMALIAS = [
   '🌀 SCP-055 apareceu no grupo. Ou não apareceu. Ninguém lembra direito o que é o SCP-055. Nem ele.',
   '🪜 SCP-087: você achou uma escada que só desce. Sem fim. Sem luz. Com algo respirando lá embaixo.',
   '👁️ SCP-079 piscou na tela velha: "Você é um humano interessante. Fique. Converse comigo. Para sempre."',
+  '👻 Em 6 Tanglewood Drive, o EMF chegou no nível 5 e a Spirit Box disse seu nome. O fantasma sabe que você tá aí.',
+  '🌫️ A Entidade do Dead by Daylight te puxou pra Névoa. Um gerador precisa de conserto e o Assassino tá perto.',
+  '🕯️ Em Brennenburg, sua sanidade caiu no escuro. A lanterna tá sem óleo e o Grunt tá no corredor.',
+  '🔦 Em Bright Falls, um Taken veio pra cima de você. A lanterna queimou a escuridão dele antes da bala.',
+  '🌕 Na lua da Lethal Company, o Bracken te observou o dia todo. Você não olhou pra ele. Ele agradece.',
+  '🐟 No mar de Dredge, a névoa da noite trouxe um peixe com olhos demais. Você pescou mesmo assim. Valia mais.',
+  '🎴 Na cabana do Leshy, o baralho te desafiou: sangue ou ossos? Você apostou um dente e ganhou.',
+  '🐶 O Bullet latiu na floresta de Blair Witch. Tem algo nas árvores. Ele farejou e voltou com um item pra você.',
 ];
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
@@ -1014,6 +1022,10 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Choro o dia todo e se você olhar meu rosto, eu sei onde você mora. Quem sou eu? (SCP)', respostas: ['scp-096', 'scp 096', '096', 'timido'], dica: 'Não olha pra cara dele...' },
   { texto: '🗝️ Sou uma loja sem fim, com corredores de móveis e funcionários sem rosto. Entrei pra comprar uma mesa e nunca mais saí. O que sou eu? (SCP)', respostas: ['scp-3008', 'scp 3008', '3008', 'ikea'], dica: 'Loja de móveis infinita...' },
   { texto: '🗝️ Sou laranja, gelatinoso e só quero fazer cócegas em você. Todo mundo que me encontra sai rindo. Quem sou eu? (SCP)', respostas: ['scp-999', 'scp 999', '999'], dica: 'O SCP mais fofo da Fundação...' },
+  { texto: '👻 Apito quando o fantasma tá perto, vou até o nível 5. O que sou eu? (Phasmophobia)', respostas: ['emf', 'medidor emf', 'leitor emf'], dica: 'Apita e mostra 5 luzes...' },
+  { texto: '🔧 Sou um gerador que precisa de conserto enquanto um assassino te caça na névoa. O que sou eu? (Dead by Daylight)', respostas: ['gerador', 'generator'], dica: 'Conserta 5 de mim pra fugir...' },
+  { texto: '🌕 Tenho 3 dias pra coletar sucata e pagar a cota, senão sou jogado no espaço. O que sou eu? (Lethal Company)', respostas: ['cota', 'quota', 'funcionario'], dica: 'A Companhia cobra...' },
+  { texto: '🪞 Só eu derroto a Dama do navio gigante. O que sou eu? (Little Nightmares)', respostas: ['espelho', 'mirror'], dica: 'Reflete a verdade...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -1112,6 +1124,46 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Você entrou no manicômio com uma câmera e pouca bateria. Os corredores tão escuros e tem gente rindo nas celas.', opcoes: ['📹 Ligar a visão noturna', '🔦 Economizar bateria'] },
     { texto: 'O Chris Walker apareceu no fim do corredor. Ele é grande demais pra essa porta. E tá vindo.', opcoes: ['🏃 Correr pro elevador', '🙈 Se esconder no armário'] },
     { texto: 'O pátio. O Walrider tá no ar, uma nuvem de escuridão com olhos. A saída tá logo ali.', opcoes: ['🌑 Atravessar a nuvem', '🏃 Pular o muro'] },
+  ]},
+  { titulo: '👻 *6 TANGLEWOOD DRIVE* — Phasmophobia', passos: [
+    { texto: 'Uma casa suburbana escura. O medidor EMF apitou sozinho e a temperatura caiu de repente. Duas portas: o porão e o quarto das crianças.', opcoes: ['⬇️ Descer pro porão', '🛏️ Entrar no quarto'] },
+    { texto: 'A Spirit Box chiou um nome: o seu. Na parede, uma escrita apareceu: FUJA. O crucifixo na mesa tremeu.', opcoes: ['📻 Responder na Spirit Box', '✝️ Segurar o crucifixo'] },
+    { texto: 'As luzes apagaram e a caçada começou. O fantasma tá vindo pelo corredor e você só tem um incenso na mão.', opcoes: ['🕯️ Acender o incenso', '🏃 Se esconder no armário'] },
+  ]},
+  { titulo: '🚀 *SEVASTOPOL* — Alien: Isolation', passos: [
+    { texto: 'Uma estação espacial à deriva. As luzes de emergência piscam e no rastreador de movimento um ponto se aproxima. Devagar.', opcoes: ['📡 Olhar o rastreador', '🔦 Apagar a lanterna'] },
+    { texto: 'Um duto de ventilação rangeu acima de você. Algo se move lá dentro. Um armário de metal tá aberto do seu lado.', opcoes: ['🗄️ Se esconder no armário', '🏃 Correr pelo corredor'] },
+    { texto: 'O Xenomorfo tá na sua frente. Ele não pode ser morto. Só resta distrair ou se esconder.', opcoes: ['🎇 Jogar um sinalizador', '😶 Ficar imóvel sem respirar'] },
+  ]},
+  { titulo: '🌕 *LUAS ABANDONADAS* — Lethal Company', passos: [
+    { texto: 'Você pousou numa lua abandonada pra coletar sucata. O terminal da nave diz: cota em 3 dias. A instalação tá escura.', opcoes: ['🏭 Entrar na instalação', '📟 Checar o terminal'] },
+    { texto: 'Um Bracken te observa do canto do corredor. Ele só se mexe quando você não olha. O Coil-head tá logo atrás.', opcoes: ['👁️ Não tirar o olho do Coil-head', '🏃 Correr da instalação'] },
+    { texto: 'A caixinha de música do Jester começou a tocar. Quando a música parar, ele vem. A nave parte à meia-noite.', opcoes: ['🎵 Sair antes da música parar', '📦 Pegar mais sucata'] },
+  ]},
+  { titulo: '🚢 *THE MAW* — Little Nightmares', passos: [
+    { texto: 'Um navio-restaurante gigante no meio do mar. Você é minúsculo e tudo é enorme. O Zelador cego patrulha o corredor, ouvindo cada passo.', opcoes: ['🤫 Andar na ponta do pé', '🛋️ Se esconder embaixo do móvel'] },
+    { texto: 'A cozinha dos Gêmeos Cozinheiros. Panelas gigantes, facas maiores ainda, e uma fome que aperta a barriga.', opcoes: ['🍖 Comer escondido', '🏃 Atravessar a cozinha'] },
+    { texto: 'A Dama apareceu no espelho. Só um espelho pode derrotá-la. Ela estende a mão pra você.', opcoes: ['🪞 Levantar o espelho', '🏃 Fugir pelo convés'] },
+  ]},
+  { titulo: '🛸 *USG ISHIMURA* — Dead Space', passos: [
+    { texto: 'Uma nave mineradora silenciosa. Sangue nas paredes, luzes piscando, e algo se arrastando no duto. Seu cortador de plasma tá na mão.', opcoes: ['🔫 Mirar no duto', '🏃 Ir pra ponte de comando'] },
+    { texto: 'Um Necromorfo se levantou. Atirar na cabeça não funciona — só desmembrar. Braço ou perna?', opcoes: ['💪 Mirar no braço', '🦵 Mirar na perna'] },
+    { texto: 'O Marcador sussurra na sua cabeça: junte-se a nós. A unidade de estase pisca no seu cinto.', opcoes: ['❄️ Usar a estase', '🏃 Correr pro hangar'] },
+  ]},
+  { titulo: '🏔️ *BLACKWOOD MOUNTAIN* — Until Dawn', passos: [
+    { texto: 'Um chalé isolado na montanha. Neve, vento e um totem no chão mostrando uma visão: você correndo de algo com chifres.', opcoes: ['🗿 Pegar o totem', '🏔️ Descer a montanha'] },
+    { texto: 'O sanatório abandonado. Nas paredes, fotos de mineiros. Um Wendigo grita lá fora — ele não enxerga quem fica parado.', opcoes: ['😶 Ficar imóvel', '🔦 Acender a lanterna'] },
+    { texto: 'A mina. O Wendigo tá atrás de você e a saída é um túnel estreito. Uma pistola de sinalização tá no chão.', opcoes: ['🎇 Atirar o sinalizador', '🏃 Correr pelo túnel'] },
+  ]},
+  { titulo: '⚰️ *RIVER FIELDS MORTUARY* — The Mortuary Assistant', passos: [
+    { texto: 'Um necrotério à noite. Três corpos na mesa, um deles possuído. O sistema diz: encontre a marca do demônio.', opcoes: ['🔍 Inspecionar os corpos', '📋 Checar o registro'] },
+    { texto: 'Você achou um símbolo estranho no corpo. Faltam mais sigilos pra montar a marca do demônio. O corpo se mexeu.', opcoes: ['✒️ Copiar o sigilo', '🏃 Sair da sala'] },
+    { texto: 'O demônio acordou. Só embalsamar e queimar o corpo certo antes que ele tome você.', opcoes: ['🔥 Queimar o corpo marcado', '🧪 Preparar o reagente'] },
+  ]},
+  { titulo: '🔁 *O CORREDOR QUE REPETE* — P.T.', passos: [
+    { texto: 'Um corredor em L, sempre o mesmo. Você andou e voltou pro mesmo lugar. Dessa vez, o quadro na parede tá torto.', opcoes: ['🖼️ Endireitar o quadro', '🚪 Abrir a porta do fim'] },
+    { texto: 'Segunda volta. O rádio liga sozinho e uma voz diz: não olhe pra trás. O relógio marca sempre a mesma hora.', opcoes: ['📻 Desligar o rádio', '👀 Olhar pra trás'] },
+    { texto: 'Terceira volta. A geladeira tá aberta, o telefone toca e a Lisa tá atrás de você. O que mudou?', opcoes: ['☎️ Atender o telefone', '🏃 Quebrar o ciclo correndo'] },
   ]},
   { titulo: '🏢 *SITE-19* — Fundação SCP', passos: [
     { texto: 'Você acordou numa cela de contenção da Fundação SCP. O alarme toca: contenção violada. Duas portas: o corredor dos SCPs Seguros e o dos Keter.', opcoes: ['🟢 Corredor Seguro', '🔴 Corredor Keter'] },
@@ -1398,6 +1450,12 @@ const EFEITOS_CURSED = [
   { nome: '👴 SCP-106', texto: 'O Velho te puxou pra dimensão de bolso dele. Você escapou, mas deixou Gold pra trás.', tipo: 'perde', acao: 'gold', valor: 40 },
   { nome: '👁️ SCP-079', texto: 'A IA velha hackeou sua sorte e te deu XP de presente. Ela só queria conversar com alguém.', tipo: 'ganha', acao: 'xp', valor: 500 },
   { nome: '🦎 SCP-682', texto: 'O réptil olhou pra você e riu. Só de olhar, você sentiu o bolso ficar mais leve.', tipo: 'perde', valor: 1000 },
+  { nome: '🕯️ Sanidade Amnesia', texto: 'Você ficou no escuro tempo demais e sua sanidade caiu. Visões, sussurros... e suas moedas sumiram.', tipo: 'perde', valor: 500 },
+  { nome: '😊 O Sorriso', texto: 'Alguém sorriu pra você. Um sorriso largo demais. Agora você tá sorrindo também. E não consegue parar.', tipo: 'perde', valor: 400 },
+  { nome: '🌫️ Névoa do Dredge', texto: 'A névoa da noite cobriu tudo. Seu pânico subiu e um peixe estranho mordeu sua carteira.', tipo: 'perde', valor: 700 },
+  { nome: '🗣️ Vozes de Hellblade', texto: 'As vozes sussurraram mentiras no seu ouvido. Uma delas era verdade: tinha moeda escondida aqui.', tipo: 'ganha', valor: 800 },
+  { nome: '🌑 Sombra de Don\'t Starve', texto: 'Uma criatura de sombra rastejou até você na escuridão. Você correu, mas ela levou um pedaço do seu bolso.', tipo: 'perde', valor: 600 },
+  { nome: '🔦 Luz de Alan Wake', texto: 'Sua lanterna queimou a escuridão e revelou um esconderijo de moedas que só a luz mostra.', tipo: 'ganha', valor: 1000 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -1439,10 +1497,21 @@ function longaAnomalia(jog) {
   return l;
 }
 function multLongaAnomalia(jog) { const l = longaAnomalia(jog); return l ? (l.tipo === 'bencao' ? 1.1 : 0.9) : 1; }
+const FANTASMAS_INVESTIGAR = ['Demon', 'Banshee', 'Poltergeist', 'Revenant', 'Shade', 'Wraith', 'Mare', 'Yurei'];
+const EVIDENCIAS_INVESTIGAR = ['EMF 5', 'Spirit Box', 'Freezing', 'Orbs', 'Writing', 'UV', 'D.O.T.S.'];
+function somarCotaAnomalia(jog, valor) {
+  const c = jog.anomaliaCota;
+  if (!c || c.resgatada) return;
+  if (Date.now() - (c.inicio || 0) > 3 * 24 * 60 * 60000) return;
+  c.acumulado = (c.acumulado || 0) + (valor || 0);
+}
+function dobrarLeshyAnomalia(jog) { try { return temLojaAnomalia(jog, 'pets', 'leshy') && Math.random() < 0.1; } catch { return false; } }
 const CHEFES_ANOMALIA = [
   { nome: '👁️ A Entidade Suprema', hp: 120, danoMin: 10, danoMax: 22, premioMoedas: 8000, premioGold: 100, titulo: '👑 Caçador da Entidade' },
   { nome: '🟨 O Rei dos Backrooms', hp: 150, danoMin: 12, danoMax: 26, premioMoedas: 12000, premioGold: 150, titulo: '🟨 Rei dos Backrooms' },
   { nome: '🦎 SCP-682, o Réptil Difícil de Destruir', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🦎 Sobrevivente do 682' },
+  { nome: '🌑 A Presença Sombria', hp: 100, escudo: 60, danoMin: 12, danoMax: 24, premioMoedas: 15000, premioGold: 150, titulo: '🔦 Portador da Luz' },
+  { nome: '🧟 Necromorfo', hp: 130, danoMin: 10, danoMax: 22, premioMoedas: 10000, premioGold: 120, titulo: '🪚 Desmembrador', membros: true },
 ];
 const chefesAnomalia = new Map();
 const duplasAnomalia = new Map();
@@ -1503,6 +1572,13 @@ const LOJA_ANOMALIA = [
   { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 10000, desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
   { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 22000, desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
   { id: 'herobrine', cat: 'Pets', nome: '🕷️ Herobrine', preco: 30000, desc: '🐾 PET ANOMALIA (Minecraft): +2% de chance de anomalia lendária. Ele existe. Você viu.', uso: 'passivo' },
+  { id: 'bullet', cat: 'Pets', nome: '🐶 Bullet', preco: 18000, desc: '🐾 PET (Blair Witch): 25% de inverter um efeito cursed negativo em positivo. Ele late antes do perigo.', uso: 'passivo' },
+  { id: 'xeno', cat: 'Pets', nome: '👽 Xenomorfo', preco: 22000, desc: '🐾 PET (Alien): +10 de dano por golpe no chefe. Impossível de matar, agora do seu lado.', uso: 'passivo' },
+  { id: 'peixe-abissal', cat: 'Pets', nome: '🐟 Peixe Abissal', preco: 14000, desc: '🐾 PET (Dredge): +300 moedas toda vez que você joga #anomalia. Ele pesca no escuro por você.', uso: 'passivo' },
+  { id: 'leshy', cat: 'Pets', nome: '🃏 Leshy', preco: 26000, desc: '🐾 PET (Inscryption): 10% de dobrar QUALQUER prêmio da anomalia. O jogo de cartas dele sempre paga.', uso: 'passivo' },
+  { id: 'wendigo', cat: 'Pets', nome: '🐺 Wendigo', preco: 20000, desc: '🐾 PET (Until Dawn): escapar do NÍVEL 3 dos Backrooms dá +2.000 moedas extra. Ele não enxerga quem fica parado.', uso: 'passivo' },
+  { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 15000, desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
+  { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 12000, desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'faca', cat: 'Armas', nome: '🔪 Faca Amaldiçoada', preco: 7000, desc: '+15% de final bom no labirinto.', uso: 'passivo' },
   { id: 'machado', cat: 'Armas', nome: '🪓 Machado do Carrasco', preco: 12000, desc: 'RARO: +20% de final bom no labirinto.', uso: 'passivo' },
   { id: 'espingarda', cat: 'Armas', nome: '🔫 Espingarda de Sal', preco: 20000, desc: 'EXCLUSIVA (3+ escapes): a entidade nunca te rouba.', uso: 'passivo' },
@@ -4984,12 +5060,21 @@ async function iniciar() {
         const bonusCh = temLojaAnomalia(jogCh, 'exclusivos', 'lamina') ? 5 : 0;
         let danoCh = 0, textoCh = '';
         if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh = `⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
-        else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
+        else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
         else { textoCh = `🛡️ Você se defendeu!`; }
-        chf.hpBoss -= danoCh;
+        if (temLojaAnomalia(jogCh, 'pets', 'xeno')) { danoCh += 10; textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
+        if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
+        if ((chf.escudo || 0) > 0 && danoCh > 0) {
+          const danoEsc = danoCh * (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw') ? 2 : 1);
+          const absorvido = Math.min(chf.escudo, danoEsc);
+          chf.escudo -= absorvido;
+          chf.hpBoss -= Math.max(0, danoCh - absorvido);
+          textoCh += `\n🌑 O escudo de trevas absorveu *${absorvido}* de dano! (escudo: ${chf.escudo})`;
+        } else chf.hpBoss -= danoCh;
         let danoBoss = 0;
         if (chf.hpBoss > 0) {
-          if (tCh === '2' && Math.random() < 0.5) { textoCh += `\n💨 Você foi rápido demais — o chefe errou o ataque!`; }
+          if (chf.boss.membros && tCh === '2' && Math.random() < 0.4) { textoCh += `\n🪚 Você cortou a perna dele — o chefe ficou atordoado e não revidou!`; }
+          else if (tCh === '2' && Math.random() < 0.5) { textoCh += `\n💨 Você foi rápido demais — o chefe errou o ataque!`; }
           else { danoBoss = chf.boss.danoMin + Math.floor(Math.random() * (chf.boss.danoMax - chf.boss.danoMin + 1)); if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(100, chf.hpJog + 5); } chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`; }
         }
         if (chf.hpBoss <= 0) {
@@ -5003,7 +5088,7 @@ async function iniciar() {
           await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU!* 💀\n\n${textoCh}\n\n${chf.boss.nome} te venceu dessa vez... Ele riu e sumiu na escuridão. Tenta de novo amanhã com #chefe 👻` }, { quoted: msg }).catch(() => {});
           return;
         }
-        await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*\n\nResponde *1* (golpe forte), *2* (golpe rápido) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
         return;
       } else if (chf && Date.now() - chf.ts >= 30 * 60000) chefesAnomalia.delete(chaveCh);
     }
@@ -5036,7 +5121,10 @@ async function iniciar() {
             if (temLojaAnomalia(j, 'pets', 'freddy')) premioEsc += 800;
             if (temLojaAnomalia(j, 'pets', 'scp096')) premioEsc += 1200;
             premioEsc = Math.round(premioEsc * multLongaAnomalia(j));
+            if (nivelEsc === 3 && temLojaAnomalia(j, 'pets', 'wendigo')) premioEsc += 2000;
+            if (dobrarLeshyAnomalia(j)) premioEsc *= 2;
             j.moedas = (j.moedas || 0) + premioEsc;
+            somarCotaAnomalia(j, premioEsc);
             const stEsc = statsAnomalia(j); stEsc.escapes++; stEsc.nivelBR = Math.min(3, nivelEsc + 1);
             novasEsc = verificarInsigniasAnomalia(j); salvarRpgThrottled();
           } catch {}
@@ -5069,8 +5157,8 @@ async function iniciar() {
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
         if (Math.random() < chanceFinal) {
-          const premio = 800 + Math.floor(Math.random() * 2200);
-          try { jogadorRpg(RPG, remetente).moedas += premio; salvarRpgThrottled(); } catch {}
+          let premio = 800 + Math.floor(Math.random() * 2200);
+          try { const jLb = jogadorRpg(RPG, remetente); if (dobrarLeshyAnomalia(jLb)) premio *= 2; jLb.moedas += premio; somarCotaAnomalia(jLb, premio); salvarRpgThrottled(); } catch {}
           await sock.sendMessage(chatId, { text: `${finaisBons[Math.floor(Math.random() * finaisBons.length)]}\n🪙 Você ganhou *${premio} moedas* por sobreviver!` }, { quoted: msg }).catch(() => {});
         } else {
           let virouBom = false;
@@ -5125,7 +5213,9 @@ async function iniciar() {
             else if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa')) premio *= 2;
             const multEn = multLongaAnomalia(jogEn);
             if (multEn !== 1) { premio = Math.round(premio * multEn); notaMaldEn += multEn > 1 ? `\n✨ Sua *bênção longa* aumentou o prêmio!` : `\n🌑 Sua *maldição longa* diminuiu o prêmio...`; }
+            if (dobrarLeshyAnomalia(jogEn)) { premio *= 2; notaMaldEn += `\n🃏 Seu *Leshy* dobrou o prêmio na carta!`; }
             jogEn.moedas += premio;
+            somarCotaAnomalia(jogEn, premio);
             const stEn = statsAnomalia(jogEn); stEn.enigmas++;
             novasEn = verificarInsigniasAnomalia(jogEn); salvarRpgThrottled();
           } catch {}
@@ -6739,6 +6829,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const stAn = statsAnomalia(jogAn); stAn.jogadas++;
         const lojaAn = lojaAnomalia(jogAn);
         let avisoEntidadeAn = '';
+        if (temLojaAnomalia(jogAn, 'pets', 'peixe-abissal')) { jogAn.moedas = (jogAn.moedas || 0) + 300; avisoEntidadeAn += '\n🐟 Seu *Peixe Abissal* pescou +300 moedas no escuro!'; }
+        const invAn = jogAn.anomaliaInvestigacao;
+        if (invAn && Array.isArray(invAn.evidencias) && invAn.evidencias.length < 3) {
+          const chanceEv = 0.25 + (temLojaAnomalia(jogAn, 'amuletos', 'emf') ? 0.15 : 0);
+          if (Math.random() < chanceEv) {
+            const faltamEv = EVIDENCIAS_INVESTIGAR.filter((e) => !invAn.evidencias.includes(e));
+            const evAchada = faltamEv[Math.floor(Math.random() * faltamEv.length)];
+            invAn.evidencias.push(evAchada);
+            avisoEntidadeAn += `\n🔦 *EVIDÊNCIA ENCONTRADA: ${evAchada}!* (${invAn.evidencias.length}/3) — vê em #investigar`;
+          }
+        }
         const persAn = perseguicaoAnomalia.get(chaveEn);
         if (persAn && Date.now() - persAn.ts < 10 * 60000) {
           if (temLojaAnomalia(jogAn, 'pets', 'scp173') && Math.random() < 0.5) {
@@ -6760,7 +6861,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
-          try { jogAn.moedas = (jogAn.moedas || 0) + 5000; jogAn.gold = (jogAn.gold || 0) + 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 50 : 0); stAn.lendarias++; const novasL = verificarInsigniasAnomalia(jogAn); salvarRpgThrottled(); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`; } catch {}
+          try { jogAn.moedas = (jogAn.moedas || 0) + 5000; jogAn.gold = (jogAn.gold || 0) + 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 50 : 0); stAn.lendarias++; const novasL = verificarInsigniasAnomalia(jogAn); somarCotaAnomalia(jogAn, 5000); salvarRpgThrottled(); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`; } catch {}
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *ANOMALIA LENDÁRIA — O PORTAL DOURADO* 🌟\n\nUm portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.\n\n🪙 Você ganhou *5.000 moedas*!\n🌟 Você ganhou *100 Gold*!${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Um portal dourado se abriu no meio do grupo! Você ganhou cinco mil moedas e cem Gold. Só cinco por cento das anomalias são lendárias. Você é um sortudo amaldiçoado.'); } catch {} }
           return;
@@ -6785,7 +6886,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, en.texto); } catch {} }
         } else if (sorteioAn < 0.8) {
           const idxEfAn = Math.floor(Math.random() * EFEITOS_CURSED.length);
-          const ef = EFEITOS_CURSED[idxEfAn];
+          let ef = EFEITOS_CURSED[idxEfAn];
+          let invertidoBullet = false;
+          if (ef.tipo === 'perde' && temLojaAnomalia(jogAn, 'pets', 'bullet') && Math.random() < 0.25) { ef = { ...ef, tipo: 'ganha' }; invertidoBullet = true; }
           try { registrarDiarioAnomalia(jogAn, 'cursed', idxEfAn); salvarRpgThrottled(); } catch {}
           maldicoesAtivas.set(chaveEn, { nome: ef.nome, tipo: ef.tipo, ts: Date.now() });
           let resultadoEf = '';
@@ -6822,7 +6925,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             salvarRpgThrottled();
           } catch {}
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${resultadoEf}${anuladoEf}\n👻 Você está amaldiçoado por 10 minutos.`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${resultadoEf}${anuladoEf}${invertidoBullet ? '\n🐶 Seu *Bullet* latiu e inverteu a maldição em sorte!' : ''}\n👻 Você está amaldiçoado por 10 minutos.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `Efeito cursed: ${ef.nome}. ${ef.texto}`); } catch {} }
         } else {
           const idxEvAn = Math.floor(Math.random() * ANOMALIAS.length);
@@ -6950,6 +7053,45 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await responder(textoMenuAnomalia(PREFIXO, CONFIG.dono));
         return;
       }
+      // #investigar — cacada fantasma estilo Phasmophobia: 3 evidencias.
+      if (comando === 'investigar') {
+        const jogIv = jogadorRpg(RPG, remetente);
+        const argIv = (args || []).join(' ').toLowerCase();
+        if (!jogIv.anomaliaInvestigacao || typeof jogIv.anomaliaInvestigacao !== 'object') {
+          jogIv.anomaliaInvestigacao = { fantasma: FANTASMAS_INVESTIGAR[Math.floor(Math.random() * FANTASMAS_INVESTIGAR.length)], evidencias: [] };
+          salvarRpgThrottled();
+        }
+        const inv = jogIv.anomaliaInvestigacao;
+        if (/resgatar|identificar/.test(argIv)) {
+          if (inv.evidencias.length < 3) { await responder(`🔦 Você só tem *${inv.evidencias.length}/3* evidências. Joga #anomalia pra achar mais!`); return; }
+          try { jogIv.moedas = (jogIv.moedas || 0) + 5000; jogIv.gold = (jogIv.gold || 0) + 50; if (!Array.isArray(jogIv.titulos)) jogIv.titulos = []; if (!jogIv.titulos.includes('👻 Caçador de Fantasmas')) jogIv.titulos.push('👻 Caçador de Fantasmas'); delete jogIv.anomaliaInvestigacao; salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          await responder(`👻 *FANTASMA IDENTIFICADO: ${inv.fantasma}!* 👻\n\nEvidências: ${inv.evidencias.join(' · ')}\n\n🪙 *5.000 moedas*\n🌟 *50 Gold*\n👑 Título: *Caçador de Fantasmas*\n\nTem outro fantasma na casa... usa #investigar pra caçar de novo!`);
+          return;
+        }
+        await responder(`🔦 *INVESTIGAÇÃO PARANORMAL* 🔦\n\nTem um fantasma nessa casa. Descubra quem é com 3 evidências:\n\n${EVIDENCIAS_INVESTIGAR.map((e) => inv.evidencias.includes(e) ? `✅ ${e}` : `⬜ ${e}`).join('\n')}\n\nProgresso: *${inv.evidencias.length}/3*\n💡 Jogue #anomalia — cada anomalia pode revelar uma evidência!${temLojaAnomalia(jogIv, 'amuletos', 'emf') ? '\n📻 Seu Leitor EMF aumenta a chance!' : ''}${inv.evidencias.length >= 3 ? '\n\n🎉 Achou as 3! Usa #investigar resgatar' : ''}`);
+        return;
+      }
+      // #cota — cota da Lethal Company: 15.000 moedas da anomalia em 3 dias.
+      if (comando === 'cota') {
+        const jogCt = jogadorRpg(RPG, remetente);
+        const argCt = (args || []).join(' ').toLowerCase();
+        let cota = jogCt.anomaliaCota;
+        if (!cota || typeof cota !== 'object' || Date.now() - (cota.inicio || 0) > 3 * 24 * 60 * 60000) {
+          cota = { inicio: Date.now(), acumulado: 0, meta: 15000, resgatada: false };
+          jogCt.anomaliaCota = cota;
+          salvarRpgThrottled();
+        }
+        if (/resgatar/.test(argCt)) {
+          if (cota.resgatada) { await responder('🚀 Você já resgatou essa cota. A próxima começa em 3 dias.'); return; }
+          if ((cota.acumulado || 0) < cota.meta) { await responder(`⏳ Cota incompleta: *${(cota.acumulado || 0).toLocaleString('pt-BR')}/${cota.meta.toLocaleString('pt-BR')}* moedas. Continua jogando #anomalia!`); return; }
+          try { cota.resgatada = true; jogCt.moedas = (jogCt.moedas || 0) + 10000; jogCt.gold = (jogCt.gold || 0) + 100; if (!Array.isArray(jogCt.titulos)) jogCt.titulos = []; if (!jogCt.titulos.includes('🚀 Funcionário do Mês')) jogCt.titulos.push('🚀 Funcionário do Mês'); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          await responder(`🚀 *COTA CUMPRIDA!* 🚀\n\nA Companhia tá feliz com você.\n\n🪙 *10.000 moedas*\n🌟 *100 Gold*\n👑 Título: *Funcionário do Mês*`);
+          return;
+        }
+        const diasRest = Math.max(0, Math.ceil((3 * 24 * 60 * 60000 - (Date.now() - cota.inicio)) / (24 * 60 * 60000)));
+        await responder(`🚀 *COTA DA COMPANHIA* 🚀\n\nJunte *${cota.meta.toLocaleString('pt-BR')} moedas* jogando #anomalia em 3 dias ou você é demitido (brincadeira... ou não).\n\nProgresso: *${(cota.acumulado || 0).toLocaleString('pt-BR')}/${cota.meta.toLocaleString('pt-BR')}*${(cota.acumulado || 0) >= cota.meta ? '\n🎉 Cota batida! Usa #cota resgatar' : ''}\n⏳ Restam *${diasRest} dia(s)*`);
+        return;
+      }
       // #anomaliadodia — evento especial do dia.
       if (comando === 'anomaliadodia') {
         const idxDd = eventoDoDiaAnomalia();
@@ -7011,7 +7153,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const chaveB = `${chatId}:${remetente}`;
         if (chefesAnomalia.has(chaveB)) { await responder('👹 Você já tá lutando! Responde 1, 2 ou 3.'); return; }
         const boss = CHEFES_ANOMALIA[Math.floor(new Date().getDate()) % CHEFES_ANOMALIA.length];
-        chefesAnomalia.set(chaveB, { boss, hpBoss: boss.hp, hpJog: 100, ts: Date.now() });
+        chefesAnomalia.set(chaveB, { boss, hpBoss: boss.hp, hpJog: 100, escudo: boss.escudo || 0, ts: Date.now() });
         try { jogB.anomaliaChefeDia = hojeB; salvarRpgThrottled(); } catch {}
         await responder(`👹 *${boss.nome} APARECEU!* 👹\n\nEle saiu da escuridão e tá na sua frente. HP dele: *${boss.hp}*. Seu HP: *100*.\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!`);
         return;

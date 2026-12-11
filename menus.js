@@ -62,6 +62,12 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃',
       '┃ ⌁ !chefe',
       '┃   ↳ Enfrenta o chefe · 1x por dia',
+      '┃',
+      '┃ ⌁ !investigar',
+      '┃   ↳ Caça-fantasma · 3 evidências',
+      '┃',
+      '┃ ⌁ !cota',
+      '┃   ↳ Cota da Companhia · 15.000 em 3 dias',
     ]),
     ...secaoMenu('🛒 𝐋𝐎𝐉𝐀 𝐄 𝐌𝐄𝐑𝐂𝐀𝐃𝐎', [
       '┃ ⌁ !lojaanomalia',
