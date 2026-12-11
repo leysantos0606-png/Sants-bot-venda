@@ -4556,8 +4556,23 @@ async function iniciar() {
           if (ch.historia.includes('Paranoia')) { if (!jogCh.paranoia) jogCh.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogCh.paranoia.finais++; }
           salvarRpgThrottled();
         } catch {}
+        let platinaCh = '';
+        try {
+          const jogPlat = jogadorRpg(RPG, remetente);
+          const zerouTudo = (jogPlat.choicesProgresso?.zeradas || []).length >= CHOICES_HISTORIAS.length;
+          const finaisTodos = ['1','2','3','4','5','secreto'].every((k) => (jogPlat.finaisChoices || []).includes(k));
+          if (zerouTudo && finaisTodos && !jogPlat.choicesPlatina) {
+            jogPlat.choicesPlatina = true;
+            jogPlat.moedas += 500000;
+            jogPlat.gold = (jogPlat.gold || 0) + 50000;
+            if (!jogPlat.titulos) jogPlat.titulos = [];
+            if (!jogPlat.titulos.includes('🏆 Lenda do Choices')) jogPlat.titulos.push('🏆 Lenda do Choices');
+            salvarRpgThrottled();
+            platinaCh = `\n\n🏆🏆🏆 *PLATINA DO CHOICES* 🏆🏆🏆\nVocê zerou TODAS as ${CHOICES_HISTORIAS.length} histórias e desbloqueou TODOS os finais, incluindo o secreto. Ninguém faz isso.\n🪙 Bônus: *500.000 moedas* + *50.000 Gold*\n👑 Título exclusivo desbloqueado: *🏆 Lenda do Choices*\n🌟 A Sants se curva pra você, mortal. Você é a lenda que as histórias temem.`;
+          }
+        } catch {}
         try { const cardCh = await cardFinalChoices(final, ch.historia, ch.nomeJogador, desbloqueadosCh); if (cardCh) await sock.sendMessage(chatId, { image: cardCh, caption: `${final.titulo} 🏮` }, { quoted: msg }); } catch {}
-        await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n🔓 *Final desbloqueado!* (${desbloqueadosCh.length}/6)\n${['1','2','3','4','5','secreto'].map((k) => desbloqueadosCh.includes(k) ? (k === 'secreto' ? '🌟 Secreto ✅' : `Final ${k} ✅`) : (k === 'secreto' ? '🌟 Secreto 🔒' : `Final ${k} 🔒`)).join(' · ')}\n👻 Tem outros finais escondidos... tenta desbloquear todos, inclusive o *final secreto*. Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n🔓 *Final desbloqueado!* (${desbloqueadosCh.length}/6)\n${['1','2','3','4','5','secreto'].map((k) => desbloqueadosCh.includes(k) ? (k === 'secreto' ? '🌟 Secreto ✅' : `Final ${k} ✅`) : (k === 'secreto' ? '🌟 Secreto 🔒' : `Final ${k} 🔒`)).join(' · ')}\n👻 Tem outros finais escondidos... tenta desbloquear todos, inclusive o *final secreto*. Jogar de novo? #choices${platinaCh}` }, { quoted: msg }).catch(() => {});
         return;
       }
     }
