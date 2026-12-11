@@ -1524,6 +1524,11 @@ const CHEFES_ANOMALIA = [
   { nome: '🎪 Jester', hp: 135, danoMin: 11, danoMax: 23, premioMoedas: 10000, premioGold: 130, titulo: '🎪 O Bobo Calou', nivel: 7 },
   { nome: '🪓 Chris Walker', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '🪓 Sobrevivente do Manicômio', nivel: 11 },
   { nome: '🔪 Michael Myers', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 190, titulo: '🔪 Sobrevivente de Haddonfield', nivel: 9, semFuga: true },
+  { nome: '😈 Demônio da Fome', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '😈 Devorador da Fome', nivel: 10, amaldicoado: true },
+  { nome: '💀 Ceifador Sombrio', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 240, titulo: '💀 Ceifador de Ceifadores', nivel: 11, amaldicoado: true },
+  { nome: '👁️ Olho do Vazio', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '👁️ Olho que Viu o Vazio', nivel: 9, amaldicoado: true },
+  { nome: '🧟 Boneco Amaldiçoado', hp: 130, danoMin: 11, danoMax: 23, premioMoedas: 11000, premioGold: 140, titulo: '🧟 Quebrador de Bonecos', nivel: 8, amaldicoado: true },
+  { nome: '🌑 Rei Demônio Amaldiçoado', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 25000, premioGold: 320, titulo: '🌑 Matador do Rei Demônio', nivel: 13, amaldicoado: true, semFuga: true },
 ];
 const chefesAnomalia = new Map();
 const duplasAnomalia = new Map();
@@ -5146,15 +5151,24 @@ async function iniciar() {
           else if (tCh === '2' && Math.random() < 0.5) { textoCh += `\n💨 Você foi rápido demais — o chefe errou o ataque!`; }
           else { danoBoss = chf.boss.danoMin + Math.floor(Math.random() * (chf.boss.danoMax - chf.boss.danoMin + 1)); if (bEqCh.reducaoChefe > 0) { danoBoss = Math.max(1, danoBoss - bEqCh.reducaoChefe); textoCh += ` 🛡️ Sua ${bEqCh.nomeArmadura} absorveu parte do golpe!`; } if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(100, chf.hpJog + 5); } chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`; }
         }
+        // Aura amaldicoada: 20% de chance por rodada de te tirar HP ou curar o chefe.
+        if (chf.boss.amaldicoado && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
+          if (Math.random() < 0.5) { chf.hpJog -= 10; textoCh += `\n💀 A maldição do chefe te atingiu! Você perdeu *10 HP*!`; }
+          else { chf.hpBoss = Math.min(chf.boss.hp, chf.hpBoss + 12); textoCh += `\n💀 O chefe se alimentou da maldição e recuperou *12 HP*!`; }
+        }
         if (chf.hpBoss <= 0) {
           chefesAnomalia.delete(chaveCh);
-          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + chf.boss.premioMoedas; jV.gold = (jV.gold || 0) + chf.boss.premioGold; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${chf.boss.premioMoedas.toLocaleString('pt-BR')} moedas*\n🌟 *${chf.boss.premioGold} Gold*\n👑 Título: *${chf.boss.titulo}*` }, { quoted: msg }).catch(() => {});
+          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + chf.boss.premioMoedas; jV.gold = (jV.gold || 0) + chf.boss.premioGold; if (chf.boss.amaldicoado) { jV.moedas += Math.round(chf.boss.premioMoedas * 0.5); jV.gold += 50; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${(chf.boss.amaldicoado ? Math.round(chf.boss.premioMoedas * 1.5) : chf.boss.premioMoedas).toLocaleString('pt-BR')} moedas*\n🌟 *${chf.boss.amaldicoado ? chf.boss.premioGold + 50 : chf.boss.premioGold} Gold*\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (chf.hpJog <= 0) {
           chefesAnomalia.delete(chaveCh);
-          await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU!* 💀\n\n${textoCh}\n\n${chf.boss.nome} te venceu dessa vez... Ele riu e sumiu na escuridão. Tenta de novo amanhã com #chefe 👻` }, { quoted: msg }).catch(() => {});
+          let maldicaoDerrota = '';
+          if (chf.boss.amaldicoado) {
+            try { const jD = jogadorRpg(RPG, remetente); jD.anomaliaLonga = { tipo: 'maldicao', ate: Date.now() + 3 * 24 * 60 * 60000 }; salvarRpg(CAMINHO_RPG, RPG); maldicaoDerrota = `\n\n🌑 *MALDIÇÃO!* O chefe amaldiçoado te marcou: por *3 dias* seus prêmios da anomalia caem 10%! Vê em #maldicao.`; } catch {}
+          }
+          await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU!* 💀\n\n${textoCh}\n\n${chf.boss.nome} te venceu dessa vez... Ele riu e sumiu na escuridão. Tenta de novo amanhã com #chefe 👻${maldicaoDerrota}` }, { quoted: msg }).catch(() => {});
           return;
         }
         await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
@@ -6951,7 +6965,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let statsAn = null; try { statsAn = estatisticasRpg(jogAn); } catch {}
           const fracoAn = nivelAn < (bossAn.nivel || 1);
           chefesAnomalia.set(chaveEn, { boss: bossAn, escolha: true, ts: Date.now(), aleatorio: true });
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${bossAn.hp}* · 💥 Dano: *${bossAn.danoMin}-${bossAn.danoMax}* por golpe${bossAn.escudo ? ` · 🌑 Escudo de trevas: *${bossAn.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${bossAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${bossAn.premioGold} Gold* · 👑 Título: *${bossAn.titulo}*\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${bossAn.hp}* · 💥 Dano: *${bossAn.danoMin}-${bossAn.danoMax}* por golpe${bossAn.escudo ? ` · 🌑 Escudo de trevas: *${bossAn.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${bossAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${bossAn.premioGold} Gold* · 👑 Título: *${bossAn.titulo}*\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${bossAn.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`);
           return;
         }
         const sorteioAn = Math.random();
@@ -7269,7 +7283,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const fracoB = nivelB < (boss.nivel || 1);
         const bEqB = bonusEquipRpgAnomalia(jogB);
         chefesAnomalia.set(chaveB, { boss, escolha: true, ts: Date.now() });
-        await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`);
+        await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`);
         return;
       }
       // #anomaliadupla — enigma em dupla.
