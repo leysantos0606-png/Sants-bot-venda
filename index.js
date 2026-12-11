@@ -5417,7 +5417,7 @@ async function iniciar() {
         if (duo.en.respostas.some((r) => normD(tD).includes(normD(r)))) {
           duplasAnomalia.delete(chatId);
           const outroD = remetente === duo.j1 ? duo.j2 : duo.j1;
-          try { const jW = jogadorRpg(RPG, remetente); jW.moedas = (jW.moedas || 0) + 1500; const stW = statsAnomalia(jW); stW.enigmas++; verificarInsigniasAnomalia(jW); const jP = jogadorRpg(RPG, outroD); jP.moedas = (jP.moedas || 0) + 500; salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { const jW = jogadorRpg(RPG, remetente); jW.moedas = (jW.moedas || 0) + 1500; const stW = statsAnomalia(jW); stW.enigmas++; verificarInsigniasAnomalia(jW); somarCotaAnomalia(jW, 1500); const jP = jogadorRpg(RPG, outroD); jP.moedas = (jP.moedas || 0) + 500; somarCotaAnomalia(jP, 500); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `🎉 *ENIGMA EM DUPLA DESCOBERTO!* @${remetente.split('@')[0]} acertou: era *${duo.en.respostas[0]}*!\n🪙 Ele(a) ganhou *1.500 moedas* e o parceiro *500*! 👻🏮`, mentions: [remetente, outroD], quoted: msg }).catch(() => {});
           return;
         }
@@ -5439,7 +5439,7 @@ async function iniciar() {
         const normG = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (enG.respostas.some((r) => normG(tG).includes(normG(r)))) {
           enigmasGrupo.delete(chatId);
-          try { const jG = jogadorRpg(RPG, remetente); jG.moedas = (jG.moedas || 0) + 2000; const stG = statsAnomalia(jG); stG.enigmas++; verificarInsigniasAnomalia(jG); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { const jG = jogadorRpg(RPG, remetente); jG.moedas = (jG.moedas || 0) + 2000; const stG = statsAnomalia(jG); stG.enigmas++; verificarInsigniasAnomalia(jG); somarCotaAnomalia(jG, 2000); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `🎉 *ENIGMA EM GRUPO DESCOBERTO!* @${remetente.split('@')[0]} acertou: era *${enG.respostas[0]}*!\n🪙 Ele(a) ganhou *2.000 moedas*! 👻🏮`, mentions: [remetente], quoted: msg }).catch(() => {});
           return;
         }
@@ -7099,6 +7099,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else { const valorEf = (ef.tipo === 'perde' && temLojaAnomalia(jog, 'pets', 'olho-vazio')) ? ef.valor * 2 : ef.valor; jog.moedas = Math.max(0, jog.moedas + sinal * valorEf); resultadoEf = sinal > 0 ? `🪙 Você ganhou *${valorEf} moedas* amaldiçoadas!` : `🪙 Você perdeu *${valorEf} moedas* pra maldição...${valorEf !== ef.valor ? ' 👁️ Seu Olho do Vazio dobrou a perda!' : ''}`; }
             if (ef.tipo === 'ganha' && temLojaAnomalia(jog, 'exclusivos', 'olho-gato')) { jog.moedas = (jog.moedas || 0) + 300; resultadoEf += ' 🧿 Seu *Olho de Gato* achou +300 moedas escondidas!'; }
             if (ef.tipo === 'ganha' && temLojaAnomalia(jog, 'pets', 'huggy')) { jog.moedas = (jog.moedas || 0) + Math.round(bonusPetAnomalia(jog, 'huggy', 500)); resultadoEf += ' 👹 Seu *Huggy Wuggy* te abraçou e achou +500 moedas!'; }
+            if (ef.tipo === 'ganha' && !ef.acao) somarCotaAnomalia(jog, ef.valor + (temLojaAnomalia(jog, 'exclusivos', 'olho-gato') ? 300 : 0) + (temLojaAnomalia(jog, 'pets', 'huggy') ? Math.round(bonusPetAnomalia(jog, 'huggy', 500)) : 0));
             if (!anuladoEf && !jog.anomaliaLonga && Math.random() < 0.1) {
               const tipoLonga = Math.random() < 0.5 ? 'maldicao' : 'bencao';
               jog.anomaliaLonga = { tipo: tipoLonga, ate: Date.now() + 3 * 24 * 60 * 60000 };
@@ -7118,7 +7119,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const ev = ANOMALIAS[idxEvAn];
           let bonusDiaAn = '';
           const premioEvAn = 150 + Math.floor(Math.random() * 251);
-          try { registrarDiarioAnomalia(jogAn, 'eventos', idxEvAn); jogAn.moedas = (jogAn.moedas || 0) + premioEvAn; if (idxEvAn === idxDiaAn) { jogAn.moedas = (jogAn.moedas || 0) + 1000; bonusDiaAn = '\n\n✨ *É A ANOMALIA DO DIA!* +1.000 moedas de bônus!'; } salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { registrarDiarioAnomalia(jogAn, 'eventos', idxEvAn); jogAn.moedas = (jogAn.moedas || 0) + premioEvAn; if (idxEvAn === idxDiaAn) { jogAn.moedas = (jogAn.moedas || 0) + 1000; bonusDiaAn = '\n\n✨ *É A ANOMALIA DO DIA!* +1.000 moedas de bônus!'; } somarCotaAnomalia(jogAn, premioEvAn + (idxEvAn === idxDiaAn ? 1000 : 0)); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${ev}\n\n🪙 Você achou *${premioEvAn} moedas* no meio da anomalia!${bonusDiaAn}`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, String(ev).replace(/[*_]/g, '')); } catch {} }
         }
