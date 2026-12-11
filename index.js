@@ -980,6 +980,23 @@ const ESCOLHAS_ANOMALIA = [
 ];
 const escolhasPendentes = new Map();
 
+const EFEITOS_CURSED = [
+  { nome: '👁️ Olho que Tudo Vê', texto: 'Um olho se abriu na sua testa. Você enxerga coisas que não devia...', tipo: 'perde', valor: 300 },
+  { nome: '🩸 Sangue Frio', texto: 'Seu sangue gelou. Suas moedas escorreram dos bolsos como gelo derretendo.', tipo: 'perde', valor: 500 },
+  { nome: '🎃 Cabeça de Abóbora', texto: 'Sua cabeça virou abóbora por um minuto. Todo mundo riu, mas caiu moeda de dentro.', tipo: 'ganha', valor: 400 },
+  { nome: '👻 Toque Fantasma', texto: 'A Sants atravessou você rindo. Seu corpo ficou leve... e sua carteira mais pesada.', tipo: 'ganha', valor: 600 },
+  { nome: '🕸️ Teia do Destino', texto: 'Você ficou preso numa teia gigante. Pra sair, pagou o pedágio da aranha.', tipo: 'perde', valor: 400 },
+  { nome: '🌑 Eclipse Pessoal', texto: 'Uma nuvem negra só sua te segue. Chove só em você. E molhou suas moedas.', tipo: 'perde', valor: 200 },
+  { nome: '🦇 Asas de Morcego', texto: 'Asas nasceram nas suas costas! Você voou e achou um ninho cheio de moedas.', tipo: 'ganha', valor: 800 },
+  { nome: '💀 Marca da Morte', texto: 'Uma marca em forma de crânio apareceu na sua mão. As criaturas da noite te respeitam agora.', tipo: 'ganha', valor: 1000 },
+  { nome: '🪞 Reflexo Rebelde', texto: 'Seu reflexo saiu do espelho e gastou suas moedas por aí.', tipo: 'perde', valor: 700 },
+  { nome: '🧛 Sede Vampírica', texto: 'Você virou vampiro por uma noite. Não achou sangue, mas achou moedas no castelo.', tipo: 'ganha', valor: 900 },
+  { nome: '⚰️ Sono Eterno (quase)', texto: 'Você dormiu num caixão e acordou 100 anos depois. Suas moedas viraram antiguidades... sem valor.', tipo: 'perde', valor: 600 },
+  { nome: '🏮 Bênção da Lanterna', texto: 'A lanterna da Sants brilhou pra você. Sorte amaldiçoada é sorte do mesmo jeito!', tipo: 'ganha', valor: 1200 },
+];
+const maldicoesAtivas = new Map();
+
+
 
 // #akinator — ela adivinha o personagem com perguntas sim/não (via IA).
 const jogosAkinator = new Map();
@@ -5684,16 +5701,26 @@ async function iniciar() {
       if (comando === 'anomalia') {
         const chaveEn = `${chatId}:${remetente}`;
         const sorteioAn = Math.random();
-        if (sorteioAn < 0.3) {
+        if (sorteioAn < 0.25) {
           const indice = Math.floor(Math.random() * ESCOLHAS_ANOMALIA.length);
           const cenario = ESCOLHAS_ANOMALIA[indice];
           escolhasPendentes.set(chaveEn, { indice, etapa: 0, ts: Date.now() });
           const passo = cenario.passos[0];
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${cenario.titulo}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*... suas escolhas decidem seu destino.`);
-        } else if (sorteioAn < 0.7) {
+        } else if (sorteioAn < 0.55) {
           const en = ENIGMAS_ANOMALIA[Math.floor(Math.random() * ENIGMAS_ANOMALIA.length)];
           enigmasPendentes.set(chaveEn, { ...en, tentativas: 0, ts: Date.now() });
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
+        } else if (sorteioAn < 0.8) {
+          const ef = EFEITOS_CURSED[Math.floor(Math.random() * EFEITOS_CURSED.length)];
+          maldicoesAtivas.set(chaveEn, { nome: ef.nome, ts: Date.now() });
+          try {
+            const jog = jogadorRpg(RPG, remetente);
+            if (ef.tipo === 'ganha') jog.moedas += ef.valor;
+            else jog.moedas = Math.max(0, jog.moedas - ef.valor);
+            salvarRpgThrottled();
+          } catch {}
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${ef.tipo === 'ganha' ? `🪙 Você ganhou *${ef.valor} moedas* amaldiçoadas!` : `🪙 Você perdeu *${ef.valor} moedas* pra maldição...`}\n👻 Você está amaldiçoado por 10 minutos.`);
         } else {
           const ev = ANOMALIAS[Math.floor(Math.random() * ANOMALIAS.length)];
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${ev}`);
