@@ -4939,7 +4939,7 @@ async function iniciar() {
       if (ch && ch.aguardando && /^(continuar|continua|desistir|desisto|parar|sair)$/i.test(tCh) && Date.now() - ch.ts < 2 * 60 * 60000) {
         if (/desist|parar|sair/i.test(tCh)) {
           choicesPendentes.delete(chaveCh); salvarChoicesAtivos();
-          try { const jogP3 = jogadorRpg(RPG, remetente); if (!jogP3.paranoia) jogP3.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogP3.paranoia.desistencias++; salvarRpgThrottled(); } catch {}
+          try { const jogP3 = jogadorRpg(RPG, remetente); if (!jogP3.paranoia) jogP3.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogP3.paranoia.desistencias++; salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `🏳️ Você desistiu na fase ${ch.fase + 1}/15 da história *${ch.historia}*.\n\n📜 *Resumo da sua jornada:*\n${(ch.resumo || []).join('\n')}\n\n${ch.vidaCompanheiro > 0 ? `🧑‍🤝‍🧑 ${ch.companheiro} voltou com você.` : `🪦 ${ch.companheiro} ficou pra trás...`}\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
           return;
         }
@@ -5035,7 +5035,7 @@ async function iniciar() {
         }
         if (ch.sanidade <= 0) {
           ch.mortes = (ch.mortes || 0) + 1;
-          try { const jogP2 = jogadorRpg(RPG, remetente); if (!jogP2.paranoia) jogP2.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogP2.paranoia.mortes++; salvarRpgThrottled(); } catch {}
+          try { const jogP2 = jogadorRpg(RPG, remetente); if (!jogP2.paranoia) jogP2.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 }; jogP2.paranoia.mortes++; salvarRpg(CAMINHO_RPG, RPG); } catch {}
           ch.sanidade = 50; salvarChoicesAtivos();
           ch.aguardando = false;
           const faseMorte = (ch.ordem || CHOICES_FASES)[ch.fase];
@@ -6852,7 +6852,7 @@ async function iniciar() {
           faseInicialEfetiva = 1;
           await responder(`🚫 Você ainda não jogou *${historiaCh.nome}* — não dá pra começar da fase ${faseInicialCh}. Começando do começo, fase 1.`);
         }
-        try { if (!progressoCh.jogadas.includes(historiaCh.nome)) progressoCh.jogadas.push(historiaCh.nome); salvarRpgThrottled(); } catch {}
+        try { if (!progressoCh.jogadas.includes(historiaCh.nome)) progressoCh.jogadas.push(historiaCh.nome); salvarRpg(CAMINHO_RPG, RPG); } catch {}
         const fasesCh = historiaCh.fases.map(([texto, ...opcoes]) => ({ texto, opcoes }));
         const ordemCh = fasesCh; // ordem da história: cada fase conta uma parte
         const pesosCh = ordemCh.map((f) => String(1 + Math.floor(Math.random() * f.opcoes.length)));
@@ -6866,7 +6866,7 @@ async function iniciar() {
         try {
           const jogP = jogadorRpg(RPG, remetente);
           if (!jogP.paranoia) jogP.paranoia = { mortes: 0, desistencias: 0, partidas: 0, finais: 0 };
-          if (historiaCh.nome.includes('Paranoia')) { jogP.paranoia.partidas++; memoriaParanoia = { ...jogP.paranoia }; salvarRpgThrottled(); }
+          if (historiaCh.nome.includes('Paranoia')) { jogP.paranoia.partidas++; memoriaParanoia = { ...jogP.paranoia }; salvarRpg(CAMINHO_RPG, RPG); }
         } catch {}
         choicesPendentes.set(chaveCh, { memoriaParanoia, fase: faseInicialEfetiva - 1, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, raiva: 0, mortes: 0, ferimentos: [], itens: [], resumo: [] });
         salvarChoicesAtivos();
@@ -6952,6 +6952,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
           }
         } else if (persAn) perseguicaoAnomalia.delete(chaveEn);
+        // Progressao da anomalia nunca pode se perder: salva na hora (jogadas, evidencia, Peixe).
+        try { salvarRpg(CAMINHO_RPG, RPG); } catch {}
         let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temLojaAnomalia(jogAn, 'pets', 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temLojaAnomalia(jogAn, 'pets', 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0));
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
@@ -6974,7 +6976,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const sorteioAn = Math.random();
         if (sorteioAn < 0.25) {
           const indice = Math.floor(Math.random() * ESCOLHAS_ANOMALIA.length);
-          try { registrarDiarioAnomalia(jogAn, 'labirintos', indice); salvarRpgThrottled(); } catch {}
+          try { registrarDiarioAnomalia(jogAn, 'labirintos', indice); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           const cenario = ESCOLHAS_ANOMALIA[indice];
           const ehBRAn = cenario.titulo.includes('BACKROOMS');
           const nivelBRAn = ehBRAn ? Math.min(3, stAn.nivelBR || 0) : 0;
@@ -6985,7 +6987,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         } else if (sorteioAn < 0.55) {
           const idxEnAn = Math.floor(Math.random() * ENIGMAS_ANOMALIA.length);
           const en = ENIGMAS_ANOMALIA[idxEnAn];
-          try { registrarDiarioAnomalia(jogAn, 'enigmas', idxEnAn); salvarRpgThrottled(); } catch {}
+          try { registrarDiarioAnomalia(jogAn, 'enigmas', idxEnAn); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           enigmasPendentes.set(chaveEn, { ...en, tentativas: 0, ts: Date.now() });
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, en.texto); } catch {} }
@@ -6994,7 +6996,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let ef = EFEITOS_CURSED[idxEfAn];
           let invertidoBullet = false;
           if (ef.tipo === 'perde' && temLojaAnomalia(jogAn, 'pets', 'bullet') && Math.random() < bonusPetAnomalia(jogAn, 'bullet', 0.25)) { ef = { ...ef, tipo: 'ganha' }; invertidoBullet = true; }
-          try { registrarDiarioAnomalia(jogAn, 'cursed', idxEfAn); salvarRpgThrottled(); } catch {}
+          try { registrarDiarioAnomalia(jogAn, 'cursed', idxEfAn); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           maldicoesAtivas.set(chaveEn, { nome: ef.nome, tipo: ef.tipo, ts: Date.now() });
           let resultadoEf = '';
           let anuladoEf = '';
@@ -7188,7 +7190,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const argIv = (args || []).join(' ').toLowerCase();
         if (!jogIv.anomaliaInvestigacao || typeof jogIv.anomaliaInvestigacao !== 'object') {
           jogIv.anomaliaInvestigacao = { fantasma: FANTASMAS_INVESTIGAR[Math.floor(Math.random() * FANTASMAS_INVESTIGAR.length)], evidencias: [] };
-          salvarRpgThrottled();
+          salvarRpg(CAMINHO_RPG, RPG);
         }
         const inv = jogIv.anomaliaInvestigacao;
         if (/resgatar|identificar/.test(argIv)) {
@@ -7208,7 +7210,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (!cota || typeof cota !== 'object' || Date.now() - (cota.inicio || 0) > 3 * 24 * 60 * 60000) {
           cota = { inicio: Date.now(), acumulado: 0, meta: 15000, resgatada: false };
           jogCt.anomaliaCota = cota;
-          salvarRpgThrottled();
+          salvarRpg(CAMINHO_RPG, RPG);
         }
         if (/resgatar/.test(argCt)) {
           if (cota.resgatada) { await responder('🚀 Você já resgatou essa cota. A próxima começa em 3 dias.'); return; }
