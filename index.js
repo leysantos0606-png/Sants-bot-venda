@@ -1074,6 +1074,23 @@ const CHOICES_HISTORIAS = [
     ['A Sants aparece entre as árvores, séria: "ele tá perto, mortal. Não olha pra trás".', '🏮 Seguir a Sants', '👀 Olhar pra trás'],
     ['Você ouve passos atrás de você, no seu ritmo. Se você para, eles param um segundo depois.', '🏃 Correr', '🛑 Parar de repente'],
     ['A saída da floresta aparece: uma estrada vazia. Mas algo segura seu tornozelo no escuro.', '🏃 Arrancar e correr', '👀 Olhar o que segura'],
+  ]},,
+  { nome: '🔪 O Assassino', fases: [
+    ['Você tá sozinho em casa à noite. Alguém bate na porta, devagar. Três batidas. Silêncio.', '🚪 Abrir a porta', '🤫 Ficar em silêncio'],
+    ['Pelo olho mágico, ninguém. Mas tem pegadas molhadas até sua porta... e elas param ali.', '👀 Olhar de novo', '🔒 Trancar tudo'],
+    ['Seu celular toca: número desconhecido. Do outro lado, respiração. E sua casa ao fundo.', '📞 Atender', '📵 Desligar'],
+    ['Um amigo seu manda mensagem: "tô aqui fora, abre aí". Mas ele mora em outra cidade.', '💬 Perguntar onde ele tá', '🚪 Abrir pra ele'],
+    ['A luz acaba. No escuro, você ouve passos dentro de casa. Você mora sozinho.', '🔦 Pegar lanterna', '🫥 Se esconder'],
+    ['Na cozinha, uma faca sumiu do suporte. Todas as outras tão no lugar.', '🔪 Pegar outra faca', '🏃 Sair de casa'],
+    ['Você corre pra rua: vizinhos em festa, muita gente ao redor. Você tá seguro... ou não?', '👥 Ficar no meio da multidão', '🏠 Voltar pra casa'],
+    ['No meio da festa, um homem de capuz te encara sem piscar. Ninguém mais parece ver ele.', '👀 Encarar de volta', '🏃 Sair da festa'],
+    ['Seu amigo aparece na festa, suando, com a roupa rasgada. "Não volta pra casa", ele diz.', '💬 Perguntar o que houve', '🏠 Voltar mesmo assim'],
+    ['Você volta: a porta tá aberta. Você tinha trancado. Dentro, tudo revirado.', '🚪 Entrar devagar', '📞 Chamar a polícia'],
+    ['No seu quarto, uma foto sua dormindo, tirada de dentro do guarda-roupa. Ontem à noite.', '🗄️ Abrir o guarda-roupa', '🏃 Fugir do quarto'],
+    ['Seu amigo liga chorando: "ele tá usando meu celular... não abre a porta pra ninguém, nem pra mim".', '📞 Ouvir ele', '🚪 Abrir a porta'],
+    ['Batidas na porta de novo. A voz do seu amigo: "sou eu, abre, rápido!"', '🚪 Abrir', '🤫 Não abrir'],
+    ['A janela do quarto quebra. Passos correndo pelo corredor, direto pra você.', '🫥 Se esconder no banheiro', '🏃 Pular a janela'],
+    ['No escuro do banheiro, alguém respira atrás da cortina do chuveiro. A porta tá trancada por dentro.', '🚿 Abrir a cortina', '🚪 Forçar a porta'],
   ]},
 ];
 
@@ -4326,6 +4343,10 @@ async function iniciar() {
         }
         ch.aguardando = false;
         const faseCont = (ch.ordem || CHOICES_FASES)[ch.fase];
+        if (ch.companheiroAssassino && ch.fase === 12 && ch.vidaCompanheiro > 0) {
+          ch.vidaCompanheiro = 0;
+          await sock.sendMessage(chatId, { text: `🔪 *REVIRAVOLTA*\n\n${ch.companheiro} para de repente... e sorri de um jeito errado.\n💬 "Você demorou pra perceber, ${ch.nomeJogador || 'mortal'}. Eu sempre estive do seu lado. Era eu o tempo todo."\n\n🌑 Ele some no escuro rindo. Agora você tá *sozinho* — e ele sabe onde você tá.` }, { quoted: msg }).catch(() => {});
+        }
         const sensacoesCh = ['🫀 Seu coração dispara.', '🥶 Um frio sobe pela sua espinha.', '👂 Você ouve sua própria respiração, tremendo.', '🖐️ Suas mãos tão suando frio.', '🌑 O escuro parece respirar junto com você.'];
         const sensacaoCh = Math.random() < 0.5 ? `\n${sensacoesCh[Math.floor(Math.random() * sensacoesCh.length)]}\n` : '';
         const alucinacaoCh = sensacaoCh + (ch.sanidade <= 30 ? '\n😵 *Sua mente tá quebrando: você não sabe mais o que é real.*\n' : ch.sanidade <= 55 ? '\n🧠 *Sua sanidade tá abalada. Cada escolha pesa mais agora.*\n' : '');
@@ -5931,7 +5952,7 @@ async function iniciar() {
         const pesosCh = ordemCh.map(() => (Math.random() < 0.5 ? '1' : '2'));
         const companheirosCh = ['👦 Tim, o garoto curioso', '👧 Luna, a exploradora', '🧓 Seu Zé, o velho sábio', '🐈‍⬛ Salem, o gato preto', '👻 Gaspar, o fantasminha medroso'];
         const companheiroCh = companheirosCh[Math.floor(Math.random() * companheirosCh.length)];
-        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
+        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh, historia: historiaCh.nome, companheiroAssassino: Math.random() < 0.3, nomeJogador: String(msg.pushName || 'você').trim().slice(0, 30), companheiro: companheiroCh, vidaCompanheiro: 3, sanidade: 100, itens: [], resumo: [] });
         const fase = ordemCh[0];
         await responder(`🌀 *CHOICES* 🌀
 👻 15 fases, 5 finais possíveis. Suas escolhas decidem seu destino...
