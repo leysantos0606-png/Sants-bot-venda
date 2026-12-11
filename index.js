@@ -1644,6 +1644,63 @@ async function acharRolagemClasse(sock, chatId, remetente, remetenteAlt) {
   }
   return null;
 }
+// Estados pendentes da #anomalia (labirinto, enigma, chefe, maldição) têm o
+// MESMO bug da rolagem e do vigia: eram guardados sob 1 chave só (número) e a
+// resposta chegava com o outro identificador (LID), então o "1"/"2"/"3" era
+// ignorado em silêncio. Estas 3 funções resolvem: guardar nas 2 chaves,
+// achar mesmo com o id trocado e apagar todas as chaves do estado.
+async function acharPendenteAnomalia(mapa, sock, chatId, remetente, remetenteAlt) {
+  const chave = `${chatId}:${remetente}`;
+  const chaveAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
+  let valor = mapa.get(chave);
+  let chaveAchada = valor !== undefined ? chave : null;
+  if (valor === undefined && chaveAlt) {
+    valor = mapa.get(chaveAlt);
+    if (valor !== undefined) chaveAchada = chaveAlt;
+  }
+  if (valor === undefined) {
+    const ids = [remetente, remetenteAlt].filter(Boolean);
+    for (const cand of [...ids]) {
+      try {
+        if (String(cand).endsWith('@lid')) {
+          const pn = await pnDeJid(sock, cand).catch(() => null);
+          if (pn && !ids.includes(pn)) ids.push(pn);
+        } else if (String(cand).endsWith('@s.whatsapp.net')) {
+          const lid = await sock.signalRepository?.lidMapping?.getLIDForPN?.(cand).catch(() => null);
+          if (lid && !ids.includes(lid)) ids.push(lid);
+        }
+      } catch {}
+    }
+    for (const id of ids) {
+      const ch = `${chatId}:${id}`;
+      const v = mapa.get(ch);
+      if (v !== undefined) { valor = v; chaveAchada = ch; break; }
+    }
+  }
+  if (valor === undefined) {
+    // Último recurso: se só UM estado distinto existe neste grupo, a
+    // resposta só pode ser dele. Conta estados distintos (mesmo objeto),
+    // não entradas — um estado pode ocupar 2 chaves (número e LID).
+    const cands = [...mapa.entries()].filter(([k]) => k.startsWith(`${chatId}:`));
+    const unicos = [...new Set(cands.map(([, v]) => v))];
+    if (unicos.length === 1) {
+      valor = unicos[0];
+      chaveAchada = cands.find(([, v]) => v === valor)[0];
+    }
+  }
+  return valor === undefined ? null : { valor, chave: chaveAchada };
+}
+function guardarPendenteAnomalia(mapa, chatId, remetente, remetenteAlt, valor) {
+  const chave = `${chatId}:${remetente}`;
+  mapa.set(chave, valor);
+  const chaveAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
+  if (chaveAlt && chaveAlt !== chave) mapa.set(chaveAlt, valor);
+}
+function apagarPendenteAnomalia(mapa, chatId, remetente, remetenteAlt, chaveAchada) {
+  mapa.delete(`${chatId}:${remetente}`);
+  if (remetenteAlt) mapa.delete(`${chatId}:${remetenteAlt}`);
+  if (chaveAchada) mapa.delete(chaveAchada);
+}
 // #trabalhar virou jogo de vigia: alguem bate na porta e voce decide se e pessoa
 // de verdade ou anomalia disfarcada. Paga SO em moedas (Gold e do #menugold).
 const SUSPEITOS_TRABALHO = [
@@ -5583,8 +5640,11 @@ async function iniciar() {
     }
     // Combate contra o chefe da anomalia: responde 1 (forte), 2 (rapido) ou 3 (defender).
     {
-      const chaveCh = `${chatId}:${remetente}`;
-      const chf = chefesAnomalia.get(chaveCh);
+      // Acha o chefe mesmo com o identificador trocado (número <-> LID),
+      // senão o "1"/"2"/"3" é ignorado em silêncio — mesmo bug da rolagem/vigia.
+      const achadoCh = await acharPendenteAnomalia(chefesAnomalia, sock, chatId, remetente, remetenteAlt);
+      const chf = achadoCh ? achadoCh.valor : null;
+      const chaveCh = achadoCh ? achadoCh.chave : `${chatId}:${remetente}`;
       const tCh = String(texto || '').trim();
       // Escolha antes da luta: ir pra cima ou fugir (fugir nao gasta o chefe do dia).
       if (chf?.escolha && Date.now() - chf.ts < 30 * 60000) {
@@ -5603,14 +5663,14 @@ async function iniciar() {
             await sock.sendMessage(chatId, { text: `❌ *NÃO DÁ PRA FUGIR DE ${chf.boss.nome}!* ❌\n\nEle bloqueou todas as saídas e tá vindo pra cima de você... não tem escolha: responde *1* e luta!` }, { quoted: msg }).catch(() => {});
             return;
           }
-          chefesAnomalia.delete(chaveCh);
+          apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           await sock.sendMessage(chatId, { text: `🏃 *VOCÊ FUGIU!* 🏃\n\nVocê recuou devagar, sem virar as costas... ${chf.boss.nome} ficou lá, te olhando. Melhor viver pra lutar outro dia. O chefe de hoje continua lá — manda #chefe quando tiver pronto 👻` }, { quoted: msg }).catch(() => {});
           return;
         }
       }
       // Fugir no meio da luta: sai vivo, mas o chefe do dia ja foi.
       if (chf && !chf.escolha && /^(fugir|correr|sair|foge|fujo)$/i.test(tCh) && Date.now() - chf.ts < 30 * 60000) {
-        chefesAnomalia.delete(chaveCh);
+        apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
         await sock.sendMessage(chatId, { text: `🏃 *VOCÊ FUGIU NO MEIO DA LUTA!* 🏃\n\nVocê virou e correu... ${chf.boss.nome} ficou rindo na escuridão. O chefe de hoje já foi — volta amanhã 👻` }, { quoted: msg }).catch(() => {});
         return;
       }
@@ -5663,13 +5723,13 @@ async function iniciar() {
           else { chf.hpBoss = Math.min(chf.boss.hp, chf.hpBoss + 12); textoCh += `\n💀 O chefe se alimentou da maldição e recuperou *12 HP*!`; }
         }
         if (chf.hpBoss <= 0) {
-          chefesAnomalia.delete(chaveCh);
+          apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + chf.boss.premioMoedas; jV.gold = (jV.gold || 0) + chf.boss.premioGold; jV.xp = (jV.xp || 0) + 400; if (chf.boss.amaldicoado) { jV.moedas += Math.round(chf.boss.premioMoedas * 0.5); jV.gold += 50; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${(chf.boss.amaldicoado ? Math.round(chf.boss.premioMoedas * 1.5) : chf.boss.premioMoedas).toLocaleString('pt-BR')} moedas*\n🌟 *${chf.boss.amaldicoado ? chf.boss.premioGold + 50 : chf.boss.premioGold} Gold*\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (chf.hpJog <= 0) {
-          chefesAnomalia.delete(chaveCh);
+          apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           let maldicaoDerrota = '';
           if (chf.boss.amaldicoado) {
             try { const jD = jogadorRpg(RPG, remetente); jD.anomaliaLonga = { tipo: 'maldicao', ate: Date.now() + 3 * 24 * 60 * 60000 }; salvarRpg(CAMINHO_RPG, RPG); maldicaoDerrota = `\n\n🌑 *MALDIÇÃO!* O chefe amaldiçoado te marcou: por *3 dias* seus prêmios da anomalia caem 10%! Vê em #maldicao.`; } catch {}
@@ -5679,12 +5739,15 @@ async function iniciar() {
         }
         await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}/${chf.hpMax || 100}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
         return;
-      } else if (chf && Date.now() - chf.ts >= 30 * 60000) chefesAnomalia.delete(chaveCh);
+      } else if (chf && Date.now() - chf.ts >= 30 * 60000) apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
     }
     // Resposta de escolha/labirinto da #anomalia.
     {
-      const chaveEsc = `${chatId}:${remetente}`;
-      const esc = escolhasPendentes.get(chaveEsc);
+      // Acha o labirinto mesmo com o identificador trocado (número <-> LID),
+      // senão o "1"/"2" é ignorado em silêncio — mesmo bug da rolagem/vigia.
+      const achadoEsc = await acharPendenteAnomalia(escolhasPendentes, sock, chatId, remetente, remetenteAlt);
+      const esc = achadoEsc ? achadoEsc.valor : null;
+      const chaveEsc = achadoEsc ? achadoEsc.chave : `${chatId}:${remetente}`;
       const tEsc = String(texto || '').trim();
       if (esc && /^[12]$/.test(tEsc) && Date.now() - esc.ts < 10 * 60000) {
         if (!Array.isArray(esc.escolhas)) esc.escolhas = [];
@@ -5696,7 +5759,7 @@ async function iniciar() {
           await sock.sendMessage(chatId, { text: `${cenario.titulo}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*...` }, { quoted: msg }).catch(() => {});
           return;
         }
-        escolhasPendentes.delete(chaveEsc);
+        apagarPendenteAnomalia(escolhasPendentes, chatId, remetente, remetenteAlt, chaveEsc);
         if (cenario.titulo.includes('BACKROOMS') && (esc.escolhas || []).join('') === ROTAS_BACKROOMS[Math.min(3, esc.nivelBR || 0)]) {
           const nivelEsc = Math.min(3, esc.nivelBR || 0);
           let premioEsc = 3000 * (nivelEsc + 1);
@@ -5736,7 +5799,8 @@ async function iniciar() {
           '💀 Era uma armadilha! Você virou parte da anomalia por um minuto.',
           '👁️ Algo te pegou pelo tornozelo. Você escapou, mas perdeu um sapato. E a dignidade.',
         ];
-        const maldEsc = maldicoesAtivas.get(chaveEsc);
+        const achadoMaldEsc = await acharPendenteAnomalia(maldicoesAtivas, sock, chatId, remetente, remetenteAlt);
+        const maldEsc = achadoMaldEsc ? achadoMaldEsc.valor : null;
         let chanceFinal = maldEsc && Date.now() - maldEsc.ts < 10 * 60000 ? (maldEsc.tipo === 'ganha' ? 0.85 : 0.35) : 0.6;
         try {
           const jogF = jogadorRpg(RPG, remetente);
@@ -5772,15 +5836,19 @@ async function iniciar() {
     }
     // Resposta de enigma da #anomalia.
     {
-      const chaveEn = `${chatId}:${remetente}`;
-      const en = enigmasPendentes.get(chaveEn);
+      // Acha o enigma mesmo com o identificador trocado (número <-> LID),
+      // senão a resposta é ignorada em silêncio — mesmo bug da rolagem/vigia.
+      const achadoEn = await acharPendenteAnomalia(enigmasPendentes, sock, chatId, remetente, remetenteAlt);
+      const en = achadoEn ? achadoEn.valor : null;
+      const chaveEn = achadoEn ? achadoEn.chave : `${chatId}:${remetente}`;
       const tEn = String(texto || '').trim().toLowerCase();
       if (en && tEn && !tEn.startsWith(PREFIXO) && Date.now() - en.ts < 10 * 60000) {
         const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (en.respostas.some((r) => norm(tEn).includes(norm(r)))) {
-          enigmasPendentes.delete(chaveEn);
+          apagarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, chaveEn);
           let premio = 500 + Math.floor(Math.random() * 1500);
-          const maldEn = maldicoesAtivas.get(chaveEn);
+          const achadoMaldEn = await acharPendenteAnomalia(maldicoesAtivas, sock, chatId, remetente, remetenteAlt);
+          const maldEn = achadoMaldEn ? achadoMaldEn.valor : null;
           let notaMaldEn = '';
           if (maldEn && Date.now() - maldEn.ts < 10 * 60000) {
             if (maldEn.tipo === 'ganha') { premio *= 2; notaMaldEn = `\n💀 O efeito cursed *${maldEn.nome}* dobrou seu prêmio!`; }
@@ -5825,7 +5893,7 @@ async function iniciar() {
         en.tentativas++;
         const maxTentEn = (() => { try { return temLojaAnomalia(jogadorRpg(RPG, remetente), 'amuletos', 'lua') ? 4 : 3; } catch { return 3; } })();
         if (en.tentativas >= maxTentEn) {
-          enigmasPendentes.delete(chaveEn);
+          apagarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, chaveEn);
           await sock.sendMessage(chatId, { text: `🌫️ A anomalia se fechou... a resposta era *${en.respostas[0]}*. Tenta de novo com #anomalia 👻` }, { quoted: msg }).catch(() => {});
           return;
         }
@@ -7479,7 +7547,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const nivelAn = nivelRpg(jogAn.xp);
           let statsAn = null; try { statsAn = estatisticasRpg(jogAn); } catch {}
           const fracoAn = nivelAn < (bossAn.nivel || 1);
-          chefesAnomalia.set(chaveEn, { boss: bossAn, escolha: true, ts: Date.now(), aleatorio: true });
+          guardarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, { boss: bossAn, escolha: true, ts: Date.now(), aleatorio: true });
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${bossAn.hp}* · 💥 Dano: *${bossAn.danoMin}-${bossAn.danoMax}* por golpe${bossAn.escudo ? ` · 🌑 Escudo de trevas: *${bossAn.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${bossAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${bossAn.premioGold} Gold* · 👑 Título: *${bossAn.titulo}*\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${bossAn.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`);
           return;
         }
@@ -7490,7 +7558,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const cenario = ESCOLHAS_ANOMALIA[indice];
           const ehBRAn = cenario.titulo.includes('BACKROOMS');
           const nivelBRAn = ehBRAn ? Math.min(3, stAn.nivelBR || 0) : 0;
-          escolhasPendentes.set(chaveEn, { indice, etapa: 0, ts: Date.now(), nivelBR: nivelBRAn });
+          guardarPendenteAnomalia(escolhasPendentes, chatId, remetente, remetenteAlt, { indice, etapa: 0, ts: Date.now(), nivelBR: nivelBRAn });
           const passo = cenario.passos[0];
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${cenario.titulo}${ehBRAn ? ` — *NÍVEL ${nivelBRAn}*` : ''}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*... suas escolhas decidem seu destino.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `${cenario.titulo}. ${passo.texto} Opção 1: ${passo.opcoes[0]}. Opção 2: ${passo.opcoes[1]}.`); } catch {} }
@@ -7498,7 +7566,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const idxEnAn = Math.floor(Math.random() * ENIGMAS_ANOMALIA.length);
           const en = ENIGMAS_ANOMALIA[idxEnAn];
           try { registrarDiarioAnomalia(jogAn, 'enigmas', idxEnAn); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          enigmasPendentes.set(chaveEn, { ...en, tentativas: 0, ts: Date.now() });
+          guardarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, { ...en, tentativas: 0, ts: Date.now() });
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, en.texto); } catch {} }
         } else if (sorteioAn < 0.8) {
@@ -7507,7 +7575,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let invertidoBullet = false;
           if (ef.tipo === 'perde' && temPetAtivoAnomalia(jogAn, 'bullet') && Math.random() < bonusPetAnomalia(jogAn, 'bullet', 0.25)) { ef = { ...ef, tipo: 'ganha' }; invertidoBullet = true; }
           try { registrarDiarioAnomalia(jogAn, 'cursed', idxEfAn); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          maldicoesAtivas.set(chaveEn, { nome: ef.nome, tipo: ef.tipo, ts: Date.now() });
+          guardarPendenteAnomalia(maldicoesAtivas, chatId, remetente, remetenteAlt, { nome: ef.nome, tipo: ef.tipo, ts: Date.now() });
           let resultadoEf = '';
           let anuladoEf = '';
           const jogEf0 = jogadorRpg(RPG, remetente);
@@ -7845,14 +7913,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const hojeB = dataHojeAnomalia();
         if (jogB.anomaliaChefeDia === hojeB) { await responder('👹 Você já enfrentou o chefe hoje. Ele volta amanhã...'); return; }
         const chaveB = `${chatId}:${remetente}`;
-        if (chefesAnomalia.has(chaveB)) { const stB = chefesAnomalia.get(chaveB); await responder(stB?.escolha ? '👹 Você já tá escolhendo! Responde *1* pra ir pra cima ou *2* pra fugir.' : '👹 Você já tá lutando! Responde 1, 2 ou 3 — ou escreve fugir pra correr!'); return; }
+        const chaveBAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
+        if (chefesAnomalia.has(chaveB) || (chaveBAlt && chefesAnomalia.has(chaveBAlt))) { const stB = chefesAnomalia.get(chaveB) || chefesAnomalia.get(chaveBAlt); await responder(stB?.escolha ? '👹 Você já tá escolhendo! Responde *1* pra ir pra cima ou *2* pra fugir.' : '👹 Você já tá lutando! Responde 1, 2 ou 3 — ou escreve fugir pra correr!'); return; }
         const boss = CHEFES_ANOMALIA[Math.floor(new Date().getDate()) % CHEFES_ANOMALIA.length];
         const nivelB = nivelRpg(jogB.xp);
         let statsB = null; try { statsB = estatisticasRpg(jogB); } catch {}
         const fracoB = nivelB < (boss.nivel || 1);
         const bEqB = bonusEquipRpgAnomalia(jogB);
         let habB = null; try { habB = textoHabilidadeClasse(jogB); } catch {}
-        chefesAnomalia.set(chaveB, { boss, escolha: true, ts: Date.now() });
+        guardarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, { boss, escolha: true, ts: Date.now() });
         await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${habB ? `\n${habB}` : ''}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`);
         return;
       }
