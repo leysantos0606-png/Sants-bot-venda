@@ -4449,6 +4449,13 @@ async function iniciar() {
           ch.sanidade = 50;
           ch.aguardando = false;
           const faseMorte = (ch.ordem || CHOICES_FASES)[ch.fase];
+          if (!ch.trocouPersonagem && ch.vidaCompanheiro > 0) {
+            ch.trocouPersonagem = true;
+            const antigoNome = ch.nomeJogador;
+            ch.nomeJogador = ch.companheiro.split(',')[0].replace(/^[^\p{L}]+/u, '').trim();
+            await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n💀 *${antigoNome} MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história continua sem você. Agora você é *${ch.companheiro}*, que viu tudo acontecer e precisa terminar o que ${antigoNome} começou — ou morrer tentando.\n🧠 Sanidade: *50%*. Mortes: *${ch.mortes}*\n\n🌀 *CHOICES — Fase ${ch.fase + 1}/15* (agora como ${ch.nomeJogador})\n\n${faseMorte.texto}\n\n*1)* ${faseMorte.opcoes[0]}\n*2)* ${faseMorte.opcoes[1]}` }, { quoted: msg }).catch(() => {});
+            return;
+          }
           await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n💀 *VOCÊ MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história não te deixa ir. Você acorda de novo no começo da fase ${ch.fase + 1}, com o coração disparado e a lembrança da morte fresca na mente.\n🧠 Sanidade restaurada pra *50%*. Mortes: *${ch.mortes}*\n\n🌀 *CHOICES — Fase ${ch.fase + 1}/15* (de novo)\n\n${faseMorte.texto}\n\n*1)* ${faseMorte.opcoes[0]}\n*2)* ${faseMorte.opcoes[1]}` }, { quoted: msg }).catch(() => {});
           return;
         }
