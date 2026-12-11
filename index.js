@@ -992,7 +992,32 @@ const EFEITOS_CURSED = [
   { nome: '🪞 Reflexo Rebelde', texto: 'Seu reflexo saiu do espelho e gastou suas moedas por aí.', tipo: 'perde', valor: 700 },
   { nome: '🧛 Sede Vampírica', texto: 'Você virou vampiro por uma noite. Não achou sangue, mas achou moedas no castelo.', tipo: 'ganha', valor: 900 },
   { nome: '⚰️ Sono Eterno (quase)', texto: 'Você dormiu num caixão e acordou 100 anos depois. Suas moedas viraram antiguidades... sem valor.', tipo: 'perde', valor: 600 },
-  { nome: '🏮 Bênção da Lanterna', texto: 'A lanterna da Sants brilhou pra você. Sorte amaldiçoada é sorte do mesmo jeito!', tipo: 'ganha', valor: 1200 },
+  { nome: '🏮 Bênção da Lanterna', texto: 'A lanterna da Sants brilhou pra você. Sorte amaldiçoada é sorte do mesmo jeito!', tipo: 'ganha', valor: 1200 },,
+  { nome: '🧪 Poção da Bruxa', texto: 'Uma bruxa te deu uma poção borbulhante. Você bebeu. Corajoso... ou bobo.', tipo: 'ganha', acao: 'pocao', valor: 2 },
+  { nome: '⭐ Chuva de XP', texto: 'Estrelas cadentes caíram em você e viraram experiência!', tipo: 'ganha', acao: 'xp', valor: 300 },
+  { nome: '🌟 Gold Amaldiçoado', texto: 'Moedas de Gold surgiram no seu bolso. Elas sussurram à noite, mas são suas.', tipo: 'ganha', acao: 'gold', valor: 500 },
+  { nome: '🛡️ Escudo Espectral', texto: 'Um escudo de névoa te protege agora. Ninguém rouba seu Gold por um tempo.', tipo: 'ganha', acao: 'escudo', valor: 1 },
+  { nome: '💚 Cura Sombria', texto: 'Uma mão gelada tocou suas feridas e elas fecharam. Assustador, mas funciona.', tipo: 'ganha', acao: 'cura', valor: 1 },
+  { nome: '🏆 Glória do Além', texto: 'Os fantasmas aplaudiram você. Pontos da semana voaram pra sua conta!', tipo: 'ganha', acao: 'pontos', valor: 50 },
+  { nome: '🦉 Sabedoria da Coruja', texto: 'Uma coruja te contou segredos antigos. Você ficou mais experiente.', tipo: 'ganha', acao: 'xp', valor: 500 },
+  { nome: '🎁 Caixa Misteriosa', texto: 'Uma caixa apareceu com seu nome. Dentro: moedas e um bilhete "não pergunta".', tipo: 'ganha', valor: 1500 },
+  { nome: '🧲 Ímã de Tesouro', texto: 'Tudo que é de metal voou pra você. Inclusive moedas dos outros... ops.', tipo: 'ganha', valor: 1000 },
+  { nome: '👑 Coroa do Rei Morto', texto: 'Uma coroa antiga pousou na sua cabeça. Gold choveu do teto.', tipo: 'ganha', acao: 'gold', valor: 1000 },
+  { nome: '🌑 Dreno de Alma', texto: 'Uma sombra sugou parte da sua experiência. Você esqueceu coisas importantes.', tipo: 'perde', acao: 'xp', valor: 300 },
+  { nome: '🕳️ Bolso Furado do Além', texto: 'Seu Gold escorreu por um buraco que só existe à meia-noite.', tipo: 'perde', acao: 'gold', valor: 500 },
+  { nome: '🩸 Ferida Amaldiçoada', texto: 'Um corte apareceu do nada no seu braço. Dói e não para de sangrar... um pouco.', tipo: 'perde', acao: 'dano', valor: 1 },
+  { nome: '🧟 Mordida Zumbi', texto: 'Um zumbi te mordeu! Você tá bem... por enquanto. Perdeu vida.', tipo: 'perde', acao: 'dano', valor: 1 },
+  { nome: '📉 Azar do Gato Preto', texto: 'O gato preto atravessou seu caminho 13 vezes. Seus pontos da semana sumiram.', tipo: 'perde', acao: 'pontos', valor: 50 },
+  { nome: '🧪 Poção Errada', texto: 'Você bebeu a poção errada e virou sapo por 5 minutos. Perdeu moedas no brejo.', tipo: 'perde', valor: 800 },
+  { nome: '👻 Possessão Travessa', texto: 'Um fantasma te possuiu e gastou suas moedas em doces de Halloween.', tipo: 'perde', valor: 900 },
+  { nome: '🪦 Terra de Cemitério', texto: 'Você acordou coberto de terra. Alguém te enterrou brincando. E levou seu Gold.', tipo: 'perde', acao: 'gold', valor: 800 },
+  { nome: '🌫️ Névoa do Esquecimento', texto: 'A névoa apagou suas memórias de batalha. XP perdido.', tipo: 'perde', acao: 'xp', valor: 500 },
+  { nome: '🦇 Enxame de Morcegos', texto: 'Morcegos roubaram sua carteira e voaram rindo.', tipo: 'perde', valor: 1100 },
+  { nome: '🎭 Máscara Amaldiçoada', texto: 'A máscara grudou no seu rosto e só saiu depois de pagar o preço.', tipo: 'perde', valor: 600 },
+  { nome: '🔮 Bola de Cristal Quebrada', texto: 'Você viu seu futuro... e ele custou caro.', tipo: 'perde', acao: 'gold', valor: 300 },
+  { nome: '🍬 Doces Envenenados', texto: 'Os doces de Halloween tavam envenenados! Você passou mal e perdeu vida.', tipo: 'perde', acao: 'dano', valor: 1 },
+  { nome: '🧙 Feitiço de Sorte', texto: 'Uma bruxa boa te abençoou (raro!). Moedas e sorte pra você.', tipo: 'ganha', valor: 1300 },
+
 ];
 const maldicoesAtivas = new Map();
 
@@ -5731,13 +5756,21 @@ async function iniciar() {
         } else if (sorteioAn < 0.8) {
           const ef = EFEITOS_CURSED[Math.floor(Math.random() * EFEITOS_CURSED.length)];
           maldicoesAtivas.set(chaveEn, { nome: ef.nome, tipo: ef.tipo, ts: Date.now() });
+          let resultadoEf = '';
           try {
             const jog = jogadorRpg(RPG, remetente);
-            if (ef.tipo === 'ganha') jog.moedas += ef.valor;
-            else jog.moedas = Math.max(0, jog.moedas - ef.valor);
+            const sinal = ef.tipo === 'ganha' ? 1 : -1;
+            if (ef.acao === 'xp') { jog.xp = Math.max(0, (jog.xp || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '⭐ Você ganhou' : '⭐ Você perdeu'} *${ef.valor} XP*!`; }
+            else if (ef.acao === 'gold') { jog.gold = Math.max(0, (jog.gold || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '🌟 Você ganhou' : '🌟 Você perdeu'} *${ef.valor} Gold*!`; }
+            else if (ef.acao === 'pocao') { jog.inventario.pocao = (jog.inventario.pocao || 0) + ef.valor; resultadoEf = `🧪 Você ganhou *${ef.valor} poções*!`; }
+            else if (ef.acao === 'escudo') { jog.escudoGoldAte = Date.now() + 24 * 60 * 60000; resultadoEf = '🛡️ Escudo Gold ativo por *24 horas*!'; }
+            else if (ef.acao === 'cura') { jog.hpAtual = null; jog.manaAtual = null; resultadoEf = '💚 Vida e mana *restauradas*!'; }
+            else if (ef.acao === 'dano') { jog.hpAtual = Math.max(1, (jog.hpAtual ?? 100) - 30); resultadoEf = '🩸 Você perdeu *30 de HP*!'; }
+            else if (ef.acao === 'pontos') { jog.pontosSemana = Math.max(0, (jog.pontosSemana || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '🏆 Você ganhou' : '🏆 Você perdeu'} *${ef.valor} pontos da semana*!`; }
+            else { jog.moedas = Math.max(0, jog.moedas + sinal * ef.valor); resultadoEf = sinal > 0 ? `🪙 Você ganhou *${ef.valor} moedas* amaldiçoadas!` : `🪙 Você perdeu *${ef.valor} moedas* pra maldição...`; }
             salvarRpgThrottled();
           } catch {}
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${ef.tipo === 'ganha' ? `🪙 Você ganhou *${ef.valor} moedas* amaldiçoadas!` : `🪙 Você perdeu *${ef.valor} moedas* pra maldição...`}\n👻 Você está amaldiçoado por 10 minutos.`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${resultadoEf}\n👻 Você está amaldiçoado por 10 minutos.`);
         } else {
           const ev = ANOMALIAS[Math.floor(Math.random() * ANOMALIAS.length)];
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n${ev}`);
