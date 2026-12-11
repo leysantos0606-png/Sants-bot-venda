@@ -5900,8 +5900,7 @@ async function iniciar() {
         const chaveCh = `${chatId}:${remetente}`;
         const historiaCh = CHOICES_HISTORIAS[Math.floor(Math.random() * CHOICES_HISTORIAS.length)];
         const fasesCh = historiaCh.fases.map(([texto, o1, o2]) => ({ texto, opcoes: [o1, o2] }));
-        const ordemCh = [...fasesCh.slice(0, -1)].sort(() => Math.random() - 0.5);
-        ordemCh.push(fasesCh[fasesCh.length - 1]);
+        const ordemCh = fasesCh; // ordem da história: cada fase conta uma parte
         const pesosCh = ordemCh.map(() => (Math.random() < 0.5 ? '1' : '2'));
         const companheirosCh = ['👦 Tim, o garoto curioso', '👧 Luna, a exploradora', '🧓 Seu Zé, o velho sábio', '🐈‍⬛ Salem, o gato preto', '👻 Gaspar, o fantasminha medroso'];
         const companheiroCh = companheirosCh[Math.floor(Math.random() * companheirosCh.length)];
