@@ -1494,11 +1494,11 @@ const LOJA_ANOMALIA = [
   { id: 'fantasminha', cat: 'Pets', nome: '👻 Fantasminha', preco: 10000, desc: 'Enigmas dão +500 moedas a mais.', uso: 'passivo' },
   { id: 'lobo', cat: 'Pets', nome: '🐺 Lobo Sombrio', preco: 15000, desc: 'RARO: escapes dão +1.000 moedas extra.', uso: 'passivo' },
   { id: 'entidade-br', cat: 'Pets', nome: '🟨 Entidade dos Backrooms', preco: 25000, desc: '🐾 PET ANOMALIA (Backrooms): +20% de final bom no labirinto. Você domou a própria anomalia.', uso: 'passivo' },
-  { id: 'scp173', cat: 'Pets', nome: '🗿 SCP-173', preco: 20000, desc: '🐾 PET ANOMALIA (SCP): 60% de anular efeito cursed negativo. Não pisca.', uso: 'passivo' },
+  { id: 'scp173', cat: 'Pets', nome: '🗿 SCP-173', preco: 20000, desc: '🐾 PET ANOMALIA (SCP): 60% de anular efeito cursed negativo + 50% de assustar a entidade que te persegue. Não pisca.', uso: 'passivo' },
   { id: 'scp096', cat: 'Pets', nome: '👁️ SCP-096', preco: 18000, desc: '🐾 PET ANOMALIA (SCP): escapes dão +1.200 moedas. Não olha pra cara dele.', uso: 'passivo' },
-  { id: 'slender', cat: 'Pets', nome: '🎩 Slender Man', preco: 16000, desc: '🐾 PET ANOMALIA (Slender): enigmas dão +800 moedas. Ele tá sempre atrás de você.', uso: 'passivo' },
-  { id: 'seek', cat: 'Pets', nome: '🚪 Seek', preco: 15000, desc: '🐾 PET ANOMALIA (Doors): +10% de final bom no labirinto. Corre que ele vem aí.', uso: 'passivo' },
-  { id: 'freddy', cat: 'Pets', nome: '🐻 Freddy Fazbear', preco: 14000, desc: '🐾 PET (FNAF): escapes dão +800 moedas. Ele vigia a noite por você.', uso: 'passivo' },
+  { id: 'slender', cat: 'Pets', nome: '🎩 Slender Man', preco: 16000, desc: '🐾 PET ANOMALIA (Slender): cada enigma certo tem 25% de dar 1 Página. Junte 8 e ganhe 5.000 moedas + título.', uso: 'passivo' },
+  { id: 'seek', cat: 'Pets', nome: '🚪 Seek', preco: 15000, desc: '🐾 PET ANOMALIA (Doors): se o final do labirinto for ruim, 30% de virar bom — você correu dele e achou a saída.', uso: 'passivo' },
+  { id: 'freddy', cat: 'Pets', nome: '🐻 Freddy Fazbear', preco: 14000, desc: '🐾 PET (FNAF): 50% de impedir a entidade de roubar suas moedas. Ele vigia a noite por você.', uso: 'passivo' },
   { id: 'huggy', cat: 'Pets', nome: '👹 Huggy Wuggy', preco: 12000, desc: '🐾 PET (Poppy Playtime): efeito cursed bom dá +500 moedas. Abraço apertado.', uso: 'passivo' },
   { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 10000, desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
   { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 22000, desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
@@ -5065,7 +5065,6 @@ async function iniciar() {
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela-negra')) chanceFinal += 0.02;
           if (temLojaAnomalia(jogF, 'pets', 'morcego')) chanceFinal += 0.1;
           if (temLojaAnomalia(jogF, 'pets', 'entidade-br')) chanceFinal += 0.2;
-          if (temLojaAnomalia(jogF, 'pets', 'seek')) chanceFinal += 0.1;
           if (temLojaAnomalia(jogF, 'pets', 'pyramid')) chanceFinal += 0.25;
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
@@ -5074,7 +5073,15 @@ async function iniciar() {
           try { jogadorRpg(RPG, remetente).moedas += premio; salvarRpgThrottled(); } catch {}
           await sock.sendMessage(chatId, { text: `${finaisBons[Math.floor(Math.random() * finaisBons.length)]}\n🪙 Você ganhou *${premio} moedas* por sobreviver!` }, { quoted: msg }).catch(() => {});
         } else {
-          await sock.sendMessage(chatId, { text: finaisRuins[Math.floor(Math.random() * finaisRuins.length)] }, { quoted: msg }).catch(() => {});
+          let virouBom = false;
+          try { if (temLojaAnomalia(jogadorRpg(RPG, remetente), 'pets', 'seek') && Math.random() < 0.3) virouBom = true; } catch {}
+          if (virouBom) {
+            const premioSeek = 800 + Math.floor(Math.random() * 1200);
+            try { jogadorRpg(RPG, remetente).moedas += premioSeek; salvarRpgThrottled(); } catch {}
+            await sock.sendMessage(chatId, { text: `🚪 *O SEEK TE PERSEGUIU... E VOCÊ ESCAPOU!* 🚪\n\nO final ia ser ruim, mas você correu do Seek, virou no corredor certo e achou a saída!\n🪙 Você ganhou *${premioSeek} moedas* por sobreviver!` }, { quoted: msg }).catch(() => {});
+          } else {
+            await sock.sendMessage(chatId, { text: finaisRuins[Math.floor(Math.random() * finaisRuins.length)] }, { quoted: msg }).catch(() => {});
+          }
         }
         return;
       }
@@ -5101,7 +5108,18 @@ async function iniciar() {
             if (temLojaAnomalia(jogEn, 'pets', 'fantasminha')) premio += 500;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1000;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
-            if (temLojaAnomalia(jogEn, 'pets', 'slender')) premio += 800;
+            if (temLojaAnomalia(jogEn, 'pets', 'slender')) {
+              premio += 800;
+              if (Math.random() < 0.25) {
+                jogEn.anomaliaPaginas = (jogEn.anomaliaPaginas || 0) + 1;
+                if (jogEn.anomaliaPaginas >= 8) {
+                  jogEn.anomaliaPaginas = 0; jogEn.moedas += 5000;
+                  if (!Array.isArray(jogEn.titulos)) jogEn.titulos = [];
+                  if (!jogEn.titulos.includes('📄 Colecionador de Páginas')) jogEn.titulos.push('📄 Colecionador de Páginas');
+                  notaMaldEn += `\n🎩 *8 PÁGINAS!* Seu Slender completou a coleção: +5.000 moedas e o título 📄 Colecionador de Páginas!`;
+                } else notaMaldEn += `\n🎩 Seu *Slender* achou uma Página! (${jogEn.anomaliaPaginas}/8)`;
+              }
+            }
             if (temLojaAnomalia(jogEn, 'pets', 'enderman') && Math.random() < 0.2) { premio *= 2; notaMaldEn += `\n⬛ Seu *Enderman* teleportou o prêmio e dobrou tudo!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa-rei')) premio *= 3;
             else if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa')) premio *= 2;
@@ -6723,10 +6741,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         let avisoEntidadeAn = '';
         const persAn = perseguicaoAnomalia.get(chaveEn);
         if (persAn && Date.now() - persAn.ts < 10 * 60000) {
-          avisoEntidadeAn = `\n👁️ *${persAn.nome} ainda tá te seguindo...*`;
-          if (!temLojaAnomalia(jogAn, 'armas', 'espingarda') && Math.random() < 0.25) {
-            try { jogAn.moedas = Math.max(0, (jogAn.moedas || 0) - 200); salvarRpgThrottled(); } catch {}
-            avisoEntidadeAn += ' Ele roubou *200 moedas* suas enquanto você não olhava!';
+          if (temLojaAnomalia(jogAn, 'pets', 'scp173') && Math.random() < 0.5) {
+            perseguicaoAnomalia.delete(chaveEn);
+            avisoEntidadeAn = `\n🗿 Seu *SCP-173* encarou ${persAn.nome} sem piscar... e a entidade foi embora!`;
+          } else {
+            avisoEntidadeAn = `\n👁️ *${persAn.nome} ainda tá te seguindo...*`;
+            if (!temLojaAnomalia(jogAn, 'armas', 'espingarda') && Math.random() < 0.25) {
+              if (temLojaAnomalia(jogAn, 'pets', 'freddy') && Math.random() < 0.5) {
+                avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Freddy* assustou ele!';
+              } else {
+                try { jogAn.moedas = Math.max(0, (jogAn.moedas || 0) - 200); salvarRpgThrottled(); } catch {}
+                avisoEntidadeAn += ' Ele roubou *200 moedas* suas enquanto você não olhava!';
+              }
+            }
           }
         } else if (persAn) perseguicaoAnomalia.delete(chaveEn);
         const chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temLojaAnomalia(jogAn, 'pets', 'herobrine') ? 0.02 : 0));
