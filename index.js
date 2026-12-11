@@ -67,6 +67,7 @@ import {
   textoMenuGold,
   textoMenuUtilidades,
   textoMenuDono,
+  textoMenuAnomalia,
   textoDono,
   comPrefixo,
   textoChegadaDona,
@@ -6919,31 +6920,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
       // #menuanomalia — menu de tudo da anomalia.
       if (comando === 'menuanomalia') {
-        await responder([
-          '🌀 *MENU ANOMALIA* 🌀',
-          '',
-          '🎲 *Jogar*',
-          '• #anomalia — sorteia um acontecimento, enigma, labirinto ou efeito cursed',
-          '• #anomalia audio — a Sants narra em voz',
-          '• #anomaliagrupo — enigma pro grupo todo (1º ganha 2.000)',
-          '• #anomaliadupla @pessoa — enigma em dupla (1.500 + 500)',
-          '• #chefe — enfrenta o chefe da anomalia (1x por dia)',
-          '',
-          '🛒 *Loja e mercado*',
-          '• #lojaanomalia — a loja (pets, armas, amuletos, poções, raras, exclusivas)',
-          '• #compraranomalia <nº> — compra o item',
-          '• #mercado — ofertas de outros jogadores',
-          '• #vendermercado <nº> <preço> — vende seu item',
-          '• #comprarmercado <nº> — compra uma oferta',
-          '',
-          '📊 *Progresso*',
-          '• #rankanomalia — quem sobreviveu mais',
-          '• #insignias — suas insígnias e itens',
-          '• #diarioanomalia — sua coleção de anomalias (quantos % já viu)',
-          '• #missaosemanal — missão da semana + resgate',
-          '• #maldicao — sua maldição/bênção longa',
-          '• #anomaliadodia — o evento especial de hoje (prêmio dobrado)',
-        ].join('\n'));
+        await responder(textoMenuAnomalia(PREFIXO, CONFIG.dono));
         return;
       }
       // #anomaliadodia — evento especial do dia.

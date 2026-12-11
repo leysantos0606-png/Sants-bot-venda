@@ -42,6 +42,67 @@ function secaoMenu(titulo, linhas) {
 }
 
 // ---------------------------------------------------------------------------
+// Menu Anomalia — organizado no mesmo estilo dos outros menus.
+// ---------------------------------------------------------------------------
+export function textoMenuAnomalia(prefixo = '!', dono = null) {
+  return comPrefixo([
+    ...cabecalhoMenu('🌀 𝐀𝐍𝐎𝐌𝐀𝐋𝐈𝐀 🌀', dono),
+    ...secaoMenu('🎲 𝐉𝐎𝐆𝐀𝐑', [
+      '┃ ⌁ !anomalia',
+      '┃   ↳ Sorteia acontecimento, enigma, labirinto ou cursed',
+      '┃',
+      '┃ ⌁ !anomalia audio',
+      '┃   ↳ A Sants narra a anomalia em voz',
+      '┃',
+      '┃ ⌁ !anomaliagrupo',
+      '┃   ↳ Enigma pro grupo todo · 1º ganha 2.000 moedas',
+      '┃',
+      '┃ ⌁ !anomaliadupla @pessoa',
+      '┃   ↳ Enigma em dupla · 1.500 + 500 moedas',
+      '┃',
+      '┃ ⌁ !chefe',
+      '┃   ↳ Enfrenta o chefe · 1x por dia',
+    ]),
+    ...secaoMenu('🛒 𝐋𝐎𝐉𝐀 𝐄 𝐌𝐄𝐑𝐂𝐀𝐃𝐎', [
+      '┃ ⌁ !lojaanomalia',
+      '┃   ↳ Pets, armas, amuletos, poções, raras e exclusivas',
+      '┃',
+      '┃ ⌁ !compraranomalia <nº>',
+      '┃   ↳ Compra o item da loja',
+      '┃',
+      '┃ ⌁ !mercado',
+      '┃   ↳ Ofertas de outros jogadores',
+      '┃',
+      '┃ ⌁ !vendermercado <nº> <preço>',
+      '┃   ↳ Vende seu item no mercado',
+      '┃',
+      '┃ ⌁ !comprarmercado <nº>',
+      '┃   ↳ Compra uma oferta do mercado',
+    ]),
+    ...secaoMenu('📊 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒𝐎', [
+      '┃ ⌁ !rankanomalia',
+      '┃   ↳ Quem sobreviveu mais às anomalias',
+      '┃',
+      '┃ ⌁ !insignias',
+      '┃   ↳ Suas insígnias e seus itens',
+      '┃',
+      '┃ ⌁ !diarioanomalia',
+      '┃   ↳ Sua coleção · quantos % já viu',
+      '┃',
+      '┃ ⌁ !missaosemanal',
+      '┃   ↳ Missão da semana + resgate',
+      '┃',
+      '┃ ⌁ !maldicao',
+      '┃   ↳ Sua maldição / bênção longa',
+      '┃',
+      '┃ ⌁ !anomaliadodia',
+      '┃   ↳ Evento especial de hoje · prêmio dobrado',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
 // Menu principal — índice dos submenus + sistema.
 // ---------------------------------------------------------------------------
 export function textoMenu(dono, prefixo = '!') {
