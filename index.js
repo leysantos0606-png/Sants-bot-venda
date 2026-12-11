@@ -937,6 +937,14 @@ const ANOMALIAS = [
   '🦴 Um esqueleto de cachorro te seguiu até em casa e sentou na porta, esperando.',
   '🌧️ Choveu sangue por 10 segundos. Depois voltou a chover água, como se nada tivesse acontecido.',
   '🎭 Alguém com sua cara passou por você na rua e acenou. Você não acenou de volta.',
+  '🟨 Você atravessou a parede sem querer e caiu nos Backrooms: papel de parede amarelo, carpete úmido e o zumbido das luzes fluorescentes. Não tem saída à vista.',
+  '🟨 Nos Backrooms, você ouviu passos atrás de você. Quando virou, só tinha mais corredor amarelo. Os passos continuaram.',
+  '🟨 Uma porta nos Backrooms tinha seu nome escrito com marcador. Do outro lado, alguém batia no mesmo ritmo do seu coração.',
+  '🟨 Você encontrou água de amêndoa nos Backrooms. Bebeu. O zumbido parou por 10 segundos. Depois voltou mais alto.',
+  '🟨 Nos Backrooms, as luzes piscaram e por um instante você viu uma figura alta demais no fim do corredor. Quando piscou, sumiu.',
+  '🟨 Você achou uma saída nos Backrooms... que levava pra mais Backrooms. Nível 1. Sempre nível 1.',
+  '🟨 Uma entidade dos Backrooms sussurrou seu nome de dentro da parede. Você não respondeu. Ela riu.',
+  '🟨 Nos Backrooms, você viu suas próprias pegadas na sua frente. Você ainda não tinha andado até lá.',
 ];
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
@@ -977,6 +985,8 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🌑 A escuridão sussurrou: "O que anda o dia inteiro sem sair do lugar?"', respostas: ['relogio', 'relógio'], dica: 'Ponteiros...' },
   { texto: '🔔 O sino perguntou: "DESAFIO: escreva FANTASMA ao contrário."', respostas: ['amsatnaf'], dica: 'Começa com AMSA...' },
   { texto: '🗝️ A fechadura desafiou: "O que tem chaves mas não abre nenhuma porta?"', respostas: ['teclado', 'piano'], dica: 'Você digita nele...' },
+  { texto: '🟨 O zumbido dos Backrooms perguntou: "Você atravessa a parede sem querer e cai num lugar amarelo sem fim. Onde você tá?"', respostas: ['backrooms'], dica: 'Papel de parede amarelo...' },
+  { texto: '🟨 Uma voz dos Backrooms desafiou: "DESAFIO: escreva BACKROOMS ao contrário."', respostas: ['smoorkcab'], dica: 'Começa com SMOO...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -1015,6 +1025,11 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'A escola fechada há 30 anos acendeu as luzes. No quadro da sala 7, seu nome escrito 100 vezes.', opcoes: ['🏫 Entrar na sala 7', '🏃 Fugir da escola'] },
     { texto: 'Carteiras arrastadas sozinhas formam um círculo. No meio, um caderno com sua letra... de criança.', opcoes: ['📓 Abrir o caderno', '🪑 Desfazer o círculo'] },
     { texto: 'O sino tocou sozinho. A porta da diretoria abriu e uma voz chamou seu nome completo.', opcoes: ['🚪 Entrar na diretoria', '🔔 Ignorar e sair'] },
+  ]},
+  { titulo: '🟨 *OS BACKROOMS*', passos: [
+    { texto: 'Você atravessou a parede sem querer. Papel de parede amarelo, carpete úmido, luzes zumbindo. Corredores iguais pra todo lado.', opcoes: ['⬅️ Ir pra esquerda', '➡️ Ir pra direita'] },
+    { texto: 'No fim do corredor, uma porta com seu nome e uma escada descendo no escuro. O zumbido ficou mais alto.', opcoes: ['🚪 Abrir a porta', '⬇️ Descer a escada'] },
+    { texto: 'Você ouviu passos atrás de você. Uma figura alta demais apareceu no fim do corredor, parada, te olhando.', opcoes: ['🏃 Correr sem olhar pra trás', '👁️ Encarar a figura'] },
   ]},
 ];
 const escolhasPendentes = new Map();
@@ -1273,6 +1288,8 @@ const EFEITOS_CURSED = [
   { nome: '🎠 Carrossel Amaldiçoado', texto: 'Você rodou no carrossel fantasma e desceu tonto... e mais pobre.', tipo: 'perde', valor: 550 },
   { nome: '📷 Foto de 1920', texto: 'Sua foto apareceu num álbum antigo. O museu te pagou direitos de imagem.', tipo: 'ganha', valor: 1400 },
   { nome: '🌧️ Chuva de Sangue', texto: 'Choveu sangue em você. A Sants limpou tudo e te deu um escudo de presente.', tipo: 'ganha', acao: 'escudo', valor: 1 },
+  { nome: '🟨 Noclip', texto: 'Você atravessou a parede e caiu nos Backrooms. Achou água de amêndoa e vendeu pra um viajante perdido.', tipo: 'ganha', valor: 900 },
+  { nome: '👁️ Entidade dos Backrooms', texto: 'Uma entidade alta demais te encontrou no corredor amarelo. Ela levou suas moedas... e deixou um aviso.', tipo: 'perde', valor: 700 },
 ];
 const maldicoesAtivas = new Map();
 
