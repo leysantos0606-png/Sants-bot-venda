@@ -8465,6 +8465,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(textoLojaGold());
             return;
           }
+          if (item?.nivelMin && nivelRpg(eu.xp) < item.nivelMin) { await responder(`🔒 ${item.nome} libera no nível ${item.nivelMin}. Você está no nível ${nivelRpg(eu.xp)}.`); return; }
           if ((eu.gold || 0) < item.precoGold) {
             await responder(`🌟 Faltam Gold. ${item.nome} custa ${item.precoGold} Gold e você tem ${eu.gold || 0}.`);
             return;
