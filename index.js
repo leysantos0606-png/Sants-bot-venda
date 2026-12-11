@@ -1498,7 +1498,7 @@ const LOJA_ANOMALIA = [
   { id: 'scp096', cat: 'Pets', nome: '👁️ SCP-096', preco: 18000, desc: '🐾 PET ANOMALIA (SCP): escapes dão +1.200 moedas. Não olha pra cara dele.', uso: 'passivo' },
   { id: 'slender', cat: 'Pets', nome: '🎩 Slender Man', preco: 16000, desc: '🐾 PET ANOMALIA (Slender): cada enigma certo tem 25% de dar 1 Página. Junte 8 e ganhe 5.000 moedas + título.', uso: 'passivo' },
   { id: 'seek', cat: 'Pets', nome: '🚪 Seek', preco: 15000, desc: '🐾 PET ANOMALIA (Doors): se o final do labirinto for ruim, 30% de virar bom — você correu dele e achou a saída.', uso: 'passivo' },
-  { id: 'freddy', cat: 'Pets', nome: '🐻 Freddy Fazbear', preco: 14000, desc: '🐾 PET (FNAF): 50% de impedir a entidade de roubar suas moedas. Ele vigia a noite por você.', uso: 'passivo' },
+  { id: 'freddy', cat: 'Pets', nome: '🐻 Freddy Fazbear', preco: 14000, desc: '🐾 PET (FNAF): escapes +800 moedas + 50% de impedir a entidade de roubar suas moedas. Ele vigia a noite por você.', uso: 'passivo' },
   { id: 'huggy', cat: 'Pets', nome: '👹 Huggy Wuggy', preco: 12000, desc: '🐾 PET (Poppy Playtime): efeito cursed bom dá +500 moedas. Abraço apertado.', uso: 'passivo' },
   { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 10000, desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
   { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 22000, desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
