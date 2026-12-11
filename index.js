@@ -1505,7 +1505,7 @@ function somarCotaAnomalia(jog, valor) {
   if (Date.now() - (c.inicio || 0) > 3 * 24 * 60 * 60000) return;
   c.acumulado = (c.acumulado || 0) + (valor || 0);
 }
-function dobrarLeshyAnomalia(jog) { try { return temLojaAnomalia(jog, 'pets', 'leshy') && Math.random() < 0.1; } catch { return false; } }
+function dobrarLeshyAnomalia(jog) { try { return temLojaAnomalia(jog, 'pets', 'leshy') && Math.random() < bonusPetAnomalia(jog, 'leshy', 0.1); } catch { return false; } }
 const CHEFES_ANOMALIA = [
   { nome: '👁️ A Entidade Suprema', hp: 120, danoMin: 10, danoMax: 22, premioMoedas: 8000, premioGold: 100, titulo: '👑 Caçador da Entidade' },
   { nome: '🟨 O Rei dos Backrooms', hp: 150, danoMin: 12, danoMax: 26, premioMoedas: 12000, premioGold: 150, titulo: '🟨 Rei dos Backrooms' },
@@ -1554,53 +1554,64 @@ function verificarInsigniasAnomalia(jog) {
   }
   return novas;
 }
+const RARIDADES_ANOMALIA = {
+  comum: { emoji: '⚪', nome: 'Comum' },
+  incomum: { emoji: '🟢', nome: 'Incomum' },
+  raro: { emoji: '🔵', nome: 'Raro' },
+  epico: { emoji: '🟣', nome: 'Épico' },
+  lendario: { emoji: '🟡', nome: 'Lendário' },
+};
+function raridadeAnomalia(item) { const r = RARIDADES_ANOMALIA[item.raridade || 'comum'] || RARIDADES_ANOMALIA.comum; return `${r.emoji} ${r.nome}`; }
+function ehShinyAnomalia(jog, petId) { return Array.isArray(jog.anomaliaShiny) && jog.anomaliaShiny.includes(petId); }
+function bonusPetAnomalia(jog, petId, base) { return ehShinyAnomalia(jog, petId) ? base * 1.5 : base; }
 const LOJA_ANOMALIA = [
-  { id: 'sal', cat: 'Amuletos', nome: '🧂 Amuleto de Sal', preco: 3000, desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
-  { id: 'olho', cat: 'Amuletos', nome: '🔮 Olho da Sorte', preco: 5000, desc: 'Próxima anomalia: 25% de ser lendária.', uso: 'consumivel' },
-  { id: 'lua', cat: 'Amuletos', nome: '🌙 Amuleto da Lua', preco: 9000, desc: 'RARO: enigmas com 4 tentativas em vez de 3.', uso: 'passivo' },
-  { id: 'gato', cat: 'Pets', nome: '🐈‍⬛ Gato Preto', preco: 8000, desc: '50% de anular efeito cursed negativo.', uso: 'passivo' },
-  { id: 'morcego', cat: 'Pets', nome: '🦇 Morcego Vigia', preco: 6000, desc: '+10% de final bom no labirinto.', uso: 'passivo' },
-  { id: 'fantasminha', cat: 'Pets', nome: '👻 Fantasminha', preco: 10000, desc: 'Enigmas dão +500 moedas a mais.', uso: 'passivo' },
-  { id: 'lobo', cat: 'Pets', nome: '🐺 Lobo Sombrio', preco: 15000, desc: 'RARO: escapes dão +1.000 moedas extra.', uso: 'passivo' },
-  { id: 'entidade-br', cat: 'Pets', nome: '🟨 Entidade dos Backrooms', preco: 25000, desc: '🐾 PET ANOMALIA (Backrooms): +20% de final bom no labirinto. Você domou a própria anomalia.', uso: 'passivo' },
-  { id: 'scp173', cat: 'Pets', nome: '🗿 SCP-173', preco: 20000, desc: '🐾 PET ANOMALIA (SCP): 60% de anular efeito cursed negativo + 50% de assustar a entidade que te persegue. Não pisca.', uso: 'passivo' },
-  { id: 'scp096', cat: 'Pets', nome: '👁️ SCP-096', preco: 18000, desc: '🐾 PET ANOMALIA (SCP): escapes dão +1.200 moedas. Não olha pra cara dele.', uso: 'passivo' },
-  { id: 'slender', cat: 'Pets', nome: '🎩 Slender Man', preco: 16000, desc: '🐾 PET ANOMALIA (Slender): cada enigma certo tem 25% de dar 1 Página. Junte 8 e ganhe 5.000 moedas + título.', uso: 'passivo' },
-  { id: 'seek', cat: 'Pets', nome: '🚪 Seek', preco: 15000, desc: '🐾 PET ANOMALIA (Doors): se o final do labirinto for ruim, 30% de virar bom — você correu dele e achou a saída.', uso: 'passivo' },
-  { id: 'freddy', cat: 'Pets', nome: '🐻 Freddy Fazbear', preco: 14000, desc: '🐾 PET (FNAF): escapes +800 moedas + 50% de impedir a entidade de roubar suas moedas. Ele vigia a noite por você.', uso: 'passivo' },
-  { id: 'huggy', cat: 'Pets', nome: '👹 Huggy Wuggy', preco: 12000, desc: '🐾 PET (Poppy Playtime): efeito cursed bom dá +500 moedas. Abraço apertado.', uso: 'passivo' },
-  { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 10000, desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
-  { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 22000, desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
-  { id: 'herobrine', cat: 'Pets', nome: '🕷️ Herobrine', preco: 30000, desc: '🐾 PET ANOMALIA (Minecraft): +2% de chance de anomalia lendária. Ele existe. Você viu.', uso: 'passivo' },
-  { id: 'bullet', cat: 'Pets', nome: '🐶 Bullet', preco: 18000, desc: '🐾 PET (Blair Witch): 25% de inverter um efeito cursed negativo em positivo. Ele late antes do perigo.', uso: 'passivo' },
-  { id: 'xeno', cat: 'Pets', nome: '👽 Xenomorfo', preco: 22000, desc: '🐾 PET (Alien): +10 de dano por golpe no chefe. Impossível de matar, agora do seu lado.', uso: 'passivo' },
-  { id: 'peixe-abissal', cat: 'Pets', nome: '🐟 Peixe Abissal', preco: 14000, desc: '🐾 PET (Dredge): +300 moedas toda vez que você joga #anomalia. Ele pesca no escuro por você.', uso: 'passivo' },
-  { id: 'leshy', cat: 'Pets', nome: '🃏 Leshy', preco: 26000, desc: '🐾 PET (Inscryption): 10% de dobrar QUALQUER prêmio da anomalia. O jogo de cartas dele sempre paga.', uso: 'passivo' },
-  { id: 'wendigo', cat: 'Pets', nome: '🐺 Wendigo', preco: 20000, desc: '🐾 PET (Until Dawn): escapar do NÍVEL 3 dos Backrooms dá +2.000 moedas extra. Ele não enxerga quem fica parado.', uso: 'passivo' },
-  { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 15000, desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
-  { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 12000, desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
-  { id: 'faca', cat: 'Armas', nome: '🔪 Faca Amaldiçoada', preco: 7000, desc: '+15% de final bom no labirinto.', uso: 'passivo' },
-  { id: 'machado', cat: 'Armas', nome: '🪓 Machado do Carrasco', preco: 12000, desc: 'RARO: +20% de final bom no labirinto.', uso: 'passivo' },
-  { id: 'espingarda', cat: 'Armas', nome: '🔫 Espingarda de Sal', preco: 20000, desc: 'EXCLUSIVA (3+ escapes): a entidade nunca te rouba.', uso: 'passivo' },
-  { id: 'pocao-sorte', cat: 'Poções', nome: '🧪 Poção de Sorte', preco: 4000, desc: 'Bebe na hora: próxima anomalia 25% lendária.', uso: 'instantaneo' },
-  { id: 'pocao-cura', cat: 'Poções', nome: '💚 Poção de Cura Sombria', preco: 1500, desc: 'Bebe na hora: restaura vida e mana.', uso: 'instantaneo' },
-  { id: 'pocao-sangue', cat: 'Poções', nome: '🩸 Poção de Sangue', preco: 2500, desc: 'Bebe na hora: +400 XP.', uso: 'instantaneo' },
-  { id: 'agua', cat: 'Poções', nome: '🥛 Água de Amêndoa', preco: 1500, desc: 'Bebe na hora: restaura vida/mana e +200 XP.', uso: 'instantaneo' },
-  { id: 'chave', cat: 'Raras', nome: '🗝️ Chave do Nível', preco: 4000, desc: 'Usa na hora: sobe 1 nível dos Backrooms.', uso: 'instantaneo' },
-  { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 25000, desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
-  { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 50000, desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado + título.', uso: 'passivo' },
-  { id: 'manto', cat: 'Exclusivas', nome: '🧥 Manto da Entidade', preco: 30000, desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
-  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 100000, desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 3x + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 80000, desc: 'ÚNICO NO MUNDO (1 só): +30% de final bom no labirinto + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 60000, desc: 'SÓ 3 NO MUNDO: escapes dão +2.000 moedas + título. Só quem comprar usa.', uso: 'passivo', unico: 3 },
-  { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 40000, desc: 'LIMITADO (5 cópias): enigmas dão +1.000 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
-  { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 35000, desc: 'LIMITADO (5 cópias): escapes dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
-  { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 45000, desc: 'LIMITADO (5 cópias): anomalia lendária dá +50 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
-  { id: 'vela', cat: 'Exclusivas', nome: '🕯️ Vela Eterna', preco: 25000, desc: 'LIMITADO (10 cópias): +5% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 10 },
-  { id: 'cristal', cat: 'Exclusivas', nome: '💎 Cristal Sombrio', preco: 10000, desc: 'LIMITADO (100 cópias): enigmas dão +300 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
-  { id: 'carta', cat: 'Exclusivas', nome: '🎴 Carta Amaldiçoada', preco: 8000, desc: 'LIMITADO (100 cópias): escapes dão +500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
-  { id: 'vela-negra', cat: 'Exclusivas', nome: '🪔 Vela Negra', preco: 5000, desc: 'LIMITADO (100 cópias): +2% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
-  { id: 'olho-gato', cat: 'Exclusivas', nome: '🧿 Olho de Gato', preco: 12000, desc: 'LIMITADO (100 cópias): efeito cursed bom dá +300 moedas extra. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'sal', cat: 'Amuletos', nome: '🧂 Amuleto de Sal', preco: 4000, raridade: 'comum', desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
+  { id: 'olho', cat: 'Amuletos', nome: '🔮 Olho da Sorte', preco: 8000, raridade: 'incomum', desc: 'Próxima anomalia: 25% de ser lendária.', uso: 'consumivel' },
+  { id: 'lua', cat: 'Amuletos', nome: '🌙 Amuleto da Lua', preco: 15000, raridade: 'raro', desc: 'RARO: enigmas com 4 tentativas em vez de 3.', uso: 'passivo' },
+  { id: 'gato', cat: 'Pets', nome: '🐈‍⬛ Gato Preto', preco: 12000, raridade: 'incomum', desc: '50% de anular efeito cursed negativo.', uso: 'passivo' },
+  { id: 'morcego', cat: 'Pets', nome: '🦇 Morcego Vigia', preco: 9000, raridade: 'comum', desc: '+10% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'fantasminha', cat: 'Pets', nome: '👻 Fantasminha', preco: 15000, raridade: 'incomum', desc: 'Enigmas dão +500 moedas a mais.', uso: 'passivo' },
+  { id: 'lobo', cat: 'Pets', nome: '🐺 Lobo Sombrio', preco: 25000, raridade: 'raro', desc: 'RARO: escapes dão +1.000 moedas extra.', uso: 'passivo' },
+  { id: 'entidade-br', cat: 'Pets', nome: '🟨 Entidade dos Backrooms', preco: 45000, raridade: 'epico', desc: '🐾 PET ANOMALIA (Backrooms): +20% de final bom no labirinto. Você domou a própria anomalia.', uso: 'passivo' },
+  { id: 'scp173', cat: 'Pets', nome: '🗿 SCP-173', preco: 35000, raridade: 'epico', desc: '🐾 PET ANOMALIA (SCP): 60% de anular efeito cursed negativo + 50% de assustar a entidade que te persegue. Não pisca.', uso: 'passivo' },
+  { id: 'scp096', cat: 'Pets', nome: '👁️ SCP-096', preco: 30000, raridade: 'raro', desc: '🐾 PET ANOMALIA (SCP): escapes dão +1.200 moedas. Não olha pra cara dele.', uso: 'passivo' },
+  { id: 'slender', cat: 'Pets', nome: '🎩 Slender Man', preco: 28000, raridade: 'raro', desc: '🐾 PET ANOMALIA (Slender): cada enigma certo tem 25% de dar 1 Página. Junte 8 e ganhe 5.000 moedas + título.', uso: 'passivo' },
+  { id: 'seek', cat: 'Pets', nome: '🚪 Seek', preco: 25000, raridade: 'raro', desc: '🐾 PET ANOMALIA (Doors): se o final do labirinto for ruim, 30% de virar bom — você correu dele e achou a saída.', uso: 'passivo' },
+  { id: 'freddy', cat: 'Pets', nome: '🐻 Freddy Fazbear', preco: 22000, raridade: 'incomum', desc: '🐾 PET (FNAF): escapes +800 moedas + 50% de impedir a entidade de roubar suas moedas. Ele vigia a noite por você.', uso: 'passivo' },
+  { id: 'huggy', cat: 'Pets', nome: '👹 Huggy Wuggy', preco: 20000, raridade: 'incomum', desc: '🐾 PET (Poppy Playtime): efeito cursed bom dá +500 moedas. Abraço apertado.', uso: 'passivo' },
+  { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 18000, raridade: 'incomum', desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
+  { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 40000, raridade: 'epico', desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
+  { id: 'herobrine', cat: 'Pets', nome: '🕷️ Herobrine', preco: 60000, raridade: 'lendario', desc: '🐾 PET ANOMALIA (Minecraft): +2% de chance de anomalia lendária. Ele existe. Você viu.', uso: 'passivo' },
+  { id: 'bullet', cat: 'Pets', nome: '🐶 Bullet', preco: 30000, raridade: 'raro', desc: '🐾 PET (Blair Witch): 25% de inverter um efeito cursed negativo em positivo. Ele late antes do perigo.', uso: 'passivo' },
+  { id: 'xeno', cat: 'Pets', nome: '👽 Xenomorfo', preco: 40000, raridade: 'epico', desc: '🐾 PET (Alien): +10 de dano por golpe no chefe. Impossível de matar, agora do seu lado.', uso: 'passivo' },
+  { id: 'peixe-abissal', cat: 'Pets', nome: '🐟 Peixe Abissal', preco: 22000, raridade: 'incomum', desc: '🐾 PET (Dredge): +300 moedas toda vez que você joga #anomalia. Ele pesca no escuro por você.', uso: 'passivo' },
+  { id: 'leshy', cat: 'Pets', nome: '🃏 Leshy', preco: 50000, raridade: 'epico', desc: '🐾 PET (Inscryption): 10% de dobrar QUALQUER prêmio da anomalia. O jogo de cartas dele sempre paga.', uso: 'passivo' },
+  { id: 'wendigo', cat: 'Pets', nome: '🐺 Wendigo', preco: 35000, raridade: 'raro', desc: '🐾 PET (Until Dawn): escapar do NÍVEL 3 dos Backrooms dá +2.000 moedas extra. Ele não enxerga quem fica parado.', uso: 'passivo' },
+  { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 25000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
+  { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 20000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
+  { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 30000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
+  { id: 'faca', cat: 'Armas', nome: '🔪 Faca Amaldiçoada', preco: 10000, raridade: 'comum', desc: '+15% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'machado', cat: 'Armas', nome: '🪓 Machado do Carrasco', preco: 20000, raridade: 'raro', desc: 'RARO: +20% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'espingarda', cat: 'Armas', nome: '🔫 Espingarda de Sal', preco: 35000, raridade: 'epico', desc: 'EXCLUSIVA (3+ escapes): a entidade nunca te rouba.', uso: 'passivo' },
+  { id: 'pocao-sorte', cat: 'Poções', nome: '🧪 Poção de Sorte', preco: 6000, raridade: 'comum', desc: 'Bebe na hora: próxima anomalia 25% lendária.', uso: 'instantaneo' },
+  { id: 'pocao-cura', cat: 'Poções', nome: '💚 Poção de Cura Sombria', preco: 2500, raridade: 'comum', desc: 'Bebe na hora: restaura vida e mana.', uso: 'instantaneo' },
+  { id: 'pocao-sangue', cat: 'Poções', nome: '🩸 Poção de Sangue', preco: 4000, raridade: 'comum', desc: 'Bebe na hora: +400 XP.', uso: 'instantaneo' },
+  { id: 'agua', cat: 'Poções', nome: '🥛 Água de Amêndoa', preco: 2500, raridade: 'comum', desc: 'Bebe na hora: restaura vida/mana e +200 XP.', uso: 'instantaneo' },
+  { id: 'chave', cat: 'Raras', nome: '🗝️ Chave do Nível', preco: 8000, raridade: 'incomum', desc: 'Usa na hora: sobe 1 nível dos Backrooms.', uso: 'instantaneo' },
+  { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 40000, raridade: 'epico', desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
+  { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 80000, raridade: 'lendario', desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado + título.', uso: 'passivo' },
+  { id: 'manto', cat: 'Exclusivas', nome: '🧥 Manto da Entidade', preco: 50000, raridade: 'epico', desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
+  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 250000, raridade: 'lendario', desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 3x + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 180000, raridade: 'lendario', desc: 'ÚNICO NO MUNDO (1 só): +30% de final bom no labirinto + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 150000, raridade: 'lendario', desc: 'SÓ 3 NO MUNDO: escapes dão +2.000 moedas + título. Só quem comprar usa.', uso: 'passivo', unico: 3 },
+  { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 70000, raridade: 'epico', desc: 'LIMITADO (5 cópias): enigmas dão +1.000 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 60000, raridade: 'epico', desc: 'LIMITADO (5 cópias): escapes dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 80000, raridade: 'epico', desc: 'LIMITADO (5 cópias): anomalia lendária dá +50 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'vela', cat: 'Exclusivas', nome: '🕯️ Vela Eterna', preco: 40000, raridade: 'raro', desc: 'LIMITADO (10 cópias): +5% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 10 },
+  { id: 'cristal', cat: 'Exclusivas', nome: '💎 Cristal Sombrio', preco: 20000, raridade: 'raro', desc: 'LIMITADO (100 cópias): enigmas dão +300 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'carta', cat: 'Exclusivas', nome: '🎴 Carta Amaldiçoada', preco: 15000, raridade: 'incomum', desc: 'LIMITADO (100 cópias): escapes dão +500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'vela-negra', cat: 'Exclusivas', nome: '🪔 Vela Negra', preco: 10000, raridade: 'incomum', desc: 'LIMITADO (100 cópias): +2% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'olho-gato', cat: 'Exclusivas', nome: '🧿 Olho de Gato', preco: 22000, raridade: 'raro', desc: 'LIMITADO (100 cópias): efeito cursed bom dá +300 moedas extra. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
 ];
 function requisitoLojaAnomalia(item, st) {
   if (item.id === 'espingarda') return st.escapes >= 3 ? null : 'precisa de 3+ escapes';
@@ -5062,7 +5073,7 @@ async function iniciar() {
         if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh = `⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
         else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
         else { textoCh = `🛡️ Você se defendeu!`; }
-        if (temLojaAnomalia(jogCh, 'pets', 'xeno')) { danoCh += 10; textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
+        if (temLojaAnomalia(jogCh, 'pets', 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         if ((chf.escudo || 0) > 0 && danoCh > 0) {
           const danoEsc = danoCh * (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw') ? 2 : 1);
@@ -5114,14 +5125,14 @@ async function iniciar() {
           let novasEsc = [];
           try {
             const j = jogadorRpg(RPG, remetente);
-            if (temLojaAnomalia(j, 'pets', 'lobo')) premioEsc += 1000;
+            if (temLojaAnomalia(j, 'pets', 'lobo')) premioEsc += Math.round(bonusPetAnomalia(j, 'lobo', 1000));
             if (temLojaAnomalia(j, 'exclusivos', 'dragao')) premioEsc += 2000;
             if (temLojaAnomalia(j, 'exclusivos', 'coracao')) premioEsc += 1500;
             if (temLojaAnomalia(j, 'exclusivos', 'carta')) premioEsc += 500;
-            if (temLojaAnomalia(j, 'pets', 'freddy')) premioEsc += 800;
-            if (temLojaAnomalia(j, 'pets', 'scp096')) premioEsc += 1200;
+            if (temLojaAnomalia(j, 'pets', 'freddy')) premioEsc += Math.round(bonusPetAnomalia(j, 'freddy', 800));
+            if (temLojaAnomalia(j, 'pets', 'scp096')) premioEsc += Math.round(bonusPetAnomalia(j, 'scp096', 1200));
             premioEsc = Math.round(premioEsc * multLongaAnomalia(j));
-            if (nivelEsc === 3 && temLojaAnomalia(j, 'pets', 'wendigo')) premioEsc += 2000;
+            if (nivelEsc === 3 && temLojaAnomalia(j, 'pets', 'wendigo')) premioEsc += Math.round(bonusPetAnomalia(j, 'wendigo', 2000));
             if (dobrarLeshyAnomalia(j)) premioEsc *= 2;
             j.moedas = (j.moedas || 0) + premioEsc;
             somarCotaAnomalia(j, premioEsc);
@@ -5151,9 +5162,9 @@ async function iniciar() {
           if (temLojaAnomalia(jogF, 'exclusivos', 'lamina')) chanceFinal += 0.3;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela')) chanceFinal += 0.05;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela-negra')) chanceFinal += 0.02;
-          if (temLojaAnomalia(jogF, 'pets', 'morcego')) chanceFinal += 0.1;
-          if (temLojaAnomalia(jogF, 'pets', 'entidade-br')) chanceFinal += 0.2;
-          if (temLojaAnomalia(jogF, 'pets', 'pyramid')) chanceFinal += 0.25;
+          if (temLojaAnomalia(jogF, 'pets', 'morcego')) chanceFinal += bonusPetAnomalia(jogF, 'morcego', 0.1);
+          if (temLojaAnomalia(jogF, 'pets', 'entidade-br')) chanceFinal += bonusPetAnomalia(jogF, 'entidade-br', 0.2);
+          if (temLojaAnomalia(jogF, 'pets', 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
         if (Math.random() < chanceFinal) {
@@ -5162,7 +5173,7 @@ async function iniciar() {
           await sock.sendMessage(chatId, { text: `${finaisBons[Math.floor(Math.random() * finaisBons.length)]}\n🪙 Você ganhou *${premio} moedas* por sobreviver!` }, { quoted: msg }).catch(() => {});
         } else {
           let virouBom = false;
-          try { if (temLojaAnomalia(jogadorRpg(RPG, remetente), 'pets', 'seek') && Math.random() < 0.3) virouBom = true; } catch {}
+          try { if (temLojaAnomalia(jogadorRpg(RPG, remetente), 'pets', 'seek') && Math.random() < bonusPetAnomalia(jogadorRpg(RPG, remetente), 'seek', 0.3)) virouBom = true; } catch {}
           if (virouBom) {
             const premioSeek = 800 + Math.floor(Math.random() * 1200);
             try { jogadorRpg(RPG, remetente).moedas += premioSeek; salvarRpgThrottled(); } catch {}
@@ -5193,11 +5204,11 @@ async function iniciar() {
           let novasEn = [];
           try {
             const jogEn = jogadorRpg(RPG, remetente);
-            if (temLojaAnomalia(jogEn, 'pets', 'fantasminha')) premio += 500;
+            if (temLojaAnomalia(jogEn, 'pets', 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 500));
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1000;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
             if (temLojaAnomalia(jogEn, 'pets', 'slender')) {
-              premio += 800;
+              premio += Math.round(bonusPetAnomalia(jogEn, 'slender', 800));
               if (Math.random() < 0.25) {
                 jogEn.anomaliaPaginas = (jogEn.anomaliaPaginas || 0) + 1;
                 if (jogEn.anomaliaPaginas >= 8) {
@@ -5208,7 +5219,7 @@ async function iniciar() {
                 } else notaMaldEn += `\n🎩 Seu *Slender* achou uma Página! (${jogEn.anomaliaPaginas}/8)`;
               }
             }
-            if (temLojaAnomalia(jogEn, 'pets', 'enderman') && Math.random() < 0.2) { premio *= 2; notaMaldEn += `\n⬛ Seu *Enderman* teleportou o prêmio e dobrou tudo!`; }
+            if (temLojaAnomalia(jogEn, 'pets', 'enderman') && Math.random() < bonusPetAnomalia(jogEn, 'enderman', 0.2)) { premio *= 2; notaMaldEn += `\n⬛ Seu *Enderman* teleportou o prêmio e dobrou tudo!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa-rei')) premio *= 3;
             else if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa')) premio *= 2;
             const multEn = multLongaAnomalia(jogEn);
@@ -6829,7 +6840,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const stAn = statsAnomalia(jogAn); stAn.jogadas++;
         const lojaAn = lojaAnomalia(jogAn);
         let avisoEntidadeAn = '';
-        if (temLojaAnomalia(jogAn, 'pets', 'peixe-abissal')) { jogAn.moedas = (jogAn.moedas || 0) + 300; avisoEntidadeAn += '\n🐟 Seu *Peixe Abissal* pescou +300 moedas no escuro!'; }
+        if (temLojaAnomalia(jogAn, 'pets', 'peixe-abissal')) { jogAn.moedas = (jogAn.moedas || 0) + Math.round(bonusPetAnomalia(jogAn, 'peixe-abissal', 300)); avisoEntidadeAn += '\n🐟 Seu *Peixe Abissal* pescou +300 moedas no escuro!'; }
         const invAn = jogAn.anomaliaInvestigacao;
         if (invAn && Array.isArray(invAn.evidencias) && invAn.evidencias.length < 3) {
           const chanceEv = 0.25 + (temLojaAnomalia(jogAn, 'amuletos', 'emf') ? 0.15 : 0);
@@ -6842,13 +6853,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         const persAn = perseguicaoAnomalia.get(chaveEn);
         if (persAn && Date.now() - persAn.ts < 10 * 60000) {
-          if (temLojaAnomalia(jogAn, 'pets', 'scp173') && Math.random() < 0.5) {
+          if (temLojaAnomalia(jogAn, 'pets', 'scp173') && Math.random() < bonusPetAnomalia(jogAn, 'scp173', 0.5)) {
             perseguicaoAnomalia.delete(chaveEn);
             avisoEntidadeAn = `\n🗿 Seu *SCP-173* encarou ${persAn.nome} sem piscar... e a entidade foi embora!`;
           } else {
             avisoEntidadeAn = `\n👁️ *${persAn.nome} ainda tá te seguindo...*`;
             if (!temLojaAnomalia(jogAn, 'armas', 'espingarda') && Math.random() < 0.25) {
-              if (temLojaAnomalia(jogAn, 'pets', 'freddy') && Math.random() < 0.5) {
+              if (temLojaAnomalia(jogAn, 'pets', 'freddy') && Math.random() < bonusPetAnomalia(jogAn, 'freddy', 0.5)) {
                 avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Freddy* assustou ele!';
               } else {
                 try { jogAn.moedas = Math.max(0, (jogAn.moedas || 0) - 200); salvarRpgThrottled(); } catch {}
@@ -6857,7 +6868,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
           }
         } else if (persAn) perseguicaoAnomalia.delete(chaveEn);
-        const chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temLojaAnomalia(jogAn, 'pets', 'herobrine') ? 0.02 : 0));
+        const chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temLojaAnomalia(jogAn, 'pets', 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.02) : 0));
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
@@ -6888,7 +6899,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const idxEfAn = Math.floor(Math.random() * EFEITOS_CURSED.length);
           let ef = EFEITOS_CURSED[idxEfAn];
           let invertidoBullet = false;
-          if (ef.tipo === 'perde' && temLojaAnomalia(jogAn, 'pets', 'bullet') && Math.random() < 0.25) { ef = { ...ef, tipo: 'ganha' }; invertidoBullet = true; }
+          if (ef.tipo === 'perde' && temLojaAnomalia(jogAn, 'pets', 'bullet') && Math.random() < bonusPetAnomalia(jogAn, 'bullet', 0.25)) { ef = { ...ef, tipo: 'ganha' }; invertidoBullet = true; }
           try { registrarDiarioAnomalia(jogAn, 'cursed', idxEfAn); salvarRpgThrottled(); } catch {}
           maldicoesAtivas.set(chaveEn, { nome: ef.nome, tipo: ef.tipo, ts: Date.now() });
           let resultadoEf = '';
@@ -6896,8 +6907,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const jogEf0 = jogadorRpg(RPG, remetente);
           if (ef.tipo === 'perde') {
             if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
-            else if (temLojaAnomalia(jogEf0, 'pets', 'gato') && Math.random() < 0.5) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
-            else if (temLojaAnomalia(jogEf0, 'pets', 'scp173') && Math.random() < 0.6) anuladoEf = '\n🗿 Seu *SCP-173* não se mexeu... e a maldição travou junto!';
+            else if (temLojaAnomalia(jogEf0, 'pets', 'gato') && Math.random() < bonusPetAnomalia(jogEf0, 'gato', 0.5)) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
+            else if (temLojaAnomalia(jogEf0, 'pets', 'scp173') && Math.random() < bonusPetAnomalia(jogEf0, 'scp173', 0.6)) anuladoEf = '\n🗿 Seu *SCP-173* não se mexeu... e a maldição travou junto!';
           }
           try {
             const jog = jogEf0;
@@ -6912,7 +6923,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else if (ef.acao === 'pontos') { jog.pontosSemana = Math.max(0, (jog.pontosSemana || 0) + sinal * ef.valor); resultadoEf = `${sinal > 0 ? '🏆 Você ganhou' : '🏆 Você perdeu'} *${ef.valor} pontos da semana*!`; }
             else { jog.moedas = Math.max(0, jog.moedas + sinal * ef.valor); resultadoEf = sinal > 0 ? `🪙 Você ganhou *${ef.valor} moedas* amaldiçoadas!` : `🪙 Você perdeu *${ef.valor} moedas* pra maldição...`; }
             if (ef.tipo === 'ganha' && temLojaAnomalia(jog, 'exclusivos', 'olho-gato')) { jog.moedas = (jog.moedas || 0) + 300; resultadoEf += ' 🧿 Seu *Olho de Gato* achou +300 moedas escondidas!'; }
-            if (ef.tipo === 'ganha' && temLojaAnomalia(jog, 'pets', 'huggy')) { jog.moedas = (jog.moedas || 0) + 500; resultadoEf += ' 👹 Seu *Huggy Wuggy* te abraçou e achou +500 moedas!'; }
+            if (ef.tipo === 'ganha' && temLojaAnomalia(jog, 'pets', 'huggy')) { jog.moedas = (jog.moedas || 0) + Math.round(bonusPetAnomalia(jog, 'huggy', 500)); resultadoEf += ' 👹 Seu *Huggy Wuggy* te abraçou e achou +500 moedas!'; }
             if (!anuladoEf && !jog.anomaliaLonga && Math.random() < 0.1) {
               const tipoLonga = Math.random() < 0.5 ? 'maldicao' : 'bencao';
               jog.anomaliaLonga = { tipo: tipoLonga, ate: Date.now() + 3 * 24 * 60 * 60000 };
@@ -6973,7 +6984,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const minhas = (jogI.titulos || []).filter((t) => INSIGNIAS_ANOMALIA.some((ins) => ins.titulo === t));
         const faltam = INSIGNIAS_ANOMALIA.filter((ins) => !minhas.includes(ins.titulo));
         const lojaI = lojaAnomalia(jogI);
-        const meusItensI = [...lojaI.pets, ...lojaI.armas, ...lojaI.amuletos, ...lojaI.exclusivos].map((id) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); if (!it) return null; const cp = jogI.anomaliaCopias?.[id]; const tot = it.limitado || it.unico || null; return it.nome + (cp ? ` — cópia #${cp}${tot ? ` de ${tot}` : ''}${cp === 1 ? ' 🥇 PRIMEIRA CÓPIA' : ''}` : ''); }).filter(Boolean);
+        const meusItensI = [...lojaI.pets, ...lojaI.armas, ...lojaI.amuletos, ...lojaI.exclusivos].map((id) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); if (!it) return null; const cp = jogI.anomaliaCopias?.[id]; const tot = it.limitado || it.unico || null; const sh = ehShinyAnomalia(jogI, id) ? ' ✨ SHINY' : ''; return it.nome + sh + (cp ? ` — cópia #${cp}${tot ? ` de ${tot}` : ''}${cp === 1 ? ' 🥇 PRIMEIRA CÓPIA' : ''}` : ''); }).filter(Boolean);
         await responder([
           '🏅 *SUAS INSÍGNIAS DA ANOMALIA*',
           '',
@@ -6982,6 +6993,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           minhas.length ? `✅ Você tem:\n${minhas.map((t) => `• ${t}`).join('\n')}` : 'Você ainda não tem nenhuma. Manda #anomalia pra começar 👻',
           '',
           meusItensI.length ? `🛒 Seus itens da loja (só você usa):\n${meusItensI.map((t) => `• ${t}`).join('\n')}` : '🛒 Você não tem itens da loja ainda. Vê na #lojaanomalia',
+          '',
+          (jogI.anomaliaShiny || []).length ? `✨ *Pets Shiny: ${(jogI.anomaliaShiny || []).length}* — efeito 1.5x! Vê em #shinys` : '✨ Nenhum pet Shiny ainda — 5% de chance ao comprar um pet (15% com Shiny Charm)!',
           '',
           faltam.length ? `🔒 Faltam:\n${faltam.map((ins) => `• ${ins.titulo}`).join('\n')}` : '🎉 Você tem TODAS as insígnias!',
         ].join('\n'));
@@ -6999,7 +7012,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             n++;
             const req = requisitoLojaAnomalia(item, stLj);
             const donoL = (item.unico || item.limitado) ? ` ${donoExclusivoAnomalia(item)}` : '';
-            linhas.push(`${n}. ${item.nome} — *${item.preco.toLocaleString('pt-BR')} moedas*${req ? ` 🔒 (${req})` : ''}${donoL}\n   ${item.desc}`);
+            linhas.push(`${n}. ${item.nome} — *${item.preco.toLocaleString('pt-BR')} moedas* 〔${raridadeAnomalia(item)}〕${req ? ` 🔒 (${req})` : ''}${donoL}\n   ${item.desc}`);
           }
           linhas.push('');
         }
@@ -7043,9 +7056,28 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (!Array.isArray(jogC.titulos)) jogC.titulos = [];
           if (copiaC === 1) { const tit1 = `🥇 Primeira Cópia — ${itemC.nome}`; if (!jogC.titulos.includes(tit1)) jogC.titulos.push(tit1); }
         }
+        let veioShiny = false;
+        if (itemC.cat === 'Pets') {
+          const chanceShiny = temLojaAnomalia(jogC, 'amuletos', 'shiny-charm') ? 0.15 : 0.05;
+          if (Math.random() < chanceShiny) {
+            veioShiny = true;
+            if (!Array.isArray(jogC.anomaliaShiny)) jogC.anomaliaShiny = [];
+            if (!jogC.anomaliaShiny.includes(itemC.id)) jogC.anomaliaShiny.push(itemC.id);
+            if (!Array.isArray(jogC.titulos)) jogC.titulos = [];
+            const titSh = `✨ Shiny — ${itemC.nome}`;
+            if (!jogC.titulos.includes(titSh)) jogC.titulos.push(titSh);
+          }
+        }
         if (['coroa', 'manto', 'coroa-rei', 'lamina', 'dragao'].includes(itemC.id)) { if (!Array.isArray(jogC.titulos)) jogC.titulos = []; const titC = { coroa: '👑 Coroa da Anomalia', manto: '🟨 Manto da Entidade', 'coroa-rei': '👑 Rei Amaldiçoado', lamina: '🗡️ Portador da Lâmina', dragao: '🐉 Domador de Dragão' }[itemC.id]; if (titC && !jogC.titulos.includes(titC)) jogC.titulos.push(titC); }
         salvarRpg(CAMINHO_RPG, RPG);
-        await responder(`🛒 *Comprado: ${itemC.nome}!*${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
+        await responder(`🛒 *Comprado: ${itemC.nome}!*${veioShiny ? '\n✨✨ *PET SHINY!* ✨✨ Seu pet veio BRILHANTE igual Pokémon! Efeito 1.5x mais forte! Título: ✨ Shiny — ' + itemC.nome : ''}${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
+        return;
+      }
+      // #shinys — lista os pets Shiny da pessoa.
+      if (comando === 'shinys') {
+        const jogSh = jogadorRpg(RPG, remetente);
+        const listaSh = (jogSh.anomaliaShiny || []).map((id) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); return it ? `✨ ${it.nome} — efeito 1.5x mais forte` : null; }).filter(Boolean);
+        await responder(listaSh.length ? `✨ *SEUS PETS SHINY* ✨\n\n${listaSh.map((t) => `• ${t}`).join('\n')}\n\nIgual Pokémon: raro, brilhante e mais forte!` : '✨ Você ainda não tem nenhum pet Shiny. Cada pet comprado tem 5% de vir Shiny (15% com o 🌟 Shiny Charm da loja)!');
         return;
       }
       // #menuanomalia — menu de tudo da anomalia.
