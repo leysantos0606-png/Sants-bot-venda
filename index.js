@@ -3734,13 +3734,12 @@ async function iniciar() {
           if (urlB) pendenteB = { busca: `https://www.${urlB}`, quando: Date.now() };
         }
         console.log('Play botão (entrada):', formatoB, 'pendente:', !!pendenteB);
-        sock.sendMessage(chatId, { text: pendenteB ? `🎵 Recebi! Baixando em ${formatoB}...` : '🎵 Recebi o clique, mas não achei a música. Pede o #play de novo.' }).catch(() => {});
         if (pendenteB) {
           sock.ev.emit('messages.upsert', { messages: [{
             key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `playbotao-${Date.now()}` },
             pushName: msg.pushName,
             messageTimestamp: Math.floor(Date.now() / 1000),
-            message: { conversation: `${PREFIXO}play __formato:${formatoB} ${pendenteB.busca}` },
+            message: { conversation: `${PREFIXO}play __formato:${formatoB} ${pendenteB.busca}` }, __quoted: msg,
           }] });
           return;
         }
@@ -4552,7 +4551,7 @@ async function iniciar() {
       if (hashFigBan && ehFigBan(stickerMsg, hashFigBan)) {
         // responder ainda não existe aqui, então manda direto.
         const responderFig = (textoResposta, opcoes = {}) =>
-          sock.sendMessage(chatId, { text: comPrefixo(textoResposta, PREFIXO), ...opcoes }, { quoted: msg });
+          sock.sendMessage(chatId, { text: comPrefixo(textoResposta, PREFIXO), ...opcoes }, { quoted: msg.__quoted || msg });
         if (!ehGrupo(chatId)) {
           await responderFig('🛡️ O ban com figurinha só funciona em grupo.');
           return;
@@ -5590,7 +5589,7 @@ async function iniciar() {
             const extCache = path.extname(arqCache).toLowerCase();
             const mimeCache = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg; codecs=opus', '.opus': 'audio/ogg; codecs=opus' }[extCache] || 'audio/mpeg';
             await responder(`🎵 *${metaCache.titulo || busca}*${metaCache.canal ? `\n🎤 Canal: ${metaCache.canal}` : ''}\n⚡ Do cache da Sants 👻`);
-            await sock.sendMessage(chatId, { audio: fs.readFileSync(path.join(dirCachePlay, arqCache)), mimetype: mimeCache, fileName: `${String(metaCache.titulo || busca).slice(0, 50)}${extCache}` }, { quoted: msg });
+            await sock.sendMessage(chatId, { audio: fs.readFileSync(path.join(dirCachePlay, arqCache)), mimetype: mimeCache, fileName: `${String(metaCache.titulo || busca).slice(0, 50)}${extCache}` }, { quoted: msg.__quoted || msg });
             CONFIG.ultimaMusica = CONFIG.ultimaMusica || {};
             CONFIG.ultimaMusica[chatId] = metaCache.titulo || busca; salvarConfigThrottled();
             return;
@@ -5757,7 +5756,7 @@ async function iniciar() {
           const tituloMusica = infoMusica?.title || busca;
           CONFIG.ultimaMusica = CONFIG.ultimaMusica || {};
           CONFIG.ultimaMusica[chatId] = tituloMusica; salvarConfigThrottled();
-          if (infoMusica) {
+          if (infoMusica && !formatoPlay) {
             const dur = Number(infoMusica.duration) || 0;
             const durTexto = dur
               ? `${Math.floor(dur / 60)}:${String(Math.floor(dur % 60)).padStart(2, '0')}`
@@ -5786,14 +5785,14 @@ async function iniciar() {
           const ext = path.extname(nomeArquivo).toLowerCase();
           const mimetype = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg; codecs=opus', '.opus': 'audio/ogg; codecs=opus' }[ext] || 'audio/mpeg';
           if (formatoPlay === 'video') {
-            await sock.sendMessage(chatId, { video: fs.readFileSync(arquivo), mimetype: 'video/mp4', caption: `🎬 *${tituloMusica}*` }, { quoted: msg });
+            await sock.sendMessage(chatId, { video: fs.readFileSync(arquivo), mimetype: 'video/mp4', caption: `🎬 *${tituloMusica}*` }, { quoted: msg.__quoted || msg });
           } else if (formatoPlay === 'documento') {
-            await sock.sendMessage(chatId, { document: fs.readFileSync(arquivo), mimetype, fileName: `${String(tituloMusica).slice(0, 50)}${ext}` }, { quoted: msg });
+            await sock.sendMessage(chatId, { document: fs.readFileSync(arquivo), mimetype, fileName: `${String(tituloMusica).slice(0, 50)}${ext}` }, { quoted: msg.__quoted || msg });
           } else {
             await sock.sendMessage(
               chatId,
               { audio: fs.readFileSync(arquivo), mimetype, fileName: `${String(tituloMusica).slice(0, 50)}${ext}` },
-              { quoted: msg },
+              { quoted: msg.__quoted || msg },
             );
           }
           try {
@@ -5804,7 +5803,7 @@ async function iniciar() {
               .map((f) => ({ f, t: fs.statSync(path.join(dirCachePlay, f)).mtimeMs })).sort((a, b) => a.t - b.t);
             while (arquivosCache.length > 50) { const velho = arquivosCache.shift(); fs.unlinkSync(path.join(dirCachePlay, velho.f)); try { fs.unlinkSync(path.join(dirCachePlay, velho.f.replace(/\.[^.]+$/, '.json'))); } catch {} }
           } catch {}
-          if (!infoMusica) await responder(assinaturaSants());
+          if (!infoMusica && !formatoPlay) await responder(assinaturaSants());
           // Fila automática: quando esta música acabar (duração dela),
           // manda a próxima da fila sozinha.
           const filaChat = CONFIG.filaMusica?.[chatId] || [];
