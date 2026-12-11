@@ -5056,6 +5056,54 @@ async function iniciar() {
         return;
       }
     }
+    // Resposta do turno de vigia (#trabalhar): 1 = pessoa, 2 = anomalia.
+    {
+      const chaveV = `${chatId}:${remetente}`;
+      const vig = vigiasTrabalho.get(chaveV);
+      const tV = String(texto || '').trim().toLowerCase();
+      if (vig) {
+        const palpite = (tV === '1' || /^(pessoa|humano|humana|deixa|deixa entrar|entra|real|verdade|de verdade)$/.test(tV)) ? 'pessoa'
+          : ((tV === '2' || /^(anomalia|monstro|barra|barrar|nao|não|falso|falsa|impostor|impostora)$/.test(tV)) ? 'anomalia' : null);
+        if (Date.now() - vig.ts >= 10 * 60000) {
+          vigiasTrabalho.delete(chaveV);
+          if (palpite) {
+            await sock.sendMessage(chatId, { text: '👁️ O turno acabou — a pessoa foi embora e você não decidiu. Volta daqui a 1h com #trabalhar.' }, { quoted: msg }).catch(() => {});
+            return;
+          }
+          // Expirou mas nao era resposta: limpa em silencio e deixa o comando seguir.
+        } else if (palpite) {
+          vigiasTrabalho.delete(chaveV);
+          const jV = jogadorRpg(RPG, remetente);
+          const acertou = (palpite === 'pessoa') !== vig.anomalia;
+          if (acertou) {
+            const profissaoV = PROFISSOES_RPG[jV.profissao];
+            const streakV = Math.min(5, (jV.vigiaStreak || 0) + 1);
+            jV.vigiaStreak = streakV;
+            const ganhoV = Math.floor((200 + Math.floor(Math.random() * 301)) * (profissaoV?.bonus || 1) * (eventoFimDeSemana() ? 1.5 : 1) * (1 + 0.1 * (streakV - 1)));
+            jV.moedas = (jV.moedas || 0) + ganhoV;
+            jV.xp = (jV.xp || 0) + 20;
+            progressoMissao(jV, 'trabalhos', 1);
+            progressoMissao(jV, 'moedasGanhas', ganhoV);
+            jV.pontosSemana = (jV.pontosSemana || 0) + 3;
+            const stV = statsAnomalia(jV); stV.vigias = (stV.vigias || 0) + 1;
+            salvarRpgAgora();
+            await sock.sendMessage(chatId, { text: `✅ *ACERTOU!* ${vig.anomalia ? 'Era uma anomalia disfarçada — você barrou ela na porta! 👹' : 'Era uma pessoa de verdade — você deixou entrar. 🧑'}\n\n💼 Salário do turno: *${formatarMoedas(ganhoV)}* + 20 XP${streakV > 1 ? `\n🔥 Sequência: *${streakV} acertos seguidos* (+${(streakV - 1) * 10}% no salário!)` : ''}\n👁️ Identificações certas: *${stV.vigias}*` }, { quoted: msg }).catch(() => {});
+          } else {
+            jV.vigiaStreak = 0;
+            let perdaV = '';
+            if (vig.anomalia) {
+              const roubado = Math.min(100, jV.moedas || 0);
+              jV.moedas = (jV.moedas || 0) - roubado;
+              perdaV = `\n💸 A anomalia entrou e roubou *${formatarMoedas(roubado)}* do prédio — descontaram de você!`;
+            } else perdaV = '\n😤 Você barrou um morador de verdade... ele reclamou com o síndico!';
+            salvarRpgAgora();
+            await sock.sendMessage(chatId, { text: `❌ *ERROU!* ${vig.anomalia ? 'Era uma anomalia — e você deixou ela entrar! 👹' : 'Era uma pessoa de verdade — e você barrou ela na porta! 🧑'}${perdaV}\n\nSem salário nesse turno. Olha melhor nos detalhes na próxima!` }, { quoted: msg }).catch(() => {});
+          }
+          return;
+        }
+      }
+    }
+
     // Resposta do #choices (15 fases, 5 finais).
     {
       const chaveCh = `${chatId}:${remetente}`;
@@ -5387,53 +5435,6 @@ async function iniciar() {
           }
         }
         return;
-      }
-    }
-    // Resposta do turno de vigia (#trabalhar): 1 = pessoa, 2 = anomalia.
-    {
-      const chaveV = `${chatId}:${remetente}`;
-      const vig = vigiasTrabalho.get(chaveV);
-      const tV = String(texto || '').trim().toLowerCase();
-      if (vig) {
-        const palpite = (tV === '1' || /^(pessoa|humano|humana|deixa|deixa entrar|entra|real|verdade|de verdade)$/.test(tV)) ? 'pessoa'
-          : ((tV === '2' || /^(anomalia|monstro|barra|barrar|nao|não|falso|falsa|impostor|impostora)$/.test(tV)) ? 'anomalia' : null);
-        if (Date.now() - vig.ts >= 10 * 60000) {
-          vigiasTrabalho.delete(chaveV);
-          if (palpite) {
-            await sock.sendMessage(chatId, { text: '👁️ O turno acabou — a pessoa foi embora e você não decidiu. Volta daqui a 1h com #trabalhar.' }, { quoted: msg }).catch(() => {});
-            return;
-          }
-          // Expirou mas nao era resposta: limpa em silencio e deixa o comando seguir.
-        } else if (palpite) {
-          vigiasTrabalho.delete(chaveV);
-          const jV = jogadorRpg(RPG, remetente);
-          const acertou = (palpite === 'pessoa') !== vig.anomalia;
-          if (acertou) {
-            const profissaoV = PROFISSOES_RPG[jV.profissao];
-            const streakV = Math.min(5, (jV.vigiaStreak || 0) + 1);
-            jV.vigiaStreak = streakV;
-            const ganhoV = Math.floor((200 + Math.floor(Math.random() * 301)) * (profissaoV?.bonus || 1) * (eventoFimDeSemana() ? 1.5 : 1) * (1 + 0.1 * (streakV - 1)));
-            jV.moedas = (jV.moedas || 0) + ganhoV;
-            jV.xp = (jV.xp || 0) + 20;
-            progressoMissao(jV, 'trabalhos', 1);
-            progressoMissao(jV, 'moedasGanhas', ganhoV);
-            jV.pontosSemana = (jV.pontosSemana || 0) + 3;
-            const stV = statsAnomalia(jV); stV.vigias = (stV.vigias || 0) + 1;
-            salvarRpgAgora();
-            await sock.sendMessage(chatId, { text: `✅ *ACERTOU!* ${vig.anomalia ? 'Era uma anomalia disfarçada — você barrou ela na porta! 👹' : 'Era uma pessoa de verdade — você deixou entrar. 🧑'}\n\n💼 Salário do turno: *${formatarMoedas(ganhoV)}* + 20 XP${streakV > 1 ? `\n🔥 Sequência: *${streakV} acertos seguidos* (+${(streakV - 1) * 10}% no salário!)` : ''}\n👁️ Identificações certas: *${stV.vigias}*` }, { quoted: msg }).catch(() => {});
-          } else {
-            jV.vigiaStreak = 0;
-            let perdaV = '';
-            if (vig.anomalia) {
-              const roubado = Math.min(100, jV.moedas || 0);
-              jV.moedas = (jV.moedas || 0) - roubado;
-              perdaV = `\n💸 A anomalia entrou e roubou *${formatarMoedas(roubado)}* do prédio — descontaram de você!`;
-            } else perdaV = '\n😤 Você barrou um morador de verdade... ele reclamou com o síndico!';
-            salvarRpgAgora();
-            await sock.sendMessage(chatId, { text: `❌ *ERROU!* ${vig.anomalia ? 'Era uma anomalia — e você deixou ela entrar! 👹' : 'Era uma pessoa de verdade — e você barrou ela na porta! 🧑'}${perdaV}\n\nSem salário nesse turno. Olha melhor nos detalhes na próxima!` }, { quoted: msg }).catch(() => {});
-          }
-          return;
-        }
       }
     }
     // Resposta de enigma da #anomalia.
