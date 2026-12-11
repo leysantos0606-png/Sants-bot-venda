@@ -741,6 +741,7 @@ export function textoMenuRpg(dono, prefixo = '!') {
       '┃   ↳ Pensa num personagem que ela adivinha',
       '┃',
       '┃ ⌁ !anomalia',
+      '┃ ⌁ !choices',
       '┃   ↳ Acontecimento aleatório, às vezes com enigma',
       '┃ ⌁ !confess',
       '┃   ↳ Confissão anônima (no privado)',

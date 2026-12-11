@@ -980,6 +980,33 @@ const ESCOLHAS_ANOMALIA = [
 ];
 const escolhasPendentes = new Map();
 
+const CHOICES_FASES = [
+  { texto: 'Você acordou num labirinto de pedra sob a lua cheia. Dois corredores: um com tochas acesas, outro totalmente escuro.', opcoes: ['🔥 Corredor das tochas', '🌑 Corredor escuro'] },
+  { texto: 'Uma porta de madeira range. Atrás dela, risadas. Ao lado, uma escada descendo pro subsolo.', opcoes: ['🚪 Abrir a porta', '⬇️ Descer a escada'] },
+  { texto: 'Um rio subterrâneo corta o caminho. Uma ponte de corda podre e pedras escorregadias.', opcoes: ['🌉 Ponte de corda', '🪨 Pular nas pedras'] },
+  { texto: 'Uma estátua de anjo chorando sangue segura uma chave e uma espada.', opcoes: ['🗝️ Pegar a chave', '🗡️ Pegar a espada'] },
+  { texto: 'Sussurros chamam seu nome da esquerda. Silêncio absoluto à direita.', opcoes: ['👂 Seguir os sussurros', '🤫 Ir pro silêncio'] },
+  { texto: 'Uma sala com espelhos por todos os lados. Um deles mostra você mais velho, outro mostra você morto.', opcoes: ['🪞 Espelho do velho', '💀 Espelho do morto'] },
+  { texto: 'Um baú trancado com correntes e uma fonte de água negra borbulhando.', opcoes: ['📦 Forçar o baú', '⛲ Beber da fonte'] },
+  { texto: 'Pegadas molhadas vão pra uma caverna. Pegadas de terra vão pra uma torre.', opcoes: ['🕳️ Caverna', '🏰 Torre'] },
+  { texto: 'Uma bruxa oferece um mapa em troca de um segredo seu. Um corvo oferece guiar você de graça.', opcoes: ['🧙 Aceitar o mapa', '🐦‍⬛ Seguir o corvo'] },
+  { texto: 'Duas portas idênticas. Numa, cheiro de flores. Na outra, cheiro de enxofre.', opcoes: ['🌸 Porta das flores', '🔥 Porta do enxofre'] },
+  { texto: 'Um relógio gigante marca meia-noite. Os ponteiros começam a andar pra trás.', opcoes: ['🕰️ Esperar', '🏃 Correr'] },
+  { texto: 'Uma ponte sobre um abismo. Do outro lado, uma luz quente. Embaixo, olhos brilhando.', opcoes: ['🌉 Atravessar a ponte', '🧗 Descer pelo abismo'] },
+  { texto: 'Uma sala de trono vazia. A coroa do rei morto flutua sobre o assento.', opcoes: ['👑 Pegar a coroa', '🚶 Passar direto'] },
+  { texto: 'A Sants aparece com a lanterna: "Última chance de voltar, mortal..." Atrás dela, a saída. À frente, a porta final.', opcoes: ['🏮 Voltar com a Sants', '🚪 Porta final'] },
+  { texto: 'A porta final tem duas fechaduras: uma de ouro, uma de osso. Só uma chave gira.', opcoes: ['🔑 Fechadura de ouro', '🦴 Fechadura de osso'] },
+];
+const CHOICES_FINAIS = [
+  { titulo: '💀 *FINAL 1/5 — ALMA PERDIDA*', texto: 'A porta se fechou atrás de você pra sempre. Agora você é mais um sussurro no labirinto...', premio: 0 },
+  { titulo: '🌑 *FINAL 2/5 — MARCA DA ESCURIDÃO*', texto: 'Você escapou, mas a escuridão ficou em você. Toda meia-noite, você ouve seu nome sussurrado.', premio: 500 },
+  { titulo: '👻 *FINAL 3/5 — SOBREVIVENTE*', texto: 'Você saiu vivo, tremendo, com a roupa rasgada. A Sants riu: "quase virou fantasma igual eu!"', premio: 1500 },
+  { titulo: '🏆 *FINAL 4/5 — CAÇADOR DE TESOUROS*', texto: 'Você escapou carregando o tesouro do labirinto! As criaturas da noite agora te respeitam.', premio: 3000 },
+  { titulo: '👑 *FINAL 5/5 — LENDA DO LABIRINTO*', texto: 'Você dominou o labirinto e saiu como lenda! Até a Sants fez reverência com a lanterna.', premio: 6000 },
+];
+const choicesPendentes = new Map();
+
+
 const EFEITOS_CURSED = [
   { nome: '👁️ Olho que Tudo Vê', texto: 'Um olho se abriu na sua testa. Você enxerga coisas que não devia...', tipo: 'perde', valor: 300 },
   { nome: '🩸 Sangue Frio', texto: 'Seu sangue gelou. Suas moedas escorreram dos bolsos como gelo derretendo.', tipo: 'perde', valor: 500 },
@@ -4214,6 +4241,27 @@ async function iniciar() {
         return;
       }
     }
+    // Resposta do #choices (15 fases, 5 finais).
+    {
+      const chaveCh = `${chatId}:${remetente}`;
+      const ch = choicesPendentes.get(chaveCh);
+      const tCh = String(texto || '').trim();
+      if (ch && /^[12]$/.test(tCh) && Date.now() - ch.ts < 15 * 60000) {
+        if (tCh === (ch.pesos ? ch.pesos[ch.fase] : '1')) ch.pontos++;
+        ch.fase++;
+        if (ch.fase < CHOICES_FASES.length) {
+          const fase = (ch.ordem || CHOICES_FASES)[ch.fase];
+          await sock.sendMessage(chatId, { text: `🌀 *CHOICES — Fase ${ch.fase + 1}/15*\n\n${fase.texto}\n\n*1)* ${fase.opcoes[0]}\n*2)* ${fase.opcoes[1]}` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        choicesPendentes.delete(chaveCh);
+        const indiceFinal = ch.pontos <= 3 ? 0 : ch.pontos <= 6 ? 1 : ch.pontos <= 9 ? 2 : ch.pontos <= 12 ? 3 : 4;
+        const final = CHOICES_FINAIS[indiceFinal];
+        if (final.premio > 0) { try { jogadorRpg(RPG, remetente).moedas += final.premio; salvarRpgThrottled(); } catch {} }
+        await sock.sendMessage(chatId, { text: `${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n👻 Jogar de novo? #choices` }, { quoted: msg }).catch(() => {});
+        return;
+      }
+    }
     // Resposta de escolha/labirinto da #anomalia.
     {
       const chaveEsc = `${chatId}:${remetente}`;
@@ -5739,6 +5787,26 @@ async function iniciar() {
       }
 
 
+      // #choices — labirinto de 15 fases, 5 finais.
+      if (comando === 'choices' || comando === 'escolhas' || comando === 'labirinto') {
+        const chaveCh = `${chatId}:${remetente}`;
+        const ordemCh = [...CHOICES_FASES.slice(0, -1)].sort(() => Math.random() - 0.5);
+        ordemCh.push(CHOICES_FASES[CHOICES_FASES.length - 1]);
+        const pesosCh = ordemCh.map(() => (Math.random() < 0.5 ? '1' : '2'));
+        choicesPendentes.set(chaveCh, { fase: 0, pontos: 0, ts: Date.now(), ordem: ordemCh, pesos: pesosCh });
+        const fase = ordemCh[0];
+        await responder(`🌀 *CHOICES* 🌀
+👻 15 fases, 5 finais possíveis. Suas escolhas decidem seu destino...
+
+*Fase 1/15*
+${fase.texto}
+
+*1)* ${fase.opcoes[0]}
+*2)* ${fase.opcoes[1]}
+
+Responde *1* ou *2*.`);
+        return;
+      }
       // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
       if (comando === 'anomalia') {
         const chaveEn = `${chatId}:${remetente}`;
