@@ -975,6 +975,17 @@ const ANOMALIAS = [
   '🎴 Na cabana do Leshy, o baralho te desafiou: sangue ou ossos? Você apostou um dente e ganhou.',
   '🐶 O Bullet latiu na floresta de Blair Witch. Tem algo nas árvores. Ele farejou e voltou com um item pra você.',
 ];
+// 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
+const ANOMALIAS_NATAL = [
+  '🎄 A árvore de Natal do grupo piscou três vezes... na terceira, todas as bolas viraram olhos.',
+  '🎅 O Papai Noel passou voando, mas o trenó tava vazio e as renas olhavam pra você.',
+  '🎁 Um presente apareceu no meio do grupo. Ninguém sabe quem deixou. Ele tá quente.',
+  '🔔 O sino de Natal tocou à meia-noite... mas são 3 da tarde. Alguém tá contando os dias.',
+  '⛄ O boneco de neve na janela tá sorrindo. Ele não tava sorrindo antes.',
+  '🕯️ As luzes de Natal piscaram na ordem errada e formaram uma palavra: FUJA.',
+];
+const INDICE_NATAL_EV = ANOMALIAS.length;
+ANOMALIAS.push(...ANOMALIAS_NATAL);
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
   { texto: '🕯️ Uma vela que nunca apaga sussurra: "Quanto mais de mim você tira, maior eu fico. O que sou eu?"', respostas: ['buraco', 'cova'], dica: 'Cavar...' },
@@ -1174,6 +1185,31 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'A Figure tá na biblioteca, cega, mas ouvindo tudo. Cada passo seu ecoa no silêncio.', opcoes: ['📚 Andar devagar na biblioteca', '🔑 Pegar a chave correndo'] },
   ]},
 ];
+// 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
+const LABIRINTOS_NATAL = [
+  { titulo: '🎄 *A ÁRVORE AMALDIÇOADA*', passos: [
+    { texto: 'Você acordou numa sala escura, só a árvore de Natal acesa. As bolas se mexem sozinhas e a estrela do topo pisca pra você.', opcoes: ['🎄 Chegar perto da árvore', '🕯️ Acender uma vela'] },
+    { texto: 'Debaixo da árvore, presentes embrulhados... um deles respira. A lareira apagou sozinha.', opcoes: ['🎁 Abrir o presente que respira', '🔥 Reacender a lareira'] },
+    { texto: 'A estrela caiu no chão e virou um olho. O trenó lá fora passa sem ninguém guiando.', opcoes: ['👁️ Pegar a estrela-olho', '🛷 Seguir o trenó'] },
+  ]},
+  { titulo: '🎅 *A OFICINA DO PAPAI NOEL*', passos: [
+    { texto: 'A oficina do Papai Noel tá vazia... mas os brinquedos na esteira se mexem sozinhos. Um boneco te acena.', opcoes: ['🧸 Falar com o boneco', '⚙️ Desligar a esteira'] },
+    { texto: 'O saco de presentes tá aberto e vazio. Uma lista de "crianças más" com o seu nome nela.', opcoes: ['📜 Rasgar a lista', '🎒 Entrar no saco'] },
+    { texto: 'O trenó decola sozinho e as renas têm olhos vermelhos. O Papai Noel aparece... sem rosto.', opcoes: ['🦌 Montar no trenó', '🎅 Encarar o Papai Noel'] },
+  ]},
+  { titulo: '🛍️ *O SHOPPING DE NATAL*', passos: [
+    { texto: 'O shopping fechou há anos, mas a música de Natal toca ao contrário e as luzes piscam. Um manequim te observa.', opcoes: ['🎵 Seguir a música', '🛍️ Entrar na loja de brinquedos'] },
+    { texto: 'A praça de alimentação tá vazia. Uma mesa posta com panetone... e um bilhete: "come".', opcoes: ['🍞 Comer o panetone', '🎄 Se esconder atrás da árvore gigante'] },
+    { texto: 'O Papai Noel do shopping levanta da cadeira. A barba dele é feita de fios de luz piscando.', opcoes: ['🎅 Sentar no colo dele', '🏃 Correr pra saída de emergência'] },
+  ]},
+  { titulo: '⛄ *O BONECO DE NEVE*', passos: [
+    { texto: 'Neve até o joelho numa floresta silenciosa. Um boneco de neve te olha... e piscou.', opcoes: ['⛄ Falar com o boneco', '🌲 Entrar na floresta'] },
+    { texto: 'Uma cabana com luz acesa e chaminé fumegando. Pegadas na neve entram... e não saem.', opcoes: ['🏚️ Entrar na cabana', '👣 Seguir as pegadas'] },
+    { texto: 'O boneco de neve tá na sua frente agora. A cenoura dele aponta pra você como um dedo.', opcoes: ['🥕 Tirar a cenoura dele', '🔥 Acender uma fogueira'] },
+  ]},
+];
+const INDICE_NATAL_LAB = ESCOLHAS_ANOMALIA.length;
+ESCOLHAS_ANOMALIA.push(...LABIRINTOS_NATAL);
 const escolhasPendentes = new Map();
 
 const CHOICES_FASES = [
@@ -1469,7 +1505,7 @@ function diarioAnomalia(jog) {
 }
 function registrarDiarioAnomalia(jog, cat, idx) { const d = diarioAnomalia(jog); if (!d[cat].includes(idx)) d[cat].push(idx); }
 function dataHojeAnomalia() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
-function eventoDoDiaAnomalia() { const dt = dataHojeAnomalia(); let h = 0; for (const c of dt) h = (h * 31 + c.charCodeAt(0)) % 100000; return h % ANOMALIAS.length; }
+function eventoDoDiaAnomalia() { const dt = dataHojeAnomalia(); let h = 0; for (const c of dt) h = (h * 31 + c.charCodeAt(0)) % 100000; return h % INDICE_NATAL_EV; }
 const MISSOES_SEMANAIS_ANOMALIA = [
   { titulo: '🌀 Viciado da Semana', desc: 'Jogue #anomalia 10 vezes', tipo: 'jogadas', meta: 10, premioMoedas: 10000, premioGold: 50 },
   { titulo: '🟨 Fugitivo da Semana', desc: 'Escape dos Backrooms 2 vezes', tipo: 'escapes', meta: 2, premioMoedas: 15000, premioGold: 80 },
@@ -2157,6 +2193,15 @@ function eventoNatalAtivo(agora = Date.now()) {
   return mes === 12 && dia <= 25;
 }
 const PRESENTES_NATAL_PETS = ['gato', 'morcego', 'fantasminha', 'freddy', 'huggy', 'enderman'];
+// 🎄 Sorteio natalino: durante o evento, 30% de cair ambiente/evento de Natal.
+function sortearIndiceLabirintoAnomalia() {
+  if (eventoNatalAtivo() && Math.random() < 0.3) return INDICE_NATAL_LAB + Math.floor(Math.random() * LABIRINTOS_NATAL.length);
+  return Math.floor(Math.random() * INDICE_NATAL_LAB);
+}
+function sortearIndiceEventoAnomalia() {
+  if (eventoNatalAtivo() && Math.random() < 0.3) return INDICE_NATAL_EV + Math.floor(Math.random() * ANOMALIAS_NATAL.length);
+  return Math.floor(Math.random() * INDICE_NATAL_EV);
+}
 function abrirPresenteNatal(jog) {
   const loja = lojaAnomalia(jog);
   const r = Math.random() * 100;
@@ -7152,7 +7197,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         const sorteioAn = Math.random();
         if (sorteioAn < 0.25) {
-          const indice = Math.floor(Math.random() * ESCOLHAS_ANOMALIA.length);
+          const indice = sortearIndiceLabirintoAnomalia();
           try { registrarDiarioAnomalia(jogAn, 'labirintos', indice); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           const cenario = ESCOLHAS_ANOMALIA[indice];
           const ehBRAn = cenario.titulo.includes('BACKROOMS');
@@ -7213,7 +7258,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${resultadoEf}${anuladoEf}${invertidoBullet ? '\n🐶 Seu *Bullet* latiu e inverteu a maldição em sorte!' : ''}\n👻 Você está amaldiçoado por 10 minutos.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `Efeito cursed: ${ef.nome}. ${ef.texto}`); } catch {} }
         } else {
-          const idxEvAn = Math.floor(Math.random() * ANOMALIAS.length);
+          const idxEvAn = sortearIndiceEventoAnomalia();
           const ev = ANOMALIAS[idxEvAn];
           let bonusDiaAn = '';
           const premioEvAn = 150 + Math.floor(Math.random() * 251);
@@ -7227,7 +7272,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // #anomaliagrupo — enigma pro grupo todo: primeiro que acertar ganha.
       if (comando === 'anomaliagrupo') {
         const enG2 = ENIGMAS_ANOMALIA[Math.floor(Math.random() * ENIGMAS_ANOMALIA.length)];
-        const evG = ANOMALIAS[Math.floor(Math.random() * ANOMALIAS.length)];
+        const evG = ANOMALIAS[sortearIndiceEventoAnomalia()];
         enigmasGrupo.set(chatId, { ...enG2, ts: Date.now() });
         await responder(`🌀 *ANOMALIA EM GRUPO* 🌀\n\n${evG}\n\n👥 E tem enigma pra todo mundo:\n${enG2.texto}\n\n🏆 *Quem acertar primeiro ganha 2.000 moedas!* Responde aqui no grupo.`);
         return;
