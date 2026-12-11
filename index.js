@@ -6179,7 +6179,10 @@ async function iniciar() {
         else if (/pular|nova|outra/.test(argCh)) {
           const naoJogadas = CHOICES_HISTORIAS.filter((h) => !progressoCh.jogadas.includes(h.nome));
           historiaCh = (naoJogadas.length ? naoJogadas : CHOICES_HISTORIAS)[Math.floor(Math.random() * (naoJogadas.length || CHOICES_HISTORIAS.length))];
-        } else historiaCh = CHOICES_HISTORIAS[Math.floor(Math.random() * CHOICES_HISTORIAS.length)];
+        } else {
+          const naoJogadas2 = CHOICES_HISTORIAS.filter((h) => !progressoCh.jogadas.includes(h.nome));
+          historiaCh = (naoJogadas2.length ? naoJogadas2 : CHOICES_HISTORIAS)[Math.floor(Math.random() * (naoJogadas2.length || CHOICES_HISTORIAS.length))];
+        }
         const jaJogouHistoria = progressoCh.jogadas.includes(historiaCh.nome);
         let faseInicialEfetiva = faseInicialCh;
         if (faseInicialCh > 1 && !jaJogouHistoria) {
