@@ -6161,6 +6161,19 @@ ${molduraChoices(historiaCh.nome, faseInicialCh, textoChoices(choicesPendentes.g
         }
         return;
       }
+      if (comando === 'rvchoices' || comando === 'cancelarchoices' || comando === 'cancelar' && false) {
+        const papelRv = await motivoProtegido(sock, remetente);
+        if (papelRv !== 'dono' && papelRv !== 'subdona') {
+          await responder('🚫 Só o mestre e a mãe podem cancelar uma história do Choices.');
+          return;
+        }
+        const ativos = [...choicesPendentes.keys()].filter((k) => k.startsWith(chatId + ':'));
+        if (!ativos.length) { await responder('👻 Ninguém tá jogando Choices aqui agora.'); return; }
+        const nomes = ativos.map((k) => { const c = choicesPendentes.get(k); return c ? `${c.nomeJogador} (${c.historia} — fase ${c.fase + 1}/15)` : k; });
+        ativos.forEach((k) => choicesPendentes.delete(k));
+        await responder(`🛑 *Choices cancelado pelo ${papelRv === 'dono' ? 'mestre' : 'mãe'}.*\n\nHistória(s) encerrada(s):\n${nomes.map((n) => '• ' + n).join('\n')}\n\nQuem quiser joga de novo com #choices`);
+        return;
+      }
       // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
       if (comando === 'anomalia') {
         const chaveEn = `${chatId}:${remetente}`;
