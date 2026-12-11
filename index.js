@@ -2475,9 +2475,18 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     await sock.sendPresenceUpdate?.('composing', chatId).catch(() => {});
     const med = ultimoMedidor.get(chatId);
     const falaDoMedidor = /%|medidor|porcentagem|resultado/i.test(textoUsuario);
-    const textoComContexto = med && falaDoMedidor && agora - med.quando < 10 * 60 * 1000
+    const citadaCtx = contextoDaMensagem(msg)?.quotedMessage || {};
+    const textoCitadaCtx = citadaCtx.conversation || citadaCtx.extendedTextMessage?.text || citadaCtx.imageMessage?.caption || '';
+    const chaveJogoCtx = `${chatId}:${remetente}`;
+    let contextoJogo = '';
+    if (/ANOMALIA DETECTADA|LABIRINTO|HALLOWEEN|CEMITÉRIO|FLORESTA SOMBRIA|DESCOBERTA MACABRA|EFEITO CURSED/i.test(textoCitadaCtx) || enigmasPendentes.has(chaveJogoCtx) || escolhasPendentes.has(chaveJogoCtx) || maldicoesAtivas.has(chaveJogoCtx)) {
+      contextoJogo = `[Contexto de jogo: a pessoa está reagindo à ANOMALIA que você acabou de gerar pra ela no comando #anomalia (acontecimento de terror/enigma/labirinto de escolhas/efeito cursed). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja como a Sants que criou a anomalia: zoa, assusta de brincadeira, comenta o que aconteceu no jogo. NÃO pergunte o que o mestre ou o Haru fizeram, NÃO finja que não sabe do que ela tá falando.]\n`;
+    } else if (/AKINATOR|Pergunta \d+|palpite/i.test(textoCitadaCtx) || jogosAkinator.has(chaveJogoCtx)) {
+      contextoJogo = `[Contexto de jogo: a pessoa está no meio do jogo Akinator com você (você adivinhando o personagem dela). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja dentro do jogo, sem esquecer dele.]\n`;
+    }
+    const textoComContexto = contextoJogo + (med && falaDoMedidor && agora - med.quando < 10 * 60 * 1000
       ? `[Contexto: você acabou de medir OUTRA PESSOA, @${med.alvo.split('@')[0]}, no Medidor ${med.nome}: o resultado foi ${med.pct}% PARA ESSA PESSOA, não para você. A porcentagem é dela, nunca sua. Se ela reagir tipo "só ${med.pct}%?", está falando do resultado dela. Responda zoando ou consolando ela pelo resultado dela, sem dizer que a porcentagem é sua.]\n${textoUsuario}`
-      : textoUsuario;
+      : textoUsuario);
     // Contexto de quem fala / pra quem a frase foi: a marcação some do
     // texto limpo, então recoloca aqui — senão ela toma pra si frase
     // marcada pra outra pessoa e chama membro comum de chefinha.
