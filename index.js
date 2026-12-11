@@ -6141,13 +6141,24 @@ async function iniciar() {
 💬 "Você voltou. Eu contei: é a ${memoriaParanoia.partidas}ª vez que você me coloca aqui. Você já me deixou morrer ${memoriaParanoia.mortes} vez(es)${memoriaParanoia.desistencias ? `, desistiu de mim ${memoriaParanoia.desistencias} vez(es) no meio` : ''}. Não finge que é a primeira vez. Eu lembro de tudo."`;
         }
         await responder(`🏮 *CHOICES* 🏮
-👻 ${String(msg.pushName || 'você')}, isso não é um personagem. É você. Seu coração tá batendo forte — 15 fases, 6 finais escondidos e cada escolha é sua, sem volta.
+👻 ${(() => { try { return jogadorRpg(RPG, remetente).choicesPlatina ? '👑🏆 ' : ''; } catch { return ''; } })()}${String(msg.pushName || 'você')}, isso não é um personagem. É você. Seu coração tá batendo forte — 15 fases, 6 finais escondidos e cada escolha é sua, sem volta.
 🧑‍🤝‍🧑 Ao seu lado: ${companheiroCh}${aberturaExtra}
 📚 Histórias zeradas: *${progressoCh.zeradas.length}/${CHOICES_HISTORIAS.length}*${progressoCh.zeradas.length ? ` (${progressoCh.zeradas.join(', ')})` : ''}
 🔓 Finais: ${(() => { try { const fin = jogadorRpg(RPG, remetente).finaisChoices || []; return ['1','2','3','4','5','secreto'].map((k) => fin.includes(k) ? (k === 'secreto' ? '🌟✅' : k + '✅') : (k === 'secreto' ? '🌟🔒' : k + '🔒')).join(' · '); } catch { return ''; } })()}
 💡 Já jogou essa? *#choices pular* troca pra uma nova · *#choices 1-9* escolhe a história · *#choices fase 5* começa da fase que quiser
 
 ${molduraChoices(historiaCh.nome, faseInicialCh, textoChoices(choicesPendentes.get(chaveCh), fase.texto), fase.opcoes)}`);
+        return;
+      }
+      if (comando === 'trofeu' || comando === 'lenda' || comando === 'platina') {
+        const jogT = jogadorRpg(RPG, remetente);
+        if (jogT.choicesPlatina) {
+          await responder(`🏆👑 *TROFÉU DA LENDA* 👑🏆\n\n👤 @${remetente.split('@')[0]}\n🌟 *LENDA DO CHOICES*\n\nZerou as 9 histórias. Desbloqueou os 6 finais.\nSó quem platinou tem essa coroa — olha no #statusrpg, tá lá pra todo mundo ver.\n\n🪙 500.000 moedas · 💛 50.000 Gold · 👑 Título exclusivo`, { mentions: [remetente] });
+        } else {
+          const zeradas = (jogT.choicesProgresso?.zeradas || []).length;
+          const finais = (jogT.finaisChoices || []).length;
+          await responder(`🏆 *TROFÉU DA LENDA* — ainda não é seu\n\n📚 Histórias zeradas: ${zeradas}/9\n🔓 Finais: ${finais}/6\n\nPlatina tudo e a coroa 👑🏆 aparece no seu #statusrpg pra todo mundo ver que só você (e mais uns 5) tem.`);
+        }
         return;
       }
       // #anomalia — acontecimento aleatório, às vezes com enigma escondido.
