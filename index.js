@@ -3679,6 +3679,111 @@ async function iniciarCorrida(jogo) {
   jogo.timer = setTimeout(() => rodarCorrida(jogo), 5000);
 }
 
+// --- Quiz do Milhão ---
+const ESCADA_MILHAO = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 15000, 30000];
+const PERGUNTAS_MILHAO = [
+  { p: 'Qual é a capital do Brasil?', o: ['São Paulo', 'Brasília', 'Rio de Janeiro', 'Salvador'], c: 1 },
+  { p: 'Quantos lados tem um triângulo?', o: ['2', '3', '4', '5'], c: 1 },
+  { p: 'Qual planeta é conhecido como Planeta Vermelho?', o: ['Vênus', 'Júpiter', 'Marte', 'Saturno'], c: 2 },
+  { p: 'Quem pintou a Mona Lisa?', o: ['Van Gogh', 'Picasso', 'Da Vinci', 'Monet'], c: 2 },
+  { p: 'Qual é o maior oceano do mundo?', o: ['Atlântico', 'Índico', 'Ártico', 'Pacífico'], c: 3 },
+  { p: 'Em que ano o Brasil foi descoberto pelos portugueses?', o: ['1500', '1492', '1600', '1822'], c: 0 },
+  { p: 'Qual animal é o maior mamífero terrestre?', o: ['Hipopótamo', 'Elefante africano', 'Girafa', 'Rinoceronte'], c: 1 },
+  { p: 'Quantos minutos tem uma hora e meia?', o: ['60', '80', '90', '120'], c: 2 },
+  { p: 'Qual é o símbolo químico da água?', o: ['CO2', 'H2O', 'O2', 'NaCl'], c: 1 },
+  { p: 'Quem escreveu Dom Casmurro?', o: ['Machado de Assis', 'José de Alencar', 'Clarice Lispector', 'Monteiro Lobato'], c: 0 },
+  { p: 'Qual é a moeda do Japão?', o: ['Won', 'Yuan', 'Iene', 'Ringgit'], c: 2 },
+  { p: 'Quantos jogadores um time de futebol coloca em campo?', o: ['9', '10', '11', '12'], c: 2 },
+  { p: 'Qual é o rio mais longo do Brasil?', o: ['São Francisco', 'Paraná', 'Amazonas', 'Tocantins'], c: 2 },
+  { p: 'Qual gás as plantas absorvem da atmosfera?', o: ['Oxigênio', 'Nitrogênio', 'Gás carbônico', 'Hidrogênio'], c: 2 },
+  { p: 'Em qual continente fica o Egito?', o: ['Ásia', 'África', 'Europa', 'Oceania'], c: 1 },
+  { p: 'Quantos dias tem um ano bissexto?', o: ['364', '365', '366', '367'], c: 2 },
+  { p: 'Qual instrumento mede a temperatura?', o: ['Barômetro', 'Termômetro', 'Altímetro', 'Higrômetro'], c: 1 },
+  { p: 'Quem foi o primeiro presidente do Brasil?', o: ['Getúlio Vargas', 'Deodoro da Fonseca', 'Juscelino Kubitschek', 'Dom Pedro II'], c: 1 },
+  { p: 'Qual é o menor número primo?', o: ['0', '1', '2', '3'], c: 2 },
+  { p: 'Qual ave não voa e vive na Antártida?', o: ['Avestruz', 'Pinguim', 'Ema', 'Kiwi'], c: 1 },
+  { p: 'Quantos estados tem o Brasil?', o: ['24', '25', '26', '27'], c: 2 },
+  { p: 'Qual é a velocidade da luz no vácuo (aprox.)?', o: ['300 mil km/s', '150 mil km/s', '1 milhão km/s', '30 mil km/s'], c: 0 },
+  { p: 'Quem compôs a Nona Sinfonia?', o: ['Mozart', 'Bach', 'Beethoven', 'Chopin'], c: 2 },
+  { p: 'Qual país tem a maior população do mundo?', o: ['China', 'Índia', 'EUA', 'Indonésia'], c: 1 },
+  { p: 'Qual é o osso mais longo do corpo humano?', o: ['Úmero', 'Fêmur', 'Tíbia', 'Rádio'], c: 1 },
+  { p: 'Em que ano o homem pisou na Lua pela primeira vez?', o: ['1959', '1969', '1975', '1981'], c: 1 },
+  { p: 'Qual é o principal ingrediente do guacamole?', o: ['Tomate', 'Abacate', 'Cebola', 'Pimentão'], c: 1 },
+  { p: 'Quantos continentes existem (modelo mais usado)?', o: ['5', '6', '7', '8'], c: 2 },
+  { p: 'Qual língua é falada no Egito?', o: ['Persa', 'Árabe', 'Turco', 'Hebraico'], c: 1 },
+  { p: 'Qual é o metal líquido em temperatura ambiente?', o: ['Chumbo', 'Mercúrio', 'Estanho', 'Zinco'], c: 1 },
+  { p: 'Quem escreveu Os Lusíadas?', o: ['Fernando Pessoa', 'Luís de Camões', 'Eça de Queirós', 'Gil Vicente'], c: 1 },
+  { p: 'Qual seleção venceu a primeira Copa do Mundo?', o: ['Brasil', 'Argentina', 'Uruguai', 'Itália'], c: 2 },
+  { p: 'Qual é a maior floresta tropical do mundo?', o: ['Congo', 'Amazônia', 'Bornéu', 'Mata Atlântica'], c: 1 },
+  { p: 'Quantos graus tem um ângulo reto?', o: ['45', '90', '180', '360'], c: 1 },
+  { p: 'Qual elemento tem símbolo Fe?', o: ['Chumbo', 'Ferro', 'Flúor', 'Fósforo'], c: 1 },
+  { p: 'Qual cidade é conhecida como Cidade Luz?', o: ['Londres', 'Roma', 'Paris', 'Madri'], c: 2 },
+  { p: 'Qual animal põe o maior ovo do mundo?', o: ['Avestruz', 'Águia', 'Crocodilo', 'Tartaruga'], c: 0 },
+  { p: 'Em qual país fica a Torre de Pisa?', o: ['França', 'Espanha', 'Itália', 'Grécia'], c: 2 },
+  { p: 'Qual é o processo pelo qual a planta produz alimento?', o: ['Respiração', 'Fotossíntese', 'Fermentação', 'Digestão'], c: 1 },
+  { p: 'Quantos corações tem um polvo?', o: ['1', '2', '3', '4'], c: 2 },
+  { p: 'Qual foi a primeira capital do Brasil?', o: ['Rio de Janeiro', 'Salvador', 'São Paulo', 'Recife'], c: 1 },
+  { p: 'Qual planeta tem os anéis mais visíveis?', o: ['Júpiter', 'Urano', 'Saturno', 'Netuno'], c: 2 },
+  { p: 'Quem inventou o telefone (patente)?', o: ['Edison', 'Graham Bell', 'Tesla', 'Marconi'], c: 1 },
+  { p: 'Qual é o maior deserto quente do mundo?', o: ['Gobi', 'Saara', 'Atacama', 'Kalahari'], c: 1 },
+  { p: 'Quantos lados tem um hexágono?', o: ['5', '6', '7', '8'], c: 1 },
+  { p: 'Qual vitamina o corpo produz com o sol?', o: ['Vitamina A', 'Vitamina C', 'Vitamina D', 'Vitamina B12'], c: 2 },
+  { p: 'Em que oceano fica o arquipélago de Fernando de Noronha?', o: ['Pacífico', 'Atlântico', 'Índico', 'Ártico'], c: 1 },
+  { p: 'Qual é o nome do processo de água virando vapor?', o: ['Condensação', 'Evaporação', 'Fusão', 'Solidificação'], c: 1 },
+  { p: 'Quem pintou O Grito?', o: ['Munch', 'Klimt', 'Dalí', 'Renoir'], c: 0 },
+  { p: 'Qual país inventou o papel?', o: ['Egito', 'China', 'Grécia', 'Índia'], c: 1 },
+  { p: 'Quantos meses têm 31 dias?', o: ['5', '6', '7', '8'], c: 2 },
+  { p: 'Qual é o maior órgão do corpo humano?', o: ['Fígado', 'Coração', 'Pele', 'Pulmão'], c: 2 },
+  { p: 'Qual estrela fica mais perto da Terra?', o: ['Sírius', 'Sol', 'Polaris', 'Alfa Centauri'], c: 1 },
+  { p: 'Em qual cidade fica o Cristo Redentor?', o: ['São Paulo', 'Rio de Janeiro', 'Belo Horizonte', 'Curitiba'], c: 1 },
+  { p: 'Qual é a fórmula da área de um quadrado?', o: ['Lado x 4', 'Lado ao quadrado', 'Base x altura / 2', '2 x pi x raio'], c: 1 },
+  { p: 'Qual animal é símbolo da paz?', o: ['Águia', 'Pomba branca', 'Leão', 'Coruja'], c: 1 },
+  { p: 'Quem foi Cleópatra?', o: ['Rainha do Egito', 'Imperatriz de Roma', 'Deusa grega', 'Rainha da Inglaterra'], c: 0 },
+  { p: 'Qual é o rio que corta o Egito?', o: ['Eufrates', 'Nilo', 'Jordão', 'Tigre'], c: 1 },
+  { p: 'Quantos zeros tem um milhão?', o: ['5', '6', '7', '9'], c: 1 },
+  { p: 'Qual esporte usa raquete e peteca?', o: ['Tênis', 'Squash', 'Badminton', 'Pingue-pongue'], c: 2 },
+];
+
+// --- Detetive ---
+const SUSPEITOS_DETETIVE = [
+  { nome: 'Dona Marta', profissao: 'cozinheira', caracteristica: 'cheiro forte de canela' },
+  { nome: 'Seu Jorge', profissao: 'jardineiro', caracteristica: 'botas cheias de lama' },
+  { nome: 'Lúcia', profissao: 'bibliotecária', caracteristica: 'óculos de armação vermelha' },
+  { nome: 'Rafael', profissao: 'motorista', caracteristica: 'jaqueta de couro preta' },
+  { nome: 'Beatriz', profissao: 'pianista', caracteristica: 'perfume de jasmim' },
+  { nome: 'Otávio', profissao: 'zelador', caracteristica: 'molho de chaves barulhento' },
+  { nome: 'Camila', profissao: 'fotógrafa', caracteristica: 'câmera pendurada no pescoço' },
+  { nome: 'Heitor', profissao: 'professor', caracteristica: 'bengala de madeira escura' },
+];
+const LOCAIS_DETETIVE = ['biblioteca', 'cozinha', 'jardim', 'garagem', 'sala de música', 'escritório', 'porão', 'terraço'];
+const ARMAS_DETETIVE = ['candelabro de prata', 'faca de cozinha', 'corda de piano', 'estátua de bronze', 'veneno no chá', 'chave inglesa'];
+const VITIMAS_DETETIVE = ['o Barão Almeida', 'a Madame Prado', 'o Dr. Ferraz', 'a Condessa Lins', 'o Coronel Braga'];
+function gerarCasoDetetive() {
+  const suspeitos = embaralharJogos(SUSPEITOS_DETETIVE).slice(0, 6);
+  const culpadoIdx = Math.floor(Math.random() * suspeitos.length);
+  const local = LOCAIS_DETETIVE[Math.floor(Math.random() * LOCAIS_DETETIVE.length)];
+  const hora = 20 + Math.floor(Math.random() * 4); // 20h-23h
+  const outrosLocais = LOCAIS_DETETIVE.filter((l) => l !== local);
+  const suspeitosComAlibi = suspeitos.map((s, i) => ({
+    ...s,
+    // Culpado mente: diz que estava longe. Inocentes falam a verdade (longe também,
+    // mas a pista da característica só combina com o culpado).
+    alibiLocal: outrosLocais[Math.floor(Math.random() * outrosLocais.length)],
+    alibiHora: hora,
+  }));
+  return {
+    vitima: VITIMAS_DETETIVE[Math.floor(Math.random() * VITIMAS_DETETIVE.length)],
+    local,
+    hora,
+    arma: ARMAS_DETETIVE[Math.floor(Math.random() * ARMAS_DETETIVE.length)],
+    suspeitos: suspeitosComAlibi,
+    culpadoIdx,
+    interrogados: [],
+    examinou: false,
+    resolvido: false,
+  };
+}
+
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -10923,7 +11028,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida',
+        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -12082,6 +12187,137 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           partyRpg.delete(chatId);
           salvarRpgAgora();
           await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
+          return;
+        }
+        if (comando === 'milhao') {
+          const hoje = dataHojeAnomalia();
+          const argM = String(args[0] || '').toLowerCase();
+          if (!eu.milhao || eu.milhao.dia !== hoje) {
+            eu.milhao = {
+              dia: hoje, nivel: 0, ativo: true,
+              perguntas: embaralharJogos(PERGUNTAS_MILHAO.map((_, i) => i)).slice(0, 10),
+              pularUsado: false, cartasUsado: false, eliminadas: [],
+            };
+            salvarRpgAgora();
+            const q0 = PERGUNTAS_MILHAO[eu.milhao.perguntas[0]];
+            await responder(`💰 *QUIZ DO MILHÃO* — 10 perguntas, até *30.000 moedas*!\nErrou depois da 5ª, leva 1.000 garantido. Ajudas: *#milhao pular* (troca a pergunta) e *#milhao cartas* (elimina 2 erradas), 1x cada. *#milhao parar* leva o prêmio atual.\n\n❓ *Pergunta 1/10 — vale ${formatarMoedas(ESCADA_MILHAO[0])}*\n${q0.p}\n\n${q0.o.map((o, i) => `${'abcd'[i]}) ${o}`).join('\n')}\n\nResponde com *#milhao <a|b|c|d>*`);
+            return;
+          }
+          const m = eu.milhao;
+          if (!m.ativo) { await responder('💰 Você já jogou o Milhão hoje! Volta amanhã pra tentar de novo.'); return; }
+          const q = PERGUNTAS_MILHAO[m.perguntas[m.nivel]];
+          const mostrarPergunta = async (extra = '') => {
+            await responder(`${extra}❓ *Pergunta ${m.nivel + 1}/10 — vale ${formatarMoedas(ESCADA_MILHAO[m.nivel])}*\n${q.p}\n\n${q.o.map((o, i) => m.eliminadas.includes(i) ? `${'abcd'[i]}) ~~${o}~~` : `${'abcd'[i]}) ${o}`).join('\n')}\n\nResponde com *#milhao <a|b|c|d>*${m.pularUsado ? '' : ' · #milhao pular'}${m.cartasUsado ? '' : ' · #milhao cartas'} · #milhao parar`);
+          };
+          if (!argM) { await mostrarPergunta(); return; }
+          if (argM === 'parar') {
+            const premio = m.nivel > 0 ? ESCADA_MILHAO[m.nivel - 1] : 0;
+            m.ativo = false;
+            eu.moedas = (eu.moedas || 0) + premio;
+            salvarRpgAgora();
+            await responder(`💰 Você parou na pergunta ${m.nivel + 1} e levou *${formatarMoedas(premio)}*! Amanhã tem outra chance. 👻`);
+            return;
+          }
+          if (argM === 'pular') {
+            if (m.pularUsado) { await responder('💰 Você já usou o pular nessa partida!'); return; }
+            m.pularUsado = true;
+            const usadas = new Set(m.perguntas);
+            const livres = PERGUNTAS_MILHAO.map((_, i) => i).filter((i) => !usadas.has(i));
+            m.perguntas[m.nivel] = livres[Math.floor(Math.random() * livres.length)];
+            m.eliminadas = [];
+            salvarRpgAgora();
+            const qNova = PERGUNTAS_MILHAO[m.perguntas[m.nivel]];
+            await responder(`⏭️ Pergunta pulada!\n\n❓ *Pergunta ${m.nivel + 1}/10 — vale ${formatarMoedas(ESCADA_MILHAO[m.nivel])}*\n${qNova.p}\n\n${qNova.o.map((o, i) => `${'abcd'[i]}) ${o}`).join('\n')}\n\nResponde com *#milhao <a|b|c|d>*`);
+            return;
+          }
+          if (argM === 'cartas') {
+            if (m.cartasUsado) { await responder('💰 Você já usou as cartas nessa partida!'); return; }
+            m.cartasUsado = true;
+            const erradas = embaralharJogos([0, 1, 2, 3].filter((i) => i !== q.c)).slice(0, 2);
+            m.eliminadas = erradas;
+            salvarRpgAgora();
+            await mostrarPergunta('🃏 As cartas eliminaram 2 alternativas erradas!\n\n');
+            return;
+          }
+          const letraIdx = 'abcd'.indexOf(argM);
+          if (letraIdx < 0) { await responder('💰 Responde com *#milhao <a|b|c|d>*, ou usa pular/cartas/parar.'); return; }
+          if (m.eliminadas.includes(letraIdx)) { await responder('💰 Essa alternativa foi eliminada pelas cartas!'); return; }
+          if (letraIdx !== q.c) {
+            const premio = m.nivel >= 5 ? 1000 : 0;
+            m.ativo = false;
+            eu.moedas = (eu.moedas || 0) + premio;
+            salvarRpgAgora();
+            await responder(`💀 *ERROU!* A resposta certa era *${'abcd'[q.c]}) ${q.o[q.c]}*.\n${premio ? `Você passou do checkpoint e levou *${formatarMoedas(premio)}* garantido.` : 'Você saiu sem nada dessa vez...'}\nAmanhã tem outra chance no #milhao!`);
+            return;
+          }
+          m.nivel++;
+          m.eliminadas = [];
+          if (m.nivel >= 10) {
+            m.ativo = false;
+            eu.moedas = (eu.moedas || 0) + 30000;
+            eu.xp = (eu.xp || 0) + 200;
+            salvarRpgAgora();
+            await responder(`🏆 *VOCÊ VENCEU O QUIZ DO MILHÃO!* 🏆\n\n10/10 perguntas certas!\n💰 Prêmio máximo: *30.000 moedas* + 200 XP\n\nA Sants tá impressionada, mortal. 👻`);
+            return;
+          }
+          salvarRpgAgora();
+          const qProx = PERGUNTAS_MILHAO[m.perguntas[m.nivel]];
+          await responder(`✅ *CERTO!* Você garantiu *${formatarMoedas(ESCADA_MILHAO[m.nivel - 1])}*.\n\n❓ *Pergunta ${m.nivel + 1}/10 — vale ${formatarMoedas(ESCADA_MILHAO[m.nivel])}*\n${qProx.p}\n\n${qProx.o.map((o, i) => `${'abcd'[i]}) ${o}`).join('\n')}\n\nResponde com *#milhao <a|b|c|d>* · #milhao parar leva o prêmio atual`);
+          return;
+        }
+        if (comando === 'detetive' || comando === 'interrogar' || comando === 'acusar') {
+          const hoje = dataHojeAnomalia();
+          if (comando === 'detetive' && String(args[0] || '').toLowerCase() === 'novo') {
+            if (eu.detetive && eu.detetive.dia === hoje && !eu.detetive.resolvido) {
+              await responder('🕵️ Você já tem um caso aberto hoje! Resolve ele primeiro com #detetive.');
+              return;
+            }
+            eu.detetive = { dia: hoje, ...gerarCasoDetetive() };
+            salvarRpgAgora();
+          }
+          if (!eu.detetive || eu.detetive.dia !== hoje) {
+            eu.detetive = { dia: hoje, ...gerarCasoDetetive() };
+            salvarRpgAgora();
+          }
+          const caso = eu.detetive;
+          if (caso.resolvido) { await responder('🕵️ Caso de hoje já resolvido! Amanhã tem outro crime pra investigar.'); return; }
+          const listaSuspeitos = caso.suspeitos.map((s, i) => `${i + 1}. *${s.nome}* (${s.profissao})${caso.interrogados.includes(i) ? ' ✅' : ''}`).join('\n');
+          if (comando === 'detetive') {
+            const argD = String(args[0] || '').toLowerCase();
+            if (argD === 'examinar') {
+              caso.examinou = true;
+              salvarRpgAgora();
+              const culpado = caso.suspeitos[caso.culpadoIdx];
+              await responder(`🔍 *Examinando a cena do crime (${caso.local})...*\n\n• Arma do crime: *${caso.arma}*\n• Hora da morte: por volta das *${caso.hora}h*\n• O porteiro jura que viu alguém com *${culpado.caracteristica}* saindo da ${caso.local} logo depois...\n\nInterroga os suspeitos com *#interrogar <nº>* e descobre quem combina com a pista!`);
+              return;
+            }
+            await responder(`🕵️ *CASO DO DIA* — ${caso.vitima} foi encontrado(a) morto(a) na *${caso.local}*!\n\n👥 *Suspeitos:*\n${listaSuspeitos}\n\n🔍 *#detetive examinar* — olhar a cena do crime\n🗣️ *#interrogar <nº>* — perguntar onde o suspeito estava\n⚖️ *#acusar <nº>* — acusar o culpado (vale *2.500 moedas*, mas só tem 1 chance!)`);
+            return;
+          }
+          const idx = Number(args[0]) - 1;
+          if (!Number.isInteger(idx) || idx < 0 || idx >= caso.suspeitos.length) {
+            await responder(`🕵️ Escolhe um suspeito de 1 a ${caso.suspeitos.length}:\n\n${listaSuspeitos}`);
+            return;
+          }
+          const suspeito = caso.suspeitos[idx];
+          if (comando === 'interrogar') {
+            if (!caso.interrogados.includes(idx)) caso.interrogados.push(idx);
+            salvarRpgAgora();
+            await responder(`🗣️ *Interrogando ${suspeito.nome}* (${suspeito.profissao})\n\n"Eu? Às ${caso.hora}h eu tava na *${suspeito.alibiLocal}*, juro! Não cheguei perto da ${caso.local}."\n\n👀 Você nota: *${suspeito.caracteristica}*.\n\n${caso.examinou ? 'Compara com a pista do porteiro...' : '💡 Examina a cena com #detetive examinar pra ter a pista do porteiro.'}`);
+            return;
+          }
+          // acusar
+          caso.resolvido = true;
+          const culpado = caso.suspeitos[caso.culpadoIdx];
+          if (idx === caso.culpadoIdx) {
+            eu.moedas = (eu.moedas || 0) + 2500;
+            eu.xp = (eu.xp || 0) + 80;
+            salvarRpgAgora();
+            await responder(`⚖️ *CASO RESOLVIDO!* 🎉\n\n*${culpado.nome}* (${culpado.profissao}) confessou: matou ${caso.vitima} na ${caso.local} às ${caso.hora}h com ${caso.arma}. O álibi era mentira — e a pista do porteiro (${culpado.caracteristica}) entregou tudo.\n\n💰 Prêmio: *2.500 moedas* + 80 XP`);
+            return;
+          }
+          salvarRpgAgora();
+          await responder(`⚖️ *ACUSAÇÃO ERRADA!* 💀\n\n*${suspeito.nome}* era inocente... O culpado de verdade era *${culpado.nome}* (${culpado.profissao}), que escapou na noite.\n\nAmanhã tem outro caso no #detetive. Examina a cena e interroga todo mundo antes de acusar!`);
           return;
         }
         if (comando === 'termo') {
