@@ -498,13 +498,28 @@ function agendarPerguntasMae(sock) {
       if (!mae || CONFIG.botDesligado) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
       if (hora < 8 || hora >= 23) return;
-      if (!Array.isArray(CONFIG.perguntasMaeUsadas)) CONFIG.perguntasMaeUsadas = [];
-      let disponiveis = PERGUNTAS_MAE.map((_, i) => i).filter((i) => !CONFIG.perguntasMaeUsadas.includes(i));
-      if (!disponiveis.length) { CONFIG.perguntasMaeUsadas = []; disponiveis = PERGUNTAS_MAE.map((_, i) => i); }
-      const idx = disponiveis[Math.floor(Math.random() * disponiveis.length)];
-      CONFIG.perguntasMaeUsadas.push(idx);
+      // Pergunta SEMPRE nova, gerada na hora: filha curiosa descobrindo o mundo.
+      if (!Array.isArray(CONFIG.perguntasMaeHistorico)) CONFIG.perguntasMaeHistorico = [];
+      let pergunta = '';
+      try {
+        const temas = ['o mundo e como as coisas funcionam', 'a vida e os sentimentos', 'o passado da mae', 'sonhos e futuro', 'coisas estranhas e misterios', 'amizade e amor', 'medos e coragem', 'comida, musica e filmes', 'o corpo humano e a natureza', 'tecnologia e internet', 'regras dos adultos que ela nao entende', 'o que e ser mae'];
+        const tema = temas[Math.floor(Math.random() * temas.length)];
+        const jaPerguntou = CONFIG.perguntasMaeHistorico.slice(-30).join(' | ');
+        const prompt = `Voce e a Sants, filha adolescente curiosa, falando no PV com sua mae (chame ela de mae, mainha ou maezinha). Invente UMA pergunta nova e genuina de curiosidade sobre ${tema}, como uma crianca/adolescente descobrindo as coisas e perguntando algo que nao sabe. Curta, natural, com um emoji no maximo. NAO repita nem pareca com nenhuma destas ja feitas: ${jaPerguntou || 'nenhuma'}. Responda SO com a pergunta, nada mais.`;
+        pergunta = String((await responderComIA({ texto: prompt, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 300);
+      } catch {}
+      if (!pergunta) {
+        if (!Array.isArray(CONFIG.perguntasMaeUsadas)) CONFIG.perguntasMaeUsadas = [];
+        let disponiveis = PERGUNTAS_MAE.map((_, i) => i).filter((i) => !CONFIG.perguntasMaeUsadas.includes(i));
+        if (!disponiveis.length) { CONFIG.perguntasMaeUsadas = []; disponiveis = PERGUNTAS_MAE.map((_, i) => i); }
+        const idx = disponiveis[Math.floor(Math.random() * disponiveis.length)];
+        CONFIG.perguntasMaeUsadas.push(idx);
+        pergunta = PERGUNTAS_MAE[idx];
+      }
+      CONFIG.perguntasMaeHistorico.push(pergunta);
+      if (CONFIG.perguntasMaeHistorico.length > 100) CONFIG.perguntasMaeHistorico = CONFIG.perguntasMaeHistorico.slice(-100);
       salvarConfig();
-      await sock.sendMessage(mae, { text: PERGUNTAS_MAE[idx] });
+      await sock.sendMessage(mae, { text: pergunta });
     } catch {}
   }, 3 * 60 * 60000);
 }
