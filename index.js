@@ -4658,6 +4658,107 @@ async function iniciarSalgadinho(jogo) {
   await anunciarTurnoSalgadinho(jogo);
 }
 
+// --- Dividir ou Ficar (Split or Steal) ---
+const divisaoPorChat = new Map();
+function valorDivisao() {
+  // 500 a 1.000.000 em escala log: valor alto é raro de verdade.
+  const bruto = 500 * Math.pow(2000, Math.pow(Math.random(), 1.6));
+  return Math.min(1000000, Math.max(500, Math.round(bruto / 100) * 100));
+}
+async function enviarDiv(jogo, texto, mentions = []) {
+  await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
+}
+async function rodadaDivisao(jogo) {
+  jogo.fase = 'escolhendo';
+  jogo.valor = valorDivisao();
+  jogo.escolhas = new Map();
+  jogo.rodada++;
+  await enviarDiv(jogo, [
+    `💸 *DIVIDIR OU FICAR — Rodada ${jogo.rodada}*`,
+    `💰 Valor na mesa: *${formatarMoedas(jogo.valor)}*`,
+    '',
+    `${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)} — sequência: 🔥 ${j.streak}`).join('\n')}`,
+    '',
+    'Mandei PV pros dois escolherem em segredo: *dividir* ou *ficar*.',
+    '🤝 Os dois dividem: metade pra cada, sequência aumenta.',
+    '😈 Um fica e outro divide: quem ficou leva TUDO.',
+    '💀 Os dois ficam: ninguém leva nada.',
+  ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
+  for (const jog of jogo.jogadores) {
+    if (jog.npc) {
+      jogo.timerNpc = setTimeout(() => {
+        if (divisaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'escolhendo') return;
+        // Sants: divide na maioria, mas valor alto tenta ela.
+        const chanceFicar = Math.min(0.55, 0.2 + (Math.log10(jogo.valor) - 2.7) * 0.12 + jogo.rodada * 0.02);
+        jogo.escolhas.set(jog.id, Math.random() < chanceFicar ? 'ficar' : 'dividir');
+        talvezResolverDivisao(jogo);
+      }, 6000 + Math.random() * 8000);
+    } else {
+      await jogo.sock.sendMessage(jog.id, {
+        text: `💸 *Dividir ou Ficar — Rodada ${jogo.rodada}*\nValor na mesa: *${formatarMoedas(jogo.valor)}*\nSua sequência: 🔥 ${jog.streak}\n\nResponde aqui em segredo: *dividir* 🤝 ou *ficar* 😈 (60s; sem resposta = dividir)`,
+      }).catch(() => {});
+    }
+  }
+  jogo.timer = setTimeout(() => resolverDivisao(jogo), 60000);
+}
+function talvezResolverDivisao(jogo) {
+  if (jogo.jogadores.every((j) => jogo.escolhas.has(j.id))) resolverDivisao(jogo);
+}
+async function resolverDivisao(jogo) {
+  if (divisaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'escolhendo') return;
+  if (jogo.timer) clearTimeout(jogo.timer);
+  if (jogo.timerNpc) clearTimeout(jogo.timerNpc);
+  const [a, b] = jogo.jogadores;
+  const escA = jogo.escolhas.get(a.id) || 'dividir';
+  const escB = jogo.escolhas.get(b.id) || 'dividir';
+  const pagar = (jog, valor) => {
+    if (jog.npc || valor <= 0) return;
+    const registro = jogadorRpg(RPG, jog.id);
+    registro.moedas = (registro.moedas || 0) + valor;
+    registro.streakDivisao = jog.streak;
+    salvarRpgAgora();
+  };
+  const salvarStreak = (jog) => {
+    if (jog.npc) return;
+    const registro = jogadorRpg(RPG, jog.id);
+    registro.streakDivisao = jog.streak;
+    if (jog.streak > (registro.maiorStreakDivisao || 0)) registro.maiorStreakDivisao = jog.streak;
+    salvarRpgAgora();
+  };
+  let texto;
+  let fimDeJogo = false;
+  if (escA === 'dividir' && escB === 'dividir') {
+    const metade = Math.floor(jogo.valor / 2);
+    a.streak++; b.streak++;
+    pagar(a, metade); pagar(b, metade);
+    salvarStreak(a); salvarStreak(b);
+    texto = `🤝 *OS DOIS DIVIDIRAM!*\n${nomeJogadorAmong(a)} e ${nomeJogadorAmong(b)} levaram *${formatarMoedas(metade)}* cada.\n🔥 Sequências: ${nomeJogadorAmong(a)} ${a.streak} · ${nomeJogadorAmong(b)} ${b.streak}\n\nA amizade continua... próxima rodada!`;
+  } else if (escA === 'ficar' && escB === 'ficar') {
+    a.streak = 0; b.streak = 0;
+    salvarStreak(a); salvarStreak(b);
+    fimDeJogo = true;
+    texto = `💀 *OS DOIS TENTARAM FICAR COM TUDO!*\n${nomeJogadorAmong(a)} e ${nomeJogadorAmong(b)} saíram sem nada. As sequências zeraram. 😈`;
+  } else {
+    const ladrao = escA === 'ficar' ? a : b;
+    const vitima = escA === 'ficar' ? b : a;
+    ladrao.streak++;
+    vitima.streak = 0;
+    pagar(ladrao, jogo.valor);
+    salvarStreak(ladrao); salvarStreak(vitima);
+    fimDeJogo = true;
+    texto = `😈 *${nomeJogadorAmong(ladrao)} FICOU COM TUDO!*\n${nomeJogadorAmong(vitima)} quis dividir, mas ${nomeJogadorAmong(ladrao)} levou os *${formatarMoedas(jogo.valor)}* sozinho.\n🔥 Sequência de ${nomeJogadorAmong(ladrao)}: ${ladrao.streak}`;
+  }
+  await enviarDiv(jogo, texto, jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
+  if (fimDeJogo) {
+    divisaoPorChat.delete(jogo.chatId);
+    await enviarDiv(jogo, '💸 Fim da partida! Outra? #dividir (ou #dividir @pessoa)');
+    return;
+  }
+  jogo.timer = setTimeout(() => {
+    if (divisaoPorChat.get(jogo.chatId) === jogo) rodadaDivisao(jogo);
+  }, 5000);
+}
+
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -8535,6 +8636,24 @@ async function iniciar() {
         }
       }
     }
+    // Dividir ou Ficar: escolha secreta pelo PV ("dividir" / "ficar").
+    {
+      const mEscolha = !ehGrupoMsg && String(texto || '').trim().toLowerCase().match(/^(dividir|ficar|roubar)$/);
+      if (mEscolha) {
+        for (const jogo of divisaoPorChat.values()) {
+          if (jogo.fase !== 'escolhendo') continue;
+          const jog = jogo.jogadores.find((j) => mesmoJogadorAmong(j, remetente, remetenteAlt));
+          if (!jog || jogo.escolhas.has(jog.id)) continue;
+          const escolha = mEscolha[1] === 'dividir' ? 'dividir' : 'ficar';
+          jogo.escolhas.set(jog.id, escolha);
+          await sock.sendMessage(chatId, { text: escolha === 'dividir'
+            ? '🤝 Você escolheu *DIVIDIR*. Esperando o outro...'
+            : '😈 Você escolheu *FICAR COM TUDO*. Esperando o outro...' }).catch(() => {});
+          talvezResolverDivisao(jogo);
+          return;
+        }
+      }
+    }
     // Resposta do turno de vigia (#trabalhar): 1 = pessoa, 2 = anomalia.
     {
       const chaveV = `${chatId}:${remetente}`;
@@ -11984,7 +12103,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho',
+        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -13143,6 +13262,60 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           partyRpg.delete(chatId);
           salvarRpgAgora();
           await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
+          return;
+        }
+        if (comando === 'dividir') {
+          const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
+          const argD = String(args[0] || '').toLowerCase();
+          let jogo = divisaoPorChat.get(chatId);
+          const novoJogadorDiv = (id, ids, nome, npc, streak) => ({ id, ids, nome, npc, haru: false, streak: streak || 0 });
+          if (!jogo) {
+            const alvoJid = extrairAlvo(msg, partes);
+            const agora = Date.now();
+            if (eu.divisaoCooldown && agora - eu.divisaoCooldown < 30 * 60 * 1000 && !alvoJid) {
+              const faltam = Math.ceil((30 * 60 * 1000 - (agora - eu.divisaoCooldown)) / 60000);
+              await responder(`💸 A Sants tá contando o dinheiro... volta em *${faltam} min*. (Contra outra pessoa é liberado: #dividir @pessoa)`);
+              return;
+            }
+            const jogadorEu = novoJogadorDiv(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false, eu.streakDivisao || 0);
+            if (alvoJid && !mesmoJid(alvoJid, remetente)) {
+              jogo = { chatId, sock, fase: 'desafio', desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], rodada: 0, valor: 0, escolhas: new Map(), timer: null, timerNpc: null };
+              divisaoPorChat.set(chatId, jogo);
+              jogo.timer = setTimeout(() => { if (divisaoPorChat.get(chatId) === jogo && jogo.fase === 'desafio') divisaoPorChat.delete(chatId); }, 120000);
+              await responder(`💸 *${meuNome}* (🔥 ${jogadorEu.streak}) desafiou @${String(alvoJid).split('@')[0]} pro *Dividir ou Ficar*!\nAceita com *#dividir sim* (2 min). Valores de 500 a 1 milhão!`, { mentions: [alvoJid] });
+              return;
+            }
+            eu.divisaoCooldown = agora;
+            salvarRpgAgora();
+            jogo = { chatId, sock, fase: 'escolhendo', jogadores: [jogadorEu, novoJogadorDiv('npc:sants', [], 'Sants', true, 0)], rodada: 0, valor: 0, escolhas: new Map(), timer: null, timerNpc: null };
+            divisaoPorChat.set(chatId, jogo);
+            await rodadaDivisao(jogo);
+            return;
+          }
+          if (jogo.fase === 'desafio') {
+            if (argD === 'sim' && mesmoJid(remetente, jogo.desafiadoId)) {
+              if (jogo.timer) clearTimeout(jogo.timer);
+              jogo.jogadores = [jogo.desafiante, novoJogadorDiv(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false, eu.streakDivisao || 0)];
+              jogo.rodada = 0;
+              await rodadaDivisao(jogo);
+              return;
+            }
+            if (argD === 'cancelar' && (mesmoJid(remetente, jogo.desafiante.id) || souDonoOuSub)) {
+              divisaoPorChat.delete(chatId);
+              await responder('💸 Desafio cancelado.');
+              return;
+            }
+            await responder('💸 Tem um desafio de Dividir ou Ficar esperando aceite (#dividir sim).');
+            return;
+          }
+          if (argD === 'cancelar' && souDonoOuSub) {
+            if (jogo.timer) clearTimeout(jogo.timer);
+            if (jogo.timerNpc) clearTimeout(jogo.timerNpc);
+            divisaoPorChat.delete(chatId);
+            await responder('💸 Partida cancelada.');
+            return;
+          }
+          await responder('💸 A escolha é secreta no meu PV: responde *dividir* ou *ficar* lá!');
           return;
         }
         if (comando === 'salgadinho') {
@@ -16687,6 +16860,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '💸 #dividir chegou! Dividir ou Ficar: de 500 a 1 milhão na mesa, com sequência de vitórias 🔥' },
           { data: '2026-12-13', texto: '🎨 Skins em TODOS os jogos! #uno skins, #amongus skins, #buckshot skins...' },
           { data: '2026-12-13', texto: '🎨 Skins nos Salgadinhos! #salgadinho skins — docinhos, pizzas, poções, tesouros...' },
           { data: '2026-12-13', texto: '🍟 #salgadinho chegou! Esconde 3 bombas nos salgadinhos e tenta não explodir os do oponente' },
