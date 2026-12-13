@@ -4391,6 +4391,117 @@ async function iniciarBuck(jogo) {
   await anunciarTurnoBuck(jogo);
 }
 
+// --- Salgadinhos com Bomba ---
+const salgadinhoPorChat = new Map();
+const SABORES_SALGADINHO = [
+  'Churrasco', 'Queijo', 'Cebola', 'Pimenta', 'Presunto', 'Bacon',
+  'Requeijão', 'Pizza', 'Frango', 'Milho', 'Tomate', 'Salsa',
+];
+const LOJA_SALGADINHO = {
+  escudo: { nome: '🛡️ Escudo', preco: 300, desc: 'anula a próxima bomba' },
+  scanner: { nome: '🔍 Scanner', preco: 200, desc: 'revela se um salgadinho é bomba (use: #salgadinho scanner <nº>)' },
+  coracao: { nome: '❤️ Coração extra', preco: 500, desc: '+1 coração (máx 4)' },
+};
+async function enviarSalg(jogo, texto, mentions = []) {
+  await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
+}
+function gradeSalgadinho(jogo, dono) {
+  return SABORES_SALGADINHO.map((sabor, i) => {
+    const n = i + 1;
+    if (dono.explodidos.includes(n)) return `${n}.💥`;
+    if (dono.comidos.includes(n)) return `${n}.✅`;
+    return `${n}.🍟`;
+  }).join(' ');
+}
+function estadoSalgadinho(jogo) {
+  const [a, b] = jogo.jogadores;
+  const linha = (j) => `${nomeJogadorAmong(j)} ${'❤️'.repeat(j.coracoes)}${j.escudo ? ' 🛡️' : ''} · ${j.pontos} pts`;
+  return [
+    `🍟 *SALGADINHOS COM BOMBA*`,
+    linha(a),
+    linha(b),
+  ].join('\n');
+}
+async function encerrarSalgadinho(jogo, vencedor) {
+  salgadinhoPorChat.delete(jogo.chatId);
+  const perdedor = jogo.jogadores.find((j) => j.id !== vencedor.id);
+  let premioTxt = '';
+  if (!vencedor.npc) {
+    const jog = jogadorRpg(RPG, vencedor.id);
+    jog.moedas = (jog.moedas || 0) + 2000;
+    jog.xp = (jog.xp || 0) + 100;
+    jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+    salvarRpgAgora();
+    premioTxt = '\n💰 Prêmio: *2.000 moedas* + 100 XP';
+  }
+  await enviarSalg(jogo, `💥 *${nomeJogadorAmong(perdedor)}* escolheu as 3 bombas e perdeu todos os corações!\n🏆 *${nomeJogadorAmong(vencedor)}* venceu os Salgadinhos com Bomba! 🍟${premioTxt}\n\nOutra partida? #salgadinho`,
+    [vencedor, perdedor].filter((j) => !j.npc).map((j) => j.id));
+}
+async function anunciarTurnoSalgadinho(jogo) {
+  if (salgadinhoPorChat.get(jogo.chatId) !== jogo) return;
+  const atual = jogo.jogadores[jogo.turnoIdx];
+  const oponente = jogo.jogadores[1 - jogo.turnoIdx];
+  await enviarSalg(jogo, `${estadoSalgadinho(jogo)}\n\n🍟 Salgadinhos de ${nomeJogadorAmong(oponente)}:\n${gradeSalgadinho(jogo, oponente)}\n\n▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — escolhe um com *#salgadinho <nº>* (loja: #salgadinho comprar escudo/scanner/coracao)'}`,
+    atual.npc ? [] : [atual.id]);
+  if (atual.npc) jogo.timer = setTimeout(() => turnoNpcSalgadinho(jogo), 3500);
+}
+async function escolherSalgadinho(jogo, jogador, numero) {
+  const oponente = jogo.jogadores.find((j) => j.id !== jogador.id);
+  const sabor = SABORES_SALGADINHO[numero - 1];
+  if (oponente.bombas.includes(numero)) {
+    oponente.explodidos.push(numero);
+    if (jogador.escudo) {
+      jogador.escudo = false;
+      await enviarSalg(jogo, `💥 *BOOM!* O salgadinho de ${sabor} (${numero}) tinha uma BOMBA! Mas o escudo de ${nomeJogadorAmong(jogador)} anulou o dano! 🛡️`);
+    } else {
+      jogador.coracoes--;
+      await enviarSalg(jogo, `💥 *BOOM!* O salgadinho de ${sabor} (${numero}) tinha uma BOMBA! ${nomeJogadorAmong(jogador)} perdeu 1 coração (${'❤️'.repeat(Math.max(0, jogador.coracoes)) || '💀'}).`);
+    }
+    if (jogador.coracoes <= 0) {
+      await encerrarSalgadinho(jogo, oponente);
+      return;
+    }
+  } else {
+    oponente.comidos.push(numero);
+    jogador.pontos += 100;
+    await enviarSalg(jogo, `😋 ${nomeJogadorAmong(jogador)} comeu o salgadinho de ${sabor} (${numero}) — tava seguro! +100 pts (total ${jogador.pontos}).`);
+  }
+  jogo.turnoIdx = 1 - jogo.turnoIdx;
+  await anunciarTurnoSalgadinho(jogo);
+}
+async function turnoNpcSalgadinho(jogo) {
+  if (salgadinhoPorChat.get(jogo.chatId) !== jogo) return;
+  const eu = jogo.jogadores[jogo.turnoIdx];
+  if (!eu.npc) return;
+  const oponente = jogo.jogadores[1 - jogo.turnoIdx];
+  // Compra escudo se tiver pontos e vida baixa; coração se der.
+  if (eu.coracoes === 1 && eu.pontos >= LOJA_SALGADINHO.coracao.preco) {
+    eu.pontos -= LOJA_SALGADINHO.coracao.preco;
+    eu.coracoes++;
+    await enviarSalg(jogo, `❤️ ${nomeJogadorAmong(eu)} comprou um Coração extra!`);
+  } else if (!eu.escudo && eu.coracoes <= 2 && eu.pontos >= LOJA_SALGADINHO.escudo.preco) {
+    eu.pontos -= LOJA_SALGADINHO.escudo.preco;
+    eu.escudo = true;
+    await enviarSalg(jogo, `🛡️ ${nomeJogadorAmong(eu)} comprou um Escudo!`);
+  }
+  const disponiveis = SABORES_SALGADINHO.map((_, i) => i + 1)
+    .filter((n) => !oponente.comidos.includes(n) && !oponente.explodidos.includes(n));
+  const numero = disponiveis[Math.floor(Math.random() * disponiveis.length)];
+  await escolherSalgadinho(jogo, eu, numero);
+}
+async function iniciarSalgadinho(jogo) {
+  jogo.fase = 'jogando';
+  jogo.turnoIdx = Math.floor(Math.random() * 2);
+  await enviarSalg(jogo, [
+    '🍟 *SALGADINHOS COM BOMBA* — as bombas foram escondidas!',
+    'Cada um tem 12 salgadinhos, 3 com bomba escondida e 3 corações.',
+    'Na sua vez, escolhe um salgadinho do oponente: seguro = +100 pts, bomba = -1 coração.',
+    'Loja com pontos: 🛡️ Escudo 300 · 🔍 Scanner 200 · ❤️ Coração 500',
+    'Quem perder os 3 corações, perde. Vencedor leva *2.000 moedas*!',
+  ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
+  await anunciarTurnoSalgadinho(jogo);
+}
+
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -8244,6 +8355,30 @@ async function iniciar() {
         }
       }
     }
+    // Salgadinhos com Bomba: esconder as 3 bombas pelo PV ("bombas 2 5 9").
+    {
+      const mBombas = !ehGrupoMsg && String(texto || '').trim().toLowerCase().match(/^bombas\s+(\d{1,2})[\s,]+(\d{1,2})[\s,]+(\d{1,2})$/);
+      if (mBombas) {
+        for (const jogo of salgadinhoPorChat.values()) {
+          if (jogo.fase !== 'posicionando') continue;
+          const jog = jogo.jogadores.find((j) => mesmoJogadorAmong(j, remetente, remetenteAlt));
+          if (!jog) continue;
+          const numeros = [Number(mBombas[1]), Number(mBombas[2]), Number(mBombas[3])];
+          if (numeros.some((n) => n < 1 || n > 12) || new Set(numeros).size !== 3) {
+            await sock.sendMessage(chatId, { text: '🍟 Escolhe 3 números diferentes de 1 a 12. Exemplo: bombas 2 5 9' }).catch(() => {});
+            return;
+          }
+          jog.bombas = numeros;
+          await sock.sendMessage(chatId, { text: `💣 Bombas escondidas nos salgadinhos ${numeros.join(', ')}. Boa sorte! Volta pro grupo.` }).catch(() => {});
+          if (jogo.jogadores.every((j) => j.bombas)) {
+            await iniciarSalgadinho(jogo);
+          } else {
+            await enviarSalg(jogo, `🍟 ${nomeJogadorAmong(jog)} já escondeu as bombas. Esperando o outro... 💣`);
+          }
+          return;
+        }
+      }
+    }
     // Resposta do turno de vigia (#trabalhar): 1 = pessoa, 2 = anomalia.
     {
       const chaveV = `${chatId}:${remetente}`;
@@ -11693,7 +11828,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot',
+        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -12852,6 +12987,111 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           partyRpg.delete(chatId);
           salvarRpgAgora();
           await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
+          return;
+        }
+        if (comando === 'salgadinho') {
+          const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
+          const argS = String(args[0] || '').toLowerCase();
+          let jogo = salgadinhoPorChat.get(chatId);
+          const novoJogadorSalg = (id, ids, nome, npc) => ({ id, ids, nome, npc, haru: false, coracoes: 3, bombas: null, comidos: [], explodidos: [], pontos: 0, escudo: false });
+          if (!jogo) {
+            const alvoJid = extrairAlvo(msg, partes);
+            const agora = Date.now();
+            if (eu.salgadinhoCooldown && agora - eu.salgadinhoCooldown < 30 * 60 * 1000 && !alvoJid) {
+              const faltam = Math.ceil((30 * 60 * 1000 - (agora - eu.salgadinhoCooldown)) / 60000);
+              await responder(`🍟 A Sants tá fritando outra fornada... volta em *${faltam} min*. (Contra outra pessoa é liberado: #salgadinho @pessoa)`);
+              return;
+            }
+            const jogadorEu = novoJogadorSalg(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false);
+            if (alvoJid && !mesmoJid(alvoJid, remetente)) {
+              jogo = { chatId, sock, fase: 'desafio', desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], turnoIdx: 0, timer: null };
+              salgadinhoPorChat.set(chatId, jogo);
+              jogo.timer = setTimeout(() => { if (salgadinhoPorChat.get(chatId) === jogo && jogo.fase === 'desafio') salgadinhoPorChat.delete(chatId); }, 120000);
+              await responder(`🍟 *${meuNome}* desafiou @${String(alvoJid).split('@')[0]} pros *Salgadinhos com Bomba*!\nAceita com *#salgadinho sim* (2 min).`, { mentions: [alvoJid] });
+              return;
+            }
+            eu.salgadinhoCooldown = agora;
+            salvarRpgAgora();
+            const sants = novoJogadorSalg('npc:sants', [], 'Sants', true);
+            sants.bombas = embaralharJogos([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).slice(0, 3);
+            jogo = { chatId, sock, fase: 'posicionando', jogadores: [jogadorEu, sants], turnoIdx: 0, timer: null };
+            salgadinhoPorChat.set(chatId, jogo);
+            await sock.sendMessage(remetente, { text: '🍟 *Salgadinhos com Bomba contra a Sants!*\nEsconde suas 3 bombas: responde aqui no PV com *bombas <nº> <nº> <nº>* (de 1 a 12).\nExemplo: bombas 2 5 9' }).catch(() => {});
+            await responder('🍟 *Salgadinhos com Bomba contra a Sants!* Te mandei no PV pra você esconder suas 3 bombas. 💣');
+            return;
+          }
+          if (jogo.fase === 'desafio') {
+            if (argS === 'sim' && mesmoJid(remetente, jogo.desafiadoId)) {
+              if (jogo.timer) clearTimeout(jogo.timer);
+              jogo.fase = 'posicionando';
+              jogo.jogadores = [jogo.desafiante, novoJogadorSalg(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false)];
+              for (const jog of jogo.jogadores) {
+                await sock.sendMessage(jog.id, { text: '🍟 *Salgadinhos com Bomba!*\nEsconde suas 3 bombas: responde aqui no PV com *bombas <nº> <nº> <nº>* (de 1 a 12).\nExemplo: bombas 2 5 9' }).catch(() => {});
+              }
+              await responder('🍟 Desafio aceito! Mandei PV pros dois esconderem as 3 bombas. 💣');
+              return;
+            }
+            if (argS === 'cancelar' && (mesmoJid(remetente, jogo.desafiante.id) || souDonoOuSub)) {
+              salgadinhoPorChat.delete(chatId);
+              await responder('🍟 Desafio cancelado.');
+              return;
+            }
+            await responder('🍟 Tem um desafio de Salgadinhos esperando aceite (#salgadinho sim).');
+            return;
+          }
+          const euJog = jogo.jogadores.find((j) => mesmoJogadorAmong(j, remetente, remetenteAlt));
+          if (!euJog) { await responder('🍟 Você não tá nessa partida de Salgadinhos.'); return; }
+          if (argS === 'cancelar' && souDonoOuSub) {
+            if (jogo.timer) clearTimeout(jogo.timer);
+            salgadinhoPorChat.delete(chatId);
+            await responder('🍟 Partida de Salgadinhos cancelada.');
+            return;
+          }
+          if (jogo.fase === 'posicionando') {
+            await responder('🍟 Esconde suas bombas no meu PV: *bombas 2 5 9* (3 números de 1 a 12).');
+            return;
+          }
+          const atual = jogo.jogadores[jogo.turnoIdx];
+          if (argS === 'comprar') {
+            const itemId = String(args[1] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const item = LOJA_SALGADINHO[itemId];
+            if (!item) {
+              await responder(`🍟 *Loja dos Salgadinhos* (você tem ${euJog.pontos} pts)\n${Object.entries(LOJA_SALGADINHO).map(([id, i]) => `• ${i.nome} — ${i.preco} pts (${i.desc})`).join('\n')}\nCompra com *#salgadinho comprar escudo*`);
+              return;
+            }
+            if (euJog.pontos < item.preco) { await responder(`🍟 Você tem ${euJog.pontos} pts e o item custa ${item.preco}. Come mais salgadinhos seguros!`); return; }
+            if (itemId === 'escudo' && euJog.escudo) { await responder('🛡️ Você já tem um escudo ativo!'); return; }
+            if (itemId === 'coracao' && euJog.coracoes >= 4) { await responder('❤️ Você já tá com o máximo de corações (4)!'); return; }
+            euJog.pontos -= item.preco;
+            if (itemId === 'escudo') euJog.escudo = true;
+            if (itemId === 'coracao') euJog.coracoes++;
+            if (itemId === 'scanner') euJog.temScanner = true;
+            await responder(`${item.nome} comprado por ${item.preco} pts!${itemId === 'scanner' ? ' Usa com *#salgadinho scanner <nº>*' : ''} (restam ${euJog.pontos} pts)`);
+            return;
+          }
+          if (argS === 'scanner') {
+            if (!euJog.temScanner) { await responder('🔍 Você não tem Scanner! Compra com #salgadinho comprar scanner (200 pts).'); return; }
+            const numero = Number(args[1]);
+            const oponente = jogo.jogadores.find((j) => j.id !== euJog.id);
+            if (!Number.isInteger(numero) || numero < 1 || numero > 12) { await responder('🔍 Usa: *#salgadinho scanner <nº de 1 a 12>*'); return; }
+            euJog.temScanner = false;
+            const ehBomba = oponente.bombas.includes(numero);
+            await sock.sendMessage(remetente, { text: `🔍 Scanner no salgadinho ${numero} (${SABORES_SALGADINHO[numero - 1]}): ${ehBomba ? '💣 TEM BOMBA! Não escolhe esse!' : '✅ Seguro, pode comer.'}` }).catch(() => {});
+            await responder(`🔍 ${meuNome} usou o Scanner num salgadinho... o resultado foi pro PV dele. 👀`);
+            return;
+          }
+          if (atual !== euJog) { await responder(`🍟 Não é sua vez! Vez de *${nomeJogadorAmong(atual)}*.`); return; }
+          const numero = Number(argS);
+          if (!Number.isInteger(numero) || numero < 1 || numero > 12) {
+            await responder(`${estadoSalgadinho(jogo)}\n\nSua vez: escolhe um salgadinho do oponente com *#salgadinho <nº de 1 a 12>*`);
+            return;
+          }
+          const oponente = jogo.jogadores[1 - jogo.turnoIdx];
+          if (oponente.comidos.includes(numero) || oponente.explodidos.includes(numero)) {
+            await responder('🍟 Esse salgadinho já foi escolhido! Pega outro.');
+            return;
+          }
+          await escolherSalgadinho(jogo, euJog, numero);
           return;
         }
         if (comando === 'buckshot') {
@@ -16212,6 +16452,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '🍟 #salgadinho chegou! Esconde 3 bombas nos salgadinhos e tenta não explodir os do oponente' },
           { data: '2026-12-13', texto: '🔫 #buckshot chegou! Buckshot Roulette contra a Sants (dealer) ou desafiando um amigo' },
           { data: '2026-12-13', texto: '🎮 7 jogos novos no #menujogos: Lobisomem, Uno, Battle Royale, Corrida de Pets, Detetive, Quiz do Milhão e Termo!' },
           { data: '2026-12-13', texto: '🚀 #amongus chegou! Sala de 5 a 10 jogadores, NPCs completam se faltar gente, sala cheia tem 2 impostores e o Haru pode entrar com #addharu' },
