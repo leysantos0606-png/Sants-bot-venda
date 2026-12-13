@@ -14699,8 +14699,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               await responderGold(`🎰 ${detalhe} ${premio ? `Ganhou ${formatarGold(premio)}!` : 'Perdeu a aposta.'} Saldo: ${formatarGold(eu.gold)}`, undefined, imagemAposta);
             }
           } else if (comando === 'raspadinha') {
-            if ((eu.gold || 0) < 2500) await responderGold('🎟️ A raspadinha custa 2.500 Gold.');
-            else { eu.gold -= 2500; const premio = [0,0,0,1000,2500,5000,10000,30000][Math.floor(Math.random() * 8)]; eu.gold += premio; salvarRpgAgora(); await responderGold(`🎟️ Raspadinha: ${premio ? `+${formatarGold(premio)}!` : 'nada dessa vez.'} Saldo: ${formatarGold(eu.gold)}`); }
+            if (!eu.raspadinhasDia || eu.raspadinhasDia.dia !== dataHojeAnomalia()) eu.raspadinhasDia = { dia: dataHojeAnomalia(), usados: 0 };
+            if (eu.raspadinhasDia.usados >= 10) await responderGold('🎟️ Você já raspou *10 raspadinhas* hoje! Volta amanhã 🎟️');
+            else if ((eu.gold || 0) < 2500) await responderGold('🎟️ A raspadinha custa 2.500 Gold.');
+            else { eu.raspadinhasDia.usados++; eu.gold -= 2500; const premio = [0,0,0,1000,2500,5000,10000,30000][Math.floor(Math.random() * 8)]; eu.gold += premio; salvarRpgAgora(); await responderGold(`🎟️ Raspadinha (${eu.raspadinhasDia.usados}/10 hoje): ${premio ? `+${formatarGold(premio)}!` : 'nada dessa vez.'} Saldo: ${formatarGold(eu.gold)}`); }
           } else if (comando === 'roletadasorte' || comando === 'vingancagold' || comando === 'enviarcachaca') {
             if (!alvoGold || alvoGold === remetente) await responderGold(`🎡 Use: ${PREFIXO}${comando} @pessoa`);
             else {
