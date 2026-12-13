@@ -5697,13 +5697,35 @@ function temaDaPerguntaEspiao(texto) {
   const achado = TEMAS_ESPIAO.find((x) => x.palavras.some((p) => t.includes(p)));
   return achado ? achado.tema : null;
 }
+const CONCORDANCIAS_ESPIAO = [
+  'Concordo com o que falaram.', 'Isso mesmo.', 'É bem isso aí.', 'Verdade, é assim mesmo.',
+  'Também acho.', 'Exatamente isso.', 'Sim, é desse jeito.', 'Concordo totalmente.',
+];
 function respostaNpcEspiao(jogo, jog) {
   const tema = jogo.perguntaAtual ? jogo.perguntaAtual.tema : null;
+  if (!jogo.respostasUsadas) jogo.respostasUsadas = new Set();
+  const escolher = (opcoes) => {
+    const livres = opcoes.filter((o) => !jogo.respostasUsadas.has(o));
+    const escolha = livres.length ? sortearEsp(livres) : sortearEsp(opcoes);
+    jogo.respostasUsadas.add(escolha);
+    return escolha;
+  };
   if (jog !== jogo.espiao && tema && jogo.lugar && jogo.lugar[tema]) {
     const fato = jogo.lugar[tema];
-    return fato.charAt(0).toUpperCase() + fato.slice(1) + '.';
+    const fatoCap = fato.charAt(0).toUpperCase() + fato.slice(1);
+    // Pessoa normal nem sempre repete o fato: as vezes so concorda.
+    if (jogo.respostasUsadas.size > 0 && Math.random() < 0.35) return escolher(CONCORDANCIAS_ESPIAO);
+    return escolher([
+      `${fatoCap}.`,
+      `Olha, ${fato}.`,
+      `Então... ${fato}.`,
+      `Sim! ${fatoCap}.`,
+      `${fatoCap}, com certeza.`,
+      `Pelo que eu vejo, ${fato}.`,
+      `É, ${fato}.`,
+    ]);
   }
-  return sortearEsp(RESPOSTAS_ESPIAO);
+  return escolher(RESPOSTAS_ESPIAO);
 }
 async function enviarEsp(jogo, texto, mentions = []) {
   await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
@@ -5822,6 +5844,7 @@ async function registrarPerguntaEspiao(jogo, autor, textoPergunta) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
   if (jogo.timer) clearTimeout(jogo.timer);
   jogo.perguntaAtual = { autor, texto: textoPergunta, tema: temaDaPerguntaEspiao(textoPergunta) };
+  jogo.respostasUsadas = new Set();
   jogo.filaRespostas = jogo.jogadores.filter((j) => j !== autor);
   await enviarEsp(jogo, `💬 ${nomeJogadorAmong(autor)} pergunta pra todo mundo: "${textoPergunta}"\n\nAgora cada um responde na sua vez! 👀`, autor.npc ? [] : [autor.id]);
   jogo.timer = setTimeout(() => proximaRespostaEspiao(jogo), 2500);
