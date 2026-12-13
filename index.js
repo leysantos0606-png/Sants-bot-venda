@@ -11044,7 +11044,7 @@ async function iniciar() {
           }
         }
         // Habilidade da classe: regeneração por rodada (só enquanto os dois estão de pé).
-        if (jogCh.equipamentos?.arma === 'espada-sangue-cursed' && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 8); textoCh += `\n🩸 Sua Espada Cursed de Sangue roubou vida do chefe (+8 HP)!`; }
+        if (LOJA_RPG[jogCh.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 8); textoCh += `\n🩸 Sua ${LOJA_RPG[jogCh.equipamentos.arma].nome} roubou vida do chefe (+8 HP)!`; }
         const habRegenCh = bonusHabilidadeClasse(jogCh, 'regen');
         if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
         // Aura amaldicoada: 20% de chance por rodada de te tirar HP ou curar o chefe.
