@@ -6584,6 +6584,35 @@ function textoMeusPets(jog) {
   linhas.push('🛒 Comprar mais: #lojaanomalia (só o efeito dos 3 em uso vale!)');
   return linhas.join('\n');
 }
+// Card dos 3 pets em uso (#pet): imagem bem feita com os tres lado a lado.
+async function cardPetsAtivos(jog, nomeJogador) {
+  const esc = (x) => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const ativos = petsAtivosAnomalia(jog).slice(0, 3);
+  const cores = { comum: '#9ca3af', incomum: '#22c55e', raro: '#3b82f6', epico: '#a855f7', lendario: '#f59e0b', mitico: '#ec4899' };
+  const slots = [0, 1, 2].map((i) => {
+    const id = ativos[i];
+    const x = 70 + i * 380;
+    if (!id) return `<g transform="translate(${x} 190)"><rect width="330" height="400" rx="28" fill="#1f2937" stroke="#374151" stroke-width="3" stroke-dasharray="10 8"/><text x="165" y="185" text-anchor="middle" font-size="90" fill="#4b5563">?</text><text x="165" y="255" text-anchor="middle" font-size="26" fill="#9ca3af" font-family="sans-serif">slot vazio</text><text x="165" y="295" text-anchor="middle" font-size="20" fill="#6b7280" font-family="sans-serif">#ativarpet pra por um aqui</text></g>`;
+    const it = LOJA_ANOMALIA.find((p) => p.id === id) || { nome: id, raridade: 'comum', desc: '' };
+    const cor = cores[String(it.raridade || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')] || '#9ca3af';
+    const emoji = (it.nome.match(/^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)/u) || [])[1] || '🐾';
+    const nomeLimpo = it.nome.replace(/^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*/u, '');
+    const shiny = ehShinyAnomalia(jog, id);
+    const desc = String(it.desc || '').replace(/^🐾 PET[^:]*:\s*/i, '');
+    const palavras = desc.split(/\s+/); const linhas = []; let linha = '';
+    for (const p of palavras) { if ((linha + ' ' + p).trim().length > 30) { linhas.push(linha.trim()); linha = p; } else linha += ' ' + p; }
+    if (linha.trim()) linhas.push(linha.trim());
+    return `<g transform="translate(${x} 190)"><rect width="330" height="400" rx="28" fill="#111827" stroke="${cor}" stroke-width="5"/><circle cx="165" cy="130" r="88" fill="#1f2937" stroke="${cor}" stroke-width="3"/>${shiny ? '<text x="165" y="52" text-anchor="middle" font-size="30" fill="#fde68a" font-family="sans-serif" font-weight="bold">✨ SHINY ✨</text>' : ''}<text x="165" y="168" text-anchor="middle" font-size="96">${emoji}</text><text x="165" y="272" text-anchor="middle" font-size="30" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 24))}</text><text x="165" y="306" text-anchor="middle" font-size="22" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(textoRaridade(it.raridade).replace(/〔|〕/g, '').toUpperCase())}</text>${linhas.slice(0, 2).map((l, j) => `<text x="165" y="${340 + j * 26}" text-anchor="middle" font-size="19" fill="#d1d5db" font-family="sans-serif">${esc(l.slice(0, 34))}</text>`).join('')}</g>`;
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="92" text-anchor="middle" font-size="44" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="4">🏮 MEUS PETS 🏮</text><text x="600" y="140" text-anchor="middle" font-size="28" fill="#e5e7eb" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 30))} · em uso ${ativos.length}/3</text>${slots}<text x="600" y="665" text-anchor="middle" font-size="22" fill="#9ca3af" font-family="sans-serif">só o efeito dos 3 em uso vale · #meuspets pra ver todos</text></svg>`;
+  try { const { default: sharp } = await import('sharp'); return await sharp(Buffer.from(svg)).png().toBuffer(); } catch {}
+  const suf = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const inp = path.join(__dirname, `.pets-${suf}.svg`), out = path.join(__dirname, `.pets-${suf}.png`);
+  fs.writeFileSync(inp, svg);
+  try { await execFileAsync('ffmpeg', ['-y', '-i', inp, out], { timeout: 30000 }); return fs.readFileSync(out); }
+  catch { return null; }
+  finally { fs.rmSync(inp, { force: true }); fs.rmSync(out, { force: true }); }
+}
 // Classes guardadas (até 5): normaliza em cima do jogador e devolve o array (mesma referência).
 function classesGuardadas(jog) {
   if (!Array.isArray(jog.classesGuardadas)) jog.classesGuardadas = [];
@@ -13183,6 +13212,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // #meuspets / #ativarpet / #desativarpet — time de pets (até 3 em uso, até 10 guardados).
       if (comando === 'meuspets') {
         await responder(textoMeusPets(jogadorRpg(RPG, remetente)));
+        return;
+      }
+      if (comando === 'pet' || comando === 'pets') {
+        const jogPet = jogadorRpg(RPG, remetente);
+        const ativosPet = petsAtivosAnomalia(jogPet);
+        if (!ativosPet.length) { await responder('🐾 Você não tem nenhum pet em uso ainda! Compra na #lojaanomalia e ativa com #ativarpet.'); return; }
+        const imgPet = await cardPetsAtivos(jogPet, String(msg.pushName || 'jogador'));
+        if (imgPet) {
+          await sock.sendMessage(chatId, { image: imgPet, caption: `🐾 *Seus pets em uso (${ativosPet.length}/3)* — só o efeito deles vale na anomalia!\n📦 Todos os seus: #meuspets` }, { quoted: msg });
+        } else {
+          await responder(textoMeusPets(jogPet));
+        }
         return;
       }
       if (comando === 'ativarpet' || comando === 'desativarpet') {
