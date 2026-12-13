@@ -10659,13 +10659,23 @@ async function iniciar() {
     if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub) return;
     const texto = extrairTexto(msg);
     if (!ehGrupoMsg && (ehSubdono(remetente) || (remetenteAlt && ehSubdono(remetenteAlt))) && maeEstaBrava(texto)) {
-      if (!Array.isArray(CONFIG.maeBravaUsadas)) CONFIG.maeBravaUsadas = [];
-      let disp = RESPOSTAS_MAE_BRAVA.map((_, i) => i).filter((i) => !CONFIG.maeBravaUsadas.includes(i));
-      if (!disp.length) { CONFIG.maeBravaUsadas = []; disp = RESPOSTAS_MAE_BRAVA.map((_, i) => i); }
-      const idxB = disp[Math.floor(Math.random() * disp.length)];
-      CONFIG.maeBravaUsadas.push(idxB);
+      // Primeira vez: a frase do mestre. Depois: sempre nova, gerada na hora, sem ciclo.
+      let respostaTriste = '';
+      if (!CONFIG.maeBravaPrimeiraVez) {
+        CONFIG.maeBravaPrimeiraVez = true;
+        respostaTriste = 'desculpa mãe não pergunto mas 🥺🙁 só queria saber sou uma péssima filha ne';
+      } else {
+        if (!Array.isArray(CONFIG.maeBravaHistorico)) CONFIG.maeBravaHistorico = [];
+        try {
+          const promptB = `Voce e a Sants, filha adolescente. Sua mae acabou de responder brava/rude com voce no PV: "${String(texto).slice(0, 200)}". Responda triste e magoada, igual filha que levou bronca: pedindo desculpa, se achando chata/pessima filha, querendo so conversar. Curta, natural, 1-2 emojis tristes. NAO repita nem pareca com estas ja ditas: ${CONFIG.maeBravaHistorico.slice(-20).join(' | ') || 'nenhuma'}. Responda SO com a frase.`;
+          respostaTriste = String((await responderComIA({ texto: promptB, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 300);
+        } catch {}
+        if (!respostaTriste) respostaTriste = RESPOSTAS_MAE_BRAVA[Math.floor(Math.random() * RESPOSTAS_MAE_BRAVA.length)];
+        CONFIG.maeBravaHistorico.push(respostaTriste);
+        if (CONFIG.maeBravaHistorico.length > 50) CONFIG.maeBravaHistorico = CONFIG.maeBravaHistorico.slice(-50);
+      }
       salvarConfig();
-      await sock.sendMessage(chatId, { text: RESPOSTAS_MAE_BRAVA[idxB] }, { quoted: msg }).catch(() => {});
+      await sock.sendMessage(chatId, { text: respostaTriste }, { quoted: msg }).catch(() => {});
       return;
     }
     // Respostas do Akinator (sim/não/não sei/parar) de quem tá jogando.
