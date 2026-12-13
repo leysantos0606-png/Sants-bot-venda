@@ -6739,10 +6739,10 @@ const LOJA_ANOMALIA = [
 const ORDEM_CATS_LOJA = ['Amuletos', 'Pets', 'Armas', 'Poções', 'Raras', 'Exclusivas'];
 const ORDEM_TIPOS_RPG = { consumivel: 0, arma: 1, armadura: 2, acessorio: 3 };
 function listaLojaAnomaliaCompleta() {
-  const anom = [...LOJA_ANOMALIA].sort((a, b) => ORDEM_CATS_LOJA.indexOf(a.cat) - ORDEM_CATS_LOJA.indexOf(b.cat)).map((it) => ({ ...it, origem: 'anomalia' }));
+  const anom = [...LOJA_ANOMALIA].sort((a, b) => (ORDEM_CATS_LOJA.indexOf(a.cat) - ORDEM_CATS_LOJA.indexOf(b.cat)) || ((a.preco || 0) - (b.preco || 0))).map((it) => ({ ...it, origem: 'anomalia' }));
   const rpg = Object.entries(LOJA_RPG)
     .filter(([, it]) => it.preco && !it.precoGold && !it.dropOnly)
-    .sort(([, a], [, b]) => (ORDEM_TIPOS_RPG[a.tipo] ?? 9) - (ORDEM_TIPOS_RPG[b.tipo] ?? 9))
+    .sort(([, a], [, b]) => ((ORDEM_TIPOS_RPG[a.tipo] ?? 9) - (ORDEM_TIPOS_RPG[b.tipo] ?? 9)) || ((a.preco || 0) - (b.preco || 0)))
     .map(([id, it]) => ({ id: `rpg:${id}`, rpgId: id, origem: 'rpg', cat: 'RPG', nome: `${it.emoji} ${it.nome}`, preco: it.preco, raridade: it.raridade, desc: it.descricao, tipo: it.tipo, nivelMin: it.nivelMin || 0 }));
   return [...anom, ...rpg];
 }
