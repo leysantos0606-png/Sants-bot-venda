@@ -6629,10 +6629,25 @@ async function imagemPet(id) {
         fs.writeFileSync(arq, buf);
         return buf;
       }
-      await new Promise((r) => setTimeout(r, 20000));
+      await new Promise((r) => setTimeout(r, 12000));
     }
   } catch {}
   return null;
+}
+
+let preGerandoPets = false;
+async function preGerarImagensPets() {
+  if (preGerandoPets) return;
+  preGerandoPets = true;
+  try {
+    for (const id of Object.keys(PROMPTS_PETS)) {
+      const arq = path.join(__dirname, 'pets-img', `${id}.jpg`);
+      if (fs.existsSync(arq) && fs.statSync(arq).size > 5000) continue;
+      await imagemPet(id);
+      await new Promise((r) => setTimeout(r, 50000));
+    }
+  } catch {}
+  preGerandoPets = false;
 }
 // Card dos 3 pets em uso (#pet): imagem bem feita com os tres lado a lado.
 async function cardPetsAtivos(jog, nomeJogador) {
@@ -9848,6 +9863,7 @@ async function iniciar() {
       agendarCoberturaIrmao(sock);
       agendarEventosRpg(sock);
       agendarLembretes(sock);
+      preGerarImagensPets();
     }
 
     if (connection === 'close') {
