@@ -5679,16 +5679,19 @@ async function iniciarEspiao(jogo) {
   }
   jogo.lugar = LUGARES_ESPIAO[Math.floor(Math.random() * LUGARES_ESPIAO.length)];
   jogo.espiao = jogo.jogadores[Math.floor(Math.random() * jogo.jogadores.length)];
-  jogo.fase = 'discussao';
+  jogo.fase = 'perguntas';
   jogo.votos = new Map();
+  jogo.ordem = embaralharJogos([...jogo.jogadores]);
+  jogo.turnoPergunta = 0;
+  jogo.aguardando = null;
   const skin = SKINS_JOGOS.espiao[jogo.skin] || SKINS_JOGOS.espiao.classico;
   await enviarEsp(jogo, [
     `${skin.emoji} *ESPIÃO COMEÇOU!* ${jogo.jogadores.length} jogadores: ${jogo.jogadores.map(nomeJogadorAmong).join(', ')}`,
     '',
     'Todo mundo recebeu o lugar secreto no PV — menos o espião, que não sabe onde tá!',
-    'Façam perguntas uns pros outros aqui no grupo (90s).',
+    '❓ *Como funciona:* cada pessoa faz UMA pergunta na sua vez, e todo mundo responde um por um. Quem responder estranho... é o espião! 👀',
     'O espião pode chutar o lugar a qualquer hora com *#espiao chutar <lugar>* — se acertar, ele vence!',
-    'Depois, votação: quem é o espião?',
+    'Depois das perguntas, votação: quem é o espião?',
   ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
   for (const jog of jogo.jogadores) {
     if (jog.npc) continue;
@@ -5698,32 +5701,96 @@ async function iniciarEspiao(jogo) {
         : `📍 O lugar secreto é: *${jogo.lugar}*\nDescobre quem é o espião sem entregar o lugar nas respostas!`,
     }).catch(() => {});
   }
-  // NPCs fazem perguntas genéricas durante a discussão.
-  const perguntasNpc = [
-    'Você vem aqui com frequência?', 'O que você tá vestindo pra esse lugar?',
-    'Tem comida boa aqui?', 'Você trabalharia aqui?', 'É um lugar perigoso?',
-    'Precisa de ingresso pra entrar?', 'Você traria sua família aqui?',
-  ];
-  jogo.timersNpc = [];
-  for (let i = 0; i < 3; i++) {
-    jogo.timersNpc.push(setTimeout(async () => {
-      if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'discussao') return;
-      const npcs = jogo.jogadores.filter((j) => j.npc);
-      if (!npcs.length) return;
-      const quem = npcs[Math.floor(Math.random() * npcs.length)];
-      const alvo = jogo.jogadores[Math.floor(Math.random() * jogo.jogadores.length)];
-      if (quem === alvo) return;
-      await enviarEsp(jogo, `💬 ${nomeJogadorAmong(quem)} pergunta pra ${nomeJogadorAmong(alvo)}: "${perguntasNpc[Math.floor(Math.random() * perguntasNpc.length)]}"`,
-        alvo.npc ? [] : [alvo.id]);
-    }, 20000 + i * 25000));
+  jogo.timer = setTimeout(() => proximaPerguntaEspiao(jogo), 5000);
+}
+const PERGUNTAS_NPC_ESPIAO = [
+  'Você vem aqui com frequência?', 'O que você tá vestindo pra esse lugar?',
+  'Tem comida boa aqui?', 'Você trabalharia aqui?', 'É um lugar perigoso?',
+  'Precisa de ingresso pra entrar?', 'Você traria sua família aqui?',
+  'Qual a melhor parte daqui?', 'Você se sente seguro aqui?', 'Vem muita gente aqui?',
+  'Você gastaria muito dinheiro aqui?', 'É um lugar barulhento?', 'Você ficaria aqui a noite toda?',
+];
+const RESPOSTAS_INOCENTE_ESPIAO = [
+  'Sim, com certeza!', 'Não, nem pensar.', 'Depende do dia, mas geralmente sim.',
+  'Já vim várias vezes, adoro.', 'É exatamente o que eu esperava daqui.',
+  'Com certeza, é a cara desse lugar.', 'Não muito, mas dá pra aproveitar.',
+  'Sim! E olha que eu conheço bem aqui.', 'Acho que sim, pelo que eu tô vendo.',
+];
+const RESPOSTAS_VAGAS_ESPIAO = [
+  'Hmm... acho que sim?', 'Não sei dizer direito...', 'Talvez. Não reparei.',
+  'É... pode ser.', 'Boa pergunta, não tinha pensado nisso.', 'Provavelmente sim.',
+  'Não tenho certeza, faz tempo que não venho.', 'Acho que depende.',
+];
+function sortearEsp(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+async function proximaPerguntaEspiao(jogo) {
+  if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
+  if (jogo.timer) clearTimeout(jogo.timer);
+  if (jogo.turnoPergunta >= jogo.ordem.length) { await faseVotacaoEspiao(jogo); return; }
+  const autor = jogo.ordem[jogo.turnoPergunta];
+  jogo.aguardando = autor;
+  jogo.modoAguardando = 'pergunta';
+  if (autor.npc) {
+    jogo.timer = setTimeout(async () => {
+      if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== autor) return;
+      await registrarPerguntaEspiao(jogo, autor, sortearEsp(PERGUNTAS_NPC_ESPIAO));
+    }, 4000 + Math.random() * 4000);
+    return;
   }
-  jogo.timer = setTimeout(() => faseVotacaoEspiao(jogo), 90000);
+  await enviarEsp(jogo, `❓ Vez de ${nomeJogadorAmong(autor)} perguntar! Escreve sua pergunta aqui no grupo (60s) — todo mundo vai responder.`, [autor.id]);
+  jogo.timer = setTimeout(async () => {
+    if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== autor) return;
+    await registrarPerguntaEspiao(jogo, autor, sortearEsp(PERGUNTAS_NPC_ESPIAO));
+  }, 60000);
+}
+async function registrarPerguntaEspiao(jogo, autor, textoPergunta) {
+  if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
+  if (jogo.timer) clearTimeout(jogo.timer);
+  jogo.perguntaAtual = { autor, texto: textoPergunta };
+  jogo.filaRespostas = jogo.jogadores.filter((j) => j !== autor);
+  await enviarEsp(jogo, `💬 ${nomeJogadorAmong(autor)} pergunta pra todo mundo: "${textoPergunta}"\n\nAgora cada um responde na sua vez! 👀`, autor.npc ? [] : [autor.id]);
+  jogo.timer = setTimeout(() => proximaRespostaEspiao(jogo), 2500);
+}
+async function proximaRespostaEspiao(jogo) {
+  if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
+  if (jogo.timer) clearTimeout(jogo.timer);
+  const proximo = jogo.filaRespostas.shift();
+  if (!proximo) {
+    jogo.turnoPergunta++;
+    jogo.aguardando = null;
+    jogo.timer = setTimeout(() => proximaPerguntaEspiao(jogo), 3000);
+    return;
+  }
+  jogo.aguardando = proximo;
+  jogo.modoAguardando = 'resposta';
+  if (proximo.npc) {
+    jogo.timer = setTimeout(async () => {
+      if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== proximo) return;
+      const resp = proximo === jogo.espiao ? sortearEsp(RESPOSTAS_VAGAS_ESPIAO) : sortearEsp(RESPOSTAS_INOCENTE_ESPIAO);
+      await registrarRespostaEspiao(jogo, proximo, resp);
+    }, 3000 + Math.random() * 4000);
+    return;
+  }
+  await enviarEsp(jogo, `👉 ${nomeJogadorAmong(proximo)}, sua vez de responder: "${jogo.perguntaAtual.texto}" (60s)`, [proximo.id]);
+  jogo.timer = setTimeout(async () => {
+    if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== proximo) return;
+    await registrarRespostaEspiao(jogo, proximo, '...');
+  }, 60000);
+}
+async function registrarRespostaEspiao(jogo, autor, textoResposta) {
+  if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
+  if (jogo.timer) clearTimeout(jogo.timer);
+  jogo.aguardando = null;
+  if (autor.npc) {
+    await enviarEsp(jogo, `💬 ${nomeJogadorAmong(autor)}: "${textoResposta}"`);
+  }
+  jogo.timer = setTimeout(() => proximaRespostaEspiao(jogo), 2000);
 }
 async function faseVotacaoEspiao(jogo) {
-  if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'discussao') return;
+  if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
   if (jogo.timer) clearTimeout(jogo.timer);
   (jogo.timersNpc || []).forEach(clearTimeout);
   jogo.fase = 'votacao';
+  jogo.aguardando = null;
   await enviarEsp(jogo, [
     '🗳️ *HORA DE VOTAR!* Quem é o espião? (60s)',
     jogo.jogadores.map((j, i) => `${i + 1}. ${nomeJogadorAmong(j)}`).join('\n'),
@@ -10124,6 +10191,16 @@ async function iniciar() {
           if (jogo.escondidos.every((j) => j.lugar)) await comecarBuscasEsconde(jogo);
           return;
         }
+      }
+    }
+    // Espião: pergunta/resposta em texto livre na vez do jogador.
+    {
+      const jogoEsp = ehGrupoMsg ? espiaoPorChat.get(chatId) : null;
+      if (jogoEsp && jogoEsp.fase === 'perguntas' && jogoEsp.aguardando && texto && !texto.startsWith(PREFIXO)
+        && mesmoJogadorAmong(jogoEsp.aguardando, remetente, remetenteAlt)) {
+        if (jogoEsp.modoAguardando === 'pergunta') await registrarPerguntaEspiao(jogoEsp, jogoEsp.aguardando, texto.slice(0, 200));
+        else await registrarRespostaEspiao(jogoEsp, jogoEsp.aguardando, texto.slice(0, 200));
+        return;
       }
     }
     // Quiz de Emoji: resposta em texto livre no grupo.
