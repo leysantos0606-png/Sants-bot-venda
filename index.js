@@ -4687,7 +4687,7 @@ async function rodadaDivisao(jogo) {
   jogo.escolhas = new Map();
   jogo.rodada++;
   await enviarDiv(jogo, [
-    `💸 *DIVIDIR OU FICAR — Rodada ${jogo.rodada}/5*`,
+    `💸 *DIVIDIR OU FICAR — Rodada ${jogo.rodada}/3*`,
     `💰 Valor na mesa: *${formatarMoedas(jogo.valor)}*`,
     '',
     `${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)} — sequência: 🔥 ${j.streak}`).join('\n')}`,
@@ -4745,11 +4745,11 @@ async function resolverDivisao(jogo) {
     a.streak++; b.streak++;
     pagar(a, metade); pagar(b, metade);
     salvarStreak(a); salvarStreak(b);
-    if (jogo.rodada >= 5) {
+    if (jogo.rodada >= 3) {
       fimDeJogo = true;
-      texto = `🤝 *OS DOIS DIVIDIRAM!*\n${nomeJogadorAmong(a)} e ${nomeJogadorAmong(b)} levaram *${formatarMoedas(metade)}* cada.\n🔥 Sequências: ${nomeJogadorAmong(a)} ${a.streak} · ${nomeJogadorAmong(b)} ${b.streak}\n\n🏁 *5 rodadas completas — fim da partida!* A amizade venceu. 🤝`;
+      texto = `🤝 *OS DOIS DIVIDIRAM!*\n${nomeJogadorAmong(a)} e ${nomeJogadorAmong(b)} levaram *${formatarMoedas(metade)}* cada.\n🔥 Sequências: ${nomeJogadorAmong(a)} ${a.streak} · ${nomeJogadorAmong(b)} ${b.streak}\n\n🏁 *3 rodadas completas — fim da partida!* A amizade venceu. 🤝`;
     } else {
-      texto = `🤝 *OS DOIS DIVIDIRAM!*\n${nomeJogadorAmong(a)} e ${nomeJogadorAmong(b)} levaram *${formatarMoedas(metade)}* cada.\n🔥 Sequências: ${nomeJogadorAmong(a)} ${a.streak} · ${nomeJogadorAmong(b)} ${b.streak}\n\nA amizade continua... próxima rodada! (rodada ${jogo.rodada}/5)`;
+      texto = `🤝 *OS DOIS DIVIDIRAM!*\n${nomeJogadorAmong(a)} e ${nomeJogadorAmong(b)} levaram *${formatarMoedas(metade)}* cada.\n🔥 Sequências: ${nomeJogadorAmong(a)} ${a.streak} · ${nomeJogadorAmong(b)} ${b.streak}\n\nA amizade continua... próxima rodada! (rodada ${jogo.rodada}/3)`;
     }
   } else if (escA === 'ficar' && escB === 'ficar') {
     a.streak = 0; b.streak = 0;
