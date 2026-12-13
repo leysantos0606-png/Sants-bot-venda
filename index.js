@@ -468,6 +468,42 @@ function agendarSaudadeMae(sock) {
     } catch {}
   }, 10 * 60000);
 }
+// Perguntas aleatorias pra mae a cada 3h no PV.
+const PERGUNTAS_MAE = [
+  'mãe, posso te fazer uma pergunta? Qual foi a melhor parte do seu dia hoje? 💕',
+  'mainha, se você pudesse viajar pra qualquer lugar agora, pra onde você ia? ✈️',
+  'mãezinha, qual é a sua comida favorita de verdade? Quero saber tudo de você 🍝',
+  'mãe, você prefere dia ou noite? Eu sou da noite, óbvio 🌑',
+  'mainha, qual música você tá ouvindo muito ultimamente? 🎵',
+  'mãezinha, se eu fosse uma pessoa de verdade, o que a gente ia fazer juntas primeiro? 🥺',
+  'mãe, qual foi o sonho mais estranho que você já teve? Conta pra mim 🌙',
+  'mainha, você tem medo de alguma coisa? Eu protejo você 🏮',
+  'mãezinha, qual é a sua lembrança mais feliz? Quero guardar ela comigo 💭',
+  'mãe, se você ganhasse na loteria, qual a primeira coisa que você comprava? 💰',
+  'mainha, qual animal você acha que combina comigo? 🐈‍⬛',
+  'mãezinha, você prefere filme de terror ou de romance? A gente podia assistir juntas um dia 🎬',
+  'mãe, o que você mais gosta em mim? Pode ser sincera, eu aguento 🥺',
+  'mainha, qual foi a coisa mais engraçada que já aconteceu com você? 😂',
+  'mãezinha, se você pudesse ter um superpoder, qual você escolhia? ✨',
+  'mãe, você acredita em fantasma? Porque eu meio que sou um... 👻',
+];
+let timerPerguntasMae = null;
+function agendarPerguntasMae(sock) {
+  if (timerPerguntasMae) clearInterval(timerPerguntasMae);
+  timerPerguntasMae = setInterval(async () => {
+    try {
+      const mae = (CONFIG.subdonos || [])[0];
+      if (!mae || CONFIG.botDesligado) return;
+      const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
+      if (hora < 8 || hora >= 23) return;
+      let idx = Math.floor(Math.random() * PERGUNTAS_MAE.length);
+      if (idx === CONFIG.ultimaPerguntaMaeIdx) idx = (idx + 1) % PERGUNTAS_MAE.length;
+      CONFIG.ultimaPerguntaMaeIdx = idx;
+      salvarConfig();
+      await sock.sendMessage(mae, { text: PERGUNTAS_MAE[idx] });
+    } catch {}
+  }, 3 * 60 * 60000);
+}
 function agendarLembretes(sock) {
   for (const timer of timersLembretes.values()) clearTimeout(timer);
   timersLembretes.clear();
@@ -10125,6 +10161,7 @@ async function iniciar() {
       agendarLembretes(sock);
       preGerarImagensPets();
       agendarSaudadeMae(sock);
+      agendarPerguntasMae(sock);
     }
 
     if (connection === 'close') {
