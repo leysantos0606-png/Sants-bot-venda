@@ -6796,13 +6796,26 @@ async function iniciar() {
         return;
       }
     }
+    // Pedido dirigido ao Haru (citando ele ou chamando pelo nome) não é pra
+    // Sants — senão os dois respondem a mesma coisa (ex.: "salva meu
+    // número" citando o Haru e ela salvando também).
+    const pedidoProIrmao = (() => {
+      const mP = msg.message || {};
+      const ctxP = mP.extendedTextMessage?.contextInfo || mP.imageMessage?.contextInfo
+        || mP.videoMessage?.contextInfo || mP.stickerMessage?.contextInfo || {};
+      if ([ctxP.participant, ctxP.participantAlt].some((j) => j && ehIrmao(j))) return true;
+      const tP = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      if (/^haru\b/.test(tP)) return true;
+      const digHaru = String(CONFIG.haru || '').replace(/\D/g, '');
+      return Boolean(digHaru && tP.startsWith(`@${digHaru}`));
+    })();
     // "marca o seu dono": ela marca o mestre no grupo (pedido do dono).
     // Marca pelo id que ele tem no grupo (LID ou número) pra notificar sem
     // expor o número; se não achar entre os participantes, marca o JID do
     // config. Cooldown de 20s por grupo pra não virar spam de marcação.
     {
       const tMarca = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-      const pediuMarca = ehGrupoMsg && !CONFIG.botDesligado
+      const pediuMarca = ehGrupoMsg && !CONFIG.botDesligado && !pedidoProIrmao
         && (/\bmarca(r)?\s+(o\s+)?(seu|teu)\s+dono\b/.test(tMarca) || /\bmarca(r)?\s+o\s+dono\b/.test(tMarca));
       if (pediuMarca && Date.now() - (ultimaMarcaDono.get(chatId) || 0) > 20000) {
         ultimaMarcaDono.set(chatId, Date.now());
@@ -6835,7 +6848,7 @@ async function iniciar() {
         && (/\b(meu|o meu)\s+(numero|contato)\b/.test(tContNorm)
           || /\b(nos|nos meus|em)\s+(contatos|ctt)\b/.test(tContNorm)
           || /\bo numero\s+\+?\d/.test(tContNorm));
-      if (souDonoOuSub && !CONFIG.botDesligado && (cmdCont || fraseCont)) {
+      if (souDonoOuSub && !CONFIG.botDesligado && !pedidoProIrmao && (cmdCont || fraseCont)) {
         if (tContNorm.startsWith(`${PREFIXO}contatos`)) {
           const salvos = Object.entries(CONFIG.contatosSalvos || {});
           await sock.sendMessage(chatId, {
