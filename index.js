@@ -4217,6 +4217,180 @@ async function iniciarLobisomem(jogo) {
   await faseNoiteLobo(jogo);
 }
 
+// --- Buckshot Roulette da Sants ---
+const buckshotPorChat = new Map();
+const ITENS_BUCKSHOT = {
+  lupa: { nome: '🔍 Lupa', desc: 'vê o cartucho atual' },
+  cerveja: { nome: '🍺 Cerveja', desc: 'ejeta o cartucho atual' },
+  algemas: { nome: '⛓️ Algemas', desc: 'oponente perde o próximo turno' },
+  serra: { nome: '🪚 Serra', desc: 'próximo tiro causa 2 de dano' },
+  cigarro: { nome: '🚬 Cigarro', desc: 'recupera 1 de vida' },
+  inversor: { nome: '🔄 Inversor', desc: 'inverte o cartucho atual (vivo↔vazio)' },
+};
+async function enviarBuck(jogo, texto, mentions = []) {
+  await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
+}
+function recarregarBuck(jogo) {
+  const vivos = 2 + Math.floor(Math.random() * 3); // 2-4
+  const vazios = 2 + Math.floor(Math.random() * 3); // 2-4
+  jogo.espingarda = embaralharJogos([
+    ...Array(vivos).fill('vivo'),
+    ...Array(vazios).fill('vazio'),
+  ]);
+  jogo.conhecido = null;
+  for (const jog of jogo.jogadores) {
+    for (let i = 0; i < 2 && jog.itens.length < 4; i++) {
+      const ids = Object.keys(ITENS_BUCKSHOT);
+      jog.itens.push(ids[Math.floor(Math.random() * ids.length)]);
+    }
+  }
+  return { vivos, vazios };
+}
+function estadoBuck(jogo) {
+  const [a, b] = jogo.jogadores;
+  const vidas = (j) => '⚡'.repeat(Math.max(0, j.hp)) + '🌑'.repeat(Math.max(0, 4 - j.hp));
+  const itens = (j) => j.itens.length ? j.itens.map((id, i) => `${i + 1}.${ITENS_BUCKSHOT[id].nome}`).join(' ') : 'nenhum';
+  const restantes = jogo.espingarda.length;
+  const vivosRestantes = jogo.espingarda.filter((c) => c === 'vivo').length;
+  return [
+    `🔫 *BUCKSHOT ROULETTE* — cartuchos na espingarda: *${restantes}* (${vivosRestantes} vivos · ${restantes - vivosRestantes} vazios, ordem secreta)`,
+    `${nomeJogadorAmong(a)} ${vidas(a)} · Itens: ${itens(a)}`,
+    `${nomeJogadorAmong(b)} ${vidas(b)} · Itens: ${itens(b)}`,
+  ].join('\n');
+}
+async function encerrarBuck(jogo, vencedor) {
+  buckshotPorChat.delete(jogo.chatId);
+  const perdedor = jogo.jogadores.find((j) => j.id !== vencedor.id);
+  let premioTxt = '';
+  if (!vencedor.npc) {
+    const jog = jogadorRpg(RPG, vencedor.id);
+    jog.moedas = (jog.moedas || 0) + 2000;
+    jog.xp = (jog.xp || 0) + 100;
+    jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+    salvarRpgAgora();
+    premioTxt = '\n💰 Prêmio: *2.000 moedas* + 100 XP';
+  }
+  await enviarBuck(jogo, `💀 *${nomeJogadorAmong(perdedor)}* caiu. *${nomeJogadorAmong(vencedor)}* venceu o Buckshot Roulette! 🔫${premioTxt}\n\nOutra partida? #buckshot`,
+    [vencedor, perdedor].filter((j) => !j.npc).map((j) => j.id));
+}
+async function anunciarTurnoBuck(jogo) {
+  if (buckshotPorChat.get(jogo.chatId) !== jogo) return;
+  const atual = jogo.jogadores[jogo.turnoIdx];
+  await enviarBuck(jogo, `${estadoBuck(jogo)}\n\n▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — *#buckshot eu* (atira em si) · *#buckshot oponente* · *#buckshot item <nº>*'}`,
+    atual.npc ? [] : [atual.id]);
+  if (atual.npc) {
+    jogo.timer = setTimeout(() => turnoNpcBuck(jogo), 3500);
+  }
+}
+async function atirarBuck(jogo, atirador, alvo) {
+  const cartucho = jogo.espingarda.shift();
+  jogo.conhecido = null;
+  const dano = cartucho === 'vivo' ? (atirador.serraAtiva ? 2 : 1) : 0;
+  atirador.serraAtiva = false;
+  if (dano) alvo.hp -= dano;
+  const emSi = atirador.id === alvo.id;
+  let texto = cartucho === 'vivo'
+    ? `💥 *BOOM!* ${nomeJogadorAmong(atirador)} atirou ${emSi ? 'em si mesmo' : `em ${nomeJogadorAmong(alvo)}`} — cartucho *VIVO*! ${nomeJogadorAmong(alvo)} perdeu ${dano} de vida.`
+    : `😮‍💨 *Clique...* ${nomeJogadorAmong(atirador)} atirou ${emSi ? 'em si mesmo' : `em ${nomeJogadorAmong(alvo)}`} — cartucho *vazio*.`;
+  await enviarBuck(jogo, texto, [atirador, alvo].filter((j) => !j.npc).map((j) => j.id));
+  const morto = jogo.jogadores.find((j) => j.hp <= 0);
+  if (morto) {
+    await encerrarBuck(jogo, jogo.jogadores.find((j) => j.id !== morto.id));
+    return;
+  }
+  if (!jogo.espingarda.length) {
+    const { vivos, vazios } = recarregarBuck(jogo);
+    await enviarBuck(jogo, `🔫 Espingarda vazia! A dealer recarrega: *${vivos} vivos* e *${vazios} vazios* embaralhados. Cada um ganhou 2 itens.`);
+  }
+  // Vazio em si mesmo = joga de novo. Senão passa (algemas pulam o próximo).
+  if (!(cartucho === 'vazio' && emSi)) {
+    jogo.turnoIdx = 1 - jogo.turnoIdx;
+    const proximo = jogo.jogadores[jogo.turnoIdx];
+    if (proximo.algemado) {
+      proximo.algemado = false;
+      await enviarBuck(jogo, `⛓️ ${nomeJogadorAmong(proximo)} tá algemado e perdeu o turno!`);
+      jogo.turnoIdx = 1 - jogo.turnoIdx;
+    }
+  }
+  await anunciarTurnoBuck(jogo);
+}
+async function usarItemBuck(jogo, jog, idxItem) {
+  const itemId = jog.itens[idxItem];
+  if (!itemId) return false;
+  jog.itens.splice(idxItem, 1);
+  const oponente = jogo.jogadores.find((j) => j.id !== jog.id);
+  let texto = '';
+  if (itemId === 'lupa') {
+    jogo.conhecido = jogo.espingarda[0];
+    texto = jog.npc
+      ? `🔍 ${nomeJogadorAmong(jog)} usou a Lupa e viu o cartucho atual...`
+      : `🔍 Você usou a Lupa: o cartucho atual é *${jogo.conhecido === 'vivo' ? 'VIVO 💥' : 'vazio 😮‍💨'}*.`;
+    if (!jog.npc) {
+      await jogo.sock.sendMessage(jog.id, { text: texto }).catch(() => {});
+      await enviarBuck(jogo, `🔍 ${nomeJogadorAmong(jog)} usou a Lupa e viu o cartucho atual...`);
+      return true;
+    }
+  } else if (itemId === 'cerveja') {
+    const ejetado = jogo.espingarda.shift();
+    jogo.conhecido = null;
+    texto = `🍺 ${nomeJogadorAmong(jog)} bebeu a Cerveja e ejetou um cartucho *${ejetado === 'vivo' ? 'VIVO' : 'vazio'}*.`;
+    if (!jogo.espingarda.length) {
+      const { vivos, vazios } = recarregarBuck(jogo);
+      texto += `\n🔫 Espingarda vazia! Recarregada: *${vivos} vivos* e *${vazios} vazios*. Cada um ganhou 2 itens.`;
+    }
+  } else if (itemId === 'algemas') {
+    oponente.algemado = true;
+    texto = `⛓️ ${nomeJogadorAmong(jog)} algemou ${nomeJogadorAmong(oponente)}! Ele perde o próximo turno.`;
+  } else if (itemId === 'serra') {
+    jog.serraAtiva = true;
+    texto = `🪚 ${nomeJogadorAmong(jog)} serrou o cano! Próximo tiro causa *2 de dano*.`;
+  } else if (itemId === 'cigarro') {
+    jog.hp = Math.min(4, jog.hp + 1);
+    texto = `🚬 ${nomeJogadorAmong(jog)} fumou um Cigarro e recuperou 1 de vida (${jog.hp}/4).`;
+  } else if (itemId === 'inversor') {
+    jogo.espingarda[0] = jogo.espingarda[0] === 'vivo' ? 'vazio' : 'vivo';
+    if (jogo.conhecido) jogo.conhecido = jogo.espingarda[0];
+    texto = `🔄 ${nomeJogadorAmong(jog)} usou o Inversor no cartucho atual!`;
+  }
+  await enviarBuck(jogo, texto);
+  return true;
+}
+async function turnoNpcBuck(jogo) {
+  if (buckshotPorChat.get(jogo.chatId) !== jogo) return;
+  const eu = jogo.jogadores[jogo.turnoIdx];
+  if (!eu.npc) return;
+  const oponente = jogo.jogadores[1 - jogo.turnoIdx];
+  // Cura se tiver cigarro e vida baixa.
+  let idx = eu.hp <= 2 ? eu.itens.indexOf('cigarro') : -1;
+  if (idx >= 0) await usarItemBuck(jogo, eu, idx);
+  // Lupa pra decidir.
+  idx = eu.itens.indexOf('lupa');
+  if (idx >= 0 && !jogo.conhecido) await usarItemBuck(jogo, eu, idx);
+  const vivos = jogo.espingarda.filter((c) => c === 'vivo').length;
+  const probVivo = jogo.conhecido ? (jogo.conhecido === 'vivo' ? 1 : 0) : vivos / jogo.espingarda.length;
+  if (probVivo >= 0.5) {
+    idx = eu.itens.indexOf('serra');
+    if (idx >= 0 && probVivo === 1) await usarItemBuck(jogo, eu, idx);
+    idx = eu.itens.indexOf('algemas');
+    if (idx >= 0 && !oponente.algemado && Math.random() < 0.5) await usarItemBuck(jogo, eu, idx);
+    await atirarBuck(jogo, eu, oponente);
+  } else {
+    await atirarBuck(jogo, eu, eu);
+  }
+}
+async function iniciarBuck(jogo) {
+  const { vivos, vazios } = recarregarBuck(jogo);
+  jogo.turnoIdx = Math.floor(Math.random() * 2);
+  await enviarBuck(jogo, [
+    '🔫 *BUCKSHOT ROULETTE* — a dealer sem rosto carrega a espingarda...',
+    `${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)} — 4 de vida`).join('\n')}`,
+    '',
+    `Cartuchos: *${vivos} vivos* e *${vazios} vazios* embaralhados. Cada um ganhou 2 itens.`,
+    'Atira em si com cartucho vazio = joga de novo. Último vivo leva *2.000 moedas*!',
+  ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
+  await anunciarTurnoBuck(jogo);
+}
+
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -11519,7 +11693,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem',
+        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -12678,6 +12852,80 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           partyRpg.delete(chatId);
           salvarRpgAgora();
           await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
+          return;
+        }
+        if (comando === 'buckshot') {
+          const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
+          const argB = String(args[0] || '').toLowerCase();
+          let jogo = buckshotPorChat.get(chatId);
+          if (!jogo) {
+            const alvoJid = extrairAlvo(msg, partes);
+            const agora = Date.now();
+            if (eu.buckshotCooldown && agora - eu.buckshotCooldown < 30 * 60 * 1000 && !alvoJid) {
+              const faltam = Math.ceil((30 * 60 * 1000 - (agora - eu.buckshotCooldown)) / 60000);
+              await responder(`🔫 A dealer tá recarregando... volta em *${faltam} min* pra outra partida contra ela. (Contra outra pessoa é liberado: #buckshot @pessoa)`);
+              return;
+            }
+            const jogadorEu = { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false };
+            if (alvoJid && !mesmoJid(alvoJid, remetente)) {
+              jogo = { chatId, sock, fase: 'desafio', desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], espingarda: [], turnoIdx: 0, conhecido: null, timer: null };
+              buckshotPorChat.set(chatId, jogo);
+              jogo.timer = setTimeout(() => { if (buckshotPorChat.get(chatId) === jogo && jogo.fase === 'desafio') buckshotPorChat.delete(chatId); }, 120000);
+              await responder(`🔫 *${meuNome}* desafiou @${String(alvoJid).split('@')[0]} pro *Buckshot Roulette*!\nAceita com *#buckshot sim* (2 min). Último vivo leva 2.000 moedas!`, { mentions: [alvoJid] });
+              return;
+            }
+            eu.buckshotCooldown = agora;
+            salvarRpgAgora();
+            jogo = { chatId, sock, fase: 'jogando', jogadores: [jogadorEu, { id: 'npc:sants', ids: [], nome: 'Sants (dealer)', npc: true, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false }], espingarda: [], turnoIdx: 0, conhecido: null, timer: null };
+            buckshotPorChat.set(chatId, jogo);
+            await iniciarBuck(jogo);
+            return;
+          }
+          if (jogo.fase === 'desafio') {
+            if (argB === 'sim' && mesmoJid(remetente, jogo.desafiadoId)) {
+              if (jogo.timer) clearTimeout(jogo.timer);
+              jogo.fase = 'jogando';
+              jogo.jogadores = [jogo.desafiante, { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false }];
+              await iniciarBuck(jogo);
+              return;
+            }
+            if (argB === 'cancelar' && (mesmoJid(remetente, jogo.desafiante.id) || souDonoOuSub)) {
+              buckshotPorChat.delete(chatId);
+              await responder('🔫 Desafio cancelado.');
+              return;
+            }
+            await responder('🔫 Tem um desafio de Buckshot esperando aceite (#buckshot sim).');
+            return;
+          }
+          const euJog = jogo.jogadores.find((j) => mesmoJogadorAmong(j, remetente, remetenteAlt));
+          if (!euJog) { await responder('🔫 Você não tá nessa partida de Buckshot.'); return; }
+          if (argB === 'cancelar' && souDonoOuSub) {
+            if (jogo.timer) clearTimeout(jogo.timer);
+            buckshotPorChat.delete(chatId);
+            await responder('🔫 Partida de Buckshot cancelada.');
+            return;
+          }
+          const atual = jogo.jogadores[jogo.turnoIdx];
+          if (atual !== euJog) { await responder(`🔫 Não é sua vez! Vez de *${nomeJogadorAmong(atual)}*.`); return; }
+          if (argB === 'item') {
+            const idxItem = Number(args[1]) - 1;
+            if (!Number.isInteger(idxItem) || idxItem < 0 || idxItem >= euJog.itens.length) {
+              await responder(`🔫 Seus itens: ${euJog.itens.length ? euJog.itens.map((id, i) => `${i + 1}.${ITENS_BUCKSHOT[id].nome} (${ITENS_BUCKSHOT[id].desc})`).join(' · ') : 'nenhum'}\nUsa com *#buckshot item <nº>*`);
+              return;
+            }
+            await usarItemBuck(jogo, euJog, idxItem);
+            await anunciarTurnoBuck(jogo);
+            return;
+          }
+          if (argB === 'eu' || argB === 'mim') {
+            await atirarBuck(jogo, euJog, euJog);
+            return;
+          }
+          if (argB === 'oponente' || argB === 'nela' || argB === 'nele') {
+            await atirarBuck(jogo, euJog, jogo.jogadores[1 - jogo.turnoIdx]);
+            return;
+          }
+          await responder(`${estadoBuck(jogo)}\n\nSua vez: *#buckshot eu* · *#buckshot oponente* · *#buckshot item <nº>*`);
           return;
         }
         if (comando === 'lobisomem') {
@@ -15964,6 +16212,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '🔫 #buckshot chegou! Buckshot Roulette contra a Sants (dealer) ou desafiando um amigo' },
           { data: '2026-12-13', texto: '🎮 7 jogos novos no #menujogos: Lobisomem, Uno, Battle Royale, Corrida de Pets, Detetive, Quiz do Milhão e Termo!' },
           { data: '2026-12-13', texto: '🚀 #amongus chegou! Sala de 5 a 10 jogadores, NPCs completam se faltar gente, sala cheia tem 2 impostores e o Haru pode entrar com #addharu' },
           { data: '2026-12-13', texto: '👁️ #trabalhar agora tem 5 a 10 ondas por turno! Uma fila de suspeitos, decide um por um — acertar tudo dá +500 de bônus de turno perfeito' },
