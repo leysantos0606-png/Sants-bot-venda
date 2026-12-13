@@ -4668,8 +4668,14 @@ async function iniciarSalgadinho(jogo) {
 // --- Dividir ou Ficar (Split or Steal) ---
 const divisaoPorChat = new Map();
 function valorDivisao() {
-  // 500 a 1.000.000 em escala log: valor alto é raro de verdade.
-  const bruto = 500 * Math.pow(2000, Math.pow(Math.random(), 1.6));
+  // 500 a 1.000.000, mas valor alto e MUITO raro (jackpot de verdade):
+  // 90% ate 20 mil, 9% ate 100 mil, 0,9% ate 500 mil, 0,1% ate 1 milhao.
+  const sorte = Math.random();
+  let bruto;
+  if (sorte < 0.90) bruto = 500 + Math.random() * 19500;
+  else if (sorte < 0.99) bruto = 20000 + Math.random() * 80000;
+  else if (sorte < 0.999) bruto = 100000 + Math.random() * 400000;
+  else bruto = 500000 + Math.random() * 500000;
   return Math.min(1000000, Math.max(500, Math.round(bruto / 100) * 100));
 }
 async function enviarDiv(jogo, texto, mentions = []) {
