@@ -1569,6 +1569,8 @@ export function textoMenuJogos(dono, prefixo = '!') {
       '┃ ⌁ !salgadinho skins',
       '┃   ↳ Skins do jogo: docinhos, pizzas, poções, tesouros e mais',
       '┃',
+      '┃ 🎨 Todos os jogos têm skins: !uno skins · !buckshot skins · !amongus skins · !lobisomem skins · !royale skins · !corrida skins · !termo skins · !milhao skins · !detetive skins',
+      '┃',
       '┃ ⌁ !entrar / !iniciar / !votar',
       '┃   ↳ Entrar na sala, começar a partida e votar',
     ]),

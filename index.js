@@ -3368,7 +3368,8 @@ async function resolverMorteAmong(jogo) {
     return;
   }
   mortos.forEach((m) => { m.vivo = false; });
-  const local = LOCAIS_AMONG[Math.floor(Math.random() * LOCAIS_AMONG.length)];
+  const locaisSkin = (SKINS_JOGOS.amongus[jogo.skin] || SKINS_JOGOS.amongus.nave).locais;
+  const local = locaisSkin[Math.floor(Math.random() * locaisSkin.length)];
   jogo.localCorpo = local;
   // Pista: 60% de chance, metade das vezes aponta um impostor de verdade.
   jogo.pistaAlvo = null;
@@ -3473,7 +3474,7 @@ async function iniciarPartidaAmong(jogo) {
   jogo.rodada = 0;
   const impostores = jogo.jogadores.filter((j) => j.impostor);
   await enviarAmong(jogo, [
-    `🚀 *PARTIDA COMEÇOU!* ${total} jogadores na nave, ${qtdImpostores} impostor(es) entre vocês...`,
+    `${(SKINS_JOGOS.amongus[jogo.skin] || SKINS_JOGOS.amongus.nave).nome} — *PARTIDA COMEÇOU!* ${total} jogadores,  ${qtdImpostores} impostor(es) entre vocês...`,
     '',
     jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n'),
     '',
@@ -3493,6 +3494,140 @@ async function iniciarPartidaAmong(jogo) {
 // Quiz do Milhão, Detetive, Uno e Lobisomem — todos no #menujogos.
 // Um lobby por grupo: entrar/iniciar/votar roteiam pro jogo aberto.
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Skins de todos os jogos: compra com moedas, fica salvo pra sempre.
+// eu.skinsJogos[jogo] = [ids], eu.skinAtivaJogos[jogo] = id equipado.
+// ---------------------------------------------------------------------------
+const SKINS_JOGOS = {
+  uno: {
+    padrao: { nome: '🃏 Clássico', preco: 0, cores: { vermelho: '🟥', azul: '🟦', verde: '🟩', amarelo: '🟨' } },
+    coracoes: { nome: '❤️ Corações', preco: 5000, cores: { vermelho: '❤️', azul: '💙', verde: '💚', amarelo: '💛' } },
+    frutas: { nome: '🍎 Frutas', preco: 8000, cores: { vermelho: '🍎', azul: '🫐', verde: '🍏', amarelo: '🍌' } },
+    neon: { nome: '🩷 Neon', preco: 10000, cores: { vermelho: '🩷', azul: '🩵', verde: '💚', amarelo: '💛' } },
+    gemas: { nome: '💎 Gemas', preco: 15000, cores: { vermelho: '♦️', azul: '🔷', verde: '🟢', amarelo: '⭐' } },
+  },
+  buckshot: {
+    padrao: { nome: '🔫 Dealer Sem Rosto', preco: 0, emoji: '🔫', arma: 'espingarda' },
+    dourada: { nome: '✨ Espingarda Dourada', preco: 10000, emoji: '✨', arma: 'espingarda dourada' },
+    fantasma: { nome: '👻 Espingarda Fantasma', preco: 12000, emoji: '👻', arma: 'espingarda fantasma' },
+    neon: { nome: '💜 Buckshot Neon', preco: 12000, emoji: '💜', arma: 'espingarda neon' },
+    pirata: { nome: '🏴‍☠️ Buckshot Pirata', preco: 15000, emoji: '🏴‍☠️', arma: 'bacamarte pirata' },
+    natal: { nome: '🎄 Buckshot de Natal', preco: 15000, emoji: '🎄', arma: 'espingarda natalina' },
+  },
+  amongus: {
+    nave: { nome: '🚀 Nave da Lanterna', preco: 0, locais: ['Elétrica', 'Refeitório', 'Enfermaria', 'Motor', 'Comunicações', 'Oxigênio', 'Navegação', 'Armazém', 'Reator', 'Escudos'] },
+    mansao: { nome: '🏚️ Mansão Assombrada', preco: 8000, locais: ['Biblioteca', 'Cozinha', 'Porão', 'Sótão', 'Sala de Jantar', 'Jardim', 'Escritório', 'Capela', 'Adega', 'Quarto Principal'] },
+    hospital: { nome: '🏥 Hospital Abandonado', preco: 10000, locais: ['Emergência', 'UTI', 'Necrotério', 'Farmácia', 'Centro Cirúrgico', 'Recepção', 'Enfermaria', 'Raio-X', 'Ambulância', 'Berçário'] },
+    escola: { nome: '🏫 Escola à Noite', preco: 10000, locais: ['Sala de Aula', 'Biblioteca', 'Ginásio', 'Cantina', 'Laboratório', 'Diretoria', 'Banheiro', 'Pátio', 'Auditório', 'Corredor'] },
+    navio: { nome: '🏴‍☠️ Navio Pirata', preco: 15000, locais: ['Convés', 'Porão', 'Cabine do Capitão', 'Cozinha', 'Mastro', 'Arsenal', 'Adega', 'Proa', 'Popa', 'Bote'] },
+    castelo: { nome: '🏰 Castelo Amaldiçoado', preco: 15000, locais: ['Salão do Trono', 'Masmorra', 'Torre', 'Capela', 'Cozinha', 'Biblioteca', 'Jardim', 'Arsenal', 'Aposentos', 'Catacumbas'] },
+  },
+  lobisomem: {
+    vila: { nome: '🌕 Vila da Lanterna', preco: 0, emoji: '🌕', lobo: '🐺 Lobisomem' },
+    medieval: { nome: '🏰 Vila Medieval', preco: 8000, emoji: '🏰', lobo: '🐺 Lobisomem' },
+    faroeste: { nome: '🤠 Faroeste', preco: 10000, emoji: '🤠', lobo: '🐺 Coyote Amaldiçoado' },
+    yokai: { nome: '👹 Vila Yokai', preco: 15000, emoji: '👹', lobo: '👹 Yokai' },
+    natal: { nome: '🎄 Vila de Natal', preco: 12000, emoji: '🎄', lobo: '👹 Krampus' },
+  },
+  royale: {
+    anomalia: { nome: '⚔️ Arena da Anomalia', preco: 0, emoji: '⚔️' },
+    coliseu: { nome: '🏛️ Coliseu', preco: 8000, emoji: '🏛️' },
+    ilha: { nome: '🏝️ Ilha Deserta', preco: 10000, emoji: '🏝️' },
+    espaco: { nome: '🛸 Estação Espacial', preco: 15000, emoji: '🛸' },
+  },
+  corrida: {
+    floresta: { nome: '🌲 Pista da Floresta', preco: 0, emoji: '🌲' },
+    praia: { nome: '🏖️ Pista da Praia', preco: 5000, emoji: '🏖️' },
+    cidade: { nome: '🏙️ Pista da Cidade', preco: 8000, emoji: '🏙️' },
+    neve: { nome: '❄️ Pista de Neve', preco: 10000, emoji: '❄️' },
+    vulcao: { nome: '🌋 Pista do Vulcão', preco: 15000, emoji: '🌋' },
+  },
+  termo: {
+    classico: { nome: '🟩 Clássico', preco: 0, certo: '🟩', quase: '🟨', errado: '⬛' },
+    roxo: { nome: '🟪 Roxo', preco: 3000, certo: '🟪', quase: '🟧', errado: '⬛' },
+    coracoes: { nome: '❤️ Corações', preco: 5000, certo: '❤️', quase: '💛', errado: '🖤' },
+    estrelas: { nome: '⭐ Estrelas', preco: 8000, certo: '⭐', quase: '🌙', errado: '🌑' },
+    fogo: { nome: '🔥 Fogo', preco: 10000, certo: '🔥', quase: '✨', errado: '🌑' },
+  },
+  milhao: {
+    classico: { nome: '💰 Clássico', preco: 0, emoji: '💰' },
+    cassino: { nome: '🎰 Cassino', preco: 5000, emoji: '🎰' },
+    tesouro: { nome: '💎 Tesouro', preco: 10000, emoji: '💎' },
+    natal: { nome: '🎄 Natal', preco: 8000, emoji: '🎄' },
+  },
+  detetive: {
+    classico: { nome: '🕵️ Clássico', preco: 0, emoji: '🕵️' },
+    noturno: { nome: '🌙 Detetive Noturno', preco: 5000, emoji: '🌙' },
+    cavalheiro: { nome: '🎩 Cavalheiro', preco: 8000, emoji: '🎩' },
+    fantasma: { nome: '👻 Detetive Fantasma', preco: 12000, emoji: '👻' },
+  },
+};
+const EVENTOS_ROYALE_SKIN = {
+  coliseu: [
+    '{morto} caiu na arena sob os gritos da multidão.',
+    '{matador} venceu o duelo de gládios contra {morto}.',
+    '{morto} foi pego pelos leões do coliseu.',
+    '{matador} empurrou {morto} nas armadilhas da arena.',
+    '{morto} tropeçou na areia e não levantou.',
+    '{matador} ergueu a espada sobre {morto}. A multidão decidiu.',
+  ],
+  ilha: [
+    '{morto} comeu a fruta errada da ilha.',
+    '{matador} armou uma armadilha de cipós pra {morto}.',
+    '{morto} foi levado pela maré alta.',
+    '{matador} apagou a fogueira de {morto} pra sempre.',
+    '{morto} seguiu pegadas na areia... eram de algo grande.',
+    '{matador} venceu a luta na praia contra {morto}.',
+  ],
+  espaco: [
+    '{morto} foi ejetado pela escotilha.',
+    '{matador} cortou o oxigênio do traje de {morto}.',
+    '{morto} flutuou pra longe da estação...',
+    '{matador} trancou {morto} no compartimento sem ar.',
+    '{morto} olhou pro vazio. O vazio olhou de volta.',
+    '{matador} venceu o duelo de gravidade zero contra {morto}.',
+  ],
+};
+function skinAtivaJogo(eu, jogo) {
+  const skins = SKINS_JOGOS[jogo];
+  const id = eu?.skinAtivaJogos?.[jogo];
+  return skins[id] ? id : Object.keys(skins)[0];
+}
+function dadosSkinJogo(eu, jogo) {
+  return SKINS_JOGOS[jogo][skinAtivaJogo(eu, jogo)];
+}
+// Retorna texto de resposta pra #<jogo> skins / #<jogo> skin <id>.
+function lojaSkinsJogo(eu, jogo, comando, argSkin) {
+  if (!eu.skinsJogos || typeof eu.skinsJogos !== 'object') eu.skinsJogos = {};
+  if (!eu.skinAtivaJogos || typeof eu.skinAtivaJogos !== 'object') eu.skinAtivaJogos = {};
+  const padrao = Object.keys(SKINS_JOGOS[jogo])[0];
+  if (!Array.isArray(eu.skinsJogos[jogo])) eu.skinsJogos[jogo] = [padrao];
+  const ativa = skinAtivaJogo(eu, jogo);
+  if (!argSkin) {
+    const linhas = Object.entries(SKINS_JOGOS[jogo]).map(([id, s]) => {
+      const tem = eu.skinsJogos[jogo].includes(id);
+      return `${s.nome} — ${tem ? (id === ativa ? '✅ equipada' : 'sua') : formatarMoedas(s.preco)} · #${comando} skin ${id}`;
+    });
+    return `🎨 *SKINS* — suas moedas: *${formatarMoedas(eu.moedas || 0)}*\n\n${linhas.join('\n')}\n\nComprar/equipar: *#${comando} skin <nome>*`;
+  }
+  const skinId = String(argSkin).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const skin = SKINS_JOGOS[jogo][skinId];
+  if (!skin) return `🎨 Skin não encontrada. Vê a lista com *#${comando} skins*`;
+  if (!eu.skinsJogos[jogo].includes(skinId)) {
+    if ((eu.moedas || 0) < skin.preco) {
+      return `🎨 A skin *${skin.nome}* custa *${formatarMoedas(skin.preco)}* e você tem ${formatarMoedas(eu.moedas || 0)}.`;
+    }
+    eu.moedas -= skin.preco;
+    eu.skinsJogos[jogo].push(skinId);
+    eu.skinAtivaJogos[jogo] = skinId;
+    salvarRpgAgora();
+    return `🎨 Skin *${skin.nome}* comprada e equipada!`;
+  }
+  eu.skinAtivaJogos[jogo] = skinId;
+  salvarRpgAgora();
+  return `🎨 Skin *${skin.nome}* equipada!`;
+}
+
 const royalePorGrupo = new Map();
 const corridaPorGrupo = new Map();
 const unoPorGrupo = new Map();
@@ -3537,16 +3672,16 @@ function palavraDoDiaTermo() {
   for (const c of dia) h = (h * 31 + c.charCodeAt(0)) % 100000;
   return PALAVRAS_TERMO[h % PALAVRAS_TERMO.length];
 }
-function gradeTermo(chute, alvo) {
-  const resultado = Array(5).fill('⬛');
+function gradeTermo(chute, alvo, skin = SKINS_JOGOS.termo.classico) {
+  const resultado = Array(5).fill(skin.errado);
   const restantes = {};
   for (let i = 0; i < 5; i++) {
-    if (chute[i] === alvo[i]) resultado[i] = '🟩';
+    if (chute[i] === alvo[i]) resultado[i] = skin.certo;
     else restantes[alvo[i]] = (restantes[alvo[i]] || 0) + 1;
   }
   for (let i = 0; i < 5; i++) {
-    if (resultado[i] === '🟩') continue;
-    if (restantes[chute[i]] > 0) { resultado[i] = '🟨'; restantes[chute[i]]--; }
+    if (resultado[i] === skin.certo) continue;
+    if (restantes[chute[i]] > 0) { resultado[i] = skin.quase; restantes[chute[i]]--; }
   }
   return resultado.join('');
 }
@@ -3588,7 +3723,8 @@ async function rodarRoyale(jogo) {
   morto.vivo = false;
   const matadores = vivos.filter((j) => j.id !== morto.id);
   const matador = matadores[Math.floor(Math.random() * matadores.length)];
-  const evento = EVENTOS_ROYALE[Math.floor(Math.random() * EVENTOS_ROYALE.length)]
+  const eventosSkin = EVENTOS_ROYALE_SKIN[jogo.skin] || EVENTOS_ROYALE;
+  const evento = eventosSkin[Math.floor(Math.random() * eventosSkin.length)]
     .replace('{morto}', nomeJogadorAmong(morto))
     .replace('{matador}', nomeJogadorAmong(matador));
   const restantes = jogo.jogadores.filter((j) => j.vivo).length;
@@ -3609,7 +3745,7 @@ async function iniciarRoyale(jogo) {
   }
   jogo.fase = 'jogando';
   await jogo.sock.sendMessage(jogo.chatId, {
-    text: `⚔️ *BATTLE ROYALE DA ANOMALIA COMEÇOU!* ${jogo.jogadores.length} lutadores na arena:\n\n${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n')}\n\nQue a lanterna proteja vocês... ou não. 👻`,
+    text: `${(SKINS_JOGOS.royale[jogo.skin] || SKINS_JOGOS.royale.anomalia).nome} — *BATTLE ROYALE COMEÇOU!* ${jogo.jogadores.length} lutadores na arena:\n\n${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n')}\n\nQue a lanterna proteja vocês... ou não. 👻`,
     mentions: jogo.jogadores.filter((j) => !j.npc).map((j) => j.id),
   }).catch(() => {});
   jogo.timer = setTimeout(() => rodarRoyale(jogo), 5000);
@@ -3673,7 +3809,7 @@ async function iniciarCorrida(jogo) {
   jogo.fase = 'jogando';
   jogo.volta = 0;
   await jogo.sock.sendMessage(jogo.chatId, {
-    text: `🐾 *CORRIDA DE PETS COMEÇOU!* ${jogo.corredores.length} corredores na pista:\n\n${jogo.corredores.map((c) => `• ${c.petNome} (${nomeJogadorAmong(c.dono)})`).join('\n')}\n\n5 voltas. Que vença o pet mais rápido! 🏁`,
+    text: `${(SKINS_JOGOS.corrida[jogo.skin] || SKINS_JOGOS.corrida.floresta).nome} — *CORRIDA DE PETS COMEÇOU!* ${jogo.corredores.length} corredores na pista:\n\n${jogo.corredores.map((c) => `• ${c.petNome} (${nomeJogadorAmong(c.dono)})`).join('\n')}\n\n5 voltas. Que vença o pet mais rápido! 🏁`,
     mentions: jogo.corredores.filter((c) => !c.dono.npc).map((c) => c.dono.id),
   }).catch(() => {});
   jogo.timer = setTimeout(() => rodarCorrida(jogo), 5000);
@@ -3805,13 +3941,14 @@ function criarBaralhoUno() {
   }
   return embaralharJogos(baralho);
 }
-function textoCartaUno(carta) {
+function textoCartaUno(carta, skinId = 'padrao') {
   if (carta.tipo === 'coringa') return '🌈 Coringa';
   if (carta.tipo === 'mais4') return '🌈 +4';
   const simbolo = carta.tipo === 'numero' ? String(carta.valor)
     : carta.tipo === 'pular' ? '🚫 Pular'
     : carta.tipo === 'inverter' ? '🔄 Inverter' : '➕2';
-  return `${CORES_UNO[carta.cor]} ${simbolo}`;
+  const cores = (SKINS_JOGOS.uno[skinId] || SKINS_JOGOS.uno.padrao).cores;
+  return `${cores[carta.cor]} ${simbolo}`;
 }
 const topoUno = (jogo) => jogo.descarte[jogo.descarte.length - 1];
 function podeJogarUno(carta, jogo) {
@@ -3834,9 +3971,9 @@ function comprarCartasUno(jogo, jog, qtd) {
 }
 async function enviarMaoUno(jogo, jog) {
   if (jog.npc) return;
-  const linhas = jog.mao.map((c, i) => `${i + 1}. ${textoCartaUno(c)}${podeJogarUno(c, jogo) ? ' ✅' : ''}`).join('\n');
+  const linhas = jog.mao.map((c, i) => `${i + 1}. ${textoCartaUno(c, jog.skin)}${podeJogarUno(c, jogo) ? ' ✅' : ''}`).join('\n');
   await jogo.sock.sendMessage(jog.id, {
-    text: `🃏 *Sua mão no Uno* (${jog.mao.length} cartas)\nMesa: ${textoCartaUno(topoUno(jogo))} · Cor atual: ${CORES_UNO[jogo.corAtual]} ${jogo.corAtual}\n\n${linhas}\n\n✅ = pode jogar agora. No grupo: *#jogar <nº>* (coringa: #jogar <nº> vermelho) · *#pegar* compra carta`,
+    text: `🃏 *Sua mão no Uno* (${jog.mao.length} cartas)\nMesa: ${textoCartaUno(topoUno(jogo), jog.skin)} · Cor atual: ${(SKINS_JOGOS.uno[jog.skin] || SKINS_JOGOS.uno.padrao).cores[jogo.corAtual]} ${jogo.corAtual}\n\n${linhas}\n\n✅ = pode jogar agora. No grupo: *#jogar <nº>* (coringa: #jogar <nº> vermelho) · *#pegar* compra carta`,
   }).catch(() => {});
 }
 async function encerrarUno(jogo, vencedor) {
@@ -3863,7 +4000,7 @@ async function anunciarTurnoUno(jogo) {
   const atual = jogo.jogadores[jogo.turnoIdx];
   const resumo = jogo.jogadores.map((j) => `${nomeJogadorAmong(j)}: ${j.mao.length}`).join(' · ');
   await jogo.sock.sendMessage(jogo.chatId, {
-    text: `🃏 Mesa: *${textoCartaUno(topoUno(jogo))}* · Cor: ${CORES_UNO[jogo.corAtual]} ${jogo.corAtual}\n👥 ${resumo}\n▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — #jogar <nº> ou #pegar (mão no PV, #mao pra ver de novo)'}`,
+    text: `🃏 Mesa: *${textoCartaUno(topoUno(jogo), atual.skin)}* · Cor: ${(SKINS_JOGOS.uno[atual.skin] || SKINS_JOGOS.uno.padrao).cores[jogo.corAtual]} ${jogo.corAtual}\n👥 ${resumo}\n▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — #jogar <nº> ou #pegar (mão no PV, #mao pra ver de novo)'}`,
     mentions: atual.npc ? [] : [atual.id],
   }).catch(() => {});
   if (atual.npc) {
@@ -3888,7 +4025,7 @@ async function aplicarJogadaUno(jogo, jog, idxCarta, corEscolhida) {
   let extra = '';
   if (jog.mao.length === 1) extra = `\n📣 *UNO!* ${nomeJogadorAmong(jog)} tá com 1 carta!`;
   if (jog.mao.length === 0) {
-    await jogo.sock.sendMessage(jogo.chatId, { text: `🃏 ${nomeJogadorAmong(jog)} jogou *${textoCartaUno(carta)}* e zerou a mão!` }).catch(() => {});
+    await jogo.sock.sendMessage(jogo.chatId, { text: `🃏 ${nomeJogadorAmong(jog)} jogou *${textoCartaUno(carta, jog.skin)}* e zerou a mão!` }).catch(() => {});
     await encerrarUno(jogo, jog);
     return;
   }
@@ -3908,7 +4045,7 @@ async function aplicarJogadaUno(jogo, jog, idxCarta, corEscolhida) {
     if (!vitima.npc) await enviarMaoUno(jogo, vitima);
   }
   await jogo.sock.sendMessage(jogo.chatId, {
-    text: `🃏 ${nomeJogadorAmong(jog)} jogou *${textoCartaUno(carta)}*${carta.cor ? '' : ` — cor escolhida: ${CORES_UNO[jogo.corAtual]} ${jogo.corAtual}`}${extra}`,
+    text: `🃏 ${nomeJogadorAmong(jog)} jogou *${textoCartaUno(carta, jog.skin)}*${carta.cor ? '' : ` — cor escolhida: ${(SKINS_JOGOS.uno[jog.skin] || SKINS_JOGOS.uno.padrao).cores[jogo.corAtual]} ${jogo.corAtual}`}${extra}`,
   }).catch(() => {});
   jogo.turnoIdx = proximoIdxUno(jogo, passos);
   await anunciarTurnoUno(jogo);
@@ -3945,7 +4082,7 @@ async function iniciarUno(jogo) {
   let seq = 0;
   while (jogo.jogadores.length < 4 && nomesLivres.length) {
     const nome = nomesLivres.pop();
-    jogo.jogadores.push({ id: `npc:uno:${++seq}:${nome}`, ids: [], nome, npc: true, haru: false, mao: [] });
+    jogo.jogadores.push({ id: `npc:uno:${++seq}:${nome}`, ids: [], nome, npc: true, haru: false, mao: [], skin: 'padrao' });
   }
   jogo.monte = criarBaralhoUno();
   jogo.descarte = [];
@@ -3973,6 +4110,9 @@ async function iniciarUno(jogo) {
 
 // --- Lobisomem (Cidade Dorme) ---
 const PAPEIS_LOBO = { lobo: '🐺 Lobisomem', vidente: '🔮 Vidente', medico: '💉 Médico', aldeao: '🧑 Aldeão' };
+const papelLoboNome = (jogo, papel) => papel === 'lobo'
+  ? (SKINS_JOGOS.lobisomem[jogo.skin] || SKINS_JOGOS.lobisomem.vila).lobo
+  : PAPEIS_LOBO[papel];
 const FALAS_NPC_LOBO = [
   'ouvi uivos perto da casa do {alvo} essa noite...',
   'o {alvo} tá com cara de quem não dormiu.',
@@ -4009,7 +4149,7 @@ async function encerrarLobo(jogo, vitoriaAldeia, motivo) {
     vitoriaAldeia ? '🎉 *VITÓRIA DA ALDEIA!*' : '🐺 *VITÓRIA DOS LOBISOMENS!*',
     motivo,
     '',
-    `🐺 Lobisomem(ns): *${lobos.map(nomeJogadorAmong).join(' e ')}*`,
+    `${papelLoboNome(jogo, 'lobo')}(s): *${lobos.map(nomeJogadorAmong).join(' e ')}*`,
     vencedores.length ? `💰 Prêmio: *${formatarMoedas(premio)}* + ${xpPremio} XP pra cada vencedor real.` : '💰 Nenhum vencedor real pra premiar.',
     '',
     'Outra noite na vila? #lobisomem 🌕',
@@ -4026,7 +4166,7 @@ async function faseNoiteLobo(jogo) {
   jogo.fase = 'noite';
   jogo.noite++;
   jogo.acoesNoite = { mortes: new Map(), salvoId: null, videnteFez: false };
-  await enviarLobo(jogo, `🌕 *Noite ${jogo.noite} — a vila dorme...*\nLobisomem(ns), vidente e médico: mandei as instruções no PV de vocês. Todo mundo tem 60s. 😴`);
+  await enviarLobo(jogo, `${(SKINS_JOGOS.lobisomem[jogo.skin] || SKINS_JOGOS.lobisomem.vila).emoji} *Noite ${jogo.noite} — a vila dorme...*\nLobisomem(ns), vidente e médico: mandei as instruções no PV de vocês. Todo mundo tem 60s. 😴`);
   const alvosLobo = vivosLobo(jogo).filter((j) => j.papel !== 'lobo');
   jogo.alvosNoite = alvosLobo.map((j) => j.id);
   for (const jog of vivosLobo(jogo)) {
@@ -4100,7 +4240,7 @@ async function resolverNoiteLobo(jogo) {
       ? '☀️ *Amanheceu na vila!* Houve um ataque essa noite, mas o médico salvou a vítima! Ninguém morreu. 💉'
       : '☀️ *Amanheceu na vila!* Noite tranquila, ninguém morreu. 😌');
   } else {
-    await enviarLobo(jogo, `☀️ *Amanheceu na vila...* e ${mortos.map((m) => `*${nomeJogadorAmong(m)}* (${PAPEIS_LOBO[m.papel]})`).join(' e ')} não acordou. 💀${salvouAlguem ? '\n💉 O médico ainda conseguiu salvar outra pessoa!' : ''}`,
+    await enviarLobo(jogo, `☀️ *Amanheceu na vila...* e ${mortos.map((m) => `*${nomeJogadorAmong(m)}* (${papelLoboNome(jogo, m.papel)})`).join(' e ')} não acordou. 💀${salvouAlguem ? '\n💉 O médico ainda conseguiu salvar outra pessoa!' : ''}`,
       mortos.filter((m) => !m.npc).map((m) => m.id));
   }
   if (await verificarFimLobo(jogo)) return;
@@ -4172,7 +4312,7 @@ async function apurarVotosLobo(jogo) {
   } else {
     const expulso = jogo.jogadores.find((j) => j.id === topId);
     expulso.vivo = false;
-    resultado = `🚪 *${nomeJogadorAmong(expulso)}* foi expulso da vila!\nEra *${PAPEIS_LOBO[expulso.papel]}*.`;
+    resultado = `🚪 *${nomeJogadorAmong(expulso)}* foi expulso da vila!\nEra *${papelLoboNome(jogo, expulso.papel)}*.`;
   }
   await enviarLobo(jogo, `🗳️ *Resultado da votação:*\n${linhas.join('\n') || '• Ninguém votou.'}\n\n${resultado}`);
   if (await verificarFimLobo(jogo)) return;
@@ -4198,7 +4338,7 @@ async function iniciarLobisomem(jogo) {
   jogo.ultimoSalvoId = null;
   const lobos = jogo.jogadores.filter((j) => j.papel === 'lobo');
   await enviarLobo(jogo, [
-    `🌕 *LOBISOMEM COMEÇOU!* ${total} moradores na vila, ${qtdLobos} lobisomem(ns) entre vocês...`,
+    `${(SKINS_JOGOS.lobisomem[jogo.skin] || SKINS_JOGOS.lobisomem.vila).nome} — *LOBISOMEM COMEÇOU!* ${total} moradores,  ${qtdLobos} lobisomem(ns) entre vocês...`,
     '',
     jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n'),
     '',
@@ -4253,7 +4393,7 @@ function estadoBuck(jogo) {
   const restantes = jogo.espingarda.length;
   const vivosRestantes = jogo.espingarda.filter((c) => c === 'vivo').length;
   return [
-    `🔫 *BUCKSHOT ROULETTE* — cartuchos na espingarda: *${restantes}* (${vivosRestantes} vivos · ${restantes - vivosRestantes} vazios, ordem secreta)`,
+    `${(SKINS_JOGOS.buckshot[jogo.skin] || SKINS_JOGOS.buckshot.padrao).emoji} *BUCKSHOT ROULETTE* — cartuchos na ${(SKINS_JOGOS.buckshot[jogo.skin] || SKINS_JOGOS.buckshot.padrao).arma}: *${restantes}* (${vivosRestantes} vivos · ${restantes - vivosRestantes} vazios, ordem secreta)`,
     `${nomeJogadorAmong(a)} ${vidas(a)} · Itens: ${itens(a)}`,
     `${nomeJogadorAmong(b)} ${vidas(b)} · Itens: ${itens(b)}`,
   ].join('\n');
@@ -4382,7 +4522,7 @@ async function iniciarBuck(jogo) {
   const { vivos, vazios } = recarregarBuck(jogo);
   jogo.turnoIdx = Math.floor(Math.random() * 2);
   await enviarBuck(jogo, [
-    '🔫 *BUCKSHOT ROULETTE* — a dealer sem rosto carrega a espingarda...',
+    `${(SKINS_JOGOS.buckshot[jogo.skin] || SKINS_JOGOS.buckshot.padrao).emoji} *BUCKSHOT ROULETTE* — a dealer sem rosto carrega a ${(SKINS_JOGOS.buckshot[jogo.skin] || SKINS_JOGOS.buckshot.padrao).arma}...`,
     `${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)} — 4 de vida`).join('\n')}`,
     '',
     `Cartuchos: *${vivos} vivos* e *${vazios} vazios* embaralhados. Cada um ganhou 2 itens.`,
@@ -13051,7 +13191,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             const jogadorEu = novoJogadorSalg(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false);
             if (alvoJid && !mesmoJid(alvoJid, remetente)) {
-              jogo = { chatId, sock, fase: 'desafio', desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], turnoIdx: 0, timer: null };
+              jogo = { chatId, sock, fase: 'desafio', skin: skinAtivaJogo(eu, 'buckshot'), desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], turnoIdx: 0, timer: null };
               salgadinhoPorChat.set(chatId, jogo);
               jogo.timer = setTimeout(() => { if (salgadinhoPorChat.get(chatId) === jogo && jogo.fase === 'desafio') salgadinhoPorChat.delete(chatId); }, 120000);
               await responder(`🍟 *${meuNome}* desafiou @${String(alvoJid).split('@')[0]} pros *Salgadinhos com Bomba*!\nAceita com *#salgadinho sim* (2 min).`, { mentions: [alvoJid] });
@@ -13145,6 +13285,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
           const argB = String(args[0] || '').toLowerCase();
           let jogo = buckshotPorChat.get(chatId);
+          if (argB === 'skins' || argB === 'skin') {
+            await responder(lojaSkinsJogo(eu, 'buckshot', 'buckshot', args[1]));
+            return;
+          }
           if (!jogo) {
             const alvoJid = extrairAlvo(msg, partes);
             const agora = Date.now();
@@ -13163,7 +13307,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             eu.buckshotCooldown = agora;
             salvarRpgAgora();
-            jogo = { chatId, sock, fase: 'jogando', jogadores: [jogadorEu, { id: 'npc:sants', ids: [], nome: 'Sants (dealer)', npc: true, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false }], espingarda: [], turnoIdx: 0, conhecidoPor: {}, timer: null };
+            jogo = { chatId, sock, fase: 'jogando', skin: skinAtivaJogo(eu, 'buckshot'), jogadores: [jogadorEu, { id: 'npc:sants', ids: [], nome: 'Sants (dealer)', npc: true, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false }], espingarda: [], turnoIdx: 0, conhecidoPor: {}, timer: null };
             buckshotPorChat.set(chatId, jogo);
             await iniciarBuck(jogo);
             return;
@@ -13172,6 +13316,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (argB === 'sim' && mesmoJid(remetente, jogo.desafiadoId)) {
               if (jogo.timer) clearTimeout(jogo.timer);
               jogo.fase = 'jogando';
+              jogo.skin = jogo.skin || 'padrao';
               jogo.jogadores = [jogo.desafiante, { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false }];
               await iniciarBuck(jogo);
               return;
@@ -13216,6 +13361,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'lobisomem') {
+          if (String(args[0] || '').toLowerCase() === 'skins' || String(args[0] || '').toLowerCase() === 'skin') {
+            await responder(lojaSkinsJogo(eu, 'lobisomem', 'lobisomem', args[1]));
+            return;
+          }
           if (!ehGrupoMsg) { await responder('🐺 Lobisomem é jogo de grupo, mortal!'); return; }
           const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
           if (String(args[0] || '').toLowerCase() === 'cancelar') {
@@ -13229,7 +13378,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const ativo = jogoAtivoNoGrupo(chatId);
           if (ativo) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativo.tipo}*)! Espera acabar.`); return; }
-          const jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, papel: 'aldeao', vivo: true }], noite: 0, timer: null, timers: [], votos: new Map(), videnteSabe: [], ultimoSalvoId: null };
+          const jogo = { chatId, sock, host: remetente, fase: 'lobby', skin: skinAtivaJogo(eu, 'lobisomem'), jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, papel: 'aldeao', vivo: true }], noite: 0, timer: null, timers: [], votos: new Map(), videnteSabe: [], ultimoSalvoId: null };
           lobisomemPorGrupo.set(chatId, jogo);
           jogo.timer = setTimeout(() => { if (lobisomemPorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') iniciarLobisomem(jogo); }, 120000);
           await responder(`🐺 *LOBISOMEM — VILA ABERTA!*\n\n👥 Moradores (1): ${meuNome}\nEntra com *#entrar* (5 a 12; NPCs completam até 7). Vila com 9+ tem *2 lobisomens*!\n🌑 Quer o Haru na vila? *#addharu*\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 2 min).`);
@@ -13259,6 +13408,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (!ehGrupoMsg) { await responder('🃏 Uno é jogo de grupo, mortal!'); return; }
           const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
           let jogo = unoPorGrupo.get(chatId);
+          if (comando === 'uno' && (String(args[0] || '').toLowerCase() === 'skins' || String(args[0] || '').toLowerCase() === 'skin')) {
+            await responder(lojaSkinsJogo(eu, 'uno', 'uno', args[1]));
+            return;
+          }
           if (comando === 'uno') {
             if (String(args[0] || '').toLowerCase() === 'cancelar') {
               if (!jogo) { await responder('🃏 Não tem Uno rolando aqui.'); return; }
@@ -13270,7 +13423,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             const ativo = jogoAtivoNoGrupo(chatId);
             if (ativo) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativo.tipo}*)! Espera acabar.`); return; }
-            jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, mao: [] }], monte: [], descarte: [], corAtual: 'vermelho', turnoIdx: 0, direcao: 1, timer: null };
+            jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, mao: [], skin: skinAtivaJogo(eu, 'uno') }], monte: [], descarte: [], corAtual: 'vermelho', turnoIdx: 0, direcao: 1, timer: null };
             unoPorGrupo.set(chatId, jogo);
             jogo.timer = setTimeout(() => { if (unoPorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') iniciarUno(jogo); }, 60000);
             await responder(`🃏 *UNO — SALA ABERTA!*\n\n👥 Jogadores (1): ${meuNome}\nEntra com *#entrar* (2 a 10; NPCs completam até 4). Cartas vão pro PV!\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 1 min).`);
@@ -13311,7 +13464,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const carta = euJog.mao[idxCarta];
           if (!podeJogarUno(carta, jogo)) {
-            await responder(`🃏 *${textoCartaUno(carta)}* não combina com a mesa (${textoCartaUno(topoUno(jogo))}, cor ${jogo.corAtual}). Compra com #pegar ou joga outra.`);
+            await responder(`🃏 *${textoCartaUno(carta, euJog.skin)}* não combina com a mesa (${textoCartaUno(topoUno(jogo), euJog.skin)}, cor ${jogo.corAtual}). Compra com #pegar ou joga outra.`);
             return;
           }
           let corEscolhida = null;
@@ -13328,6 +13481,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'milhao') {
           const hoje = dataHojeAnomalia();
           const argM = String(args[0] || '').toLowerCase();
+          if (argM === 'skins' || argM === 'skin') {
+            await responder(lojaSkinsJogo(eu, 'milhao', 'milhao', args[1]));
+            return;
+          }
           if (!eu.milhao || eu.milhao.dia !== hoje) {
             eu.milhao = {
               dia: hoje, nivel: 0, ativo: true,
@@ -13336,7 +13493,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             };
             salvarRpgAgora();
             const q0 = PERGUNTAS_MILHAO[eu.milhao.perguntas[0]];
-            await responder(`💰 *QUIZ DO MILHÃO* — 10 perguntas, até *30.000 moedas*!\nErrou depois da 5ª, leva 1.000 garantido. Ajudas: *#milhao pular* (troca a pergunta) e *#milhao cartas* (elimina 2 erradas), 1x cada. *#milhao parar* leva o prêmio atual.\n\n❓ *Pergunta 1/10 — vale ${formatarMoedas(ESCADA_MILHAO[0])}*\n${q0.p}\n\n${q0.o.map((o, i) => `${'abcd'[i]}) ${o}`).join('\n')}\n\nResponde com *#milhao <a|b|c|d>*`);
+            await responder(`${dadosSkinJogo(eu, 'milhao').emoji} *QUIZ DO MILHÃO* — 10 perguntas, até *30.000 moedas*!\nErrou depois da 5ª, leva 1.000 garantido. Ajudas: *#milhao pular* (troca a pergunta) e *#milhao cartas* (elimina 2 erradas), 1x cada. *#milhao parar* leva o prêmio atual.\n\n❓ *Pergunta 1/10 — vale ${formatarMoedas(ESCADA_MILHAO[0])}*\n${q0.p}\n\n${q0.o.map((o, i) => `${'abcd'[i]}) ${o}`).join('\n')}\n\nResponde com *#milhao <a|b|c|d>*`);
             return;
           }
           const m = eu.milhao;
@@ -13403,6 +13560,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'detetive' || comando === 'interrogar' || comando === 'acusar') {
           const hoje = dataHojeAnomalia();
+          if (comando === 'detetive' && (String(args[0] || '').toLowerCase() === 'skins' || String(args[0] || '').toLowerCase() === 'skin')) {
+            await responder(lojaSkinsJogo(eu, 'detetive', 'detetive', args[1]));
+            return;
+          }
           if (comando === 'detetive' && String(args[0] || '').toLowerCase() === 'novo') {
             if (eu.detetive && eu.detetive.dia === hoje) {
               await responder(eu.detetive.resolvido
@@ -13429,7 +13590,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               await responder(`🔍 *Examinando a cena do crime (${caso.local})...*\n\n• Arma do crime: *${caso.arma}*\n• Hora da morte: por volta das *${caso.hora}h*\n• O porteiro jura que viu alguém com *${culpado.caracteristica}* saindo da ${caso.local} logo depois...\n\nInterroga os suspeitos com *#interrogar <nº>* e descobre quem combina com a pista!`);
               return;
             }
-            await responder(`🕵️ *CASO DO DIA* — ${caso.vitima} foi encontrado(a) morto(a) na *${caso.local}*!\n\n👥 *Suspeitos:*\n${listaSuspeitos}\n\n🔍 *#detetive examinar* — olhar a cena do crime\n🗣️ *#interrogar <nº>* — perguntar onde o suspeito estava\n⚖️ *#acusar <nº>* — acusar o culpado (vale *2.500 moedas*, mas só tem 1 chance!)`);
+            await responder(`${dadosSkinJogo(eu, 'detetive').emoji} *CASO DO DIA* — ${caso.vitima} foi encontrado(a) morto(a) na *${caso.local}*!\n\n👥 *Suspeitos:*\n${listaSuspeitos}\n\n🔍 *#detetive examinar* — olhar a cena do crime\n🗣️ *#interrogar <nº>* — perguntar onde o suspeito estava\n⚖️ *#acusar <nº>* — acusar o culpado (vale *2.500 moedas*, mas só tem 1 chance!)`);
             return;
           }
           const idx = Number(args[0]) - 1;
@@ -13459,12 +13620,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'termo') {
+          if (String(args[0] || '').toLowerCase() === 'skins' || String(args[0] || '').toLowerCase() === 'skin') {
+            await responder(lojaSkinsJogo(eu, 'termo', 'termo', args[1]));
+            return;
+          }
           const chute = String(args[0] || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
           const hoje = dataHojeAnomalia();
           if (!eu.termoDia || eu.termoDia.dia !== hoje) eu.termoDia = { dia: hoje, tentativas: [], venceu: false };
           const alvo = palavraDoDiaTermo();
           if (!chute) {
-            const grade = eu.termoDia.tentativas.map((t) => `${gradeTermo(t, alvo)} ${t}`).join('\n');
+            const grade = eu.termoDia.tentativas.map((t) => `${gradeTermo(t, alvo, dadosSkinJogo(eu, 'termo'))} ${t}`).join('\n');
             await responder(`🟩 *TERMO DA LANTERNA* — palavra de 5 letras do dia!\nTentativas: *${eu.termoDia.tentativas.length}/6*${eu.termoDia.venceu ? ' · Você já venceu hoje! 🎉' : ''}${grade ? `\n\n${grade}` : ''}\n\nChuta com *#termo <palavra>* (ex.: #termo BANCO)`);
             return;
           }
@@ -13473,7 +13638,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (chute.length !== 5) { await responder('🟩 A palavra tem que ter *5 letras*, mortal!'); return; }
           if (eu.termoDia.tentativas.includes(chute)) { await responder('🟩 Você já chutou essa palavra hoje!'); return; }
           eu.termoDia.tentativas.push(chute);
-          const grade = eu.termoDia.tentativas.map((t) => `${gradeTermo(t, alvo)} ${t}`).join('\n');
+          const grade = eu.termoDia.tentativas.map((t) => `${gradeTermo(t, alvo, dadosSkinJogo(eu, 'termo'))} ${t}`).join('\n');
           if (chute === alvo) {
             eu.termoDia.venceu = true;
             const premios = [2000, 1500, 1000, 700, 500, 300];
@@ -13491,6 +13656,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'royale' || comando === 'corrida'
           || ((comando === 'entrar' || comando === 'iniciar') && (royalePorGrupo.has(chatId) || corridaPorGrupo.has(chatId) || unoPorGrupo.has(chatId) || lobisomemPorGrupo.has(chatId)))) {
+          if ((comando === 'royale' || comando === 'corrida') && (String(args[0] || '').toLowerCase() === 'skins' || String(args[0] || '').toLowerCase() === 'skin')) {
+            await responder(lojaSkinsJogo(eu, comando, comando, args[1]));
+            return;
+          }
           if (!ehGrupoMsg) { await responder('🎮 Esse jogo é de grupo, mortal!'); return; }
           const ativo = jogoAtivoNoGrupo(chatId);
           const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
@@ -13519,7 +13688,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             if (ativo) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativo.tipo}*)! Espera acabar.`); return; }
             if (comando === 'royale') {
-              const jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, vivo: true }], timer: null };
+              const jogo = { chatId, sock, host: remetente, fase: 'lobby', skin: skinAtivaJogo(eu, 'royale'), jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, vivo: true }], timer: null };
               royalePorGrupo.set(chatId, jogo);
               jogo.timer = setTimeout(() => { if (royalePorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') iniciarRoyale(jogo); }, 60000);
               await responder(`⚔️ *BATTLE ROYALE DA ANOMALIA — SALA ABERTA!*\n\n👥 Lutadores (1): ${meuNome}\nEntra com *#entrar* — NPCs completam até 10. Último vivo ganha *3.000 moedas*!\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 1 min).`);
@@ -13527,7 +13696,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             const meuPet = meuPetCorrida();
             if (!meuPet) { await responder('🐾 Você precisa de um pet pra correr! Compra um na #lojaanomalia e ativa com #ativarpet.'); return; }
-            const jogo = { chatId, sock, host: remetente, fase: 'lobby', corredores: [meuPet], volta: 0, timer: null };
+            const jogo = { chatId, sock, host: remetente, fase: 'lobby', skin: skinAtivaJogo(eu, 'corrida'), corredores: [meuPet], volta: 0, timer: null };
             corridaPorGrupo.set(chatId, jogo);
             jogo.timer = setTimeout(() => { if (corridaPorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') iniciarCorrida(jogo); }, 60000);
             await responder(`🐾 *CORRIDA DE PETS — SALA ABERTA!*\n\n🏁 Corredores (1): ${meuPet.petNome} (${meuNome})\nEntra com *#entrar* (precisa ter pet) — NPCs completam até 6. Vencedor ganha *1.500 moedas*!\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 1 min).`);
@@ -13560,7 +13729,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (jogoU.fase !== 'lobby') { await responder('🃏 O Uno já começou! Espera o próximo.'); return; }
             if (jogoU.jogadores.some((j) => mesmoJogadorAmong(j, remetente, remetenteAlt))) { await responder('👻 Você já tá na mesa!'); return; }
             if (jogoU.jogadores.length >= 10) { await responder('🃏 Mesa cheia (10)!'); return; }
-            jogoU.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, mao: [] });
+            jogoU.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, mao: [], skin: skinAtivaJogo(eu, 'uno') });
             await responder(`🃏 *${meuNome}* sentou na mesa do Uno! (${jogoU.jogadores.length} jogadores)`);
             return;
           }
@@ -13592,6 +13761,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'amongus' || comando === 'entrar' || comando === 'iniciar' || comando === 'votar' || comando === 'addharu') {
           if (!ehGrupoMsg) { await responder('🚀 Among Us é jogo de grupo, mortal!'); return; }
           let jogo = amongUsPorGrupo.get(chatId);
+          if (comando === 'amongus' && (String(args[0] || '').toLowerCase() === 'skins' || String(args[0] || '').toLowerCase() === 'skin')) {
+            await responder(lojaSkinsJogo(eu, 'amongus', 'amongus', args[1]));
+            return;
+          }
           if (comando === 'amongus') {
             if (String(args[0] || '').toLowerCase() === 'cancelar') {
               if (!jogo) { await responder('🚀 Não tem partida rolando aqui.'); return; }
@@ -13604,13 +13777,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (jogo) { await responder(`🚀 Já tem partida rolando aqui! Fase: *${jogo.fase}* · Jogadores: *${jogo.jogadores.length}*${jogo.fase === 'lobby' ? ' — entra com #entrar!' : ''}`); return; }
             const ativoAmong = jogoAtivoNoGrupo(chatId);
             if (ativoAmong) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativoAmong.tipo}*)! Espera acabar.`); return; }
-            jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [], rodada: 0, timer: null, timers: [], votos: new Map(), mortes: new Map(), pistaAlvo: null, alvosImpostor: [] };
+            jogo = { chatId, sock, host: remetente, fase: 'lobby', skin: skinAtivaJogo(eu, 'amongus'), jogadores: [], rodada: 0, timer: null, timers: [], votos: new Map(), mortes: new Map(), pistaAlvo: null, alvosImpostor: [] };
             amongUsPorGrupo.set(chatId, jogo);
             jogo.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0], npc: false, haru: false, impostor: false, vivo: true });
             jogo.timer = setTimeout(async () => {
               if (amongUsPorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') await iniciarPartidaAmong(jogo);
             }, 120000);
-            await responder(`🚀 *SALA DE AMONG US ABERTA!*\n\n👥 Jogadores (1/10): ${nomeJogadorAmong(jogo.jogadores[0])}\n\nEntra com *#entrar* (5 a 10 jogadores; se faltar gente, eu crio NPCs pra completar). Sala cheia = *2 impostores*!\n🌑 Quer o Haru na sala? *#addharu*\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 2 min).`);
+            await responder(`${(SKINS_JOGOS.amongus[jogo.skin] || SKINS_JOGOS.amongus.nave).nome} — *SALA DE AMONG US ABERTA!*\n\n👥 Jogadores (1/10): ${nomeJogadorAmong(jogo.jogadores[0])}\n\nEntra com *#entrar* (5 a 10 jogadores; se faltar gente, eu crio NPCs pra completar). Sala cheia = *2 impostores*!\n🌑 Quer o Haru na sala? *#addharu*\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 2 min).`);
             return;
           }
           if (comando === 'addharu' && !jogo) {
@@ -16514,6 +16687,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '🎨 Skins em TODOS os jogos! #uno skins, #amongus skins, #buckshot skins...' },
           { data: '2026-12-13', texto: '🎨 Skins nos Salgadinhos! #salgadinho skins — docinhos, pizzas, poções, tesouros...' },
           { data: '2026-12-13', texto: '🍟 #salgadinho chegou! Esconde 3 bombas nos salgadinhos e tenta não explodir os do oponente' },
           { data: '2026-12-13', texto: '🔫 #buckshot chegou! Buckshot Roulette contra a Sants (dealer) ou desafiando um amigo' },
