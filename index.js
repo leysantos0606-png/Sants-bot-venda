@@ -4237,7 +4237,7 @@ function recarregarBuck(jogo) {
     ...Array(vivos).fill('vivo'),
     ...Array(vazios).fill('vazio'),
   ]);
-  jogo.conhecido = null;
+  jogo.conhecidoPor = {};
   for (const jog of jogo.jogadores) {
     for (let i = 0; i < 2 && jog.itens.length < 4; i++) {
       const ids = Object.keys(ITENS_BUCKSHOT);
@@ -4284,7 +4284,7 @@ async function anunciarTurnoBuck(jogo) {
 }
 async function atirarBuck(jogo, atirador, alvo) {
   const cartucho = jogo.espingarda.shift();
-  jogo.conhecido = null;
+  jogo.conhecidoPor = {};
   const dano = cartucho === 'vivo' ? (atirador.serraAtiva ? 2 : 1) : 0;
   atirador.serraAtiva = false;
   if (dano) alvo.hp -= dano;
@@ -4321,10 +4321,10 @@ async function usarItemBuck(jogo, jog, idxItem) {
   const oponente = jogo.jogadores.find((j) => j.id !== jog.id);
   let texto = '';
   if (itemId === 'lupa') {
-    jogo.conhecido = jogo.espingarda[0];
+    jogo.conhecidoPor[jog.id] = jogo.espingarda[0];
     texto = jog.npc
       ? `🔍 ${nomeJogadorAmong(jog)} usou a Lupa e viu o cartucho atual...`
-      : `🔍 Você usou a Lupa: o cartucho atual é *${jogo.conhecido === 'vivo' ? 'VIVO 💥' : 'vazio 😮‍💨'}*.`;
+      : `🔍 Você usou a Lupa: o cartucho atual é *${jogo.conhecidoPor[jog.id] === 'vivo' ? 'VIVO 💥' : 'vazio 😮‍💨'}*.`;
     if (!jog.npc) {
       await jogo.sock.sendMessage(jog.id, { text: texto }).catch(() => {});
       await enviarBuck(jogo, `🔍 ${nomeJogadorAmong(jog)} usou a Lupa e viu o cartucho atual...`);
@@ -4332,7 +4332,7 @@ async function usarItemBuck(jogo, jog, idxItem) {
     }
   } else if (itemId === 'cerveja') {
     const ejetado = jogo.espingarda.shift();
-    jogo.conhecido = null;
+    jogo.conhecidoPor = {};
     texto = `🍺 ${nomeJogadorAmong(jog)} bebeu a Cerveja e ejetou um cartucho *${ejetado === 'vivo' ? 'VIVO' : 'vazio'}*.`;
     if (!jogo.espingarda.length) {
       const { vivos, vazios } = recarregarBuck(jogo);
@@ -4349,7 +4349,7 @@ async function usarItemBuck(jogo, jog, idxItem) {
     texto = `🚬 ${nomeJogadorAmong(jog)} fumou um Cigarro e recuperou 1 de vida (${jog.hp}/4).`;
   } else if (itemId === 'inversor') {
     jogo.espingarda[0] = jogo.espingarda[0] === 'vivo' ? 'vazio' : 'vivo';
-    if (jogo.conhecido) jogo.conhecido = jogo.espingarda[0];
+    for (const id of Object.keys(jogo.conhecidoPor || {})) jogo.conhecidoPor[id] = jogo.espingarda[0];
     texto = `🔄 ${nomeJogadorAmong(jog)} usou o Inversor no cartucho atual!`;
   }
   await enviarBuck(jogo, texto);
@@ -4365,9 +4365,9 @@ async function turnoNpcBuck(jogo) {
   if (idx >= 0) await usarItemBuck(jogo, eu, idx);
   // Lupa pra decidir.
   idx = eu.itens.indexOf('lupa');
-  if (idx >= 0 && !jogo.conhecido) await usarItemBuck(jogo, eu, idx);
+  if (idx >= 0 && !jogo.conhecidoPor[eu.id]) await usarItemBuck(jogo, eu, idx);
   const vivos = jogo.espingarda.filter((c) => c === 'vivo').length;
-  const probVivo = jogo.conhecido ? (jogo.conhecido === 'vivo' ? 1 : 0) : vivos / jogo.espingarda.length;
+  const probVivo = jogo.conhecidoPor[eu.id] ? (jogo.conhecidoPor[eu.id] === 'vivo' ? 1 : 0) : vivos / jogo.espingarda.length;
   if (probVivo >= 0.5) {
     idx = eu.itens.indexOf('serra');
     if (idx >= 0 && probVivo === 1) await usarItemBuck(jogo, eu, idx);
@@ -13155,7 +13155,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             const jogadorEu = { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false };
             if (alvoJid && !mesmoJid(alvoJid, remetente)) {
-              jogo = { chatId, sock, fase: 'desafio', desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], espingarda: [], turnoIdx: 0, conhecido: null, timer: null };
+              jogo = { chatId, sock, fase: 'desafio', desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], espingarda: [], turnoIdx: 0, conhecidoPor: {}, timer: null };
               buckshotPorChat.set(chatId, jogo);
               jogo.timer = setTimeout(() => { if (buckshotPorChat.get(chatId) === jogo && jogo.fase === 'desafio') buckshotPorChat.delete(chatId); }, 120000);
               await responder(`🔫 *${meuNome}* desafiou @${String(alvoJid).split('@')[0]} pro *Buckshot Roulette*!\nAceita com *#buckshot sim* (2 min). Último vivo leva 2.000 moedas!`, { mentions: [alvoJid] });
@@ -13163,7 +13163,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             eu.buckshotCooldown = agora;
             salvarRpgAgora();
-            jogo = { chatId, sock, fase: 'jogando', jogadores: [jogadorEu, { id: 'npc:sants', ids: [], nome: 'Sants (dealer)', npc: true, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false }], espingarda: [], turnoIdx: 0, conhecido: null, timer: null };
+            jogo = { chatId, sock, fase: 'jogando', jogadores: [jogadorEu, { id: 'npc:sants', ids: [], nome: 'Sants (dealer)', npc: true, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false }], espingarda: [], turnoIdx: 0, conhecidoPor: {}, timer: null };
             buckshotPorChat.set(chatId, jogo);
             await iniciarBuck(jogo);
             return;
@@ -13404,8 +13404,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'detetive' || comando === 'interrogar' || comando === 'acusar') {
           const hoje = dataHojeAnomalia();
           if (comando === 'detetive' && String(args[0] || '').toLowerCase() === 'novo') {
-            if (eu.detetive && eu.detetive.dia === hoje && !eu.detetive.resolvido) {
-              await responder('🕵️ Você já tem um caso aberto hoje! Resolve ele primeiro com #detetive.');
+            if (eu.detetive && eu.detetive.dia === hoje) {
+              await responder(eu.detetive.resolvido
+                ? '🕵️ Caso de hoje já resolvido! Amanhã tem outro crime pra investigar.'
+                : '🕵️ Você já tem um caso aberto hoje! Resolve ele primeiro com #detetive.');
               return;
             }
             eu.detetive = { dia: hoje, ...gerarCasoDetetive() };
@@ -13600,6 +13602,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               return;
             }
             if (jogo) { await responder(`🚀 Já tem partida rolando aqui! Fase: *${jogo.fase}* · Jogadores: *${jogo.jogadores.length}*${jogo.fase === 'lobby' ? ' — entra com #entrar!' : ''}`); return; }
+            const ativoAmong = jogoAtivoNoGrupo(chatId);
+            if (ativoAmong) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativoAmong.tipo}*)! Espera acabar.`); return; }
             jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [], rodada: 0, timer: null, timers: [], votos: new Map(), mortes: new Map(), pistaAlvo: null, alvosImpostor: [] };
             amongUsPorGrupo.set(chatId, jogo);
             jogo.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0], npc: false, haru: false, impostor: false, vivo: true });
@@ -13608,6 +13612,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }, 120000);
             await responder(`🚀 *SALA DE AMONG US ABERTA!*\n\n👥 Jogadores (1/10): ${nomeJogadorAmong(jogo.jogadores[0])}\n\nEntra com *#entrar* (5 a 10 jogadores; se faltar gente, eu crio NPCs pra completar). Sala cheia = *2 impostores*!\n🌑 Quer o Haru na sala? *#addharu*\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 2 min).`);
             return;
+          }
+          if (comando === 'addharu' && !jogo) {
+            const jogoLoboHaru = lobisomemPorGrupo.get(chatId);
+            if (jogoLoboHaru && jogoLoboHaru.fase === 'lobby') {
+              if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return; }
+              if (jogoLoboHaru.jogadores.some((j) => j.haru)) { await responder('🌑 O Haru já tá na vila, de olho em todo mundo.'); return; }
+              if (jogoLoboHaru.jogadores.length >= 12) { await responder('🐺 Vila cheia (12)!'); return; }
+              jogoLoboHaru.jogadores.push({ id: CONFIG.haru, ids: [CONFIG.haru, CONFIG.haruLid].filter(Boolean), nome: 'Haru', npc: true, haru: true, papel: 'aldeao', vivo: true });
+              await responder(`🌑 *Haru entrou na vila!* (${jogoLoboHaru.jogadores.length} moradores) Ele tá vigiando a lua cheia... 👁️`);
+              return;
+            }
           }
           if (!jogo) { await responder('🚀 Não tem sala aberta aqui. Abre com #amongus!'); return; }
           if (comando === 'entrar') {
