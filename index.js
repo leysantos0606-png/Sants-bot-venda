@@ -10841,11 +10841,18 @@ async function iniciar() {
         if (tCh === '1') {
           // HP da luta é o HP de verdade do jogador (classe + nível + equipamento), não 100 fixo.
           let hpMaxInicio = 100;
-          try { hpMaxInicio = estatisticasRpg(jogadorRpg(RPG, remetente)).hpMax; } catch {}
-          chf.escolha = false; chf.hpBoss = chf.boss.hp; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = chf.boss.escudo || 0; chf.ts = Date.now();
+          let nivelJogCh = 1;
+          try { const stCh = estatisticasRpg(jogadorRpg(RPG, remetente)); hpMaxInicio = stCh.hpMax; nivelJogCh = stCh.nivel; } catch {}
+          // Chefe escala com o nivel do jogador: quem e forte nao atropela chefe fraco.
+          const niveisAcimaCh = Math.max(0, nivelJogCh - (chf.boss.nivel || 8));
+          chf.bossHpTotal = Math.round(chf.boss.hp * (1 + niveisAcimaCh * 0.15));
+          chf.bossDanoMin = Math.round(chf.boss.danoMin * (1 + niveisAcimaCh * 0.10));
+          chf.bossDanoMax = Math.round(chf.boss.danoMax * (1 + niveisAcimaCh * 0.10));
+          chf.bonusPremioCh = niveisAcimaCh * 10; // % a mais de premio
+          chf.escolha = false; chf.hpBoss = chf.bossHpTotal; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = chf.boss.escudo || 0; chf.ts = Date.now();
           try { const jogE = jogadorRpg(RPG, remetente); jogE.anomaliaChefeDia = dataHojeAnomalia(); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           let habInicio = null; try { habInicio = textoHabilidadeClasse(jogadorRpg(RPG, remetente)); } catch {}
-          await sock.sendMessage(chatId, { text: `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*${chf.bonusPremioCh ? ` (ele sentiu seu poder e ficou mais forte! Prêmio +${chf.bonusPremioCh}%)` : ''}. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (tCh === '2') {
@@ -10879,7 +10886,7 @@ async function iniciar() {
         const habDanoCh = bonusHabilidadeClasse(jogCh, 'dano');
         if (danoCh > 0 && habDanoCh > 0) { const addHabD = Math.round(danoCh * habDanoCh / 100); danoCh += addHabD; textoCh += ` ✨ Sua habilidade somou +${addHabD} de dano!`; }
         const habExecCh = efeitosHabilidadeClasse(jogCh).find((e) => e.tipo === 'execucao');
-        if (danoCh > 0 && habExecCh && chf.hpBoss > 0 && chf.hpBoss / chf.boss.hp <= (habExecCh.limiar || 25) / 100) { const addHabE = Math.round(danoCh * (habExecCh.valor || 50) / 100); danoCh += addHabE; textoCh += ` 💀 *${CLASSES_RPG[jogCh.classe]?.habilidade || 'Execução'}!* +${addHabE} de dano!`; }
+        if (danoCh > 0 && habExecCh && chf.hpBoss > 0 && chf.hpBoss / (chf.bossHpTotal || chf.boss.hp) <= (habExecCh.limiar || 25) / 100) { const addHabE = Math.round(danoCh * (habExecCh.valor || 50) / 100); danoCh += addHabE; textoCh += ` 💀 *${CLASSES_RPG[jogCh.classe]?.habilidade || 'Execução'}!* +${addHabE} de dano!`; }
         if ((chf.escudo || 0) > 0 && danoCh > 0) {
           const danoEsc = danoCh * (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw') ? 2 : 1);
           const absorvido = Math.min(chf.escudo, danoEsc);
@@ -10895,7 +10902,7 @@ async function iniciar() {
             const habEsquivaCh = bonusHabilidadeClasse(jogCh, 'esquiva');
             if (habEsquivaCh > 0 && Math.random() < habEsquivaCh / 100) { textoCh += `\n💨 Você desviou do golpe do chefe!`; }
             else {
-              danoBoss = chf.boss.danoMin + Math.floor(Math.random() * (chf.boss.danoMax - chf.boss.danoMin + 1));
+              danoBoss = (chf.bossDanoMin || chf.boss.danoMin) + Math.floor(Math.random() * ((chf.bossDanoMax || chf.boss.danoMax) - (chf.bossDanoMin || chf.boss.danoMin) + 1));
               if (bEqCh.reducaoChefe > 0) { danoBoss = Math.max(1, danoBoss - bEqCh.reducaoChefe); textoCh += ` 🛡️ Sua ${bEqCh.nomeArmadura} absorveu parte do golpe!`; }
               const habReducaoCh = bonusHabilidadeClasse(jogCh, 'reducao');
               if (habReducaoCh > 0) { danoBoss = Math.max(1, Math.round(danoBoss * (1 - habReducaoCh / 100))); textoCh += ` ✨ Sua habilidade reduziu o dano!`; }
@@ -10910,12 +10917,12 @@ async function iniciar() {
         // Aura amaldicoada: 20% de chance por rodada de te tirar HP ou curar o chefe.
         if (chf.boss.amaldicoado && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
           if (Math.random() < 0.5) { chf.hpJog -= 10; textoCh += `\n💀 A maldição do chefe te atingiu! Você perdeu *10 HP*!`; }
-          else { chf.hpBoss = Math.min(chf.boss.hp, chf.hpBoss + 12); textoCh += `\n💀 O chefe se alimentou da maldição e recuperou *12 HP*!`; }
+          else { chf.hpBoss = Math.min(chf.bossHpTotal || chf.boss.hp, chf.hpBoss + 12); textoCh += `\n💀 O chefe se alimentou da maldição e recuperou *12 HP*!`; }
         }
         if (chf.hpBoss <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
-          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + chf.boss.premioMoedas; jV.gold = (jV.gold || 0) + chf.boss.premioGold; jV.xp = (jV.xp || 0) + 400; if (chf.boss.amaldicoado) { jV.moedas += Math.round(chf.boss.premioMoedas * 0.5); jV.gold += 50; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${(chf.boss.amaldicoado ? Math.round(chf.boss.premioMoedas * 1.5) : chf.boss.premioMoedas).toLocaleString('pt-BR')} moedas*\n🌟 *${chf.boss.amaldicoado ? chf.boss.premioGold + 50 : chf.boss.premioGold} Gold*\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
+          try { const jV = jogadorRpg(RPG, remetente); const multPremioCh = 1 + (chf.bonusPremioCh || 0) / 100; jV.moedas = (jV.moedas || 0) + Math.round(chf.boss.premioMoedas * multPremioCh); jV.gold = (jV.gold || 0) + Math.round(chf.boss.premioGold * multPremioCh); jV.xp = (jV.xp || 0) + 400; if (chf.boss.amaldicoado) { jV.moedas += Math.round(chf.boss.premioMoedas * 0.5); jV.gold += 50; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${Math.round((chf.boss.amaldicoado ? chf.boss.premioMoedas * 1.5 : chf.boss.premioMoedas) * (1 + (chf.bonusPremioCh || 0) / 100)).toLocaleString('pt-BR')} moedas*\n🌟 *${Math.round((chf.boss.amaldicoado ? chf.boss.premioGold + 50 : chf.boss.premioGold) * (1 + (chf.bonusPremioCh || 0) / 100))} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (chf.hpJog <= 0) {
