@@ -6670,6 +6670,7 @@ const LOJA_ANOMALIA = [
   { id: 'lua', cat: 'Amuletos', nome: '🌙 Amuleto da Lua', preco: 75000, raridade: 'raro', desc: 'RARO: enigmas com 4 tentativas em vez de 3.', uso: 'passivo' },
   { id: 'gato', cat: 'Pets', nome: '🐈‍⬛ Gato Preto', preco: 60000, raridade: 'incomum', desc: '50% de anular efeito cursed negativo.', uso: 'passivo' },
   { id: 'morcego', cat: 'Pets', nome: '🦇 Morcego Vigia', preco: 45000, raridade: 'comum', desc: '+10% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'haruzinho', cat: 'Pets', nome: '🌑 Haruzinho', preco: 200000, raridade: 'epico', desc: '🐾 PET DO HARU: mini guardião de correntes. +15% de final bom no labirinto, a entidade perseguidora NUNCA rouba suas moedas e ele morde o chefe junto (+12 de dano). Ele vigia você. Não agradece.', uso: 'passivo' },
   { id: 'fantasminha', cat: 'Pets', nome: '👻 Fantasminha', preco: 75000, raridade: 'incomum', desc: 'Enigmas dão +500 moedas a mais.', uso: 'passivo' },
   { id: 'lobo', cat: 'Pets', nome: '🐺 Lobo Sombrio', preco: 125000, raridade: 'raro', desc: 'RARO: escapes dão +1.000 moedas extra.', uso: 'passivo' },
   { id: 'entidade-br', cat: 'Pets', nome: '🟨 Entidade dos Backrooms', preco: 225000, raridade: 'epico', desc: '🐾 PET ANOMALIA (Backrooms): +20% de final bom no labirinto. Você domou a própria anomalia.', uso: 'passivo' },
@@ -10932,6 +10933,7 @@ async function iniciar() {
         else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
         else { textoCh = `🛡️ Você se defendeu!`; }
         if (temPetAtivoAnomalia(jogCh, 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
+        if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'haruzinho')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'haruzinho', 12)); textoCh += ` 🌑 Seu Haruzinho chicoteou as correntes no chefe (+12)!`; }
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
@@ -11065,6 +11067,7 @@ async function iniciar() {
           if (temLojaAnomalia(jogF, 'exclusivos', 'lanterna-negra')) chanceFinal += 0.25;
           if (temLojaAnomalia(jogF, 'exclusivos', 'mascara-andarilho')) chanceFinal += 0.1;
           if (temPetAtivoAnomalia(jogF, 'morcego')) chanceFinal += bonusPetAnomalia(jogF, 'morcego', 0.1);
+          if (temPetAtivoAnomalia(jogF, 'haruzinho')) chanceFinal += bonusPetAnomalia(jogF, 'haruzinho', 0.15);
           if (temPetAtivoAnomalia(jogF, 'entidade-br')) chanceFinal += bonusPetAnomalia(jogF, 'entidade-br', 0.2);
           if (temPetAtivoAnomalia(jogF, 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
           chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
@@ -12771,6 +12774,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               const bEqAn = bonusEquipRpgAnomalia(jogAn);
               if (bEqAn.danoChefe > 0 && Math.random() < 0.25) {
                 avisoEntidadeAn += ` Ele tentou roubar, mas você sacou sua *${bEqAn.nomeArma}* e ele recuou!`;
+              } else if (temPetAtivoAnomalia(jogAn, 'haruzinho')) {
+                avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Haruzinho* apareceu no escuro com as correntes... e a entidade fugiu. 🌑';
               } else if (temPetAtivoAnomalia(jogAn, 'freddy') && Math.random() < bonusPetAnomalia(jogAn, 'freddy', 0.5)) {
                 avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Freddy* assustou ele!';
               } else if (temLojaAnomalia(jogAn, 'exclusivos', 'coracao-entidade')) {
