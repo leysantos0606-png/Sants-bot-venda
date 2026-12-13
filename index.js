@@ -3246,6 +3246,247 @@ function gerarSuspeitoTrabalho(usados = []) {
   }
   return { idx, anomalia, texto: `${PERSONAGENS_VIGIA[idx]}. ${detalhes.join(' ')}` };
 }
+// ---------------------------------------------------------------------------
+// Among Us da Sants (#amongus): sala de 5 a 10 jogadores. Se não entrar
+// gente suficiente, ela cria NPCs pra completar (mínimo 5). Sala cheia (10)
+// tem 2 impostores; senão, 1. O Haru pode entrar como jogador (controlado
+// por ela). Impostor real mata pelo PV ("matar <número>"), grupo discute e
+// vota com #votar. Estado em memória (reiniciar encerra a partida).
+// ---------------------------------------------------------------------------
+const amongUsPorGrupo = new Map();
+const NPCS_AMONG = [
+  'Zé da Elétrica', 'Marta do Refeitório', 'Beto Navegador', 'Lúcia Médica',
+  'Rafa Motorista', 'Gabi Comunicadora', 'Tio Paulo', 'Nina Oxigênio',
+  'Caio Armazém', 'Duda Sensora', 'Igor Reator', 'Bia Escudos',
+];
+const LOCAIS_AMONG = ['Elétrica', 'Refeitório', 'Enfermaria', 'Motor', 'Comunicações', 'Oxigênio', 'Navegação', 'Armazém', 'Reator', 'Escudos'];
+const FALAS_NPC_AMONG = [
+  'eu tava longe do corpo, juro!',
+  'vi uma sombra perto da {local}...',
+  'quem tava quieto demais nessa rodada, hein?',
+  'pra mim foi o {alvo}, tava rondando o corpo.',
+  'não fui eu, tava fazendo minha tarefa!',
+  'o {alvo} passou correndo do meu lado agora há pouco.',
+  'confia, eu sou tripulante.',
+  'alguém viu o {alvo} na {local}? Eu vi.',
+];
+const FALAS_HARU_AMONG = [
+  'Tava de olho. O {alvo} tá estranho.',
+  'Não fui eu. Se fosse, ninguém tinha achado o corpo.',
+  'Vigia não dorme. Vi movimento perto da {local}.',
+  'Vota certo dessa vez.',
+  'O {alvo} tá quieto demais. Suspeito.',
+];
+const vivosAmong = (jogo) => jogo.jogadores.filter((j) => j.vivo);
+const impostoresVivosAmong = (jogo) => vivosAmong(jogo).filter((j) => j.impostor);
+const nomeJogadorAmong = (j) => (j.haru ? '🌑 Haru' : j.npc ? `🤖 ${j.nome}` : j.nome);
+const mesmoJogadorAmong = (j, remetente, alt) =>
+  !j.npc && (j.ids || []).some((id) => mesmoJid(id, remetente) || (alt && mesmoJid(id, alt)));
+async function enviarAmong(jogo, texto, mentions = []) {
+  await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
+}
+function limparTimersAmong(jogo) {
+  if (jogo.timer) clearTimeout(jogo.timer);
+  (jogo.timers || []).forEach((t) => clearTimeout(t));
+  jogo.timers = [];
+}
+function listaVivosAmong(jogo) {
+  return vivosAmong(jogo).map((j, i) => `${i + 1}. ${nomeJogadorAmong(j)}${j.npc ? '' : ` (@${String(j.id).split('@')[0]})`}`).join('\n');
+}
+async function encerrarAmong(jogo, vitoriaTripulacao, motivo) {
+  limparTimersAmong(jogo);
+  amongUsPorGrupo.delete(jogo.chatId);
+  const impostores = jogo.jogadores.filter((j) => j.impostor);
+  const vencedores = jogo.jogadores.filter((j) => !j.npc && (vitoriaTripulacao ? !j.impostor : j.impostor));
+  const premio = vitoriaTripulacao ? 1000 : 2000;
+  const xpPremio = vitoriaTripulacao ? 50 : 80;
+  for (const v of vencedores) {
+    const jog = jogadorRpg(RPG, v.id);
+    jog.moedas = (jog.moedas || 0) + premio;
+    jog.xp = (jog.xp || 0) + xpPremio;
+    jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+  }
+  if (vencedores.length) salvarRpgAgora();
+  await enviarAmong(jogo, [
+    vitoriaTripulacao ? '🎉 *VITÓRIA DA TRIPULAÇÃO!*' : '🔪 *VITÓRIA DO(S) IMPOSTOR(ES)!*',
+    motivo,
+    '',
+    `👹 Impostor(es): *${impostores.map(nomeJogadorAmong).join(' e ')}*`,
+    vencedores.length ? `💰 Prêmio: *${formatarMoedas(premio)}* + ${xpPremio} XP pra cada vencedor real.` : '💰 Nenhum vencedor real pra premiar dessa vez.',
+    '',
+    'Quer outra? Chama #amongus 🚀',
+  ].join('\n'), vencedores.map((v) => v.id));
+}
+async function verificarFimAmong(jogo) {
+  const imp = impostoresVivosAmong(jogo).length;
+  const trip = vivosAmong(jogo).length - imp;
+  if (imp === 0) { await encerrarAmong(jogo, true, 'Todos os impostores foram expulsos da nave! 🚀'); return true; }
+  if (imp >= trip) { await encerrarAmong(jogo, false, 'Os impostores dominaram a nave... ninguém mais tá seguro. 👹'); return true; }
+  if (jogo.rodada > 10) { await encerrarAmong(jogo, true, 'A tripulação sobreviveu 10 rodadas e completou a viagem! 🚀'); return true; }
+  return false;
+}
+async function faseMorteAmong(jogo) {
+  jogo.fase = 'morte';
+  jogo.rodada++;
+  jogo.mortes = new Map(); // impostorId -> alvoId
+  const impostores = impostoresVivosAmong(jogo);
+  const alvos = vivosAmong(jogo).filter((j) => !j.impostor);
+  await enviarAmong(jogo, `🌑 *Rodada ${jogo.rodada} — as luzes apagam na nave...*\nTodo mundo fazendo suas tarefas. Impostor(es), é a hora de vocês. Vocês têm 60s. 👀`);
+  for (const imp of impostores) {
+    if (imp.npc) {
+      const t = setTimeout(() => {
+        if (amongUsPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'morte') return;
+        const vivosAlvo = vivosAmong(jogo).filter((j) => !j.impostor);
+        if (vivosAlvo.length) jogo.mortes.set(imp.id, vivosAlvo[Math.floor(Math.random() * vivosAlvo.length)].id);
+        talvezResolverMorteAmong(jogo);
+      }, 10000 + Math.random() * 30000);
+      jogo.timers.push(t);
+    } else {
+      const lista = alvos.map((j, i) => `${i + 1}. ${nomeJogadorAmong(j)}`).join('\n');
+      jogo.alvosImpostor = alvos.map((j) => j.id);
+      await jogo.sock.sendMessage(imp.id, {
+        text: `🔪 *Sua vez, impostor!* Quem você elimina?\n\n${lista}\n\nResponde aqui no PV: *matar <número>* (60s, senão a rodada passa sem morte).`,
+      }).catch(() => {});
+    }
+  }
+  jogo.timer = setTimeout(() => resolverMorteAmong(jogo), 60000);
+}
+function talvezResolverMorteAmong(jogo) {
+  const impostores = impostoresVivosAmong(jogo);
+  if (impostores.every((i) => jogo.mortes.has(i.id))) resolverMorteAmong(jogo);
+}
+async function resolverMorteAmong(jogo) {
+  if (amongUsPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'morte') return;
+  limparTimersAmong(jogo);
+  const mortosIds = [...new Set(jogo.mortes.values())];
+  const mortos = jogo.jogadores.filter((j) => mortosIds.includes(j.id) && j.vivo);
+  if (!mortos.length) {
+    await enviarAmong(jogo, '💡 As luzes voltam... e ninguém morreu. Noite tranquila na nave. 😌');
+    if (await verificarFimAmong(jogo)) return;
+    await faseMorteAmong(jogo);
+    return;
+  }
+  mortos.forEach((m) => { m.vivo = false; });
+  const local = LOCAIS_AMONG[Math.floor(Math.random() * LOCAIS_AMONG.length)];
+  jogo.localCorpo = local;
+  // Pista: 60% de chance, metade das vezes aponta um impostor de verdade.
+  jogo.pistaAlvo = null;
+  let textoPista = '';
+  if (Math.random() < 0.6) {
+    const impVivos = impostoresVivosAmong(jogo);
+    const candidatos = (Math.random() < 0.5 && impVivos.length)
+      ? impVivos
+      : vivosAmong(jogo).filter((j) => !j.impostor);
+    if (candidatos.length) {
+      jogo.pistaAlvo = candidatos[Math.floor(Math.random() * candidatos.length)];
+      textoPista = `\n👀 Alguém jura que viu *${nomeJogadorAmong(jogo.pistaAlvo)}* perto da ${local}...`;
+    }
+  }
+  await enviarAmong(jogo, `🚨 *CORPO ENCONTRADO NA ${local.toUpperCase()}!*\n💀 ${mortos.map(nomeJogadorAmong).join(' e ')} não sobreviveu...${textoPista}\n\n🗣️ *Discussão: 45s!* Quem é o impostor? Depois votem com #votar.`,
+    mortos.filter((m) => !m.npc).map((m) => m.id));
+  if (await verificarFimAmong(jogo)) return;
+  jogo.fase = 'discussao';
+  // NPCs vivos comentam durante a discussão pra dar vida ao jogo.
+  const npcsVivos = vivosAmong(jogo).filter((j) => j.npc);
+  const falantes = npcsVivos.sort(() => Math.random() - 0.5).slice(0, Math.min(3, npcsVivos.length));
+  falantes.forEach((npc, i) => {
+    const t = setTimeout(async () => {
+      if (amongUsPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'discussao') return;
+      const outros = vivosAmong(jogo).filter((j) => j.id !== npc.id);
+      const alvo = (jogo.pistaAlvo && Math.random() < 0.5 && jogo.pistaAlvo.id !== npc.id)
+        ? jogo.pistaAlvo
+        : outros[Math.floor(Math.random() * outros.length)];
+      const falas = npc.haru ? FALAS_HARU_AMONG : FALAS_NPC_AMONG;
+      const fala = falas[Math.floor(Math.random() * falas.length)]
+        .replace('{alvo}', alvo ? nomeJogadorAmong(alvo) : 'alguém')
+        .replace('{local}', local);
+      await enviarAmong(jogo, `${nomeJogadorAmong(npc)}: "${fala}"`);
+    }, 8000 + i * 12000 + Math.random() * 5000);
+    jogo.timers.push(t);
+  });
+  jogo.timer = setTimeout(() => faseVotacaoAmong(jogo), 45000);
+}
+async function faseVotacaoAmong(jogo) {
+  if (amongUsPorGrupo.get(jogo.chatId) !== jogo) return;
+  limparTimersAmong(jogo);
+  jogo.fase = 'votacao';
+  jogo.votos = new Map();
+  await enviarAmong(jogo, `🗳️ *VOTAÇÃO!* Quem sai da nave?\n\n${listaVivosAmong(jogo)}\n\nVota com *#votar <número>*, *#votar @pessoa* ou *#votar pular*. Vocês têm 60s!`,
+    vivosAmong(jogo).filter((j) => !j.npc).map((j) => j.id));
+  jogo.timer = setTimeout(() => apurarVotosAmong(jogo), 60000);
+}
+async function apurarVotosAmong(jogo) {
+  if (amongUsPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'votacao') return;
+  limparTimersAmong(jogo);
+  // NPCs votam: tripulante segue a pista às vezes; impostor vota em tripulante.
+  for (const npc of vivosAmong(jogo).filter((j) => j.npc)) {
+    const outros = vivosAmong(jogo).filter((j) => j.id !== npc.id);
+    let alvo = null;
+    if (npc.impostor) {
+      const trip = outros.filter((j) => !j.impostor);
+      alvo = trip[Math.floor(Math.random() * trip.length)] || null;
+    } else if (jogo.pistaAlvo && jogo.pistaAlvo.vivo && jogo.pistaAlvo.id !== npc.id && Math.random() < 0.45) {
+      alvo = jogo.pistaAlvo;
+    } else if (Math.random() < 0.85) {
+      alvo = outros[Math.floor(Math.random() * outros.length)] || null;
+    }
+    jogo.votos.set(npc.id, alvo ? alvo.id : 'pular');
+  }
+  const contagem = new Map();
+  for (const voto of jogo.votos.values()) contagem.set(voto, (contagem.get(voto) || 0) + 1);
+  const ordenado = [...contagem.entries()].sort((a, b) => b[1] - a[1]);
+  const linhasVotos = ordenado.map(([id, qtd]) => {
+    const j = jogo.jogadores.find((x) => x.id === id);
+    return `• ${id === 'pular' ? '⏭️ Pular' : nomeJogadorAmong(j)}: ${qtd} voto(s)`;
+  });
+  const [topId, topQtd] = ordenado[0] || ['pular', 0];
+  const empate = ordenado.length > 1 && ordenado[1][1] === topQtd;
+  let textoResultado;
+  if (!topId || topId === 'pular' || empate) {
+    textoResultado = empate && topId !== 'pular'
+      ? '🤝 *Empate!* Ninguém foi expulso dessa vez...'
+      : '⏭️ A tripulação decidiu pular. Ninguém foi expulso...';
+  } else {
+    const expulso = jogo.jogadores.find((j) => j.id === topId);
+    expulso.vivo = false;
+    textoResultado = `🚀 *${nomeJogadorAmong(expulso)}* foi expulso da nave!\n${expulso.impostor ? '👹 Era um IMPOSTOR!' : '🧑 Não era o impostor...'}`;
+  }
+  await enviarAmong(jogo, `🗳️ *Resultado da votação:*\n${linhasVotos.join('\n') || '• Ninguém votou.'}\n\n${textoResultado}`);
+  if (await verificarFimAmong(jogo)) return;
+  await faseMorteAmong(jogo);
+}
+async function iniciarPartidaAmong(jogo) {
+  limparTimersAmong(jogo);
+  // Completa a sala com NPCs até o mínimo de 5.
+  const nomesUsados = new Set(jogo.jogadores.map((j) => j.nome));
+  const nomesLivres = NPCS_AMONG.filter((n) => !nomesUsados.has(n)).sort(() => Math.random() - 0.5);
+  let npcSeq = 0;
+  while (jogo.jogadores.length < 5 && nomesLivres.length) {
+    const nome = nomesLivres.pop();
+    jogo.jogadores.push({ id: `npc:${++npcSeq}:${nome}`, ids: [], nome, npc: true, haru: false, impostor: false, vivo: true });
+  }
+  const total = jogo.jogadores.length;
+  const qtdImpostores = total >= 10 ? 2 : 1;
+  const embaralhados = [...jogo.jogadores].sort(() => Math.random() - 0.5);
+  embaralhados.slice(0, qtdImpostores).forEach((j) => { j.impostor = true; });
+  jogo.rodada = 0;
+  const impostores = jogo.jogadores.filter((j) => j.impostor);
+  await enviarAmong(jogo, [
+    `🚀 *PARTIDA COMEÇOU!* ${total} jogadores na nave, ${qtdImpostores} impostor(es) entre vocês...`,
+    '',
+    jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n'),
+    '',
+    '📩 Mandei o papel de cada um no PV. Boa sorte, tripulação! 👻',
+  ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
+  for (const j of jogo.jogadores.filter((x) => !x.npc)) {
+    const parceiro = impostores.find((i) => i.id !== j.id);
+    const textoPapel = j.impostor
+      ? `🔪 *VOCÊ É O IMPOSTOR!* Elimine a tripulação sem ser descoberto.${parceiro ? `\n👹 Seu parceiro impostor: *${nomeJogadorAmong(parceiro)}*` : ''}\nNa fase de morte eu te chamo aqui no PV pra escolher a vítima.`
+      : '🧑 *Você é TRIPULANTE!* Descubra o impostor, discuta e vote certo. Sobreviva! 🚀';
+    await jogo.sock.sendMessage(j.id, { text: textoPapel }).catch(() => {});
+  }
+  await faseMorteAmong(jogo);
+}
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -7020,6 +7261,27 @@ async function iniciar() {
         return;
       }
     }
+    // Among Us: impostor real escolhe a vítima pelo PV ("matar <número>").
+    {
+      const mMatar = !ehGrupoMsg && String(texto || '').trim().toLowerCase().match(/^matar\s+(\d{1,2})$/);
+      if (mMatar) {
+        for (const jogo of amongUsPorGrupo.values()) {
+          if (jogo.fase !== 'morte') continue;
+          const imp = impostoresVivosAmong(jogo).find((j) => mesmoJogadorAmong(j, remetente, remetenteAlt));
+          if (!imp) continue;
+          const alvoId = (jogo.alvosImpostor || [])[Number(mMatar[1]) - 1];
+          const alvo = jogo.jogadores.find((j) => j.id === alvoId && j.vivo);
+          if (!alvo) {
+            await sock.sendMessage(chatId, { text: '🔪 Número inválido. Escolhe um número da lista que eu mandei.' }).catch(() => {});
+            return;
+          }
+          jogo.mortes.set(imp.id, alvo.id);
+          await sock.sendMessage(chatId, { text: `🔪 Feito. *${nomeJogadorAmong(alvo)}* não vai ver o próximo amanhecer... Volta pro grupo e finge inocência. 👻` }).catch(() => {});
+          talvezResolverMorteAmong(jogo);
+          return;
+        }
+      }
+    }
     // Resposta do turno de vigia (#trabalhar): 1 = pessoa, 2 = anomalia.
     {
       const chaveV = `${chatId}:${remetente}`;
@@ -10465,7 +10727,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes',
+        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -11625,6 +11887,73 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           salvarRpgAgora();
           await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
           return;
+        }
+        if (comando === 'amongus' || comando === 'entrar' || comando === 'iniciar' || comando === 'votar' || comando === 'addharu') {
+          if (!ehGrupoMsg) { await responder('🚀 Among Us é jogo de grupo, mortal!'); return; }
+          let jogo = amongUsPorGrupo.get(chatId);
+          if (comando === 'amongus') {
+            if (String(args[0] || '').toLowerCase() === 'cancelar') {
+              if (!jogo) { await responder('🚀 Não tem partida rolando aqui.'); return; }
+              if (remetente !== jogo.host && !souDonoOuSub) { await responder('👻 Só quem abriu a sala (ou o mestre/mãe) cancela.'); return; }
+              limparTimersAmong(jogo);
+              amongUsPorGrupo.delete(chatId);
+              await responder('🚀 Partida cancelada. A nave voltou pro porto.');
+              return;
+            }
+            if (jogo) { await responder(`🚀 Já tem partida rolando aqui! Fase: *${jogo.fase}* · Jogadores: *${jogo.jogadores.length}*${jogo.fase === 'lobby' ? ' — entra com #entrar!' : ''}`); return; }
+            jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [], rodada: 0, timer: null, timers: [], votos: new Map(), mortes: new Map(), pistaAlvo: null, alvosImpostor: [] };
+            amongUsPorGrupo.set(chatId, jogo);
+            jogo.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0], npc: false, haru: false, impostor: false, vivo: true });
+            jogo.timer = setTimeout(async () => {
+              if (amongUsPorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') await iniciarPartidaAmong(jogo);
+            }, 120000);
+            await responder(`🚀 *SALA DE AMONG US ABERTA!*\n\n👥 Jogadores (1/10): ${nomeJogadorAmong(jogo.jogadores[0])}\n\nEntra com *#entrar* (5 a 10 jogadores; se faltar gente, eu crio NPCs pra completar). Sala cheia = *2 impostores*!\n🌑 Quer o Haru na sala? *#addharu*\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 2 min).`);
+            return;
+          }
+          if (!jogo) { await responder('🚀 Não tem sala aberta aqui. Abre com #amongus!'); return; }
+          if (comando === 'entrar') {
+            if (jogo.fase !== 'lobby') { await responder('🚀 A partida já começou! Espera a próxima sala.'); return; }
+            if (jogo.jogadores.some((j) => mesmoJogadorAmong(j, remetente, remetenteAlt))) { await responder('👻 Você já tá na sala, mortal!'); return; }
+            if (jogo.jogadores.length >= 10) { await responder('🚀 Sala cheia (10/10)!'); return; }
+            jogo.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0], npc: false, haru: false, impostor: false, vivo: true });
+            await responder(`🚀 *${msg.pushName || 'Jogador'}* entrou! (${jogo.jogadores.length}/10)\n👥 ${jogo.jogadores.map(nomeJogadorAmong).join(', ')}`);
+            return;
+          }
+          if (comando === 'addharu') {
+            if (jogo.fase !== 'lobby') { await responder('🚀 A partida já começou!'); return; }
+            if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return; }
+            if (jogo.jogadores.some((j) => j.haru)) { await responder('🌑 O Haru já tá na sala, de olho em todo mundo.'); return; }
+            if (jogo.jogadores.length >= 10) { await responder('🚀 Sala cheia (10/10)!'); return; }
+            jogo.jogadores.push({ id: CONFIG.haru, ids: [CONFIG.haru, CONFIG.haruLid].filter(Boolean), nome: 'Haru', npc: true, haru: true, impostor: false, vivo: true });
+            await responder(`🌑 *Haru entrou na sala!* (${jogo.jogadores.length}/10) Ele tá vigiando todo mundo... inclusive você. 👁️`);
+            return;
+          }
+          if (comando === 'iniciar') {
+            if (jogo.fase !== 'lobby') { await responder('🚀 A partida já tá rolando!'); return; }
+            if (remetente !== jogo.host && !souDonoOuSub) { await responder('👻 Só quem abriu a sala (ou o mestre/mãe) começa a partida.'); return; }
+            await iniciarPartidaAmong(jogo);
+            return;
+          }
+          if (comando === 'votar') {
+            if (jogo.fase !== 'votacao') { await responder('🗳️ Não é hora de votar ainda, mortal!'); return; }
+            const euJog = vivosAmong(jogo).find((j) => mesmoJogadorAmong(j, remetente, remetenteAlt));
+            if (!euJog) { await responder('👻 Você não tá vivo nessa partida pra votar.'); return; }
+            const argVoto = String(args[0] || '').toLowerCase();
+            let alvoVoto = null;
+            if (argVoto === 'pular' || argVoto === 'skip') alvoVoto = 'pular';
+            else if (/^\d+$/.test(argVoto)) alvoVoto = vivosAmong(jogo)[Number(argVoto) - 1]?.id || null;
+            else {
+              const alvoJid = extrairAlvo(msg, partes);
+              const alvoJog = alvoJid && vivosAmong(jogo).find((j) => mesmoJogadorAmong(j, alvoJid, null) || j.id === alvoJid);
+              alvoVoto = alvoJog?.id || null;
+            }
+            if (!alvoVoto) { await responder('🗳️ Vota com *#votar <número da lista>*, *#votar @pessoa* ou *#votar pular*.'); return; }
+            jogo.votos.set(euJog.id, alvoVoto);
+            const reaisVivos = vivosAmong(jogo).filter((j) => !j.npc);
+            await responder(`🗳️ Voto registrado! (${jogo.votos.size} voto(s) até agora)`);
+            if (reaisVivos.every((j) => jogo.votos.has(j.id))) await apurarVotosAmong(jogo);
+            return;
+          }
         }
         if (comando === 'boss') {
           if (!eu.classe) { await responder('⚔️ Escolha sua classe primeiro com !classes'); return; }
@@ -14462,6 +14791,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '🚀 #amongus chegou! Sala de 5 a 10 jogadores, NPCs completam se faltar gente, sala cheia tem 2 impostores e o Haru pode entrar com #addharu' },
           { data: '2026-12-13', texto: '👁️ #trabalhar agora tem 5 a 10 ondas por turno! Uma fila de suspeitos, decide um por um — acertar tudo dá +500 de bônus de turno perfeito' },
           { data: '2026-12-13', texto: '👁️ #trabalhar agora são 10 turnos por dia, sem espera de 1h entre eles — o contador aparece no turno e vira à meia-noite' },
           { data: '2026-12-11', texto: '🌀 #anomalia com +40 labirintos, +50 acontecimentos, +30 enigmas e +15 chefes novos — Resident Evil, Alien: Isolation, Dead Space, Until Dawn, Poppy Playtime, Choo-Choo Charles, Granny, Sexta-Feira 13, Verônica, REC e muito mais!' },
