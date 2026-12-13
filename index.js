@@ -5028,6 +5028,20 @@ async function atirarNaval(jogo, atirador, x, y) {
   await enviarNaval(jogo, `▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — atira com *#naval <coordenada>* (ex.: #naval B3)'}`,
     atual.npc ? [] : [atual.id]);
   if (atual.npc) jogo.timer = setTimeout(() => turnoNpcNaval(jogo), 3500);
+  else {
+    jogo.timer = setTimeout(async () => {
+      if (navalPorChat.get(jogo.chatId) !== jogo || jogo.jogadores[jogo.turnoIdx] !== atual) return;
+      const oponente = jogo.jogadores[1 - jogo.turnoIdx];
+      const livres = [];
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        if (!oponente.tirosRecebidos.some(([tx, ty]) => tx === x && ty === y)) livres.push([x, y]);
+      }
+      if (!livres.length) return;
+      const [x, y] = livres[Math.floor(Math.random() * livres.length)];
+      await enviarNaval(jogo, `⏰ ${nomeJogadorAmong(atual)} demorou! A Sants atirou por ele...`);
+      await atirarNaval(jogo, atual, x, y);
+    }, 90000);
+  }
 }
 async function iniciarNaval(jogo) {
   const skin = SKINS_JOGOS.naval[jogo.skin] || SKINS_JOGOS.naval.classico;
@@ -5047,6 +5061,20 @@ async function iniciarNaval(jogo) {
   await enviarNaval(jogo, `▶️ *${nomeJogadorAmong(atual)}* começa${atual.npc ? '...' : ' — atira com *#naval <coordenada>* (ex.: #naval B3)'}`,
     atual.npc ? [] : [atual.id]);
   if (atual.npc) jogo.timer = setTimeout(() => turnoNpcNaval(jogo), 3500);
+  else {
+    jogo.timer = setTimeout(async () => {
+      if (navalPorChat.get(jogo.chatId) !== jogo || jogo.jogadores[jogo.turnoIdx] !== atual) return;
+      const oponente = jogo.jogadores[1 - jogo.turnoIdx];
+      const livres = [];
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        if (!oponente.tirosRecebidos.some(([tx, ty]) => tx === x && ty === y)) livres.push([x, y]);
+      }
+      if (!livres.length) return;
+      const [x, y] = livres[Math.floor(Math.random() * livres.length)];
+      await enviarNaval(jogo, `⏰ ${nomeJogadorAmong(atual)} demorou! A Sants atirou por ele...`);
+      await atirarNaval(jogo, atual, x, y);
+    }, 90000);
+  }
 }
 
 // --- Desastre Natural ---
@@ -5194,8 +5222,18 @@ async function comecarBuscasEsconde(jogo) {
   await enviarEsc(jogo, `🔍 *${nomeJogadorAmong(jogo.procurador)}* terminou de contar! Hora de procurar (${jogo.buscasRestantes} buscas).\n${LUGARES_ESCONDE.map((l, i) => `${i + 1}. ${l}`).join('\n')}${jogo.procurador.npc ? '' : '\n\nProcura com *#esconde <nº>*'}`,
     jogo.procurador.npc ? [] : [jogo.procurador.id]);
   if (jogo.procurador.npc) jogo.timer = setTimeout(() => buscaNpcEsconde(jogo), 4000);
+  else agendarBuscaEsconde(jogo);
+}
+function agendarBuscaEsconde(jogo) {
+  if (jogo.timer) clearTimeout(jogo.timer);
+  jogo.timer = setTimeout(async () => {
+    if (escondePorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'procurando') return;
+    await enviarEsc(jogo, `⏰ ${nomeJogadorAmong(jogo.procurador)} demorou! A Sants procurou por ele...`);
+    await buscaNpcEsconde(jogo);
+  }, 60000);
 }
 async function buscarEsconde(jogo, numero) {
+  if (jogo.timer) clearTimeout(jogo.timer);
   jogo.buscasRestantes--;
   jogo.lugaresProcurados.push(numero);
   const achados = jogo.escondidos.filter((j) => !j.achado && j.lugar === numero);
@@ -5241,6 +5279,7 @@ async function buscarEsconde(jogo, numero) {
     return;
   }
   if (jogo.procurador.npc) jogo.timer = setTimeout(() => buscaNpcEsconde(jogo), 4000);
+  else agendarBuscaEsconde(jogo);
 }
 async function buscaNpcEsconde(jogo) {
   if (escondePorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'procurando') return;
@@ -14293,6 +14332,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           if (!eu.doors || eu.doors.encerrado) {
+            if (argDoors === 'sair') { await responder('🚪 Você nem tá dentro do hotel! Entra com *#doors*.'); return; }
             eu.doors = { porta: 0, hp: 100, moedas: 0, fase: 'portas', portas: [], entidade: null, encerrado: false };
             gerarPortasDoors(eu);
             salvarRpgAgora();
@@ -14348,7 +14388,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const porta = d.portas[escolha];
           if (porta.dupe) {
-            d.hp -= 30;
+            d.hp -= 20;
             if (d.hp <= 0) {
               const perdido = Math.floor(d.moedas / 2);
               const ganho = d.moedas - perdido;
@@ -14361,7 +14401,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             d.porta++;
             gerarPortasDoors(eu);
             salvarRpgAgora();
-            await responder(`🎭 *DUPE!* Era uma porta falsa! -30 de vida (❤️ ${d.hp}/100). Repara nos números fora de ordem...\n\n${textoPortasDoors(eu)}`);
+            await responder(`🎭 *DUPE!* Era uma porta falsa! -20 de vida (❤️ ${d.hp}/100). Repara nos números fora de ordem...\n\n${textoPortasDoors(eu)}`);
             return;
           }
           d.porta++;
@@ -14377,7 +14417,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           const sorte = Math.random();
-          if (sorte < 0.22) {
+          if (sorte < 0.18) {
             const ent = ENTIDADES_DOORS[Math.floor(Math.random() * ENTIDADES_DOORS.length)];
             d.entidade = ent;
             d.fase = 'entidade';
@@ -14390,7 +14430,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (sorte > 0.92) {
             achado += 1000;
             extra = '\n💎 *BAÚ DO TESOURO!* +1.000 moedas extras!';
-          } else if (sorte > 0.82) {
+          } else if (sorte > 0.78) {
             d.hp = Math.min(100, d.hp + 25);
             extra = `\n💊 Você achou um kit médico! ❤️ ${d.hp}/100`;
           }
@@ -14429,6 +14469,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(texto);
           };
           if (!jogo) {
+            if (['pedir', 'parar', 'dobrar'].includes(argBj)) { await responder('🃏 Nenhuma partida rolando! Começa com *#21 <aposta>*'); return; }
             const aposta = Math.floor(Number(argBj)) || 100;
             if (aposta < 50) { await responder('🃏 Aposta mínima de 50 moedas. Usa *#21 <aposta>*'); return; }
             if ((eu.moedas || 0) < aposta) { await responder(`🃏 Você tem ${formatarMoedas(eu.moedas || 0)} e tentou apostar ${formatarMoedas(aposta)}.`); return; }
