@@ -7288,13 +7288,24 @@ function eventoNatalAtivo(agora = Date.now()) {
 }
 const PRESENTES_NATAL_PETS = ['gato', 'morcego', 'fantasminha', 'freddy', 'huggy', 'enderman'];
 // 🎄 Sorteio natalino: durante o evento, 30% de cair ambiente/evento de Natal.
-function sortearIndiceLabirintoAnomalia() {
-  if (eventoNatalAtivo() && Math.random() < 0.5) return INDICE_NATAL_LAB + Math.floor(Math.random() * LABIRINTOS_NATAL.length);
-  return Math.floor(Math.random() * INDICE_NATAL_LAB);
+function indiceNaoVisto(jog, cat, total, inicio = 0) {
+  // 85% das vezes sorteia entre os que a pessoa AINDA NAO VIU (diario).
+  try {
+    if (!jog || Math.random() >= 0.85) return null;
+    const vistos = new Set(diarioAnomalia(jog)[cat] || []);
+    const naoVistos = [];
+    for (let i = inicio; i < inicio + total; i++) if (!vistos.has(i)) naoVistos.push(i);
+    if (naoVistos.length) return naoVistos[Math.floor(Math.random() * naoVistos.length)];
+  } catch {}
+  return null;
 }
-function sortearIndiceEventoAnomalia() {
-  if (eventoNatalAtivo() && Math.random() < 0.5) return INDICE_NATAL_EV + Math.floor(Math.random() * ANOMALIAS_NATAL.length);
-  return Math.floor(Math.random() * INDICE_NATAL_EV);
+function sortearIndiceLabirintoAnomalia(jog = null) {
+  if (eventoNatalAtivo() && Math.random() < 0.5) return indiceNaoVisto(jog, 'labirintos', LABIRINTOS_NATAL.length, INDICE_NATAL_LAB) ?? (INDICE_NATAL_LAB + Math.floor(Math.random() * LABIRINTOS_NATAL.length));
+  return indiceNaoVisto(jog, 'labirintos', INDICE_NATAL_LAB) ?? Math.floor(Math.random() * INDICE_NATAL_LAB);
+}
+function sortearIndiceEventoAnomalia(jog = null) {
+  if (eventoNatalAtivo() && Math.random() < 0.5) return indiceNaoVisto(jog, 'eventos', ANOMALIAS_NATAL.length, INDICE_NATAL_EV) ?? (INDICE_NATAL_EV + Math.floor(Math.random() * ANOMALIAS_NATAL.length));
+  return indiceNaoVisto(jog, 'eventos', INDICE_NATAL_EV) ?? Math.floor(Math.random() * INDICE_NATAL_EV);
 }
 // Sorteio ponderado por raridade: quanto maior, mais dificil de vir.
 const PESO_RARIDADE_DROP = { comum: 40, incomum: 30, raro: 18, epico: 9, lendario: 2.5, mitico: 0.5 };
@@ -13019,7 +13030,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         const sorteioAn = Math.random();
         if (sorteioAn < 0.25) {
-          const indice = sortearIndiceLabirintoAnomalia();
+          const indice = sortearIndiceLabirintoAnomalia(jogAn);
           try { registrarDiarioAnomalia(jogAn, 'labirintos', indice); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           const cenario = ESCOLHAS_ANOMALIA[indice];
           const ehBRAn = cenario.titulo.includes('BACKROOMS');
@@ -13029,14 +13040,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${cenario.titulo}${ehBRAn ? ` — *NÍVEL ${nivelBRAn}*` : ''}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*... suas escolhas decidem seu destino.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `${cenario.titulo}. ${passo.texto} Opção 1: ${passo.opcoes[0]}. Opção 2: ${passo.opcoes[1]}.`); } catch {} }
         } else if (sorteioAn < 0.55) {
-          const idxEnAn = Math.floor(Math.random() * ENIGMAS_ANOMALIA.length);
+          const idxEnAn = indiceNaoVisto(jogAn, 'enigmas', ENIGMAS_ANOMALIA.length) ?? Math.floor(Math.random() * ENIGMAS_ANOMALIA.length);
           const en = ENIGMAS_ANOMALIA[idxEnAn];
           try { registrarDiarioAnomalia(jogAn, 'enigmas', idxEnAn); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           guardarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, { ...en, tentativas: 0, ts: Date.now() });
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, en.texto); } catch {} }
         } else if (sorteioAn < 0.8) {
-          const idxEfAn = Math.floor(Math.random() * EFEITOS_CURSED.length);
+          const idxEfAn = indiceNaoVisto(jogAn, 'cursed', EFEITOS_CURSED.length) ?? Math.floor(Math.random() * EFEITOS_CURSED.length);
           let ef = EFEITOS_CURSED[idxEfAn];
           let invertidoBullet = false;
           if (ef.tipo === 'perde' && temPetAtivoAnomalia(jogAn, 'bullet') && Math.random() < bonusPetAnomalia(jogAn, 'bullet', 0.25)) { ef = { ...ef, tipo: 'ganha' }; invertidoBullet = true; }
@@ -13082,7 +13093,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${resultadoEf}${anuladoEf}${invertidoBullet ? '\n🐶 Seu *Bullet* latiu e inverteu a maldição em sorte!' : ''}\n👻 Você está amaldiçoado por 10 minutos.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `Efeito cursed: ${ef.nome}. ${ef.texto}`); } catch {} }
         } else {
-          const idxEvAn = sortearIndiceEventoAnomalia();
+          const idxEvAn = sortearIndiceEventoAnomalia(jogAn);
           const ev = ANOMALIAS[idxEvAn];
           let bonusDiaAn = '';
           const premioEvAn = 150 + Math.floor(Math.random() * 251);
