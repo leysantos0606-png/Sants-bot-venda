@@ -15166,26 +15166,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             let jogo = leilaoPorChat.get(chatId);
             if (!jogo) {
               const ehExclusivo = Math.random() < 0.65;
-              const candidatos = ehExclusivo ? ITENS_LEILAO : LOJA_ANOMALIA.filter((i) => i.preco >= 4000 && i.preco <= 60000);
+              const candidatos = ehExclusivo ? ITENS_LEILAO : LOJA_ANOMALIA.filter((i) => i.preco >= 20000 && i.preco <= 300000);
               const item = candidatos[Math.floor(Math.random() * candidatos.length)];
               jogo = {
                 chatId, sock, item, lanceAtual: Math.floor(item.preco * 0.1), vencedor: null,
-                tetoNpc: Math.floor(item.preco * (ehExclusivo ? 0.75 + Math.random() * 0.35 : 0.5 + Math.random() * 0.3)), timer: null, timersNpc: [],
+                timer: null,
               };
               leilaoPorChat.set(chatId, jogo);
               agendarFimLeilao(jogo, 60000);
-              // NPCs dão lances de tempos em tempos até o teto deles.
-              for (let i = 0; i < 6; i++) {
-                jogo.timersNpc.push(setTimeout(async () => {
-                  if (leilaoPorChat.get(chatId) !== jogo) return;
-                  if (jogo.lanceAtual >= jogo.tetoNpc) return;
-                  const nomeNpc = NPCS_AMONG[Math.floor(Math.random() * NPCS_AMONG.length)];
-                  jogo.lanceAtual = Math.min(jogo.tetoNpc, jogo.lanceAtual + Math.floor(item.preco * 0.08));
-                  jogo.vencedor = { id: `npc:leilao:${nomeNpc}`, nome: nomeNpc, npc: true, haru: false };
-                  agendarFimLeilao(jogo, 25000);
-                  await sock.sendMessage(chatId, { text: `🔨 ${nomeJogadorAmong(jogo.vencedor)} deu lance de *${formatarMoedas(jogo.lanceAtual)}*! Alguém cobre? *#leilao <valor>*` }).catch(() => {});
-                }, 12000 + i * 14000));
-              }
               await responder([
                 `🔨 *LEILÃO DA SANTS!*${item.uso === 'exclusivo' ? ' ✨ ITEM EXCLUSIVO — não vende em loja nenhuma!' : ''}`,
                 `Item: *${item.nome}* (${item.raridade})`,
