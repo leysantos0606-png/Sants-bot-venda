@@ -6671,6 +6671,9 @@ const LOJA_ANOMALIA = [
   { id: 'gato', cat: 'Pets', nome: '🐈‍⬛ Gato Preto', preco: 60000, raridade: 'incomum', desc: '50% de anular efeito cursed negativo.', uso: 'passivo' },
   { id: 'morcego', cat: 'Pets', nome: '🦇 Morcego Vigia', preco: 45000, raridade: 'comum', desc: '+10% de final bom no labirinto.', uso: 'passivo' },
   { id: 'haruzinho', cat: 'Pets', nome: '🌑 Haruzinho', preco: 200000, raridade: 'epico', desc: '🐾 PET DO HARU: mini guardião de correntes. +15% de final bom no labirinto, a entidade perseguidora NUNCA rouba suas moedas e ele morde o chefe junto (+12 de dano). Ele vigia você. Não agradece.', uso: 'passivo' },
+  { id: 'pavao', cat: 'Pets', nome: '🦚 Pavão Real', preco: 120000, raridade: 'raro', desc: '🐾 PET: abre a cauda e distrai qualquer anomalia. Enigmas dão +800 moedas. Ele sabe que é bonito.', uso: 'passivo' },
+  { id: 'dino', cat: 'Pets', nome: '🦕 Dino Ancestral', preco: 250000, raridade: 'epico', desc: '🐾 PET: um dinossauro de verdade, domado na anomalia. Pisa no chefe junto: +18 de dano por rodada.', uso: 'passivo' },
+  { id: 'polvo', cat: 'Pets', nome: '🐙 Polvo do Abismo', preco: 180000, raridade: 'epico', desc: '🐾 PET: oito braços, oito jeitos de te salvar. +12% de final bom no labirinto e enigmas +500 moedas.', uso: 'passivo' },
   { id: 'fantasminha', cat: 'Pets', nome: '👻 Fantasminha', preco: 75000, raridade: 'incomum', desc: 'Enigmas dão +500 moedas a mais.', uso: 'passivo' },
   { id: 'lobo', cat: 'Pets', nome: '🐺 Lobo Sombrio', preco: 125000, raridade: 'raro', desc: 'RARO: escapes dão +1.000 moedas extra.', uso: 'passivo' },
   { id: 'entidade-br', cat: 'Pets', nome: '🟨 Entidade dos Backrooms', preco: 225000, raridade: 'epico', desc: '🐾 PET ANOMALIA (Backrooms): +20% de final bom no labirinto. Você domou a própria anomalia.', uso: 'passivo' },
@@ -10934,6 +10937,7 @@ async function iniciar() {
         else { textoCh = `🛡️ Você se defendeu!`; }
         if (temPetAtivoAnomalia(jogCh, 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
         if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'haruzinho')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'haruzinho', 12)); textoCh += ` 🌑 Seu Haruzinho chicoteou as correntes no chefe (+12)!`; }
+        if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'dino')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'dino', 18)); textoCh += ` 🦕 Seu Dino Ancestral pisou no chefe (+18)!`; }
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
@@ -11068,6 +11072,7 @@ async function iniciar() {
           if (temLojaAnomalia(jogF, 'exclusivos', 'mascara-andarilho')) chanceFinal += 0.1;
           if (temPetAtivoAnomalia(jogF, 'morcego')) chanceFinal += bonusPetAnomalia(jogF, 'morcego', 0.1);
           if (temPetAtivoAnomalia(jogF, 'haruzinho')) chanceFinal += bonusPetAnomalia(jogF, 'haruzinho', 0.15);
+          if (temPetAtivoAnomalia(jogF, 'polvo')) chanceFinal += bonusPetAnomalia(jogF, 'polvo', 0.12);
           if (temPetAtivoAnomalia(jogF, 'entidade-br')) chanceFinal += bonusPetAnomalia(jogF, 'entidade-br', 0.2);
           if (temPetAtivoAnomalia(jogF, 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
           chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
@@ -11115,6 +11120,8 @@ async function iniciar() {
           try {
             const jogEn = jogadorRpg(RPG, remetente);
             if (temPetAtivoAnomalia(jogEn, 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 500));
+            if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 800));
+            if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 500));
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1500;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'dragao')) { premio += 1000; notaMaldEn += `\n🐉 Seu *Dragão Sombrio* cuspiu +1.000 moedas no prêmio!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
