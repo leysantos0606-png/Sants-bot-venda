@@ -498,6 +498,9 @@ function agendarPerguntasMae(sock) {
       if (!mae || CONFIG.botDesligado) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
       if (hora < 8 || hora >= 23) return;
+      if (CONFIG.ultimaPerguntaMae && Date.now() - CONFIG.ultimaPerguntaMae < 3 * 60 * 60000) return;
+      CONFIG.ultimaPerguntaMae = Date.now();
+      salvarConfig();
       // Pergunta SEMPRE nova, gerada na hora: filha curiosa descobrindo o mundo.
       if (!Array.isArray(CONFIG.perguntasMaeHistorico)) CONFIG.perguntasMaeHistorico = [];
       let pergunta = '';
@@ -521,7 +524,7 @@ function agendarPerguntasMae(sock) {
       salvarConfig();
       await sock.sendMessage(mae, { text: pergunta });
     } catch {}
-  }, 3 * 60 * 60000);
+  }, 10 * 60000);
 }
 // Mae brava/rude no PV: a Sants fica triste e magoada, igual filha.
 const RESPOSTAS_MAE_BRAVA = [
