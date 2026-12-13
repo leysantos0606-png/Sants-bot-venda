@@ -259,6 +259,7 @@ const finalizarTurnoVigia = (jV, vig) => {
   if ((vig.erros || 0) === 0 && (vig.total || 1) > 1 && (vig.acertos || 0) === vig.total) ganhoV += 500;
   jV.moedas = Math.max(0, (jV.moedas || 0) + ganhoV - (vig.roubado || 0));
   progressoMissao(jV, 'trabalhos', 1);
+  progressoMissaoDiaria(jV, 'trabalhar', 1);
   progressoMissao(jV, 'moedasGanhas', ganhoV);
   jV.pontosSemana = (jV.pontosSemana || 0) + 3;
   salvarRpgAgora();
@@ -6576,10 +6577,10 @@ function textoMeusPets(jog) {
   const linhas = ['🐾 *MEUS PETS* 🐾', ''];
   linhas.push(`⚔️ *Em uso (${ativos.length}/3):*`);
   if (!ativos.length) linhas.push('  nenhum — ativa com #ativarpet <nº ou nome>');
-  else ativos.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
+  else ativos.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕 Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
   linhas.push('', `📦 *Guardados (${todos.length}/10):*`);
   if (!guardados.length) linhas.push('  nenhum guardado.');
-  else guardados.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
+  else guardados.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕 Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
   linhas.push('', '✅ Ativar um guardado: #ativarpet <nº ou nome> · 💤 Desativar um em uso: #desativarpet <nº ou nome>');
   linhas.push('🛒 Comprar mais: #lojaanomalia (só o efeito dos 3 em uso vale!)');
   return linhas.join('\n');
@@ -6669,7 +6670,7 @@ async function cardPetsAtivos(jog, nomeJogador) {
     const palavras = desc.split(/\s+/); const linhas = []; let linha = '';
     for (const p of palavras) { if ((linha + ' ' + p).trim().length > 30) { linhas.push(linha.trim()); linha = p; } else linha += ' ' + p; }
     if (linha.trim()) linhas.push(linha.trim());
-    return `<g transform="translate(${x} 190)"><rect width="330" height="400" rx="28" fill="#111827" stroke="${cor}" stroke-width="5"/><circle cx="165" cy="130" r="88" fill="#1f2937" stroke="${cor}" stroke-width="3"/>${imagensPets[id] ? `<clipPath id="clip-${id}"><circle cx="165" cy="130" r="84"/></clipPath><image href="data:image/jpeg;base64,${imagensPets[id].toString('base64')}" x="81" y="46" width="168" height="168" clip-path="url(#clip-${id})" preserveAspectRatio="xMidYMid slice"/>` : ''}${shiny ? '<text x="165" y="52" text-anchor="middle" font-size="30" fill="#fde68a" font-family="sans-serif" font-weight="bold">★ SHINY ★</text>' : ''}${imagensPets[id] ? '' : `<text x="165" y="168" text-anchor="middle" font-size="96" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(inicial)}</text>`}<g fill="${cor}" opacity="0.85"><ellipse cx="165" cy="205" rx="16" ry="12"/><circle cx="138" cy="188" r="7"/><circle cx="156" cy="180" r="7"/><circle cx="176" cy="180" r="7"/><circle cx="193" cy="188" r="7"/></g><text x="165" y="272" text-anchor="middle" font-size="30" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 24))}</text><text x="165" y="306" text-anchor="middle" font-size="22" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(textoRaridade(it.raridade).replace(/[^A-Za-zÀ-ÿ ]/g, '').trim().toUpperCase())}</text>${linhas.slice(0, 2).map((l, j) => `<text x="165" y="${340 + j * 26}" text-anchor="middle" font-size="19" fill="#d1d5db" font-family="sans-serif">${esc(l.slice(0, 34))}</text>`).join('')}</g>`;
+    return `<g transform="translate(${x} 190)"><rect width="330" height="400" rx="28" fill="#111827" stroke="${cor}" stroke-width="5"/><circle cx="165" cy="130" r="88" fill="#1f2937" stroke="${cor}" stroke-width="3"/>${imagensPets[id] ? `<clipPath id="clip-${id}"><circle cx="165" cy="130" r="84"/></clipPath><image href="data:image/jpeg;base64,${imagensPets[id].toString('base64')}" x="81" y="46" width="168" height="168" clip-path="url(#clip-${id})" preserveAspectRatio="xMidYMid slice"/>` : ''}${shiny ? '<text x="165" y="52" text-anchor="middle" font-size="30" fill="#fde68a" font-family="sans-serif" font-weight="bold">★ SHINY ★</text>' : ''}${imagensPets[id] ? '' : `<text x="165" y="168" text-anchor="middle" font-size="96" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(inicial)}</text>`}<g fill="${cor}" opacity="0.85"><ellipse cx="165" cy="205" rx="16" ry="12"/><circle cx="138" cy="188" r="7"/><circle cx="156" cy="180" r="7"/><circle cx="176" cy="180" r="7"/><circle cx="193" cy="188" r="7"/></g><text x="165" y="272" text-anchor="middle" font-size="30" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 24))}</text><text x="165" y="306" text-anchor="middle" font-size="22" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(textoRaridade(it.raridade).replace(/[^A-Za-zÀ-ÿ ]/g, '').trim().toUpperCase())} - NV ${nivelPet(jog, id)}</text>${linhas.slice(0, 2).map((l, j) => `<text x="165" y="${340 + j * 26}" text-anchor="middle" font-size="19" fill="#d1d5db" font-family="sans-serif">${esc(l.slice(0, 34))}</text>`).join('')}</g>`;
   }).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="92" text-anchor="middle" font-size="44" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="4">MEUS PETS</text><text x="600" y="140" text-anchor="middle" font-size="28" fill="#e5e7eb" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 30))} · em uso ${ativos.length}/3</text>${slots}<text x="600" y="665" text-anchor="middle" font-size="22" fill="#9ca3af" font-family="sans-serif">só o efeito dos 3 em uso vale · #meuspets pra ver todos</text></svg>`;
   try { const { default: sharp } = await import('sharp'); return await sharp(Buffer.from(svg)).png().toBuffer(); } catch {}
@@ -6679,6 +6680,229 @@ async function cardPetsAtivos(jog, nomeJogador) {
   try { await execFileAsync('ffmpeg', ['-y', '-i', inp, out], { timeout: 30000 }); return fs.readFileSync(out); }
   catch { return null; }
   finally { fs.rmSync(inp, { force: true }); fs.rmSync(out, { force: true }); }
+}
+// ===== Evolução de pet: XP por uso, nível até 10, efeito +5%/nível =====
+function nivelPet(jog, petId) {
+  const xp = (jog && jog.petsXp && jog.petsXp[petId]) || 0;
+  return Math.min(10, Math.floor(Math.sqrt(xp / 100)) + 1);
+}
+function ganharXpPetsAtivos(jog, qtd) {
+  const subiu = [];
+  try {
+    if (!jog.petsXp || typeof jog.petsXp !== 'object') jog.petsXp = {};
+    for (const id of petsAtivosAnomalia(jog)) {
+      const antes = nivelPet(jog, id);
+      jog.petsXp[id] = (jog.petsXp[id] || 0) + qtd;
+      const depois = nivelPet(jog, id);
+      if (depois > antes) {
+        const it = LOJA_ANOMALIA.find((x) => x.id === id);
+        subiu.push(`⭐ *${it ? it.nome : id}* subiu pro *nível ${depois}*! Efeito +${(depois - 1) * 5}% mais forte.`);
+      }
+    }
+  } catch {}
+  return subiu;
+}
+function imagemPetCache(id) {
+  try {
+    const arq = path.join(__dirname, 'pets-img', `${id}.jpg`);
+    if (fs.existsSync(arq) && fs.statSync(arq).size > 5000) return fs.readFileSync(arq);
+  } catch {}
+  return null;
+}
+async function svgParaPng(svg, prefixo) {
+  try { const { default: sharp } = await import('sharp'); return await sharp(Buffer.from(svg)).png().toBuffer(); } catch {}
+  const suf = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const inp = path.join(__dirname, `.${prefixo}-${suf}.svg`), out = path.join(__dirname, `.${prefixo}-${suf}.png`);
+  try {
+    fs.writeFileSync(inp, svg);
+    await execFileAsync('ffmpeg', ['-y', '-i', inp, out], { timeout: 30000 });
+    return fs.readFileSync(out);
+  } catch { return null; }
+  finally { fs.rmSync(inp, { force: true }); fs.rmSync(out, { force: true }); }
+}
+// ===== Card do #statusrpg com imagem =====
+async function cardStatusRpg(jog, nomeJogador) {
+  const esc = (x) => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const semEmoji = (x) => String(x || '').replace(/(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)/gu, '').replace(/\s+/g, ' ').trim();
+  const stats = estatisticasRpg(jog);
+  const classe = jog.classe && CLASSES_RPG[jog.classe];
+  const aura = auraAtiva(jog);
+  const arma = jog.equipamentos?.arma && LOJA_RPG[jog.equipamentos.arma];
+  const cores = { comum: '#9ca3af', incomum: '#22c55e', raro: '#3b82f6', epico: '#a855f7', lendario: '#f59e0b', mitico: '#ec4899' };
+  const corClasse = classe ? (cores[String(classe.raridade || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')] || '#f59e0b') : '#6b7280';
+  const ativos = petsAtivosAnomalia(jog).slice(0, 3);
+  const petsSvg = [0, 1, 2].map((i) => {
+    const id = ativos[i];
+    const x = 760 + i * 140;
+    if (!id) return `<g transform="translate(${x} 470)"><circle cx="60" cy="60" r="56" fill="#1f2937" stroke="#374151" stroke-width="3" stroke-dasharray="8 6"/><text x="60" y="76" text-anchor="middle" font-size="44" fill="#4b5563" font-family="sans-serif">?</text></g>`;
+    const it = LOJA_ANOMALIA.find((p) => p.id === id) || { nome: id, raridade: 'comum' };
+    const cor = cores[String(it.raridade || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')] || '#9ca3af';
+    const img = imagemPetCache(id);
+    const nomeLimpo = semEmoji(it.nome);
+    return `<g transform="translate(${x} 470)"><circle cx="60" cy="60" r="56" fill="#1f2937" stroke="${cor}" stroke-width="4"/>${img ? `<clipPath id="st-${id}"><circle cx="60" cy="60" r="52"/></clipPath><image href="data:image/jpeg;base64,${img.toString('base64')}" x="8" y="8" width="104" height="104" clip-path="url(#st-${id})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="60" y="80" text-anchor="middle" font-size="52" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc((nomeLimpo[0] || 'P').toUpperCase())}</text>`}<text x="60" y="142" text-anchor="middle" font-size="19" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 16))}</text><text x="60" y="166" text-anchor="middle" font-size="17" fill="${cor}" font-family="sans-serif">Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' SHINY' : ''}</text></g>`;
+  }).join('');
+  const linha = (y, rotulo, valor, cor = '#ffffff') => `<text x="90" y="${y}" font-size="27" fill="#9ca3af" font-family="sans-serif">${rotulo}</text><text x="330" y="${y}" font-size="29" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(valor)}</text>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="92" text-anchor="middle" font-size="44" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="4">STATUS</text><text x="600" y="142" text-anchor="middle" font-size="34" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 30))}</text><circle cx="185" cy="290" r="92" fill="#111827" stroke="${corClasse}" stroke-width="5"/><text x="185" y="272" text-anchor="middle" font-size="30" fill="#9ca3af" font-family="sans-serif">NIVEL</text><text x="185" y="340" text-anchor="middle" font-size="76" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${stats.nivel}</text>${linha(225, 'Classe', classe ? `${semEmoji(classe.nome)} (${semEmoji(textoRaridade(classe.raridade))})` : 'nenhuma - #rolarclasse', corClasse)}${linha(275, 'HP / Mana', `${stats.hpMax} / ${stats.manaMax}`)}${linha(325, 'Ataque', String(stats.ataque))}${linha(375, 'Defesa', String(stats.defesa))}${linha(425, 'Critico', `${stats.critico}%`)}${linha(495, 'Aura', aura ? semEmoji(aura.nome) : 'nenhuma')}${linha(545, 'Espada', arma ? semEmoji(arma.nome).slice(0, 30) : 'nenhuma')}${linha(595, 'Moedas', (jog.moedas || 0).toLocaleString('pt-BR'), '#fde68a')}${linha(645, 'Gold', (jog.gold || 0).toLocaleString('pt-BR'), '#fbbf24')}<text x="955" y="445" text-anchor="middle" font-size="24" fill="#9ca3af" font-family="sans-serif">PETS EM USO</text>${petsSvg}</svg>`;
+  return svgParaPng(svg, 'status');
+}
+// ===== Missões diárias (3 por dia) =====
+const POOL_MISSOES_DIARIAS = [
+  { id: 'anomalia5', tipo: 'anomalia', meta: 5, desc: 'Jogar #anomalia 5 vezes', moedas: 6000, gold: 60 },
+  { id: 'anomalia10', tipo: 'anomalia', meta: 10, desc: 'Jogar #anomalia 10 vezes', moedas: 12000, gold: 120 },
+  { id: 'enigma2', tipo: 'enigma', meta: 2, desc: 'Acertar 2 enigmas da anomalia', moedas: 8000, gold: 80 },
+  { id: 'enigma3', tipo: 'enigma', meta: 3, desc: 'Acertar 3 enigmas da anomalia', moedas: 14000, gold: 140 },
+  { id: 'chefe1', tipo: 'chefe', meta: 1, desc: 'Vencer 1 chefe (#chefe)', moedas: 15000, gold: 150 },
+  { id: 'trabalhar2', tipo: 'trabalhar', meta: 2, desc: 'Completar 2 turnos de #trabalhar', moedas: 7000, gold: 70 },
+  { id: 'trabalhar4', tipo: 'trabalhar', meta: 4, desc: 'Completar 4 turnos de #trabalhar', moedas: 13000, gold: 130 },
+  { id: 'pescar1', tipo: 'pescar', meta: 1, desc: 'Pescar 1 vez (#pescar)', moedas: 5000, gold: 50 },
+  { id: 'minerar1', tipo: 'minerar', meta: 1, desc: 'Minerar 1 vez (#minerar)', moedas: 5000, gold: 50 },
+  { id: 'daily1', tipo: 'daily', meta: 1, desc: 'Resgatar o #daily', moedas: 5000, gold: 50 },
+  { id: 'batalhapet1', tipo: 'batalhapet', meta: 1, desc: 'Vencer 1 batalha de pets (#batalhapet)', moedas: 9000, gold: 90 },
+  { id: 'bater5', tipo: 'bater', meta: 5, desc: 'Bater 5 vezes no chefe mundial (#bater)', moedas: 10000, gold: 100 },
+];
+function garantirMissoesDiarias(jog) {
+  const hoje = dataHojeAnomalia();
+  if (!jog.missoesDiarias || jog.missoesDiarias.dia !== hoje || !Array.isArray(jog.missoesDiarias.lista)) {
+    const pool = [...POOL_MISSOES_DIARIAS];
+    const lista = [];
+    while (lista.length < 3 && pool.length) {
+      const m = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      lista.push({ id: m.id, progresso: 0, paga: false });
+    }
+    jog.missoesDiarias = { dia: hoje, lista };
+  }
+  return jog.missoesDiarias;
+}
+function progressoMissaoDiaria(jog, tipo, qtd = 1) {
+  try {
+    const md = garantirMissoesDiarias(jog);
+    for (const item of md.lista) {
+      const def = POOL_MISSOES_DIARIAS.find((m) => m.id === item.id);
+      if (!def || def.tipo !== tipo || item.paga) continue;
+      item.progresso = Math.min(def.meta, (item.progresso || 0) + qtd);
+      if (item.progresso >= def.meta) {
+        item.paga = true;
+        jog.moedas = (jog.moedas || 0) + def.moedas;
+        jog.gold = (jog.gold || 0) + def.gold;
+        if (!Array.isArray(jog.missoesAviso)) jog.missoesAviso = [];
+        jog.missoesAviso.push(`📜 *MISSÃO DIÁRIA COMPLETA!* ${def.desc} — +${def.moedas.toLocaleString('pt-BR')} moedas + ${def.gold} Gold!`);
+      }
+    }
+    salvarRpgAgora();
+  } catch {}
+}
+function textoMissoesDiarias(jog) {
+  const md = garantirMissoesDiarias(jog);
+  const linhas = ['📜 *MISSÕES DIÁRIAS* 📜', 'Completou, pagou na hora. Viram à meia-noite.', ''];
+  for (const item of md.lista) {
+    const def = POOL_MISSOES_DIARIAS.find((m) => m.id === item.id);
+    if (!def) continue;
+    linhas.push(`${item.paga ? '✅' : '⬜'} ${def.desc} — *${item.progresso || 0}/${def.meta}* · prêmio ${def.moedas.toLocaleString('pt-BR')} moedas + ${def.gold} Gold`);
+  }
+  if (Array.isArray(jog.missoesAviso) && jog.missoesAviso.length) {
+    linhas.push('', ...jog.missoesAviso.splice(0));
+    salvarRpgAgora();
+  }
+  return linhas.join('\n');
+}
+// ===== Batalha de pets =====
+const desafiosBatalhaPet = new Map();
+function poderPet(jog, petId) {
+  const it = LOJA_ANOMALIA.find((x) => x.id === petId);
+  if (!it) return 10;
+  const baseRar = { comum: 20, incomum: 30, raro: 45, epico: 65, lendario: 95, mitico: 130 };
+  const rar = String(it.raridade || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let poder = (baseRar[rar] || 20) + Math.floor((it.preco || 0) / 10000);
+  if (jog && ehShinyAnomalia(jog, petId)) poder *= 1.5;
+  if (jog) poder *= 1 + 0.08 * (nivelPet(jog, petId) - 1);
+  return Math.round(poder);
+}
+function timeBatalhaPet(jog) {
+  return petsAtivosAnomalia(jog).slice(0, 3).map((id) => {
+    const it = LOJA_ANOMALIA.find((x) => x.id === id);
+    const poder = poderPet(jog, id);
+    return { id, nome: it ? it.nome : id, poder, hp: 80 + poder * 2 };
+  });
+}
+function simularBatalhaPets(timeA, timeB, nomeA, nomeB) {
+  const linhas = [];
+  let iA = 0, iB = 0, rodada = 0;
+  const A = timeA.map((p) => ({ ...p }));
+  const B = timeB.map((p) => ({ ...p }));
+  let vezA = Math.random() < 0.5; // quem comeca cada troca de golpes alterna (sem vantagem fixa)
+  while (iA < A.length && iB < B.length && rodada < 60) {
+    rodada++;
+    const a = A[iA], b = B[iB];
+    const atacante = vezA ? a : b;
+    const defensor = vezA ? b : a;
+    const crit = Math.random() < 0.1;
+    const dano = Math.max(1, Math.round(atacante.poder * (0.8 + Math.random() * 0.4) * (crit ? 1.5 : 1)));
+    defensor.hp -= dano;
+    linhas.push(`⚔️ ${atacante.nome} bateu em ${defensor.nome}: *-${dano} HP*${crit ? ' 💥 CRÍTICO!' : ''} (${Math.max(0, defensor.hp)} restantes)`);
+    if (defensor.hp <= 0) {
+      linhas.push(`💀 ${defensor.nome} caiu!`);
+      if (vezA) iB++; else iA++;
+    }
+    vezA = !vezA;
+  }
+  const vencedor = iB >= B.length ? 'A' : 'B';
+  return { linhas, vencedor, nomeVencedor: vencedor === 'A' ? nomeA : nomeB };
+}
+// ===== Chefe mundial do grupo =====
+const chefesMundiais = new Map();
+// ===== Troca entre jogadores =====
+const trocasPendentes = new Map();
+function normTroca(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+function resolverOfertaTroca(jog, textoOferta) {
+  const t = normTroca(textoOferta);
+  const mMoedas = t.match(/^moedas?\s+(\d+)$/);
+  if (mMoedas) {
+    const valor = Number(mMoedas[1]);
+    if (!valor || valor <= 0) return { erro: 'Valor de moedas inválido.' };
+    if ((jog.moedas || 0) < valor) return { erro: `Você só tem ${(jog.moedas || 0).toLocaleString('pt-BR')} moedas.` };
+    return { tipo: 'moedas', valor, rotulo: `🪙 ${valor.toLocaleString('pt-BR')} moedas` };
+  }
+  const loja = lojaAnomalia(jog);
+  const petId = loja.pets.find((id) => {
+    const it = LOJA_ANOMALIA.find((x) => x.id === id);
+    return it && (normTroca(it.nome) === t || normTroca(it.nome).replace(/^[^a-z]+/, '') === t || id === t);
+  });
+  if (petId) {
+    const it = LOJA_ANOMALIA.find((x) => x.id === petId);
+    return { tipo: 'pet', id: petId, rotulo: it.nome };
+  }
+  const itemId = Object.keys(jog.inventario || {}).find((id) => (jog.inventario[id] || 0) > 0 && LOJA_RPG[id] && (normTroca(LOJA_RPG[id].nome) === t || id === t));
+  if (itemId) {
+    const it = LOJA_RPG[itemId];
+    if (it.unico || it.limitado) return { erro: 'Item exclusivo único/limitado não pode ser trocado.' };
+    return { tipo: 'item', id: itemId, rotulo: `${it.emoji} ${it.nome}` };
+  }
+  return { erro: 'Não achei isso nas suas coisas. Oferece assim: #trocar oferecer moedas 5000, ou o nome exato do pet/espada/item que você tem.' };
+}
+function validarOfertaTroca(jog, oferta) {
+  if (!oferta) return false;
+  if (oferta.tipo === 'moedas') return (jog.moedas || 0) >= oferta.valor;
+  if (oferta.tipo === 'pet') return lojaAnomalia(jog).pets.includes(oferta.id);
+  if (oferta.tipo === 'item') return (jog.inventario?.[oferta.id] || 0) > 0;
+  return false;
+}
+function aplicarOfertaTroca(de, para, oferta) {
+  if (oferta.tipo === 'moedas') { de.moedas -= oferta.valor; para.moedas = (para.moedas || 0) + oferta.valor; }
+  else if (oferta.tipo === 'pet') {
+    const lojaDe = lojaAnomalia(de), lojaPara = lojaAnomalia(para);
+    lojaDe.pets = lojaDe.pets.filter((id) => id !== oferta.id);
+    const ativosDe = petsAtivosAnomalia(de);
+    const idxAtivo = ativosDe.indexOf(oferta.id);
+    if (idxAtivo >= 0) ativosDe.splice(idxAtivo, 1);
+    if (Array.isArray(de.anomaliaShiny)) de.anomaliaShiny = de.anomaliaShiny.filter((id) => id !== oferta.id);
+    lojaPara.pets.push(oferta.id);
+    if (petsAtivosAnomalia(para).length < 3) petsAtivosAnomalia(para).push(oferta.id);
+  } else if (oferta.tipo === 'item') {
+    de.inventario[oferta.id]--;
+    if (!para.inventario) para.inventario = {};
+    para.inventario[oferta.id] = (para.inventario[oferta.id] || 0) + 1;
+    if (de.equipamentos?.arma === oferta.id && (de.inventario[oferta.id] || 0) <= 0) de.equipamentos.arma = null;
+  }
 }
 // Classes guardadas (até 5): normaliza em cima do jogador e devolve o array (mesma referência).
 function classesGuardadas(jog) {
@@ -6720,7 +6944,7 @@ function verificarInsigniasAnomalia(jog) {
 }
 function raridadeAnomalia(item) { return textoRaridade(item.raridade); }
 function ehShinyAnomalia(jog, petId) { return Array.isArray(jog.anomaliaShiny) && jog.anomaliaShiny.includes(petId); }
-function bonusPetAnomalia(jog, petId, base) { return ehShinyAnomalia(jog, petId) ? base * 1.5 : base; }
+function bonusPetAnomalia(jog, petId, base) { return base * (ehShinyAnomalia(jog, petId) ? 1.5 : 1) * (1 + 0.05 * (nivelPet(jog, petId) - 1)); }
 function bonusEquipRpgAnomalia(jog) {
   // Equipamento do RPG (espada/armadura/acessorio da #loja) tambem vale na #anomalia.
   try {
@@ -11179,7 +11403,7 @@ async function iniciar() {
         }
         if (chf.hpBoss <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
-          try { const jV = jogadorRpg(RPG, remetente); const multPremioCh = 1 + (chf.bonusPremioCh || 0) / 100; jV.moedas = (jV.moedas || 0) + Math.round(chf.boss.premioMoedas * multPremioCh); jV.gold = (jV.gold || 0) + Math.round(chf.boss.premioGold * multPremioCh); jV.xp = (jV.xp || 0) + 400; if (chf.boss.amaldicoado) { jV.moedas += Math.round(chf.boss.premioMoedas * 0.5); jV.gold += 50; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { const jV = jogadorRpg(RPG, remetente); const multPremioCh = 1 + (chf.bonusPremioCh || 0) / 100; jV.moedas = (jV.moedas || 0) + Math.round(chf.boss.premioMoedas * multPremioCh); jV.gold = (jV.gold || 0) + Math.round(chf.boss.premioGold * multPremioCh); jV.xp = (jV.xp || 0) + 400; if (chf.boss.amaldicoado) { jV.moedas += Math.round(chf.boss.premioMoedas * 0.5); jV.gold += 50; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, 50); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${Math.round((chf.boss.amaldicoado ? chf.boss.premioMoedas * 1.5 : chf.boss.premioMoedas) * (1 + (chf.bonusPremioCh || 0) / 100)).toLocaleString('pt-BR')} moedas*\n🌟 *${Math.round((chf.boss.amaldicoado ? chf.boss.premioGold + 50 : chf.boss.premioGold) * (1 + (chf.bonusPremioCh || 0) / 100))} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
           return;
         }
@@ -11351,7 +11575,7 @@ async function iniciar() {
             jogEn.moedas += premio;
             jogEn.xp = (jogEn.xp || 0) + 80;
             somarCotaAnomalia(jogEn, premio);
-            const stEn = statsAnomalia(jogEn); stEn.enigmas++;
+            const stEn = statsAnomalia(jogEn); stEn.enigmas++; progressoMissaoDiaria(jogEn, 'enigma', 1);
             novasEn = verificarInsigniasAnomalia(jogEn); salvarRpg(CAMINHO_RPG, RPG);
           } catch {}
           await sock.sendMessage(chatId, { text: `🎉 *ENIGMA DESCOBERTO!* Era *${en.respostas[0]}* mesmo! 👻🏮\n🪙 Você ganhou *${premio} moedas* da anomalia!${notaMaldEn}${novasEn.length ? `\n🏅 *Nova insígnia:* ${novasEn.join(', ')}` : ''}` }, { quoted: msg }).catch(() => {});
@@ -12958,6 +13182,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const chaveEn = `${chatId}:${remetente}`;
         const jogAn = jogadorRpg(RPG, remetente);
         const stAn = statsAnomalia(jogAn); stAn.jogadas++; jogAn.xp = (jogAn.xp || 0) + 30; jogAn.pontosSemana = (jogAn.pontosSemana || 0) + 3; // evoluir jogando #anomalia
+        ganharXpPetsAtivos(jogAn, 10); progressoMissaoDiaria(jogAn, 'anomalia', 1);
         const lojaAn = lojaAnomalia(jogAn);
         let avisoEntidadeAn = '';
         if (temPetAtivoAnomalia(jogAn, 'peixe-abissal')) { jogAn.moedas = (jogAn.moedas || 0) + Math.round(bonusPetAnomalia(jogAn, 'peixe-abissal', 1500)); avisoEntidadeAn += '\n🐟 Seu *Peixe Abissal* pescou +1.500 moedas no escuro!'; }
@@ -13339,6 +13564,248 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           salvarRpgAgora();
           await responder(`💤 *${itP.nome} desativado.* Ele continua guardado — ativa de novo com #ativarpet quando quiser.`);
         }
+        return;
+      }
+      // #missoes — missões diárias (3 por dia, paga na hora).
+      if (comando === 'missoes' || comando === 'missoesdiarias') {
+        await responder(textoMissoesDiarias(jogadorRpg(RPG, remetente)));
+        return;
+      }
+      // #batalhapet — batalha de pets 3x3.
+      if (comando === 'batalhapet') {
+        const jogBP = jogadorRpg(RPG, remetente);
+        const argBP = (args || []).join(' ').trim().toLowerCase();
+        const executarBatalhaPet = async (jogOponente, nomeOponente, ehNpc) => {
+          const timeA = timeBatalhaPet(jogBP);
+          const timeB = ehNpc
+            ? [...LOJA_ANOMALIA.filter((x) => x.cat === 'Pets')].sort(() => Math.random() - 0.5).slice(0, 3).map((it) => { const poder = poderPet(null, it.id); return { id: it.id, nome: it.nome, poder, hp: 80 + poder * 2 }; })
+            : timeBatalhaPet(jogOponente);
+          if (!timeA.length) { await responder('🐾 Você não tem pet em uso! Ativa com #ativarpet e volta.'); return; }
+          if (!timeB.length) { await responder('🐾 O oponente não tem pet em uso. Batalha cancelada.'); return; }
+          const nomeA = `@${remetente.split('@')[0]}`;
+          const resultado = simularBatalhaPets(timeA, timeB, nomeA, nomeOponente);
+          const venceuA = resultado.vencedor === 'A';
+          let premioTxt = '';
+          if (ehNpc) {
+            jogBP.ultimaBatalhaPetNpc = Date.now();
+            if (venceuA) { jogBP.moedas = (jogBP.moedas || 0) + 3000; jogBP.xp = (jogBP.xp || 0) + 60; premioTxt = '\n🪙 Você levou *3.000 moedas* + 60 XP!'; }
+            else { jogBP.xp = (jogBP.xp || 0) + 20; premioTxt = '\n⭐ +20 XP pela luta.'; }
+          } else {
+            const jogV = venceuA ? jogBP : jogOponente;
+            const jogP = venceuA ? jogOponente : jogBP;
+            jogV.xp = (jogV.xp || 0) + 60;
+            jogP.xp = (jogP.xp || 0) + 20;
+            const hojeBP = dataHojeAnomalia();
+            if (!jogV.batalhaPetDia || jogV.batalhaPetDia.dia !== hojeBP) jogV.batalhaPetDia = { dia: hojeBP, premios: 0 };
+            if (jogV.batalhaPetDia.premios < 5) {
+              jogV.batalhaPetDia.premios++;
+              jogV.moedas = (jogV.moedas || 0) + 1000;
+              premioTxt = `\n🪙 Vencedor levou *1.000 moedas* (prêmio PvP ${jogV.batalhaPetDia.premios}/5 de hoje) + 60 XP!`;
+            } else premioTxt = '\n⭐ Vencedor +60 XP (prêmio de moedas PvP já bateu 5 hoje).';
+          }
+          const jogVencedor = venceuA ? jogBP : (ehNpc ? null : jogOponente);
+          if (jogVencedor) {
+            ganharXpPetsAtivos(jogVencedor, 20);
+            progressoMissaoDiaria(jogVencedor, 'batalhapet', 1);
+          }
+          salvarRpgAgora();
+          const cabecalho = `🐾 *BATALHA DE PETS* 🐾\n${nomeA}: ${timeA.map((p) => `${p.nome} (poder ${p.poder})`).join(' · ')}\n${nomeOponente}: ${timeB.map((p) => `${p.nome} (poder ${p.poder})`).join(' · ')}\n`;
+          const corpo = resultado.linhas.length > 18 ? [...resultado.linhas.slice(0, 9), '... a luta continua feroz ...', ...resultado.linhas.slice(-8)].join('\n') : resultado.linhas.join('\n');
+          await responder(`${cabecalho}\n${corpo}\n\n🏆 *${resultado.nomeVencedor} venceu a batalha de pets!*${premioTxt}`, { mentions: [remetente] });
+        };
+        if (argBP === 'sim' || argBP === 'aceitar') {
+          const chaveDes = `${chatId}:${remetente}`;
+          const chaveDesAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
+          const desafio = desafiosBatalhaPet.get(chaveDes) || (chaveDesAlt ? desafiosBatalhaPet.get(chaveDesAlt) : null);
+          if (!desafio || Date.now() - desafio.ts > 60000) { await responder('🐾 Nenhum desafio de batalha de pets esperando você (ou expirou). Desafia com #batalhapet @pessoa.'); return; }
+          desafiosBatalhaPet.delete(chaveDes);
+          if (chaveDesAlt) desafiosBatalhaPet.delete(chaveDesAlt);
+          const jogDesafiante = jogadorRpg(RPG, desafio.desafiante);
+          // Quem aceitou é o "oponente" da simulação a partir do desafiante:
+          const jogAceitou = jogBP;
+          const timeDes = timeBatalhaPet(jogDesafiante);
+          const timeAce = timeBatalhaPet(jogAceitou);
+          if (!timeDes.length || !timeAce.length) { await responder('🐾 Um dos dois ficou sem pet em uso. Batalha cancelada.'); return; }
+          const nomeDes = `@${desafio.desafiante.split('@')[0]}`;
+          const nomeAce = `@${remetente.split('@')[0]}`;
+          const resultado = simularBatalhaPets(timeDes, timeAce, nomeDes, nomeAce);
+          const jogV = resultado.vencedor === 'A' ? jogDesafiante : jogAceitou;
+          const jogP = resultado.vencedor === 'A' ? jogAceitou : jogDesafiante;
+          jogV.xp = (jogV.xp || 0) + 60;
+          jogP.xp = (jogP.xp || 0) + 20;
+          const hojeBP = dataHojeAnomalia();
+          if (!jogV.batalhaPetDia || jogV.batalhaPetDia.dia !== hojeBP) jogV.batalhaPetDia = { dia: hojeBP, premios: 0 };
+          let premioTxt = '';
+          if (jogV.batalhaPetDia.premios < 5) { jogV.batalhaPetDia.premios++; jogV.moedas = (jogV.moedas || 0) + 1000; premioTxt = `\n🪙 Vencedor levou *1.000 moedas* (prêmio PvP ${jogV.batalhaPetDia.premios}/5 de hoje) + 60 XP!`; }
+          else premioTxt = '\n⭐ Vencedor +60 XP (prêmio de moedas PvP já bateu 5 hoje).';
+          ganharXpPetsAtivos(jogV, 20);
+          progressoMissaoDiaria(jogV, 'batalhapet', 1);
+          salvarRpgAgora();
+          const corpo = resultado.linhas.length > 18 ? [...resultado.linhas.slice(0, 9), '... a luta continua feroz ...', ...resultado.linhas.slice(-8)].join('\n') : resultado.linhas.join('\n');
+          await responder(`🐾 *BATALHA DE PETS* 🐾\n${nomeDes}: ${timeDes.map((p) => `${p.nome} (poder ${p.poder})`).join(' · ')}\n${nomeAce}: ${timeAce.map((p) => `${p.nome} (poder ${p.poder})`).join(' · ')}\n\n${corpo}\n\n🏆 *${resultado.nomeVencedor} venceu a batalha de pets!*${premioTxt}`, { mentions: [desafio.desafiante, remetente] });
+          return;
+        }
+        if (argBP === 'sants' || argBP === 'haru') {
+          const esperaBP = 30 * 60000 - (Date.now() - (jogBP.ultimaBatalhaPetNpc || 0));
+          if (esperaBP > 0) { await responder(`🐾 Os pets estão descansando. Batalha contra ${argBP === 'haru' ? 'o Haru' : 'a Sants'} de novo em ${Math.ceil(esperaBP / 60000)} min.`); return; }
+          await executarBatalhaPet(null, argBP === 'haru' ? '🌑 Haru' : '🏮 Sants', true);
+          return;
+        }
+        const alvoBP = extrairAlvo(msg, partes);
+        if (!alvoBP || alvoBP === remetente) { await responder('🐾 *BATALHA DE PETS* — seus 3 pets em uso contra os 3 do oponente!\n#batalhapet @pessoa (desafio, a pessoa aceita com #batalhapet sim)\n#batalhapet sants ou #batalhapet haru (prêmio 3.000 moedas, cooldown 30min)'); return; }
+        if (!timeBatalhaPet(jogBP).length) { await responder('🐾 Você não tem pet em uso! Ativa com #ativarpet primeiro.'); return; }
+        desafiosBatalhaPet.set(`${chatId}:${alvoBP}`, { desafiante: remetente, ts: Date.now() });
+        await responder(`🐾 @${remetente.split('@')[0]} desafiou @${alvoBP.split('@')[0]} pra uma *BATALHA DE PETS* 3x3!\n@${alvoBP.split('@')[0]}, aceita com *#batalhapet sim* (60 segundos).`, { mentions: [remetente, alvoBP] });
+        return;
+      }
+      // #chefemundial / #bater — chefão do grupo 1x/semana.
+      if (comando === 'chefemundial') {
+        if (!ehGrupoMsg) { await responder('👹 O chefe mundial é só em grupo!'); return; }
+        const existenteCM = chefesMundiais.get(chatId);
+        if (existenteCM && Date.now() < existenteCM.terminaEm) {
+          await responder(`👹 *${existenteCM.nome}* já tá no grupo! HP: *${Math.max(0, existenteCM.hp).toLocaleString('pt-BR')}/${existenteCM.hpMax.toLocaleString('pt-BR')}*\nBate com *#bater* (1 golpe por minuto). Termina em ${Math.ceil((existenteCM.terminaEm - Date.now()) / 60000)} min.`);
+          return;
+        }
+        if (!souDonoOuSub) {
+          const participantesCM = await sock.groupMetadata(chatId).then((m) => m.participants || []).catch(() => []);
+          if (!ehAdmin(participantesCM, remetente) && !(remetenteAlt && ehAdmin(participantesCM, remetenteAlt))) {
+            await responder('👹 Só admin do grupo (ou dono/subdona) abre o chefe mundial.');
+            return;
+          }
+        }
+        if (!CONFIG.chefeMundialUltimoPorChat) CONFIG.chefeMundialUltimoPorChat = {};
+        const ultimoCM = CONFIG.chefeMundialUltimoPorChat[chatId] || 0;
+        if (!souDonoOuSub && Date.now() - ultimoCM < 7 * 24 * 60 * 60 * 1000) {
+          const diasCM = Math.ceil((7 * 24 * 60 * 60 * 1000 - (Date.now() - ultimoCM)) / (24 * 60 * 60 * 1000));
+          await responder(`👹 O chefe mundial já veio essa semana nesse grupo. Volta em ${diasCM} dia(s).`);
+          return;
+        }
+        const bossCM = CHEFES_ANOMALIA[Math.floor(Math.random() * CHEFES_ANOMALIA.length)];
+        const hpCM = 20000;
+        const cm = {
+          nome: bossCM.nome, hp: hpCM, hpMax: hpCM,
+          terminaEm: Date.now() + 60 * 60000,
+          danoPorJogador: {}, ultimoGolpe: {}, marcos: { 75: false, 50: false, 25: false },
+          timer: null,
+        };
+        cm.timer = setTimeout(async () => {
+          if (chefesMundiais.get(chatId) !== cm) return;
+          chefesMundiais.delete(chatId);
+          const ranking = Object.entries(cm.danoPorJogador).sort((a, b) => b[1] - a[1]);
+          const totalDano = ranking.reduce((s, [, d]) => s + d, 0) || 1;
+          const linhasFim = ranking.slice(0, 10).map(([jid, dano], i) => `${i + 1}. @${jid.split('@')[0]} — ${dano.toLocaleString('pt-BR')} de dano (${Math.floor(dano / totalDano * 100)}%)`);
+          try {
+            await sock.sendMessage(chatId, { text: `👹 *${cm.nome} fugiu!* O tempo acabou e ele escapou com ${Math.max(0, cm.hp).toLocaleString('pt-BR')} de HP.\n\n🏆 *Ranking de dano:*\n${linhasFim.join('\n') || 'ninguém bateu...'}\n\nSem prêmio dessa vez. Semana que vem ele volta...`, mentions: ranking.slice(0, 10).map(([jid]) => jid) });
+          } catch {}
+        }, 60 * 60000);
+        chefesMundiais.set(chatId, cm);
+        CONFIG.chefeMundialUltimoPorChat[chatId] = Date.now();
+        salvarConfig();
+        await responder(`👹 *CHEFE MUNDIAL APARECEU!* 👹\n\n*${cm.nome}* invadiu o grupo com *${hpCM.toLocaleString('pt-BR')} de HP*!\n\n⚔️ Todo mundo bate com *#bater* (1 golpe por minuto por pessoa, dano = seu ataque + pets/aura/espada).\n⏰ Vocês têm *1 hora* pra derrubar ele.\n💰 Prêmio: *200.000 moedas + 2.000 Gold* divididos proporcional ao dano de cada um!`);
+        return;
+      }
+      if (comando === 'bater') {
+        const cm = chefesMundiais.get(chatId);
+        if (!cm || Date.now() >= cm.terminaEm) { await responder('👹 Nenhum chefe mundial no grupo agora. Admin abre com #chefemundial (1x/semana).'); return; }
+        const ultimoGolpe = cm.ultimoGolpe[remetente] || (remetenteAlt ? cm.ultimoGolpe[remetenteAlt] : 0) || 0;
+        if (Date.now() - ultimoGolpe < 60000) { await responder(`⏳ Calma, guerreiro! Próximo golpe em ${Math.ceil((60000 - (Date.now() - ultimoGolpe)) / 1000)}s.`); return; }
+        cm.ultimoGolpe[remetente] = Date.now();
+        if (remetenteAlt) cm.ultimoGolpe[remetenteAlt] = Date.now();
+        const jogB = jogadorRpg(RPG, remetente);
+        const statsB = estatisticasRpg(jogB);
+        let danoB = statsB.ataque * 10;
+        danoB += bonusEquipRpgAnomalia(jogB).danoChefe * 10;
+        if (auraAtiva(jogB)?.danoChefe) danoB += auraAtiva(jogB).danoChefe * 5;
+        for (const idPetB of petsAtivosAnomalia(jogB)) danoB += Math.floor(poderPet(jogB, idPetB) / 2);
+        danoB = Math.max(10, Math.round(danoB * (0.85 + Math.random() * 0.3)));
+        const critB = Math.random() < (statsB.critico || 10) / 100;
+        if (critB) danoB = Math.round(danoB * 1.5);
+        cm.hp -= danoB;
+        cm.danoPorJogador[remetente] = (cm.danoPorJogador[remetente] || 0) + danoB;
+        progressoMissaoDiaria(jogB, 'bater', 1);
+        const pctCM = Math.max(0, Math.floor(cm.hp / cm.hpMax * 100));
+        let avisoMarco = '';
+        for (const marco of [75, 50, 25]) {
+          if (!cm.marcos[marco] && pctCM <= marco && cm.hp > 0) { cm.marcos[marco] = true; avisoMarco = `\n\n🔥 *${cm.nome} tá com ${pctCM}% de HP!* Continuem batendo!`; }
+        }
+        if (cm.hp <= 0) {
+          clearTimeout(cm.timer);
+          chefesMundiais.delete(chatId);
+          const ranking = Object.entries(cm.danoPorJogador).sort((a, b) => b[1] - a[1]);
+          const totalDano = ranking.reduce((s, [, d]) => s + d, 0) || 1;
+          const linhasFim = ranking.map(([jid, dano], i) => {
+            const parte = dano / totalDano;
+            const premioMoedas = Math.floor(200000 * parte);
+            const premioGold = Math.floor(2000 * parte);
+            const jogPremio = jogadorRpg(RPG, jid);
+            jogPremio.moedas = (jogPremio.moedas || 0) + premioMoedas;
+            jogPremio.gold = (jogPremio.gold || 0) + premioGold;
+            jogPremio.xp = (jogPremio.xp || 0) + 100;
+            ganharXpPetsAtivos(jogPremio, 30);
+            return `${i + 1}. @${jid.split('@')[0]} — ${dano.toLocaleString('pt-BR')} de dano · +${premioMoedas.toLocaleString('pt-BR')} moedas + ${premioGold} Gold`;
+          });
+          salvarRpgAgora();
+          await responder(`⚔️ @${remetente.split('@')[0]} deu o golpe final: *-${danoB.toLocaleString('pt-BR')} HP*${critB ? ' 💥 CRÍTICO!' : ''}\n\n🏆 *CHEFE MUNDIAL DERROTADO!* 🏆\n*${cm.nome}* caiu! O prêmio foi dividido pelo dano:\n\n${linhasFim.join('\n')}`, { mentions: ranking.map(([jid]) => jid) });
+          return;
+        }
+        await responder(`⚔️ @${remetente.split('@')[0]} bateu em *${cm.nome}*: *-${danoB.toLocaleString('pt-BR')} HP*${critB ? ' 💥 CRÍTICO!' : ''}\n👹 HP do chefe: *${cm.hp.toLocaleString('pt-BR')}/${cm.hpMax.toLocaleString('pt-BR')}* (${pctCM}%)${avisoMarco}`, { mentions: [remetente] });
+        return;
+      }
+      // #trocar — troca entre jogadores com confirmação dos dois.
+      if (comando === 'trocar') {
+        const subT = String((args || [])[0] || '').toLowerCase();
+        const trocaAtual = [...trocasPendentes.values()].find((t) => t.chatId === chatId && (t.a === remetente || t.b === remetente || (remetenteAlt && (t.a === remetenteAlt || t.b === remetenteAlt))) && Date.now() - t.ts < 5 * 60000);
+        if (subT === 'cancelar') {
+          if (!trocaAtual) { await responder('🔄 Nenhuma troca aberta pra você cancelar.'); return; }
+          trocasPendentes.delete(trocaAtual.chave);
+          await responder('🔄 Troca cancelada. Ninguém perdeu nada.');
+          return;
+        }
+        if (subT === 'oferecer') {
+          if (!trocaAtual) { await responder('🔄 Nenhuma troca aberta. Começa com #trocar @pessoa.'); return; }
+          const textoOferta = (args || []).slice(1).join(' ').trim();
+          if (!textoOferta) { await responder('🔄 Oferece assim: #trocar oferecer moedas 5000 — ou o nome do pet/espada/item.'); return; }
+          const jogT = jogadorRpg(RPG, remetente);
+          const oferta = resolverOfertaTroca(jogT, textoOferta);
+          if (oferta.erro) { await responder(`🔄 ${oferta.erro}`); return; }
+          const souA = trocaAtual.a === remetente || trocaAtual.a === remetenteAlt;
+          if (souA) { trocaAtual.ofertaA = oferta; trocaAtual.confirmouA = false; trocaAtual.confirmouB = false; }
+          else { trocaAtual.ofertaB = oferta; trocaAtual.confirmouA = false; trocaAtual.confirmouB = false; }
+          await responder(`🔄 @${remetente.split('@')[0]} ofereceu: *${oferta.rotulo}*\nOferta atual — @${trocaAtual.a.split('@')[0]}: ${trocaAtual.ofertaA ? trocaAtual.ofertaA.rotulo : '(nada ainda)'} · @${trocaAtual.b.split('@')[0]}: ${trocaAtual.ofertaB ? trocaAtual.ofertaB.rotulo : '(nada ainda)'}\nQuando os dois oferecerem, os dois confirmam com *#trocar confirmar*.`, { mentions: [trocaAtual.a, trocaAtual.b] });
+          return;
+        }
+        if (subT === 'confirmar') {
+          if (!trocaAtual) { await responder('🔄 Nenhuma troca aberta pra confirmar.'); return; }
+          if (!trocaAtual.ofertaA || !trocaAtual.ofertaB) { await responder('🔄 Os dois precisam oferecer algo antes de confirmar (#trocar oferecer ...).'); return; }
+          const souA = trocaAtual.a === remetente || trocaAtual.a === remetenteAlt;
+          if (souA) trocaAtual.confirmouA = true; else trocaAtual.confirmouB = true;
+          if (!trocaAtual.confirmouA || !trocaAtual.confirmouB) {
+            await responder(`🔄 @${remetente.split('@')[0]} confirmou! Falta o outro confirmar com *#trocar confirmar*.`, { mentions: [trocaAtual.a, trocaAtual.b] });
+            return;
+          }
+          const jogA = jogadorRpg(RPG, trocaAtual.a);
+          const jogB2 = jogadorRpg(RPG, trocaAtual.b);
+          const erroValidacao =
+            !validarOfertaTroca(jogA, trocaAtual.ofertaA) ? `@${trocaAtual.a.split('@')[0]} não tem mais o que ofereceu.` :
+            !validarOfertaTroca(jogB2, trocaAtual.ofertaB) ? `@${trocaAtual.b.split('@')[0]} não tem mais o que ofereceu.` :
+            (trocaAtual.ofertaA.tipo === 'pet' && lojaAnomalia(jogB2).pets.length >= 10 && !lojaAnomalia(jogB2).pets.includes(trocaAtual.ofertaA.id)) ? 'Quem vai receber o pet já tem 10 pets (teto).' :
+            (trocaAtual.ofertaB.tipo === 'pet' && lojaAnomalia(jogA).pets.length >= 10 && !lojaAnomalia(jogA).pets.includes(trocaAtual.ofertaB.id)) ? 'Quem vai receber o pet já tem 10 pets (teto).' :
+            (trocaAtual.ofertaA.tipo === 'pet' && lojaAnomalia(jogB2).pets.includes(trocaAtual.ofertaA.id)) ? 'Quem vai receber já tem esse pet.' :
+            (trocaAtual.ofertaB.tipo === 'pet' && lojaAnomalia(jogA).pets.includes(trocaAtual.ofertaB.id)) ? 'Quem vai receber já tem esse pet.' : null;
+          trocasPendentes.delete(trocaAtual.chave);
+          if (erroValidacao) { await responder(`🔄 Troca cancelada: ${erroValidacao} Ninguém perdeu nada.`, { mentions: [trocaAtual.a, trocaAtual.b] }); return; }
+          aplicarOfertaTroca(jogA, jogB2, trocaAtual.ofertaA);
+          aplicarOfertaTroca(jogB2, jogA, trocaAtual.ofertaB);
+          salvarRpgAgora();
+          await responder(`🔄 *TROCA FEITA!* 🔄\n@${trocaAtual.a.split('@')[0]} deu *${trocaAtual.ofertaA.rotulo}* e recebeu *${trocaAtual.ofertaB.rotulo}*\n@${trocaAtual.b.split('@')[0]} deu *${trocaAtual.ofertaB.rotulo}* e recebeu *${trocaAtual.ofertaA.rotulo}*\n🤝 Negócio fechado!`, { mentions: [trocaAtual.a, trocaAtual.b] });
+          return;
+        }
+        const alvoT = extrairAlvo(msg, partes);
+        if (!alvoT || alvoT === remetente) { await responder('🔄 *TROCA ENTRE JOGADORES*\n#trocar @pessoa — abre a troca\n#trocar oferecer moedas 5000 (ou nome do pet/espada/item)\n#trocar confirmar — os dois confirmam e troca\n#trocar cancelar\n⏰ Expira em 5 minutos. Item exclusivo único e Gold não trocam.'); return; }
+        if (trocaAtual) { await responder('🔄 Você já tem uma troca aberta! Termina ou cancela com #trocar cancelar.'); return; }
+        const chaveT = `${chatId}:${remetente}:${alvoT}`;
+        trocasPendentes.set(chaveT, { chave: chaveT, chatId, a: remetente, b: alvoT, ofertaA: null, ofertaB: null, confirmouA: false, confirmouB: false, ts: Date.now() });
+        await responder(`🔄 @${remetente.split('@')[0]} quer trocar com @${alvoT.split('@')[0]}!\nOs dois oferecem com *#trocar oferecer <moedas valor | nome do pet/espada/item>* e depois os dois confirmam com *#trocar confirmar*. Expira em 5 min.`, { mentions: [remetente, alvoT] });
         return;
       }
       // #menuanomalia — menu de tudo da anomalia.
@@ -14205,7 +14672,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -14256,7 +14723,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const jogador = jogadorRpg(RPG, alvo);
           regenerarRpg(jogador);
           salvarRpgAgora();
-          await responder(textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : ''), { mentions: [alvo, jogador.relacionamento?.parceiro].filter(Boolean) });
+          const textoStatus = textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : '');
+          const nomeStatus = alvo === remetente ? String(msg.pushName || 'jogador') : `@${alvo.split('@')[0]}`;
+          const imgStatus = await cardStatusRpg(jogador, nomeStatus).catch(() => null);
+          if (imgStatus) {
+            await sock.sendMessage(chatId, { image: imgStatus, caption: `🏮 *Status de ${nomeStatus}* — classe, aura, espada e pets em uso.\n📜 Missões de hoje: #missoes · 🐾 Pets: #pet`, mentions: [alvo] }, { quoted: msg });
+            await responder(textoStatus, { mentions: [alvo, jogador.relacionamento?.parceiro].filter(Boolean) });
+          } else {
+            await responder(textoStatus, { mentions: [alvo, jogador.relacionamento?.parceiro].filter(Boolean) });
+          }
           return;
         }
         if (comando === 'classes') {
@@ -14401,6 +14876,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           eu.xp += 30;
           eu.ultimoDaily = Date.now();
           progressoMissao(eu, 'moedasGanhas', premio);
+          progressoMissaoDiaria(eu, 'daily', 1);
           eu.pontosSemana = (eu.pontosSemana || 0) + 5;
           salvarRpgAgora();
           await responder(`🎁 Daily resgatado: +${formatarMoedas(premio)} + 30 XP!\n🔥 Sequência: ${eu.dailyStreak} dia(s)${bonusStreak ? ` (+${bonusStreak} de bônus)` : ''}\nCarteira: ${formatarMoedas(eu.moedas)}.`);
@@ -15195,6 +15671,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             eu.totalGoldGanho = (eu.totalGoldGanho || 0) + gold;
           }
           progressoMissao(eu, 'moedasGanhas', moedas);
+          progressoMissaoDiaria(eu, comando === 'pescar' ? 'pescar' : 'minerar', 1);
           salvarRpgAgora();
           await responder(`🎣 Você pescou ${peixe.emoji} *${peixe.nome}*!\n🪙 +${formatarMoedas(moedas)} | ⭐ +${peixe.xp} XP${gold ? `\n🌟 +${gold} Gold!` : ''}`);
           return;
@@ -15226,6 +15703,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             eu.totalGoldGanho = (eu.totalGoldGanho || 0) + gold;
           }
           progressoMissao(eu, 'moedasGanhas', moedas);
+          progressoMissaoDiaria(eu, comando === 'pescar' ? 'pescar' : 'minerar', 1);
           salvarRpgAgora();
           await responder(`⛏️ Você minerou ${minerio.emoji} *${minerio.nome}*!\n🪙 +${formatarMoedas(moedas)} | ⭐ +${minerio.xp} XP${gold ? `\n🌟 +${gold} Gold!` : ''}`);
           return;
@@ -20007,6 +20485,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '🖼️ #statusrpg agora vem com CARD em imagem: classe, nível, aura, espada e seus 3 pets!' },
+          { data: '2026-12-13', texto: '🐾 #batalhapet chegou! Seus 3 pets contra os 3 do oponente (ou contra a Sants/Haru). Pet caro e shiny bate mais forte!' },
+          { data: '2026-12-13', texto: '📜 #missoes — 3 missões diárias novas todo dia, completou pagou na hora (moedas + Gold)!' },
+          { data: '2026-12-13', texto: '👹 #chefemundial — chefão do grupo 1x por semana! Todo mundo bate com #bater e o prêmio de 200 mil é dividido pelo dano!' },
+          { data: '2026-12-13', texto: '🔄 #trocar @pessoa — troca pet, espada, item ou moedas com outro jogador, com confirmação dos dois!' },
+          { data: '2026-12-13', texto: '⭐ Pets agora EVOLUEM! Usar na anomalia e vencer chefe dá XP pro pet — nível até 10, efeito +5% por nível. Vê no #meuspets e no #pet' },
           { data: '2026-12-13', texto: '🔨 O #leilao ganhou 8 ITENS EXCLUSIVOS que não vendem em loja nenhuma: Lanterna Negra, Olho do Juízo, Coração da Entidade e mais! Vê o catálogo com #leilao itens' },
           { data: '2026-12-13', texto: '🎮 DEZ jogos novos: #granny 👵, #espiao 🕵️, #poker 🂡, #minado 💣, #torre 🗼, #zumbi 🧟, #emoji 🎬, #provavel 🗳️, #fazenda 🌾 e #leilao 🔨 — todos temáticos, com skins e Haru nas salas!' },
           { data: '2026-12-13', texto: '🌑 Agora dá pra colocar o Haru em TODOS os jogos de sala com #addharu — e desafiar ele no 1v1: #penaltis haru, #naval haru, #buckshot haru, #salgadinho haru, #dividir haru' },
