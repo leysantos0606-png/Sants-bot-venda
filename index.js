@@ -5710,16 +5710,15 @@ const PERGUNTAS_NPC_ESPIAO = [
   'Qual a melhor parte daqui?', 'Você se sente seguro aqui?', 'Vem muita gente aqui?',
   'Você gastaria muito dinheiro aqui?', 'É um lugar barulhento?', 'Você ficaria aqui a noite toda?',
 ];
-const RESPOSTAS_INOCENTE_ESPIAO = [
+// Todo mundo responde do mesmo jeito — espião e inocentes iguais, sem entrega.
+const RESPOSTAS_ESPIAO = [
   'Sim, com certeza!', 'Não, nem pensar.', 'Depende do dia, mas geralmente sim.',
   'Já vim várias vezes, adoro.', 'É exatamente o que eu esperava daqui.',
   'Com certeza, é a cara desse lugar.', 'Não muito, mas dá pra aproveitar.',
   'Sim! E olha que eu conheço bem aqui.', 'Acho que sim, pelo que eu tô vendo.',
-];
-const RESPOSTAS_VAGAS_ESPIAO = [
-  'Hmm... acho que sim?', 'Não sei dizer direito...', 'Talvez. Não reparei.',
-  'É... pode ser.', 'Boa pergunta, não tinha pensado nisso.', 'Provavelmente sim.',
-  'Não tenho certeza, faz tempo que não venho.', 'Acho que depende.',
+  'Hmm, acho que sim.', 'Provavelmente.', 'Boa pergunta! Eu diria que sim.',
+  'Não sei não, viu...', 'Talvez, depende da pessoa.', 'Eu acho que não.',
+  'Com certeza sim, já reparei nisso.', 'Não muito, pra ser sincero.',
 ];
 function sortearEsp(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 async function proximaPerguntaEspiao(jogo) {
@@ -5765,7 +5764,7 @@ async function proximaRespostaEspiao(jogo) {
   if (proximo.npc) {
     jogo.timer = setTimeout(async () => {
       if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== proximo) return;
-      const resp = proximo === jogo.espiao ? sortearEsp(RESPOSTAS_VAGAS_ESPIAO) : sortearEsp(RESPOSTAS_INOCENTE_ESPIAO);
+      const resp = sortearEsp(RESPOSTAS_ESPIAO);
       await registrarRespostaEspiao(jogo, proximo, resp);
     }, 3000 + Math.random() * 4000);
     return;
@@ -5798,7 +5797,7 @@ async function faseVotacaoEspiao(jogo) {
     'Vota com *#espiao votar <número>*',
   ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
   for (const jog of jogo.jogadores.filter((j) => j.npc)) {
-    const candidatos = jogo.jogadores.filter((j) => j !== jog && j !== jogo.espiao);
+    const candidatos = jogo.jogadores.filter((j) => j !== jog);
     const alvo = candidatos[Math.floor(Math.random() * candidatos.length)];
     jogo.votos.set(jog.id, alvo.id);
   }
