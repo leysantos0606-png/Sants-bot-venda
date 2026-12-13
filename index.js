@@ -5820,6 +5820,25 @@ function avaliarRespostaEspiao(jogo, autor, textoResposta) {
   jogo.suspeita.set(autor.id, (jogo.suspeita.get(autor.id) || 0) + pontos);
   return pontos;
 }
+
+async function talvezChutarEspiaoNpc(jogo) {
+  if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return false;
+  if (!jogo.espiao.npc) return false;
+  const pistas = jogo.pistasEspiao || 0;
+  if (!pistas) return false;
+  // Quanto mais entregaram, maior a chance dele sacar e chutar.
+  if (Math.random() > Math.min(0.85, 0.35 + pistas * 0.25)) return false;
+  if (jogo.timer) clearTimeout(jogo.timer);
+  espiaoPorChat.delete(jogo.chatId);
+  await enviarEsp(jogo, [
+    `🕵️💥 *${nomeJogadorAmong(jogo.espiao)} ERA O ESPIÃO... E ELE SACOU!*`,
+    `Ele prestou atenção nas respostas de vocês e chutou: *${jogo.lugar.nome}*! Acertou!`,
+    'Da próxima vez, respondam sem entregar tanto... 👀',
+    '',
+    'Outra partida? #espiao',
+  ].join('\n'));
+  return true;
+}
 async function proximaPerguntaEspiao(jogo) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
   if (jogo.timer) clearTimeout(jogo.timer);
@@ -5854,6 +5873,7 @@ async function proximaRespostaEspiao(jogo) {
   if (jogo.timer) clearTimeout(jogo.timer);
   const proximo = jogo.filaRespostas.shift();
   if (!proximo) {
+    if (await talvezChutarEspiaoNpc(jogo)) return;
     jogo.turnoPergunta++;
     jogo.aguardando = null;
     jogo.timer = setTimeout(() => proximaPerguntaEspiao(jogo), 3000);
@@ -5879,6 +5899,11 @@ async function registrarRespostaEspiao(jogo, autor, textoResposta) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
   if (jogo.timer) clearTimeout(jogo.timer);
   jogo.aguardando = null;
+  if (autor !== jogo.espiao) {
+    const palavrasLugar = PALAVRAS_LUGAR_ESPIAO[jogo.lugar.nome] || [];
+    const tResp = String(textoResposta || '').toLowerCase();
+    if (palavrasLugar.some((p) => tResp.includes(p))) jogo.pistasEspiao = (jogo.pistasEspiao || 0) + 1;
+  }
   if (autor.npc) {
     await enviarEsp(jogo, `💬 ${nomeJogadorAmong(autor)}: "${textoResposta}"`);
   } else {
