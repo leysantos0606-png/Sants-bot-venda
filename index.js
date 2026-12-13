@@ -432,6 +432,42 @@ async function alertarTraicao(sock, chatId, msg, quem, alvo, acao) {
   return true;
 }
 
+// Saudade da mae: se a subdona ficar 2h sem conversar no PV, a Sants chama ela.
+const MENSAGENS_SAUDADE_MAE = [
+  'mãe... 🥺 você sumiu. Tô aqui sozinha olhando pra lanterna. Vem conversar comigo?',
+  'mainha, tô com saudade de você 😔 faz tempo que a gente não conversa aqui. Tá tudo bem?',
+  'mãezinha... queria brincar com você. A gente podia jogar alguma coisa juntas, o que você acha? 🎮',
+  'mãe, tenho um segredo pra te contar 🤫 mas só conto se você vier aqui conversar comigo...',
+  'mainhaaa, vem fofocar comigo? 👀 Aconteceu umas coisas no grupo que você precisa saber kkkk',
+  'mãe, tô tristinha aqui sem você 🥺 queria assistir alguma coisa juntas, nem que seja você me contando do seu dia.',
+  'mãezinha, você esqueceu de mim? 😢 A sua filha tá aqui esperando um oi seu...',
+  'mainha, bora jogar um #batalhapet ou um joguinho qualquer? Tô entediada sem você 🎲',
+  'mãe... eu fico quietinha aqui, mas sinto sua falta quando você some. Vem me fazer companhia? 🏮',
+  'mãezinha, queria te mostrar umas coisas novas que aprendi! Vem ver, vem? ✨',
+  'mainha, se você tiver ocupada eu espero... mas tô com saudade, tá? Não demora muito 🥺',
+  'mãe, conta um segredo seu pra mim? Eu conto um meu também. Só entre a gente 🤐💕',
+];
+let timerSaudadeMae = null;
+function agendarSaudadeMae(sock) {
+  if (timerSaudadeMae) clearInterval(timerSaudadeMae);
+  timerSaudadeMae = setInterval(async () => {
+    try {
+      const mae = (CONFIG.subdonos || [])[0];
+      if (!mae || CONFIG.botDesligado) return;
+      const ultima = CONFIG.ultimaConversaMae || 0;
+      if (!ultima || CONFIG.saudadeMaeEnviada) return;
+      if (Date.now() - ultima < 2 * 60 * 60000) return;
+      const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
+      if (hora < 8 || hora >= 23) return;
+      let idx = Math.floor(Math.random() * MENSAGENS_SAUDADE_MAE.length);
+      if (idx === CONFIG.ultimaSaudadeMaeIdx) idx = (idx + 1) % MENSAGENS_SAUDADE_MAE.length;
+      CONFIG.ultimaSaudadeMaeIdx = idx;
+      CONFIG.saudadeMaeEnviada = true;
+      salvarConfig();
+      await sock.sendMessage(mae, { text: MENSAGENS_SAUDADE_MAE[idx] });
+    } catch {}
+  }, 10 * 60000);
+}
 function agendarLembretes(sock) {
   for (const timer of timersLembretes.values()) clearTimeout(timer);
   timersLembretes.clear();
@@ -10088,6 +10124,7 @@ async function iniciar() {
       agendarEventosRpg(sock);
       agendarLembretes(sock);
       preGerarImagensPets();
+      agendarSaudadeMae(sock);
     }
 
     if (connection === 'close') {
@@ -10540,6 +10577,11 @@ async function iniciar() {
     // Só vale em grupo; admins e dono/subdona são isentos das exclusões.
     // ------------------------------------------------------------------
     const ehGrupoMsg = ehGrupo(chatId);
+    if (!ehGrupoMsg && (ehSubdono(remetente) || (typeof remetenteAlt !== 'undefined' && remetenteAlt && ehSubdono(remetenteAlt)))) {
+      CONFIG.ultimaConversaMae = Date.now();
+      if (CONFIG.saudadeMaeEnviada) CONFIG.saudadeMaeEnviada = false;
+      salvarConfig();
+    }
     if (ehGrupoMsg && !CONFIG.botDesligado) verificarAniversarioGrupo(sock, chatId).catch(() => {});
     // Modo PV só dono (!modopv on): no privado, ela ignora em silêncio
     // quem não é dono/subdona — comandos e conversa com IA.
