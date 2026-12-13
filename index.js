@@ -6664,6 +6664,18 @@ function textoBonusEquipRpgAnomalia(jog) {
   if (b.premioPct > 0) partes.push(`✨ ${b.nomeAcessorio} +${Math.round(b.premioPct * 100)}% prêmio`);
   return partes.length ? `⚔️ *Seu equipamento RPG na anomalia:* ${partes.join(' · ')}` : '';
 }
+// AURAS: brilho equipavel com efeito de verdade. #auras ve, #aura <nome> compra/equipa.
+const AURAS = {
+  chamas: { nome: '🔥 Aura de Chamas', preco: 50000, desc: '+10 de dano no chefe', danoChefe: 10 },
+  gelo: { nome: '❄️ Aura de Gelo', preco: 50000, desc: '+8% de final bom no labirinto', finalBom: 0.08 },
+  raio: { nome: '⚡ Aura de Raios', preco: 80000, desc: 'Enigmas +600 moedas', enigma: 600 },
+  arcoiris: { nome: '🌈 Aura Arco-Íris', preco: 100000, desc: 'Enigmas +1.000 moedas', enigma: 1000 },
+  trevas: { nome: '🌑 Aura das Trevas do Haru', preco: 150000, desc: '+12% de final bom e +10 de dano no chefe', finalBom: 0.12, danoChefe: 10 },
+  lanterna: { nome: '🏮 Aura da Lanterna da Sants', preco: 150000, desc: '+2% de chance de lendária e +8% de final bom', lendaria: 0.02, finalBom: 0.08 },
+  sangue: { nome: '🩸 Aura de Sangue', preco: 200000, desc: '+20 de dano no chefe', danoChefe: 20 },
+  cosmica: { nome: '🌌 Aura Cósmica', preco: 300000, desc: '+10% de final bom, +15 de dano no chefe, enigmas +800 e +1% de lendária', finalBom: 0.10, danoChefe: 15, enigma: 800, lendaria: 0.01 },
+};
+function auraAtiva(jog) { return (jog && jog.auraAtiva && AURAS[jog.auraAtiva]) ? AURAS[jog.auraAtiva] : null; }
 const LOJA_ANOMALIA = [
   { id: 'sal', cat: 'Amuletos', nome: '🧂 Amuleto de Sal', preco: 20000, raridade: 'comum', desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
   { id: 'olho', cat: 'Amuletos', nome: '🔮 Olho da Sorte', preco: 40000, raridade: 'incomum', desc: 'Próxima anomalia: 25% de ser lendária.', uso: 'consumivel' },
@@ -10938,6 +10950,7 @@ async function iniciar() {
         if (temPetAtivoAnomalia(jogCh, 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
         if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'haruzinho')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'haruzinho', 12)); textoCh += ` 🌑 Seu Haruzinho chicoteou as correntes no chefe (+12)!`; }
         if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'dino')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'dino', 18)); textoCh += ` 🦕 Seu Dino Ancestral pisou no chefe (+18)!`; }
+        if (danoCh > 0 && auraAtiva(jogCh)?.danoChefe) { danoCh += auraAtiva(jogCh).danoChefe; textoCh += ` ✨ Sua ${auraAtiva(jogCh).nome} queimou o chefe (+${auraAtiva(jogCh).danoChefe})!`; }
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
@@ -11073,6 +11086,7 @@ async function iniciar() {
           if (temPetAtivoAnomalia(jogF, 'morcego')) chanceFinal += bonusPetAnomalia(jogF, 'morcego', 0.1);
           if (temPetAtivoAnomalia(jogF, 'haruzinho')) chanceFinal += bonusPetAnomalia(jogF, 'haruzinho', 0.15);
           if (temPetAtivoAnomalia(jogF, 'polvo')) chanceFinal += bonusPetAnomalia(jogF, 'polvo', 0.12);
+          if (auraAtiva(jogF)?.finalBom) chanceFinal += auraAtiva(jogF).finalBom;
           if (temPetAtivoAnomalia(jogF, 'entidade-br')) chanceFinal += bonusPetAnomalia(jogF, 'entidade-br', 0.2);
           if (temPetAtivoAnomalia(jogF, 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
           chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
@@ -11122,6 +11136,7 @@ async function iniciar() {
             if (temPetAtivoAnomalia(jogEn, 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 500));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 800));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 500));
+            if (auraAtiva(jogEn)?.enigma) premio += auraAtiva(jogEn).enigma;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1500;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'dragao')) { premio += 1000; notaMaldEn += `\n🐉 Seu *Dragão Sombrio* cuspiu +1.000 moedas no prêmio!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
@@ -12805,7 +12820,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         const ouroLendAn = bonusOuroLendario(jogAn);
-        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0));
+        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0) + (auraAtiva(jogAn)?.lendaria || 0));
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
@@ -13058,6 +13073,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const jogSh = jogadorRpg(RPG, remetente);
         const listaSh = (jogSh.anomaliaShiny || []).map((id) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); return it ? `✨ ${it.nome} — efeito 1.5x mais forte` : null; }).filter(Boolean);
         await responder(listaSh.length ? `✨ *SEUS PETS SHINY* ✨\n\n${listaSh.map((t) => `• ${t}`).join('\n')}\n\nIgual Pokémon: raro, brilhante e mais forte!` : '✨ Você ainda não tem nenhum pet Shiny. Cada pet comprado tem 5% de vir Shiny (15% com o 🌟 Shiny Charm da loja)!');
+        return;
+      }
+      // #auras / #aura — auras equipaveis com efeito.
+      if (comando === 'auras' || comando === 'aura') {
+        const jogA = jogadorRpg(RPG, remetente);
+        if (!Array.isArray(jogA.auras)) jogA.auras = [];
+        const argA = (args || []).join(' ').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (!argA) {
+          const linhasA = Object.entries(AURAS).map(([id, a]) => `${a.nome} — ${jogA.auras.includes(id) ? (jogA.auraAtiva === id ? '✅ equipada' : 'sua') : formatarMoedas(a.preco) + ' moedas'} · ${a.desc} · #aura ${id}`);
+          await responder(['✨ *AURAS* ✨', 'Brilho que te acompanha e dá efeito de verdade. Compra e equipa com #aura <nome>.', '', ...linhasA].join('\n'));
+          return;
+        }
+        if (argA === 'tirar' || argA === 'off' || argA === 'nenhuma') { jogA.auraAtiva = null; salvarRpgAgora(); await responder('✨ Aura desligada.'); return; }
+        const idA = Object.keys(AURAS).find((id) => id === argA || AURAS[id].nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(argA));
+        if (!idA) { await responder('❓ Não achei essa aura. Vê a lista com #auras'); return; }
+        const auraA = AURAS[idA];
+        if (!jogA.auras.includes(idA)) {
+          if ((jogA.moedas || 0) < auraA.preco) { await responder(`🪙 Faltam moedas! ${auraA.nome} custa *${formatarMoedas(auraA.preco)}* e você tem *${formatarMoedas(jogA.moedas || 0)}*.`); return; }
+          jogA.moedas -= auraA.preco;
+          jogA.auras.push(idA);
+        }
+        jogA.auraAtiva = idA;
+        salvarRpgAgora();
+        await responder(`✨ *${auraA.nome}* equipada! ${auraA.desc}. Agora você brilha no escuro.`);
         return;
       }
       // #meuspets / #ativarpet / #desativarpet — time de pets (até 3 em uso, até 10 guardados).
@@ -13965,7 +14004,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -14016,7 +14055,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const jogador = jogadorRpg(RPG, alvo);
           regenerarRpg(jogador);
           salvarRpgAgora();
-          await responder(textoPersonagemRpg(jogador, alvo), { mentions: [alvo, jogador.relacionamento?.parceiro].filter(Boolean) });
+          await responder(textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : ''), { mentions: [alvo, jogador.relacionamento?.parceiro].filter(Boolean) });
           return;
         }
         if (comando === 'classes') {
