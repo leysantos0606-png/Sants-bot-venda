@@ -5744,7 +5744,7 @@ async function iniciarEspiao(jogo) {
   jogo.fase = 'perguntas';
   jogo.votos = new Map();
   jogo.ordem = embaralharJogos([...jogo.jogadores]);
-  jogo.maxPerguntas = Math.min(5, jogo.jogadores.length);
+  jogo.maxPerguntas = Math.min(3, jogo.jogadores.length);
   jogo.turnoPergunta = 0;
   jogo.aguardando = null;
   const skin = SKINS_JOGOS.espiao[jogo.skin] || SKINS_JOGOS.espiao.classico;
@@ -5752,7 +5752,7 @@ async function iniciarEspiao(jogo) {
     `${skin.emoji} *ESPIÃO COMEÇOU!* ${jogo.jogadores.length} jogadores: ${jogo.jogadores.map(nomeJogadorAmong).join(', ')}`,
     '',
     'Todo mundo recebeu o lugar secreto no PV — menos o espião, que não sabe onde tá!',
-    '❓ *Como funciona:* são 5 perguntas no total — cada uma na vez de uma pessoa, e todo mundo responde um por um. Quem responder sem sentido... é o espião! 👀',
+    '❓ *Como funciona:* são só 3 perguntas no total — cada uma na vez de uma pessoa, e todo mundo responde um por um. Quem responder sem sentido... é o espião! 👀',
     'O espião pode chutar o lugar a qualquer hora com *#espiao chutar <lugar>* — se acertar, ele vence!',
     'Depois das perguntas, votação: quem é o espião?',
   ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
@@ -5865,7 +5865,7 @@ async function registrarPerguntaEspiao(jogo, autor, textoPergunta) {
   jogo.perguntaAtual = { autor, texto: textoPergunta, tema: temaDaPerguntaEspiao(textoPergunta) };
   jogo.respostasUsadas = new Set();
   jogo.filaRespostas = jogo.jogadores.filter((j) => j !== autor);
-  await enviarEsp(jogo, `💬 ${nomeJogadorAmong(autor)} pergunta pra todo mundo: "${textoPergunta}"\n\nAgora cada um responde na sua vez! 👀`, autor.npc ? [] : [autor.id]);
+  await enviarEsp(jogo, `❓ *Pergunta ${jogo.turnoPergunta + 1}/${Math.min(jogo.ordem.length, jogo.maxPerguntas || 3)}*\n💬 ${nomeJogadorAmong(autor)} pergunta pra todo mundo: "${textoPergunta}"\n\nAgora cada um responde na sua vez! 👀`, autor.npc ? [] : [autor.id]);
   jogo.timer = setTimeout(() => proximaRespostaEspiao(jogo), 2500);
 }
 async function proximaRespostaEspiao(jogo) {
