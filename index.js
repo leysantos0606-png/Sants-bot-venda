@@ -4397,6 +4397,20 @@ const SABORES_SALGADINHO = [
   'Churrasco', 'Queijo', 'Cebola', 'Pimenta', 'Presunto', 'Bacon',
   'Requeijão', 'Pizza', 'Frango', 'Milho', 'Tomate', 'Salsa',
 ];
+// Skins dos Salgadinhos: trocam o tema dos itens de cada jogador.
+const SKINS_SALGADINHO = {
+  salgadinhos: { nome: '🍟 Salgadinhos', emoji: '🍟', preco: 0, itens: ['Churrasco', 'Queijo', 'Cebola', 'Pimenta', 'Presunto', 'Bacon', 'Requeijão', 'Pizza', 'Frango', 'Milho', 'Tomate', 'Salsa'] },
+  docinhos: { nome: '🧁 Docinhos', emoji: '🧁', preco: 5000, itens: ['Brigadeiro', 'Beijinho', 'Morango', 'Chocolate', 'Baunilha', 'Limão', 'Maracujá', 'Coco', 'Amendoim', 'Cereja', 'Menta', 'Caramelo'] },
+  pizzas: { nome: '🍕 Pizzas', emoji: '🍕', preco: 5000, itens: ['Calabresa', 'Mussarela', 'Portuguesa', 'Margherita', 'Frango Catupiry', 'Quatro Queijos', 'Pepperoni', 'Bacon', 'Palmito', 'Atum', 'Napolitana', 'Chocolate'] },
+  donuts: { nome: '🍩 Donuts', emoji: '🍩', preco: 8000, itens: ['Glacê Rosa', 'Chocolate', 'Morango', 'Baunilha', 'Caramelo', 'Granulado', 'Doce de Leite', 'Limão', 'Café', 'Menta', 'Cereja', 'Açúcar'] },
+  lanches: { nome: '🍔 Lanches', emoji: '🍔', preco: 8000, itens: ['X-Burger', 'X-Bacon', 'X-Salada', 'X-Tudo', 'Cheddar', 'Frango Crispy', 'Barbecue', 'Veggie', 'Duplo', 'Picante', 'Caseiro', 'Especial'] },
+  sushis: { nome: '🍣 Sushis', emoji: '🍣', preco: 12000, itens: ['Salmão', 'Atum', 'Camarão', 'Kani', 'Polvo', 'Peixe Branco', 'Salmão Skin', 'Philadelphia', 'Califórnia', 'Hot Roll', 'Niguiri', 'Temaki'] },
+  pocoes: { nome: '🧪 Poções', emoji: '🧪', preco: 12000, itens: ['Poção Vermelha', 'Poção Azul', 'Poção Verde', 'Poção Roxa', 'Poção Dourada', 'Poção Negra', 'Poção Rosa', 'Poção Turquesa', 'Poção Laranja', 'Poção Branca', 'Poção Cinza', 'Poção Violeta'] },
+  presentes: { nome: '🎁 Presentes', emoji: '🎁', preco: 15000, itens: ['Caixa Vermelha', 'Caixa Azul', 'Caixa Verde', 'Caixa Dourada', 'Caixa Rosa', 'Caixa Roxa', 'Caixa Prata', 'Caixa Preta', 'Caixa Branca', 'Caixa Laranja', 'Caixa Turquesa', 'Caixa Violeta'] },
+  aboboras: { nome: '🎃 Abóboras', emoji: '🎃', preco: 15000, itens: ['Abóbora Risonha', 'Abóbora Assustadora', 'Abóbora Zumbi', 'Abóbora Vampira', 'Abóbora Fantasma', 'Abóbora Bruxa', 'Abóbora Múmia', 'Abóbora Esqueleto', 'Abóbora Demônio', 'Abóbora Gato Preto', 'Abóbora Morcego', 'Abóbora Aranha'] },
+  tesouros: { nome: '💎 Tesouros', emoji: '💎', preco: 20000, itens: ['Rubi', 'Safira', 'Esmeralda', 'Diamante', 'Ametista', 'Topázio', 'Opala', 'Turquesa', 'Jade', 'Ônix', 'Pérola', 'Âmbar'] },
+};
+const skinSalgadinho = (jog) => SKINS_SALGADINHO[jog.skin] || SKINS_SALGADINHO.salgadinhos;
 const LOJA_SALGADINHO = {
   escudo: { nome: '🛡️ Escudo', preco: 300, desc: 'anula a próxima bomba' },
   scanner: { nome: '🔍 Scanner', preco: 200, desc: 'revela se um salgadinho é bomba (use: #salgadinho scanner <nº>)' },
@@ -4406,11 +4420,12 @@ async function enviarSalg(jogo, texto, mentions = []) {
   await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
 }
 function gradeSalgadinho(jogo, dono) {
+  const emoji = skinSalgadinho(dono).emoji;
   return SABORES_SALGADINHO.map((sabor, i) => {
     const n = i + 1;
     if (dono.explodidos.includes(n)) return `${n}.💥`;
     if (dono.comidos.includes(n)) return `${n}.✅`;
-    return `${n}.🍟`;
+    return `${n}.${emoji}`;
   }).join(' ');
 }
 function estadoSalgadinho(jogo) {
@@ -4441,21 +4456,22 @@ async function anunciarTurnoSalgadinho(jogo) {
   if (salgadinhoPorChat.get(jogo.chatId) !== jogo) return;
   const atual = jogo.jogadores[jogo.turnoIdx];
   const oponente = jogo.jogadores[1 - jogo.turnoIdx];
-  await enviarSalg(jogo, `${estadoSalgadinho(jogo)}\n\n🍟 Salgadinhos de ${nomeJogadorAmong(oponente)}:\n${gradeSalgadinho(jogo, oponente)}\n\n▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — escolhe um com *#salgadinho <nº>* (loja: #salgadinho comprar escudo/scanner/coracao)'}`,
+  await enviarSalg(jogo, `${estadoSalgadinho(jogo)}\n\n${skinSalgadinho(oponente).nome} de ${nomeJogadorAmong(oponente)}:\n${gradeSalgadinho(jogo, oponente)}\n\n▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — escolhe um com *#salgadinho <nº>* (loja: #salgadinho comprar escudo/scanner/coracao)'}`,
     atual.npc ? [] : [atual.id]);
   if (atual.npc) jogo.timer = setTimeout(() => turnoNpcSalgadinho(jogo), 3500);
 }
 async function escolherSalgadinho(jogo, jogador, numero) {
   const oponente = jogo.jogadores.find((j) => j.id !== jogador.id);
-  const sabor = SABORES_SALGADINHO[numero - 1];
+  const sabor = skinSalgadinho(oponente).itens[numero - 1];
+  const emojiItem = skinSalgadinho(oponente).emoji;
   if (oponente.bombas.includes(numero)) {
     oponente.explodidos.push(numero);
     if (jogador.escudo) {
       jogador.escudo = false;
-      await enviarSalg(jogo, `💥 *BOOM!* O salgadinho de ${sabor} (${numero}) tinha uma BOMBA! Mas o escudo de ${nomeJogadorAmong(jogador)} anulou o dano! 🛡️`);
+      await enviarSalg(jogo, `💥 *BOOM!* O item ${emojiItem} ${sabor} (${numero}) tinha uma BOMBA! Mas o escudo de ${nomeJogadorAmong(jogador)} anulou o dano! 🛡️`);
     } else {
       jogador.coracoes--;
-      await enviarSalg(jogo, `💥 *BOOM!* O salgadinho de ${sabor} (${numero}) tinha uma BOMBA! ${nomeJogadorAmong(jogador)} perdeu 1 coração (${'❤️'.repeat(Math.max(0, jogador.coracoes)) || '💀'}).`);
+      await enviarSalg(jogo, `💥 *BOOM!* O item ${emojiItem} ${sabor} (${numero}) tinha uma BOMBA! ${nomeJogadorAmong(jogador)} perdeu 1 coração (${'❤️'.repeat(Math.max(0, jogador.coracoes)) || '💀'}).`);
     }
     if (jogador.coracoes <= 0) {
       await encerrarSalgadinho(jogo, oponente);
@@ -4464,7 +4480,7 @@ async function escolherSalgadinho(jogo, jogador, numero) {
   } else {
     oponente.comidos.push(numero);
     jogador.pontos += 100;
-    await enviarSalg(jogo, `😋 ${nomeJogadorAmong(jogador)} comeu o salgadinho de ${sabor} (${numero}) — tava seguro! +100 pts (total ${jogador.pontos}).`);
+    await enviarSalg(jogo, `😋 ${nomeJogadorAmong(jogador)} pegou ${emojiItem} ${sabor} (${numero}) — tava seguro! +100 pts (total ${jogador.pontos}).`);
   }
   jogo.turnoIdx = 1 - jogo.turnoIdx;
   await anunciarTurnoSalgadinho(jogo);
@@ -12992,8 +13008,39 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'salgadinho') {
           const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
           const argS = String(args[0] || '').toLowerCase();
+          if (argS === 'skins' || argS === 'skin' || argS === 'comprarskin') {
+            if (!Array.isArray(eu.skinsSalgadinho)) eu.skinsSalgadinho = ['salgadinhos'];
+            const ativa = eu.skinSalgadinhoAtiva || 'salgadinhos';
+            if (argS === 'skins') {
+              const linhas = Object.entries(SKINS_SALGADINHO).map(([id, s]) => {
+                const tem = eu.skinsSalgadinho.includes(id);
+                return `${s.nome} — ${tem ? (id === ativa ? '✅ equipada' : 'sua') : `${formatarMoedas(s.preco)}`} · #salgadinho skin ${id}`;
+              });
+              await responder(`🎨 *SKINS DOS SALGADINHOS* — troca o tema dos seus itens!\nSuas moedas: *${formatarMoedas(eu.moedas || 0)}*\n\n${linhas.join('\n')}\n\nComprar/equipar: *#salgadinho skin <nome>*`);
+              return;
+            }
+            const skinId = String(args[1] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const skin = SKINS_SALGADINHO[skinId];
+            if (!skin) { await responder('🎨 Skin não encontrada. Vê a lista com *#salgadinho skins*'); return; }
+            if (!eu.skinsSalgadinho.includes(skinId)) {
+              if ((eu.moedas || 0) < skin.preco) {
+                await responder(`🎨 A skin *${skin.nome}* custa *${formatarMoedas(skin.preco)}* e você tem ${formatarMoedas(eu.moedas || 0)}.`);
+                return;
+              }
+              eu.moedas -= skin.preco;
+              eu.skinsSalgadinho.push(skinId);
+              eu.skinSalgadinhoAtiva = skinId;
+              salvarRpgAgora();
+              await responder(`🎨 Skin *${skin.nome}* comprada e equipada! Agora seus itens no jogo são ${skin.emoji} em vez de salgadinhos.`);
+              return;
+            }
+            eu.skinSalgadinhoAtiva = skinId;
+            salvarRpgAgora();
+            await responder(`🎨 Skin *${skin.nome}* equipada! Seus itens agora são ${skin.emoji}.`);
+            return;
+          }
           let jogo = salgadinhoPorChat.get(chatId);
-          const novoJogadorSalg = (id, ids, nome, npc) => ({ id, ids, nome, npc, haru: false, coracoes: 3, bombas: null, comidos: [], explodidos: [], pontos: 0, escudo: false });
+          const novoJogadorSalg = (id, ids, nome, npc) => ({ id, ids, nome, npc, haru: false, coracoes: 3, bombas: null, comidos: [], explodidos: [], pontos: 0, escudo: false, skin: npc ? embaralharJogos(Object.keys(SKINS_SALGADINHO))[0] : (eu.skinSalgadinhoAtiva || 'salgadinhos') });
           if (!jogo) {
             const alvoJid = extrairAlvo(msg, partes);
             const agora = Date.now();
@@ -13076,7 +13123,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (!Number.isInteger(numero) || numero < 1 || numero > 12) { await responder('🔍 Usa: *#salgadinho scanner <nº de 1 a 12>*'); return; }
             euJog.temScanner = false;
             const ehBomba = oponente.bombas.includes(numero);
-            await sock.sendMessage(remetente, { text: `🔍 Scanner no salgadinho ${numero} (${SABORES_SALGADINHO[numero - 1]}): ${ehBomba ? '💣 TEM BOMBA! Não escolhe esse!' : '✅ Seguro, pode comer.'}` }).catch(() => {});
+            await sock.sendMessage(remetente, { text: `🔍 Scanner no item ${numero} (${skinSalgadinho(oponente).itens[numero - 1]}): ${ehBomba ? '💣 TEM BOMBA! Não escolhe esse!' : '✅ Seguro, pode comer.'}` }).catch(() => {});
             await responder(`🔍 ${meuNome} usou o Scanner num salgadinho... o resultado foi pro PV dele. 👀`);
             return;
           }
@@ -16452,6 +16499,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '🎨 Skins nos Salgadinhos! #salgadinho skins — docinhos, pizzas, poções, tesouros...' },
           { data: '2026-12-13', texto: '🍟 #salgadinho chegou! Esconde 3 bombas nos salgadinhos e tenta não explodir os do oponente' },
           { data: '2026-12-13', texto: '🔫 #buckshot chegou! Buckshot Roulette contra a Sants (dealer) ou desafiando um amigo' },
           { data: '2026-12-13', texto: '🎮 7 jogos novos no #menujogos: Lobisomem, Uno, Battle Royale, Corrida de Pets, Detetive, Quiz do Milhão e Termo!' },

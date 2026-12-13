@@ -1566,6 +1566,8 @@ export function textoMenuJogos(dono, prefixo = '!') {
       '┃',
       '┃ ⌁ !salgadinho [@pessoa]',
       '┃   ↳ Salgadinhos com Bomba: esconde 3 bombas, escolhe os do oponente, 3 corações',
+      '┃ ⌁ !salgadinho skins',
+      '┃   ↳ Skins do jogo: docinhos, pizzas, poções, tesouros e mais',
       '┃',
       '┃ ⌁ !entrar / !iniciar / !votar',
       '┃   ↳ Entrar na sala, começar a partida e votar',
