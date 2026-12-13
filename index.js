@@ -6741,7 +6741,7 @@ const ORDEM_TIPOS_RPG = { consumivel: 0, arma: 1, armadura: 2, acessorio: 3 };
 function listaLojaAnomaliaCompleta() {
   const anom = [...LOJA_ANOMALIA].sort((a, b) => ORDEM_CATS_LOJA.indexOf(a.cat) - ORDEM_CATS_LOJA.indexOf(b.cat)).map((it) => ({ ...it, origem: 'anomalia' }));
   const rpg = Object.entries(LOJA_RPG)
-    .filter(([, it]) => it.preco && !it.precoGold)
+    .filter(([, it]) => it.preco && !it.precoGold && !it.dropOnly)
     .sort(([, a], [, b]) => (ORDEM_TIPOS_RPG[a.tipo] ?? 9) - (ORDEM_TIPOS_RPG[b.tipo] ?? 9))
     .map(([id, it]) => ({ id: `rpg:${id}`, rpgId: id, origem: 'rpg', cat: 'RPG', nome: `${it.emoji} ${it.nome}`, preco: it.preco, raridade: it.raridade, desc: it.descricao, tipo: it.tipo, nivelMin: it.nivelMin || 0 }));
   return [...anom, ...rpg];
@@ -7250,6 +7250,15 @@ function rolarDropAnomalia(jog) {
       texto = `\n🎁 *DROP!* Caiu *2.000 moedas* de um bolso dimensional!`;
     }
   } else if (r < 97) {
+    const espadasDrop = Object.entries(LOJA_RPG).filter(([id, it]) => it.dropOnly && !(jog.inventario && jog.inventario[id] > 0));
+    if (espadasDrop.length && Math.random() < 0.5) {
+      const [idEsp, esp] = espadasDrop[Math.floor(Math.random() * espadasDrop.length)];
+      if (!jog.inventario) jog.inventario = {};
+      jog.inventario[idEsp] = (jog.inventario[idEsp] || 0) + 1;
+      texto = `\n🎁 *DROP ÉPICO!* Uma espada de outro mundo caiu da anomalia: *${esp.emoji} ${esp.nome}*! Equipa com #equipar ${esp.nome.toLowerCase()} ⚔️`;
+      salvarRpgAgora();
+      return texto;
+    }
     const petsDrop = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets' && !loja.pets.includes(i.id));
     if (petsDrop.length && loja.pets.length < 10) {
       const pet = petsDrop[Math.floor(Math.random() * petsDrop.length)];
