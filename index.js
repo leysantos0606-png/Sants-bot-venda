@@ -6090,6 +6090,19 @@ async function rodadaEmoji(jogo) {
   }, 45000);
 }
 
+
+// Itens raros EXCLUSIVOS do leilão: não vendem em nenhuma loja, só no #leilao.
+const ITENS_LEILAO = [
+  { id: 'chave-cofre', cat: 'Leilão', nome: '🗝️ Chave do Cofre Eterno', preco: 40000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: todo enigma certo paga +1.000 moedas a mais, pra sempre.', uso: 'exclusivo' },
+  { id: 'lanterna-negra', cat: 'Leilão', nome: '🏮 Lanterna Negra da Sants', preco: 80000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: +25% de final bom no labirinto e +15 de dano no chefe.', uso: 'exclusivo' },
+  { id: 'coracao-entidade', cat: 'Leilão', nome: '🩸 Coração da Entidade', preco: 70000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: escape dos Backrooms paga +3.000 e a entidade perseguidora NUNCA rouba suas moedas.', uso: 'exclusivo' },
+  { id: 'olho-juizo', cat: 'Leilão', nome: '👁️ Olho do Juízo', preco: 90000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: +5% de chance de anomalia lendária em toda jogada (dobra a chance base!).', uso: 'exclusivo' },
+  { id: 'escama-dragao', cat: 'Leilão', nome: '🐉 Escama do Dragão Ancião', preco: 60000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: prêmio de enigma +50%, pra sempre.', uso: 'exclusivo' },
+  { id: 'ampulheta-fim', cat: 'Leilão', nome: '⏳ Ampulheta do Fim', preco: 35000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: +1 tentativa em todo enigma da anomalia.', uso: 'exclusivo' },
+  { id: 'diamante-vazio', cat: 'Leilão', nome: '💎 Diamante do Vazio', preco: 75000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: toda anomalia lendária paga +200 Gold a mais.', uso: 'exclusivo' },
+  { id: 'mascara-andarilho', cat: 'Leilão', nome: '🎭 Máscara do Andarilho', preco: 55000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: 50% de anular qualquer efeito cursed negativo e +10% de final bom. O Haru aprova.', uso: 'exclusivo' },
+];
+
 // --- Leilão ---
 const leilaoPorChat = new Map();
 async function encerrarLeilao(jogo) {
@@ -6119,6 +6132,14 @@ async function encerrarLeilao(jogo) {
       if (!Array.isArray(registro.petsAtivos)) registro.petsAtivos = [];
       if (registro.petsAtivos.length < 3) registro.petsAtivos.push(item.id);
       entrega = `O pet já tá na sua coleção! Vê em *#meuspets*.`;
+    }
+  } else if (item.uso === 'exclusivo') {
+    if (loja.exclusivos.includes(item.id)) {
+      registro.moedas += lanceAtual * 2;
+      entrega = `Você já tinha esse item raro, então a Sants te devolveu o lance em dobro: *${formatarMoedas(lanceAtual * 2)}*!`;
+    } else {
+      loja.exclusivos.push(item.id);
+      entrega = '✨ Item EXCLUSIVO guardado! O efeito já tá valendo pra sempre.';
     }
   } else if (item.uso === 'consumivel') {
     loja.consumiveis[item.id] = (loja.consumiveis[item.id] || 0) + 1;
@@ -10552,7 +10573,7 @@ async function iniciar() {
       }
       if (chf && !chf.escolha && /^[123]$/.test(tCh) && Date.now() - chf.ts < 30 * 60000) {
         const jogCh = jogadorRpg(RPG, remetente);
-        const bonusCh = temLojaAnomalia(jogCh, 'exclusivos', 'lamina') ? 15 : 0;
+        const bonusCh = (temLojaAnomalia(jogCh, 'exclusivos', 'lamina') ? 15 : 0) + (temLojaAnomalia(jogCh, 'exclusivos', 'lanterna-negra') ? 15 : 0);
         let danoCh = 0, textoCh = '';
         if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh = `⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
         else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
@@ -10649,6 +10670,7 @@ async function iniciar() {
             if (temLojaAnomalia(j, 'exclusivos', 'coroa-rei')) premioEsc += 2000;
             if (temLojaAnomalia(j, 'exclusivos', 'coracao')) premioEsc += 2500;
             if (temLojaAnomalia(j, 'exclusivos', 'carta')) premioEsc += 500;
+            if (temLojaAnomalia(j, 'exclusivos', 'coracao-entidade')) premioEsc += 3000;
             if (temPetAtivoAnomalia(j, 'freddy')) premioEsc += Math.round(bonusPetAnomalia(j, 'freddy', 800));
             if (temPetAtivoAnomalia(j, 'scp096')) premioEsc += Math.round(bonusPetAnomalia(j, 'scp096', 1200));
             premioEsc = Math.round(premioEsc * multLongaAnomalia(j));
@@ -10687,6 +10709,8 @@ async function iniciar() {
           if (temLojaAnomalia(jogF, 'exclusivos', 'coroa')) chanceFinal += 0.1;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela')) chanceFinal += 0.05;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela-negra')) chanceFinal += 0.02;
+          if (temLojaAnomalia(jogF, 'exclusivos', 'lanterna-negra')) chanceFinal += 0.25;
+          if (temLojaAnomalia(jogF, 'exclusivos', 'mascara-andarilho')) chanceFinal += 0.1;
           if (temPetAtivoAnomalia(jogF, 'morcego')) chanceFinal += bonusPetAnomalia(jogF, 'morcego', 0.1);
           if (temPetAtivoAnomalia(jogF, 'entidade-br')) chanceFinal += bonusPetAnomalia(jogF, 'entidade-br', 0.2);
           if (temPetAtivoAnomalia(jogF, 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
@@ -10738,6 +10762,8 @@ async function iniciar() {
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1500;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'dragao')) { premio += 1000; notaMaldEn += `\n🐉 Seu *Dragão Sombrio* cuspiu +1.000 moedas no prêmio!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
+            if (temLojaAnomalia(jogEn, 'exclusivos', 'chave-cofre')) { premio += 1000; notaMaldEn += `\n🗝️ Sua *Chave do Cofre Eterno* abriu +1.000 moedas!`; }
+            if (temLojaAnomalia(jogEn, 'exclusivos', 'escama-dragao')) { const extraEsc = Math.round(premio * 0.5); premio += extraEsc; notaMaldEn += `\n🐉 Sua *Escama do Dragão Ancião* brilhou: +${extraEsc} moedas (+50%)!`; }
             if (temPetAtivoAnomalia(jogEn, 'slender')) {
               premio += Math.round(bonusPetAnomalia(jogEn, 'slender', 800));
               if (Math.random() < 0.25) {
@@ -10768,7 +10794,7 @@ async function iniciar() {
           return;
         }
         en.tentativas++;
-        const maxTentEn = (() => { try { return temLojaAnomalia(jogadorRpg(RPG, remetente), 'amuletos', 'lua') ? 4 : 3; } catch { return 3; } })();
+        const maxTentEn = (() => { try { const jT = jogadorRpg(RPG, remetente); return 3 + (temLojaAnomalia(jT, 'amuletos', 'lua') ? 1 : 0) + (temLojaAnomalia(jT, 'exclusivos', 'ampulheta-fim') ? 1 : 0); } catch { return 3; } })();
         if (en.tentativas >= maxTentEn) {
           apagarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, chaveEn);
           await sock.sendMessage(chatId, { text: `🌫️ A anomalia se fechou... a resposta era *${en.respostas[0]}*. Tenta de novo com #anomalia 👻` }, { quoted: msg }).catch(() => {});
@@ -12394,6 +12420,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 avisoEntidadeAn += ` Ele tentou roubar, mas você sacou sua *${bEqAn.nomeArma}* e ele recuou!`;
               } else if (temPetAtivoAnomalia(jogAn, 'freddy') && Math.random() < bonusPetAnomalia(jogAn, 'freddy', 0.5)) {
                 avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Freddy* assustou ele!';
+              } else if (temLojaAnomalia(jogAn, 'exclusivos', 'coracao-entidade')) {
+                avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Coração da Entidade* pulsou e ele recuou com medo!';
               } else if (bonusOuroLendario(jogAn).protegeEntidade) {
                 avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas sua *Coroa do Sol Dourado* cegou ele com luz dourada!';
               } else {
@@ -12412,12 +12440,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         const ouroLendAn = bonusOuroLendario(jogAn);
-        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100);
+        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0));
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
           const lendAn = LENDARIAS_ANOMALIA[Math.floor(Math.random() * LENDARIAS_ANOMALIA.length)];
-          const goldLendAn = lendAn.gold + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'coroa-rei') ? 100 : 0) + ouroLendAn.goldLendaria;
+          const goldLendAn = lendAn.gold + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'coroa-rei') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'diamante-vazio') ? 200 : 0) + ouroLendAn.goldLendaria;
           let extraLendAn = '';
           try {
             jogAn.moedas = (jogAn.moedas || 0) + lendAn.moedas; jogAn.gold = (jogAn.gold || 0) + goldLendAn; stAn.lendarias++; jogAn.xp = (jogAn.xp || 0) + 300;
@@ -12480,6 +12508,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
             else if (temPetAtivoAnomalia(jogEf0, 'gato') && Math.random() < bonusPetAnomalia(jogEf0, 'gato', 0.5)) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
             else if (temPetAtivoAnomalia(jogEf0, 'scp173') && Math.random() < bonusPetAnomalia(jogEf0, 'scp173', 0.6)) anuladoEf = '\n🗿 Seu *SCP-173* não se mexeu... e a maldição travou junto!';
+            else if (temLojaAnomalia(jogEf0, 'exclusivos', 'mascara-andarilho') && Math.random() < 0.5) anuladoEf = '\n🎭 Sua *Máscara do Andarilho* encarou a maldição... e ela desviou o olhar!';
           }
           try {
             const jog = jogEf0;
@@ -14809,18 +14838,29 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           if (comando === 'leilao') {
+            if (argJ === 'itens' || argJ === 'catalogo') {
+              const meus = lojaAnomalia(eu).exclusivos;
+              await responder([
+                '🔨 *ITENS EXCLUSIVOS DO LEILÃO* ✨',
+                'Não vendem em loja nenhuma — só aparecem no #leilao!',
+                '',
+                ...ITENS_LEILAO.map((i) => `${meus.includes(i.id) ? '✅' : '⬜'} *${i.nome}* (${i.raridade}, vale ~${formatarMoedas(i.preco)})\n   ↳ ${i.desc.replace('EXCLUSIVO DO LEILÃO: ', '')}`),
+              ].join('\n'));
+              return;
+            }
             let jogo = leilaoPorChat.get(chatId);
             if (!jogo) {
-              const candidatos = LOJA_ANOMALIA.filter((i) => i.preco >= 4000 && i.preco <= 60000);
+              const ehExclusivo = Math.random() < 0.65;
+              const candidatos = ehExclusivo ? ITENS_LEILAO : LOJA_ANOMALIA.filter((i) => i.preco >= 4000 && i.preco <= 60000);
               const item = candidatos[Math.floor(Math.random() * candidatos.length)];
               jogo = {
                 chatId, sock, item, lanceAtual: Math.floor(item.preco * 0.1), vencedor: null,
-                tetoNpc: Math.floor(item.preco * (0.5 + Math.random() * 0.3)), timer: null, timersNpc: [],
+                tetoNpc: Math.floor(item.preco * (ehExclusivo ? 0.75 + Math.random() * 0.35 : 0.5 + Math.random() * 0.3)), timer: null, timersNpc: [],
               };
               leilaoPorChat.set(chatId, jogo);
               agendarFimLeilao(jogo, 60000);
               // NPCs dão lances de tempos em tempos até o teto deles.
-              for (let i = 0; i < 4; i++) {
+              for (let i = 0; i < 6; i++) {
                 jogo.timersNpc.push(setTimeout(async () => {
                   if (leilaoPorChat.get(chatId) !== jogo) return;
                   if (jogo.lanceAtual >= jogo.tetoNpc) return;
@@ -14832,7 +14872,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 }, 12000 + i * 14000));
               }
               await responder([
-                `🔨 *LEILÃO DA SANTS!*`,
+                `🔨 *LEILÃO DA SANTS!*${item.uso === 'exclusivo' ? ' ✨ ITEM EXCLUSIVO — não vende em loja nenhuma!' : ''}`,
                 `Item: *${item.nome}* (${item.raridade})`,
                 `📜 ${item.desc}`,
                 `🏷️ Preço na loja: ${formatarMoedas(item.preco)} · Lance inicial: *${formatarMoedas(jogo.lanceAtual)}*`,
@@ -19346,6 +19386,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '🔨 O #leilao ganhou 8 ITENS EXCLUSIVOS que não vendem em loja nenhuma: Lanterna Negra, Olho do Juízo, Coração da Entidade e mais! Vê o catálogo com #leilao itens' },
           { data: '2026-12-13', texto: '🎮 DEZ jogos novos: #granny 👵, #espiao 🕵️, #poker 🂡, #minado 💣, #torre 🗼, #zumbi 🧟, #emoji 🎬, #provavel 🗳️, #fazenda 🌾 e #leilao 🔨 — todos temáticos, com skins e Haru nas salas!' },
           { data: '2026-12-13', texto: '🌑 Agora dá pra colocar o Haru em TODOS os jogos de sala com #addharu — e desafiar ele no 1v1: #penaltis haru, #naval haru, #buckshot haru, #salgadinho haru, #dividir haru' },
           { data: '2026-12-13', texto: '🎮 OITO jogos novos: #doors 🚪, #round6 🦑, #desastre 🌪️, #esconde 🙈, #naval 🚢, #penaltis ⚽, #21 🃏 e #encadeada 🔗 — todos com skins!' },

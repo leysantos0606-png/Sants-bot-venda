@@ -1586,7 +1586,7 @@ export function textoMenuJogos(dono, prefixo = '!') {
       '┃   ↳ 🗳️ Quem é Mais Provável: o grupo vota',
       '┃',
       '┃ ⌁ !leilao',
-      '┃   ↳ 🔨 Leilão: item raro da anomalia, maior lance leva',
+      '┃   ↳ 🔨 Leilão: itens exclusivos raros, maior lance leva (!leilao itens)',
       '┃',
       '┃ ⌁ !entrar / !iniciar / !votar',
       '┃   ↳ Entrar na sala, começar a partida e votar',
