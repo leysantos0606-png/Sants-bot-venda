@@ -5174,8 +5174,10 @@ async function iniciarDesastre(jogo) {
 // --- Esconde-Esconde ---
 const escondePorGrupo = new Map();
 const LUGARES_ESCONDE = [
-  'Debaixo da cama', 'Armário', 'Banheiro', 'Cozinha', 'Sótão', 'Porão',
-  'Garagem', 'Jardim', 'Atrás da cortina', 'Debaixo da mesa', 'Caixa de papelão', 'Telhado',
+  '🛏️ Debaixo da cama', '🚪 Armário', '🚿 Banheiro', '🍳 Cozinha', '🕸️ Sótão', '🕳️ Porão',
+  '🚗 Garagem', '🌳 Jardim', '🪟 Atrás da cortina', '🍽️ Debaixo da mesa', '📦 Caixa de papelão', '🏠 Telhado',
+  '🧺 Cesto de roupa suja', '🛋️ Atrás do sofá', '🌲 Casa na árvore', '🪜 Escada do sótão', '🧊 Dentro da geladeira', '🛁 Banheira',
+  '📚 Biblioteca', '🎹 Atrás do piano', '🪴 Atrás da planta gigante', '🚪 Despensa', '🕰️ Relógio de pêndulo', '🌑 Quarto da Sants (corajoso!)',
 ];
 async function enviarEsc(jogo, texto, mentions = []) {
   await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
@@ -5192,7 +5194,7 @@ async function iniciarEsconde(jogo) {
   const sorteados = embaralharJogos(jogo.jogadores);
   jogo.procurador = sorteados[0];
   jogo.escondidos = sorteados.slice(1);
-  jogo.buscasRestantes = jogo.escondidos.length + 2;
+  jogo.buscasRestantes = jogo.escondidos.length + 4;
   jogo.lugaresProcurados = [];
   const skin = SKINS_JOGOS.esconde[jogo.skin] || SKINS_JOGOS.esconde.casa;
   await enviarEsc(jogo, [
