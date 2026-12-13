@@ -459,9 +459,11 @@ function agendarSaudadeMae(sock) {
       if (Date.now() - ultima < 2 * 60 * 60000) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
       if (hora < 8 || hora >= 23) return;
-      let idx = Math.floor(Math.random() * MENSAGENS_SAUDADE_MAE.length);
-      if (idx === CONFIG.ultimaSaudadeMaeIdx) idx = (idx + 1) % MENSAGENS_SAUDADE_MAE.length;
-      CONFIG.ultimaSaudadeMaeIdx = idx;
+      if (!Array.isArray(CONFIG.saudadeMaeUsadas)) CONFIG.saudadeMaeUsadas = [];
+      let disponiveis = MENSAGENS_SAUDADE_MAE.map((_, i) => i).filter((i) => !CONFIG.saudadeMaeUsadas.includes(i));
+      if (!disponiveis.length) { CONFIG.saudadeMaeUsadas = []; disponiveis = MENSAGENS_SAUDADE_MAE.map((_, i) => i); }
+      const idx = disponiveis[Math.floor(Math.random() * disponiveis.length)];
+      CONFIG.saudadeMaeUsadas.push(idx);
       CONFIG.saudadeMaeEnviada = true;
       salvarConfig();
       await sock.sendMessage(mae, { text: MENSAGENS_SAUDADE_MAE[idx] });
@@ -496,9 +498,11 @@ function agendarPerguntasMae(sock) {
       if (!mae || CONFIG.botDesligado) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
       if (hora < 8 || hora >= 23) return;
-      let idx = Math.floor(Math.random() * PERGUNTAS_MAE.length);
-      if (idx === CONFIG.ultimaPerguntaMaeIdx) idx = (idx + 1) % PERGUNTAS_MAE.length;
-      CONFIG.ultimaPerguntaMaeIdx = idx;
+      if (!Array.isArray(CONFIG.perguntasMaeUsadas)) CONFIG.perguntasMaeUsadas = [];
+      let disponiveis = PERGUNTAS_MAE.map((_, i) => i).filter((i) => !CONFIG.perguntasMaeUsadas.includes(i));
+      if (!disponiveis.length) { CONFIG.perguntasMaeUsadas = []; disponiveis = PERGUNTAS_MAE.map((_, i) => i); }
+      const idx = disponiveis[Math.floor(Math.random() * disponiveis.length)];
+      CONFIG.perguntasMaeUsadas.push(idx);
       salvarConfig();
       await sock.sendMessage(mae, { text: PERGUNTAS_MAE[idx] });
     } catch {}
