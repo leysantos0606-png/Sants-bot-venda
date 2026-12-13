@@ -5681,16 +5681,16 @@ const LUGARES_ESPIAO = [
   { nome: '🎢 Parque de diversões', comida: 'tem lanchinho doce por todo lado', perigo: 'dá medo, mas é seguro', ingresso: 'precisa de ingresso', familia: 'traria sim, é pra família', roupa: 'roupa confortável pra andar o dia todo', barulho: 'gritaria o tempo todo', dinheiro: 'gasto bastante aqui', noite: 'à noite as luzes ficam lindas', gente: 'vem muita gente, fila pra tudo', trabalho: 'trabalharia operando as atrações' },
 ];
 const TEMAS_ESPIAO = [
-  { tema: 'comida', palavras: ['comida', 'comer', 'fome', 'lanche', 'restaurante'], pergunta: 'Tem comida boa aqui?' },
-  { tema: 'perigo', palavras: ['perigoso', 'perigo', 'seguro', 'medo'], pergunta: 'É um lugar perigoso?' },
-  { tema: 'ingresso', palavras: ['ingresso', 'passagem', 'entrada', 'pagar pra entrar', 'bilhete'], pergunta: 'Precisa de ingresso pra entrar?' },
-  { tema: 'familia', palavras: ['família', 'familia', 'criança', 'filho'], pergunta: 'Você traria sua família aqui?' },
-  { tema: 'roupa', palavras: ['vestindo', 'roupa', 'vestir', 'uniforme'], pergunta: 'O que você tá vestindo pra esse lugar?' },
-  { tema: 'barulho', palavras: ['barulhento', 'barulho', 'silencioso', 'som'], pergunta: 'É um lugar barulhento?' },
-  { tema: 'dinheiro', palavras: ['dinheiro', 'gastar', 'gasto', 'caro', 'barato'], pergunta: 'Você gastaria muito dinheiro aqui?' },
-  { tema: 'noite', palavras: ['noite', 'dormir', 'dormiria', 'madrugada'], pergunta: 'Você ficaria aqui a noite toda?' },
-  { tema: 'gente', palavras: ['muita gente', 'lotado', 'vazio', 'pessoas'], pergunta: 'Vem muita gente aqui?' },
-  { tema: 'trabalho', palavras: ['trabalharia', 'trabalhar', 'emprego', 'trabalho'], pergunta: 'Você trabalharia aqui?' },
+  { tema: 'comida', palavras: ['comida', 'comer', 'fome', 'lanche', 'restaurante'], pergunta: 'Tem comida boa aqui?', alt: 'Dá pra comer bem aqui?' },
+  { tema: 'perigo', palavras: ['perigoso', 'perigo', 'seguro', 'medo'], pergunta: 'É um lugar perigoso?', alt: 'Você se sente seguro aqui?' },
+  { tema: 'ingresso', palavras: ['ingresso', 'passagem', 'entrada', 'pagar pra entrar', 'bilhete'], pergunta: 'Precisa de ingresso pra entrar?', alt: 'É de graça entrar aqui?' },
+  { tema: 'familia', palavras: ['família', 'familia', 'criança', 'filho'], pergunta: 'Você traria sua família aqui?', alt: 'Criança pode vir aqui?' },
+  { tema: 'roupa', palavras: ['vestindo', 'roupa', 'vestir', 'uniforme'], pergunta: 'O que você tá vestindo pra esse lugar?', alt: 'Precisa de roupa especial pra cá?' },
+  { tema: 'barulho', palavras: ['barulhento', 'barulho', 'silencioso', 'som'], pergunta: 'É um lugar barulhento?', alt: 'Dá pra conversar tranquilo aqui?' },
+  { tema: 'dinheiro', palavras: ['dinheiro', 'gastar', 'gasto', 'caro', 'barato'], pergunta: 'Você gastaria muito dinheiro aqui?', alt: 'É caro ficar aqui?' },
+  { tema: 'noite', palavras: ['noite', 'dormir', 'dormiria', 'madrugada'], pergunta: 'Você ficaria aqui a noite toda?', alt: 'Como é aqui de noite?' },
+  { tema: 'gente', palavras: ['muita gente', 'lotado', 'vazio', 'pessoas'], pergunta: 'Vem muita gente aqui?', alt: 'Isso aqui lota muito?' },
+  { tema: 'trabalho', palavras: ['trabalharia', 'trabalhar', 'emprego', 'trabalho'], pergunta: 'Você trabalharia aqui?', alt: 'Você moraria trabalhando aqui?' },
 ];
 function temaDaPerguntaEspiao(texto) {
   const t = String(texto || '').toLowerCase();
@@ -5859,6 +5859,14 @@ async function talvezChutarEspiaoNpc(jogo) {
   ].join('\n'));
   return true;
 }
+
+function perguntaNpcEspiao(jogo) {
+  if (!jogo.temasUsados) jogo.temasUsados = new Set();
+  const livres = TEMAS_ESPIAO.filter((t) => !jogo.temasUsados.has(t.tema));
+  const escolhido = livres.length ? sortearEsp(livres) : sortearEsp(TEMAS_ESPIAO);
+  jogo.temasUsados.add(escolhido.tema);
+  return escolhido.alt && Math.random() < 0.5 ? escolhido.alt : escolhido.pergunta;
+}
 async function proximaPerguntaEspiao(jogo) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
   if (jogo.timer) clearTimeout(jogo.timer);
@@ -5869,20 +5877,22 @@ async function proximaPerguntaEspiao(jogo) {
   if (autor.npc) {
     jogo.timer = setTimeout(async () => {
       if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== autor) return;
-      await registrarPerguntaEspiao(jogo, autor, sortearEsp(TEMAS_ESPIAO).pergunta);
+      await registrarPerguntaEspiao(jogo, autor, perguntaNpcEspiao(jogo));
     }, 4000 + Math.random() * 4000);
     return;
   }
   await enviarEsp(jogo, `❓ Vez de ${nomeJogadorAmong(autor)} perguntar! Escreve sua pergunta aqui no grupo (60s) — todo mundo vai responder.`, [autor.id]);
   jogo.timer = setTimeout(async () => {
     if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== autor) return;
-    await registrarPerguntaEspiao(jogo, autor, sortearEsp(TEMAS_ESPIAO).pergunta);
+    await registrarPerguntaEspiao(jogo, autor, perguntaNpcEspiao(jogo));
   }, 60000);
 }
 async function registrarPerguntaEspiao(jogo, autor, textoPergunta) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
   if (jogo.timer) clearTimeout(jogo.timer);
   jogo.perguntaAtual = { autor, texto: textoPergunta, tema: temaDaPerguntaEspiao(textoPergunta) };
+  if (!jogo.temasUsados) jogo.temasUsados = new Set();
+  if (jogo.perguntaAtual.tema) jogo.temasUsados.add(jogo.perguntaAtual.tema);
   jogo.respostasUsadas = new Set();
   jogo.fatoUsado = false;
   jogo.filaRespostas = jogo.jogadores.filter((j) => j !== autor);
