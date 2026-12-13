@@ -6584,10 +6584,62 @@ function textoMeusPets(jog) {
   linhas.push('🛒 Comprar mais: #lojaanomalia (só o efeito dos 3 em uso vale!)');
   return linhas.join('\n');
 }
+// Imagem de verdade de cada pet: arte tematica gerada 1x e guardada em cache no disco.
+const PROMPTS_PETS = {
+  gato: 'a black cat animal with glowing yellow eyes sitting in dark spooky forest, lantern glow, dark fantasy digital painting, no human',
+  morcego: 'a cute dark bat animal flying at night with full moon, dark fantasy digital painting, no human',
+  haruzinho: 'a small chibi shadow guardian boy with bat wings and chains, dark red and black, anime dark fantasy art',
+  pavao: 'a majestic peacock with open tail feathers glowing, dark fantasy garden, digital painting, no human',
+  dino: 'a baby dinosaur with glowing markings in dark jungle, dark fantasy digital painting, no human',
+  polvo: 'a giant octopus with glowing tentacles in deep dark ocean abyss, dark fantasy digital painting, no human',
+  fantasminha: 'a cute little ghost floating with lantern, dark spooky forest, dark fantasy digital painting',
+  lobo: 'a dark shadow wolf with glowing eyes in foggy forest, dark fantasy digital painting, no human',
+  'entidade-br': 'a tall shadow entity in yellow backrooms hallway, liminal space horror, digital painting',
+  scp173: 'a concrete statue monster in dark containment room, horror digital painting',
+  scp096: 'a pale tall humanoid creature covering face, dark horror digital painting',
+  slender: 'a tall faceless man in black suit in dark forest, horror digital painting',
+  seek: 'a black slime creature with one big eye in dark hotel hallway, horror game art',
+  freddy: 'a creepy animatronic bear with top hat in dark pizzeria, horror digital painting',
+  huggy: 'a tall blue furry monster with long arms and sharp teeth, horror game art',
+  enderman: 'a tall black enderman creature with purple glowing eyes holding grass block, minecraft style art',
+  pyramid: 'a monster with pyramid metal helmet dragging giant sword in fog, silent hill horror art',
+  herobrine: 'a minecraft character with glowing white eyes in dark cave, horror game art',
+  bullet: 'a loyal dog in dark spooky forest at night with flashlight glow, digital painting, no human',
+  xeno: 'a xenomorph alien creature in dark spaceship corridor, sci-fi horror digital painting',
+  'peixe-abissal': 'an anglerfish with glowing lure in deep dark ocean, dark fantasy digital painting, no human',
+  leshy: 'a shadowy card game master creature with antlers in dark cabin, horror digital painting',
+  wendigo: 'a tall skinny wendigo creature with antlers in snowy dark forest, horror digital painting',
+  'demonio-fome': 'a hungry demon creature with big mouth in dark dungeon, dark fantasy horror art',
+  ceifador: 'a grim reaper skeleton with scythe and dark cloak, dark fantasy digital painting',
+  'olho-vazio': 'a giant floating eye with tentacles in dark void, cosmic horror digital painting',
+  boneco: 'a creepy cursed doll sitting in dark room, horror digital painting',
+};
+async function imagemPet(id) {
+  try {
+    const dir = path.join(__dirname, 'pets-img');
+    const arq = path.join(dir, `${id}.jpg`);
+    if (fs.existsSync(arq) && fs.statSync(arq).size > 5000) return fs.readFileSync(arq);
+    const prompt = PROMPTS_PETS[id] || 'dark fantasy creature portrait, digital painting';
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&seed=${[...id].reduce((a, c) => a + c.charCodeAt(0), 0)}&nologo=true`;
+    for (let tentativa = 0; tentativa < 3; tentativa++) {
+      const resp = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      const buf = Buffer.from(await resp.arrayBuffer());
+      if (resp.ok && buf.length > 5000 && buf[0] === 0xff && buf[1] === 0xd8) {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(arq, buf);
+        return buf;
+      }
+      await new Promise((r) => setTimeout(r, 20000));
+    }
+  } catch {}
+  return null;
+}
 // Card dos 3 pets em uso (#pet): imagem bem feita com os tres lado a lado.
 async function cardPetsAtivos(jog, nomeJogador) {
   const esc = (x) => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const ativos = petsAtivosAnomalia(jog).slice(0, 3);
+  const imagensPets = {};
+  for (const idPet of ativos) { imagensPets[idPet] = await imagemPet(idPet); }
   const cores = { comum: '#9ca3af', incomum: '#22c55e', raro: '#3b82f6', epico: '#a855f7', lendario: '#f59e0b', mitico: '#ec4899' };
   const slots = [0, 1, 2].map((i) => {
     const id = ativos[i];
@@ -6602,7 +6654,7 @@ async function cardPetsAtivos(jog, nomeJogador) {
     const palavras = desc.split(/\s+/); const linhas = []; let linha = '';
     for (const p of palavras) { if ((linha + ' ' + p).trim().length > 30) { linhas.push(linha.trim()); linha = p; } else linha += ' ' + p; }
     if (linha.trim()) linhas.push(linha.trim());
-    return `<g transform="translate(${x} 190)"><rect width="330" height="400" rx="28" fill="#111827" stroke="${cor}" stroke-width="5"/><circle cx="165" cy="130" r="88" fill="#1f2937" stroke="${cor}" stroke-width="3"/>${shiny ? '<text x="165" y="52" text-anchor="middle" font-size="30" fill="#fde68a" font-family="sans-serif" font-weight="bold">★ SHINY ★</text>' : ''}<text x="165" y="168" text-anchor="middle" font-size="96" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(inicial)}</text><g fill="${cor}" opacity="0.85"><ellipse cx="165" cy="205" rx="16" ry="12"/><circle cx="138" cy="188" r="7"/><circle cx="156" cy="180" r="7"/><circle cx="176" cy="180" r="7"/><circle cx="193" cy="188" r="7"/></g><text x="165" y="272" text-anchor="middle" font-size="30" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 24))}</text><text x="165" y="306" text-anchor="middle" font-size="22" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(textoRaridade(it.raridade).replace(/[^A-Za-zÀ-ÿ ]/g, '').trim().toUpperCase())}</text>${linhas.slice(0, 2).map((l, j) => `<text x="165" y="${340 + j * 26}" text-anchor="middle" font-size="19" fill="#d1d5db" font-family="sans-serif">${esc(l.slice(0, 34))}</text>`).join('')}</g>`;
+    return `<g transform="translate(${x} 190)"><rect width="330" height="400" rx="28" fill="#111827" stroke="${cor}" stroke-width="5"/><circle cx="165" cy="130" r="88" fill="#1f2937" stroke="${cor}" stroke-width="3"/>${imagensPets[id] ? `<clipPath id="clip-${id}"><circle cx="165" cy="130" r="84"/></clipPath><image href="data:image/jpeg;base64,${imagensPets[id].toString('base64')}" x="81" y="46" width="168" height="168" clip-path="url(#clip-${id})" preserveAspectRatio="xMidYMid slice"/>` : ''}${shiny ? '<text x="165" y="52" text-anchor="middle" font-size="30" fill="#fde68a" font-family="sans-serif" font-weight="bold">★ SHINY ★</text>' : ''}${imagensPets[id] ? '' : `<text x="165" y="168" text-anchor="middle" font-size="96" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(inicial)}</text>`}<g fill="${cor}" opacity="0.85"><ellipse cx="165" cy="205" rx="16" ry="12"/><circle cx="138" cy="188" r="7"/><circle cx="156" cy="180" r="7"/><circle cx="176" cy="180" r="7"/><circle cx="193" cy="188" r="7"/></g><text x="165" y="272" text-anchor="middle" font-size="30" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 24))}</text><text x="165" y="306" text-anchor="middle" font-size="22" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(textoRaridade(it.raridade).replace(/[^A-Za-zÀ-ÿ ]/g, '').trim().toUpperCase())}</text>${linhas.slice(0, 2).map((l, j) => `<text x="165" y="${340 + j * 26}" text-anchor="middle" font-size="19" fill="#d1d5db" font-family="sans-serif">${esc(l.slice(0, 34))}</text>`).join('')}</g>`;
   }).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="92" text-anchor="middle" font-size="44" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="4">MEUS PETS</text><text x="600" y="140" text-anchor="middle" font-size="28" fill="#e5e7eb" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 30))} · em uso ${ativos.length}/3</text>${slots}<text x="600" y="665" text-anchor="middle" font-size="22" fill="#9ca3af" font-family="sans-serif">só o efeito dos 3 em uso vale · #meuspets pra ver todos</text></svg>`;
   try { const { default: sharp } = await import('sharp'); return await sharp(Buffer.from(svg)).png().toBuffer(); } catch {}
