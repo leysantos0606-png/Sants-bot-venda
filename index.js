@@ -7215,6 +7215,14 @@ function sortearIndiceEventoAnomalia() {
   if (eventoNatalAtivo() && Math.random() < 0.5) return INDICE_NATAL_EV + Math.floor(Math.random() * ANOMALIAS_NATAL.length);
   return Math.floor(Math.random() * INDICE_NATAL_EV);
 }
+// Sorteio ponderado por raridade: quanto maior, mais dificil de vir.
+const PESO_RARIDADE_DROP = { comum: 40, incomum: 30, raro: 18, epico: 9, lendario: 2.5, mitico: 0.5 };
+function sortearPorRaridade(itens, raridadeDe) {
+  const pesos = itens.map((it) => PESO_RARIDADE_DROP[String(raridadeDe(it) || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')] || 10);
+  let r = Math.random() * pesos.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < itens.length; i++) { r -= pesos[i]; if (r <= 0) return itens[i]; }
+  return itens[itens.length - 1];
+}
 // DROPS aleatorios no #anomalia: 15% de chance de cair algo extra junto.
 function rolarDropAnomalia(jog) {
   if (Math.random() >= 0.15) return '';
@@ -7240,7 +7248,7 @@ function rolarDropAnomalia(jog) {
     texto = `\n🎁 *DROP!* Uma *🧪 Poção de XP* rolou até seus pés! Usa com #usar poção de XP`;
   } else if (r < 92) {
     const itens = LOJA_ANOMALIA.filter((i) => (i.cat === 'Amuletos' || i.cat === 'Armas') && i.preco <= 60000 && i.uso === 'passivo');
-    const item = itens[Math.floor(Math.random() * itens.length)];
+    const item = sortearPorRaridade(itens, (i) => i.raridade);
     const catKey = item.cat === 'Armas' ? 'armas' : 'amuletos';
     if (Array.isArray(loja[catKey]) && !loja[catKey].includes(item.id)) {
       loja[catKey].push(item.id);
@@ -7252,7 +7260,7 @@ function rolarDropAnomalia(jog) {
   } else if (r < 97) {
     const espadasDrop = Object.entries(LOJA_RPG).filter(([id, it]) => it.dropOnly && !(jog.inventario && jog.inventario[id] > 0));
     if (espadasDrop.length && Math.random() < 0.5) {
-      const [idEsp, esp] = espadasDrop[Math.floor(Math.random() * espadasDrop.length)];
+      const [idEsp, esp] = sortearPorRaridade(espadasDrop, ([, it]) => it.raridade);
       if (!jog.inventario) jog.inventario = {};
       jog.inventario[idEsp] = (jog.inventario[idEsp] || 0) + 1;
       texto = `\n🎁 *DROP ÉPICO!* Uma espada de outro mundo caiu da anomalia: *${esp.emoji} ${esp.nome}*! Equipa com #equipar ${esp.nome.toLowerCase()} ⚔️`;
@@ -7261,7 +7269,7 @@ function rolarDropAnomalia(jog) {
     }
     const petsDrop = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets' && !loja.pets.includes(i.id));
     if (petsDrop.length && loja.pets.length < 10) {
-      const pet = petsDrop[Math.floor(Math.random() * petsDrop.length)];
+      const pet = sortearPorRaridade(petsDrop, (i) => i.raridade);
       loja.pets.push(pet.id);
       if (petsAtivosAnomalia(jog).length < 3) petsAtivosAnomalia(jog).push(pet.id);
       texto = `\n🎁 *DROP ÉPICO!* Um pet caiu da anomalia direto pra você: *${pet.nome}*! 🐾`;
