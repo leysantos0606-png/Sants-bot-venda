@@ -6631,7 +6631,7 @@ function bonusEquipRpgAnomalia(jog) {
     const eq = jog?.equipamentos || {};
     const arma = LOJA_RPG[eq.arma], arm = LOJA_RPG[eq.armadura], ac = LOJA_RPG[eq.acessorio];
     return {
-      finalBom: Math.min(0.15, Math.floor((arm?.defesa || 0) / 2) / 100) + Math.min(0.10, Math.floor(Math.max(0, arma?.ataque || 0) / 3) / 100),
+      finalBom: Math.min(0.15, Math.floor((arm?.defesa || 0) / 2) / 100) + Math.min(0.10, Math.floor(Math.max(0, arma?.ataque || 0) / 3) / 100) + (arma?.cursedBoa === 'final-bom' ? 0.10 : 0),
       premioPct: (ac?.critico || 0) / 100,
       danoChefe: Math.floor(Math.max(0, arma?.ataque || 0) / 4),
       reducaoChefe: Math.min(8, Math.floor((arm?.defesa || 0) / 5)),
@@ -6648,7 +6648,7 @@ function bonusOuroLendario(jog) {
     const eq = jog?.equipamentos || {};
     const ids = [eq.arma, eq.armadura, eq.acessorio].filter(Boolean);
     return {
-      lendaria: (ids.includes('anel-portal') ? 4 : 0) + (ids.includes('olho-ouro') ? 2 : 0),
+      lendaria: (ids.includes('anel-portal') ? 4 : 0) + (ids.includes('olho-ouro') ? 2 : 0) + (ids.includes('espada-lanterna-cursed') ? 2 : 0),
       anulaCursed: ids.includes('amuleto-ouro-puro'),
       protegeEntidade: ids.includes('coroa-sol'),
       goldLendaria: ids.includes('coroa-sol') ? 150 : 0,
@@ -7208,11 +7208,11 @@ function eventoNatalAtivo(agora = Date.now()) {
 const PRESENTES_NATAL_PETS = ['gato', 'morcego', 'fantasminha', 'freddy', 'huggy', 'enderman'];
 // 🎄 Sorteio natalino: durante o evento, 30% de cair ambiente/evento de Natal.
 function sortearIndiceLabirintoAnomalia() {
-  if (eventoNatalAtivo() && Math.random() < 0.3) return INDICE_NATAL_LAB + Math.floor(Math.random() * LABIRINTOS_NATAL.length);
+  if (eventoNatalAtivo() && Math.random() < 0.5) return INDICE_NATAL_LAB + Math.floor(Math.random() * LABIRINTOS_NATAL.length);
   return Math.floor(Math.random() * INDICE_NATAL_LAB);
 }
 function sortearIndiceEventoAnomalia() {
-  if (eventoNatalAtivo() && Math.random() < 0.3) return INDICE_NATAL_EV + Math.floor(Math.random() * ANOMALIAS_NATAL.length);
+  if (eventoNatalAtivo() && Math.random() < 0.5) return INDICE_NATAL_EV + Math.floor(Math.random() * ANOMALIAS_NATAL.length);
   return Math.floor(Math.random() * INDICE_NATAL_EV);
 }
 function abrirPresenteNatal(jog) {
@@ -10984,6 +10984,7 @@ async function iniciar() {
           }
         }
         // Habilidade da classe: regeneração por rodada (só enquanto os dois estão de pé).
+        if (jogCh.equipamentos?.arma === 'espada-sangue-cursed' && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 8); textoCh += `\n🩸 Sua Espada Cursed de Sangue roubou vida do chefe (+8 HP)!`; }
         const habRegenCh = bonusHabilidadeClasse(jogCh, 'regen');
         if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
         // Aura amaldicoada: 20% de chance por rodada de te tirar HP ou curar o chefe.
@@ -12796,6 +12797,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               const bEqAn = bonusEquipRpgAnomalia(jogAn);
               if (bEqAn.danoChefe > 0 && Math.random() < 0.25) {
                 avisoEntidadeAn += ` Ele tentou roubar, mas você sacou sua *${bEqAn.nomeArma}* e ele recuou!`;
+              } else if (jogAn.equipamentos?.arma === 'espada-correntes-cursed') {
+                avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas sua *Espada Cursed das Correntes* tilintou no escuro... e a entidade fugiu. ⛓️';
               } else if (temPetAtivoAnomalia(jogAn, 'haruzinho')) {
                 avisoEntidadeAn += ' Ele tentou roubar suas moedas, mas seu *Haruzinho* apareceu no escuro com as correntes... e a entidade fugiu. 🌑';
               } else if (temPetAtivoAnomalia(jogAn, 'freddy') && Math.random() < bonusPetAnomalia(jogAn, 'freddy', 0.5)) {
@@ -12814,7 +12817,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // Progressao da anomalia nunca pode se perder: salva na hora (jogadas, evidencia, Peixe).
         try { salvarRpg(CAMINHO_RPG, RPG); } catch {}
         // 🎄 Natal: 10% de chance de vir um presente em vez da anomalia (só até 25/12).
-        if (eventoNatalAtivo() && Math.random() < 0.10) {
+        if (eventoNatalAtivo() && Math.random() < 0.20) {
           await responder(`${abrirPresenteNatal(jogAn)}${avisoEntidadeAn}`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Presente de Natal! Em vez de uma anomalia, caiu um presente na sua cabeça! Abre e vê o que veio dentro!'); } catch {} }
           return;
