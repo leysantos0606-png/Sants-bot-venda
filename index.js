@@ -3501,65 +3501,65 @@ async function iniciarPartidaAmong(jogo) {
 const SKINS_JOGOS = {
   uno: {
     padrao: { nome: '🃏 Clássico', preco: 0, cores: { vermelho: '🟥', azul: '🟦', verde: '🟩', amarelo: '🟨' } },
-    coracoes: { nome: '❤️ Corações', preco: 15000, cores: { vermelho: '❤️', azul: '💙', verde: '💚', amarelo: '💛' } },
-    frutas: { nome: '🍎 Frutas', preco: 24000, cores: { vermelho: '🍎', azul: '🫐', verde: '🍏', amarelo: '🍌' } },
-    neon: { nome: '🩷 Neon', preco: 30000, cores: { vermelho: '🩷', azul: '🩵', verde: '💚', amarelo: '💛' } },
-    gemas: { nome: '💎 Gemas', preco: 45000, cores: { vermelho: '♦️', azul: '🔷', verde: '🟢', amarelo: '⭐' } },
+    coracoes: { nome: '❤️ Corações', preco: 25000, cores: { vermelho: '❤️', azul: '💙', verde: '💚', amarelo: '💛' } },
+    frutas: { nome: '🍎 Frutas', preco: 40000, cores: { vermelho: '🍎', azul: '🫐', verde: '🍏', amarelo: '🍌' } },
+    neon: { nome: '🩷 Neon', preco: 50000, cores: { vermelho: '🩷', azul: '🩵', verde: '💚', amarelo: '💛' } },
+    gemas: { nome: '💎 Gemas', preco: 75000, cores: { vermelho: '♦️', azul: '🔷', verde: '🟢', amarelo: '⭐' } },
   },
   buckshot: {
     padrao: { nome: '🔫 Dealer Sem Rosto', preco: 0, emoji: '🔫', arma: 'espingarda' },
-    dourada: { nome: '✨ Espingarda Dourada', preco: 30000, emoji: '✨', arma: 'espingarda dourada' },
-    fantasma: { nome: '👻 Espingarda Fantasma', preco: 36000, emoji: '👻', arma: 'espingarda fantasma' },
-    neon: { nome: '💜 Buckshot Neon', preco: 36000, emoji: '💜', arma: 'espingarda neon' },
-    pirata: { nome: '🏴‍☠️ Buckshot Pirata', preco: 45000, emoji: '🏴‍☠️', arma: 'bacamarte pirata' },
-    natal: { nome: '🎄 Buckshot de Natal', preco: 45000, emoji: '🎄', arma: 'espingarda natalina' },
+    dourada: { nome: '✨ Espingarda Dourada', preco: 50000, emoji: '✨', arma: 'espingarda dourada' },
+    fantasma: { nome: '👻 Espingarda Fantasma', preco: 60000, emoji: '👻', arma: 'espingarda fantasma' },
+    neon: { nome: '💜 Buckshot Neon', preco: 60000, emoji: '💜', arma: 'espingarda neon' },
+    pirata: { nome: '🏴‍☠️ Buckshot Pirata', preco: 75000, emoji: '🏴‍☠️', arma: 'bacamarte pirata' },
+    natal: { nome: '🎄 Buckshot de Natal', preco: 75000, emoji: '🎄', arma: 'espingarda natalina' },
   },
   amongus: {
     nave: { nome: '🚀 Nave da Lanterna', preco: 0, locais: ['Elétrica', 'Refeitório', 'Enfermaria', 'Motor', 'Comunicações', 'Oxigênio', 'Navegação', 'Armazém', 'Reator', 'Escudos'] },
-    mansao: { nome: '🏚️ Mansão Assombrada', preco: 24000, locais: ['Biblioteca', 'Cozinha', 'Porão', 'Sótão', 'Sala de Jantar', 'Jardim', 'Escritório', 'Capela', 'Adega', 'Quarto Principal'] },
-    hospital: { nome: '🏥 Hospital Abandonado', preco: 30000, locais: ['Emergência', 'UTI', 'Necrotério', 'Farmácia', 'Centro Cirúrgico', 'Recepção', 'Enfermaria', 'Raio-X', 'Ambulância', 'Berçário'] },
-    escola: { nome: '🏫 Escola à Noite', preco: 30000, locais: ['Sala de Aula', 'Biblioteca', 'Ginásio', 'Cantina', 'Laboratório', 'Diretoria', 'Banheiro', 'Pátio', 'Auditório', 'Corredor'] },
-    navio: { nome: '🏴‍☠️ Navio Pirata', preco: 45000, locais: ['Convés', 'Porão', 'Cabine do Capitão', 'Cozinha', 'Mastro', 'Arsenal', 'Adega', 'Proa', 'Popa', 'Bote'] },
-    castelo: { nome: '🏰 Castelo Amaldiçoado', preco: 45000, locais: ['Salão do Trono', 'Masmorra', 'Torre', 'Capela', 'Cozinha', 'Biblioteca', 'Jardim', 'Arsenal', 'Aposentos', 'Catacumbas'] },
+    mansao: { nome: '🏚️ Mansão Assombrada', preco: 40000, locais: ['Biblioteca', 'Cozinha', 'Porão', 'Sótão', 'Sala de Jantar', 'Jardim', 'Escritório', 'Capela', 'Adega', 'Quarto Principal'] },
+    hospital: { nome: '🏥 Hospital Abandonado', preco: 50000, locais: ['Emergência', 'UTI', 'Necrotério', 'Farmácia', 'Centro Cirúrgico', 'Recepção', 'Enfermaria', 'Raio-X', 'Ambulância', 'Berçário'] },
+    escola: { nome: '🏫 Escola à Noite', preco: 50000, locais: ['Sala de Aula', 'Biblioteca', 'Ginásio', 'Cantina', 'Laboratório', 'Diretoria', 'Banheiro', 'Pátio', 'Auditório', 'Corredor'] },
+    navio: { nome: '🏴‍☠️ Navio Pirata', preco: 75000, locais: ['Convés', 'Porão', 'Cabine do Capitão', 'Cozinha', 'Mastro', 'Arsenal', 'Adega', 'Proa', 'Popa', 'Bote'] },
+    castelo: { nome: '🏰 Castelo Amaldiçoado', preco: 75000, locais: ['Salão do Trono', 'Masmorra', 'Torre', 'Capela', 'Cozinha', 'Biblioteca', 'Jardim', 'Arsenal', 'Aposentos', 'Catacumbas'] },
   },
   lobisomem: {
     vila: { nome: '🌕 Vila da Lanterna', preco: 0, emoji: '🌕', lobo: '🐺 Lobisomem' },
-    medieval: { nome: '🏰 Vila Medieval', preco: 24000, emoji: '🏰', lobo: '🐺 Lobisomem' },
-    faroeste: { nome: '🤠 Faroeste', preco: 30000, emoji: '🤠', lobo: '🐺 Coyote Amaldiçoado' },
-    yokai: { nome: '👹 Vila Yokai', preco: 45000, emoji: '👹', lobo: '👹 Yokai' },
-    natal: { nome: '🎄 Vila de Natal', preco: 36000, emoji: '🎄', lobo: '👹 Krampus' },
+    medieval: { nome: '🏰 Vila Medieval', preco: 40000, emoji: '🏰', lobo: '🐺 Lobisomem' },
+    faroeste: { nome: '🤠 Faroeste', preco: 50000, emoji: '🤠', lobo: '🐺 Coyote Amaldiçoado' },
+    yokai: { nome: '👹 Vila Yokai', preco: 75000, emoji: '👹', lobo: '👹 Yokai' },
+    natal: { nome: '🎄 Vila de Natal', preco: 60000, emoji: '🎄', lobo: '👹 Krampus' },
   },
   royale: {
     anomalia: { nome: '⚔️ Arena da Anomalia', preco: 0, emoji: '⚔️' },
-    coliseu: { nome: '🏛️ Coliseu', preco: 24000, emoji: '🏛️' },
-    ilha: { nome: '🏝️ Ilha Deserta', preco: 30000, emoji: '🏝️' },
-    espaco: { nome: '🛸 Estação Espacial', preco: 45000, emoji: '🛸' },
+    coliseu: { nome: '🏛️ Coliseu', preco: 40000, emoji: '🏛️' },
+    ilha: { nome: '🏝️ Ilha Deserta', preco: 50000, emoji: '🏝️' },
+    espaco: { nome: '🛸 Estação Espacial', preco: 75000, emoji: '🛸' },
   },
   corrida: {
     floresta: { nome: '🌲 Pista da Floresta', preco: 0, emoji: '🌲' },
-    praia: { nome: '🏖️ Pista da Praia', preco: 15000, emoji: '🏖️' },
-    cidade: { nome: '🏙️ Pista da Cidade', preco: 24000, emoji: '🏙️' },
-    neve: { nome: '❄️ Pista de Neve', preco: 30000, emoji: '❄️' },
-    vulcao: { nome: '🌋 Pista do Vulcão', preco: 45000, emoji: '🌋' },
+    praia: { nome: '🏖️ Pista da Praia', preco: 25000, emoji: '🏖️' },
+    cidade: { nome: '🏙️ Pista da Cidade', preco: 40000, emoji: '🏙️' },
+    neve: { nome: '❄️ Pista de Neve', preco: 50000, emoji: '❄️' },
+    vulcao: { nome: '🌋 Pista do Vulcão', preco: 75000, emoji: '🌋' },
   },
   termo: {
     classico: { nome: '🟩 Clássico', preco: 0, certo: '🟩', quase: '🟨', errado: '⬛' },
-    roxo: { nome: '🟪 Roxo', preco: 9000, certo: '🟪', quase: '🟧', errado: '⬛' },
-    coracoes: { nome: '❤️ Corações', preco: 15000, certo: '❤️', quase: '💛', errado: '🖤' },
-    estrelas: { nome: '⭐ Estrelas', preco: 24000, certo: '⭐', quase: '🌙', errado: '🌑' },
-    fogo: { nome: '🔥 Fogo', preco: 30000, certo: '🔥', quase: '✨', errado: '🌑' },
+    roxo: { nome: '🟪 Roxo', preco: 15000, certo: '🟪', quase: '🟧', errado: '⬛' },
+    coracoes: { nome: '❤️ Corações', preco: 25000, certo: '❤️', quase: '💛', errado: '🖤' },
+    estrelas: { nome: '⭐ Estrelas', preco: 40000, certo: '⭐', quase: '🌙', errado: '🌑' },
+    fogo: { nome: '🔥 Fogo', preco: 50000, certo: '🔥', quase: '✨', errado: '🌑' },
   },
   milhao: {
     classico: { nome: '💰 Clássico', preco: 0, emoji: '💰' },
-    cassino: { nome: '🎰 Cassino', preco: 15000, emoji: '🎰' },
-    tesouro: { nome: '💎 Tesouro', preco: 30000, emoji: '💎' },
-    natal: { nome: '🎄 Natal', preco: 24000, emoji: '🎄' },
+    cassino: { nome: '🎰 Cassino', preco: 25000, emoji: '🎰' },
+    tesouro: { nome: '💎 Tesouro', preco: 50000, emoji: '💎' },
+    natal: { nome: '🎄 Natal', preco: 40000, emoji: '🎄' },
   },
   detetive: {
     classico: { nome: '🕵️ Clássico', preco: 0, emoji: '🕵️' },
-    noturno: { nome: '🌙 Detetive Noturno', preco: 15000, emoji: '🌙' },
-    cavalheiro: { nome: '🎩 Cavalheiro', preco: 24000, emoji: '🎩' },
-    fantasma: { nome: '👻 Detetive Fantasma', preco: 36000, emoji: '👻' },
+    noturno: { nome: '🌙 Detetive Noturno', preco: 25000, emoji: '🌙' },
+    cavalheiro: { nome: '🎩 Cavalheiro', preco: 40000, emoji: '🎩' },
+    fantasma: { nome: '👻 Detetive Fantasma', preco: 60000, emoji: '👻' },
   },
 };
 const EVENTOS_ROYALE_SKIN = {
@@ -4547,21 +4547,21 @@ const SABORES_SALGADINHO = [
 // Skins dos Salgadinhos: trocam o tema dos itens de cada jogador.
 const SKINS_SALGADINHO = {
   salgadinhos: { nome: '🍟 Salgadinhos', emoji: '🍟', preco: 0, itens: ['Churrasco', 'Queijo', 'Cebola', 'Pimenta', 'Presunto', 'Bacon', 'Requeijão', 'Pizza', 'Frango', 'Milho', 'Tomate', 'Salsa'] },
-  docinhos: { nome: '🧁 Docinhos', emoji: '🧁', preco: 15000, itens: ['Brigadeiro', 'Beijinho', 'Morango', 'Chocolate', 'Baunilha', 'Limão', 'Maracujá', 'Coco', 'Amendoim', 'Cereja', 'Menta', 'Caramelo'] },
-  pizzas: { nome: '🍕 Pizzas', emoji: '🍕', preco: 15000, itens: ['Calabresa', 'Mussarela', 'Portuguesa', 'Margherita', 'Frango Catupiry', 'Quatro Queijos', 'Pepperoni', 'Bacon', 'Palmito', 'Atum', 'Napolitana', 'Chocolate'] },
-  donuts: { nome: '🍩 Donuts', emoji: '🍩', preco: 24000, itens: ['Glacê Rosa', 'Chocolate', 'Morango', 'Baunilha', 'Caramelo', 'Granulado', 'Doce de Leite', 'Limão', 'Café', 'Menta', 'Cereja', 'Açúcar'] },
-  lanches: { nome: '🍔 Lanches', emoji: '🍔', preco: 24000, itens: ['X-Burger', 'X-Bacon', 'X-Salada', 'X-Tudo', 'Cheddar', 'Frango Crispy', 'Barbecue', 'Veggie', 'Duplo', 'Picante', 'Caseiro', 'Especial'] },
-  sushis: { nome: '🍣 Sushis', emoji: '🍣', preco: 36000, itens: ['Salmão', 'Atum', 'Camarão', 'Kani', 'Polvo', 'Peixe Branco', 'Salmão Skin', 'Philadelphia', 'Califórnia', 'Hot Roll', 'Niguiri', 'Temaki'] },
-  pocoes: { nome: '🧪 Poções', emoji: '🧪', preco: 36000, itens: ['Poção Vermelha', 'Poção Azul', 'Poção Verde', 'Poção Roxa', 'Poção Dourada', 'Poção Negra', 'Poção Rosa', 'Poção Turquesa', 'Poção Laranja', 'Poção Branca', 'Poção Cinza', 'Poção Violeta'] },
-  presentes: { nome: '🎁 Presentes', emoji: '🎁', preco: 45000, itens: ['Caixa Vermelha', 'Caixa Azul', 'Caixa Verde', 'Caixa Dourada', 'Caixa Rosa', 'Caixa Roxa', 'Caixa Prata', 'Caixa Preta', 'Caixa Branca', 'Caixa Laranja', 'Caixa Turquesa', 'Caixa Violeta'] },
-  aboboras: { nome: '🎃 Abóboras', emoji: '🎃', preco: 45000, itens: ['Abóbora Risonha', 'Abóbora Assustadora', 'Abóbora Zumbi', 'Abóbora Vampira', 'Abóbora Fantasma', 'Abóbora Bruxa', 'Abóbora Múmia', 'Abóbora Esqueleto', 'Abóbora Demônio', 'Abóbora Gato Preto', 'Abóbora Morcego', 'Abóbora Aranha'] },
-  tesouros: { nome: '💎 Tesouros', emoji: '💎', preco: 60000, itens: ['Rubi', 'Safira', 'Esmeralda', 'Diamante', 'Ametista', 'Topázio', 'Opala', 'Turquesa', 'Jade', 'Ônix', 'Pérola', 'Âmbar'] },
+  docinhos: { nome: '🧁 Docinhos', emoji: '🧁', preco: 25000, itens: ['Brigadeiro', 'Beijinho', 'Morango', 'Chocolate', 'Baunilha', 'Limão', 'Maracujá', 'Coco', 'Amendoim', 'Cereja', 'Menta', 'Caramelo'] },
+  pizzas: { nome: '🍕 Pizzas', emoji: '🍕', preco: 25000, itens: ['Calabresa', 'Mussarela', 'Portuguesa', 'Margherita', 'Frango Catupiry', 'Quatro Queijos', 'Pepperoni', 'Bacon', 'Palmito', 'Atum', 'Napolitana', 'Chocolate'] },
+  donuts: { nome: '🍩 Donuts', emoji: '🍩', preco: 40000, itens: ['Glacê Rosa', 'Chocolate', 'Morango', 'Baunilha', 'Caramelo', 'Granulado', 'Doce de Leite', 'Limão', 'Café', 'Menta', 'Cereja', 'Açúcar'] },
+  lanches: { nome: '🍔 Lanches', emoji: '🍔', preco: 40000, itens: ['X-Burger', 'X-Bacon', 'X-Salada', 'X-Tudo', 'Cheddar', 'Frango Crispy', 'Barbecue', 'Veggie', 'Duplo', 'Picante', 'Caseiro', 'Especial'] },
+  sushis: { nome: '🍣 Sushis', emoji: '🍣', preco: 60000, itens: ['Salmão', 'Atum', 'Camarão', 'Kani', 'Polvo', 'Peixe Branco', 'Salmão Skin', 'Philadelphia', 'Califórnia', 'Hot Roll', 'Niguiri', 'Temaki'] },
+  pocoes: { nome: '🧪 Poções', emoji: '🧪', preco: 60000, itens: ['Poção Vermelha', 'Poção Azul', 'Poção Verde', 'Poção Roxa', 'Poção Dourada', 'Poção Negra', 'Poção Rosa', 'Poção Turquesa', 'Poção Laranja', 'Poção Branca', 'Poção Cinza', 'Poção Violeta'] },
+  presentes: { nome: '🎁 Presentes', emoji: '🎁', preco: 75000, itens: ['Caixa Vermelha', 'Caixa Azul', 'Caixa Verde', 'Caixa Dourada', 'Caixa Rosa', 'Caixa Roxa', 'Caixa Prata', 'Caixa Preta', 'Caixa Branca', 'Caixa Laranja', 'Caixa Turquesa', 'Caixa Violeta'] },
+  aboboras: { nome: '🎃 Abóboras', emoji: '🎃', preco: 75000, itens: ['Abóbora Risonha', 'Abóbora Assustadora', 'Abóbora Zumbi', 'Abóbora Vampira', 'Abóbora Fantasma', 'Abóbora Bruxa', 'Abóbora Múmia', 'Abóbora Esqueleto', 'Abóbora Demônio', 'Abóbora Gato Preto', 'Abóbora Morcego', 'Abóbora Aranha'] },
+  tesouros: { nome: '💎 Tesouros', emoji: '💎', preco: 100000, itens: ['Rubi', 'Safira', 'Esmeralda', 'Diamante', 'Ametista', 'Topázio', 'Opala', 'Turquesa', 'Jade', 'Ônix', 'Pérola', 'Âmbar'] },
 };
 const skinSalgadinho = (jog) => SKINS_SALGADINHO[jog.skin] || SKINS_SALGADINHO.salgadinhos;
 const LOJA_SALGADINHO = {
-  escudo: { nome: '🛡️ Escudo', preco: 900, desc: 'anula a próxima bomba' },
-  scanner: { nome: '🔍 Scanner', preco: 600, desc: 'revela se um salgadinho é bomba (use: #salgadinho scanner <nº>)' },
-  coracao: { nome: '❤️ Coração extra', preco: 1500, desc: '+1 coração (máx 4)' },
+  escudo: { nome: '🛡️ Escudo', preco: 1500, desc: 'anula a próxima bomba' },
+  scanner: { nome: '🔍 Scanner', preco: 1000, desc: 'revela se um salgadinho é bomba (use: #salgadinho scanner <nº>)' },
+  coracao: { nome: '❤️ Coração extra', preco: 2500, desc: '+1 coração (máx 4)' },
 };
 async function enviarSalg(jogo, texto, mentions = []) {
   await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
@@ -4807,41 +4807,41 @@ function gerarPortasDoors(eu) {
 // Skins dos jogos novos.
 SKINS_JOGOS.doors = {
   hotel: { nome: '🏨 Hotel da Lanterna', preco: 0, emoji: '🏨' },
-  mansao: { nome: '🏚️ Mansão Doors', preco: 24000, emoji: '🏚️' },
-  castelo: { nome: '🏰 Castelo Doors', preco: 36000, emoji: '🏰' },
-  espaco: { nome: '🛸 Estação Doors', preco: 45000, emoji: '🛸' },
+  mansao: { nome: '🏚️ Mansão Doors', preco: 40000, emoji: '🏚️' },
+  castelo: { nome: '🏰 Castelo Doors', preco: 60000, emoji: '🏰' },
+  espaco: { nome: '🛸 Estação Doors', preco: 75000, emoji: '🛸' },
 };
 SKINS_JOGOS.blackjack = {
   classico: { nome: '🃏 Mesa Clássica', preco: 0, emoji: '🃏' },
-  cassino: { nome: '🎰 Cassino Neon', preco: 24000, emoji: '🎰' },
-  ouro: { nome: '✨ Mesa de Ouro', preco: 45000, emoji: '✨' },
+  cassino: { nome: '🎰 Cassino Neon', preco: 40000, emoji: '🎰' },
+  ouro: { nome: '✨ Mesa de Ouro', preco: 75000, emoji: '✨' },
 };
 SKINS_JOGOS.penaltis = {
   classico: { nome: '⚽ Estádio Clássico', preco: 0, emoji: '⚽' },
-  maracana: { nome: '🏟️ Maracanã', preco: 24000, emoji: '🏟️' },
-  praia: { nome: '🏖️ Futebol de Praia', preco: 30000, emoji: '🏖️' },
+  maracana: { nome: '🏟️ Maracanã', preco: 40000, emoji: '🏟️' },
+  praia: { nome: '🏖️ Futebol de Praia', preco: 50000, emoji: '🏖️' },
 };
 SKINS_JOGOS.naval = {
   classico: { nome: '🚢 Frota Clássica', preco: 0, emoji: '🚢' },
-  pirata: { nome: '🏴‍☠️ Frota Pirata', preco: 30000, emoji: '🏴‍☠️' },
-  espacial: { nome: '🛸 Frota Espacial', preco: 45000, emoji: '🛸' },
+  pirata: { nome: '🏴‍☠️ Frota Pirata', preco: 50000, emoji: '🏴‍☠️' },
+  espacial: { nome: '🛸 Frota Espacial', preco: 75000, emoji: '🛸' },
 };
 SKINS_JOGOS.desastre = {
   classico: { nome: '🌪️ Desastres Clássicos', preco: 0, emoji: '🌪️' },
-  apocalipse: { nome: '☄️ Apocalipse', preco: 36000, emoji: '☄️' },
+  apocalipse: { nome: '☄️ Apocalipse', preco: 60000, emoji: '☄️' },
 };
 SKINS_JOGOS.esconde = {
   casa: { nome: '🏠 Casa da Sants', preco: 0, emoji: '🏠' },
-  escola: { nome: '🏫 Escola', preco: 24000, emoji: '🏫' },
-  floresta: { nome: '🌲 Floresta', preco: 30000, emoji: '🌲' },
+  escola: { nome: '🏫 Escola', preco: 40000, emoji: '🏫' },
+  floresta: { nome: '🌲 Floresta', preco: 50000, emoji: '🌲' },
 };
 SKINS_JOGOS.round6 = {
   classico: { nome: '🦑 Round 6 Clássico', preco: 0, emoji: '🦑' },
-  dourado: { nome: '✨ Round Dourado', preco: 45000, emoji: '✨' },
+  dourado: { nome: '✨ Round Dourado', preco: 75000, emoji: '✨' },
 };
 SKINS_JOGOS.encadeada = {
   classico: { nome: '🔗 Clássico', preco: 0, emoji: '🔗' },
-  fogo: { nome: '🔥 Palavra de Fogo', preco: 24000, emoji: '🔥' },
+  fogo: { nome: '🔥 Palavra de Fogo', preco: 40000, emoji: '🔥' },
 };
 
 // --- Pênaltis ---
@@ -5562,34 +5562,34 @@ async function iniciarEncadeada(jogo) {
 // --- Skins da leva nova ---
 SKINS_JOGOS.granny = {
   casa: { nome: '👵 Casa da Granny', preco: 0, emoji: '👵' },
-  mansao: { nome: '🏚️ Mansão da Granny', preco: 30000, emoji: '🏚️' },
-  natal: { nome: '🎄 Granny de Natal', preco: 36000, emoji: '🎄' },
+  mansao: { nome: '🏚️ Mansão da Granny', preco: 50000, emoji: '🏚️' },
+  natal: { nome: '🎄 Granny de Natal', preco: 60000, emoji: '🎄' },
 };
 SKINS_JOGOS.minado = {
   classico: { nome: '💣 Campo Clássico', preco: 0, emoji: '💣' },
-  ouro: { nome: '✨ Campo de Ouro', preco: 30000, emoji: '✨' },
+  ouro: { nome: '✨ Campo de Ouro', preco: 50000, emoji: '✨' },
 };
 SKINS_JOGOS.torre = {
   inferno: { nome: '🗼 Torre do Inferno', preco: 0, emoji: '🗼' },
-  gelo: { nome: '❄️ Torre de Gelo', preco: 30000, emoji: '❄️' },
-  ceu: { nome: '☁️ Torre do Céu', preco: 45000, emoji: '☁️' },
+  gelo: { nome: '❄️ Torre de Gelo', preco: 50000, emoji: '❄️' },
+  ceu: { nome: '☁️ Torre do Céu', preco: 75000, emoji: '☁️' },
 };
 SKINS_JOGOS.espiao = {
   classico: { nome: '🕵️ Espião Clássico', preco: 0, emoji: '🕵️' },
-  noir: { nome: '🎩 Espião Noir', preco: 30000, emoji: '🎩' },
+  noir: { nome: '🎩 Espião Noir', preco: 50000, emoji: '🎩' },
 };
 SKINS_JOGOS.zumbi = {
   classico: { nome: '🧟 Apocalipse Clássico', preco: 0, emoji: '🧟' },
-  natal: { nome: '🎄 Zumbis de Natal', preco: 36000, emoji: '🎄' },
+  natal: { nome: '🎄 Zumbis de Natal', preco: 60000, emoji: '🎄' },
 };
 SKINS_JOGOS.poker = {
   classico: { nome: '🂡 Mesa Clássica', preco: 0, emoji: '🂡' },
-  cassino: { nome: '🎰 Cassino Neon', preco: 30000, emoji: '🎰' },
-  ouro: { nome: '✨ Mesa de Ouro', preco: 45000, emoji: '✨' },
+  cassino: { nome: '🎰 Cassino Neon', preco: 50000, emoji: '🎰' },
+  ouro: { nome: '✨ Mesa de Ouro', preco: 75000, emoji: '✨' },
 };
 SKINS_JOGOS.fazenda = {
   classica: { nome: '🌾 Fazendinha Clássica', preco: 0, emoji: '🌾' },
-  magica: { nome: '✨ Fazenda Mágica', preco: 36000, emoji: '✨' },
+  magica: { nome: '✨ Fazenda Mágica', preco: 60000, emoji: '✨' },
 };
 
 // --- Granny ---
@@ -6376,14 +6376,14 @@ async function rodadaEmoji(jogo) {
 
 // Itens raros EXCLUSIVOS do leilão: não vendem em nenhuma loja, só no #leilao.
 const ITENS_LEILAO = [
-  { id: 'chave-cofre', cat: 'Leilão', nome: '🗝️ Chave do Cofre Eterno', preco: 120000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: todo enigma certo paga +1.000 moedas a mais, pra sempre.', uso: 'exclusivo' },
-  { id: 'lanterna-negra', cat: 'Leilão', nome: '🏮 Lanterna Negra da Sants', preco: 240000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: +25% de final bom no labirinto e +15 de dano no chefe.', uso: 'exclusivo' },
-  { id: 'coracao-entidade', cat: 'Leilão', nome: '🩸 Coração da Entidade', preco: 210000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: escape dos Backrooms paga +3.000 e a entidade perseguidora NUNCA rouba suas moedas.', uso: 'exclusivo' },
-  { id: 'olho-juizo', cat: 'Leilão', nome: '👁️ Olho do Juízo', preco: 270000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: +5% de chance de anomalia lendária em toda jogada (dobra a chance base!).', uso: 'exclusivo' },
-  { id: 'escama-dragao', cat: 'Leilão', nome: '🐉 Escama do Dragão Ancião', preco: 180000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: prêmio de enigma +50%, pra sempre.', uso: 'exclusivo' },
-  { id: 'ampulheta-fim', cat: 'Leilão', nome: '⏳ Ampulheta do Fim', preco: 105000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: +1 tentativa em todo enigma da anomalia.', uso: 'exclusivo' },
-  { id: 'diamante-vazio', cat: 'Leilão', nome: '💎 Diamante do Vazio', preco: 225000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: toda anomalia lendária paga +200 Gold a mais.', uso: 'exclusivo' },
-  { id: 'mascara-andarilho', cat: 'Leilão', nome: '🎭 Máscara do Andarilho', preco: 165000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: 50% de anular qualquer efeito cursed negativo e +10% de final bom. O Haru aprova.', uso: 'exclusivo' },
+  { id: 'chave-cofre', cat: 'Leilão', nome: '🗝️ Chave do Cofre Eterno', preco: 200000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: todo enigma certo paga +1.000 moedas a mais, pra sempre.', uso: 'exclusivo' },
+  { id: 'lanterna-negra', cat: 'Leilão', nome: '🏮 Lanterna Negra da Sants', preco: 400000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: +25% de final bom no labirinto e +15 de dano no chefe.', uso: 'exclusivo' },
+  { id: 'coracao-entidade', cat: 'Leilão', nome: '🩸 Coração da Entidade', preco: 350000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: escape dos Backrooms paga +3.000 e a entidade perseguidora NUNCA rouba suas moedas.', uso: 'exclusivo' },
+  { id: 'olho-juizo', cat: 'Leilão', nome: '👁️ Olho do Juízo', preco: 450000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: +5% de chance de anomalia lendária em toda jogada (dobra a chance base!).', uso: 'exclusivo' },
+  { id: 'escama-dragao', cat: 'Leilão', nome: '🐉 Escama do Dragão Ancião', preco: 300000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: prêmio de enigma +50%, pra sempre.', uso: 'exclusivo' },
+  { id: 'ampulheta-fim', cat: 'Leilão', nome: '⏳ Ampulheta do Fim', preco: 175000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: +1 tentativa em todo enigma da anomalia.', uso: 'exclusivo' },
+  { id: 'diamante-vazio', cat: 'Leilão', nome: '💎 Diamante do Vazio', preco: 375000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: toda anomalia lendária paga +200 Gold a mais.', uso: 'exclusivo' },
+  { id: 'mascara-andarilho', cat: 'Leilão', nome: '🎭 Máscara do Andarilho', preco: 275000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: 50% de anular qualquer efeito cursed negativo e +10% de final bom. O Haru aprova.', uso: 'exclusivo' },
 ];
 
 // --- Leilão ---
@@ -6612,57 +6612,57 @@ function textoBonusEquipRpgAnomalia(jog) {
   return partes.length ? `⚔️ *Seu equipamento RPG na anomalia:* ${partes.join(' · ')}` : '';
 }
 const LOJA_ANOMALIA = [
-  { id: 'sal', cat: 'Amuletos', nome: '🧂 Amuleto de Sal', preco: 12000, raridade: 'comum', desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
-  { id: 'olho', cat: 'Amuletos', nome: '🔮 Olho da Sorte', preco: 24000, raridade: 'incomum', desc: 'Próxima anomalia: 25% de ser lendária.', uso: 'consumivel' },
-  { id: 'lua', cat: 'Amuletos', nome: '🌙 Amuleto da Lua', preco: 45000, raridade: 'raro', desc: 'RARO: enigmas com 4 tentativas em vez de 3.', uso: 'passivo' },
-  { id: 'gato', cat: 'Pets', nome: '🐈‍⬛ Gato Preto', preco: 36000, raridade: 'incomum', desc: '50% de anular efeito cursed negativo.', uso: 'passivo' },
-  { id: 'morcego', cat: 'Pets', nome: '🦇 Morcego Vigia', preco: 27000, raridade: 'comum', desc: '+10% de final bom no labirinto.', uso: 'passivo' },
-  { id: 'fantasminha', cat: 'Pets', nome: '👻 Fantasminha', preco: 45000, raridade: 'incomum', desc: 'Enigmas dão +500 moedas a mais.', uso: 'passivo' },
-  { id: 'lobo', cat: 'Pets', nome: '🐺 Lobo Sombrio', preco: 75000, raridade: 'raro', desc: 'RARO: escapes dão +1.000 moedas extra.', uso: 'passivo' },
-  { id: 'entidade-br', cat: 'Pets', nome: '🟨 Entidade dos Backrooms', preco: 135000, raridade: 'epico', desc: '🐾 PET ANOMALIA (Backrooms): +20% de final bom no labirinto. Você domou a própria anomalia.', uso: 'passivo' },
-  { id: 'scp173', cat: 'Pets', nome: '🗿 SCP-173', preco: 105000, raridade: 'epico', desc: '🐾 PET ANOMALIA (SCP): 60% de anular efeito cursed negativo + 50% de assustar a entidade que te persegue. Não pisca.', uso: 'passivo' },
-  { id: 'scp096', cat: 'Pets', nome: '👁️ SCP-096', preco: 90000, raridade: 'raro', desc: '🐾 PET ANOMALIA (SCP): escapes dão +1.200 moedas. Não olha pra cara dele.', uso: 'passivo' },
-  { id: 'slender', cat: 'Pets', nome: '🎩 Slender Man', preco: 84000, raridade: 'raro', desc: '🐾 PET ANOMALIA (Slender): cada enigma certo tem 25% de dar 1 Página. Junte 8 e ganhe 5.000 moedas + título.', uso: 'passivo' },
-  { id: 'seek', cat: 'Pets', nome: '🚪 Seek', preco: 75000, raridade: 'raro', desc: '🐾 PET ANOMALIA (Doors): se o final do labirinto for ruim, 30% de virar bom — você correu dele e achou a saída.', uso: 'passivo' },
-  { id: 'freddy', cat: 'Pets', nome: '🐻 Freddy Fazbear', preco: 66000, raridade: 'incomum', desc: '🐾 PET (FNAF): escapes +800 moedas + 50% de impedir a entidade de roubar suas moedas. Ele vigia a noite por você.', uso: 'passivo' },
-  { id: 'huggy', cat: 'Pets', nome: '👹 Huggy Wuggy', preco: 60000, raridade: 'incomum', desc: '🐾 PET (Poppy Playtime): efeito cursed bom dá +500 moedas. Abraço apertado.', uso: 'passivo' },
-  { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 54000, raridade: 'incomum', desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
-  { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 120000, raridade: 'epico', desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
-  { id: 'herobrine', cat: 'Pets', nome: '🕷️ Herobrine', preco: 300000, raridade: 'lendario', desc: '🐾 PET ANOMALIA (Minecraft): +4% de chance de anomalia lendária. Ele existe. Você viu.', uso: 'passivo' },
-  { id: 'bullet', cat: 'Pets', nome: '🐶 Bullet', preco: 90000, raridade: 'raro', desc: '🐾 PET (Blair Witch): 25% de inverter um efeito cursed negativo em positivo. Ele late antes do perigo.', uso: 'passivo' },
-  { id: 'xeno', cat: 'Pets', nome: '👽 Xenomorfo', preco: 120000, raridade: 'epico', desc: '🐾 PET (Alien): +10 de dano por golpe no chefe. Impossível de matar, agora do seu lado.', uso: 'passivo' },
-  { id: 'peixe-abissal', cat: 'Pets', nome: '🐟 Peixe Abissal', preco: 66000, raridade: 'incomum', desc: '🐾 PET (Dredge): +300 moedas toda vez que você joga #anomalia. Ele pesca no escuro por você.', uso: 'passivo' },
-  { id: 'leshy', cat: 'Pets', nome: '🃏 Leshy', preco: 150000, raridade: 'epico', desc: '🐾 PET (Inscryption): 10% de dobrar QUALQUER prêmio da anomalia. O jogo de cartas dele sempre paga.', uso: 'passivo' },
-  { id: 'wendigo', cat: 'Pets', nome: '🐺 Wendigo', preco: 105000, raridade: 'raro', desc: '🐾 PET (Until Dawn): escapar do NÍVEL 3 dos Backrooms dá +2.000 moedas extra. Ele não enxerga quem fica parado.', uso: 'passivo' },
-  { id: 'demonio-fome', cat: 'Pets', nome: '😈 Demônio da Fome', preco: 135000, raridade: 'epico', desc: '☠️ PET AMALDIÇOADO (Fear & Hunger): enigmas +1.500 moedas, mas 10% de perder 500 ao acertar. Ele sempre cobra.', uso: 'passivo' },
-  { id: 'ceifador', cat: 'Pets', nome: '💀 Ceifador Sombrio', preco: 150000, raridade: 'epico', desc: '☠️ PET AMALDIÇOADO: escapes +2.000 moedas, mas 15% de sair perseguido pela entidade. A morte cobra pedágio.', uso: 'passivo' },
-  { id: 'olho-vazio', cat: 'Pets', nome: '👁️ Olho do Vazio', preco: 120000, raridade: 'epico', desc: '☠️ PET AMALDIÇOADO: +3% de anomalia lendária, mas efeito cursed negativo tira o DOBRO de moedas. O vazio olha de volta.', uso: 'passivo' },
-  { id: 'boneco', cat: 'Pets', nome: '🧟 Boneco Amaldiçoado', preco: 105000, raridade: 'raro', desc: '☠️ PET AMALDIÇOADO: final bom do labirinto +1.000 moedas, mas 10% de perder 400 no prêmio. Ele sorri quando você perde.', uso: 'passivo' },
-  { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 75000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
-  { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 60000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
-  { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 90000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
-  { id: 'faca', cat: 'Armas', nome: '🔪 Faca Amaldiçoada', preco: 30000, raridade: 'comum', desc: '+15% de final bom no labirinto.', uso: 'passivo' },
-  { id: 'machado', cat: 'Armas', nome: '🪓 Machado do Carrasco', preco: 60000, raridade: 'raro', desc: 'RARO: +20% de final bom no labirinto.', uso: 'passivo' },
-  { id: 'espingarda', cat: 'Armas', nome: '🔫 Espingarda de Sal', preco: 105000, raridade: 'epico', desc: 'EXCLUSIVA (3+ escapes): a entidade nunca te rouba.', uso: 'passivo' },
-  { id: 'pocao-sorte', cat: 'Poções', nome: '🧪 Poção de Sorte', preco: 18000, raridade: 'comum', desc: 'Bebe na hora: próxima anomalia 25% lendária.', uso: 'instantaneo' },
-  { id: 'pocao-cura', cat: 'Poções', nome: '💚 Poção de Cura Sombria', preco: 7500, raridade: 'comum', desc: 'Bebe na hora: restaura vida e mana.', uso: 'instantaneo' },
-  { id: 'pocao-sangue', cat: 'Poções', nome: '🩸 Poção de Sangue', preco: 12000, raridade: 'comum', desc: 'Bebe na hora: +400 XP.', uso: 'instantaneo' },
-  { id: 'agua', cat: 'Poções', nome: '🥛 Água de Amêndoa', preco: 7500, raridade: 'comum', desc: 'Bebe na hora: restaura vida/mana e +200 XP.', uso: 'instantaneo' },
-  { id: 'chave', cat: 'Raras', nome: '🗝️ Chave do Nível', preco: 24000, raridade: 'incomum', desc: 'Usa na hora: sobe 1 nível dos Backrooms.', uso: 'instantaneo' },
-  { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 120000, raridade: 'epico', desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
-  { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 450000, raridade: 'lendario', desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado, +10% de final bom no labirinto + título.', uso: 'passivo' },
-  { id: 'manto', cat: 'Exclusivas', nome: '🧥 Manto da Entidade', preco: 150000, raridade: 'epico', desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
-  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 1500000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 4x, escapes +2.000 moedas, lendária +100 Gold + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 1050000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): +40% de final bom no labirinto, +15 de dano no chefe + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 900000, raridade: 'mitico', desc: 'SÓ 3 NO MUNDO: escapes dão +3.500 moedas, enigmas +1.000 moedas + título. Só quem comprar usa.', uso: 'passivo', unico: 3 },
-  { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 360000, raridade: 'epico', desc: 'LIMITADO (5 cópias): enigmas dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
-  { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 300000, raridade: 'epico', desc: 'LIMITADO (5 cópias): escapes dão +2.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
-  { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 450000, raridade: 'epico', desc: 'LIMITADO (5 cópias): anomalia lendária dá +100 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
-  { id: 'vela', cat: 'Exclusivas', nome: '🕯️ Vela Eterna', preco: 120000, raridade: 'raro', desc: 'LIMITADO (10 cópias): +5% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 10 },
-  { id: 'cristal', cat: 'Exclusivas', nome: '💎 Cristal Sombrio', preco: 60000, raridade: 'raro', desc: 'LIMITADO (100 cópias): enigmas dão +300 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
-  { id: 'carta', cat: 'Exclusivas', nome: '🎴 Carta Amaldiçoada', preco: 45000, raridade: 'incomum', desc: 'LIMITADO (100 cópias): escapes dão +500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
-  { id: 'vela-negra', cat: 'Exclusivas', nome: '🪔 Vela Negra', preco: 30000, raridade: 'incomum', desc: 'LIMITADO (100 cópias): +2% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
-  { id: 'olho-gato', cat: 'Exclusivas', nome: '🧿 Olho de Gato', preco: 66000, raridade: 'raro', desc: 'LIMITADO (100 cópias): efeito cursed bom dá +300 moedas extra. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'sal', cat: 'Amuletos', nome: '🧂 Amuleto de Sal', preco: 20000, raridade: 'comum', desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
+  { id: 'olho', cat: 'Amuletos', nome: '🔮 Olho da Sorte', preco: 40000, raridade: 'incomum', desc: 'Próxima anomalia: 25% de ser lendária.', uso: 'consumivel' },
+  { id: 'lua', cat: 'Amuletos', nome: '🌙 Amuleto da Lua', preco: 75000, raridade: 'raro', desc: 'RARO: enigmas com 4 tentativas em vez de 3.', uso: 'passivo' },
+  { id: 'gato', cat: 'Pets', nome: '🐈‍⬛ Gato Preto', preco: 60000, raridade: 'incomum', desc: '50% de anular efeito cursed negativo.', uso: 'passivo' },
+  { id: 'morcego', cat: 'Pets', nome: '🦇 Morcego Vigia', preco: 45000, raridade: 'comum', desc: '+10% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'fantasminha', cat: 'Pets', nome: '👻 Fantasminha', preco: 75000, raridade: 'incomum', desc: 'Enigmas dão +500 moedas a mais.', uso: 'passivo' },
+  { id: 'lobo', cat: 'Pets', nome: '🐺 Lobo Sombrio', preco: 125000, raridade: 'raro', desc: 'RARO: escapes dão +1.000 moedas extra.', uso: 'passivo' },
+  { id: 'entidade-br', cat: 'Pets', nome: '🟨 Entidade dos Backrooms', preco: 225000, raridade: 'epico', desc: '🐾 PET ANOMALIA (Backrooms): +20% de final bom no labirinto. Você domou a própria anomalia.', uso: 'passivo' },
+  { id: 'scp173', cat: 'Pets', nome: '🗿 SCP-173', preco: 175000, raridade: 'epico', desc: '🐾 PET ANOMALIA (SCP): 60% de anular efeito cursed negativo + 50% de assustar a entidade que te persegue. Não pisca.', uso: 'passivo' },
+  { id: 'scp096', cat: 'Pets', nome: '👁️ SCP-096', preco: 150000, raridade: 'raro', desc: '🐾 PET ANOMALIA (SCP): escapes dão +1.200 moedas. Não olha pra cara dele.', uso: 'passivo' },
+  { id: 'slender', cat: 'Pets', nome: '🎩 Slender Man', preco: 140000, raridade: 'raro', desc: '🐾 PET ANOMALIA (Slender): cada enigma certo tem 25% de dar 1 Página. Junte 8 e ganhe 5.000 moedas + título.', uso: 'passivo' },
+  { id: 'seek', cat: 'Pets', nome: '🚪 Seek', preco: 125000, raridade: 'raro', desc: '🐾 PET ANOMALIA (Doors): se o final do labirinto for ruim, 30% de virar bom — você correu dele e achou a saída.', uso: 'passivo' },
+  { id: 'freddy', cat: 'Pets', nome: '🐻 Freddy Fazbear', preco: 110000, raridade: 'incomum', desc: '🐾 PET (FNAF): escapes +800 moedas + 50% de impedir a entidade de roubar suas moedas. Ele vigia a noite por você.', uso: 'passivo' },
+  { id: 'huggy', cat: 'Pets', nome: '👹 Huggy Wuggy', preco: 100000, raridade: 'incomum', desc: '🐾 PET (Poppy Playtime): efeito cursed bom dá +500 moedas. Abraço apertado.', uso: 'passivo' },
+  { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 90000, raridade: 'incomum', desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
+  { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 200000, raridade: 'epico', desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
+  { id: 'herobrine', cat: 'Pets', nome: '🕷️ Herobrine', preco: 500000, raridade: 'lendario', desc: '🐾 PET ANOMALIA (Minecraft): +4% de chance de anomalia lendária. Ele existe. Você viu.', uso: 'passivo' },
+  { id: 'bullet', cat: 'Pets', nome: '🐶 Bullet', preco: 150000, raridade: 'raro', desc: '🐾 PET (Blair Witch): 25% de inverter um efeito cursed negativo em positivo. Ele late antes do perigo.', uso: 'passivo' },
+  { id: 'xeno', cat: 'Pets', nome: '👽 Xenomorfo', preco: 200000, raridade: 'epico', desc: '🐾 PET (Alien): +10 de dano por golpe no chefe. Impossível de matar, agora do seu lado.', uso: 'passivo' },
+  { id: 'peixe-abissal', cat: 'Pets', nome: '🐟 Peixe Abissal', preco: 110000, raridade: 'incomum', desc: '🐾 PET (Dredge): +300 moedas toda vez que você joga #anomalia. Ele pesca no escuro por você.', uso: 'passivo' },
+  { id: 'leshy', cat: 'Pets', nome: '🃏 Leshy', preco: 250000, raridade: 'epico', desc: '🐾 PET (Inscryption): 10% de dobrar QUALQUER prêmio da anomalia. O jogo de cartas dele sempre paga.', uso: 'passivo' },
+  { id: 'wendigo', cat: 'Pets', nome: '🐺 Wendigo', preco: 175000, raridade: 'raro', desc: '🐾 PET (Until Dawn): escapar do NÍVEL 3 dos Backrooms dá +2.000 moedas extra. Ele não enxerga quem fica parado.', uso: 'passivo' },
+  { id: 'demonio-fome', cat: 'Pets', nome: '😈 Demônio da Fome', preco: 225000, raridade: 'epico', desc: '☠️ PET AMALDIÇOADO (Fear & Hunger): enigmas +1.500 moedas, mas 10% de perder 500 ao acertar. Ele sempre cobra.', uso: 'passivo' },
+  { id: 'ceifador', cat: 'Pets', nome: '💀 Ceifador Sombrio', preco: 250000, raridade: 'epico', desc: '☠️ PET AMALDIÇOADO: escapes +2.000 moedas, mas 15% de sair perseguido pela entidade. A morte cobra pedágio.', uso: 'passivo' },
+  { id: 'olho-vazio', cat: 'Pets', nome: '👁️ Olho do Vazio', preco: 200000, raridade: 'epico', desc: '☠️ PET AMALDIÇOADO: +3% de anomalia lendária, mas efeito cursed negativo tira o DOBRO de moedas. O vazio olha de volta.', uso: 'passivo' },
+  { id: 'boneco', cat: 'Pets', nome: '🧟 Boneco Amaldiçoado', preco: 175000, raridade: 'raro', desc: '☠️ PET AMALDIÇOADO: final bom do labirinto +1.000 moedas, mas 10% de perder 400 no prêmio. Ele sorri quando você perde.', uso: 'passivo' },
+  { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
+  { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
+  { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
+  { id: 'faca', cat: 'Armas', nome: '🔪 Faca Amaldiçoada', preco: 50000, raridade: 'comum', desc: '+15% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'machado', cat: 'Armas', nome: '🪓 Machado do Carrasco', preco: 100000, raridade: 'raro', desc: 'RARO: +20% de final bom no labirinto.', uso: 'passivo' },
+  { id: 'espingarda', cat: 'Armas', nome: '🔫 Espingarda de Sal', preco: 175000, raridade: 'epico', desc: 'EXCLUSIVA (3+ escapes): a entidade nunca te rouba.', uso: 'passivo' },
+  { id: 'pocao-sorte', cat: 'Poções', nome: '🧪 Poção de Sorte', preco: 30000, raridade: 'comum', desc: 'Bebe na hora: próxima anomalia 25% lendária.', uso: 'instantaneo' },
+  { id: 'pocao-cura', cat: 'Poções', nome: '💚 Poção de Cura Sombria', preco: 12000, raridade: 'comum', desc: 'Bebe na hora: restaura vida e mana.', uso: 'instantaneo' },
+  { id: 'pocao-sangue', cat: 'Poções', nome: '🩸 Poção de Sangue', preco: 20000, raridade: 'comum', desc: 'Bebe na hora: +400 XP.', uso: 'instantaneo' },
+  { id: 'agua', cat: 'Poções', nome: '🥛 Água de Amêndoa', preco: 12000, raridade: 'comum', desc: 'Bebe na hora: restaura vida/mana e +200 XP.', uso: 'instantaneo' },
+  { id: 'chave', cat: 'Raras', nome: '🗝️ Chave do Nível', preco: 40000, raridade: 'incomum', desc: 'Usa na hora: sobe 1 nível dos Backrooms.', uso: 'instantaneo' },
+  { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 200000, raridade: 'epico', desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
+  { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 750000, raridade: 'lendario', desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado, +10% de final bom no labirinto + título.', uso: 'passivo' },
+  { id: 'manto', cat: 'Exclusivas', nome: '🧥 Manto da Entidade', preco: 250000, raridade: 'epico', desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
+  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 2500000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 4x, escapes +2.000 moedas, lendária +100 Gold + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 1750000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): +40% de final bom no labirinto, +15 de dano no chefe + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 1500000, raridade: 'mitico', desc: 'SÓ 3 NO MUNDO: escapes dão +3.500 moedas, enigmas +1.000 moedas + título. Só quem comprar usa.', uso: 'passivo', unico: 3 },
+  { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 600000, raridade: 'epico', desc: 'LIMITADO (5 cópias): enigmas dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 500000, raridade: 'epico', desc: 'LIMITADO (5 cópias): escapes dão +2.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 750000, raridade: 'epico', desc: 'LIMITADO (5 cópias): anomalia lendária dá +100 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'vela', cat: 'Exclusivas', nome: '🕯️ Vela Eterna', preco: 200000, raridade: 'raro', desc: 'LIMITADO (10 cópias): +5% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 10 },
+  { id: 'cristal', cat: 'Exclusivas', nome: '💎 Cristal Sombrio', preco: 100000, raridade: 'raro', desc: 'LIMITADO (100 cópias): enigmas dão +300 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'carta', cat: 'Exclusivas', nome: '🎴 Carta Amaldiçoada', preco: 75000, raridade: 'incomum', desc: 'LIMITADO (100 cópias): escapes dão +500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'vela-negra', cat: 'Exclusivas', nome: '🪔 Vela Negra', preco: 50000, raridade: 'incomum', desc: 'LIMITADO (100 cópias): +2% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
+  { id: 'olho-gato', cat: 'Exclusivas', nome: '🧿 Olho de Gato', preco: 110000, raridade: 'raro', desc: 'LIMITADO (100 cópias): efeito cursed bom dá +300 moedas extra. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
 ];
 // Loja unificada (moedas): anomalia + equipamento RPG em moedas. A numeração é a MESMA
 // exibida na #lojaanomalia/#loja — antes o nº exibido (agrupado por categoria) não batia
@@ -13971,7 +13971,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           const temClasseValida = jogR.classe && CLASSES_RPG[jogR.classe];
-          const precoRoleta = 15000;
+          const precoRoleta = 25000;
           if (temClasseValida && (jogR.moedas || 0) < precoRoleta) { await responder(`🪙 Faltam moedas! Rolar de novo custa *${precoRoleta.toLocaleString('pt-BR')} moedas* e você tem *${(jogR.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
           if (temClasseValida) jogR.moedas -= precoRoleta;
           const idR = rolarClasseAmaldicoada(eventoNatalAtivo());
