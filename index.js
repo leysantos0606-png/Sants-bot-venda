@@ -5762,6 +5762,42 @@ const RESPOSTAS_ESPIAO = [
   'Com certeza sim, já reparei nisso.', 'Não muito, pra ser sincero.',
 ];
 function sortearEsp(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+const PALAVRAS_LUGAR_ESPIAO = {
+  '🏥 Hospital': ['hospital', 'jaleco', 'doente', 'recepção', 'remédio'],
+  '🏫 Escola': ['escola', 'merenda', 'uniforme', 'aluno', 'recreio', 'professor'],
+  '✈️ Avião': ['avião', 'voo', 'passagem', 'decolagem', 'piloto'],
+  '🚢 Navio pirata': ['pirata', 'navio', 'tesouro', 'tripulação', 'rum'],
+  '🏖️ Praia': ['praia', 'areia', 'mar', 'quiosque', 'água de coco'],
+  '🎪 Circo': ['circo', 'palhaço', 'trapézio', 'algodão doce'],
+  '🏦 Banco': ['banco', 'cofre', 'senha', 'dinheiro guardado'],
+  '🍕 Pizzaria': ['pizza', 'pizzaria', 'forno a lenha'],
+  '🚀 Estação espacial': ['espaço', 'astronauta', 'órbita', 'flutua'],
+  '🏰 Castelo': ['castelo', 'rei', 'cavaleiro', 'masmorra', 'realeza'],
+  '🎬 Cinema': ['cinema', 'filme', 'pipoca', 'sessão'],
+  '🏟️ Estádio': ['estádio', 'torcida', 'arquibancada', 'jogo de futebol'],
+  '🌋 Vulcão': ['vulcão', 'lava', 'erupção'],
+  '🧊 Polo Norte': ['gelo', 'neve', 'urso polar', 'frio extremo'],
+  '🎰 Cassino': ['cassino', 'ficha', 'roleta', 'aposta'],
+  '🚂 Trem': ['trem', 'trilho', 'vagão', 'maquinista'],
+  '🏝️ Ilha deserta': ['ilha', 'náufrago', 'cabana', 'deserta'],
+  '🎢 Parque de diversões': ['montanha-russa', 'brinquedo', 'parque de diversões', 'churros'],
+};
+function avaliarRespostaEspiao(jogo, autor, textoResposta) {
+  if (!jogo.suspeita) jogo.suspeita = new Map();
+  const t = String(textoResposta || '').toLowerCase();
+  let pontos = 0;
+  // Citou palavra de OUTRO lugar: suspeito demais.
+  for (const [nomeLugar, palavras] of Object.entries(PALAVRAS_LUGAR_ESPIAO)) {
+    if (nomeLugar === jogo.lugar.nome) continue;
+    if (palavras.some((p) => t.includes(p))) pontos += 3;
+  }
+  // Resposta curta/vaga demais.
+  if (t.replace(/[^a-zà-ú]/gi, '').length <= 4) pontos += 1;
+  if (/^(sim|não|nao|acho que sim|talvez|pode ser|sei lá|...)[.!?]*$/.test(t.trim())) pontos += 1;
+  jogo.suspeita.set(autor.id, (jogo.suspeita.get(autor.id) || 0) + pontos);
+  return pontos;
+}
 async function proximaPerguntaEspiao(jogo) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
   if (jogo.timer) clearTimeout(jogo.timer);
@@ -5822,6 +5858,8 @@ async function registrarRespostaEspiao(jogo, autor, textoResposta) {
   jogo.aguardando = null;
   if (autor.npc) {
     await enviarEsp(jogo, `💬 ${nomeJogadorAmong(autor)}: "${textoResposta}"`);
+  } else {
+    avaliarRespostaEspiao(jogo, autor, textoResposta);
   }
   jogo.timer = setTimeout(() => proximaRespostaEspiao(jogo), 2000);
 }
@@ -5839,7 +5877,16 @@ async function faseVotacaoEspiao(jogo) {
   ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
   for (const jog of jogo.jogadores.filter((j) => j.npc)) {
     const candidatos = jogo.jogadores.filter((j) => j !== jog);
-    const alvo = candidatos[Math.floor(Math.random() * candidatos.length)];
+    let alvo;
+    const suspeitos = candidatos
+      .map((c) => ({ c, s: (jogo.suspeita && jogo.suspeita.get(c.id)) || 0 }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s);
+    if (jog !== jogo.espiao && suspeitos.length && Math.random() < 0.7) {
+      alvo = suspeitos[0].c;
+    } else {
+      alvo = candidatos[Math.floor(Math.random() * candidatos.length)];
+    }
     jogo.votos.set(jog.id, alvo.id);
   }
   jogo.timer = setTimeout(() => apurarEspiao(jogo), 60000);
