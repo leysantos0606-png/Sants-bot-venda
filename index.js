@@ -15168,6 +15168,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             let jogo = leilaoPorChat.get(chatId);
             if (!jogo) {
+              // Leilao so 1 vez por semana em cada grupo.
+              if (!CONFIG.leilaoUltimoPorChat) CONFIG.leilaoUltimoPorChat = {};
+              const ultimoLeilao = CONFIG.leilaoUltimoPorChat[chatId] || 0;
+              const faltaLeilao = 7 * 24 * 60 * 60 * 1000 - (Date.now() - ultimoLeilao);
+              if (faltaLeilao > 0) {
+                const dias = Math.ceil(faltaLeilao / (24 * 60 * 60 * 1000));
+                await responder(`🔨 O leilão é só *1 vez por semana* neste grupo! Próximo em *${dias} dia${dias > 1 ? 's' : ''}*. Vê o catálogo com #leilao itens`);
+                return;
+              }
+              CONFIG.leilaoUltimoPorChat[chatId] = Date.now();
+              salvarConfig();
               const ehExclusivo = Math.random() < 0.65;
               const candidatos = ehExclusivo ? ITENS_LEILAO : LOJA_ANOMALIA.filter((i) => i.preco >= 20000 && i.preco <= 300000);
               const item = candidatos[Math.floor(Math.random() * candidatos.length)];
