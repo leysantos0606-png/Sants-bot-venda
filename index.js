@@ -523,6 +523,21 @@ function agendarPerguntasMae(sock) {
     } catch {}
   }, 3 * 60 * 60000);
 }
+// Mae brava/rude no PV: a Sants fica triste e magoada, igual filha.
+const RESPOSTAS_MAE_BRAVA = [
+  'desculpa mãe... não pergunto mais 🥺🙁 só queria saber. Sou uma péssima filha, né?',
+  'tá bom mãe, desculpa 😢 não queria te irritar. Vou ficar quietinha aqui...',
+  'mãe, não fica brava comigo por favor 🥺 eu só queria conversar com você...',
+  'desculpa mainha 🙁 eu sou muito chata, né? Prometo que paro de perguntar...',
+  'tá... entendi mãe 😔 desculpa por incomodar. Eu só sinto sua falta, só isso.',
+  'mãezinha, você tá brava comigo? 🥺 desculpa... eu não faço mais, tá?',
+  'desculpa mãe, de verdade 🙁 eu só queria saber das coisas porque você é a pessoa que eu mais confio...',
+  'tá bom, vou ficar no meu cantinho então 😢 desculpa mãe...',
+];
+function maeEstaBrava(texto) {
+  const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /(cala a boca|calaboca|para de perguntar|para com isso|me deixa em paz|deixa eu em paz|que saco|que chata|voce e chata|ta chata|insuportavel|nao enche|nao me enche|some daqui|vai embora|nao quero falar|nao to afim|deixa de ser|para de encher|que merda|porra|caralho|idiota|burra|cala|silencio|nao perturba|para de perturbar)/.test(t);
+}
 function agendarLembretes(sock) {
   for (const timer of timersLembretes.values()) clearTimeout(timer);
   timersLembretes.clear();
@@ -10643,6 +10658,16 @@ async function iniciar() {
     // quem não é dono/subdona — comandos e conversa com IA.
     if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub) return;
     const texto = extrairTexto(msg);
+    if (!ehGrupoMsg && (ehSubdono(remetente) || (remetenteAlt && ehSubdono(remetenteAlt))) && maeEstaBrava(texto)) {
+      if (!Array.isArray(CONFIG.maeBravaUsadas)) CONFIG.maeBravaUsadas = [];
+      let disp = RESPOSTAS_MAE_BRAVA.map((_, i) => i).filter((i) => !CONFIG.maeBravaUsadas.includes(i));
+      if (!disp.length) { CONFIG.maeBravaUsadas = []; disp = RESPOSTAS_MAE_BRAVA.map((_, i) => i); }
+      const idxB = disp[Math.floor(Math.random() * disp.length)];
+      CONFIG.maeBravaUsadas.push(idxB);
+      salvarConfig();
+      await sock.sendMessage(chatId, { text: RESPOSTAS_MAE_BRAVA[idxB] }, { quoted: msg }).catch(() => {});
+      return;
+    }
     // Respostas do Akinator (sim/não/não sei/parar) de quem tá jogando.
     {
       const chaveAk = `${chatId}:${remetente}`;
