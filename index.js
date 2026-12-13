@@ -3971,6 +3971,252 @@ async function iniciarUno(jogo) {
   await anunciarTurnoUno(jogo);
 }
 
+// --- Lobisomem (Cidade Dorme) ---
+const PAPEIS_LOBO = { lobo: '🐺 Lobisomem', vidente: '🔮 Vidente', medico: '💉 Médico', aldeao: '🧑 Aldeão' };
+const FALAS_NPC_LOBO = [
+  'ouvi uivos perto da casa do {alvo} essa noite...',
+  'o {alvo} tá com cara de quem não dormiu.',
+  'confia em mim, eu sou aldeão.',
+  'alguém viu o {alvo} rondando a vila de madrugada?',
+  'pra mim o {alvo} tá quieto demais.',
+  'eu tava dormindo, juro pela lanterna!',
+];
+const vivosLobo = (jogo) => jogo.jogadores.filter((j) => j.vivo);
+const lobosVivos = (jogo) => vivosLobo(jogo).filter((j) => j.papel === 'lobo');
+async function enviarLobo(jogo, texto, mentions = []) {
+  await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
+}
+function limparTimersLobo(jogo) {
+  if (jogo.timer) clearTimeout(jogo.timer);
+  (jogo.timers || []).forEach((t) => clearTimeout(t));
+  jogo.timers = [];
+}
+async function encerrarLobo(jogo, vitoriaAldeia, motivo) {
+  limparTimersLobo(jogo);
+  lobisomemPorGrupo.delete(jogo.chatId);
+  const lobos = jogo.jogadores.filter((j) => j.papel === 'lobo');
+  const vencedores = jogo.jogadores.filter((j) => !j.npc && (vitoriaAldeia ? j.papel !== 'lobo' : j.papel === 'lobo'));
+  const premio = vitoriaAldeia ? 1200 : 2000;
+  const xpPremio = vitoriaAldeia ? 60 : 80;
+  for (const v of vencedores) {
+    const jog = jogadorRpg(RPG, v.id);
+    jog.moedas = (jog.moedas || 0) + premio;
+    jog.xp = (jog.xp || 0) + xpPremio;
+    jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+  }
+  if (vencedores.length) salvarRpgAgora();
+  await enviarLobo(jogo, [
+    vitoriaAldeia ? '🎉 *VITÓRIA DA ALDEIA!*' : '🐺 *VITÓRIA DOS LOBISOMENS!*',
+    motivo,
+    '',
+    `🐺 Lobisomem(ns): *${lobos.map(nomeJogadorAmong).join(' e ')}*`,
+    vencedores.length ? `💰 Prêmio: *${formatarMoedas(premio)}* + ${xpPremio} XP pra cada vencedor real.` : '💰 Nenhum vencedor real pra premiar.',
+    '',
+    'Outra noite na vila? #lobisomem 🌕',
+  ].join('\n'), vencedores.map((v) => v.id));
+}
+async function verificarFimLobo(jogo) {
+  const lobos = lobosVivos(jogo).length;
+  const outros = vivosLobo(jogo).length - lobos;
+  if (lobos === 0) { await encerrarLobo(jogo, true, 'Todos os lobisomens foram expulsos da vila! 🌕'); return true; }
+  if (lobos >= outros) { await encerrarLobo(jogo, false, 'Os lobisomens dominaram a vila... a lua cheia venceu. 🐺'); return true; }
+  return false;
+}
+async function faseNoiteLobo(jogo) {
+  jogo.fase = 'noite';
+  jogo.noite++;
+  jogo.acoesNoite = { mortes: new Map(), salvoId: null, videnteFez: false };
+  await enviarLobo(jogo, `🌕 *Noite ${jogo.noite} — a vila dorme...*\nLobisomem(ns), vidente e médico: mandei as instruções no PV de vocês. Todo mundo tem 60s. 😴`);
+  const alvosLobo = vivosLobo(jogo).filter((j) => j.papel !== 'lobo');
+  jogo.alvosNoite = alvosLobo.map((j) => j.id);
+  for (const jog of vivosLobo(jogo)) {
+    if (jog.papel === 'lobo') {
+      if (jog.npc) {
+        const t = setTimeout(() => {
+          if (lobisomemPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'noite') return;
+          const alvos = vivosLobo(jogo).filter((j) => j.papel !== 'lobo');
+          if (alvos.length) jogo.acoesNoite.mortes.set(jog.id, alvos[Math.floor(Math.random() * alvos.length)].id);
+          talvezResolverNoiteLobo(jogo);
+        }, 10000 + Math.random() * 25000);
+        jogo.timers.push(t);
+      } else {
+        const lista = alvosLobo.map((j, i) => `${i + 1}. ${nomeJogadorAmong(j)}`).join('\n');
+        await jogo.sock.sendMessage(jog.id, { text: `🐺 *Hora de caçar, lobisomem!* Quem você ataca essa noite?\n\n${lista}\n\nResponde aqui: *matar <número>* (60s)` }).catch(() => {});
+      }
+    } else if (jog.papel === 'vidente') {
+      if (jog.npc) {
+        const t = setTimeout(() => {
+          if (lobisomemPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'noite') return;
+          const outros = vivosLobo(jogo).filter((j) => j.id !== jog.id && !jogo.videnteSabe.includes(j.id));
+          const alvo = outros[Math.floor(Math.random() * outros.length)];
+          if (alvo && alvo.papel === 'lobo') jogo.videnteSabe.push(alvo.id);
+          jogo.acoesNoite.videnteFez = true;
+          talvezResolverNoiteLobo(jogo);
+        }, 8000 + Math.random() * 20000);
+        jogo.timers.push(t);
+      } else {
+        const lista = vivosLobo(jogo).filter((j) => j.id !== jog.id).map((j, i) => `${i + 1}. ${nomeJogadorAmong(j)}`).join('\n');
+        jogo.alvosVidente = vivosLobo(jogo).filter((j) => j.id !== jog.id).map((j) => j.id);
+        await jogo.sock.sendMessage(jog.id, { text: `🔮 *Vidente, sua visão dessa noite:* quem você quer investigar?\n\n${lista}\n\nResponde aqui: *ver <número>* (60s)` }).catch(() => {});
+      }
+    } else if (jog.papel === 'medico') {
+      if (jog.npc) {
+        const t = setTimeout(() => {
+          if (lobisomemPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'noite') return;
+          const candidatos = vivosLobo(jogo).filter((j) => j.id !== jogo.ultimoSalvoId);
+          const alvo = candidatos[Math.floor(Math.random() * candidatos.length)];
+          if (alvo) jogo.acoesNoite.salvoId = alvo.id;
+          talvezResolverNoiteLobo(jogo);
+        }, 8000 + Math.random() * 20000);
+        jogo.timers.push(t);
+      } else {
+        const lista = vivosLobo(jogo).map((j, i) => `${i + 1}. ${nomeJogadorAmong(j)}`).join('\n');
+        jogo.alvosMedico = vivosLobo(jogo).map((j) => j.id);
+        await jogo.sock.sendMessage(jog.id, { text: `💉 *Médico, quem você protege essa noite?*\n\n${lista}\n\nResponde aqui: *salvar <número>* (60s, não pode repetir o mesmo de ontem)` }).catch(() => {});
+      }
+    }
+  }
+  jogo.timer = setTimeout(() => resolverNoiteLobo(jogo), 60000);
+}
+function talvezResolverNoiteLobo(jogo) {
+  const lobos = lobosVivos(jogo);
+  const vidente = vivosLobo(jogo).find((j) => j.papel === 'vidente');
+  const medico = vivosLobo(jogo).find((j) => j.papel === 'medico');
+  const lobosOk = lobos.every((l) => jogo.acoesNoite.mortes.has(l.id));
+  const videnteOk = !vidente || jogo.acoesNoite.videnteFez;
+  const medicoOk = !medico || jogo.acoesNoite.salvoId;
+  if (lobosOk && videnteOk && medicoOk) resolverNoiteLobo(jogo);
+}
+async function resolverNoiteLobo(jogo) {
+  if (lobisomemPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'noite') return;
+  limparTimersLobo(jogo);
+  const alvosIds = [...new Set(jogo.acoesNoite.mortes.values())];
+  jogo.ultimoSalvoId = jogo.acoesNoite.salvoId;
+  const mortos = jogo.jogadores.filter((j) => alvosIds.includes(j.id) && j.vivo && j.id !== jogo.acoesNoite.salvoId);
+  const salvouAlguem = alvosIds.includes(jogo.acoesNoite.salvoId);
+  mortos.forEach((m) => { m.vivo = false; });
+  if (!mortos.length) {
+    await enviarLobo(jogo, salvouAlguem
+      ? '☀️ *Amanheceu na vila!* Houve um ataque essa noite, mas o médico salvou a vítima! Ninguém morreu. 💉'
+      : '☀️ *Amanheceu na vila!* Noite tranquila, ninguém morreu. 😌');
+  } else {
+    await enviarLobo(jogo, `☀️ *Amanheceu na vila...* e ${mortos.map((m) => `*${nomeJogadorAmong(m)}* (${PAPEIS_LOBO[m.papel]})`).join(' e ')} não acordou. 💀${salvouAlguem ? '\n💉 O médico ainda conseguiu salvar outra pessoa!' : ''}`,
+      mortos.filter((m) => !m.npc).map((m) => m.id));
+  }
+  if (await verificarFimLobo(jogo)) return;
+  jogo.fase = 'discussao';
+  await enviarLobo(jogo, `🗣️ *Discussão da aldeia: 45s!* Quem é o lobisomem? Depois votem com #votar.\n👥 Vivos: ${vivosLobo(jogo).map(nomeJogadorAmong).join(', ')}`);
+  const npcsVivos = vivosLobo(jogo).filter((j) => j.npc);
+  const falantes = embaralharJogos(npcsVivos).slice(0, Math.min(3, npcsVivos.length));
+  falantes.forEach((npc, i) => {
+    const t = setTimeout(async () => {
+      if (lobisomemPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'discussao') return;
+      const outros = vivosLobo(jogo).filter((j) => j.id !== npc.id);
+      let alvo = outros[Math.floor(Math.random() * outros.length)];
+      let fala;
+      if (npc.papel === 'vidente' && jogo.videnteSabe.length && Math.random() < 0.6) {
+        const loboSabido = jogo.jogadores.find((j) => j.id === jogo.videnteSabe[0] && j.vivo);
+        if (loboSabido) {
+          alvo = loboSabido;
+          fala = `minha visão não mente: o ${nomeJogadorAmong(alvo)} é LOBISOMEM! 🔮`;
+        }
+      }
+      if (!fala) {
+        const falas = npc.haru ? FALAS_HARU_AMONG : FALAS_NPC_LOBO;
+        fala = falas[Math.floor(Math.random() * falas.length)].replace('{alvo}', alvo ? nomeJogadorAmong(alvo) : 'alguém').replace('{local}', 'vila');
+      }
+      await enviarLobo(jogo, `${nomeJogadorAmong(npc)}: "${fala}"`);
+    }, 8000 + i * 12000 + Math.random() * 5000);
+    jogo.timers.push(t);
+  });
+  jogo.timer = setTimeout(() => faseVotacaoLobo(jogo), 45000);
+}
+async function faseVotacaoLobo(jogo) {
+  if (lobisomemPorGrupo.get(jogo.chatId) !== jogo) return;
+  limparTimersLobo(jogo);
+  jogo.fase = 'votacao';
+  jogo.votos = new Map();
+  const lista = vivosLobo(jogo).map((j, i) => `${i + 1}. ${nomeJogadorAmong(j)}`).join('\n');
+  await enviarLobo(jogo, `🗳️ *VOTAÇÃO DA ALDEIA!* Quem é expulso?\n\n${lista}\n\nVota com *#votar <número>*, *#votar @pessoa* ou *#votar pular*. 60s!`,
+    vivosLobo(jogo).filter((j) => !j.npc).map((j) => j.id));
+  jogo.timer = setTimeout(() => apurarVotosLobo(jogo), 60000);
+}
+async function apurarVotosLobo(jogo) {
+  if (lobisomemPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'votacao') return;
+  limparTimersLobo(jogo);
+  for (const npc of vivosLobo(jogo).filter((j) => j.npc)) {
+    const outros = vivosLobo(jogo).filter((j) => j.id !== npc.id);
+    let alvo = null;
+    if (npc.papel === 'lobo') {
+      const naoLobos = outros.filter((j) => j.papel !== 'lobo');
+      alvo = naoLobos[Math.floor(Math.random() * naoLobos.length)] || null;
+    } else if (npc.papel === 'vidente' && jogo.videnteSabe.length) {
+      alvo = jogo.jogadores.find((j) => j.id === jogo.videnteSabe[0] && j.vivo) || null;
+    } else if (Math.random() < 0.85) {
+      alvo = outros[Math.floor(Math.random() * outros.length)] || null;
+    }
+    jogo.votos.set(npc.id, alvo ? alvo.id : 'pular');
+  }
+  const contagem = new Map();
+  for (const voto of jogo.votos.values()) contagem.set(voto, (contagem.get(voto) || 0) + 1);
+  const ordenado = [...contagem.entries()].sort((a, b) => b[1] - a[1]);
+  const linhas = ordenado.map(([id, qtd]) => {
+    const j = jogo.jogadores.find((x) => x.id === id);
+    return `• ${id === 'pular' ? '⏭️ Pular' : nomeJogadorAmong(j)}: ${qtd} voto(s)`;
+  });
+  const [topId, topQtd] = ordenado[0] || ['pular', 0];
+  const empate = ordenado.length > 1 && ordenado[1][1] === topQtd;
+  let resultado;
+  if (!topId || topId === 'pular' || empate) {
+    resultado = empate && topId !== 'pular' ? '🤝 *Empate!* Ninguém foi expulso...' : '⏭️ A aldeia pulou. Ninguém foi expulso...';
+  } else {
+    const expulso = jogo.jogadores.find((j) => j.id === topId);
+    expulso.vivo = false;
+    resultado = `🚪 *${nomeJogadorAmong(expulso)}* foi expulso da vila!\nEra *${PAPEIS_LOBO[expulso.papel]}*.`;
+  }
+  await enviarLobo(jogo, `🗳️ *Resultado da votação:*\n${linhas.join('\n') || '• Ninguém votou.'}\n\n${resultado}`);
+  if (await verificarFimLobo(jogo)) return;
+  await faseNoiteLobo(jogo);
+}
+async function iniciarLobisomem(jogo) {
+  limparTimersLobo(jogo);
+  const nomesUsados = new Set(jogo.jogadores.map((j) => j.nome));
+  const nomesLivres = embaralharJogos(NPCS_AMONG.filter((n) => !nomesUsados.has(n)));
+  let seq = 0;
+  while (jogo.jogadores.length < 7 && nomesLivres.length) {
+    const nome = nomesLivres.pop();
+    jogo.jogadores.push({ id: `npc:lobo:${++seq}:${nome}`, ids: [], nome, npc: true, haru: false, papel: 'aldeao', vivo: true });
+  }
+  const total = jogo.jogadores.length;
+  const qtdLobos = total >= 9 ? 2 : 1;
+  const sorteados = embaralharJogos(jogo.jogadores);
+  sorteados.slice(0, qtdLobos).forEach((j) => { j.papel = 'lobo'; });
+  if (sorteados[qtdLobos]) sorteados[qtdLobos].papel = 'vidente';
+  if (sorteados[qtdLobos + 1]) sorteados[qtdLobos + 1].papel = 'medico';
+  jogo.noite = 0;
+  jogo.videnteSabe = [];
+  jogo.ultimoSalvoId = null;
+  const lobos = jogo.jogadores.filter((j) => j.papel === 'lobo');
+  await enviarLobo(jogo, [
+    `🌕 *LOBISOMEM COMEÇOU!* ${total} moradores na vila, ${qtdLobos} lobisomem(ns) entre vocês...`,
+    '',
+    jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n'),
+    '',
+    '📩 Papéis enviados no PV. Que a lua cheia tenha piedade. 🐺',
+  ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
+  for (const jog of jogo.jogadores.filter((j) => !j.npc)) {
+    const parceiro = lobos.find((l) => l.id !== jog.id);
+    const textos = {
+      lobo: `🐺 *VOCÊ É LOBISOMEM!* À noite eu te chamo aqui pra escolher a vítima.${parceiro ? `\n🐺 Seu parceiro: *${nomeJogadorAmong(parceiro)}*` : ''}\nDe dia, finge ser aldeão e não seja expulso!`,
+      vidente: '🔮 *Você é a VIDENTE!* Toda noite você investiga um morador e descobre se é lobisomem. Cuidado pra não se revelar cedo demais...',
+      medico: '💉 *Você é o MÉDICO!* Toda noite você protege um morador do ataque. Se acertar a vítima, ninguém morre!',
+      aldeao: '🧑 *Você é ALDEÃO!* Descubra o lobisomem na discussão e vote certo pra expulsar ele.',
+    };
+    await jogo.sock.sendMessage(jog.id, { text: textos[jog.papel] }).catch(() => {});
+  }
+  await faseNoiteLobo(jogo);
+}
+
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -7764,6 +8010,64 @@ async function iniciar() {
           talvezResolverMorteAmong(jogo);
           return;
         }
+        for (const jogo of lobisomemPorGrupo.values()) {
+          if (jogo.fase !== 'noite') continue;
+          const lobo = lobosVivos(jogo).find((j) => mesmoJogadorAmong(j, remetente, remetenteAlt));
+          if (!lobo) continue;
+          const alvoId = (jogo.alvosNoite || [])[Number(mMatar[1]) - 1];
+          const alvo = jogo.jogadores.find((j) => j.id === alvoId && j.vivo);
+          if (!alvo) {
+            await sock.sendMessage(chatId, { text: '🐺 Número inválido. Escolhe um número da lista que eu mandei.' }).catch(() => {});
+            return;
+          }
+          jogo.acoesNoite.mortes.set(lobo.id, alvo.id);
+          await sock.sendMessage(chatId, { text: `🐺 Feito. *${nomeJogadorAmong(alvo)}* vai receber sua visita essa noite... Volta pra vila e finge que dormiu. 🌕` }).catch(() => {});
+          talvezResolverNoiteLobo(jogo);
+          return;
+        }
+      }
+    }
+    // Lobisomem: vidente investiga e medico protege pelo PV.
+    {
+      const mVer = !ehGrupoMsg && String(texto || '').trim().toLowerCase().match(/^ver\s+(\d{1,2})$/);
+      const mSalvar = !ehGrupoMsg && String(texto || '').trim().toLowerCase().match(/^salvar\s+(\d{1,2})$/);
+      if (mVer || mSalvar) {
+        for (const jogo of lobisomemPorGrupo.values()) {
+          if (jogo.fase !== 'noite') continue;
+          if (mVer) {
+            const vidente = vivosLobo(jogo).find((j) => j.papel === 'vidente' && mesmoJogadorAmong(j, remetente, remetenteAlt));
+            if (!vidente) continue;
+            const alvoId = (jogo.alvosVidente || [])[Number(mVer[1]) - 1];
+            const alvo = jogo.jogadores.find((j) => j.id === alvoId && j.vivo);
+            if (!alvo) {
+              await sock.sendMessage(chatId, { text: '🔮 Número inválido. Escolhe um número da lista que eu mandei.' }).catch(() => {});
+              return;
+            }
+            jogo.acoesNoite.videnteFez = true;
+            if (alvo.papel === 'lobo' && !jogo.videnteSabe.includes(alvo.id)) jogo.videnteSabe.push(alvo.id);
+            await sock.sendMessage(chatId, { text: alvo.papel === 'lobo'
+              ? `🔮 Sua visão revela: *${nomeJogadorAmong(alvo)}* é um *LOBISOMEM*! 🐺 Convence a aldeia a votar nele sem se entregar...`
+              : `🔮 Sua visão revela: *${nomeJogadorAmong(alvo)}* NÃO é lobisomem. É inocente.` }).catch(() => {});
+            talvezResolverNoiteLobo(jogo);
+            return;
+          }
+          const medico = vivosLobo(jogo).find((j) => j.papel === 'medico' && mesmoJogadorAmong(j, remetente, remetenteAlt));
+          if (!medico) continue;
+          const alvoId = (jogo.alvosMedico || [])[Number(mSalvar[1]) - 1];
+          const alvo = jogo.jogadores.find((j) => j.id === alvoId && j.vivo);
+          if (!alvo) {
+            await sock.sendMessage(chatId, { text: '💉 Número inválido. Escolhe um número da lista que eu mandei.' }).catch(() => {});
+            return;
+          }
+          if (alvo.id === jogo.ultimoSalvoId) {
+            await sock.sendMessage(chatId, { text: '💉 Você protegeu essa pessoa ontem! Escolhe outra essa noite.' }).catch(() => {});
+            return;
+          }
+          jogo.acoesNoite.salvoId = alvo.id;
+          await sock.sendMessage(chatId, { text: `💉 Feito. *${nomeJogadorAmong(alvo)}* tá sob sua proteção essa noite.` }).catch(() => {});
+          talvezResolverNoiteLobo(jogo);
+          return;
+        }
       }
     }
     // Resposta do turno de vigia (#trabalhar): 1 = pessoa, 2 = anomalia.
@@ -11215,7 +11519,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar',
+        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -12376,6 +12680,46 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
           return;
         }
+        if (comando === 'lobisomem') {
+          if (!ehGrupoMsg) { await responder('🐺 Lobisomem é jogo de grupo, mortal!'); return; }
+          const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
+          if (String(args[0] || '').toLowerCase() === 'cancelar') {
+            const jogoC = lobisomemPorGrupo.get(chatId);
+            if (!jogoC) { await responder('🐺 Não tem Lobisomem rolando aqui.'); return; }
+            if (remetente !== jogoC.host && !souDonoOuSub) { await responder('👻 Só quem abriu (ou o mestre/mãe) cancela.'); return; }
+            limparTimersLobo(jogoC);
+            lobisomemPorGrupo.delete(chatId);
+            await responder('🌕 Lobisomem cancelado. A vila dorme em paz.');
+            return;
+          }
+          const ativo = jogoAtivoNoGrupo(chatId);
+          if (ativo) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativo.tipo}*)! Espera acabar.`); return; }
+          const jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, papel: 'aldeao', vivo: true }], noite: 0, timer: null, timers: [], votos: new Map(), videnteSabe: [], ultimoSalvoId: null };
+          lobisomemPorGrupo.set(chatId, jogo);
+          jogo.timer = setTimeout(() => { if (lobisomemPorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') iniciarLobisomem(jogo); }, 120000);
+          await responder(`🐺 *LOBISOMEM — VILA ABERTA!*\n\n👥 Moradores (1): ${meuNome}\nEntra com *#entrar* (5 a 12; NPCs completam até 7). Vila com 9+ tem *2 lobisomens*!\n🌑 Quer o Haru na vila? *#addharu*\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 2 min).`);
+          return;
+        }
+        if (comando === 'votar' && lobisomemPorGrupo.has(chatId) && lobisomemPorGrupo.get(chatId).fase === 'votacao') {
+          const jogo = lobisomemPorGrupo.get(chatId);
+          const euJog = vivosLobo(jogo).find((j) => mesmoJogadorAmong(j, remetente, remetenteAlt));
+          if (!euJog) { await responder('👻 Você não tá vivo nessa vila pra votar.'); return; }
+          const argVoto = String(args[0] || '').toLowerCase();
+          let alvoVoto = null;
+          if (argVoto === 'pular' || argVoto === 'skip') alvoVoto = 'pular';
+          else if (/^\d+$/.test(argVoto)) alvoVoto = vivosLobo(jogo)[Number(argVoto) - 1]?.id || null;
+          else {
+            const alvoJid = extrairAlvo(msg, partes);
+            const alvoJog = alvoJid && vivosLobo(jogo).find((j) => mesmoJogadorAmong(j, alvoJid, null) || j.id === alvoJid);
+            alvoVoto = alvoJog?.id || null;
+          }
+          if (!alvoVoto) { await responder('🗳️ Vota com *#votar <número da lista>*, *#votar @pessoa* ou *#votar pular*.'); return; }
+          jogo.votos.set(euJog.id, alvoVoto);
+          const reaisVivos = vivosLobo(jogo).filter((j) => !j.npc);
+          await responder(`🗳️ Voto registrado! (${jogo.votos.size} voto(s) até agora)`);
+          if (reaisVivos.every((j) => jogo.votos.has(j.id))) await apurarVotosLobo(jogo);
+          return;
+        }
         if (comando === 'uno' || comando === 'jogar' || comando === 'pegar' || comando === 'mao' || comando === 'passar') {
           if (!ehGrupoMsg) { await responder('🃏 Uno é jogo de grupo, mortal!'); return; }
           const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
@@ -12609,7 +12953,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'royale' || comando === 'corrida'
-          || ((comando === 'entrar' || comando === 'iniciar') && (royalePorGrupo.has(chatId) || corridaPorGrupo.has(chatId) || unoPorGrupo.has(chatId)))) {
+          || ((comando === 'entrar' || comando === 'iniciar') && (royalePorGrupo.has(chatId) || corridaPorGrupo.has(chatId) || unoPorGrupo.has(chatId) || lobisomemPorGrupo.has(chatId)))) {
           if (!ehGrupoMsg) { await responder('🎮 Esse jogo é de grupo, mortal!'); return; }
           const ativo = jogoAtivoNoGrupo(chatId);
           const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
@@ -12653,6 +12997,21 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           // entrar / iniciar roteando pro lobby aberto (royale ou corrida)
+          if (lobisomemPorGrupo.has(chatId)) {
+            const jogoL = lobisomemPorGrupo.get(chatId);
+            if (comando === 'iniciar') {
+              if (jogoL.fase !== 'lobby') { await responder('🐺 O Lobisomem já tá rolando!'); return; }
+              if (remetente !== jogoL.host && !souDonoOuSub) { await responder('👻 Só quem abriu (ou o mestre/mãe) começa.'); return; }
+              await iniciarLobisomem(jogoL);
+              return;
+            }
+            if (jogoL.fase !== 'lobby') { await responder('🐺 O Lobisomem já começou! Espera a próxima vila.'); return; }
+            if (jogoL.jogadores.some((j) => mesmoJogadorAmong(j, remetente, remetenteAlt))) { await responder('👻 Você já mora nessa vila!'); return; }
+            if (jogoL.jogadores.length >= 12) { await responder('🐺 Vila cheia (12)!'); return; }
+            jogoL.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, papel: 'aldeao', vivo: true });
+            await responder(`🐺 *${meuNome}* entrou na vila! (${jogoL.jogadores.length} moradores)`);
+            return;
+          }
           if (unoPorGrupo.has(chatId)) {
             const jogoU = unoPorGrupo.get(chatId);
             if (comando === 'iniciar') {
@@ -12725,6 +13084,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           if (comando === 'addharu') {
+            const jogoLoboHaru = lobisomemPorGrupo.get(chatId);
+            if (jogoLoboHaru && jogoLoboHaru.fase === 'lobby') {
+              if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return; }
+              if (jogoLoboHaru.jogadores.some((j) => j.haru)) { await responder('🌑 O Haru já tá na vila, de olho em todo mundo.'); return; }
+              if (jogoLoboHaru.jogadores.length >= 12) { await responder('🐺 Vila cheia (12)!'); return; }
+              jogoLoboHaru.jogadores.push({ id: CONFIG.haru, ids: [CONFIG.haru, CONFIG.haruLid].filter(Boolean), nome: 'Haru', npc: true, haru: true, papel: 'aldeao', vivo: true });
+              await responder(`🌑 *Haru entrou na vila!* (${jogoLoboHaru.jogadores.length} moradores) Ele tá vigiando a lua cheia... 👁️`);
+              return;
+            }
             if (jogo.fase !== 'lobby') { await responder('🚀 A partida já começou!'); return; }
             if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return; }
             if (jogo.jogadores.some((j) => j.haru)) { await responder('🌑 O Haru já tá na sala, de olho em todo mundo.'); return; }
@@ -15596,6 +15964,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '🎮 7 jogos novos no #menujogos: Lobisomem, Uno, Battle Royale, Corrida de Pets, Detetive, Quiz do Milhão e Termo!' },
           { data: '2026-12-13', texto: '🚀 #amongus chegou! Sala de 5 a 10 jogadores, NPCs completam se faltar gente, sala cheia tem 2 impostores e o Haru pode entrar com #addharu' },
           { data: '2026-12-13', texto: '👁️ #trabalhar agora tem 5 a 10 ondas por turno! Uma fila de suspeitos, decide um por um — acertar tudo dá +500 de bônus de turno perfeito' },
           { data: '2026-12-13', texto: '👁️ #trabalhar agora são 10 turnos por dia, sem espera de 1h entre eles — o contador aparece no turno e vira à meia-noite' },
