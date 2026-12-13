@@ -2923,6 +2923,8 @@ const CHEFES_ANOMALIA = [
 ];
 const chefesAnomalia = new Map();
 const vigiasTrabalho = new Map();
+// Cooldown do "marca o seu dono" por grupo (não marcar em spam).
+const ultimaMarcaDono = new Map();
 // Jogos pendentes salvos em disco (pendentes.json): se o bot reiniciar/crashar,
 // o labirinto/vigia/enigma/chefe não some — o "1"/"2" continua funcionando.
 // Antes era só memória e qualquer reinício apagava tudo (foi o que matou o "1" da anomalia).
@@ -6794,6 +6796,33 @@ async function iniciar() {
         return;
       }
     }
+    // "marca o seu dono": ela marca o mestre no grupo (pedido do dono).
+    // Marca pelo id que ele tem no grupo (LID ou número) pra notificar sem
+    // expor o número; se não achar entre os participantes, marca o JID do
+    // config. Cooldown de 20s por grupo pra não virar spam de marcação.
+    {
+      const tMarca = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const pediuMarca = ehGrupoMsg && !CONFIG.botDesligado
+        && (/\bmarca(r)?\s+(o\s+)?(seu|teu)\s+dono\b/.test(tMarca) || /\bmarca(r)?\s+o\s+dono\b/.test(tMarca));
+      if (pediuMarca && Date.now() - (ultimaMarcaDono.get(chatId) || 0) > 20000) {
+        ultimaMarcaDono.set(chatId, Date.now());
+        const idsDono = [CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])].filter(Boolean);
+        let alvoMarca = CONFIG.dono;
+        try {
+          const participantes = await participantesDoGrupo(sock, chatId).catch(() => []);
+          const partDono = (participantes || []).find((p) =>
+            jidsDoParticipante(p).some((j) => idsDono.some((id) => mesmoJid(j, id))));
+          if (partDono) alvoMarca = jidDoParticipante(partDono) || alvoMarca;
+        } catch {}
+        if (alvoMarca) {
+          await sock.sendMessage(chatId, {
+            text: `👑 Meu mestre é ele: @${String(alvoMarca).split('@')[0]} 🏮`,
+            mentions: [alvoMarca],
+          }, { quoted: msg }).catch(() => {});
+          return;
+        }
+      }
+    }
     // Resposta do turno de vigia (#trabalhar): 1 = pessoa, 2 = anomalia.
     {
       const chaveV = `${chatId}:${remetente}`;
@@ -6856,7 +6885,7 @@ async function iniciar() {
         } else if (Date.now() - vig.ts >= 10 * 60000) {
           limparVigia();
           if (palpite) {
-            await sock.sendMessage(chatId, { text: '👁️ O turno acabou — a pessoa foi embora e você não decidiu. Volta daqui a 1h com #trabalhar.' }, { quoted: msg }).catch(() => {});
+            await sock.sendMessage(chatId, { text: '👁️ O turno acabou — a pessoa foi embora e você não decidiu. Chama #trabalhar de novo quando quiser (10 turnos por dia).' }, { quoted: msg }).catch(() => {});
             return;
           }
           // Expirou mas nao era resposta: limpa em silencio e deixa o comando seguir.
@@ -10418,13 +10447,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('👁️ Você já tá no turno! Responde *1* (pessoa de verdade) ou *2* (anomalia) — ou escreve pessoa/anomalia.');
             return;
           }
-          const espera = 60 * 60 * 1000 - (Date.now() - eu.ultimoTrabalho);
-          if (espera > 0) {
-            await responder(`💼 Você já trabalhou. Descanse ${Math.ceil(espera / 60000)} min.`);
+          // 10 turnos por dia (pedido do dono), sem espera de 1h entre eles.
+          // O contador vira à meia-noite (America/Sao_Paulo) e fica salvo no
+          // registro do jogador — reiniciar não devolve turno.
+          const hojeTrab = dataHojeAnomalia();
+          if (!eu.trabalhosDia || eu.trabalhosDia.dia !== hojeTrab) eu.trabalhosDia = { dia: hojeTrab, usados: 0 };
+          if (eu.trabalhosDia.usados >= 10) {
+            await responder('💼 Você já fez os *10 turnos* de hoje! Descansa e volta amanhã com #trabalhar. 👁️');
             return;
           }
           const sus = SUSPEITOS_TRABALHO[Math.floor(Math.random() * SUSPEITOS_TRABALHO.length)];
-          eu.ultimoTrabalho = Date.now(); // o turno consome a hora, responda ou nao
+          eu.trabalhosDia.usados++; // o turno conta responda ou nao
+          eu.ultimoTrabalho = Date.now();
           salvarRpgAgora();
           // Um só objeto nas 2 chaves (número e LID): a resposta acha o turno
           // mesmo que o identificador troque no meio do jogo.
@@ -10432,7 +10466,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           vigiasTrabalho.set(chaveV, vigObj);
           if (chaveVAltT && chaveVAltT !== chaveV) vigiasTrabalho.set(chaveVAltT, vigObj);
           salvarPendentes();
-          await responder(`👁️ *TURNO DE VIGIA — ALGUÉM BATEU NA PORTA!* 👁️\n\n${sus.texto}\n\nÉ uma pessoa de verdade ou uma anomalia disfarçada? Olha bem nos detalhes...\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2* (ou escreve pessoa/anomalia). Você tem 10 min!`);
+          await responder(`👁️ *TURNO DE VIGIA — ALGUÉM BATEU NA PORTA!* 👁️\n\n${sus.texto}\n\nÉ uma pessoa de verdade ou uma anomalia disfarçada? Olha bem nos detalhes...\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2* (ou escreve pessoa/anomalia). Você tem 10 min!\n💼 Turno *${eu.trabalhosDia.usados}/10* de hoje.`);
           return;
         }
         if (comando === 'depositar' || comando === 'sacar') {
@@ -14199,6 +14233,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '👁️ #trabalhar agora são 10 turnos por dia, sem espera de 1h entre eles — o contador aparece no turno e vira à meia-noite' },
           { data: '2026-12-11', texto: '🌀 #anomalia com +40 labirintos, +50 acontecimentos, +30 enigmas e +15 chefes novos — Resident Evil, Alien: Isolation, Dead Space, Until Dawn, Poppy Playtime, Choo-Choo Charles, Granny, Sexta-Feira 13, Verônica, REC e muito mais!' },
           { data: '2026-12-11', texto: '🌟 #anomalia lendária agora tem 13 versões! Além do Portal Dourado, pode cair a Coroa que Chora Ouro, o Dragão de Ouro, a Lua de Ouro Sangrento, o Ovo Dourado (dá pet!) e mais — chance continua 5%' },
           { data: '2026-12-11', texto: '👑 #lojagold com 10 itens LENDÁRIOS dourados novos! Anel do Portal Dourado (+4% lendária), Amuleto de Ouro Puro (anula cursed pra sempre), Coroa do Sol Dourado (+150 Gold na lendária e entidade nunca rouba) e mais — 15.000 a 60.000 Gold' },
