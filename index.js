@@ -5022,7 +5022,9 @@ async function atirarNaval(jogo, atirador, x, y) {
   } else {
     texto = `🌊 *ÁGUA!* ${nomeJogadorAmong(atirador)} atirou em ${coord} e não pegou nada.`;
   }
-  await enviarNaval(jogo, texto, jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
+  // Mostra as duas grades atualizadas a cada jogada (sem revelar navios).
+  const gradesTxt = jogo.jogadores.map((j) => `🎯 Grade de ${nomeJogadorAmong(j)}:\n${gradeNavalTexto(j, false)}`).join('\n\n');
+  await enviarNaval(jogo, `${texto}\n\n${gradesTxt}`, jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
   if (oponente.frota.navios.every((n) => n.acertos >= n.tamanho)) {
     navalPorChat.delete(jogo.chatId);
     let premioTxt = '';
