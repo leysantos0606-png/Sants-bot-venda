@@ -4893,6 +4893,7 @@ function talvezResolverPenaltis(jogo) {
 }
 async function resolverPenaltis(jogo) {
   if (penaltisPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'escolhendo') return;
+  jogo.fase = 'resolvendo';
   if (jogo.timer) clearTimeout(jogo.timer);
   if (jogo.timerNpc) clearTimeout(jogo.timerNpc);
   const chutador = jogo.jogadores[jogo.turnoIdx];
@@ -4912,6 +4913,8 @@ async function resolverPenaltis(jogo) {
   let vencedor = null;
   if (a.cobrancas >= 5 && b.cobrancas >= 5) {
     if (a.gols !== b.gols) vencedor = a.gols > b.gols ? a : b;
+    // Teto das alternadas: 8 cobranças cada. Empatou até lá, decide no sorteio.
+    else if (a.cobrancas >= 8 && b.cobrancas >= 8) vencedor = Math.random() < 0.5 ? a : b;
   } else if (a.gols > b.gols + cobrancasRestantes(b)) vencedor = a;
   else if (b.gols > a.gols + cobrancasRestantes(a)) vencedor = b;
   if (vencedor) {
