@@ -15717,6 +15717,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             ? { id, ids, nome, npc, haru: false, gols: 0, cobrancas: 0 }
             : { id, ids, nome, npc, haru: false, frota: gerarFrotaNaval(), tirosRecebidos: [] };
           if (!jogo) {
+            // Limite: 10 partidas de Dividir ou Ficar por dia.
+            if (!eu.divisoesDia || eu.divisoesDia.dia !== dataHojeAnomalia()) eu.divisoesDia = { dia: dataHojeAnomalia(), usados: 0 };
+            if (eu.divisoesDia.usados >= 10) {
+              await responder('💸 Você já jogou *10 partidas* de Dividir ou Ficar hoje! Volta amanhã pra mais 💰');
+              return;
+            }
             const alvoJid = extrairAlvo(msg, partes);
             const agora = Date.now();
             const chaveCooldown = ehPen ? 'penaltisCooldown' : 'navalCooldown';
@@ -15727,6 +15733,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             const jogadorEu = novoJogador(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false);
             if (alvoJid && !mesmoJid(alvoJid, remetente)) {
+              eu.divisoesDia.usados++; salvarRpgAgora();
               jogo = { chatId, sock, fase: 'desafio', skin: skinAtivaJogo(eu, comando), desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], turnoIdx: 0, escolhas: new Map(), timer: null, timerNpc: null };
               mapa.set(chatId, jogo);
               jogo.timer = setTimeout(() => { if (mapa.get(chatId) === jogo && jogo.fase === 'desafio') mapa.delete(chatId); }, 120000);
@@ -16012,7 +16019,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               return;
             }
             eu.divisaoCooldown = agora;
+            eu.divisoesDia.usados++;
             salvarRpgAgora();
+            await responder(`💸 Partida ${eu.divisoesDia.usados}/10 de hoje!`);
             const oponenteDiv = argD === 'haru'
               ? { ...novoJogadorDiv(CONFIG.haru || 'npc:haru', [CONFIG.haru, CONFIG.haruLid].filter(Boolean), 'Haru', true, 0), haru: true }
               : novoJogadorDiv('npc:sants', [], 'Sants', true, 0);
@@ -16023,6 +16032,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           if (jogo.fase === 'desafio') {
             if (argD === 'sim' && mesmoJid(remetente, jogo.desafiadoId)) {
+              if (!eu.divisoesDia || eu.divisoesDia.dia !== dataHojeAnomalia()) eu.divisoesDia = { dia: dataHojeAnomalia(), usados: 0 };
+              if (eu.divisoesDia.usados >= 10) {
+                await responder('💸 Você já jogou *10 partidas* de Dividir ou Ficar hoje! Volta amanhã 💰');
+                return;
+              }
+              eu.divisoesDia.usados++; salvarRpgAgora();
               if (jogo.timer) clearTimeout(jogo.timer);
               jogo.jogadores = [jogo.desafiante, novoJogadorDiv(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false, eu.streakDivisao || 0)];
               jogo.rodada = 0;
