@@ -14272,7 +14272,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             eu[chaveCooldown] = agora;
             salvarRpgAgora();
-            jogo = { chatId, sock, fase: 'jogando', skin: skinAtivaJogo(eu, comando), jogadores: [jogadorEu, novoJogador('npc:sants', [], 'Sants', true)], turnoIdx: 0, escolhas: new Map(), timer: null, timerNpc: null };
+            const oponenteNpc = argJ === 'haru'
+              ? { ...novoJogador(CONFIG.haru || 'npc:haru', [CONFIG.haru, CONFIG.haruLid].filter(Boolean), 'Haru', true), haru: true }
+              : novoJogador('npc:sants', [], 'Sants', true);
+            jogo = { chatId, sock, fase: 'jogando', skin: skinAtivaJogo(eu, comando), jogadores: [jogadorEu, oponenteNpc], turnoIdx: 0, escolhas: new Map(), timer: null, timerNpc: null };
             mapa.set(chatId, jogo);
             if (ehPen) await rodadaPenaltis(jogo); else await iniciarNaval(jogo);
             return;
@@ -14547,7 +14550,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             eu.divisaoCooldown = agora;
             salvarRpgAgora();
-            jogo = { chatId, sock, fase: 'escolhendo', jogadores: [jogadorEu, novoJogadorDiv('npc:sants', [], 'Sants', true, 0)], rodada: 0, valor: 0, escolhas: new Map(), timer: null, timerNpc: null };
+            const oponenteDiv = argD === 'haru'
+              ? { ...novoJogadorDiv(CONFIG.haru || 'npc:haru', [CONFIG.haru, CONFIG.haruLid].filter(Boolean), 'Haru', true, 0), haru: true }
+              : novoJogadorDiv('npc:sants', [], 'Sants', true, 0);
+            jogo = { chatId, sock, fase: 'escolhendo', jogadores: [jogadorEu, oponenteDiv], rodada: 0, valor: 0, escolhas: new Map(), timer: null, timerNpc: null };
             divisaoPorChat.set(chatId, jogo);
             await rodadaDivisao(jogo);
             return;
@@ -14624,7 +14630,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             const jogadorEu = novoJogadorSalg(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false);
             if (alvoJid && !mesmoJid(alvoJid, remetente)) {
-              jogo = { chatId, sock, fase: 'desafio', skin: skinAtivaJogo(eu, 'buckshot'), desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], turnoIdx: 0, timer: null };
+              jogo = { chatId, sock, fase: 'desafio', desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], turnoIdx: 0, timer: null };
               salgadinhoPorChat.set(chatId, jogo);
               jogo.timer = setTimeout(() => { if (salgadinhoPorChat.get(chatId) === jogo && jogo.fase === 'desafio') salgadinhoPorChat.delete(chatId); }, 120000);
               await responder(`🍟 *${meuNome}* desafiou @${String(alvoJid).split('@')[0]} pros *Salgadinhos com Bomba*!\nAceita com *#salgadinho sim* (2 min).`, { mentions: [alvoJid] });
@@ -14632,12 +14638,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             eu.salgadinhoCooldown = agora;
             salvarRpgAgora();
-            const sants = novoJogadorSalg('npc:sants', [], 'Sants', true);
-            sants.bombas = embaralharJogos([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).slice(0, 3);
-            jogo = { chatId, sock, fase: 'posicionando', jogadores: [jogadorEu, sants], turnoIdx: 0, timer: null };
+            const oponenteSalg = argS === 'haru'
+              ? { ...novoJogadorSalg(CONFIG.haru || 'npc:haru', [CONFIG.haru, CONFIG.haruLid].filter(Boolean), 'Haru', true), haru: true }
+              : novoJogadorSalg('npc:sants', [], 'Sants', true);
+            oponenteSalg.bombas = embaralharJogos([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).slice(0, 3);
+            jogo = { chatId, sock, fase: 'posicionando', jogadores: [jogadorEu, oponenteSalg], turnoIdx: 0, timer: null };
             salgadinhoPorChat.set(chatId, jogo);
-            await sock.sendMessage(remetente, { text: '🍟 *Salgadinhos com Bomba contra a Sants!*\nEsconde suas 3 bombas: responde aqui no PV com *bombas <nº> <nº> <nº>* (de 1 a 12).\nExemplo: bombas 2 5 9' }).catch(() => {});
-            await responder('🍟 *Salgadinhos com Bomba contra a Sants!* Te mandei no PV pra você esconder suas 3 bombas. 💣');
+            await sock.sendMessage(remetente, { text: `🍟 *Salgadinhos com Bomba contra ${argS === 'haru' ? 'o Haru' : 'a Sants'}!*\nEsconde suas 3 bombas: responde aqui no PV com *bombas <nº> <nº> <nº>* (de 1 a 12).\nExemplo: bombas 2 5 9` }).catch(() => {});
+            await responder(`🍟 *Salgadinhos com Bomba contra ${argS === 'haru' ? 'o Haru' : 'a Sants'}!* Te mandei no PV pra você esconder suas 3 bombas. 💣`);
             return;
           }
           if (jogo.fase === 'desafio') {
@@ -14740,7 +14748,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             eu.buckshotCooldown = agora;
             salvarRpgAgora();
-            jogo = { chatId, sock, fase: 'jogando', skin: skinAtivaJogo(eu, 'buckshot'), jogadores: [jogadorEu, { id: 'npc:sants', ids: [], nome: 'Sants (dealer)', npc: true, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false }], espingarda: [], turnoIdx: 0, conhecidoPor: {}, timer: null };
+            jogo = { chatId, sock, fase: 'jogando', skin: skinAtivaJogo(eu, 'buckshot'), jogadores: [jogadorEu, argB === 'haru'
+              ? { id: CONFIG.haru || 'npc:haru', ids: [CONFIG.haru, CONFIG.haruLid].filter(Boolean), nome: 'Haru', npc: true, haru: true, hp: 4, itens: [], algemado: false, serraAtiva: false }
+              : { id: 'npc:sants', ids: [], nome: 'Sants (dealer)', npc: true, haru: false, hp: 4, itens: [], algemado: false, serraAtiva: false }], espingarda: [], turnoIdx: 0, conhecidoPor: {}, timer: null };
             buckshotPorChat.set(chatId, jogo);
             await iniciarBuck(jogo);
             return;
@@ -15253,16 +15263,47 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`${(SKINS_JOGOS.amongus[jogo.skin] || SKINS_JOGOS.amongus.nave).nome} — *SALA DE AMONG US ABERTA!*\n\n👥 Jogadores (1/10): ${nomeJogadorAmong(jogo.jogadores[0])}\n\nEntra com *#entrar* (5 a 10 jogadores; se faltar gente, eu crio NPCs pra completar). Sala cheia = *2 impostores*!\n🌑 Quer o Haru na sala? *#addharu*\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 2 min).`);
             return;
           }
-          if (comando === 'addharu' && !jogo) {
-            const jogoLoboHaru = lobisomemPorGrupo.get(chatId);
-            if (jogoLoboHaru && jogoLoboHaru.fase === 'lobby') {
-              if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return; }
-              if (jogoLoboHaru.jogadores.some((j) => j.haru)) { await responder('🌑 O Haru já tá na vila, de olho em todo mundo.'); return; }
-              if (jogoLoboHaru.jogadores.length >= 12) { await responder('🐺 Vila cheia (12)!'); return; }
-              jogoLoboHaru.jogadores.push({ id: CONFIG.haru, ids: [CONFIG.haru, CONFIG.haruLid].filter(Boolean), nome: 'Haru', npc: true, haru: true, papel: 'aldeao', vivo: true });
-              await responder(`🌑 *Haru entrou na vila!* (${jogoLoboHaru.jogadores.length} moradores) Ele tá vigiando a lua cheia... 👁️`);
-              return;
+          const tentarAddHaruLobby = async () => {
+            const baseHaru = () => ({ id: CONFIG.haru, ids: [CONFIG.haru, CONFIG.haruLid].filter(Boolean), nome: 'Haru', npc: true, haru: true });
+            const lobbies = [
+              { mapa: lobisomemPorGrupo, max: 12, criar: () => ({ ...baseHaru(), papel: 'aldeao', vivo: true }), msg: (n) => `🌑 *Haru entrou na vila!* (${n} moradores) Ele tá vigiando a lua cheia... 👁️` },
+              { mapa: unoPorGrupo, max: 10, criar: () => ({ ...baseHaru(), mao: [], skin: 'padrao' }), msg: (n) => `🌑 *Haru sentou na mesa do Uno!* (${n} jogadores) Ele joga sério, viu? 🃏` },
+              { mapa: royalePorGrupo, max: 10, criar: () => ({ ...baseHaru(), vivo: true }), msg: (n) => `🌑 *Haru entrou na arena!* (${n} lutadores) O Andarilho não foge de luta. ⚔️` },
+              { mapa: desastrePorGrupo, max: 10, criar: () => ({ ...baseHaru(), vivo: true, lugar: null, achado: false }), msg: (n) => `🌑 *Haru entrou no Desastre Natural!* (${n} sobreviventes)` },
+              { mapa: escondePorGrupo, max: 8, criar: () => ({ ...baseHaru(), vivo: true, lugar: null, achado: false }), msg: (n) => `🌑 *Haru entrou no Esconde-Esconde!* (${n} jogadores) Ele é bom em se esconder... 🙈` },
+              { mapa: round6PorChat, max: 12, criar: () => ({ ...baseHaru(), vivo: true, avancos: 0, livre: false }), msg: (n) => `🌑 *Haru entrou no Round 6!* (${n} jogadores) Nem ele escapa da boneca... 🦑` },
+              { mapa: encadeadaPorChat, max: 6, criar: () => ({ ...baseHaru(), vivo: true, avancos: 0, livre: false }), msg: (n) => `🌑 *Haru entrou na Palavra Encadeada!* (${n} jogadores) 🔗` },
+            ];
+            for (const lobby of lobbies) {
+              const jogoLobby = lobby.mapa.get(chatId);
+              if (!jogoLobby || jogoLobby.fase !== 'lobby') continue;
+              if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return true; }
+              if (jogoLobby.jogadores.some((j) => j.haru)) { await responder('🌑 O Haru já tá nesse jogo, de olho em todo mundo.'); return true; }
+              if (jogoLobby.jogadores.length >= lobby.max) { await responder(`🎮 Sala cheia (${lobby.max})!`); return true; }
+              jogoLobby.jogadores.push(lobby.criar());
+              await responder(lobby.msg(jogoLobby.jogadores.length));
+              return true;
             }
+            const jogoCorrida = corridaPorGrupo.get(chatId);
+            if (jogoCorrida && jogoCorrida.fase === 'lobby') {
+              if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return true; }
+              if (jogoCorrida.corredores.some((c) => c.dono.haru)) { await responder('🌑 O Haru já tá na pista!'); return true; }
+              if (jogoCorrida.corredores.length >= 6) { await responder('🐾 Pista cheia (6 corredores)!'); return true; }
+              jogoCorrida.corredores.push({
+                dono: { ...baseHaru(), vivo: true },
+                petNome: '🦇 Morcego do Haru',
+                velocidade: 24 + Math.random() * 6,
+                progresso: 0,
+              });
+              await responder(`🌑 *Haru entrou na Corrida de Pets* com o 🦇 Morcego dele! (${jogoCorrida.corredores.length} corredores)`);
+              return true;
+            }
+            return false;
+          };
+          if (comando === 'addharu' && !jogo) {
+            if (await tentarAddHaruLobby()) return;
+            await responder('🌑 Não tem sala de jogo aberta aqui pra colocar o Haru. Abre um jogo primeiro (#amongus, #uno, #round6...) e usa *#addharu*!');
+            return;
           }
           if (!jogo) { await responder('🚀 Não tem sala aberta aqui. Abre com #amongus!'); return; }
           if (comando === 'entrar') {
@@ -15274,15 +15315,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           if (comando === 'addharu') {
-            const jogoLoboHaru = lobisomemPorGrupo.get(chatId);
-            if (jogoLoboHaru && jogoLoboHaru.fase === 'lobby') {
-              if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return; }
-              if (jogoLoboHaru.jogadores.some((j) => j.haru)) { await responder('🌑 O Haru já tá na vila, de olho em todo mundo.'); return; }
-              if (jogoLoboHaru.jogadores.length >= 12) { await responder('🐺 Vila cheia (12)!'); return; }
-              jogoLoboHaru.jogadores.push({ id: CONFIG.haru, ids: [CONFIG.haru, CONFIG.haruLid].filter(Boolean), nome: 'Haru', npc: true, haru: true, papel: 'aldeao', vivo: true });
-              await responder(`🌑 *Haru entrou na vila!* (${jogoLoboHaru.jogadores.length} moradores) Ele tá vigiando a lua cheia... 👁️`);
-              return;
-            }
+            if (await tentarAddHaruLobby()) return;
             if (jogo.fase !== 'lobby') { await responder('🚀 A partida já começou!'); return; }
             if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return; }
             if (jogo.jogadores.some((j) => j.haru)) { await responder('🌑 O Haru já tá na sala, de olho em todo mundo.'); return; }
@@ -18154,6 +18187,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '🌑 Agora dá pra colocar o Haru em TODOS os jogos de sala com #addharu — e desafiar ele no 1v1: #penaltis haru, #naval haru, #buckshot haru, #salgadinho haru, #dividir haru' },
           { data: '2026-12-13', texto: '🎮 OITO jogos novos: #doors 🚪, #round6 🦑, #desastre 🌪️, #esconde 🙈, #naval 🚢, #penaltis ⚽, #21 🃏 e #encadeada 🔗 — todos com skins!' },
           { data: '2026-12-13', texto: '💸 #dividir chegou! Dividir ou Ficar: de 500 a 1 milhão na mesa, com sequência de vitórias 🔥' },
           { data: '2026-12-13', texto: '🎨 Skins em TODOS os jogos! #uno skins, #amongus skins, #buckshot skins...' },
