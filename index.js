@@ -5697,6 +5697,19 @@ function temaDaPerguntaEspiao(texto) {
   const achado = TEMAS_ESPIAO.find((x) => x.palavras.some((p) => t.includes(p)));
   return achado ? achado.tema : null;
 }
+
+const RESPOSTAS_TEMA_ESPIAO = {
+  comida: ['A comida daqui é ok, nada demais.', 'Dá pra comer bem aqui.', 'Não é o forte daqui, mas quebra o galho.', 'Eu gosto da comida daqui.', 'Comida simples, mas gostosa.'],
+  perigo: ['Perigoso não acho, não.', 'Tem que tomar um cuidado, mas é tranquilo.', 'Já vi lugar bem pior.', 'É seguro, pode ficar tranquilo.', 'Um pouquinho, mas nada demais.'],
+  ingresso: ['Precisa pagar pra entrar, sim.', 'Não, é só chegar e entrar.', 'Tem que garantir antes, senão fica de fora.', 'É aberto, não precisa de nada.', 'Depende, às vezes precisa.'],
+  familia: ['Traria sim, sem problema.', 'Família aqui não combina muito.', 'Só se fosse rapidinho.', 'Traria, eles iam gostar.', 'Melhor vir sozinho mesmo.'],
+  roupa: ['Tô com roupa normal, nada especial.', 'Roupa confortável, do dia a dia.', 'Me arrumei um pouquinho pra vir.', 'O pessoal daqui se veste parecido.', 'Nada de outro mundo.'],
+  barulho: ['É bem movimentado aqui.', 'É tranquilo, dá pra conversar.', 'Barulho tem, mas acostuma.', 'Silencioso até demais.', 'Depende do horário.'],
+  dinheiro: ['Gasto pouco, pra falar a verdade.', 'Sai um pouquinho caro, mas vale.', 'Quase nada, é bem em conta.', 'Depende do que você quer fazer aqui.', 'Gasto o normal, nada absurdo.', 'Aqui dá pra economizar bem.'],
+  noite: ['Ficaria sim, sem problema.', 'À noite aqui muda totalmente.', 'Prefiro durante o dia.', 'Dormiria aqui fácil.', 'À noite fica bem vazio.'],
+  gente: ['Vem bastante gente, sim.', 'É bem tranquilo de gente.', 'Depende do dia, às vezes lota.', 'Vem gente de todo tipo.', 'Não é lotado não.'],
+  trabalho: ['Trabalharia sim, por que não?', 'Não é bem minha praia.', 'Se pagassem bem, sim.', 'Já pensei nisso, talvez.', 'Prefiro só visitar mesmo.'],
+};
 const CONCORDANCIAS_ESPIAO = [
   'Concordo com o que falaram.', 'Isso mesmo.', 'É bem isso aí.', 'Verdade, é assim mesmo.',
   'Também acho.', 'Exatamente isso.', 'Sim, é desse jeito.', 'Concordo totalmente.',
@@ -5710,20 +5723,27 @@ function respostaNpcEspiao(jogo, jog) {
     jogo.respostasUsadas.add(escolha);
     return escolha;
   };
-  if (jog !== jogo.espiao && tema && jogo.lugar && jogo.lugar[tema]) {
-    const fato = jogo.lugar[tema];
-    const fatoCap = fato.charAt(0).toUpperCase() + fato.slice(1);
-    // Pessoa normal nem sempre repete o fato: as vezes so concorda.
-    if (jogo.respostasUsadas.size > 0 && Math.random() < 0.35) return escolher(CONCORDANCIAS_ESPIAO);
-    return escolher([
-      `${fatoCap}.`,
-      `Olha, ${fato}.`,
-      `Então... ${fato}.`,
-      `Sim! ${fatoCap}.`,
-      `${fatoCap}, com certeza.`,
-      `Pelo que eu vejo, ${fato}.`,
-      `É, ${fato}.`,
-    ]);
+  if (tema && RESPOSTAS_TEMA_ESPIAO[tema]) {
+    // Espiao responde generico do tema (faz sentido, nao entrega que nao sabe).
+    if (jog === jogo.espiao) return escolher(RESPOSTAS_TEMA_ESPIAO[tema]);
+    const fato = jogo.lugar && jogo.lugar[tema];
+    if (fato) {
+      const fatoCap = fato.charAt(0).toUpperCase() + fato.slice(1);
+      const sorte = Math.random();
+      if (jogo.respostasUsadas.size > 0 && sorte < 0.25) return escolher(CONCORDANCIAS_ESPIAO);
+      // O fato do lugar so aparece uma vez por pergunta; depois, variacoes do tema.
+      if (jogo.fatoUsado || sorte < 0.6) return escolher(RESPOSTAS_TEMA_ESPIAO[tema]);
+      jogo.fatoUsado = true;
+      return escolher([
+        `${fatoCap}.`,
+        `Olha, ${fato}.`,
+        `Então... ${fato}.`,
+        `Sim! ${fatoCap}.`,
+        `${fatoCap}, com certeza.`,
+        `Pelo que eu vejo, ${fato}.`,
+        `É, ${fato}.`,
+      ]);
+    }
   }
   return escolher(RESPOSTAS_ESPIAO);
 }
@@ -5864,6 +5884,7 @@ async function registrarPerguntaEspiao(jogo, autor, textoPergunta) {
   if (jogo.timer) clearTimeout(jogo.timer);
   jogo.perguntaAtual = { autor, texto: textoPergunta, tema: temaDaPerguntaEspiao(textoPergunta) };
   jogo.respostasUsadas = new Set();
+  jogo.fatoUsado = false;
   jogo.filaRespostas = jogo.jogadores.filter((j) => j !== autor);
   await enviarEsp(jogo, `❓ *Pergunta ${jogo.turnoPergunta + 1}/${Math.min(jogo.ordem.length, jogo.maxPerguntas || 3)}*\n💬 ${nomeJogadorAmong(autor)} pergunta pra todo mundo: "${textoPergunta}"\n\nAgora cada um responde na sua vez! 👀`, autor.npc ? [] : [autor.id]);
   jogo.timer = setTimeout(() => proximaRespostaEspiao(jogo), 2500);
