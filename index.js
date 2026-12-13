@@ -5661,10 +5661,50 @@ function textoTorre(eu) {
 // --- Espião ---
 const espiaoPorChat = new Map();
 const LUGARES_ESPIAO = [
-  '🏥 Hospital', '🏫 Escola', '✈️ Avião', '🚢 Navio pirata', '🏖️ Praia', '🎪 Circo',
-  '🏦 Banco', '🍕 Pizzaria', '🚀 Estação espacial', '🏰 Castelo', '🎬 Cinema', '🏟️ Estádio',
-  '🌋 Vulcão', '🧊 Polo Norte', '🎰 Cassino', '🚂 Trem', '🏝️ Ilha deserta', '🎢 Parque de diversões',
+  { nome: '🏥 Hospital', comida: 'a comida daqui é bem sem graça, de hospital mesmo', perigo: 'perigoso não é, mas tem gente bem doente aqui', ingresso: 'não precisa de ingresso, só chegar na recepção', familia: 'traria só pra visitar alguém', roupa: 'tô de roupa normal, o pessoal daqui usa jaleco', barulho: 'é bem silencioso, só bip de aparelho', dinheiro: 'não gasto nada aqui, é pelo SUS', noite: 'ficaria só se precisasse acompanhar alguém', gente: 'vem muita gente todo dia', trabalho: 'trabalharia sim, ajudando as pessoas' },
+  { nome: '🏫 Escola', comida: 'a merenda daqui é simples, mas quebra o galho', perigo: 'perigoso não, só bagunçado no recreio', ingresso: 'não, só matrícula mesmo', familia: 'minha família vem nas reuniões', roupa: 'uniforme, igual todo mundo aqui', barulho: 'barulhento demais no recreio', dinheiro: 'quase não gasto, só na cantina', noite: 'à noite fica tudo fechado e vazio', gente: 'vem muita gente, é lotado de aluno', trabalho: 'trabalharia como professor, talvez' },
+  { nome: '✈️ Avião', comida: 'a comida daqui vem numa bandejinha, é ok', perigo: 'dá um frio na barriga na decolagem', ingresso: 'precisa de passagem, e não é barata', familia: 'traria sim, viajar junto é bom', roupa: 'roupa confortável pra viagem longa', barulho: 'o barulho do motor é constante', dinheiro: 'gasto bastante na passagem', noite: 'dormiria aqui fácil no voo longo', gente: 'vem gente de todo lugar do mundo', trabalho: 'trabalharia voando o mundo todo' },
+  { nome: '🚢 Navio pirata', comida: 'a comida daqui é peixe e rum, bem pirata', perigo: 'perigoso sim, mar aberto e canhão', ingresso: 'ingresso não, mas precisa entrar pra tripulação', familia: 'família aqui não, é vida de pirata', roupa: 'chapéu de pirata e tapa-olho, óbvio', barulho: 'barulho de onda e gaivota o tempo todo', dinheiro: 'aqui a gente caça tesouro, não gasta', noite: 'durmo na rede do navio', gente: 'só a tripulação mesmo', trabalho: 'já trabalho aqui, sou da tripulação' },
+  { nome: '🏖️ Praia', comida: 'tem quiosque com peixe frito e água de coco', perigo: 'só cuidado com o mar e o sol forte', ingresso: 'não precisa, é aberto pra todo mundo', familia: 'traria sim, praia é pra família toda', roupa: 'roupa de banho e chinelo', barulho: 'barulho de onda e gente se divertindo', dinheiro: 'gasto com sorvete e cadeira', noite: 'à noite fica vazia e linda', gente: 'vem muita gente no fim de semana', trabalho: 'trabalharia vendendo sorvete na areia' },
+  { nome: '🎪 Circo', comida: 'pipoca e algodão doce, clássico daqui', perigo: 'os artistas fazem coisa perigosa no trapézio', ingresso: 'precisa de ingresso sim', familia: 'traria sim, criança adora aqui', roupa: 'roupa normal, quem se veste é o palhaço', barulho: 'música e aplauso o tempo todo', dinheiro: 'gasto no ingresso e na pipoca', noite: 'o espetáculo é à noite mesmo', gente: 'vem muita família assistir', trabalho: 'trabalharia de palhaço, fácil' },
+  { nome: '🏦 Banco', comida: 'aqui não tem comida, só café da máquina', perigo: 'perigoso pode ser, tem segurança armado', ingresso: 'não, só entrar e pegar senha', familia: 'não é lugar de passeio em família', roupa: 'roupa social, bem arrumado', barulho: 'silencioso, só o bip da senha', dinheiro: 'aqui é onde o dinheiro mora', noite: 'à noite fecha tudo com cofre', gente: 'vem muita gente no dia de pagamento', trabalho: 'trabalharia contando dinheiro' },
+  { nome: '🍕 Pizzaria', comida: 'a pizza daqui é maravilhosa, recomendo', perigo: 'perigoso só pra dieta', ingresso: 'não, só sentar e pedir', familia: 'traria sim, pizza é pra dividir', roupa: 'roupa normal de sair pra comer', barulho: 'barulho de gente conversando e forno', dinheiro: 'gasto bem, mas vale cada centavo', noite: 'à noite é o melhor horário daqui', gente: 'vem muita gente no fim de semana', trabalho: 'trabalharia fazendo pizza' },
+  { nome: '🚀 Estação espacial', comida: 'a comida daqui flutua, vem em pacotinho', perigo: 'perigoso sim, é o espaço, né', ingresso: 'não é ingresso, é treinamento de astronauta', familia: 'família não pode vir pra cá', roupa: 'traje espacial, sem ele não dá', barulho: 'silencioso, só o zumbido das máquinas', dinheiro: 'aqui dinheiro não serve pra nada', noite: 'aqui nem tem noite direito, é sempre escuro lá fora', gente: 'só poucos astronautas', trabalho: 'já trabalho aqui em órbita' },
+  { nome: '🏰 Castelo', comida: 'banquete de rei, mesa farta', perigo: 'tem masmorra e torre alta, cuidado', ingresso: 'precisa de convite da realeza', familia: 'traria pra conhecer, é lindo', roupa: 'roupa de época, bem medieval', barulho: 'eco nos corredores de pedra', dinheiro: 'aqui quem tem dinheiro é o rei', noite: 'à noite fica assustador com tocha acesa', gente: 'vem nobre de todo reino', trabalho: 'trabalharia de cavaleiro' },
+  { nome: '🎬 Cinema', comida: 'pipoca com manteiga, a melhor parte', perigo: 'perigoso não, só susto no filme de terror', ingresso: 'precisa de ingresso sim', familia: 'traria sim, sessão em família é ótima', roupa: 'roupa confortável pra ficar sentado', barulho: 'silêncio total, só o som do filme', dinheiro: 'gasto no ingresso e na pipoca', noite: 'à noite tem as melhores sessões', gente: 'vem muita gente na estreia', trabalho: 'trabalharia vendendo pipoca' },
+  { nome: '🏟️ Estádio', comida: 'cachorro-quente e refrigerante da arquibancada', perigo: 'perigoso se a torcida rival encrencar', ingresso: 'precisa de ingresso, e esgota rápido', familia: 'traria sim, torcer junto é bom', roupa: 'camisa do time, óbvio', barulho: 'barulhento demais, torcida gritando', dinheiro: 'gasto no ingresso e no lanche', noite: 'jogo à noite é o melhor', gente: 'vem dezenas de milhares de pessoas', trabalho: 'trabalharia de gandula' },
+  { nome: '🌋 Vulcão', comida: 'aqui não tem comida, só lava', perigo: 'perigosíssimo, é um vulcão ativo', ingresso: 'não tem ingresso, tem é coragem', familia: 'família jamais, é perigoso demais', roupa: 'roupa de proteção contra calor', barulho: 'barulho de erupção e pedra caindo', dinheiro: 'dinheiro aqui não compra nada', noite: 'à noite a lava brilha no escuro', gente: 'quase ninguém vem aqui', trabalho: 'trabalharia estudando o vulcão, de longe' },
+  { nome: '🧊 Polo Norte', comida: 'a comida daqui é peixe e sopa quente', perigo: 'perigoso pelo frio extremo e urso polar', ingresso: 'não tem ingresso, tem expedição', familia: 'família não aguentaria esse frio', roupa: 'casaco pesado, luva e gorro', barulho: 'silêncio total, só vento e gelo', dinheiro: 'aqui dinheiro não serve', noite: 'a noite aqui dura meses', gente: 'quase ninguém mora aqui', trabalho: 'trabalharia pesquisando o gelo' },
+  { nome: '🎰 Cassino', comida: 'tem buffet chique pra quem joga', perigo: 'perigoso pro bolso, isso sim', ingresso: 'não precisa, mas tem que ser maior de idade', familia: 'família não, aqui é só adulto', roupa: 'roupa elegante, bem arrumado', barulho: 'barulho de ficha e máquina apitando', dinheiro: 'aqui o dinheiro voa rapidinho', noite: 'à noite é quando lota', gente: 'vem muita gente tentando a sorte', trabalho: 'trabalharia de crupiê' },
+  { nome: '🚂 Trem', comida: 'tem vagão restaurante com comida boa', perigo: 'perigoso só se descarrilar', ingresso: 'precisa de passagem sim', familia: 'traria sim, viagem de trem é gostosa', roupa: 'roupa confortável de viagem', barulho: 'barulho do trilho, tum-tum-tum', dinheiro: 'gasto na passagem', noite: 'dormiria no vagão-leito fácil', gente: 'vem gente viajando pra todo lado', trabalho: 'trabalharia de maquinista' },
+  { nome: '🏝️ Ilha deserta', comida: 'coco, peixe e fruta que eu mesmo pego', perigo: 'perigoso sim, sem ajuda nenhuma', ingresso: 'não tem ingresso, cheguei de barco', familia: 'não tem ninguém aqui além de mim', roupa: 'roupa rasgada de náufrago', barulho: 'só onda e passarinho', dinheiro: 'dinheiro aqui é papel inútil', noite: 'durmo na cabana que eu fiz', gente: 'ninguém, é deserta mesmo', trabalho: 'meu trabalho é sobreviver' },
+  { nome: '🎢 Parque de diversões', comida: 'algodão doce, churros e pipoca', perigo: 'os brinquedos dão medo, mas é seguro', ingresso: 'precisa de ingresso ou passaporte', familia: 'traria sim, é feito pra família', roupa: 'roupa confortável pra andar o dia todo', barulho: 'grito na montanha-russa o tempo todo', dinheiro: 'gasto bastante nos brinquedos', noite: 'à noite as luzes ficam lindas', gente: 'vem muita gente, fila pra tudo', trabalho: 'trabalharia operando a montanha-russa' },
 ];
+const TEMAS_ESPIAO = [
+  { tema: 'comida', palavras: ['comida', 'comer', 'fome', 'lanche', 'restaurante'], pergunta: 'Tem comida boa aqui?' },
+  { tema: 'perigo', palavras: ['perigoso', 'perigo', 'seguro', 'medo'], pergunta: 'É um lugar perigoso?' },
+  { tema: 'ingresso', palavras: ['ingresso', 'passagem', 'entrada', 'pagar pra entrar', 'bilhete'], pergunta: 'Precisa de ingresso pra entrar?' },
+  { tema: 'familia', palavras: ['família', 'familia', 'criança', 'filho'], pergunta: 'Você traria sua família aqui?' },
+  { tema: 'roupa', palavras: ['vestindo', 'roupa', 'vestir', 'uniforme'], pergunta: 'O que você tá vestindo pra esse lugar?' },
+  { tema: 'barulho', palavras: ['barulhento', 'barulho', 'silencioso', 'som'], pergunta: 'É um lugar barulhento?' },
+  { tema: 'dinheiro', palavras: ['dinheiro', 'gastar', 'gasto', 'caro', 'barato'], pergunta: 'Você gastaria muito dinheiro aqui?' },
+  { tema: 'noite', palavras: ['noite', 'dormir', 'dormiria', 'madrugada'], pergunta: 'Você ficaria aqui a noite toda?' },
+  { tema: 'gente', palavras: ['muita gente', 'lotado', 'vazio', 'pessoas'], pergunta: 'Vem muita gente aqui?' },
+  { tema: 'trabalho', palavras: ['trabalharia', 'trabalhar', 'emprego', 'trabalho'], pergunta: 'Você trabalharia aqui?' },
+];
+function temaDaPerguntaEspiao(texto) {
+  const t = String(texto || '').toLowerCase();
+  const achado = TEMAS_ESPIAO.find((x) => x.palavras.some((p) => t.includes(p)));
+  return achado ? achado.tema : null;
+}
+function respostaNpcEspiao(jogo, jog) {
+  const tema = jogo.perguntaAtual ? jogo.perguntaAtual.tema : null;
+  if (jog !== jogo.espiao && tema && jogo.lugar && jogo.lugar[tema]) {
+    const fato = jogo.lugar[tema];
+    return fato.charAt(0).toUpperCase() + fato.slice(1) + '.';
+  }
+  return sortearEsp(RESPOSTAS_ESPIAO);
+}
 async function enviarEsp(jogo, texto, mentions = []) {
   await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
 }
@@ -5682,6 +5722,7 @@ async function iniciarEspiao(jogo) {
   jogo.fase = 'perguntas';
   jogo.votos = new Map();
   jogo.ordem = embaralharJogos([...jogo.jogadores]);
+  jogo.maxPerguntas = Math.min(5, jogo.jogadores.length);
   jogo.turnoPergunta = 0;
   jogo.aguardando = null;
   const skin = SKINS_JOGOS.espiao[jogo.skin] || SKINS_JOGOS.espiao.classico;
@@ -5689,7 +5730,7 @@ async function iniciarEspiao(jogo) {
     `${skin.emoji} *ESPIÃO COMEÇOU!* ${jogo.jogadores.length} jogadores: ${jogo.jogadores.map(nomeJogadorAmong).join(', ')}`,
     '',
     'Todo mundo recebeu o lugar secreto no PV — menos o espião, que não sabe onde tá!',
-    '❓ *Como funciona:* cada pessoa faz UMA pergunta na sua vez, e todo mundo responde um por um. Quem responder estranho... é o espião! 👀',
+    '❓ *Como funciona:* são 5 perguntas no total — cada uma na vez de uma pessoa, e todo mundo responde um por um. Quem responder sem sentido... é o espião! 👀',
     'O espião pode chutar o lugar a qualquer hora com *#espiao chutar <lugar>* — se acertar, ele vence!',
     'Depois das perguntas, votação: quem é o espião?',
   ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
@@ -5698,7 +5739,7 @@ async function iniciarEspiao(jogo) {
     await jogo.sock.sendMessage(jog.id, {
       text: jog === jogo.espiao
         ? '🕵️ *VOCÊ É O ESPIÃO!* Você não sabe o lugar. Presta atenção nas perguntas e tenta descobrir — ou chuta com *#espiao chutar <lugar>* no grupo!'
-        : `📍 O lugar secreto é: *${jogo.lugar}*\nDescobre quem é o espião sem entregar o lugar nas respostas!`,
+        : `📍 O lugar secreto é: *${jogo.lugar.nome}*\nDescobre quem é o espião sem entregar o lugar nas respostas!`,
     }).catch(() => {});
   }
   jogo.timer = setTimeout(() => proximaPerguntaEspiao(jogo), 5000);
@@ -5724,27 +5765,27 @@ function sortearEsp(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 async function proximaPerguntaEspiao(jogo) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
   if (jogo.timer) clearTimeout(jogo.timer);
-  if (jogo.turnoPergunta >= jogo.ordem.length) { await faseVotacaoEspiao(jogo); return; }
+  if (jogo.turnoPergunta >= Math.min(jogo.ordem.length, jogo.maxPerguntas || 5)) { await faseVotacaoEspiao(jogo); return; }
   const autor = jogo.ordem[jogo.turnoPergunta];
   jogo.aguardando = autor;
   jogo.modoAguardando = 'pergunta';
   if (autor.npc) {
     jogo.timer = setTimeout(async () => {
       if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== autor) return;
-      await registrarPerguntaEspiao(jogo, autor, sortearEsp(PERGUNTAS_NPC_ESPIAO));
+      await registrarPerguntaEspiao(jogo, autor, sortearEsp(TEMAS_ESPIAO).pergunta);
     }, 4000 + Math.random() * 4000);
     return;
   }
   await enviarEsp(jogo, `❓ Vez de ${nomeJogadorAmong(autor)} perguntar! Escreve sua pergunta aqui no grupo (60s) — todo mundo vai responder.`, [autor.id]);
   jogo.timer = setTimeout(async () => {
     if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== autor) return;
-    await registrarPerguntaEspiao(jogo, autor, sortearEsp(PERGUNTAS_NPC_ESPIAO));
+    await registrarPerguntaEspiao(jogo, autor, sortearEsp(TEMAS_ESPIAO).pergunta);
   }, 60000);
 }
 async function registrarPerguntaEspiao(jogo, autor, textoPergunta) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
   if (jogo.timer) clearTimeout(jogo.timer);
-  jogo.perguntaAtual = { autor, texto: textoPergunta };
+  jogo.perguntaAtual = { autor, texto: textoPergunta, tema: temaDaPerguntaEspiao(textoPergunta) };
   jogo.filaRespostas = jogo.jogadores.filter((j) => j !== autor);
   await enviarEsp(jogo, `💬 ${nomeJogadorAmong(autor)} pergunta pra todo mundo: "${textoPergunta}"\n\nAgora cada um responde na sua vez! 👀`, autor.npc ? [] : [autor.id]);
   jogo.timer = setTimeout(() => proximaRespostaEspiao(jogo), 2500);
@@ -5764,7 +5805,7 @@ async function proximaRespostaEspiao(jogo) {
   if (proximo.npc) {
     jogo.timer = setTimeout(async () => {
       if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.aguardando !== proximo) return;
-      const resp = sortearEsp(RESPOSTAS_ESPIAO);
+      const resp = respostaNpcEspiao(jogo, proximo);
       await registrarRespostaEspiao(jogo, proximo, resp);
     }, 3000 + Math.random() * 4000);
     return;
@@ -5824,7 +5865,7 @@ async function apurarEspiao(jogo) {
       registro.xp = (registro.xp || 0) + 60;
       salvarRpgAgora();
     }
-    await enviarEsp(jogo, `🎉 *ESPIÃO DESCOBERTO!* Era ${nomeJogadorAmong(jogo.espiao)}! O lugar era *${jogo.lugar}*.\n${premio ? `💰 Inocentes dividem *${formatarMoedas(premio)}* cada + 60 XP` : ''}\n\nOutra partida? #espiao`,
+    await enviarEsp(jogo, `🎉 *ESPIÃO DESCOBERTO!* Era ${nomeJogadorAmong(jogo.espiao)}! O lugar era *${jogo.lugar.nome}*.\n${premio ? `💰 Inocentes dividem *${formatarMoedas(premio)}* cada + 60 XP` : ''}\n\nOutra partida? #espiao`,
       inocentes.map((j) => j.id));
   } else {
     let premioTxt = '';
@@ -5835,7 +5876,7 @@ async function apurarEspiao(jogo) {
       salvarRpgAgora();
       premioTxt = '\n💰 Prêmio do espião: *3.000 moedas* + 80 XP';
     }
-    await enviarEsp(jogo, `🕵️ *O ESPIÃO ESCAPOU!* Vocês votaram em ${maisVotado ? nomeJogadorAmong(maisVotado) : 'ninguém'}, mas o espião era ${nomeJogadorAmong(jogo.espiao)}! O lugar era *${jogo.lugar}*.${premioTxt}\n\nOutra partida? #espiao`,
+    await enviarEsp(jogo, `🕵️ *O ESPIÃO ESCAPOU!* Vocês votaram em ${maisVotado ? nomeJogadorAmong(maisVotado) : 'ninguém'}, mas o espião era ${nomeJogadorAmong(jogo.espiao)}! O lugar era *${jogo.lugar.nome}*.${premioTxt}\n\nOutra partida? #espiao`,
       jogo.espiao.npc ? [] : [jogo.espiao.id]);
   }
 }
@@ -15081,7 +15122,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (argJ === 'chutar') {
               if (!euJog || euJog !== jogo.espiao) { await responder('🕵️ Só o espião pode chutar o lugar... ou você tá se entregando? 👀'); return; }
               const chute = normalizarPalavra(args.slice(1).join(' '));
-              const lugarNorm = normalizarPalavra(jogo.lugar.replace(/^\S+\s/, ''));
+              const lugarNorm = normalizarPalavra(jogo.lugar.nome.replace(/^\S+\s/, ''));
               espiaoPorChat.delete(chatId);
               if (jogo.timer) clearTimeout(jogo.timer);
               (jogo.timersNpc || []).forEach(clearTimeout);
@@ -15090,7 +15131,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 registro.moedas = (registro.moedas || 0) + 3000;
                 registro.xp = (registro.xp || 0) + 80;
                 salvarRpgAgora();
-                await responder(`🕵️🎉 *O ESPIÃO ACERTOU O LUGAR!* Era *${jogo.lugar}* mesmo!\n💰 Prêmio: *3.000 moedas* + 80 XP\n\nOutra partida? #espiao`);
+                await responder(`🕵️🎉 *O ESPIÃO ACERTOU O LUGAR!* Era *${jogo.lugar.nome}* mesmo!\n💰 Prêmio: *3.000 moedas* + 80 XP\n\nOutra partida? #espiao`);
               } else {
                 const inocentes = jogo.jogadores.filter((j) => j !== jogo.espiao && !j.npc);
                 const premio = inocentes.length ? Math.floor(3000 / inocentes.length) : 0;
@@ -15100,7 +15141,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   registro.xp = (registro.xp || 0) + 60;
                   salvarRpgAgora();
                 }
-                await responder(`🕵️💥 *O ESPIÃO CHUTOU ERRADO!* O lugar era *${jogo.lugar}*.\n${premio ? `💰 Inocentes dividem *${formatarMoedas(premio)}* cada + 60 XP` : ''}\n\nOutra partida? #espiao`);
+                await responder(`🕵️💥 *O ESPIÃO CHUTOU ERRADO!* O lugar era *${jogo.lugar.nome}*.\n${premio ? `💰 Inocentes dividem *${formatarMoedas(premio)}* cada + 60 XP` : ''}\n\nOutra partida? #espiao`);
               }
               return;
             }
