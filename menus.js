@@ -87,7 +87,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Ver as classes amaldiçoadas, as chances e as habilidades',
       '┃',
       '┃ ⌁ !rolarclasse',
-      '┃   ↳ Rolar sua classe (1º grátis, depois 5.000) — 1 ficar, 2 jogar fora',
+      '┃   ↳ Rolar sua classe (1º grátis, depois 15.000) — 1 ficar, 2 jogar fora',
       '┃',
       '┃ ⌁ !minhasclasses',
       '┃   ↳ Suas classes guardadas (até 5)',
