@@ -7215,6 +7215,66 @@ function sortearIndiceEventoAnomalia() {
   if (eventoNatalAtivo() && Math.random() < 0.5) return INDICE_NATAL_EV + Math.floor(Math.random() * ANOMALIAS_NATAL.length);
   return Math.floor(Math.random() * INDICE_NATAL_EV);
 }
+// DROPS aleatorios no #anomalia: 15% de chance de cair algo extra junto.
+function rolarDropAnomalia(jog) {
+  if (Math.random() >= 0.15) return '';
+  const loja = lojaAnomalia(jog);
+  const r = Math.random() * 100;
+  let texto = '';
+  if (r < 35) {
+    const m = 300 + Math.floor(Math.random() * 1700);
+    jog.moedas = (jog.moedas || 0) + m;
+    texto = `\n🎁 *DROP!* Caiu uma bolsa de moedas: +*${formatarMoedas(m)} moedas*!`;
+  } else if (r < 55) {
+    const g = 20 + Math.floor(Math.random() * 180);
+    jog.gold = (jog.gold || 0) + g;
+    texto = `\n🎁 *DROP!* Pepitas de ouro caíram do nada: +*${g} Gold*!`;
+  } else if (r < 70) {
+    const consumiveis = ['sal', 'olho'];
+    const c = consumiveis[Math.floor(Math.random() * consumiveis.length)];
+    loja.consumiveis[c] = (loja.consumiveis[c] || 0) + 1;
+    texto = `\n🎁 *DROP!* Você achou *${c === 'sal' ? '🧂 Amuleto de Sal' : '👁️ Olho da Sorte'}* no chão da anomalia!`;
+  } else if (r < 82) {
+    if (!jog.inventario) jog.inventario = {};
+    jog.inventario.pocao = (jog.inventario.pocao || 0) + 1;
+    texto = `\n🎁 *DROP!* Uma *🧪 Poção de XP* rolou até seus pés! Usa com #usar poção de XP`;
+  } else if (r < 92) {
+    const itens = LOJA_ANOMALIA.filter((i) => (i.cat === 'Amuletos' || i.cat === 'Armas') && i.preco <= 60000 && i.uso === 'passivo');
+    const item = itens[Math.floor(Math.random() * itens.length)];
+    const catKey = item.cat === 'Armas' ? 'armas' : 'amuletos';
+    if (Array.isArray(loja[catKey]) && !loja[catKey].includes(item.id)) {
+      loja[catKey].push(item.id);
+      texto = `\n🎁 *DROP RARO!* A anomalia cuspiu *${item.nome}* e ele é seu agora!`;
+    } else {
+      jog.moedas = (jog.moedas || 0) + 2000;
+      texto = `\n🎁 *DROP!* Caiu *2.000 moedas* de um bolso dimensional!`;
+    }
+  } else if (r < 97) {
+    const petsDrop = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets' && !loja.pets.includes(i.id));
+    if (petsDrop.length && loja.pets.length < 10) {
+      const pet = petsDrop[Math.floor(Math.random() * petsDrop.length)];
+      loja.pets.push(pet.id);
+      if (petsAtivosAnomalia(jog).length < 3) petsAtivosAnomalia(jog).push(pet.id);
+      texto = `\n🎁 *DROP ÉPICO!* Um pet caiu da anomalia direto pra você: *${pet.nome}*! 🐾`;
+    } else {
+      jog.moedas = (jog.moedas || 0) + 5000;
+      texto = `\n🎁 *DROP ÉPICO!* *5.000 moedas* caíram do céu da anomalia!`;
+    }
+  } else {
+    const aurasDrop = Object.keys(AURAS).filter((id) => !(jog.auras || []).includes(id));
+    if (aurasDrop.length) {
+      if (!Array.isArray(jog.auras)) jog.auras = [];
+      const idAura = aurasDrop[Math.floor(Math.random() * aurasDrop.length)];
+      jog.auras.push(idAura);
+      texto = `\n🎁 *DROP LENDÁRIO!* Uma aura caiu em você: *${AURAS[idAura].nome}*! Equipa com #aura ${idAura} ✨`;
+    } else {
+      jog.gold = (jog.gold || 0) + 500;
+      texto = `\n🎁 *DROP LENDÁRIO!* *500 Gold* caíram do céu da anomalia!`;
+    }
+  }
+  salvarRpgAgora();
+  return texto;
+}
 function abrirPresenteNatal(jog) {
   const loja = lojaAnomalia(jog);
   const r = Math.random() * 100;
@@ -12816,6 +12876,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         } else if (persAn) perseguicaoAnomalia.delete(chaveEn);
         // Progressao da anomalia nunca pode se perder: salva na hora (jogadas, evidencia, Peixe).
         try { salvarRpg(CAMINHO_RPG, RPG); } catch {}
+        avisoEntidadeAn += rolarDropAnomalia(jogAn);
         // 🎄 Natal: 10% de chance de vir um presente em vez da anomalia (só até 25/12).
         if (eventoNatalAtivo() && Math.random() < 0.20) {
           await responder(`${abrirPresenteNatal(jogAn)}${avisoEntidadeAn}`);
