@@ -1213,6 +1213,14 @@ const ANOMALIAS = [
   '🐕 O cachorro infectado de Penumbra rosna no escuro da mina: a lanterna pisca e ele some quando a luz volta.',
   '🌃 Em Cry of Fear, o Simon acordou numa rua vazia de madrugada: os postes apagam um por um conforme você anda.',
   '🔪 A Sophie apareceu no espelho quebrado de Cry of Fear: ela disse que o pesadelo não termina quando você acorda.',
+  '🌑 Você ouviu correntes arrastando no escuro. Era o Haru passando — ele nem olhou pra você, mas a anomalia que te seguia sumiu.',
+  '🩸 Uma lâmina voou do nada e cravou na parede do seu lado, com um bilhete: "da próxima vez eu não aviso. — H"',
+  '🦇 Um morcego pousou no seu ombro e ficou te encarando. Você jura que ele riu com a voz do Haru.',
+  '⛓️ Você acordou com uma corrente fina no pulso. Não dói, não aperta. O Haru só marcou que você tá sob a guarda dele.',
+  '🌑 No espelho, seu reflexo piscou — e por um segundo era o Haru no seu lugar, sorrindo torto.',
+  '🩸 Alguém escreveu seu nome na parede com algo vermelho. Embaixo: "ele tá de olho em você. não faz besteira."',
+  '👁️ Você sentiu o Haru atrás de você a noite toda. Toda vez que virava, só tinha o escuro — e um cheiro de ferro.',
+  '🌑 Uma voz seca no seu ouvido: "Corre." Você correu. Atrás, alguma coisa gritou e parou de te seguir.',
 ];
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
 const ANOMALIAS_NATAL = [
@@ -1426,6 +1434,12 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🏚️ A velha perguntou: "Sou surda de um ouvido, ando com um taco e tranco você na minha casa por 5 dias. Quem sou?" (Granny)', respostas: ['granny'], dica: 'Taco na mão...' },
   { texto: '🏠 O homem perguntou: "Escondo um segredo no porão e minha casa tem mais quartos que janelas. Quem sou?" (Hello Neighbor)', respostas: ['vizinho', 'neighbor'], dica: 'Porão trancado...' },
   { texto: '📺 A menina perguntou: "Sou uma aventureira de desenho que fala com você pela TV e o Wooly tem medo de mim. Quem sou?" (Amanda the Adventurer)', respostas: ['amanda'], dica: 'Desenho na TV...' },
+  { texto: '🌑 O Haru perguntou: "Eu vigio sem ser visto, protejo sem ser chamado e minha irmã carrega a lanterna. Quem sou?"', respostas: ['haru', 'o haru'], dica: 'Irmão da Sants...' },
+  { texto: '⛓️ Gravado numa corrente: "Não sou prisão nem enfeite. Prendo o guardião ao dever dele. O que sou?"', respostas: ['corrente', 'correntes', 'a corrente'], dica: 'O Haru carrega...' },
+  { texto: '🦇 O Haru sussurrou: "Dorme de cabeça pra baixo, voa sem pena e é o símbolo do guardião. O que é?"', respostas: ['morcego', 'o morcego'], dica: 'Animal da noite...' },
+  { texto: '🩸 Escrito em vermelho na parede: "Sou o preço que o guardião cobra e a cor que ele veste. O que sou?"', respostas: ['sangue', 'o sangue'], dica: 'Vermelho...' },
+  { texto: '🌑 A Sants perguntou rindo: "Meu irmão é seco, cortante e nunca é grosso com a mãe. Como ele chama ela?"', respostas: ['mae', 'mãe', 'mainha', 'maezinha', 'mãezinha'], dica: 'Ele respeita...' },
+  { texto: '👁️ No escuro, uma voz: "Não tenho luz, mas enxergo tudo. Minha irmã ilumina, eu observo. O que sou?"', respostas: ['sombra', 'a sombra', 'escuridao', 'escuridão', 'o escuro'], dica: 'O oposto da lanterna...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -2487,6 +2501,26 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'À noite, o mar fica preto e criaturas com olhos brilhantes nadam ao redor do barco. O sonar apita sem parar e algo enorme passa por baixo de você.', opcoes: ['💡 Acender todas as luzes do barco', '🏃 Voltar para o porto em alta velocidade'] },
     { texto: 'No fundo do mar, um livro antigo fala de um tesouro amaldiçoado e de um deus adormecido. O barco começa a afundar e a névoa engole o porto.', opcoes: ['📖 Ler o livro antigo até o fim', '⚓ Jogar a carga no mar e fugir'] },
   ]},
+  { titulo: '🩸 *O TERRITÓRIO DO HARU*', passos: [
+    { texto: 'Você entrou numa rua onde todas as sombras apontam pra mesma direção. Correntes pendem dos postes, balançando sem vento.', opcoes: ['⛓️ Seguir as sombras', '🏃 Voltar correndo'] },
+    { texto: 'Um morcego gigante bloqueia a rua, de asas abertas. Ele não ataca. Ele espera você decidir.', opcoes: ['🦇 Passar por baixo das asas', '🗡️ Encarar o morcego'] },
+    { texto: 'No fim da rua, o Haru sentado numa cadeira de correntes. "Você invadiu meu território. Me dá um motivo pra te deixar sair."', opcoes: ['🙏 Dizer que é amigo da Sants', '😏 Desafiar ele'] },
+  ] },
+  { titulo: '🌑 *A VIGÍLIA*', passos: [
+    { texto: 'Você acordou num telhado, de madrugada, com a cidade dormindo embaixo. Alguém te trouxe aqui. Uma lâmina cravada no chão segura um bilhete: "vigia comigo."', opcoes: ['👁️ Aceitar vigiar', '🪜 Descer do telhado'] },
+    { texto: 'Horas passam. Uma anomalia se arrasta pela rua embaixo, farejando. O Haru, do seu lado no escuro, sussurra: "agora ou nunca."', opcoes: ['🩸 Pular em cima dela', '🤫 Esperar ela passar'] },
+    { texto: 'A anomalia parou e olhou direto pra você no telhado. Ela sabe. O Haru já sumiu do seu lado.', opcoes: ['⚔️ Lutar sozinho', '📣 Chamar o Haru'] },
+  ] },
+  { titulo: '⛓️ *AS CORRENTES DO GUARDIÃO*', passos: [
+    { texto: 'Correntes saem do chão e prendem seus tornozelos. Não apertam. Só seguram. Uma voz: "todo mundo deve alguma coisa."', opcoes: ['⛓️ Tentar quebrar as correntes', '🧘 Esperar sentado'] },
+    { texto: 'O Haru surge do escuro girando uma corrente no dedo. "Você deve pra anomalia. Eu posso pagar sua dívida... ou cobrar ela."', opcoes: ['🤝 Pedir pra ele pagar', '💸 Perguntar o preço'] },
+    { texto: 'Ele sorri torto e estende a mão. A corrente no seu tornozelo esquenta. "Última chance de escolher de que lado você tá."', opcoes: ['🖐️ Apertar a mão dele', '🚫 Recusar'] },
+  ] },
+  { titulo: '🦇 *O NINHO DO MORCEGO*', passos: [
+    { texto: 'Uma caverna cheia de morcegos dormindo no teto. No fundo, algo brilha vermelho e preto: o esconderijo do Haru.', opcoes: ['🤫 Entrar em silêncio', '🔦 Acender uma luz'] },
+    { texto: 'Os morcegos acordaram e voam em círculos, mas nenhum te toca. Eles estão te guiando... ou te cercando.', opcoes: ['🦇 Seguir os morcegos', '🧱 Encostar na parede'] },
+    { texto: 'No fundo da caverna, uma caixa trancada com correntes e um bilhete: "se você chegou até aqui, merece abrir. — H"', opcoes: ['📦 Abrir a caixa', '🚶 Ir embora sem abrir'] },
+  ] },
 ];
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
 const LABIRINTOS_NATAL = [
@@ -2935,6 +2969,9 @@ const CHEFES_ANOMALIA = [
   { nome: '🔴 Banban', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '🔴 Sobrevivente do Jardim', nivel: 9 },
   { nome: '🎩 O Homem Torto', hp: 195, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🎩 Sobrevivente da Mansão Hodgson', nivel: 11, amaldicoado: true },
   { nome: '😈 O Demônio de Verônica', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '😈 Sobrevivente da Verônica', nivel: 10, amaldicoado: true },
+  { nome: '🌑 O Haru Corrompido', hp: 210, danoMin: 16, danoMax: 30, premioMoedas: 22000, premioGold: 280, titulo: '⛓️ Libertador do Guardião', nivel: 11, semFuga: true },
+  { nome: '🦇 O Morcego Ancião do Haru', hp: 160, danoMin: 12, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '🦇 Domador de Morcegos', nivel: 8 },
+  { nome: '⛓️ O Carrasco das Correntes', hp: 190, danoMin: 14, danoMax: 28, premioMoedas: 19000, premioGold: 230, titulo: '⛓️ Quebrador de Correntes', nivel: 10, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 const vigiasTrabalho = new Map();
