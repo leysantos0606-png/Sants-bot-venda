@@ -3784,6 +3784,193 @@ function gerarCasoDetetive() {
   };
 }
 
+// --- Uno ---
+const CORES_UNO = { vermelho: '🟥', azul: '🟦', verde: '🟩', amarelo: '🟨' };
+function criarBaralhoUno() {
+  const baralho = [];
+  for (const cor of Object.keys(CORES_UNO)) {
+    baralho.push({ cor, tipo: 'numero', valor: 0 });
+    for (let n = 1; n <= 9; n++) {
+      baralho.push({ cor, tipo: 'numero', valor: n });
+      baralho.push({ cor, tipo: 'numero', valor: n });
+    }
+    for (const tipo of ['pular', 'inverter', 'mais2']) {
+      baralho.push({ cor, tipo });
+      baralho.push({ cor, tipo });
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    baralho.push({ cor: null, tipo: 'coringa' });
+    baralho.push({ cor: null, tipo: 'mais4' });
+  }
+  return embaralharJogos(baralho);
+}
+function textoCartaUno(carta) {
+  if (carta.tipo === 'coringa') return '🌈 Coringa';
+  if (carta.tipo === 'mais4') return '🌈 +4';
+  const simbolo = carta.tipo === 'numero' ? String(carta.valor)
+    : carta.tipo === 'pular' ? '🚫 Pular'
+    : carta.tipo === 'inverter' ? '🔄 Inverter' : '➕2';
+  return `${CORES_UNO[carta.cor]} ${simbolo}`;
+}
+const topoUno = (jogo) => jogo.descarte[jogo.descarte.length - 1];
+function podeJogarUno(carta, jogo) {
+  if (carta.tipo === 'coringa' || carta.tipo === 'mais4') return true;
+  const topo = topoUno(jogo);
+  if (carta.cor === jogo.corAtual) return true;
+  if (carta.tipo === 'numero' && topo.tipo === 'numero' && carta.valor === topo.valor) return true;
+  if (carta.tipo !== 'numero' && carta.tipo === topo.tipo) return true;
+  return false;
+}
+function comprarCartasUno(jogo, jog, qtd) {
+  for (let i = 0; i < qtd; i++) {
+    if (!jogo.monte.length) {
+      const topo = jogo.descarte.pop();
+      jogo.monte = embaralharJogos(jogo.descarte);
+      jogo.descarte = [topo];
+    }
+    if (jogo.monte.length) jog.mao.push(jogo.monte.pop());
+  }
+}
+async function enviarMaoUno(jogo, jog) {
+  if (jog.npc) return;
+  const linhas = jog.mao.map((c, i) => `${i + 1}. ${textoCartaUno(c)}${podeJogarUno(c, jogo) ? ' ✅' : ''}`).join('\n');
+  await jogo.sock.sendMessage(jog.id, {
+    text: `🃏 *Sua mão no Uno* (${jog.mao.length} cartas)\nMesa: ${textoCartaUno(topoUno(jogo))} · Cor atual: ${CORES_UNO[jogo.corAtual]} ${jogo.corAtual}\n\n${linhas}\n\n✅ = pode jogar agora. No grupo: *#jogar <nº>* (coringa: #jogar <nº> vermelho) · *#pegar* compra carta`,
+  }).catch(() => {});
+}
+async function encerrarUno(jogo, vencedor) {
+  if (jogo.timer) clearTimeout(jogo.timer);
+  unoPorGrupo.delete(jogo.chatId);
+  if (!vencedor.npc) {
+    const jog = jogadorRpg(RPG, vencedor.id);
+    jog.moedas = (jog.moedas || 0) + 2000;
+    jog.xp = (jog.xp || 0) + 80;
+    jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+    salvarRpgAgora();
+  }
+  await jogo.sock.sendMessage(jogo.chatId, {
+    text: `🏆 *${nomeJogadorAmong(vencedor)}* bateu e venceu o Uno! 🃏${vencedor.npc ? '' : '\n💰 Prêmio: *2.000 moedas* + 80 XP'}\n\nQuer revanche? #uno`,
+    mentions: vencedor.npc ? [] : [vencedor.id],
+  }).catch(() => {});
+}
+function proximoIdxUno(jogo, passos = 1) {
+  const total = jogo.jogadores.length;
+  return ((jogo.turnoIdx + jogo.direcao * passos) % total + total) % total;
+}
+async function anunciarTurnoUno(jogo) {
+  if (unoPorGrupo.get(jogo.chatId) !== jogo) return;
+  const atual = jogo.jogadores[jogo.turnoIdx];
+  const resumo = jogo.jogadores.map((j) => `${nomeJogadorAmong(j)}: ${j.mao.length}`).join(' · ');
+  await jogo.sock.sendMessage(jogo.chatId, {
+    text: `🃏 Mesa: *${textoCartaUno(topoUno(jogo))}* · Cor: ${CORES_UNO[jogo.corAtual]} ${jogo.corAtual}\n👥 ${resumo}\n▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — #jogar <nº> ou #pegar (mão no PV, #mao pra ver de novo)'}`,
+    mentions: atual.npc ? [] : [atual.id],
+  }).catch(() => {});
+  if (atual.npc) {
+    jogo.timer = setTimeout(() => turnoNpcUno(jogo), 4000);
+  } else {
+    await enviarMaoUno(jogo, atual);
+    jogo.timer = setTimeout(async () => {
+      if (unoPorGrupo.get(jogo.chatId) !== jogo || jogo.jogadores[jogo.turnoIdx] !== atual) return;
+      comprarCartasUno(jogo, atual, 1);
+      await jogo.sock.sendMessage(jogo.chatId, { text: `⏰ ${nomeJogadorAmong(atual)} demorou, comprou 1 carta e passou a vez.` }).catch(() => {});
+      jogo.turnoIdx = proximoIdxUno(jogo);
+      await anunciarTurnoUno(jogo);
+    }, 90000);
+  }
+}
+async function aplicarJogadaUno(jogo, jog, idxCarta, corEscolhida) {
+  const carta = jog.mao[idxCarta];
+  jog.mao.splice(idxCarta, 1);
+  jogo.descarte.push(carta);
+  if (carta.cor) jogo.corAtual = carta.cor;
+  else if (corEscolhida && CORES_UNO[corEscolhida]) jogo.corAtual = corEscolhida;
+  let extra = '';
+  if (jog.mao.length === 1) extra = `\n📣 *UNO!* ${nomeJogadorAmong(jog)} tá com 1 carta!`;
+  if (jog.mao.length === 0) {
+    await jogo.sock.sendMessage(jogo.chatId, { text: `🃏 ${nomeJogadorAmong(jog)} jogou *${textoCartaUno(carta)}* e zerou a mão!` }).catch(() => {});
+    await encerrarUno(jogo, jog);
+    return;
+  }
+  let passos = 1;
+  if (carta.tipo === 'pular') { passos = 2; extra += `\n🚫 ${nomeJogadorAmong(jogo.jogadores[proximoIdxUno(jogo)])} foi pulado!`; }
+  if (carta.tipo === 'inverter') {
+    jogo.direcao *= -1;
+    extra += '\n🔄 Direção invertida!';
+    if (jogo.jogadores.length === 2) passos = 2;
+  }
+  if (carta.tipo === 'mais2' || carta.tipo === 'mais4') {
+    const qtd = carta.tipo === 'mais2' ? 2 : 4;
+    const vitima = jogo.jogadores[proximoIdxUno(jogo)];
+    comprarCartasUno(jogo, vitima, qtd);
+    extra += `\n➕ ${nomeJogadorAmong(vitima)} comprou ${qtd} cartas e perdeu a vez!`;
+    passos = 2;
+    if (!vitima.npc) await enviarMaoUno(jogo, vitima);
+  }
+  await jogo.sock.sendMessage(jogo.chatId, {
+    text: `🃏 ${nomeJogadorAmong(jog)} jogou *${textoCartaUno(carta)}*${carta.cor ? '' : ` — cor escolhida: ${CORES_UNO[jogo.corAtual]} ${jogo.corAtual}`}${extra}`,
+  }).catch(() => {});
+  jogo.turnoIdx = proximoIdxUno(jogo, passos);
+  await anunciarTurnoUno(jogo);
+}
+async function turnoNpcUno(jogo) {
+  if (unoPorGrupo.get(jogo.chatId) !== jogo) return;
+  const atual = jogo.jogadores[jogo.turnoIdx];
+  if (!atual.npc) return;
+  let idx = atual.mao.findIndex((c) => podeJogarUno(c, jogo) && c.tipo !== 'coringa' && c.tipo !== 'mais4');
+  if (idx < 0) idx = atual.mao.findIndex((c) => podeJogarUno(c, jogo));
+  if (idx < 0) {
+    comprarCartasUno(jogo, atual, 1);
+    await jogo.sock.sendMessage(jogo.chatId, { text: `🃏 ${nomeJogadorAmong(atual)} comprou uma carta.` }).catch(() => {});
+    idx = atual.mao.findIndex((c) => podeJogarUno(c, jogo));
+    if (idx < 0) {
+      jogo.turnoIdx = proximoIdxUno(jogo);
+      await anunciarTurnoUno(jogo);
+      return;
+    }
+  }
+  const carta = atual.mao[idx];
+  let corEscolhida = null;
+  if (!carta.cor) {
+    const contagem = {};
+    for (const c of atual.mao) if (c.cor) contagem[c.cor] = (contagem[c.cor] || 0) + 1;
+    corEscolhida = Object.entries(contagem).sort((a, b) => b[1] - a[1])[0]?.[0] || 'vermelho';
+  }
+  await aplicarJogadaUno(jogo, atual, idx, corEscolhida);
+}
+async function iniciarUno(jogo) {
+  if (jogo.timer) clearTimeout(jogo.timer);
+  const nomesUsados = new Set(jogo.jogadores.map((j) => j.nome));
+  const nomesLivres = embaralharJogos(NPCS_AMONG.filter((n) => !nomesUsados.has(n)));
+  let seq = 0;
+  while (jogo.jogadores.length < 4 && nomesLivres.length) {
+    const nome = nomesLivres.pop();
+    jogo.jogadores.push({ id: `npc:uno:${++seq}:${nome}`, ids: [], nome, npc: true, haru: false, mao: [] });
+  }
+  jogo.monte = criarBaralhoUno();
+  jogo.descarte = [];
+  for (const jog of jogo.jogadores) {
+    jog.mao = [];
+    comprarCartasUno(jogo, jog, 7);
+  }
+  let inicial = jogo.monte.pop();
+  while (inicial.tipo !== 'numero') {
+    jogo.monte.unshift(inicial);
+    inicial = jogo.monte.pop();
+  }
+  jogo.descarte = [inicial];
+  jogo.corAtual = inicial.cor;
+  jogo.direcao = 1;
+  jogo.turnoIdx = Math.floor(Math.random() * jogo.jogadores.length);
+  jogo.fase = 'jogando';
+  await jogo.sock.sendMessage(jogo.chatId, {
+    text: `🃏 *UNO COMEÇOU!* ${jogo.jogadores.length} jogadores:\n${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n')}\n\nMão de cada um foi pro PV. Boa sorte! 👻`,
+    mentions: jogo.jogadores.filter((j) => !j.npc).map((j) => j.id),
+  }).catch(() => {});
+  for (const jog of jogo.jogadores) await enviarMaoUno(jogo, jog);
+  await anunciarTurnoUno(jogo);
+}
+
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -11028,7 +11215,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar',
+        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -12189,6 +12376,76 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
           return;
         }
+        if (comando === 'uno' || comando === 'jogar' || comando === 'pegar' || comando === 'mao' || comando === 'passar') {
+          if (!ehGrupoMsg) { await responder('🃏 Uno é jogo de grupo, mortal!'); return; }
+          const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
+          let jogo = unoPorGrupo.get(chatId);
+          if (comando === 'uno') {
+            if (String(args[0] || '').toLowerCase() === 'cancelar') {
+              if (!jogo) { await responder('🃏 Não tem Uno rolando aqui.'); return; }
+              if (remetente !== jogo.host && !souDonoOuSub) { await responder('👻 Só quem abriu (ou o mestre/mãe) cancela.'); return; }
+              if (jogo.timer) clearTimeout(jogo.timer);
+              unoPorGrupo.delete(chatId);
+              await responder('🃏 Uno cancelado.');
+              return;
+            }
+            const ativo = jogoAtivoNoGrupo(chatId);
+            if (ativo) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativo.tipo}*)! Espera acabar.`); return; }
+            jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, mao: [] }], monte: [], descarte: [], corAtual: 'vermelho', turnoIdx: 0, direcao: 1, timer: null };
+            unoPorGrupo.set(chatId, jogo);
+            jogo.timer = setTimeout(() => { if (unoPorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') iniciarUno(jogo); }, 60000);
+            await responder(`🃏 *UNO — SALA ABERTA!*\n\n👥 Jogadores (1): ${meuNome}\nEntra com *#entrar* (2 a 10; NPCs completam até 4). Cartas vão pro PV!\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 1 min).`);
+            return;
+          }
+          if (!jogo || jogo.fase !== 'jogando') { await responder('🃏 Não tem Uno rolando aqui. Abre com #uno!'); return; }
+          const euJog = jogo.jogadores.find((j) => mesmoJogadorAmong(j, remetente, remetenteAlt));
+          if (!euJog) { await responder('🃏 Você não tá nessa partida de Uno.'); return; }
+          if (comando === 'mao') {
+            await enviarMaoUno(jogo, euJog);
+            await responder('🃏 Te mandei sua mão no PV!');
+            return;
+          }
+          const atual = jogo.jogadores[jogo.turnoIdx];
+          if (atual !== euJog) { await responder(`🃏 Não é sua vez! Vez de *${nomeJogadorAmong(atual)}*.`); return; }
+          if (jogo.timer) clearTimeout(jogo.timer);
+          if (comando === 'pegar') {
+            comprarCartasUno(jogo, euJog, 1);
+            await enviarMaoUno(jogo, euJog);
+            await responder(`🃏 Você comprou 1 carta (${euJog.mao.length} na mão). Joga com #jogar <nº> ou passa com #passar.`);
+            jogo.timer = setTimeout(async () => {
+              if (unoPorGrupo.get(chatId) !== jogo || jogo.jogadores[jogo.turnoIdx] !== euJog) return;
+              jogo.turnoIdx = proximoIdxUno(jogo);
+              await anunciarTurnoUno(jogo);
+            }, 60000);
+            return;
+          }
+          if (comando === 'passar') {
+            jogo.turnoIdx = proximoIdxUno(jogo);
+            await anunciarTurnoUno(jogo);
+            return;
+          }
+          // jogar
+          const idxCarta = Number(args[0]) - 1;
+          if (!Number.isInteger(idxCarta) || idxCarta < 0 || idxCarta >= euJog.mao.length) {
+            await responder(`🃏 Escolhe uma carta de 1 a ${euJog.mao.length} (vê a mão com #mao).`);
+            return;
+          }
+          const carta = euJog.mao[idxCarta];
+          if (!podeJogarUno(carta, jogo)) {
+            await responder(`🃏 *${textoCartaUno(carta)}* não combina com a mesa (${textoCartaUno(topoUno(jogo))}, cor ${jogo.corAtual}). Compra com #pegar ou joga outra.`);
+            return;
+          }
+          let corEscolhida = null;
+          if (!carta.cor) {
+            corEscolhida = String(args[1] || '').toLowerCase();
+            if (!CORES_UNO[corEscolhida]) {
+              await responder('🌈 Coringa precisa escolher a cor: *#jogar <nº> vermelho* (vermelho, azul, verde ou amarelo)');
+              return;
+            }
+          }
+          await aplicarJogadaUno(jogo, euJog, idxCarta, corEscolhida);
+          return;
+        }
         if (comando === 'milhao') {
           const hoje = dataHojeAnomalia();
           const argM = String(args[0] || '').toLowerCase();
@@ -12352,7 +12609,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'royale' || comando === 'corrida'
-          || ((comando === 'entrar' || comando === 'iniciar') && (royalePorGrupo.has(chatId) || corridaPorGrupo.has(chatId)))) {
+          || ((comando === 'entrar' || comando === 'iniciar') && (royalePorGrupo.has(chatId) || corridaPorGrupo.has(chatId) || unoPorGrupo.has(chatId)))) {
           if (!ehGrupoMsg) { await responder('🎮 Esse jogo é de grupo, mortal!'); return; }
           const ativo = jogoAtivoNoGrupo(chatId);
           const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
@@ -12396,6 +12653,21 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           // entrar / iniciar roteando pro lobby aberto (royale ou corrida)
+          if (unoPorGrupo.has(chatId)) {
+            const jogoU = unoPorGrupo.get(chatId);
+            if (comando === 'iniciar') {
+              if (jogoU.fase !== 'lobby') { await responder('🃏 O Uno já tá rolando!'); return; }
+              if (remetente !== jogoU.host && !souDonoOuSub) { await responder('👻 Só quem abriu (ou o mestre/mãe) começa.'); return; }
+              await iniciarUno(jogoU);
+              return;
+            }
+            if (jogoU.fase !== 'lobby') { await responder('🃏 O Uno já começou! Espera o próximo.'); return; }
+            if (jogoU.jogadores.some((j) => mesmoJogadorAmong(j, remetente, remetenteAlt))) { await responder('👻 Você já tá na mesa!'); return; }
+            if (jogoU.jogadores.length >= 10) { await responder('🃏 Mesa cheia (10)!'); return; }
+            jogoU.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, mao: [] });
+            await responder(`🃏 *${meuNome}* sentou na mesa do Uno! (${jogoU.jogadores.length} jogadores)`);
+            return;
+          }
           const ehRoyale = royalePorGrupo.has(chatId);
           const jogo = ehRoyale ? royalePorGrupo.get(chatId) : corridaPorGrupo.get(chatId);
           if (comando === 'iniciar') {
