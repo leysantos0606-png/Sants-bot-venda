@@ -249,6 +249,20 @@ const progressoMissao = (jogador, tipo, quantidade = 1) => {
   const definicao = MISSOES_RPG.find((m) => m.id === missao.id);
   if (definicao?.tipo === tipo) missao.progresso = (missao.progresso || 0) + quantidade;
 };
+// Fecha o turno de vigia (#trabalhar, 5-10 ondas): aplica bônus de
+// profissão/fim de semana no acumulado, bônus de turno perfeito (+500),
+// desconta o que as anomalias roubaram e paga. Retorna o salário bruto.
+const finalizarTurnoVigia = (jV, vig) => {
+  const profissaoV = PROFISSOES_RPG[jV.profissao];
+  let ganhoV = Math.floor((vig.ganho || 0) * (profissaoV?.bonus || 1) * (eventoFimDeSemana() ? 1.5 : 1));
+  if ((vig.erros || 0) === 0 && (vig.total || 1) > 1 && (vig.acertos || 0) === vig.total) ganhoV += 500;
+  jV.moedas = Math.max(0, (jV.moedas || 0) + ganhoV - (vig.roubado || 0));
+  progressoMissao(jV, 'trabalhos', 1);
+  progressoMissao(jV, 'moedasGanhas', ganhoV);
+  jV.pontosSemana = (jV.pontosSemana || 0) + 3;
+  salvarRpgAgora();
+  return ganhoV;
+};
 // Jogos e proteções em memória.
 const jogosVelha = new Map();
 
@@ -3100,40 +3114,138 @@ function apagarPendenteAnomalia(mapa, chatId, remetente, remetenteAlt, chaveAcha
 }
 // #trabalhar virou jogo de vigia: alguem bate na porta e voce decide se e pessoa
 // de verdade ou anomalia disfarcada. Paga SO em moedas (Gold e do #menugold).
-const SUSPEITOS_TRABALHO = [
-  { anomalia: false, texto: 'Dona Cida, moradora do 402, com a sacola de mercado e o cachorrinho no colo. Diz que esqueceu a chave de novo. O cachorro late pra você do jeito de sempre.' },
-  { anomalia: false, texto: 'Seu Jorge, o zelador, com a vassoura no ombro e a chave do depósito. Reclama do elevador quebrado e pede pra você segurar a porta pra ele passar.' },
-  { anomalia: false, texto: 'Uma entregadora de pizza com a caixa quente na mão, uniforme da pizzaria e o boné meio torto. Mostra o pedido no celular: apartamento 701.' },
-  { anomalia: false, texto: 'O menino do 305 com a mochila da escola e o joelho ralado. Diz que a mãe pediu pra ele subir direto e não ficar brincando na portaria.' },
-  { anomalia: false, texto: 'Uma enfermeira de plantão chegando, jaleco branco, bolsa pesada e olheiras de quem trabalhou a noite toda. Mostra o crachá do hospital e boceja.' },
-  { anomalia: false, texto: 'O carteiro com a sacola de cartas, boné dos Correios e a caneta na orelha. Deixa as contas na portaria, te cumprimenta e vai embora.' },
-  { anomalia: false, texto: 'A vizinha do 208 com um bolo na mão, dizendo que fez demais e trouxe um pedaço pra você. O cheiro é de chocolate, e ela tá com farinha na blusa.' },
-  { anomalia: false, texto: 'Um técnico de internet com a caixa de ferramentas e o uniforme da operadora. Veio instalar o Wi-Fi do 603 e mostra a ordem de serviço no celular.' },
-  { anomalia: false, texto: 'A professora do 110 com livros debaixo do braço e a blusa manchada de giz. Cumprimenta você pelo nome e sobe cantarolando.' },
-  { anomalia: false, texto: 'Um idoso com bengala e o jornal debaixo do braço, reclamando do joelho e do preço do pão. Mora no 101 há 20 anos e te chama de “meu filho”.' },
-  { anomalia: false, texto: 'A manicure do salão do térreo com a maleta de esmaltes e o celular tocando. Diz que a cliente do 504 já tá esperando ela lá em cima.' },
-  { anomalia: false, texto: 'Um rapaz com fone de ouvido e a marmita na mão, voltando do trabalho. Mostra a digital na catraca e passa direto, cansado.' },
-  { anomalia: false, texto: 'A síndica com a prancheta da reunião e o molho de chaves. Pede pra você anotar quem entrar depois das 22h.' },
-  { anomalia: false, texto: 'Uma criança com o uniforme do judô e a faixa amarela, segurando a mão da mãe. A mãe acena pra você e diz que a aula acabou mais cedo hoje.' },
-  { anomalia: false, texto: 'O encanador com a caixa de ferramentas pingando água, chamado pelo 702. Reclama que o vazamento é no cano velho de sempre.' },
-  { anomalia: false, texto: 'Uma moça com o guarda-chuva molhado e a sacola da farmácia, tossindo um pouco. Diz que pegou a chuva na volta e só quer subir e tomar um chá.' },
-  { anomalia: true, texto: 'Um homem de terno diz ser o morador do 301. Ele sorri... mas os olhos dele não piscam. Nem uma vez. Nem quando você pisca.' },
-  { anomalia: true, texto: 'Dona Cida, moradora do 402, com a sacola de mercado. Só que ela tá segurando a sacola com a mão errada: a mão tem 6 dedos.' },
-  { anomalia: true, texto: 'O carteiro de sempre, boné dos Correios. Mas hoje ele não tem sombra. A luz bate nele e não aparece nada no chão.' },
-  { anomalia: true, texto: 'Uma entregadora de pizza com a caixa quente. A pizza dentro tá... respirando. A tampa sobe e desce devagar, como se dormisse.' },
-  { anomalia: true, texto: 'Seu Jorge, o zelador. Ele pede a chave do depósito, mas a voz dele sai ao contrário — as palavras ao contrário, como fita rebobinada.' },
-  { anomalia: true, texto: 'Uma enfermeira de jaleco branco. O crachá dela tá em branco, e no reflexo do vidro da portaria ela simplesmente não aparece.' },
-  { anomalia: true, texto: 'O menino do 305 com a mochila. Ele tá andando... mas os pés dele não tocam o chão. Flutua um palmo acima do piso, sem perceber.' },
-  { anomalia: true, texto: 'A vizinha do 208 com um bolo. O bolo é de chocolate, mas o cheiro que vem dele é de carne podre. Ela insiste pra você provar um pedaço.' },
-  { anomalia: true, texto: 'Um técnico de internet com a caixa de ferramentas. As ferramentas dentro são todas feitas de dedos. Dedos humanos. Mexendo.' },
-  { anomalia: true, texto: 'A síndica com a prancheta. Quando ela vira pra anotar, você vê que a nuca dela tem um rosto. Um rosto que te olha e sorri.' },
-  { anomalia: true, texto: 'Um rapaz com fone de ouvido. A música do fone tá tão alta que você ouve... mas é a SUA voz cantando, e você nem sabe essa música.' },
-  { anomalia: true, texto: 'O idoso do 101 com o jornal. A data do jornal é de amanhã. E a foto da capa... é você, dormindo.' },
-  { anomalia: true, texto: 'A manicure com a maleta de esmaltes. Os esmaltes são todos pretos e borbulham sozinhos. Um deles pisca pra você.' },
-  { anomalia: true, texto: 'Uma criança de judô com a faixa amarela. A faixa tá escrita com letras que se mexem e se rearranjam sozinhas o tempo todo.' },
-  { anomalia: true, texto: 'O encanador pingando água. Só que a água que pinga dele é preta e sobe, em vez de cair. As gotas sobem pro teto, devagar.' },
-  { anomalia: true, texto: 'Uma moça com guarda-chuva. Lá fora não tá chovendo. E o guarda-chuva tá seco... mas ela tá encharcada, pingando, e a água dela some no chão.' },
+// Suspeito PROCEDURAL (pedido do dono): personagem, detalhes normais e
+// detalhes errados sorteiam separados — a mesma pessoa pode ser normal numa
+// onda e anomalia na outra, entao decorar quem e quem nao adianta; tem que
+// ler os detalhes. Anomalia = 1-2 detalhes errados no meio dos normais.
+const PERSONAGENS_VIGIA = [
+  'Dona Cida, moradora do 402, com a sacola de mercado',
+  'Seu Jorge, o zelador, com a vassoura no ombro',
+  'Uma entregadora de pizza com a caixa na mão e o boné meio torto',
+  'O menino do 305 com a mochila da escola',
+  'Uma enfermeira de jaleco branco com a bolsa pesada',
+  'O carteiro com a sacola de cartas e a caneta na orelha',
+  'A vizinha do 208 com um bolo na mão',
+  'Um técnico de internet com a caixa de ferramentas',
+  'A professora do 110 com livros debaixo do braço',
+  'Um idoso com bengala e o jornal debaixo do braço',
+  'A manicure do salão do térreo com a maleta de esmaltes',
+  'Um rapaz com fone de ouvido e a marmita na mão',
+  'A síndica com a prancheta da reunião',
+  'Uma criança com o uniforme do judô e a faixa amarela',
+  'O encanador com a caixa de ferramentas',
+  'Uma moça com o guarda-chuva e a sacola da farmácia',
+  'O motoboy com a mochila de entrega nas costas',
+  'A moça do 606 com o cachorro na coleira',
+  'Um senhor de chapéu com uma caixa de papelão',
+  'A estudante do 403 com a mochila e o caderno na mão',
+  'O porteiro do turno da manhã, de folga, com a sacola de pão',
+  'Uma senhora com o carrinho de feira cheio',
+  'O rapaz do 702 com a prancha de surf debaixo do braço',
+  'A médica do 801 com o jaleco dobrado no braço',
+  'Um entregador de gás com o botijão no ombro',
+  'A menina do 204 com o violão nas costas',
+  'O eletricista com a escada e a caixa de fios',
+  'Uma vendedora de cosméticos com a maleta rosa',
+  'O morador do 501 com o bebê no colo',
+  'A diarista com o balde e os produtos de limpeza',
+  'Um rapaz de bicicleta com a mochila de entregas',
+  'A senhora do 103 com a gaiola do passarinho',
+  'O professor de música do 304 com a flauta na mão',
+  'Uma jovem com o notebook e o café na mão',
+  'O segurança do prédio vizinho, de uniforme, pedindo informação',
+  'A moradora do 705 com as sacolas do shopping',
+  'Um homem de terno com a pasta de couro',
+  'A adolescente do 402 com o skate debaixo do braço',
+  'O jardineiro com o regador e as mudas de planta',
+  'Uma visitante com a mala de viagem e o mapa na mão',
 ];
+const DETALHES_NORMAIS_VIGIA = [
+  'Cumprimenta você pelo nome e sorri.',
+  'Mostra o documento sem você precisar pedir.',
+  'O celular toca e a ligação é atendida rapidinho, sem graça.',
+  "Tá suando e pede um copo d'água.",
+  'Boceja e diz que o dia foi longo.',
+  'Reclama do elevador quebrado de novo.',
+  'Deixa cair a chave, ri e pega do chão.',
+  'Mostra o pedido no celular, com o endereço certo.',
+  'Tá com farinha na roupa e cheiro de bolo.',
+  'Espirra, pede desculpa e assoa o nariz.',
+  'Confere a hora no relógio e apressa o passo.',
+  'Coça a cabeça tentando lembrar o número do apartamento.',
+  'Acena pra câmera da portaria brincando.',
+  'Tá com o sapato desamarrado e para pra amarrar.',
+  'Conta que pegou trânsito e tá com pressa.',
+  'Mostra a digital na catraca e passa direto.',
+  'Segura a porta pra quem vem atrás.',
+  'Tropeça no tapete e ri da própria trapalhada.',
+  'Pergunta se chegou alguma encomenda.',
+  'Tá com a roupa amassada e o cabelo bagunçado.',
+  'Resmunga do preço do mercado.',
+  'Assobia uma música enquanto espera.',
+  'Mostra o crachá com foto e nome.',
+  'Pede pra você segurar a porta um instante.',
+  'Tá com olheiras de quem acordou cedo.',
+  'Confere as cartas uma por uma.',
+  'Agradece e deseja boa noite.',
+  'Tá com a mão tremendo de frio.',
+  'Ri de uma mensagem no celular.',
+  'Ajusta a bolsa no ombro e suspira.',
+];
+const DETALHES_ERRADOS_VIGIA = [
+  'Os olhos não piscam. Nem uma vez.',
+  'Uma das mãos tem seis dedos.',
+  'A luz bate, mas não aparece sombra nenhuma no chão.',
+  'A voz sai ao contrário, como fita rebobinada.',
+  'No reflexo do vidro da portaria, simplesmente não aparece.',
+  'Os pés não tocam o chão — flutua um palmo acima do piso.',
+  'Ao virar, dá pra ver um rosto na nuca, te olhando.',
+  'O sorriso é largo demais, de orelha a orelha.',
+  'Repete seu nome três vezes, cada vez mais devagar.',
+  'A cabeça gira um pouco além do que deveria.',
+  'O cheiro que vem é de carne podre.',
+  'As unhas são pretas e compridas demais, como garras.',
+  'Não respira — o peito não se mexe nem um pouco.',
+  'Os dentes são todos pontudos, fileiras deles.',
+  'A sombra se mexe sozinha, atrasada em relação ao corpo.',
+  'Sabe seu nome completo, que você nunca contou pra ninguém.',
+  'O reflexo no vidro sorri enquanto o rosto tá sério.',
+  'Pisca com uma segunda pálpebra, de lado, como um réptil.',
+  'A voz tem outra voz por baixo, sussurrando junto.',
+  'As gotas de água que pingam sobem pro teto.',
+  'Pingando de água, mas lá fora não chove há dias.',
+  'Os olhos são completamente pretos, sem branco nenhum.',
+  'Anda sem fazer barulho nenhum, nem o da roupa.',
+  'O pescoço é comprido demais e dobra em ângulo errado.',
+  'Ao segurar a maçaneta, o metal enferruja na hora.',
+  'A foto no documento mostra outra pessoa, chorando.',
+  'Murmura uma contagem regressiva sem parar.',
+  'Os dedos dobram pra trás, todos ao mesmo tempo.',
+  'Os olhos são foscos como vidro embaçado, sem reflexo nenhum.',
+  'Ao falar, o hálito sai gelado e forma nuvem no ar quente.',
+];
+function gerarSuspeitoTrabalho(usados = []) {
+  let idx = Math.floor(Math.random() * PERSONAGENS_VIGIA.length);
+  let tent = 0;
+  while (usados.includes(idx) && tent++ < 20) idx = Math.floor(Math.random() * PERSONAGENS_VIGIA.length);
+  const anomalia = Math.random() < 0.5;
+  const sortear = (arr, qtd) => {
+    const copia = [...arr];
+    for (let k = copia.length - 1; k > 0; k--) {
+      const r = Math.floor(Math.random() * (k + 1));
+      [copia[k], copia[r]] = [copia[r], copia[k]];
+    }
+    return copia.slice(0, qtd);
+  };
+  let detalhes;
+  if (anomalia) {
+    const qtdErrados = Math.random() < 0.45 ? 1 : 2;
+    detalhes = sortear([...sortear(DETALHES_ERRADOS_VIGIA, qtdErrados), ...sortear(DETALHES_NORMAIS_VIGIA, 3 - qtdErrados)], 3);
+  } else {
+    detalhes = sortear(DETALHES_NORMAIS_VIGIA, 3);
+  }
+  return { idx, anomalia, texto: `${PERSONAGENS_VIGIA[idx]}. ${detalhes.join(' ')}` };
+}
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -6968,40 +7080,64 @@ async function iniciar() {
         if (palpite && rolMaisRecente) {
           // A rolagem de classe é mais recente que o turno: o "1"/"2" é dela, não do vigia.
         } else if (Date.now() - vig.ts >= 10 * 60000) {
+          // Expirou no meio do turno: paga os acertos que já tinha.
+          const jV = jogadorRpg(RPG, remetente);
+          const pagoV = finalizarTurnoVigia(jV, vig);
           limparVigia();
           if (palpite) {
-            await sock.sendMessage(chatId, { text: '👁️ O turno acabou — a pessoa foi embora e você não decidiu. Chama #trabalhar de novo quando quiser (10 turnos por dia).' }, { quoted: msg }).catch(() => {});
+            await sock.sendMessage(chatId, { text: `👁️ O turno acabou no meio — a fila foi embora. Você acertou *${vig.acertos || 0}/${vig.total || 1}* e recebeu *${formatarMoedas(pagoV)}* pelos acertos. Chama #trabalhar de novo quando quiser (10 turnos por dia).` }, { quoted: msg }).catch(() => {});
             return;
           }
-          // Expirou mas nao era resposta: limpa em silencio e deixa o comando seguir.
+          // Expirou mas nao era resposta: paga e limpa em silencio.
         } else if (palpite) {
-          limparVigia();
           const jV = jogadorRpg(RPG, remetente);
+          // Turno antigo (1 onda só) continua valendo sem quebrar.
+          vig.total = vig.total || 1;
+          vig.onda = vig.onda || 1;
+          vig.acertos = vig.acertos || 0;
+          vig.erros = vig.erros || 0;
+          vig.ganho = vig.ganho || 0;
+          vig.roubado = vig.roubado || 0;
+          vig.usados = vig.usados || [];
           const acertou = (palpite === 'pessoa') !== vig.anomalia;
+          let linhaV = '';
           if (acertou) {
-            const profissaoV = PROFISSOES_RPG[jV.profissao];
+            vig.acertos++;
             const streakV = Math.min(5, (jV.vigiaStreak || 0) + 1);
             jV.vigiaStreak = streakV;
-            const ganhoV = Math.floor((200 + Math.floor(Math.random() * 301)) * (profissaoV?.bonus || 1) * (eventoFimDeSemana() ? 1.5 : 1) * (1 + 0.1 * (streakV - 1)));
-            jV.moedas = (jV.moedas || 0) + ganhoV;
-            jV.xp = (jV.xp || 0) + 20;
-            progressoMissao(jV, 'trabalhos', 1);
-            progressoMissao(jV, 'moedasGanhas', ganhoV);
-            jV.pontosSemana = (jV.pontosSemana || 0) + 3;
+            const baseV = Math.floor((60 + Math.floor(Math.random() * 61)) * (1 + 0.1 * (streakV - 1)));
+            vig.ganho += baseV;
+            jV.xp = (jV.xp || 0) + 5;
             const stV = statsAnomalia(jV); stV.vigias = (stV.vigias || 0) + 1;
-            salvarRpgAgora();
-            await sock.sendMessage(chatId, { text: `✅ *ACERTOU!* ${vig.anomalia ? 'Era uma anomalia disfarçada — você barrou ela na porta! 👹' : 'Era uma pessoa de verdade — você deixou entrar. 🧑'}\n\n💼 Salário do turno: *${formatarMoedas(ganhoV)}* + 20 XP${streakV > 1 ? `\n🔥 Sequência: *${streakV} acertos seguidos* (+${(streakV - 1) * 10}% no salário!)` : ''}\n👁️ Identificações certas: *${stV.vigias}*` }, { quoted: msg }).catch(() => {});
+            linhaV = `✅ *ACERTOU!* ${vig.anomalia ? 'Era uma anomalia disfarçada — você barrou ela na porta! 👹' : 'Era uma pessoa de verdade — você deixou entrar. 🧑'} (+${formatarMoedas(baseV)})`;
           } else {
+            vig.erros++;
             jV.vigiaStreak = 0;
-            let perdaV = '';
             if (vig.anomalia) {
-              const roubado = Math.min(100, jV.moedas || 0);
-              jV.moedas = (jV.moedas || 0) - roubado;
-              perdaV = `\n💸 A anomalia entrou e roubou *${formatarMoedas(roubado)}* do prédio — descontaram de você!`;
-            } else perdaV = '\n😤 Você barrou um morador de verdade... ele reclamou com o síndico!';
-            salvarRpgAgora();
-            await sock.sendMessage(chatId, { text: `❌ *ERROU!* ${vig.anomalia ? 'Era uma anomalia — e você deixou ela entrar! 👹' : 'Era uma pessoa de verdade — e você barrou ela na porta! 🧑'}${perdaV}\n\nSem salário nesse turno. Olha melhor nos detalhes na próxima!` }, { quoted: msg }).catch(() => {});
+              vig.roubado += 50;
+              linhaV = '❌ *ERROU!* Era uma anomalia — e você deixou ela entrar! 👹 Ela roubou *50 moedas* do prédio!';
+            } else {
+              linhaV = '❌ *ERROU!* Era uma pessoa de verdade — e você barrou ela na porta! 🧑 O morador reclamou com o síndico!';
+            }
           }
+          if (vig.onda < vig.total) {
+            // Próxima onda: novo suspeito, sem repetir personagem no turno.
+            vig.onda++;
+            const sus = gerarSuspeitoTrabalho(vig.usados);
+            vig.usados.push(sus.idx);
+            vig.anomalia = sus.anomalia;
+            vig.ts = Date.now();
+            salvarPendentes();
+            salvarRpgAgora();
+            await sock.sendMessage(chatId, { text: `${linhaV}\n\n👁️ *ONDA ${vig.onda}/${vig.total} — OUTRA BATIDA NA PORTA!*\n\n${sus.texto}\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2*. Acertos: *${vig.acertos}* · Erros: *${vig.erros}*` }, { quoted: msg }).catch(() => {});
+            return;
+          }
+          // Última onda: fecha o turno e paga.
+          const perfeitoV = vig.erros === 0 && vig.total > 1;
+          const pagoV = finalizarTurnoVigia(jV, vig);
+          limparVigia();
+          const stV = statsAnomalia(jV);
+          await sock.sendMessage(chatId, { text: `${linhaV}\n\n🏁 *FIM DO TURNO!* Você acertou *${vig.acertos}/${vig.total}*${perfeitoV ? ' — TURNO PERFEITO! 🌟 (+500 de bônus)' : ''}\n💼 Salário do turno: *${formatarMoedas(pagoV)}*${vig.roubado ? `\n💸 Descontado do roubo: *${formatarMoedas(vig.roubado)}*` : ''}\n👁️ Identificações certas: *${stV.vigias || 0}*` }, { quoted: msg }).catch(() => {});
           return;
         }
       }
@@ -10528,8 +10664,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'trabalhar') {
           const chaveV = `${chatId}:${remetente}`;
           const chaveVAltT = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
-          if (vigiasTrabalho.has(chaveV) || (chaveVAltT && vigiasTrabalho.has(chaveVAltT))) {
-            await responder('👁️ Você já tá no turno! Responde *1* (pessoa de verdade) ou *2* (anomalia) — ou escreve pessoa/anomalia.');
+          const vigAtual = vigiasTrabalho.get(chaveV) || (chaveVAltT ? vigiasTrabalho.get(chaveVAltT) : null);
+          if (vigAtual) {
+            await responder(`👁️ Você já tá no turno — onda *${vigAtual.onda || 1}/${vigAtual.total || 1}*! Responde *1* (pessoa de verdade) ou *2* (anomalia) — ou escreve pessoa/anomalia.`);
             return;
           }
           // 10 turnos por dia (pedido do dono), sem espera de 1h entre eles.
@@ -10541,17 +10678,24 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('💼 Você já fez os *10 turnos* de hoje! Descansa e volta amanhã com #trabalhar. 👁️');
             return;
           }
-          const sus = SUSPEITOS_TRABALHO[Math.floor(Math.random() * SUSPEITOS_TRABALHO.length)];
+          // Turno com 5-10 ondas (pedido do dono): uma fila de suspeitos,
+          // decide um por um e recebe no fim conforme os acertos.
+          const totalOndas = 5 + Math.floor(Math.random() * 6);
+          const sus = gerarSuspeitoTrabalho([]);
           eu.trabalhosDia.usados++; // o turno conta responda ou nao
           eu.ultimoTrabalho = Date.now();
           salvarRpgAgora();
           // Um só objeto nas 2 chaves (número e LID): a resposta acha o turno
           // mesmo que o identificador troque no meio do jogo.
-          const vigObj = { anomalia: sus.anomalia, ts: Date.now() };
+          const vigObj = {
+            anomalia: sus.anomalia, ts: Date.now(),
+            total: totalOndas, onda: 1, acertos: 0, erros: 0,
+            ganho: 0, roubado: 0, usados: [sus.idx],
+          };
           vigiasTrabalho.set(chaveV, vigObj);
           if (chaveVAltT && chaveVAltT !== chaveV) vigiasTrabalho.set(chaveVAltT, vigObj);
           salvarPendentes();
-          await responder(`👁️ *TURNO DE VIGIA — ALGUÉM BATEU NA PORTA!* 👁️\n\n${sus.texto}\n\nÉ uma pessoa de verdade ou uma anomalia disfarçada? Olha bem nos detalhes...\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2* (ou escreve pessoa/anomalia). Você tem 10 min!\n💼 Turno *${eu.trabalhosDia.usados}/10* de hoje.`);
+          await responder(`👁️ *TURNO DE VIGIA — ${totalOndas} PESSOAS NA FILA HOJE!* 👁️\n\n*ONDA 1/${totalOndas}*\n${sus.texto}\n\nÉ uma pessoa de verdade ou uma anomalia disfarçada? Olha bem nos detalhes...\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2* (ou escreve pessoa/anomalia). Você tem 10 min por onda!\n💼 Turno *${eu.trabalhosDia.usados}/10* de hoje.`);
           return;
         }
         if (comando === 'depositar' || comando === 'sacar') {
@@ -14318,6 +14462,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-13', texto: '👁️ #trabalhar agora tem 5 a 10 ondas por turno! Uma fila de suspeitos, decide um por um — acertar tudo dá +500 de bônus de turno perfeito' },
           { data: '2026-12-13', texto: '👁️ #trabalhar agora são 10 turnos por dia, sem espera de 1h entre eles — o contador aparece no turno e vira à meia-noite' },
           { data: '2026-12-11', texto: '🌀 #anomalia com +40 labirintos, +50 acontecimentos, +30 enigmas e +15 chefes novos — Resident Evil, Alien: Isolation, Dead Space, Until Dawn, Poppy Playtime, Choo-Choo Charles, Granny, Sexta-Feira 13, Verônica, REC e muito mais!' },
           { data: '2026-12-11', texto: '🌟 #anomalia lendária agora tem 13 versões! Além do Portal Dourado, pode cair a Coroa que Chora Ouro, o Dragão de Ouro, a Lua de Ouro Sangrento, o Ovo Dourado (dá pet!) e mais — chance continua 5%' },
