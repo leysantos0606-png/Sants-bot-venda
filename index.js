@@ -6012,10 +6012,44 @@ const zumbiPorChat = new Map();
 async function enviarZum(jogo, texto, mentions = []) {
   await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions }).catch(() => {});
 }
+
+// IA dos defensores NPC: coordena dano, nao desperdica reforco com base cheia.
+function escolherAcoesNpcZumbi(jogo) {
+  const npcs = jogo.jogadores.filter((j) => j.npc);
+  const reais = jogo.jogadores.filter((j) => !j.npc);
+  // Dano medio de um tiro ~21; quantos atiradores precisa pra limpar a onda.
+  const atiradoresNecessarios = Math.ceil(jogo.zumbisHp / 21);
+  // Assume que metade dos reais atira.
+  let vagasTiro = Math.max(1, atiradoresNecessarios - Math.floor(reais.length / 2));
+  // Haru sempre na linha de frente atirando (ele e o melhor tiro).
+  const ordenados = [...npcs].sort((a, b) => (b.haru ? 1 : 0) - (a.haru ? 1 : 0));
+  for (const jog of ordenados) {
+    let acao;
+    if (jog.haru) {
+      acao = jogo.baseHp <= 25 && vagasTiro <= 0 ? 'barricada' : 'atirar';
+    } else if (vagasTiro > 0) {
+      acao = 'atirar';
+    } else if (jogo.baseHp >= 95) {
+      acao = 'atirar'; // base cheia: reforcar e desperdicio
+    } else if (jogo.baseHp <= 45) {
+      acao = Math.random() < 0.6 ? 'barricada' : 'curar';
+    } else {
+      acao = Math.random() < 0.5 ? 'curar' : 'atirar';
+    }
+    if (acao === 'atirar') vagasTiro--;
+    jogo.acoes.set(jog.id, acao);
+  }
+}
+const FALAS_HARU_ZUMBI = [
+  '🌑 Haru: "Fiquem atrás de mim. Nenhum zumbi passa."',
+  '🌑 Haru: "Mira na cabeça. Sempre na cabeça."',
+  '🌑 Haru: "A base é nossa. Eles que tentem."',
+  '🌑 Haru: "Não desperdicem munição. Eu cuido da frente."',
+];
 async function ondaZumbi(jogo) {
   jogo.fase = 'escolhendo';
   jogo.onda++;
-  jogo.zumbisHp = 60 + jogo.onda * 45;
+  jogo.zumbisHp = 45 + jogo.onda * 36;
   jogo.acoes = new Map();
   const skin = SKINS_JOGOS.zumbi[jogo.skin] || SKINS_JOGOS.zumbi.classico;
   await enviarZum(jogo, [
@@ -6027,9 +6061,7 @@ async function ondaZumbi(jogo) {
     '*#zumbi barricada* — reforça a base (+HP)',
     '*#zumbi curar* — recupera a base um pouco e atira fraco',
   ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
-  for (const jog of jogo.jogadores.filter((j) => j.npc)) {
-    jogo.acoes.set(jog.id, ['atirar', 'atirar', 'barricada', 'curar'][Math.floor(Math.random() * 4)]);
-  }
+  escolherAcoesNpcZumbi(jogo);
   jogo.timer = setTimeout(() => resolverOndaZumbi(jogo), 30000);
 }
 async function resolverOndaZumbi(jogo) {
@@ -6038,21 +6070,37 @@ async function resolverOndaZumbi(jogo) {
   jogo.fase = 'resolvendo';
   let dano = 0;
   let reforco = 0;
+  const resumoAcoes = [];
   for (const jog of jogo.jogadores) {
     const acao = jogo.acoes.get(jog.id) || 'atirar';
-    if (acao === 'atirar') dano += 14 + Math.floor(Math.random() * 16);
-    else if (acao === 'barricada') reforco += 8 + Math.floor(Math.random() * 8);
-    else { dano += 6 + Math.floor(Math.random() * 8); reforco += 4 + Math.floor(Math.random() * 6); }
+    if (acao === 'atirar') {
+      let d = jog.haru ? 22 + Math.floor(Math.random() * 17) : 14 + Math.floor(Math.random() * 16);
+      const critico = jog.haru && Math.random() < 0.25;
+      if (critico) d *= 2;
+      dano += d;
+      resumoAcoes.push(`🔫 ${nomeJogadorAmong(jog)} atirou (${d}${critico ? ' CRÍTICO! 💥' : ''})`);
+    } else if (acao === 'barricada') {
+      const r = 8 + Math.floor(Math.random() * 8);
+      reforco += r;
+      resumoAcoes.push(`🧱 ${nomeJogadorAmong(jog)} reforçou a barricada (+${r})`);
+    } else {
+      const d = 6 + Math.floor(Math.random() * 8);
+      const r = 4 + Math.floor(Math.random() * 6);
+      dano += d; reforco += r;
+      resumoAcoes.push(`💚 ${nomeJogadorAmong(jog)} curou a base (+${r}) e atirou (${d})`);
+    }
   }
   jogo.baseHp = Math.min(100, jogo.baseHp + reforco);
   const restante = jogo.zumbisHp - dano;
   let texto;
+  const temHaru = jogo.jogadores.some((j) => j.haru);
+  const falaHaru = temHaru && Math.random() < 0.5 ? `\n${FALAS_HARU_ZUMBI[Math.floor(Math.random() * FALAS_HARU_ZUMBI.length)]}` : '';
   if (restante <= 0) {
-    texto = `🔫 *ONDA ${jogo.onda} ELIMINADA!* Dano total: ${dano}. A base respirou (❤️ ${jogo.baseHp}/100).`;
+    texto = `${resumoAcoes.join('\n')}\n\n🔫 *ONDA ${jogo.onda} ELIMINADA!* Dano total: ${dano}. A base respirou (❤️ ${jogo.baseHp}/100).${falaHaru}`;
   } else {
-    const danoBase = Math.ceil(restante / 4);
+    const danoBase = Math.ceil(restante / 5);
     jogo.baseHp -= danoBase;
-    texto = `🧟 Os zumbis sobreviventes atacaram a base! -${danoBase} de HP (❤️ ${Math.max(0, jogo.baseHp)}/100).`;
+    texto = `${resumoAcoes.join('\n')}\n\n🧟 Sobraram zumbis (${restante} de HP) e eles atacaram a base! -${danoBase} de HP (❤️ ${Math.max(0, jogo.baseHp)}/100).${falaHaru}`;
   }
   await enviarZum(jogo, texto);
   if (jogo.baseHp <= 0) {
