@@ -67,6 +67,7 @@ import {
   textoMenuUtilidades,
   textoMenuDono,
   textoMenuAnomalia,
+  textoMenuJogos,
   textoDono,
   comPrefixo,
   textoChegadaDona,
@@ -3487,6 +3488,197 @@ async function iniciarPartidaAmong(jogo) {
   }
   await faseMorteAmong(jogo);
 }
+// ---------------------------------------------------------------------------
+// Jogos novos (pedido do dono): Termo, Battle Royale, Corrida de Pets,
+// Quiz do Milhão, Detetive, Uno e Lobisomem — todos no #menujogos.
+// Um lobby por grupo: entrar/iniciar/votar roteiam pro jogo aberto.
+// ---------------------------------------------------------------------------
+const royalePorGrupo = new Map();
+const corridaPorGrupo = new Map();
+const unoPorGrupo = new Map();
+const lobisomemPorGrupo = new Map();
+function jogoAtivoNoGrupo(chatId) {
+  if (amongUsPorGrupo.has(chatId)) return { tipo: 'amongus', jogo: amongUsPorGrupo.get(chatId) };
+  if (lobisomemPorGrupo.has(chatId)) return { tipo: 'lobisomem', jogo: lobisomemPorGrupo.get(chatId) };
+  if (unoPorGrupo.has(chatId)) return { tipo: 'uno', jogo: unoPorGrupo.get(chatId) };
+  if (royalePorGrupo.has(chatId)) return { tipo: 'royale', jogo: royalePorGrupo.get(chatId) };
+  if (corridaPorGrupo.has(chatId)) return { tipo: 'corrida', jogo: corridaPorGrupo.get(chatId) };
+  return null;
+}
+const embaralharJogos = (arr) => {
+  const copia = [...arr];
+  for (let k = copia.length - 1; k > 0; k--) {
+    const r = Math.floor(Math.random() * (k + 1));
+    [copia[k], copia[r]] = [copia[r], copia[k]];
+  }
+  return copia;
+};
+
+// --- Termo da Lanterna (Wordle diário) ---
+const PALAVRAS_TERMO = [
+  'BANCO', 'CARRO', 'PORTA', 'LIVRO', 'MESA', 'CADEIRA', 'JANELA', 'PRAIA',
+  'NOITE', 'LUA', 'ESTRELA', 'FESTA', 'MUSICA', 'DANCA', 'RISADA', 'SONHO',
+  'VENTO', 'CHUVA', 'NEVE', 'FOGO', 'TERRA', 'AGUA', 'PEDRA', 'FLOR',
+  'ARVORE', 'FOLHA', 'FRUTA', 'MACA', 'UVA', 'PERA', 'MELAO', 'LIMAO',
+  'GATO', 'CACHORRO', 'PEIXE', 'PASSARO', 'CAVALO', 'TIGRE', 'LEAO', 'URSO',
+  'CASA', 'RUA', 'PONTE', 'TORRE', 'CASTELO', 'ILHA', 'MONTANHA', 'RIO',
+  'AMOR', 'AMIGO', 'FAMILIA', 'CRIANCA', 'ESCOLA', 'TRABALHO', 'DINHEIRO', 'TEMPO',
+  'MEDO', 'CORAGEM', 'FORCA', 'LUZ', 'SOMBRA', 'ESPELHO', 'CHAVE', 'SEGREDO',
+  'MAGIA', 'BRUXA', 'FANTASMA', 'MONSTRO', 'VAMPIRO', 'ZUMBI', 'DRAGAO', 'FADA',
+  'NAVIO', 'TREM', 'AVIAO', 'BICICLETA', 'MOTO', 'ONIBUS', 'FOGUETE', 'BARCO',
+  'PIZZA', 'BOLO', 'DOCE', 'CAFE', 'LEITE', 'PAO', 'QUEIJO', 'ARROZ',
+  'VERDE', 'AZUL', 'ROSA', 'PRETO', 'BRANCO', 'DOURADO', 'PRATA', 'ROXO',
+  'FELIZ', 'TRISTE', 'BRAVO', 'CALMO', 'RAPIDO', 'LENTO', 'FORTE', 'FRACO',
+  'JOGO', 'CARTA', 'DADO', 'BOLA', 'REDE', 'GOL', 'TIME', 'COPA',
+].filter((p) => p.length === 5);
+function palavraDoDiaTermo() {
+  const dia = dataHojeAnomalia();
+  let h = 0;
+  for (const c of dia) h = (h * 31 + c.charCodeAt(0)) % 100000;
+  return PALAVRAS_TERMO[h % PALAVRAS_TERMO.length];
+}
+function gradeTermo(chute, alvo) {
+  const resultado = Array(5).fill('⬛');
+  const restantes = {};
+  for (let i = 0; i < 5; i++) {
+    if (chute[i] === alvo[i]) resultado[i] = '🟩';
+    else restantes[alvo[i]] = (restantes[alvo[i]] || 0) + 1;
+  }
+  for (let i = 0; i < 5; i++) {
+    if (resultado[i] === '🟩') continue;
+    if (restantes[chute[i]] > 0) { resultado[i] = '🟨'; restantes[chute[i]]--; }
+  }
+  return resultado.join('');
+}
+
+// --- Battle Royale da Anomalia ---
+const EVENTOS_ROYALE = [
+  '{morto} caiu na armadilha do SCP-173. Não piscou a tempo.',
+  '{morto} ouviu a lanterna apagar... e não ouviu mais nada.',
+  '{matador} pegou {morto} desprevenido perto do reator.',
+  '{morto} tentou se esconder no armário. O armário tinha dentes.',
+  '{matador} empurrou {morto} pro vazio dos Backrooms.',
+  '{morto} leu o bilhete proibido. Virou estátua.',
+  '{matador} venceu o duelo de olhares contra {morto}.',
+  '{morto} seguiu a voz que chamava seu nome. Era a anomalia.',
+  '{morto} tropeçou na própria coragem e caiu do penhasco.',
+  '{matador} apagou a lanterna de {morto} pra sempre.',
+  '{morto} abraçou o ursinho fantasma. Ele abraçou de volta. Forte demais.',
+  '{matador} trancou {morto} na sala sem maçaneta.',
+];
+async function rodarRoyale(jogo) {
+  const vivos = jogo.jogadores.filter((j) => j.vivo);
+  if (vivos.length <= 1) {
+    const vencedor = vivos[0];
+    royalePorGrupo.delete(jogo.chatId);
+    if (vencedor && !vencedor.npc) {
+      const jog = jogadorRpg(RPG, vencedor.id);
+      jog.moedas = (jog.moedas || 0) + 3000;
+      jog.xp = (jog.xp || 0) + 100;
+      jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+      salvarRpgAgora();
+    }
+    await jogo.sock.sendMessage(jogo.chatId, {
+      text: `🏆 *${vencedor ? nomeJogadorAmong(vencedor) : 'Ninguém'}* é o último vivo do Battle Royale da Anomalia!${vencedor && !vencedor.npc ? '\n💰 Prêmio: *3.000 moedas* + 100 XP' : ''}\n\nQuer outra? #royale ⚔️`,
+      mentions: vencedor && !vencedor.npc ? [vencedor.id] : [],
+    }).catch(() => {});
+    return;
+  }
+  const morto = vivos[Math.floor(Math.random() * vivos.length)];
+  morto.vivo = false;
+  const matadores = vivos.filter((j) => j.id !== morto.id);
+  const matador = matadores[Math.floor(Math.random() * matadores.length)];
+  const evento = EVENTOS_ROYALE[Math.floor(Math.random() * EVENTOS_ROYALE.length)]
+    .replace('{morto}', nomeJogadorAmong(morto))
+    .replace('{matador}', nomeJogadorAmong(matador));
+  const restantes = jogo.jogadores.filter((j) => j.vivo).length;
+  await jogo.sock.sendMessage(jogo.chatId, {
+    text: `💀 ${evento}\n👥 Restam *${restantes}* vivos.`,
+    mentions: [morto, matador].filter((j) => j && !j.npc).map((j) => j.id),
+  }).catch(() => {});
+  jogo.timer = setTimeout(() => rodarRoyale(jogo), 7000);
+}
+async function iniciarRoyale(jogo) {
+  if (jogo.timer) clearTimeout(jogo.timer);
+  const nomesUsados = new Set(jogo.jogadores.map((j) => j.nome));
+  const nomesLivres = embaralharJogos(NPCS_AMONG.filter((n) => !nomesUsados.has(n)));
+  let seq = 0;
+  while (jogo.jogadores.length < 10 && nomesLivres.length) {
+    const nome = nomesLivres.pop();
+    jogo.jogadores.push({ id: `npc:royale:${++seq}:${nome}`, ids: [], nome, npc: true, haru: false, vivo: true });
+  }
+  jogo.fase = 'jogando';
+  await jogo.sock.sendMessage(jogo.chatId, {
+    text: `⚔️ *BATTLE ROYALE DA ANOMALIA COMEÇOU!* ${jogo.jogadores.length} lutadores na arena:\n\n${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n')}\n\nQue a lanterna proteja vocês... ou não. 👻`,
+    mentions: jogo.jogadores.filter((j) => !j.npc).map((j) => j.id),
+  }).catch(() => {});
+  jogo.timer = setTimeout(() => rodarRoyale(jogo), 5000);
+}
+
+// --- Corrida de Pets ---
+const EVENTOS_CORRIDA = [
+  '{pet} disparou na frente!',
+  '{pet} tropeçou numa pedra, mas levantou rápido!',
+  '{pet} achou um atalho pelo beco!',
+  '{pet} parou pra cheirar uma flor... perdeu tempo!',
+  '{pet} deu um salto impossível!',
+  '{pet} escorregou na lama e quase caiu!',
+  '{pet} tá voando baixo, ninguém segura!',
+  '{pet} se distraiu com uma borboleta.',
+];
+async function rodarCorrida(jogo) {
+  jogo.volta++;
+  for (const c of jogo.corredores) {
+    c.progresso += c.velocidade * (0.7 + Math.random() * 0.7);
+  }
+  const ordem = [...jogo.corredores].sort((a, b) => b.progresso - a.progresso);
+  const evento = EVENTOS_CORRIDA[Math.floor(Math.random() * EVENTOS_CORRIDA.length)]
+    .replace('{pet}', ordem[Math.floor(Math.random() * Math.min(3, ordem.length))].petNome);
+  const linhas = ordem.map((c, i) => `${i + 1}º ${c.petNome} (${nomeJogadorAmong(c.dono)}) — ${'🏁'.repeat(Math.min(5, Math.floor(c.progresso / 40)))}${Math.floor(c.progresso)}m`);
+  if (jogo.volta >= 5) {
+    corridaPorGrupo.delete(jogo.chatId);
+    const vencedor = ordem[0];
+    if (!vencedor.dono.npc) {
+      const jog = jogadorRpg(RPG, vencedor.dono.id);
+      jog.moedas = (jog.moedas || 0) + 1500;
+      jog.xp = (jog.xp || 0) + 60;
+      jog.pontosSemana = (jog.pontosSemana || 0) + 3;
+      salvarRpgAgora();
+    }
+    await jogo.sock.sendMessage(jogo.chatId, {
+      text: `🏁 *FIM DA CORRIDA!*\n\n${linhas.join('\n')}\n\n🏆 *${vencedor.petNome}* de ${nomeJogadorAmong(vencedor.dono)} venceu!${vencedor.dono.npc ? '' : '\n💰 Prêmio: *1.500 moedas* + 60 XP'}`,
+      mentions: vencedor.dono.npc ? [] : [vencedor.dono.id],
+    }).catch(() => {});
+    return;
+  }
+  await jogo.sock.sendMessage(jogo.chatId, {
+    text: `🐾 *Volta ${jogo.volta}/5* — ${evento}\n\n${linhas.join('\n')}`,
+  }).catch(() => {});
+  jogo.timer = setTimeout(() => rodarCorrida(jogo), 6000);
+}
+async function iniciarCorrida(jogo) {
+  if (jogo.timer) clearTimeout(jogo.timer);
+  const petsNpc = embaralharJogos(LOJA_ANOMALIA.filter((i) => i.cat === 'Pets'));
+  const nomesUsados = new Set(jogo.corredores.map((c) => c.dono.nome));
+  const nomesLivres = embaralharJogos(NPCS_AMONG.filter((n) => !nomesUsados.has(n)));
+  let seq = 0;
+  while (jogo.corredores.length < 6 && nomesLivres.length && petsNpc.length) {
+    const nome = nomesLivres.pop();
+    const pet = petsNpc.pop();
+    jogo.corredores.push({
+      dono: { id: `npc:corrida:${++seq}:${nome}`, ids: [], nome, npc: true, haru: false, vivo: true },
+      petNome: pet.nome, velocidade: 18 + Math.random() * 14, progresso: 0,
+    });
+  }
+  jogo.fase = 'jogando';
+  jogo.volta = 0;
+  await jogo.sock.sendMessage(jogo.chatId, {
+    text: `🐾 *CORRIDA DE PETS COMEÇOU!* ${jogo.corredores.length} corredores na pista:\n\n${jogo.corredores.map((c) => `• ${c.petNome} (${nomeJogadorAmong(c.dono)})`).join('\n')}\n\n5 voltas. Que vença o pet mais rápido! 🏁`,
+    mentions: jogo.corredores.filter((c) => !c.dono.npc).map((c) => c.dono.id),
+  }).catch(() => {});
+  jogo.timer = setTimeout(() => rodarCorrida(jogo), 5000);
+}
+
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
@@ -9867,6 +10059,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await responder(textoMenuAnomalia(PREFIXO, CONFIG.dono));
         return;
       }
+      if (comando === 'menujogos') {
+        await responder(textoMenuJogos(CONFIG.dono, PREFIXO));
+        return;
+      }
       // #investigar — cacada fantasma estilo Phasmophobia: 3 evidencias.
       if (comando === 'investigar') {
         const jogIv = jogadorRpg(RPG, remetente);
@@ -10727,7 +10923,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu',
+        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -11886,6 +12082,107 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           partyRpg.delete(chatId);
           salvarRpgAgora();
           await responder(linhas.join('\n'), { mentions: membros.map((m) => m.jid) });
+          return;
+        }
+        if (comando === 'termo') {
+          const chute = String(args[0] || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+          const hoje = dataHojeAnomalia();
+          if (!eu.termoDia || eu.termoDia.dia !== hoje) eu.termoDia = { dia: hoje, tentativas: [], venceu: false };
+          const alvo = palavraDoDiaTermo();
+          if (!chute) {
+            const grade = eu.termoDia.tentativas.map((t) => `${gradeTermo(t, alvo)} ${t}`).join('\n');
+            await responder(`🟩 *TERMO DA LANTERNA* — palavra de 5 letras do dia!\nTentativas: *${eu.termoDia.tentativas.length}/6*${eu.termoDia.venceu ? ' · Você já venceu hoje! 🎉' : ''}${grade ? `\n\n${grade}` : ''}\n\nChuta com *#termo <palavra>* (ex.: #termo BANCO)`);
+            return;
+          }
+          if (eu.termoDia.venceu) { await responder('🟩 Você já acertou a palavra de hoje! Volta amanhã pra outra. 👻'); return; }
+          if (eu.termoDia.tentativas.length >= 6) { await responder(`🟩 Acabaram as tentativas de hoje! A palavra era *${alvo}*. Amanhã tem outra!`); return; }
+          if (chute.length !== 5) { await responder('🟩 A palavra tem que ter *5 letras*, mortal!'); return; }
+          if (eu.termoDia.tentativas.includes(chute)) { await responder('🟩 Você já chutou essa palavra hoje!'); return; }
+          eu.termoDia.tentativas.push(chute);
+          const grade = eu.termoDia.tentativas.map((t) => `${gradeTermo(t, alvo)} ${t}`).join('\n');
+          if (chute === alvo) {
+            eu.termoDia.venceu = true;
+            const premios = [2000, 1500, 1000, 700, 500, 300];
+            const premio = premios[eu.termoDia.tentativas.length - 1] || 300;
+            eu.moedas = (eu.moedas || 0) + premio;
+            eu.xp = (eu.xp || 0) + 40;
+            salvarRpgAgora();
+            await responder(`🟩 *TERMO DA LANTERNA*\n\n${grade}\n\n🎉 *ACERTOU em ${eu.termoDia.tentativas.length} tentativa(s)!* A palavra era *${alvo}*.\n💰 Prêmio: *${formatarMoedas(premio)}* + 40 XP`);
+            return;
+          }
+          salvarRpgAgora();
+          const restam = 6 - eu.termoDia.tentativas.length;
+          await responder(`🟩 *TERMO DA LANTERNA*\n\n${grade}\n\n${restam > 0 ? `Restam *${restam}* tentativa(s). 🟩 letra certa no lugar · 🟨 letra certa no lugar errado · ⬛ não tem` : `💀 Acabaram as tentativas! A palavra era *${alvo}*. Amanhã tem outra!`}`);
+          return;
+        }
+        if (comando === 'royale' || comando === 'corrida'
+          || ((comando === 'entrar' || comando === 'iniciar') && (royalePorGrupo.has(chatId) || corridaPorGrupo.has(chatId)))) {
+          if (!ehGrupoMsg) { await responder('🎮 Esse jogo é de grupo, mortal!'); return; }
+          const ativo = jogoAtivoNoGrupo(chatId);
+          const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
+          const meuPetCorrida = () => {
+            const petId = petsAtivosAnomalia(eu)[0] || (lojaAnomalia(eu).pets || [])[0];
+            if (!petId) return null;
+            const pet = LOJA_ANOMALIA.find((i) => i.id === petId);
+            if (!pet) return null;
+            const shiny = (eu.anomaliaShiny || []).includes(petId);
+            return {
+              dono: { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, vivo: true },
+              petNome: `${shiny ? '✨' : ''}${pet.nome}`,
+              velocidade: 18 + Math.min(12, (pet.preco || 0) / 25000) + (shiny ? 4 : 0) + Math.random() * 6,
+              progresso: 0,
+            };
+          };
+          if (comando === 'royale' || comando === 'corrida') {
+            if (String(args[0] || '').toLowerCase() === 'cancelar') {
+              const jogoC = comando === 'royale' ? royalePorGrupo.get(chatId) : corridaPorGrupo.get(chatId);
+              if (!jogoC) { await responder('🎮 Não tem esse jogo rolando aqui.'); return; }
+              if (remetente !== jogoC.host && !souDonoOuSub) { await responder('👻 Só quem abriu (ou o mestre/mãe) cancela.'); return; }
+              if (jogoC.timer) clearTimeout(jogoC.timer);
+              royalePorGrupo.delete(chatId); corridaPorGrupo.delete(chatId);
+              await responder('🎮 Jogo cancelado.');
+              return;
+            }
+            if (ativo) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativo.tipo}*)! Espera acabar.`); return; }
+            if (comando === 'royale') {
+              const jogo = { chatId, sock, host: remetente, fase: 'lobby', jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, vivo: true }], timer: null };
+              royalePorGrupo.set(chatId, jogo);
+              jogo.timer = setTimeout(() => { if (royalePorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') iniciarRoyale(jogo); }, 60000);
+              await responder(`⚔️ *BATTLE ROYALE DA ANOMALIA — SALA ABERTA!*\n\n👥 Lutadores (1): ${meuNome}\nEntra com *#entrar* — NPCs completam até 10. Último vivo ganha *3.000 moedas*!\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 1 min).`);
+              return;
+            }
+            const meuPet = meuPetCorrida();
+            if (!meuPet) { await responder('🐾 Você precisa de um pet pra correr! Compra um na #lojaanomalia e ativa com #ativarpet.'); return; }
+            const jogo = { chatId, sock, host: remetente, fase: 'lobby', corredores: [meuPet], volta: 0, timer: null };
+            corridaPorGrupo.set(chatId, jogo);
+            jogo.timer = setTimeout(() => { if (corridaPorGrupo.get(chatId) === jogo && jogo.fase === 'lobby') iniciarCorrida(jogo); }, 60000);
+            await responder(`🐾 *CORRIDA DE PETS — SALA ABERTA!*\n\n🏁 Corredores (1): ${meuPet.petNome} (${meuNome})\nEntra com *#entrar* (precisa ter pet) — NPCs completam até 6. Vencedor ganha *1.500 moedas*!\n▶️ Quem abriu começa com *#iniciar* (ou começa sozinho em 1 min).`);
+            return;
+          }
+          // entrar / iniciar roteando pro lobby aberto (royale ou corrida)
+          const ehRoyale = royalePorGrupo.has(chatId);
+          const jogo = ehRoyale ? royalePorGrupo.get(chatId) : corridaPorGrupo.get(chatId);
+          if (comando === 'iniciar') {
+            if (jogo.fase !== 'lobby') { await responder('🎮 O jogo já tá rolando!'); return; }
+            if (remetente !== jogo.host && !souDonoOuSub) { await responder('👻 Só quem abriu (ou o mestre/mãe) começa.'); return; }
+            if (ehRoyale) await iniciarRoyale(jogo); else await iniciarCorrida(jogo);
+            return;
+          }
+          // entrar
+          if (jogo.fase !== 'lobby') { await responder('🎮 O jogo já começou! Espera o próximo.'); return; }
+          if (ehRoyale) {
+            if (jogo.jogadores.some((j) => mesmoJogadorAmong(j, remetente, remetenteAlt))) { await responder('👻 Você já tá na arena, mortal!'); return; }
+            if (jogo.jogadores.length >= 10) { await responder('⚔️ Arena cheia (10)!'); return; }
+            jogo.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, vivo: true });
+            await responder(`⚔️ *${meuNome}* entrou na arena! (${jogo.jogadores.length} lutadores)`);
+            return;
+          }
+          if (jogo.corredores.some((c) => mesmoJogadorAmong(c.dono, remetente, remetenteAlt))) { await responder('👻 Seu pet já tá na pista!'); return; }
+          if (jogo.corredores.length >= 6) { await responder('🐾 Pista cheia (6 corredores)!'); return; }
+          const meuPet = meuPetCorrida();
+          if (!meuPet) { await responder('🐾 Você precisa de um pet pra correr! Compra um na #lojaanomalia e ativa com #ativarpet.'); return; }
+          jogo.corredores.push(meuPet);
+          await responder(`🐾 *${meuPet.petNome}* de ${meuNome} entrou na pista! (${jogo.corredores.length} corredores)`);
           return;
         }
         if (comando === 'amongus' || comando === 'entrar' || comando === 'iniciar' || comando === 'votar' || comando === 'addharu') {

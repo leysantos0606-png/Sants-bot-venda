@@ -195,6 +195,9 @@ export function textoMenu(dono, prefixo = '!') {
       '┃ ⌁ !menuanomalia',
       '┃   ↳ Anomalia: jogar, classes, loja, chefe e ranking',
       '┃',
+      '┃ ⌁ !menujogos',
+      '┃   ↳ Todos os jogos: Among Us, Lobisomem, Uno e mais',
+      '┃',
       '┃ ⌁ !menugold',
       '┃   ↳ Gold, loja dourada, câmbio e ranks',
       '┃',
@@ -1530,4 +1533,71 @@ export const FRASES_ASSINATURA = [
 
 export function assinaturaSants(aleatorio = Math.random) {
   return FRASES_ASSINATURA[Math.floor(aleatorio() * FRASES_ASSINATURA.length)];
+}
+
+// ---------------------------------------------------------------------------
+// Menu Jogos — todos os jogos da Sants num lugar só.
+// ---------------------------------------------------------------------------
+export function textoMenuJogos(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('🎮 𝐌𝐄𝐍𝐔 𝐃𝐄 𝐉𝐎𝐆𝐎𝐒 🎮', dono),
+    ...secaoMenu('🚀 𝐉𝐎𝐆𝐎𝐒 𝐃𝐄 𝐆𝐑𝐔𝐏𝐎', [
+      '┃ ⌁ !amongus',
+      '┃   ↳ Among Us: 5-10 jogadores, NPCs completam, sala cheia = 2 impostores',
+      '┃ ⌁ !addharu',
+      '┃   ↳ Coloca o Haru na sala do Among Us/Lobisomem',
+      '┃',
+      '┃ ⌁ !lobisomem',
+      '┃   ↳ Cidade Dorme: lobisomens, vidente, médico e aldeões',
+      '┃',
+      '┃ ⌁ !uno',
+      '┃   ↳ Uno: cartas na mão pelo PV, mesa no grupo',
+      '┃ ⌁ !jogar <nº> / !pegar / !mao',
+      '┃   ↳ Jogar carta, comprar carta e ver sua mão',
+      '┃',
+      '┃ ⌁ !royale',
+      '┃   ↳ Battle Royale da Anomalia: último vivo vence',
+      '┃',
+      '┃ ⌁ !corrida',
+      '┃   ↳ Corrida de Pets: seu pet da anomalia correndo',
+      '┃',
+      '┃ ⌁ !entrar / !iniciar / !votar',
+      '┃   ↳ Entrar na sala, começar a partida e votar',
+    ]),
+    ...secaoMenu('🕵️ 𝐌𝐈𝐒𝐓É𝐑𝐈𝐎 𝐄 𝐐𝐔𝐈𝐙', [
+      '┃ ⌁ !detetive',
+      '┃   ↳ Quem matou? Interroga os suspeitos e acusa o culpado',
+      '┃ ⌁ !interrogar <nº> / !acusar <nº>',
+      '┃   ↳ Perguntar e acusar no Detetive',
+      '┃',
+      '┃ ⌁ !milhao',
+      '┃   ↳ Quiz do Milhão: 10 perguntas, até 30.000 moedas',
+      '┃ ⌁ !milhao <a|b|c|d> / pular / cartas / parar',
+      '┃   ↳ Responder e usar as ajudas do Milhão',
+      '┃',
+      '┃ ⌁ !termo <palavra>',
+      '┃   ↳ Termo da Lanterna: palavra de 5 letras do dia',
+    ]),
+    ...secaoMenu('👻 𝐂𝐋Á𝐒𝐒𝐈𝐂𝐎𝐒 𝐃𝐀 𝐒𝐀𝐍𝐓𝐒', [
+      '┃ ⌁ !anomalia',
+      '┃   ↳ O jogo principal: labirinto, enigma, chefe e lendárias',
+      '┃ ⌁ !menuanomalia',
+      '┃   ↳ Tudo da anomalia: classes, loja, pets e ranks',
+      '┃',
+      '┃ ⌁ !choices',
+      '┃   ↳ Histórias de terror: suas escolhas decidem tudo',
+      '┃',
+      '┃ ⌁ !akinator',
+      '┃   ↳ Pensa num personagem que ela adivinha',
+      '┃',
+      '┃ ⌁ !trabalhar',
+      '┃   ↳ Turno de vigia: 5-10 ondas, pessoa ou anomalia?',
+      '┃',
+      '┃ ⌁ !velha / !forca / !adivinhar / !jokenpo',
+      '┃   ↳ Jogos rápidos contra a Sants',
+      '┃ ⌁ !adedonha / !quiz / !pvp @pessoa',
+      '┃   ↳ Adedonha, quiz de anime e duelo',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
 }
