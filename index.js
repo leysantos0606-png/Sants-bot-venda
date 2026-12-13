@@ -239,6 +239,16 @@ function salvarRpgThrottled() {
 // um nome que não existia no escopo deles — ReferenceError que derrubava o bot
 // e apagava o labirinto da memória. Agora é global do módulo.
 const salvarRpgAgora = () => salvarRpg(CAMINHO_RPG, RPG);
+// Progresso da missão diária. Era definido só dentro do bloco de comandos
+// (~linha 9606), mas o handler do vigia (#trabalhar, resposta "1"/"2") chama
+// ele antes — ReferenceError que consumia o turno sem responder nada
+// (diagnóstico 13/12/2026). Agora é global do módulo, igual ao salvarRpgAgora.
+const progressoMissao = (jogador, tipo, quantidade = 1) => {
+  const missao = jogador.missaoAtual;
+  if (!missao || missao.expiraEm < Date.now()) return;
+  const definicao = MISSOES_RPG.find((m) => m.id === missao.id);
+  if (definicao?.tipo === tipo) missao.progresso = (missao.progresso || 0) + quantidade;
+};
 // Jogos e proteções em memória.
 const jogosVelha = new Map();
 
@@ -9603,12 +9613,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
 
-        const progressoMissao = (jogador, tipo, quantidade = 1) => {
-        const missao = jogador.missaoAtual;
-        if (!missao || missao.expiraEm < Date.now()) return;
-        const definicao = MISSOES_RPG.find((m) => m.id === missao.id);
-        if (definicao?.tipo === tipo) missao.progresso = (missao.progresso || 0) + quantidade;
-      };
       const garantirMissao = (jogador) => {
         if (!jogador.missaoAtual || jogador.missaoAtual.expiraEm < Date.now()) {
           const definicao = MISSOES_RPG[Math.floor(Math.random() * MISSOES_RPG.length)];
