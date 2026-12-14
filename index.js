@@ -261,9 +261,134 @@ function salvarConfig() {
 }
 let CONFIG = carregarConfig();
 
+
+// ===== Estabilidade: rollback, aviso ao dono, restore do RPG, limpeza =====
+// Marcadores em arquivo (sobrevivem ao reset --hard do #atualizar porque
+// sao untracked e estao no .gitignore):
+// - .atualizacao-pendente.json: { anterior, novo, quando } gravado pelo
+//   #atualizar ANTES do reset. Se a versao nova crashar em loop, o
+//   start.sh volta pro commit "anterior". Some quando ela conecta (open).
+// - .aviso-dono.txt: texto que o start.sh deixa (rollback/freio) pra ela
+//   mandar no PV do dono assim que voltar a conectar.
+const ARQ_ATUALIZACAO_PENDENTE = path.join(__dirname, '.atualizacao-pendente.json');
+const ARQ_AVISO_DONO = path.join(__dirname, '.aviso-dono.txt');
+let CONECTOU_NESTA_SUBIDA = false;
+let timerWatchdogAtualizacao = null;
+let timerConfirmarVersao = null;
+
+function lerAtualizacaoPendente() {
+  try {
+    const dados = JSON.parse(fs.readFileSync(ARQ_ATUALIZACAO_PENDENTE, 'utf8'));
+    return dados && typeof dados === 'object' ? dados : null;
+  } catch { return null; }
+}
+
+// Chamado no connection=open: a versao que esta rodando conectou, entao
+// ela e boa — apaga o pendente (sem rollback) e entrega aviso do start.sh.
+async function confirmarVersaoBoa(sock) {
+  CONECTOU_NESTA_SUBIDA = true;
+  if (timerWatchdogAtualizacao) { clearTimeout(timerWatchdogAtualizacao); timerWatchdogAtualizacao = null; }
+  const pendente = lerAtualizacaoPendente();
+  if (pendente && !timerConfirmarVersao) {
+    // So confirma depois de 5 min conectado: se crashar em loop logo
+    // apos conectar, o pendente continua e o start.sh faz rollback.
+    timerConfirmarVersao = setTimeout(() => {
+      try { fs.rmSync(ARQ_ATUALIZACAO_PENDENTE, { force: true }); } catch {}
+      console.log('✅ Versao nova estavel por 5 min — atualizacao confirmada, sem rollback.');
+    }, 5 * 60 * 1000);
+    timerConfirmarVersao.unref?.();
+  }
+  try {
+    const aviso = fs.readFileSync(ARQ_AVISO_DONO, 'utf8').trim();
+    if (aviso && CONFIG.dono) {
+      await sock.sendMessage(CONFIG.dono, { text: aviso }).catch(() => {});
+      fs.rmSync(ARQ_AVISO_DONO, { force: true });
+    }
+  } catch {}
+}
+
+// Se acabou de atualizar, tem sessao salva e em 5 min nao conectou, a
+// versao nova provavelmente esta quebrada: sai com erro pro start.sh
+// contar como crash e, repetindo, fazer rollback. Sem sessao (QR/codigo
+// esperando leitura) nao sai — esperar pareamento nao e crash.
+function armarWatchdogAtualizacao(temSessao) {
+  if (!temSessao || !lerAtualizacaoPendente() || timerWatchdogAtualizacao) return;
+  timerWatchdogAtualizacao = setTimeout(() => {
+    if (CONECTOU_NESTA_SUBIDA) return;
+    console.log('⚠️ Versao nova nao conectou em 5 min apos #atualizar — saindo pro start.sh avaliar rollback.');
+    try { salvarConfig(); } catch {}
+    process.exit(1);
+  }, 5 * 60 * 1000);
+  timerWatchdogAtualizacao.unref?.();
+}
+
+// rpg.json corrompido (parse falhou): restaura o backup diario mais
+// recente em vez de comecar do zero e apagar a progressao de todo mundo.
+// Igual ao carregarConfig. O corrompido fica guardado pra nao perder nada.
+function carregarRpgComBackup(caminho) {
+  if (!fs.existsSync(caminho)) return {};
+  try {
+    const dados = JSON.parse(fs.readFileSync(caminho, 'utf8'));
+    return dados && typeof dados === 'object' ? dados : {};
+  } catch {}
+  try {
+    const diasBk = fs.readdirSync(path.join(__dirname, 'backups')).sort().reverse();
+    for (const diaBk of diasBk) {
+      try {
+        const salvoBk = JSON.parse(fs.readFileSync(path.join(__dirname, 'backups', diaBk, 'rpg.json'), 'utf8'));
+        if (!salvoBk || typeof salvoBk !== 'object' || !Object.keys(salvoBk).length) continue;
+        try { fs.renameSync(caminho, path.join(__dirname, `rpg-corrompido-${Date.now()}.json`)); } catch {}
+        const tmpBk = `${caminho}.tmp-${process.pid}`;
+        fs.writeFileSync(tmpBk, JSON.stringify(salvoBk, null, 2));
+        fs.renameSync(tmpBk, caminho);
+        console.log(`⚠️ rpg.json corrompido — restaurei o backup de ${diaBk} (progressao de volta).`);
+        try { fs.writeFileSync(ARQ_AVISO_DONO, `⚠️ Mestre, o rpg.json estava corrompido e eu restaurei o backup de ${diaBk}. A progressao voltou ate esse dia. 👻`); } catch {}
+        return salvoBk;
+      } catch {}
+    }
+  } catch {}
+  console.log('⚠️ rpg.json corrompido e sem backup valido — comecando do zero.');
+  try { fs.renameSync(caminho, path.join(__dirname, `rpg-corrompido-${Date.now()}.json`)); } catch {}
+  return {};
+}
+
+// Limpeza de temporarios conhecidos e antigos (GIF/musica/figurinha/voz
+// que sobraram de crash no meio da conversao). So prefixos temp da Sants
+// e arquivos de tmp/.tmp velhos — cache de musica/GIF (musicas-cache,
+// gifs-cache-v2) e dado de verdade NAO sao tocados.
+const PREFIXOS_TEMP_SANTS = ['.play-', '.voz-sants-', '.sticker-', '.sticker-video-', '.gif-acao-', '.figsom-', '.figsom-dur-', '.choices-', '.download-', '.extra-', '.pets-', '.qc-', '.setgif-', '.togif-'];
+function limparTemporariosAntigos() {
+  let apagados = 0;
+  const agora = Date.now();
+  const apagarSeVelho = (caminho, idadeMinMs) => {
+    try {
+      const st = fs.statSync(caminho);
+      if (st.isFile() && agora - st.mtimeMs > idadeMinMs) { fs.unlinkSync(caminho); apagados++; }
+    } catch {}
+  };
+  try {
+    for (const nome of fs.readdirSync(__dirname)) {
+      if (PREFIXOS_TEMP_SANTS.some((p) => nome.startsWith(p)) || /\.(part|ytdl)$/i.test(nome) || /\.json\.tmp(-\d+)?$/.test(nome)) {
+        apagarSeVelho(path.join(__dirname, nome), 60 * 60 * 1000); // > 1h
+      }
+    }
+  } catch {}
+  for (const pasta of ['tmp', '.tmp']) {
+    try {
+      for (const nome of fs.readdirSync(path.join(__dirname, pasta))) {
+        apagarSeVelho(path.join(__dirname, pasta, nome), 24 * 60 * 60 * 1000); // > 24h
+      }
+    } catch {}
+  }
+  if (apagados) console.log(`🧹 Limpeza: ${apagados} arquivo(s) temporario(s) antigo(s) apagado(s).`);
+  return apagados;
+}
+limparTemporariosAntigos();
+setInterval(limparTemporariosAntigos, 6 * 60 * 60 * 1000).unref?.();
+
 // RPG/economia salvo em rpg.json (não vai para o GitHub).
 const CAMINHO_RPG = path.join(__dirname, 'rpg.json');
-let RPG = carregarRpg(CAMINHO_RPG);
+let RPG = carregarRpgComBackup(CAMINHO_RPG);
 let ultimoSaveRpg = 0;
 let ATUALIZANDO_SANTS = false;
 function salvarRpgThrottled() {
@@ -7855,7 +7980,7 @@ async function verificarAniversarioGrupo(sock, chatId) {
   const cfg = configGrupo(chatId);
   if (!cfg.criadoEm) {
     try {
-      const meta = await sock.groupMetadata(chatId);
+      const meta = await metaGrupo(sock, chatId);
       cfg.criadoEm = meta.creation ? meta.creation * 1000 : agora;
       cfg.nomeGrupoAniversario = meta.subject || '';
       salvarConfig();
@@ -7977,7 +8102,7 @@ async function expulsarDeGruposConhecidos(sock, numero) {
   const pnJid = `${numero}@s.whatsapp.net`;
   for (const chatId of Object.keys(CONFIG.grupos || {})) {
     try {
-      const meta = await sock.groupMetadata(chatId);
+      const meta = await metaGrupo(sock, chatId);
       const part = (meta.participants || []).find((pp) =>
         jidsDoParticipante(pp).some((j) => mesmoJid(j, pnJid)));
       if (!part || part.admin) continue; // admin/dono/subdona/herdeiro/irmão não sai por sync
@@ -8079,7 +8204,7 @@ async function processarAlertaIrmao(sock, chatId, texto, msg) {
     return true;
   }
   let participantes = [];
-  try { participantes = (await sock.groupMetadata(chatId)).participants || []; } catch {}
+  try { participantes = (await metaGrupo(sock, chatId)).participants || []; } catch {}
   const ehAdminAlvo = participantes.some((p) => (p.id === alvo || p.phoneNumber === alvo) && p.admin);
   if (ehAdminAlvo) {
     await sock.sendMessage(chatId, {
@@ -9560,12 +9685,12 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       return true;
     }
     if (/quantos membros|quantas pessoas tem/.test(tMin)) {
-      try { const meta = await sock.groupMetadata(chatId); await responderNat(`Esse grupo tem ${meta.participants.length} membros.`); }
+      try { const meta = await metaGrupo(sock, chatId); await responderNat(`Esse grupo tem ${meta.participants.length} membros.`); }
       catch { await responderNat('Não consegui contar os membros agora.'); }
       return true;
     }
     if (/quem s[aã]o os adms|quem [eé] adm/.test(tMin)) {
-      try { const meta = await sock.groupMetadata(chatId); const adms = meta.participants.filter((p) => p.admin); await sock.sendMessage(chatId, { text: `Os admins são ${adms.length}: ${adms.map((p) => '@' + (p.phoneNumber || p.id).split('@')[0]).join(', ')}`, mentions: adms.map((p) => p.phoneNumber || p.id) }, { quoted: msg }); }
+      try { const meta = await metaGrupo(sock, chatId); const adms = meta.participants.filter((p) => p.admin); await sock.sendMessage(chatId, { text: `Os admins são ${adms.length}: ${adms.map((p) => '@' + (p.phoneNumber || p.id).split('@')[0]).join(', ')}`, mentions: adms.map((p) => p.phoneNumber || p.id) }, { quoted: msg }); }
       catch { await responderNat('Não consegui ver os admins agora.'); }
       return true;
     }
@@ -9848,10 +9973,36 @@ function brincadeirasAtivas(chatId) {
   return configGrupo(chatId).brincadeiras !== false;
 }
 
+
+// Cache curto de groupMetadata (60s) com dedupe de chamadas simultaneas:
+// participantesDoGrupo e chamado em quase todo comando de grupo e cada
+// busca e uma ida ao WhatsApp. Invalida na hora em group-participants.update
+// e groups.update, entao promover/rebaixar/entrar/sair reflete sem esperar
+// o TTL. Erro nao entra no cache.
+const cacheMetaGrupo = new Map(); // jid -> { meta, quando } | { promessa }
+async function metaGrupo(sock, chatId) {
+  const entrada = cacheMetaGrupo.get(chatId);
+  if (entrada?.meta && Date.now() - entrada.quando < 60 * 1000) return entrada.meta;
+  if (entrada?.promessa) return entrada.promessa;
+  const promessa = sock.groupMetadata(chatId).then((meta) => {
+    cacheMetaGrupo.set(chatId, { meta, quando: Date.now() });
+    return meta;
+  }).catch((erro) => {
+    if (cacheMetaGrupo.get(chatId)?.promessa === promessa) cacheMetaGrupo.delete(chatId);
+    throw erro;
+  });
+  cacheMetaGrupo.set(chatId, { promessa });
+  return promessa;
+}
+function invalidarMetaGrupo(chatId) {
+  if (chatId) cacheMetaGrupo.delete(chatId);
+  else cacheMetaGrupo.clear();
+}
+
 /** Retorna os participantes de um grupo (ou [] se falhar). */
 async function participantesDoGrupo(sock, chatId) {
   try {
-    const meta = await sock.groupMetadata(chatId);
+    const meta = await metaGrupo(sock, chatId);
     return meta.participants || [];
   } catch {
     return [];
@@ -10960,6 +11111,7 @@ async function iniciar() {
   // o QR preenche. Checar só `registered` fazia o bot pedir o painel
   // toda vez, como se não tivesse login.
   const TEM_SESSAO = !!(state.creds.me || state.creds.registered);
+  armarWatchdogAtualizacao(TEM_SESSAO);
   // Painel RGB + menu 1 = QR, 2 = código (pula se já veio --codigo ou se já tem sessão)
   await escolherModoConexao(TEM_SESSAO);
   const version = await escolherVersaoWhatsApp();
@@ -11054,6 +11206,7 @@ async function iniciar() {
       agendarDiarioSants(sock);
       agendarCulturaMae(sock);
       agendarDiarioMae(sock);
+      confirmarVersaoBoa(sock).catch(() => {});
     }
 
     if (connection === 'close') {
@@ -11106,7 +11259,9 @@ async function iniciar() {
   // -------------------------------------------------------------------------
   // Entrada/saída de membros: boas-vindas (!welcome) e expulsão de
   // quem está na blacklist do grupo ao entrar.
+  sock.ev.on('groups.update', (atualizacoes) => { for (const a of atualizacoes || []) invalidarMetaGrupo(a.id); });
   sock.ev.on('group-participants.update', async ({ id, participants, action, author }) => {
+    invalidarMetaGrupo(id);
     const cfg = configGrupo(id);
     try {
       // Pedido de entrada vindo por este evento (versões variam):
@@ -11138,7 +11293,7 @@ async function iniciar() {
           jidsDoParticipante(p).some((j) => idsBotAR.some((idBot) => mesmoJid(j, idBot))));
         if (!autorProtegido && botRebaixada && CONFIG.dono) {
           let nomeGrupoAR = id;
-          try { nomeGrupoAR = (await sock.groupMetadata(id)).subject || id; } catch {}
+          try { nomeGrupoAR = (await metaGrupo(sock, id)).subject || id; } catch {}
           await sock.sendMessage(CONFIG.dono, {
             text: `🚨 *Anti-roubo, mestre!* @${String(author).split('@')[0]} me rebaixou no grupo "${nomeGrupoAR}" sem autorização. Me coloca de admin de novo para eu continuar protegendo o grupo.`,
             mentions: [author],
@@ -11357,7 +11512,7 @@ async function iniciar() {
       console.log('Join-request dono/subdona:', grupoReq, candidatosReq, 'aprovado:', aprovadoReq);
       if (aprovadoReq) {
         let nomeGrupoReq = grupoReq;
-        try { nomeGrupoReq = (await sock.groupMetadata(grupoReq)).subject || grupoReq; } catch {}
+        try { nomeGrupoReq = (await metaGrupo(sock, grupoReq)).subject || grupoReq; } catch {}
         const destinoReq = candidatosReq.find((j) => j.endsWith('@s.whatsapp.net')) || candidatosReq[0];
         await sock.sendMessage(destinoReq, {
           text: `✅ Pronto, ${tipoReq === 'dono' ? 'mestre' : 'mãe'}! Aprovei sua entrada no grupo *${nomeGrupoReq}* na hora. 🏮`,
@@ -14142,7 +14297,7 @@ async function iniciar() {
       const itens = await Promise.all(listarAlugueis(CONFIG.grupos).map(async (item) => {
         let nome = item.gid;
         try {
-          nome = (await sock.groupMetadata(item.gid))?.subject || item.gid;
+          nome = (await metaGrupo(sock, item.gid))?.subject || item.gid;
         } catch {}
         return { ...item, nome };
       }));
@@ -15140,7 +15295,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (!souDonoOuSub) {
-          const participantesCM = await sock.groupMetadata(chatId).then((m) => m.participants || []).catch(() => []);
+          const participantesCM = await metaGrupo(sock, chatId).then((m) => m.participants || []).catch(() => []);
           if (!ehAdmin(participantesCM, remetente) && !(remetenteAlt && ehAdmin(participantesCM, remetenteAlt))) {
             await responder('👹 Só admin do grupo (ou dono/subdona) abre o chefe mundial.');
             return;
@@ -23234,6 +23389,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (ATUALIZANDO_SANTS) { await responder('🔄 Já estou atualizando, mestre... Espera ela terminar e reiniciar, não precisa mandar de novo.'); return; }
         ATUALIZANDO_SANTS = true;
         await responder('🔄 Atualizando a Sants pelo GitHub, mestre...');
+        // Rollback: guarda o commit atual ANTES de baixar o novo. Se a
+        // versao nova crashar em loop ao subir, o start.sh volta pra ca.
+        let commitAnterior = null;
+        try { commitAnterior = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: __dirname, timeout: 10000 })).stdout.trim() || null; } catch {}
+        try { fs.writeFileSync(ARQ_ATUALIZACAO_PENDENTE, JSON.stringify({ anterior: commitAnterior, novo: null, quando: Date.now() })); } catch {}
         try {
           let stdout;
           // fetch + reset --hard (em vez de só git pull): garante que o código
@@ -23252,10 +23412,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             ({ stdout } = await execFileAsync('git', ['reset', '--hard', 'origin/main'], { cwd: __dirname, timeout: 60000 }));
           }
           try { salvarRpg(CAMINHO_RPG, RPG); salvarConfig(); salvarChoicesAtivos(); } catch {}
+          try {
+            const commitNovo = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: __dirname, timeout: 10000 })).stdout.trim();
+            fs.writeFileSync(ARQ_ATUALIZACAO_PENDENTE, JSON.stringify({ anterior: commitAnterior, novo: commitNovo, quando: Date.now() }));
+          } catch {}
           await responder(`✅ Atualizado!\n${String(stdout).trim().slice(0, 500)}\nReiniciando...`);
           setTimeout(() => process.exit(0), 1500);
         } catch (erro) {
           ATUALIZANDO_SANTS = false;
+          try { fs.rmSync(ARQ_ATUALIZACAO_PENDENTE, { force: true }); } catch {}
           await responder(`⚠️ Não consegui atualizar pelo GitHub agora: ${String(erro.message || erro).slice(0, 300)}`);
         }
         return;

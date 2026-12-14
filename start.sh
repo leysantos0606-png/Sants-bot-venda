@@ -24,9 +24,55 @@ export PATH=".:/usr/local/bin:/usr/bin:/bin"
 # a Sants e ela ficava off até ligar na mão no painel. Com o loop, ela
 # volta sozinha em 5s — e o #atualizar/#reiniciar passam a funcionar
 # sem precisar ligar na mão depois.
+# Freio de crash loop + rollback do #atualizar:
+# - Saida limpa (codigo 0: #atualizar/#reiniciar) ou rodada longa (>=5 min)
+#   zera o contador.
+# - 5 crashes seguidos com rodada curta (<5 min) em ate 30 min:
+#   * se ha .atualizacao-pendente.json com commit anterior, volta pra ele
+#     (git reset --hard) e deixa aviso pro dono no PV quando reconectar;
+#   * senao, freio: espera 10 min antes de tentar de novo (nunca morre
+#     pra sempre) e deixa o aviso tambem.
+FALHAS_SEGUIDAS=0
+JANELA_INICIO=0
 while true; do
+  INICIO=$(date +%s)
   node index.js
   CODIGO=$?
-  echo "[start.sh] Sants saiu (codigo $CODIGO) — reiniciando em 5s..."
+  FIM=$(date +%s)
+  DURACAO=$((FIM - INICIO))
+  if [ "$CODIGO" -eq 0 ] || [ "$DURACAO" -ge 300 ]; then
+    FALHAS_SEGUIDAS=0
+    echo "[start.sh] Sants saiu (codigo $CODIGO, rodada de ${DURACAO}s) — reiniciando em 5s..."
+    sleep 5
+    continue
+  fi
+  if [ $((FIM - JANELA_INICIO)) -gt 1800 ]; then
+    FALHAS_SEGUIDAS=0
+    JANELA_INICIO=$FIM
+  fi
+  FALHAS_SEGUIDAS=$((FALHAS_SEGUIDAS + 1))
+  echo "[start.sh] Crash rapido (codigo $CODIGO, rodada de ${DURACAO}s) — $FALHAS_SEGUIDAS/5 seguidos."
+  if [ "$FALHAS_SEGUIDAS" -ge 5 ]; then
+    FALHAS_SEGUIDAS=0
+    JANELA_INICIO=0
+    ANTERIOR=""
+    if [ -f .atualizacao-pendente.json ]; then
+      ANTERIOR=$(sed -n 's/.*"anterior"[[:space:]]*:[[:space:]]*"\([0-9a-fA-F]\{7,40\}\)".*/\1/p' .atualizacao-pendente.json | head -n 1)
+    fi
+    if [ -n "$ANTERIOR" ] && git rev-parse --verify "$ANTERIOR^{commit}" >/dev/null 2>&1; then
+      echo "[start.sh] Versao nova crashando em loop — rollback pro commit $ANTERIOR"
+      if git reset --hard "$ANTERIOR"; then
+        rm -f .atualizacao-pendente.json
+        printf '%s\n' "⚠️ Mestre, a versao nova crashou em loop ao subir e eu voltei sozinha pra versao anterior (rollback). Quando corrigirem, e so dar #atualizar de novo. 👻" > .aviso-dono.txt
+        sleep 5
+        continue
+      fi
+      echo "[start.sh] Rollback falhou — caindo pro freio."
+    fi
+    echo "[start.sh] Freio de crash loop: esperando 10 min antes de tentar de novo."
+    printf '%s\n' "⚠️ Mestre, eu cai 5 vezes seguidas rapidinho e entrei no freio de seguranca (espera longa entre tentativas). Se voce esta vendo isso, ja voltei. 👻" > .aviso-dono.txt
+    sleep 600
+    continue
+  fi
   sleep 5
 done

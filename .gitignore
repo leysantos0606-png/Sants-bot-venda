@@ -36,6 +36,9 @@ tmp/
 .tmp/
 *.tmp
 erros-crash.log
+.atualizacao-pendente.json
+.aviso-dono.txt
+*-corrompido-*.json
 node_modules/
 yt-dlp
 yt-dlp-bin
