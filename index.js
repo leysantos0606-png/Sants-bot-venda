@@ -13840,15 +13840,41 @@ async function iniciar() {
           await sock.sendMessage(chatId, { text: '💌 Não tenho o número da mãe registrado, mestre. Registra a subdona primeiro que eu entrego.' }, { quoted: msg }).catch(() => {});
           return;
         }
+        // "Manda a sua mae me responder" NAO e recado guardado/formal:
+        // ela vai no PV da mae falar como filha, na hora, variando a
+        // frase (nunca a mesma seguida) e o jeito de chamar a mae.
+        const chamadasMae = [
+          'Mãe, o mestre tá te chamando, responde ele lá 👻',
+          'Mãezinha, responde o mestre lá, ele tá te esperando 🏮',
+          'Mainhaaa, o pai tá querendo falar com você, responde ele lá 💕',
+          'Mãe, corre lá responder o mestre, ele pediu pra eu te chamar 👻🏮',
+          'Mãezinha, o mestre mandou eu vir aqui te chamar... responde ele lá 🥺',
+          'Mainha, responde o pai lá vai, ele tá te chamando 💕',
+        ];
+        let idxChamada = Math.floor(Math.random() * chamadasMae.length);
+        if (chamadasMae.length > 1 && idxChamada === CONFIG.ultimaChamadaMaeIdx) {
+          idxChamada = (idxChamada + 1) % chamadasMae.length;
+        }
         try {
           await sock.sendMessage(jidMaeRec, {
             text: textoRecMae === '__MAE_RESPONDER_MESTRE__'
-              ? '💌 Mãe, o mestre tá te chamando, responde ele lá! 👻🏮'
+              ? chamadasMae[idxChamada]
               : `💌 Mãe, o mestre mandou te falar:\n\n"${textoRecMae.slice(0, 1000)}"`,
           });
-          await sock.sendMessage(chatId, { text: '💌 Pronto, mestre! Entreguei o recado pra mãe agora mesmo.' }, { quoted: msg }).catch(() => {});
+          if (textoRecMae === '__MAE_RESPONDER_MESTRE__') {
+            CONFIG.ultimaChamadaMaeIdx = idxChamada; salvarConfig();
+          }
+          await sock.sendMessage(chatId, {
+            text: textoRecMae === '__MAE_RESPONDER_MESTRE__'
+              ? 'Pronto, mestre! Fui lá no PV da mãe falar pra ela te responder 👻🏮'
+              : '💌 Pronto, mestre! Entreguei o recado pra mãe agora mesmo.',
+          }, { quoted: msg }).catch(() => {});
         } catch {
-          await sock.sendMessage(chatId, { text: '💌 Tentei entregar o recado pra mãe, mas não consegui agora, mestre. Tenta de novo daqui a pouco?' }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, {
+            text: textoRecMae === '__MAE_RESPONDER_MESTRE__'
+              ? 'Tentei ir falar com a mãe agora, mas não consegui, mestre. Tenta de novo daqui a pouco?'
+              : '💌 Tentei entregar o recado pra mãe, mas não consegui agora, mestre. Tenta de novo daqui a pouco?',
+          }, { quoted: msg }).catch(() => {});
         }
         return;
       }
