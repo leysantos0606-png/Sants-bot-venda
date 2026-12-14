@@ -19869,7 +19869,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (carinhoFamilia) {
           if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
           gif = await buscarGifAcao({ abracar: 'familia_abracar', carinho: 'familia_abracar', cafune: 'familia_cafune', dancar: 'familia_dancar', piscada: 'familia_feliz' }[comando] || comando, { semCache: true, familiaSegura: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
-        } else gif = await buscarGifAcao(comando);
+        } else { if (!Array.isArray(CONFIG.gifsAcaoUsados)) CONFIG.gifsAcaoUsados = []; gif = await buscarGifAcao(comando, { evitarUrls: CONFIG.gifsAcaoUsados, registrarUrl: (u) => { CONFIG.gifsAcaoUsados.push(u); if (CONFIG.gifsAcaoUsados.length > 60) CONFIG.gifsAcaoUsados = CONFIG.gifsAcaoUsados.slice(-60); salvarConfig(); } }); }
         if (gif) {
           try {
             await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined }, { quoted: msg });
