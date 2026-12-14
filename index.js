@@ -3245,12 +3245,15 @@ function textoEstadoOnda(est) {
     `❤️ Seu HP: *${Math.max(0, est.hpJog)}/${est.hpMax}* · ⚔️ Atk *${est.ataque}* · 🛡️ Def *${est.defesa}* · 🎯 Crit *${est.critico}%*`,
     `🎒 Acumulado da corrida: 🪙 *${est.acumuladoMoedas.toLocaleString('pt-BR')} moedas*${est.acumuladoGold ? ` + 🌟 *${est.acumuladoGold} Gold*` : ''} · ⭐ XP já ganho: *${est.xpGanho}*`,
     '',
-    '*1)* ⚔️ Atacar',
-    '*2)* 🛡️ Defender e recuperar HP',
-    '*3)* 🏃 Sair com o acumulado',
+    ...(est.modo === 'escolha'
+      ? ['*1)* ⚔️ Batalhar você mesmo (manual)', '*2)* 🤖 Automático — a Sants batalha por você', '*3)* 🏃 Sair']
+      : est.modo === 'auto'
+        ? ['🤖 *Modo automático ligado* — eu batalho sozinha e te conto o resumo.', `*3)* 🏃 Sair com o acumulado · *${PREFIXO}ondas manual* pra assumir`]
+        : ['*1)* ⚔️ Atacar', '*2)* 🛡️ Defender e recuperar HP', '*3)* 🏃 Sair com o acumulado']),
   ].join('\n');
 }
 function finalizarOndas(jog, est, fracao) {
+  pararAutoOndas(est);
   const moedas = Math.floor(est.acumuladoMoedas * fracao);
   const gold = Math.floor(est.acumuladoGold * fracao);
   jog.moedas = (jog.moedas || 0) + moedas;
@@ -3259,6 +3262,157 @@ function finalizarOndas(jog, est, fracao) {
   jog.ondasCorridas = (jog.ondasCorridas || 0) + 1;
   somarCotaAnomalia(jog, moedas);
   return { moedas, gold };
+}
+// Para o timer do automatico (sair/morrer/expirar/trocar pra manual).
+function pararAutoOndas(est) {
+  if (!est) return;
+  if (est.autoTimer) { clearTimeout(est.autoTimer); est.autoTimer = null; }
+  est.autoSeq = (est.autoSeq || 0) + 1;
+}
+// Um turno de combate das ondas (acao '1' atacar / '2' defender), usado pelo
+// manual e pelo automatico — premio, XP, pet XP e recorde iguais nos dois.
+// Devolve { texto, morreu, venceu, iniVencido, curaOnda, subiuPets }.
+function executarTurnoOndas(jog, est, acao) {
+  const stats = estatisticasRpg(jog);
+  est.ataque = stats.ataque; est.defesa = stats.defesa; est.critico = stats.critico;
+  let texto = '';
+  if (acao === '1') {
+    let dano = Math.max(1, Math.round(stats.ataque * (0.85 + Math.random() * 0.35)));
+    const crit = Math.random() * 100 < stats.critico;
+    if (crit) dano = Math.round(dano * 1.8);
+    const pets = bonusPetsOndas(jog);
+    dano += pets.dano;
+    if (auraAtiva(jog)?.danoChefe) dano += auraAtiva(jog).danoChefe;
+    dano += bonusEquipRpgAnomalia(jog).danoChefe;
+    const habDano = bonusHabilidadeClasse(jog, 'dano');
+    if (habDano > 0) dano += Math.round(dano * habDano / 100);
+    texto = `⚔️ Você atacou com *${dano}* de dano${crit ? ' 💥 *CRÍTICO!*' : ''}${pets.dano > 0 ? ` (seus pets somaram +${pets.dano})` : ''}!`;
+    if ((est.inimigo.escudo || 0) > 0) {
+      const absorvido = Math.min(est.inimigo.escudo, dano);
+      est.inimigo.escudo -= absorvido;
+      est.inimigo.hp -= Math.max(0, dano - absorvido);
+      texto += `\n🌑 O escudo de trevas absorveu *${absorvido}*! (escudo: ${est.inimigo.escudo})`;
+    } else est.inimigo.hp -= dano;
+    if (LOJA_RPG[jog.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && est.hpJog > 0) {
+      est.hpJog = Math.min(est.hpMax, est.hpJog + 8);
+      texto += `\n🩸 Sua espada roubou vida (+8 HP)!`;
+    }
+  } else {
+    const cura = Math.max(5, Math.round(est.hpMax * 0.06));
+    est.hpJog = Math.min(est.hpMax, est.hpJog + cura);
+    texto = `🛡️ Você se defendeu e recuperou *${cura} HP*!`;
+  }
+  if (est.inimigo.hp > 0) {
+    const habEsquiva = bonusHabilidadeClasse(jog, 'esquiva');
+    if (habEsquiva > 0 && Math.random() < habEsquiva / 100) {
+      texto += `\n💨 Você desviou do golpe de ${est.inimigo.nome}!`;
+    } else {
+      let danoIni = est.inimigo.danoMin + Math.floor(Math.random() * (est.inimigo.danoMax - est.inimigo.danoMin + 1));
+      danoIni = Math.max(1, danoIni - Math.floor(stats.defesa * 0.35));
+      const habReducao = bonusHabilidadeClasse(jog, 'reducao');
+      if (habReducao > 0) danoIni = Math.max(1, Math.round(danoIni * (1 - habReducao / 100)));
+      if (acao === '2') danoIni = Math.max(1, Math.floor(danoIni * 0.3));
+      est.hpJog -= danoIni;
+      texto += `\n💥 ${est.inimigo.nome} revidou com *${danoIni}* de dano!`;
+    }
+    const habRegen = bonusHabilidadeClasse(jog, 'regen');
+    if (habRegen > 0 && est.hpJog > 0) {
+      est.hpJog = Math.min(est.hpMax, est.hpJog + habRegen);
+      texto += `\n💚 Sua habilidade regenerou *${habRegen} HP*!`;
+    }
+  }
+  if (est.hpJog <= 0) return { texto, morreu: true, venceu: false };
+  if (est.inimigo.hp > 0) return { texto, morreu: false, venceu: false };
+  const ini = est.inimigo;
+  est.ondasVencidas++;
+  est.acumuladoMoedas += ini.premioMoedas;
+  est.acumuladoGold += ini.premioGold;
+  est.xpGanho += ini.premioXp;
+  est.petXpGanho += ini.premioPetXp;
+  jog.xp = (jog.xp || 0) + ini.premioXp;
+  const subiuPets = ganharXpPetsAtivos(jog, ini.premioPetXp);
+  jog.ondasRecorde = Math.max(jog.ondasRecorde || 0, est.ondasVencidas);
+  if (ini.chefe) {
+    jog.ondasChefoes = (jog.ondasChefoes || 0) + 1;
+    if (!Array.isArray(jog.titulos)) jog.titulos = [];
+    if (ini.titulo && !jog.titulos.includes(ini.titulo)) jog.titulos.push(ini.titulo);
+    progressoMissaoDiaria(jog, 'chefe', 1);
+  }
+  const curaOnda = Math.round(est.hpMax * (ini.chefe ? 0.15 : 0.05));
+  est.hpJog = Math.min(est.hpMax, est.hpJog + curaOnda);
+  salvarRpgAgora(); // XP, pet XP e recorde salvam NA HORA, onda a onda
+  est.onda++;
+  est.inimigo = gerarInimigoOnda(est.onda, stats.nivel, est.chefesUsados);
+  if (est.inimigo.chefe) est.chefesUsados.push(est.inimigo.nome);
+  return { texto, morreu: false, venceu: true, iniVencido: ini, curaOnda, subiuPets };
+}
+// Modo automatico: a Sants batalha sozinha (defende com HP baixo, sem repetir
+// defesa em sequencia), resume ate 4 ondas normais por mensagem e destaca o
+// chefe a cada 5. Para ao sair (3 / #ondas sair), morrer, trocar pra manual
+// ou bater o teto de 10 min do automatico (sai com o acumulado inteiro).
+function agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, delay = 3000) {
+  pararAutoOndas(est);
+  const seq = est.autoSeq;
+  est.autoTimer = setTimeout(async () => {
+    try {
+      if (est.modo !== 'auto' || est.autoSeq !== seq) return;
+      if (![...ondasAnomalia.values()].includes(est)) return;
+      const jog = jogadorRpg(RPG, remetente);
+      const enviarAuto = (texto) => sock.sendMessage(chatId, { text: texto, mentions: [remetente] }).catch(() => {});
+      if (Date.now() >= (est.autoAte || 0)) {
+        apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, `${chatId}:${remetente}`);
+        const fim = finalizarOndas(jog, est, 1);
+        salvarRpgAgora();
+        await enviarAuto(`🤖🌊 *AUTOMÁTICO ENCERRADO* (10 min batalhando por você) — saiu com o acumulado inteiro!\n\n🏁 Ondas vencidas: *${est.ondasVencidas}* · 🏆 Recorde: *${jog.ondasRecorde}*\n🪙 *${fim.moedas.toLocaleString('pt-BR')} moedas*${fim.gold ? ` + 🌟 *${fim.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${est.xpGanho}* (pets: *${est.petXpGanho} XP* cada)\n\nDe novo: *${PREFIXO}ondas auto*`);
+        return;
+      }
+      const linhas = [];
+      let feitas = 0;
+      while (feitas < 4) {
+        const ondaAtual = est.onda;
+        const iniAtual = est.inimigo;
+        let res = null;
+        for (let turno = 0; turno < 60; turno++) {
+          const defender = est.hpJog <= est.hpMax * 0.35 && !est.autoDefendeuUltimo;
+          est.autoDefendeuUltimo = defender;
+          res = executarTurnoOndas(jog, est, defender ? '2' : '1');
+          if (res.morreu || res.venceu) break;
+        }
+        est.ts = Date.now();
+        if (!res || res.morreu) {
+          apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, `${chatId}:${remetente}`);
+          const fim = finalizarOndas(jog, est, 0.5);
+          salvarRpgAgora();
+          await enviarAuto(`${linhas.length ? `${linhas.join('\n')}\n\n` : ''}💀 *VOCÊ CAIU NA ONDA ${ondaAtual}!* 💀\n${iniAtual.nome} te derrubou no automático... perdeu *metade do acumulado* (saldo intacto).\n\n🏁 Ondas vencidas: *${est.ondasVencidas}* · 🏆 Recorde: *${jog.ondasRecorde}*\n🪙 Levou *${fim.moedas.toLocaleString('pt-BR')} moedas*${fim.gold ? ` + 🌟 *${fim.gold} Gold*` : ''} · ⭐ XP da corrida: *${est.xpGanho}* (XP não se perde!)\n\nDe novo: *${PREFIXO}ondas auto*`);
+          return;
+        }
+        const ini = res.iniVencido;
+        linhas.push(ini.chefe
+          ? `👹 *ONDA ${ondaAtual} — CHEFE ${ini.nome} DERROTADO!* 🏆 +🪙 ${ini.premioMoedas.toLocaleString('pt-BR')} moedas + 🌟 ${ini.premioGold} Gold · ⭐ +${ini.premioXp} XP · 🐾 +${ini.premioPetXp} XP pets${ini.titulo ? `\n👑 Título: *${ini.titulo}*` : ''}${res.subiuPets.length ? `\n${res.subiuPets.join('\n')}` : ''}`
+          : `🌊 Onda ${ondaAtual}: ${ini.nome} caiu · +🪙 ${ini.premioMoedas.toLocaleString('pt-BR')} · ⭐ +${ini.premioXp} XP`);
+        feitas++;
+        if (ini.chefe || est.inimigo.chefe) break; // chefe sozinho no resumo
+      }
+      await enviarAuto(`🤖 *AUTOMÁTICO — @${String(remetente).split('@')[0]}*\n${linhas.join('\n')}\n❤️ HP: *${Math.max(0, est.hpJog)}/${est.hpMax}* · 🎒 Acumulado: 🪙 *${est.acumuladoMoedas.toLocaleString('pt-BR')}*${est.acumuladoGold ? ` + 🌟 *${est.acumuladoGold} Gold*` : ''} · ⭐ XP: *${est.xpGanho}*${est.inimigo.chefe ? `\n👹 Próxima é CHEFE: ${est.inimigo.nome}!` : ''}\n*3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir`);
+      if (est.modo === 'auto' && est.autoSeq === seq && [...ondasAnomalia.values()].includes(est)) {
+        agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, est.inimigo.chefe ? 5000 : 8000);
+      }
+    } catch (e) {
+      // Qualquer erro: volta pra manual em vez de travar/perder a corrida.
+      try {
+        est.modo = 'manual'; pararAutoOndas(est);
+        await sock.sendMessage(chatId, { text: `🤖⚠️ O automático tropeçou e devolvi o controle pra você — sua corrida tá intacta!\n\n${textoEstadoOnda(est)}`, mentions: [remetente] }).catch(() => {});
+      } catch {}
+    }
+  }, delay);
+  if (est.autoTimer.unref) est.autoTimer.unref();
+}
+function iniciarAutoOndas(sock, chatId, remetente, remetenteAlt, est) {
+  est.modo = 'auto';
+  est.ts = Date.now();
+  est.autoAte = Date.now() + 10 * 60000;
+  est.autoDefendeuUltimo = false;
+  agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, 3000);
 }
 const vigiasTrabalho = new Map();
 // Cooldown do "marca o seu dono" por grupo (não marcar em spam).
@@ -11889,7 +12043,8 @@ async function iniciar() {
         return;
       }
     }
-    // Combate do #ondas: responde 1 (atacar), 2 (defender/recuperar) ou 3 (sair).
+    // Combate do #ondas: escolha de modo (1 manual / 2 automatico), turno
+    // manual (1 atacar / 2 defender) e 3 sai em qualquer modo.
     {
       const achadoOd = await acharPendenteAnomalia(ondasAnomalia, sock, chatId, remetente, remetenteAlt);
       const estOd = achadoOd ? achadoOd.valor : null;
@@ -11897,7 +12052,7 @@ async function iniciar() {
       const tOd = String(texto || '').trim();
       if (estOd && /^[123]$/.test(tOd)) {
         const jogOd = jogadorRpg(RPG, remetente);
-        if (Date.now() - estOd.ts >= 10 * 60000) {
+        if (estOd.modo !== 'auto' && Date.now() - estOd.ts >= 10 * 60000) {
           apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, chaveOd);
           const fimOd = finalizarOndas(jogOd, estOd, 1);
           salvarRpgAgora();
@@ -11912,90 +12067,37 @@ async function iniciar() {
           await sock.sendMessage(chatId, { text: `🏃 *VOCÊ SAIU DAS ONDAS COM O ACUMULADO!* 🏃\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}* (seus pets ganharam *${estOd.petXpGanho} XP* cada)\n\nDe novo quando quiser: *${PREFIXO}ondas* (sem cooldown!)` }, { quoted: msg }).catch(() => {});
           return;
         }
-        const statsOd = estatisticasRpg(jogOd);
-        let textoOd = '';
-        if (tOd === '1') {
-          let danoOd = Math.max(1, Math.round(statsOd.ataque * (0.85 + Math.random() * 0.35)));
-          const critOd = Math.random() * 100 < statsOd.critico;
-          if (critOd) danoOd = Math.round(danoOd * 1.8);
-          const petsOd = bonusPetsOndas(jogOd);
-          danoOd += petsOd.dano;
-          if (auraAtiva(jogOd)?.danoChefe) danoOd += auraAtiva(jogOd).danoChefe;
-          danoOd += bonusEquipRpgAnomalia(jogOd).danoChefe;
-          const habDanoOd = bonusHabilidadeClasse(jogOd, 'dano');
-          if (habDanoOd > 0) danoOd += Math.round(danoOd * habDanoOd / 100);
-          textoOd = `⚔️ Você atacou com *${danoOd}* de dano${critOd ? ' 💥 *CRÍTICO!*' : ''}${petsOd.dano > 0 ? ` (seus pets somaram +${petsOd.dano})` : ''}!`;
-          if ((estOd.inimigo.escudo || 0) > 0) {
-            const absorvidoOd = Math.min(estOd.inimigo.escudo, danoOd);
-            estOd.inimigo.escudo -= absorvidoOd;
-            estOd.inimigo.hp -= Math.max(0, danoOd - absorvidoOd);
-            textoOd += `\n🌑 O escudo de trevas absorveu *${absorvidoOd}*! (escudo: ${estOd.inimigo.escudo})`;
-          } else estOd.inimigo.hp -= danoOd;
-          if (LOJA_RPG[jogOd.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && estOd.hpJog > 0) {
-            estOd.hpJog = Math.min(estOd.hpMax, estOd.hpJog + 8);
-            textoOd += `\n🩸 Sua espada roubou vida (+8 HP)!`;
-          }
-        } else {
-          const curaOd = Math.max(5, Math.round(estOd.hpMax * 0.06));
-          estOd.hpJog = Math.min(estOd.hpMax, estOd.hpJog + curaOd);
-          textoOd = `🛡️ Você se defendeu e recuperou *${curaOd} HP*!`;
-        }
-        // Inimigo revida se ainda estiver de pé.
-        if (estOd.inimigo.hp > 0) {
-          const habEsquivaOd = bonusHabilidadeClasse(jogOd, 'esquiva');
-          if (habEsquivaOd > 0 && Math.random() < habEsquivaOd / 100) {
-            textoOd += `\n💨 Você desviou do golpe de ${estOd.inimigo.nome}!`;
+        if (estOd.modo === 'escolha') {
+          if (tOd === '1') {
+            estOd.modo = 'manual';
+            await sock.sendMessage(chatId, { text: `⚔️ *MANUAL!* Você comanda a batalha.\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
           } else {
-            let danoIniOd = estOd.inimigo.danoMin + Math.floor(Math.random() * (estOd.inimigo.danoMax - estOd.inimigo.danoMin + 1));
-            danoIniOd = Math.max(1, danoIniOd - Math.floor(statsOd.defesa * 0.35));
-            const habReducaoOd = bonusHabilidadeClasse(jogOd, 'reducao');
-            if (habReducaoOd > 0) danoIniOd = Math.max(1, Math.round(danoIniOd * (1 - habReducaoOd / 100)));
-            if (tOd === '2') danoIniOd = Math.max(1, Math.floor(danoIniOd * 0.3));
-            estOd.hpJog -= danoIniOd;
-            textoOd += `\n💥 ${estOd.inimigo.nome} revidou com *${danoIniOd}* de dano!`;
+            iniciarAutoOndas(sock, chatId, remetente, remetenteAlt, estOd);
+            await sock.sendMessage(chatId, { text: `🤖 *AUTOMÁTICO!* Deixa comigo — batalho sozinha, defendo quando seu HP baixar e te conto o resumo (chefe a cada 5 ondas em destaque).\n*3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir.\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
           }
-          const habRegenOd = bonusHabilidadeClasse(jogOd, 'regen');
-          if (habRegenOd > 0 && estOd.hpJog > 0) {
-            estOd.hpJog = Math.min(estOd.hpMax, estOd.hpJog + habRegenOd);
-            textoOd += `\n💚 Sua habilidade regenerou *${habRegenOd} HP*!`;
-          }
+          return;
         }
-        if (estOd.hpJog <= 0) {
+        if (estOd.modo === 'auto') {
+          await sock.sendMessage(chatId, { text: `🤖 Tô batalhando por você no automático! *3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir a luta.` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        const resOd = executarTurnoOndas(jogOd, estOd, tOd);
+        if (resOd.morreu) {
           apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, chaveOd);
           const fimOd = finalizarOndas(jogOd, estOd, 0.5);
           salvarRpgAgora();
-          await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU NA ONDA ${estOd.onda}!* 💀\n\n${textoOd}\n\n${estOd.inimigo.nome} te derrubou... você perdeu *metade do acumulado da corrida* (seu saldo não foi tocado).\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 Levou *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}* (XP não se perde!)\n\nLevanta e tenta de novo: *${PREFIXO}ondas* (sem cooldown!)` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU NA ONDA ${estOd.onda}!* 💀\n\n${resOd.texto}\n\n${estOd.inimigo.nome} te derrubou... você perdeu *metade do acumulado da corrida* (seu saldo não foi tocado).\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 Levou *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}* (XP não se perde!)\n\nLevanta e tenta de novo: *${PREFIXO}ondas* (sem cooldown!)` }, { quoted: msg }).catch(() => {});
           return;
         }
-        if (estOd.inimigo.hp <= 0) {
-          const iniOd = estOd.inimigo;
-          estOd.ondasVencidas++;
-          estOd.acumuladoMoedas += iniOd.premioMoedas;
-          estOd.acumuladoGold += iniOd.premioGold;
-          estOd.xpGanho += iniOd.premioXp;
-          estOd.petXpGanho += iniOd.premioPetXp;
-          jogOd.xp = (jogOd.xp || 0) + iniOd.premioXp;
-          const subiuPetsOd = ganharXpPetsAtivos(jogOd, iniOd.premioPetXp);
-          jogOd.ondasRecorde = Math.max(jogOd.ondasRecorde || 0, estOd.ondasVencidas);
-          if (iniOd.chefe) {
-            jogOd.ondasChefoes = (jogOd.ondasChefoes || 0) + 1;
-            if (!Array.isArray(jogOd.titulos)) jogOd.titulos = [];
-            if (iniOd.titulo && !jogOd.titulos.includes(iniOd.titulo)) jogOd.titulos.push(iniOd.titulo);
-            progressoMissaoDiaria(jogOd, 'chefe', 1);
-          }
-          const curaOndaOd = Math.round(estOd.hpMax * (iniOd.chefe ? 0.15 : 0.05));
-          estOd.hpJog = Math.min(estOd.hpMax, estOd.hpJog + curaOndaOd);
-          salvarRpgAgora(); // XP, pet XP e recorde salvam NA HORA, onda a onda
-          estOd.onda++;
-          estOd.inimigo = gerarInimigoOnda(estOd.onda, statsOd.nivel, estOd.chefesUsados);
-          if (estOd.inimigo.chefe) estOd.chefesUsados.push(estOd.inimigo.nome);
-          await sock.sendMessage(chatId, { text: `${iniOd.chefe ? '🏆 *CHEFE DA ONDA DERROTADO!* 🏆' : '✅ *ONDA VENCIDA!*'} ${iniOd.nome} caiu!\n\n${textoOd}\n\n🎁 +🪙 *${iniOd.premioMoedas.toLocaleString('pt-BR')} moedas* no acumulado${iniOd.premioGold ? ` + 🌟 *${iniOd.premioGold} Gold*` : ''} · ⭐ *+${iniOd.premioXp} XP* pra você · 🐾 *+${iniOd.premioPetXp} XP* pros pets em uso${iniOd.chefe && iniOd.titulo ? `\n👑 Título: *${iniOd.titulo}*` : ''}${subiuPetsOd.length ? `\n${subiuPetsOd.join('\n')}` : ''}\n💚 Você recuperou *${curaOndaOd} HP* entre as ondas.\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
+        if (resOd.venceu) {
+          const iniOd = resOd.iniVencido;
+          await sock.sendMessage(chatId, { text: `${iniOd.chefe ? '🏆 *CHEFE DA ONDA DERROTADO!* 🏆' : '✅ *ONDA VENCIDA!*'} ${iniOd.nome} caiu!\n\n${resOd.texto}\n\n🎁 +🪙 *${iniOd.premioMoedas.toLocaleString('pt-BR')} moedas* no acumulado${iniOd.premioGold ? ` + 🌟 *${iniOd.premioGold} Gold*` : ''} · ⭐ *+${iniOd.premioXp} XP* pra você · 🐾 *+${iniOd.premioPetXp} XP* pros pets em uso${iniOd.chefe && iniOd.titulo ? `\n👑 Título: *${iniOd.titulo}*` : ''}${resOd.subiuPets.length ? `\n${resOd.subiuPets.join('\n')}` : ''}\n💚 Você recuperou *${resOd.curaOnda} HP* entre as ondas.\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
           return;
         }
-        await sock.sendMessage(chatId, { text: `${textoOd}\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: `${resOd.texto}\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
         return;
       }
-      if (estOd && Date.now() - estOd.ts >= 10 * 60000) {
+      if (estOd && estOd.modo !== 'auto' && Date.now() - estOd.ts >= 10 * 60000) {
         // Expirou: credita o acumulado inteiro em silencio (nunca perde o que juntou).
         apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, chaveOd);
         try { finalizarOndas(jogadorRpg(RPG, remetente), estOd, 1); salvarRpgAgora(); } catch {}
@@ -14698,6 +14800,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`🏃 *VOCÊ SAIU DAS ONDAS COM O ACUMULADO!* 🏃\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}*`);
             return;
           }
+          if (['auto', 'automatico', 'automático'].includes(argOd)) {
+            if (estOd.modo === 'auto') { await responder(`🤖 Já tô no automático por você!\n\n${textoEstadoOnda(estOd)}`); return; }
+            iniciarAutoOndas(sock, chatId, remetente, remetenteAlt, estOd);
+            await responder(`🤖 *AUTOMÁTICO LIGADO!* Batalho sozinha e te conto o resumo. *3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir.\n\n${textoEstadoOnda(estOd)}`);
+            return;
+          }
+          if (argOd === 'manual') {
+            pararAutoOndas(estOd); estOd.modo = 'manual'; estOd.ts = Date.now();
+            await responder(`⚔️ *MANUAL!* Você assumiu a batalha.\n\n${textoEstadoOnda(estOd)}`);
+            return;
+          }
           await responder(`🌊 Você já tá numa corrida de ondas!\n\n${textoEstadoOnda(estOd)}`);
           return;
         }
@@ -14721,6 +14834,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           nivelInicio: statsOd.nivel,
           acumuladoMoedas: 0, acumuladoGold: 0, xpGanho: 0, petXpGanho: 0,
           ondasVencidas: 0, chefesUsados: [], ts: Date.now(),
+          modo: ['auto', 'automatico', 'automático'].includes(argOd) ? 'auto' : argOd === 'manual' ? 'manual' : 'escolha',
         };
         guardarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, novoEstOd);
         await responder([
@@ -14734,6 +14848,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '',
           textoEstadoOnda(novoEstOd),
         ].join('\n'));
+        if (novoEstOd.modo === 'auto') iniciarAutoOndas(sock, chatId, remetente, remetenteAlt, novoEstOd);
         return;
       }
       // #chefe — chefe da anomalia, 1x por dia.
@@ -21344,7 +21459,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
-          { data: '2026-12-14', texto: '🌊 #ondas chegou! Ondas de anomalias cada vez mais fortes pra subir seu XP e o dos pets — a cada 5 ondas vem um CHEFE do seu nível, sem repetir! Sair leva o acumulado, morrer perde metade. Sem cooldown · recorde com #ondas recorde' },
+          { data: '2026-12-14', texto: '🌊 #ondas chegou! Ondas de anomalias cada vez mais fortes pra subir seu XP e o dos pets — a cada 5 ondas vem um CHEFE do seu nível, sem repetir! Escolhe batalhar você mesmo ou automático (a Sants luta por você)! Sair leva o acumulado, morrer perde metade. Sem cooldown · recorde com #ondas recorde' },
           { data: '2026-12-14', texto: '💕 Interações de família! Mãe/mestre abraçando a Sants não é traição — vê tudo com #interacoesfamilia (#colo, #beijotesta, #pentear, #cartinha...)' },
           { data: '2026-12-14', texto: '📓 Diário da Sants todo dia às 20h no grupo + ela aprende as gírias do grupo (#girias) e tem humor do dia!' },
           { data: '2026-12-13', texto: '🖼️ #statusrpg agora vem com CARD em imagem: classe, nível, aura, espada e seus 3 pets!' },
