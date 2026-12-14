@@ -9691,10 +9691,18 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     const contextoMarcados = marcadosOutros.length
       ? `\n[Na mensagem, ${nome || 'quem falou'} marcou ${marcadosOutros.map(rotuloMarcado).join(', ')}. A frase é pra essa pessoa marcada, NÃO pra você, Sants: o "você/teu/pra você" da frase é a pessoa marcada. Não tome a frase pra si nem responda como se fosse a destinatária (nada de responder carinho/romance como se fosse com você); se for reagir, reaja de fora, comentando a frase entre eles. Só se coloque como destinatária se chamarem você pelo nome ou fizerem uma pergunta direta pra você.]`
       : '';
+    // Nao ficar pedindo abraco/carinho em toda resposta (principalmente
+    // no PV): se a ultima resposta dela ja pediu, avisa a IA pra variar.
+    const regexPedidoAbraco = /(?:me\s+d[aá]|vem\s+c[aá]|quero|posso\s+ganhar|me\s+abra[çc]a)[^.!?]{0,50}(?:abra[çc]o|abracinho|carinho|cafun[ée]|colo)|(?:abra[çc]o|abracinho|carinho)\s*(?:de\s+urso\s*)?\?/i;
+    const ultimaRespostaIA = [...historico].reverse().find((m) => m.role === 'assistant')?.content || '';
+    const pediuAbracoAntes = regexPedidoAbraco.test(ultimaRespostaIA);
+    const contextoAbraco = pediuAbracoAntes
+      ? '\n[Na sua última resposta você já pediu abraço/carinho. NESTA resposta NÃO peça abraço, carinho, cafuné nem colo de novo: varie o fechamento — comente o assunto, faça uma pergunta diferente, brinque de outro jeito ou só responda, sem pedir nada.]'
+      : '\n[Não fique pedindo abraço/carinho pra fechar toda resposta: isso é só de vez em quando, quando o clima for de carinho de verdade. Varie os fechamentos e nunca peça abraço em duas respostas seguidas.]';
     ajustarHumorSants(textoUsuario);
     aprenderSobrePessoa(remetente, nome, textoUsuario);
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar.]\n[Responda para quem está falando agora, não para quem falou antes.]\n${textoComContexto}`,
+      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar.]\n[Responda para quem está falando agora, não para quem falou antes.]${contextoAbraco}\n${textoComContexto}`,
       historico,
       nome,
       papel,
@@ -9703,6 +9711,17 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       nomeSubdona: CONFIG.nomeSubdona || '',
       presentes: textoPresentesSantsIA(),
     });
+    // Trava de saida: nunca pedir abraco/carinho em duas respostas
+    // seguidas, mesmo se a IA insistir — corta a frase do pedido.
+    if (pediuAbracoAntes && regexPedidoAbraco.test(resposta.texto)) {
+      const semPedido = resposta.texto
+        .split(/(?<=[.!?])\s+/)
+        .filter((frase) => !regexPedidoAbraco.test(frase) && /[\p{L}\p{N}]/u.test(frase))
+        .join(' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      if (semPedido) resposta.texto = semPedido;
+    }
     // Tchau pode ter chegado durante a geração da IA: não envia atrasado.
     if (papel === 'irmao' && !conversaIrmaoAtiva(chatId, geracaoIrmao)) return false;
     const querAudio = responderAudio || /manda (um )?áudio|fala em áudio|responde em áudio|quero ouvir sua voz/i.test(textoUsuario);
@@ -13799,7 +13818,12 @@ async function iniciar() {
     // Dono no PV mandando recado pra mae (subdona): ela entrega no
     // PV da mae na hora, como filha. So o dono, so no PV.
     if (texto && souDono && !ehGrupoMsg) {
-      const mRecMae = interpretado?.comando === 'recadomae'
+      // "manda a sua mae me responder" / "fala pra sua mae me responder":
+      // o recado e pedir pra mae responder o mestre.
+      const pedeMaeResponder = /^(?:sants[, ]*)?(?:manda|fala|pede|avisa|chama)\s+(?:pra\s+|para\s+)?(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?\s+(?:me\s+|eu\s+)?responder(?:\s+(?:ele|o\s+mestre|pra\s+ele|para\s+ele))?\s*[.!?]*$/is.test(texto.trim());
+      const mRecMae = pedeMaeResponder
+        ? [null, '__MAE_RESPONDER_MESTRE__']
+        : interpretado?.comando === 'recadomae'
         ? [null, interpretado.args.join(' ').trim()]
         : texto.match(/^(?:sants[, ]*)?(?:(?:manda|envia|fala|diz|avisa|passa|entrega)\s+(?:um\s+)?(?:recado\s+)?(?:pra|para|pro)\s+(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?|recado\s+(?:pra|para|pro)\s+(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?)\s*(?:que|:|,)?\s*(.+)$/is);
       if (mRecMae) {
@@ -13818,7 +13842,9 @@ async function iniciar() {
         }
         try {
           await sock.sendMessage(jidMaeRec, {
-            text: `💌 Mãe, o mestre mandou te falar:\n\n"${textoRecMae.slice(0, 1000)}"`,
+            text: textoRecMae === '__MAE_RESPONDER_MESTRE__'
+              ? '💌 Mãe, o mestre tá te chamando, responde ele lá! 👻🏮'
+              : `💌 Mãe, o mestre mandou te falar:\n\n"${textoRecMae.slice(0, 1000)}"`,
           });
           await sock.sendMessage(chatId, { text: '💌 Pronto, mestre! Entreguei o recado pra mãe agora mesmo.' }, { quoted: msg }).catch(() => {});
         } catch {
