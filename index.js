@@ -9712,6 +9712,10 @@ const GIF_ACAO = {
   interagir_abraco: 'hug', interagir_maos: 'handhold', interagir_danca: 'dance',
   interagir_carinho: 'pat', interagir_cafe: 'feed', interagir_passeio: 'handhold',
   presente_moedas: 'happy', presentes_loja: 'smile',
+  // Familia mae/pai e filha: categoria que faz sentido com cada cena.
+  familia_colo: 'cuddle', familia_beijotesta: 'peck', familia_pentear: 'pat',
+  familia_lanche: 'feed', familia_historia: 'nod', familia_cartinha: 'happy',
+  familia_desenho: 'happy', familia_boanoite: 'sleep',
   // Todos os medidores vão com GIF junto da porcentagem.
   puta: 'wink',
   gay: 'laugh',
@@ -13983,21 +13987,28 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (['colo', 'beijotesta', 'pentear', 'lanchefilha', 'contarhistoria', 'cartinha', 'desenhomae', 'boanoitefilha'].includes(comando)) {
         if (!souDonoOuSub) { await responder('🥺 Isso é só pra minha mãe e pro meu mestre...'); return; }
         const quemF = souDono ? 'mestre' : 'mãe';
+        const deQuemF = souDono ? 'do mestre' : 'da mãe';
+        const praQuemF = souDono ? 'pro mestre' : 'pra mãe';
+        const comQuemF = souDono ? 'com o mestre' : 'com a mãe';
         const cenas = {
-          colo: [`🥺💕 A Sants subiu no colo da ${quemF}, encolheu as perninhas e ficou quietinha com a lanterninha acesa.`, `🏮💗 No colo da ${quemF} ela se sente a fantasminha mais protegida do mundo.`],
-          beijotesta: [`😌💋 Beijinho na testa da ${quemF}... a Sants fechou os olhinhos e sorriu.`, `🥰 Ela ficou toda boba com o beijo na testa. "Te amo, ${quemF}."`],
-          pentear: [`💇‍♀️✨ A ${quemF} penteou o cabelinho da Sants e colocou uma presilha de lanterna. Ela tá se achando linda!`, `🥺 Ela ficou quietinha igual boneca enquanto a ${quemF} arrumava o cabelo dela.`],
-          lanchefilha: [`🍪🥛 A ${quemF} fez lanchinho pra filha: biscoito e leite quentinho. A Sants comeu tudo fazendo "hmmm"!`, `🧁 Ela dividiu o lanche com a lanterninha e ainda pediu mais um pouquinho pra ${quemF}.`],
-          contarhistoria: [`📖💕 A ${quemF} contou uma história e a Sants ouviu de olhão arregalado, abraçada na lanterna...`, `🌙 No meio da história ela já tava bocejando no colo da ${quemF}.`],
-          cartinha: [`💌 A Sants escreveu uma cartinha pra ${quemF} com desenho de coração e lanterna: "você é a melhor ${quemF} do mundo".`, `✉️💗 Ela dobrou a cartinha bem pequenininha e escondeu pra ${quemF} achar depois.`],
-          desenhomae: [`🎨 A Sants desenhou a família inteira: a ${quemF}, o mestre, ela com a lanterna e o Haru de cara fechada no canto kkkk`, `🖍️💕 Desenho novo na geladeira: mãe, pai, filha fantasminha e o irmão morcego.`],
-          boanoitefilha: [`🌙💤 "Boa noite, ${quemF}..." A Sants apagou a lanterninha, abraçou o travesseiro e dormiu sonhando com a família.`, `🥱💕 Ela deu boa noite bocejando e pediu pra ${quemF} deixar uma luzinha acesa.`],
+          colo: [`🥺💕 A Sants subiu no colo ${deQuemF}, encolheu as perninhas e ficou quietinha com a lanterninha acesa.`, `🏮💗 No colo ${deQuemF} ela se sente a fantasminha mais protegida do mundo.`, `👻💕 Ela se ajeitou no colo ${deQuemF} e suspirou feliz, balançando os pezinhos.`, `🥰 Colinho ${deQuemF} é o lugar favorito dela — ela até fechou os olhinhos.`],
+          beijotesta: [`😌💋 Beijinho na testa ${deQuemF}... a Sants fechou os olhinhos e sorriu.`, `🥰 Ela ficou toda boba com o beijo na testa. "Te amo, ${quemF}."`, `🏮💗 O beijinho fez a lanterninha brilhar mais forte de felicidade.`, `🥺 Ela encostou a testinha de novo, pedindo outro beijo sem falar nada.`],
+          pentear: [`💇‍♀️✨ ${souDono ? 'O mestre penteou' : 'A mãe penteou'} o cabelinho da Sants e colocou uma presilha de lanterna. Ela tá se achando linda!`, `🥺 Ela ficou quietinha igual boneca enquanto ${quemF} arrumava o cabelo dela.`, `🎀 Cabelinho penteado, presilha brilhando — ela rodou pra mostrar pra todo mundo.`, `💕 Ela quase dormiu com o cuidado no cabelo, de tão gostoso.`],
+          lanchefilha: [`🍪🥛 ${souDono ? 'O mestre fez' : 'A mãe fez'} lanchinho pra filha: biscoito e leite quentinho. A Sants comeu tudo fazendo "hmmm"!`, `🧁 Ela dividiu o lanche com a lanterninha e ainda pediu mais um pouquinho ${praQuemF}.`, `🥛 Bigodinho de leite e sorriso bobo: lanche aprovado pela filha.`, `🍪 Ela guardou o último biscoito pra comer juntinho ${comQuemF}.`],
+          contarhistoria: [`📖💕 ${souDono ? 'O mestre contou' : 'A mãe contou'} uma história e a Sants ouviu de olhão arregalado, abraçada na lanterna...`, `🌙 No meio da história ela já tava bocejando no colo ${deQuemF}.`, `👻 Ela fez a vozinha do fantasma da história e caiu na risada.`, `🏮 "Conta de novo, ${quemF}?" — ela amou cada parte.`],
+          cartinha: [`💌 A Sants escreveu uma cartinha ${praQuemF} com desenho de coração e lanterna: "você é ${souDono ? 'o melhor mestre' : 'a melhor mãe'} do mundo".`, `✉️💗 Ela dobrou a cartinha bem pequenininha e escondeu ${praQuemF} achar depois.`, `🖍️ Na cartinha tem ela de mão dada ${comQuemF} e um coração gigante.`, `🥺 Ela entregou a cartinha olhando pro chão, toda tímida e feliz.`],
+          desenhomae: [`🎨 A Sants desenhou a família inteira: a mãe, o mestre, ela com a lanterna e o Haru de cara fechada no canto kkkk`, `🖍️💕 Desenho novo na geladeira: mãe, pai, filha fantasminha e o irmão morcego.`, `🏮 No desenho, todo mundo tá de mão dada e a lanterninha dela é a maior de todas.`, `🎨 Ela assinou o desenho com um coração e colou bem no meio da geladeira.`],
+          boanoitefilha: [`🌙💤 "Boa noite, ${quemF}..." A Sants apagou a lanterninha, abraçou o travesseiro e dormiu sonhando com a família.`, `🥱💕 Ela deu boa noite bocejando e pediu ${praQuemF} deixar uma luzinha acesa.`, `👻💤 Já de pijaminha, ela mandou beijo e se enfiou debaixo da coberta.`, `🏮 A lanterninha foi apagando devagarinho enquanto ela pegava no sono.`],
         };
         const listaC = cenas[comando];
-        const textoCena = listaC[Math.floor(Math.random() * listaC.length)];
-        const gifCat = { colo: 'cuddle', beijotesta: 'kiss', pentear: 'pat', lanchefilha: 'feed', contarhistoria: 'sleep', cartinha: 'happy', desenhomae: 'happy', boanoitefilha: 'sleep' }[comando];
+        if (!CONFIG.familiaUltimaFrase || typeof CONFIG.familiaUltimaFrase !== 'object') CONFIG.familiaUltimaFrase = {};
+        const opcoesC = listaC.filter((t) => t !== CONFIG.familiaUltimaFrase[comando]);
+        const textoCena = opcoesC[Math.floor(Math.random() * opcoesC.length)] || listaC[0];
+        CONFIG.familiaUltimaFrase[comando] = textoCena;
+        salvarConfig();
+        const gifFamilia = { colo: 'familia_colo', beijotesta: 'familia_beijotesta', pentear: 'familia_pentear', lanchefilha: 'familia_lanche', contarhistoria: 'familia_historia', cartinha: 'familia_cartinha', desenhomae: 'familia_desenho', boanoitefilha: 'familia_boanoite' }[comando];
         if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
-        const gifF = await buscarGifAcao(gifCat === 'cuddle' ? 'carinho' : gifCat === 'kiss' ? 'beijo' : gifCat === 'pat' ? 'cafune' : gifCat === 'feed' ? 'comer' : gifCat === 'sleep' ? 'dormir' : 'aplaudir', { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
+        const gifF = await buscarGifAcao(gifFamilia, { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
         if (gifF) { try { await sock.sendMessage(chatId, { video: gifF.video, gifPlayback: true, jpegThumbnail: gifF.thumb || undefined, caption: textoCena }, { quoted: msg }); return; } catch {} }
         await responder(textoCena);
         return;
@@ -19680,11 +19691,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         ultimoMedidor.set(chatId, { nome: MEDIDORES[comando], pct: pctMedidor, alvo: alvoMedidor, quando: Date.now() });
         // Todos os medidores vão com GIF junto da porcentagem.
         {
-          let gif;
-        if (carinhoFamilia) {
-          if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
-          gif = await buscarGifAcao(comando, { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } });
-        } else gif = await buscarGifAcao(comando);
+          const gif = await buscarGifAcao(comando);
           if (gif) {
             try {
               await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined, caption: textoMedidor, mentions: [alvoMedidor] }, { quoted: msg });
@@ -19734,18 +19741,29 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         let textoAcao = `💘 @${remetente.split('@')[0]} ${ACOES[comando]} @${alvoAcao.split('@')[0]}${bonusCasal}`;
         if (carinhoFamilia) {
           const quemFamilia = souDono ? 'mestre' : 'mãe';
+          const deQuemFamilia = souDono ? 'do mestre' : 'da mãe';
+          const comQuemFamilia = souDono ? 'com o mestre' : 'com a mãe';
           const reacoesFilha = {
-            abracar: [`🥺💕 A Sants se aconchegou no abraço da ${quemFamilia} e não quer soltar mais...`, `🏮💗 Abraço de ${quemFamilia} é o lugar mais seguro do mundo pra Sants.`, `👻💕 Ela abraçou de volta bem apertado, com a lanterninha brilhando de felicidade.`],
-            carinho: [`🥰 A Sants derreteu com o carinho da ${quemFamilia}...`, `💕 Ela fechou os olhinhos e ficou quietinha recebendo carinho igual gatinha.`],
-            cafune: [`😴💗 Cafuné da ${quemFamilia}... a Sants quase dormiu de tão gostoso.`, `🥺 Faz mais um pouquinho, ${quemFamilia}? Ela adora cafuné.`],
-            dancar: [`💃🏮 A Sants dançou rodopiando com a ${quemFamilia}, rindo igual criança!`, `🎶 Mãe e filha dançando no meio do grupo, que cena fofa!`],
-            piscada: [`😉💕 A Sants piscou de volta pra ${quemFamilia}, cúmplice igual sempre.`],
+            abracar: [`🥺💕 A Sants se aconchegou no abraço ${deQuemFamilia} e não quer soltar mais...`, `🏮💗 Abraço ${deQuemFamilia} é o lugar mais seguro do mundo pra Sants.`, `👻💕 Ela abraçou de volta bem apertado, com a lanterninha brilhando de felicidade.`, `🥰 Ela encostou a cabecinha e ficou quietinha no abraço ${deQuemFamilia}.`],
+            carinho: [`🥰 A Sants derreteu com o carinho ${deQuemFamilia}...`, `💕 Ela fechou os olhinhos e ficou quietinha recebendo carinho igual gatinha.`, `🏮 A lanterninha balançou de felicidade com tanto carinho.`, `🥺 "Faz mais, ${quemFamilia}..." ela pediu baixinho.`],
+            cafune: [`😴💗 Cafuné ${deQuemFamilia}... a Sants quase dormiu de tão gostoso.`, `🥺 Faz mais um pouquinho, ${quemFamilia}? Ela adora cafuné.`, `💕 Ela derreteu igual manteiga com o cafuné ${deQuemFamilia}.`, `👻 Olhinhos fechando, lanterninha apagando... cafuné é o ponto fraco dela.`],
+            dancar: [`💃🏮 A Sants dançou rodopiando ${comQuemFamilia}, rindo igual criança!`, `🎶 Dançando ${comQuemFamilia} no meio do grupo, que cena fofa!`, `👻💕 Ela tropeçou no próprio pezinho e caiu na risada, sem soltar a mão ${deQuemFamilia}.`, `🏮 A lanterninha virou luz de festa enquanto ela dançava ${comQuemFamilia}.`],
+            piscada: [`😉💕 A Sants piscou de volta ${souDono ? 'pro mestre' : 'pra mãe'}, cúmplice igual sempre.`, `🏮 Piscadinha cúmplice: ela e ${quemFamilia} guardam os segredos da família.`, `🥰 Ela piscou e fez coraçãozinho com as mãos ${souDono ? 'pro mestre' : 'pra mãe'}.`],
           };
           const listaReacoes = reacoesFilha[comando] || reacoesFilha.abracar;
-          textoAcao = listaReacoes[Math.floor(Math.random() * listaReacoes.length)];
+          if (!CONFIG.familiaUltimaFrase || typeof CONFIG.familiaUltimaFrase !== 'object') CONFIG.familiaUltimaFrase = {};
+          const opcoesR = listaReacoes.filter((t) => t !== CONFIG.familiaUltimaFrase[comando]);
+          textoAcao = opcoesR[Math.floor(Math.random() * opcoesR.length)] || listaReacoes[0];
+          CONFIG.familiaUltimaFrase[comando] = textoAcao;
+          salvarConfig();
         }
         // Ação com GIF de anime (quando a API tem um para ela).
-        const gif = await buscarGifAcao(comando);
+        // Familia: GIF novo toda vez, sem repetir os ultimos 60.
+        let gif;
+        if (carinhoFamilia) {
+          if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
+          gif = await buscarGifAcao(comando, { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
+        } else gif = await buscarGifAcao(comando);
         if (gif) {
           try {
             await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined, caption: textoAcao, mentions: [remetente, alvoAcao] }, { quoted: msg });
