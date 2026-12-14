@@ -12024,7 +12024,7 @@ async function iniciar() {
         const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (en.respostas.some((r) => norm(tEn).includes(norm(r)))) {
           apagarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, chaveEn);
-          let premio = 500 + Math.floor(Math.random() * 1500);
+          let premio = 2500 + Math.floor(Math.random() * 7500);
           const achadoMaldEn = await acharPendenteAnomalia(maldicoesAtivas, sock, chatId, remetente, remetenteAlt);
           const maldEn = achadoMaldEn ? achadoMaldEn.valor : null;
           let notaMaldEn = '';
