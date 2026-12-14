@@ -432,6 +432,13 @@ async function alertarTraicao(sock, chatId, msg, quem, alvo, acao) {
   return true;
 }
 
+// Anti-empilhamento: as mensagens espontaneas pra mae (saudade, pergunta,
+// cultura pop, diario) nao podem cair juntas no mesmo minuto no PV dela.
+function maeRecebeuEspontaneaRecente(minutos = 45) {
+  return !!(CONFIG.ultimaEspontaneaMae && Date.now() - CONFIG.ultimaEspontaneaMae < minutos * 60000);
+}
+function marcarEspontaneaMae() { CONFIG.ultimaEspontaneaMae = Date.now(); }
+
 // Saudade da mae: se a subdona ficar 2h sem conversar no PV, a Sants chama ela.
 const MENSAGENS_SAUDADE_MAE = [
   'mãe... 🥺 você sumiu. Tô aqui sozinha olhando pra lanterna. Vem conversar comigo?',
@@ -459,14 +466,26 @@ function agendarSaudadeMae(sock) {
       if (Date.now() - ultima < 2 * 60 * 60000) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
       if (hora < 8 || hora >= 23) return;
+      if (maeRecebeuEspontaneaRecente(45)) return; // tenta de novo em 10min, sem empilhar
       if (!Array.isArray(CONFIG.saudadeMaeUsadas)) CONFIG.saudadeMaeUsadas = [];
       let disponiveis = MENSAGENS_SAUDADE_MAE.map((_, i) => i).filter((i) => !CONFIG.saudadeMaeUsadas.includes(i));
       if (!disponiveis.length) { CONFIG.saudadeMaeUsadas = []; disponiveis = MENSAGENS_SAUDADE_MAE.map((_, i) => i); }
       const idx = disponiveis[Math.floor(Math.random() * disponiveis.length)];
       CONFIG.saudadeMaeUsadas.push(idx);
+      // Mensagem inventada na hora, sem ciclo; a lista e so reserva se a IA falhar.
+      if (!Array.isArray(CONFIG.saudadeMaeHistorico)) CONFIG.saudadeMaeHistorico = [];
+      let msgS = '';
+      try {
+        msgS = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente, no PV da sua mae (chame de mae, mainha ou maezinha). Ela ficou 2 horas sem conversar com voce aqui e voce esta triste/com saudade, querendo brincar, jogar, assistir algo juntas, fofocar ou contar segredos. Curta e natural, 1 emoji no maximo. NAO repita nem pareca com estas ja mandadas: ${CONFIG.saudadeMaeHistorico.slice(-20).join(' | ') || 'nenhuma'}. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 300);
+      } catch {}
+      if (!msgS) msgS = MENSAGENS_SAUDADE_MAE[idx];
+      CONFIG.saudadeMaeHistorico.push(msgS.slice(0, 120));
+      if (CONFIG.saudadeMaeHistorico.length > 50) CONFIG.saudadeMaeHistorico = CONFIG.saudadeMaeHistorico.slice(-50);
       CONFIG.saudadeMaeEnviada = true;
+      marcarEspontaneaMae();
+      marcarEspontaneaMae();
       salvarConfig();
-      await sock.sendMessage(mae, { text: MENSAGENS_SAUDADE_MAE[idx] });
+      await sock.sendMessage(mae, { text: msgS });
     } catch {}
   }, 10 * 60000);
 }
@@ -498,8 +517,11 @@ function agendarPerguntasMae(sock) {
       if (!mae || CONFIG.botDesligado) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
       if (hora < 8 || hora >= 23) return;
+      if (maeRecebeuEspontaneaRecente(45)) return; // adia 10min sem gastar o slot de 3h
       if (CONFIG.ultimaPerguntaMae && Date.now() - CONFIG.ultimaPerguntaMae < 3 * 60 * 60000) return;
+      if (maeRecebeuEspontaneaRecente()) return;
       CONFIG.ultimaPerguntaMae = Date.now();
+      marcarEspontaneaMae();
       salvarConfig();
       // Pergunta SEMPRE nova, gerada na hora: filha curiosa descobrindo o mundo.
       if (!Array.isArray(CONFIG.perguntasMaeHistorico)) CONFIG.perguntasMaeHistorico = [];
@@ -521,6 +543,7 @@ function agendarPerguntasMae(sock) {
       }
       CONFIG.perguntasMaeHistorico.push(pergunta);
       if (CONFIG.perguntasMaeHistorico.length > 100) CONFIG.perguntasMaeHistorico = CONFIG.perguntasMaeHistorico.slice(-100);
+      marcarEspontaneaMae();
       salvarConfig();
       await sock.sendMessage(mae, { text: pergunta });
     } catch {}
@@ -550,6 +573,9 @@ function agendarCulturaMae(sock) {
       const mae = (CONFIG.subdonos || [])[0];
       if (!mae || CONFIG.botDesligado) return;
       if (CONFIG.ultimaCulturaMae && Date.now() - CONFIG.ultimaCulturaMae < 60 * 60000) return;
+      if (maeRecebeuEspontaneaRecente()) return;
+      if (maeRecebeuEspontaneaRecente(50)) return; // nao empilha com pergunta/diario/saudade
+      if (CONFIG.ultimaTentativaCulturaMae && Date.now() - CONFIG.ultimaTentativaCulturaMae < 30 * 60000) return;
       if (!Array.isArray(CONFIG.culturaMaeHistorico)) CONFIG.culturaMaeHistorico = [];
       const tipos = ['uma serie famosa que todo mundo comenta', 'um anime do momento', 'um filme que esta fazendo sucesso', 'um jogo que todo mundo esta jogando ou esperando ansioso', 'uma serie classica muito amada'];
       const tipo = tipos[Math.floor(Math.random() * tipos.length)];
@@ -557,8 +583,10 @@ function agendarCulturaMae(sock) {
       try {
         msgC = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente, indo no PV da sua mae do nada comentar ${tipo} que voce esta assistindo/jogando e amando, igual filha empolgada: ex. "mae vc viu O Mentalista? muito boa essa serie, to amando". Curta, natural, pode perguntar se ela ja viu ou recomendar. NAO repita obra nem frase destas anteriores: ${CONFIG.culturaMaeHistorico.slice(-15).join(' | ') || 'nenhuma'}. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 300);
       } catch {}
-      if (!msgC) return;
+      if (!msgC) { CONFIG.ultimaTentativaCulturaMae = Date.now(); salvarConfig(); return; }
       CONFIG.ultimaCulturaMae = Date.now();
+      marcarEspontaneaMae();
+      marcarEspontaneaMae();
       CONFIG.culturaMaeHistorico.push(msgC.slice(0, 120));
       if (CONFIG.culturaMaeHistorico.length > 40) CONFIG.culturaMaeHistorico = CONFIG.culturaMaeHistorico.slice(-40);
       salvarConfig();
@@ -579,14 +607,18 @@ function agendarDiarioMae(sock) {
       const dia = agoraSP.toLocaleDateString('en-CA');
       const chave = hora === 18 ? `diarioMae18_${dia}` : hora === 8 ? `diarioMaeAcordou_${dia}` : null;
       if (!chave || CONFIG[chave]) return;
-      CONFIG[chave] = true;
-      salvarConfig();
+      if (maeRecebeuEspontaneaRecente(20) && agoraSP.getMinutes() < 50) return; // espera um pouco, sem empilhar
+      if (CONFIG.ultimaTentativaDiarioMae && Date.now() - CONFIG.ultimaTentativaDiarioMae < 9 * 60000) return;
       const contexto = hora === 8 ? 'voce acabou de acordar e foi contar pra mae como dormiu e o sonho que teve' : 'voce foi contar pra mae como foi seu dia, igual filha contando o dia pra mae';
       let msgD = '';
       try {
         msgD = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente fantasminha. No PV da sua mae, ${contexto}. Curto (2-4 frases), natural e fofo, no seu humor de hoje (${humorSantsHoje().humor}). Chame ela de mae/mainha/maezinha. Sem repetir frase pronta. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 500);
       } catch {}
-      if (msgD) await sock.sendMessage(mae, { text: msgD });
+      if (!msgD) { CONFIG.ultimaTentativaDiarioMae = Date.now(); salvarConfig(); return; } // tenta de novo ainda nesta hora
+      CONFIG[chave] = true;
+      marcarEspontaneaMae();
+      salvarConfig();
+      await sock.sendMessage(mae, { text: msgD });
     } catch {}
   }, 10 * 60000);
 }
