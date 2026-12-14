@@ -47,6 +47,7 @@ import qrcode from 'qrcode-terminal';
 import pino from 'pino';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
+import { GIF_MORDER_B64 } from './gif-morder.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10014,6 +10015,7 @@ async function enviarFigurinhaConversa(sock, chatId, msg, texto) {
  * manda só o texto — a brincadeira nunca quebra por causa do GIF.
  */
 async function buscarGifAcao(comando, opcoes = {}) {
+  if (comando === 'morder') return { video: Buffer.from(GIF_MORDER_B64, 'base64'), thumb: null };
   // GIF personalizado do dono (!setgif) tem prioridade sobre a API.
   try {
     const videoCustom = path.join(PASTA_GIF_CUSTOM, `${comando}.mp4`);
