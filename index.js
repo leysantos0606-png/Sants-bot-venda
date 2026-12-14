@@ -280,7 +280,12 @@ let timerConfirmarVersao = null;
 function lerAtualizacaoPendente() {
   try {
     const dados = JSON.parse(fs.readFileSync(ARQ_ATUALIZACAO_PENDENTE, 'utf8'));
-    return dados && typeof dados === 'object' ? dados : null;
+    if (!dados || typeof dados !== 'object' || !dados.anterior) return null;
+    if (dados.quando && Date.now() - dados.quando > 24 * 60 * 60 * 1000) {
+      try { fs.rmSync(ARQ_ATUALIZACAO_PENDENTE, { force: true }); } catch {}
+      return null;
+    }
+    return dados;
   } catch { return null; }
 }
 
@@ -302,7 +307,7 @@ async function confirmarVersaoBoa(sock) {
   try {
     const aviso = fs.readFileSync(ARQ_AVISO_DONO, 'utf8').trim();
     if (aviso && CONFIG.dono) {
-      await sock.sendMessage(CONFIG.dono, { text: aviso }).catch(() => {});
+      await sock.sendMessage(CONFIG.dono, { text: aviso });
       fs.rmSync(ARQ_AVISO_DONO, { force: true });
     }
   } catch {}
@@ -313,13 +318,13 @@ async function confirmarVersaoBoa(sock) {
 // contar como crash e, repetindo, fazer rollback. Sem sessao (QR/codigo
 // esperando leitura) nao sai — esperar pareamento nao e crash.
 function armarWatchdogAtualizacao(temSessao) {
-  if (!temSessao || !lerAtualizacaoPendente() || timerWatchdogAtualizacao) return;
+  if (!lerAtualizacaoPendente() || timerWatchdogAtualizacao) return;
   timerWatchdogAtualizacao = setTimeout(() => {
     if (CONECTOU_NESTA_SUBIDA) return;
     console.log('⚠️ Versao nova nao conectou em 5 min apos #atualizar — saindo pro start.sh avaliar rollback.');
     try { salvarConfig(); } catch {}
-    process.exit(1);
-  }, 5 * 60 * 1000);
+    process.exit(42); // codigo proprio: start.sh conta como crash mesmo com rodada >=5min
+  }, (temSessao ? 5 : 10) * 60 * 1000);
   timerWatchdogAtualizacao.unref?.();
 }
 
@@ -330,7 +335,7 @@ function carregarRpgComBackup(caminho) {
   if (!fs.existsSync(caminho)) return {};
   try {
     const dados = JSON.parse(fs.readFileSync(caminho, 'utf8'));
-    return dados && typeof dados === 'object' ? dados : {};
+    if (dados && typeof dados === 'object' && !Array.isArray(dados) && Object.keys(dados).length) return dados;
   } catch {}
   try {
     const diasBk = fs.readdirSync(path.join(__dirname, 'backups')).sort().reverse();
@@ -343,7 +348,7 @@ function carregarRpgComBackup(caminho) {
         fs.writeFileSync(tmpBk, JSON.stringify(salvoBk, null, 2));
         fs.renameSync(tmpBk, caminho);
         console.log(`⚠️ rpg.json corrompido — restaurei o backup de ${diaBk} (progressao de volta).`);
-        try { fs.writeFileSync(ARQ_AVISO_DONO, `⚠️ Mestre, o rpg.json estava corrompido e eu restaurei o backup de ${diaBk}. A progressao voltou ate esse dia. 👻`); } catch {}
+        try { fs.appendFileSync(ARQ_AVISO_DONO, `⚠️ Mestre, o rpg.json estava corrompido e eu restaurei o backup de ${diaBk}. A progressao voltou ate esse dia. 👻`); } catch {}
         return salvoBk;
       } catch {}
     }
@@ -370,14 +375,24 @@ function limparTemporariosAntigos() {
   try {
     for (const nome of fs.readdirSync(__dirname)) {
       if (PREFIXOS_TEMP_SANTS.some((p) => nome.startsWith(p)) || /\.(part|ytdl)$/i.test(nome) || /\.json\.tmp(-\d+)?$/.test(nome)) {
-        apagarSeVelho(path.join(__dirname, nome), 60 * 60 * 1000); // > 1h
+        const caminhoTemp = path.join(__dirname, nome);
+        try {
+          const stTemp = fs.statSync(caminhoTemp);
+          if (stTemp.isDirectory() && agora - stTemp.mtimeMs > 60 * 60 * 1000) { fs.rmSync(caminhoTemp, { recursive: true, force: true }); apagados++; }
+          else apagarSeVelho(caminhoTemp, 60 * 60 * 1000); // > 1h
+        } catch {}
       }
     }
   } catch {}
   for (const pasta of ['tmp', '.tmp']) {
     try {
       for (const nome of fs.readdirSync(path.join(__dirname, pasta))) {
-        apagarSeVelho(path.join(__dirname, pasta, nome), 24 * 60 * 60 * 1000); // > 24h
+        const caminhoTmp = path.join(__dirname, pasta, nome);
+        try {
+          const stTmp = fs.statSync(caminhoTmp);
+          if (stTmp.isDirectory() && agora - stTmp.mtimeMs > 24 * 60 * 60 * 1000) { fs.rmSync(caminhoTmp, { recursive: true, force: true }); apagados++; }
+          else apagarSeVelho(caminhoTmp, 24 * 60 * 60 * 1000); // > 24h
+        } catch {}
       }
     } catch {}
   }
@@ -1908,16 +1923,16 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🎀 Ela apareceu do nada atrás de você: "Teleporto pra qualquer lugar e sou do Judgment. Quem sou?" (Toaru)', respostas: ['kuroko', 'shirai', 'kuroko shirai'], dica: 'Ela chama a Mikoto de Onee-sama...' },
   { texto: '🪽 Seis asas se abriram no céu: "Crio matéria que não existe neste mundo e sou o Nº 2. Quem sou?" (Toaru)', respostas: ['kakine', 'dark matter', 'kakine teitoku'], dica: 'Ele quer ser o Nº 1...' },
   { texto: '🟢 Um feixe verde derreteu a parede: "Meu poder derrete qualquer coisa e sou a Nº 4. Quem sou?" (Toaru)', respostas: ['mugino', 'meltdowner', 'mugino shizuri'], dica: 'Ela lidera a ITEM...' },
-  { texto: '😈 O contrato perguntou: "Ofereço tudo que você deseja, cobro só no fim, e minha assinatura é em sangue. Quem sou?"', respostas: ['mefistofeles', 'mefistófeles', 'mephistopheles'], dica: 'Ele fez pacto com Fausto...' },
+  { texto: '😈 O contrato perguntou: "Ofereço tudo que você deseja, cobro só no fim, e minha assinatura é em sangue. Quem sou?"', respostas: ['mefistofeles', 'mefistófeles', 'mephistopheles', 'diabo', 'demonio', 'demônio'], dica: 'Ele fez pacto com Fausto...' },
   { texto: '🪰 O enxame perguntou: "Sou o senhor das moscas e príncipe dos demônios, e meu zumbido anuncia podridão. Quem sou?"', respostas: ['belzebu', 'beelzebub', 'belzebuth'], dica: 'Senhor das moscas...' },
   { texto: '💰 A moeda perguntou: "Sou o demônio da ganância, e quem me serve nunca tem ouro suficiente. Quem sou?"', respostas: ['mammon', 'mamom'], dica: 'Ganância sem fim...' },
   { texto: '🌑 A primeira mulher perguntou: "Fui feita do mesmo barro que Adão, recusei me deitar embaixo dele e virei mãe dos demônios da noite. Quem sou?"', respostas: ['lilith'], dica: 'Antes de Eva...' },
   { texto: '🔥 O anjo caído perguntou: "Caí do céu como um raio, era o mais belo dos anjos e meu nome significa portador da luz. Quem sou?"', respostas: ['lucifer', 'lúcifer'], dica: 'Portador da luz...' },
   { texto: '🕳️ O poço perguntou: "Sou o anjo do abismo sem fundo, rei dos gafanhotos do apocalipse, e meu nome significa destruição. Quem sou?"', respostas: ['abaddon', 'abadom'], dica: 'O abismo tem rei...' },
-  { texto: '🐐 O bode perguntou: "Sobre mim lançavam os pecados do povo e me soltavam no deserto pra levá-los embora. Quem sou?"', respostas: ['azazel'], dica: 'O bode expiatório...' },
+  { texto: '🐐 O bode perguntou: "Sobre mim lançavam os pecados do povo e me soltavam no deserto pra levá-los embora. Quem sou?"', respostas: ['azazel', 'bode expiatorio', 'bode expiatório', 'bode'], dica: 'O bode expiatório...' },
   { texto: '🗣️ As vozes perguntaram juntas: "Não somos um, somos muitos, e moramos num só corpo. Nosso nome é quantidade. Quem somos?"', respostas: ['legiao', 'legião'], dica: 'Somos muitos...' },
-  { texto: '😴 O sono perguntou: "Sou o demônio da preguiça, e quem me serve dorme pra sempre sem nunca descansar. Quem sou?"', respostas: ['belphegor', 'belfegor'], dica: 'Preguiça eterna...' },
-  { texto: '👑 O duque perguntou: "Sou um duque do inferno com asas de dragão e uma serpente na mão, e conto o passado e o futuro de quem me invoca. Quem sou?"', respostas: ['astaroth'], dica: 'Duque do inferno...' },
+  { texto: '😴 O sono perguntou: "Sou o demônio da preguiça, e quem me serve dorme pra sempre sem nunca descansar. Quem sou?"', respostas: ['belphegor', 'belfegor', 'preguica', 'preguiça'], dica: 'Preguiça eterna...' },
+  { texto: '👑 O duque perguntou: "Sou um duque do inferno com asas de dragão e uma serpente na mão, e conto o passado e o futuro de quem me invoca. Quem sou?"', respostas: ['astaroth', 'duque do inferno'], dica: 'Duque do inferno...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3365,10 +3380,25 @@ const ENTIDADES_ANOMALIA = ['👁️ O Homem de Preto', '🖤 A Figura Alta', '�
 // ---- Anomalia: diario, evento do dia, missao semanal, maldicao/bencao longa, chefe, dupla, mercado ----
 function diarioAnomalia(jog) {
   if (!jog.anomaliaDiario || typeof jog.anomaliaDiario !== 'object') jog.anomaliaDiario = { eventos: [], enigmas: [], cursed: [], labirintos: [] };
-  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos']) if (!Array.isArray(jog.anomaliaDiario[k])) jog.anomaliaDiario[k] = [];
+  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos']) {
+    if (!Array.isArray(jog.anomaliaDiario[k])) jog.anomaliaDiario[k] = [];
+    // Saneia: só inteiros, sem duplicata (índice de Natal é negativo, ver sorteio).
+    jog.anomaliaDiario[k] = [...new Set(jog.anomaliaDiario[k].filter((i) => Number.isInteger(i)))];
+  }
   return jog.anomaliaDiario;
 }
 function registrarDiarioAnomalia(jog, cat, idx) { const d = diarioAnomalia(jog); if (!d[cat].includes(idx)) d[cat].push(idx); }
+// A mesma pessoa pode cair ora pelo LID, ora pelo número — sem mesclar, o
+// diário fica partido em dois registros e a anomalia "nova" de um já foi
+// vista no outro. União dos dois lados, os dois registros apontam pro mesmo.
+function mesclarDiarioAnomalia(jog, jogAlt) {
+  if (!jog || !jogAlt || jog === jogAlt) return;
+  const a = diarioAnomalia(jog); const b = diarioAnomalia(jogAlt);
+  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos']) {
+    const uniao = [...new Set([...a[k], ...b[k]])];
+    a[k] = uniao; b[k] = uniao;
+  }
+}
 function dataHojeAnomalia() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
 // Teto diario de premios dos jogos de sala/PvP (anti-farm, decisao Lucas
 // 14/12/2026): depois do limite a pessoa continua jogando pela diversao,
@@ -8448,24 +8478,73 @@ function eventoNatalAtivo(agora = Date.now()) {
 }
 const PRESENTES_NATAL_PETS = ['gato', 'morcego', 'fantasminha', 'freddy', 'huggy', 'enderman'];
 // 🎄 Sorteio natalino: durante o evento, 30% de cair ambiente/evento de Natal.
+// 100% conteúdo NÃO visto enquanto houver algum na categoria (pedido do
+// Lucas 14/12/2026: nada de anomalia repetida tendo nova). Só repete quando
+// a pessoa já viu tudo que está elegível — aí o diário da categoria reinicia
+// (só os índices elegíveis) e o ciclo recomeça sem repetir até esgotar de novo.
+// Índice de Natal é gravado NEGATIVO (-1, -2, ...) porque conteúdo novo entra
+// ANTES do bloco de Natal e desloca o INDICE_NATAL_*; com índice positivo o
+// diário antigo passava a apontar pra outro item.
+function indicesNaoVistosAnomalia(jog, cat, pools) {
+  const vistos = new Set(diarioAnomalia(jog)[cat] || []);
+  return pools.map((pool) => {
+    const livres = [];
+    for (let i = pool.inicio; i < pool.inicio + pool.total; i++) {
+      if (!vistos.has(pool.codificar(i))) livres.push(i);
+    }
+    return livres;
+  });
+}
+function sortearIndiceAnomalia(jog, cat, pools, pesoPrimeiroPool = 0) {
+  // pools: [{ inicio, total, codificar }] — o 1º é o normal, o 2º (se houver) o de Natal.
+  const elegiveis = pools.filter((p) => p.total > 0);
+  if (!jog) {
+    const pool = elegiveis.length > 1 && Math.random() < 0.5 ? elegiveis[1] : elegiveis[0];
+    return pool.inicio + Math.floor(Math.random() * pool.total);
+  }
+  let livres = indicesNaoVistosAnomalia(jog, cat, elegiveis);
+  if (!livres.some((l) => l.length)) {
+    // Viu tudo que está elegível: reinicia o diário só desses índices
+    // (preserva o de Natal fora do evento) e sorteia do ciclo novo.
+    const codigos = new Set();
+    for (const pool of elegiveis) for (let i = pool.inicio; i < pool.inicio + pool.total; i++) codigos.add(pool.codificar(i));
+    const d = diarioAnomalia(jog);
+    d[cat] = d[cat].filter((i) => !codigos.has(i));
+    livres = indicesNaoVistosAnomalia(jog, cat, elegiveis);
+  }
+  const comLivres = livres.map((l, i) => ({ l, i })).filter((x) => x.l.length);
+  let escolhido = comLivres[0];
+  if (comLivres.length > 1) {
+    // Os dois pools têm conteúdo novo: mantém a frequência do Natal (50%).
+    escolhido = Math.random() < pesoPrimeiroPool ? comLivres[0] : comLivres[1];
+  }
+  const indice = escolhido.l[Math.floor(Math.random() * escolhido.l.length)];
+  registrarDiarioAnomalia(jog, cat, elegiveis[escolhido.i].codificar(indice));
+  return indice;
+}
 function indiceNaoVisto(jog, cat, total, inicio = 0) {
-  // 85% das vezes sorteia entre os que a pessoa AINDA NAO VIU (diario).
   try {
-    if (!jog || Math.random() >= 0.85) return null;
-    const vistos = new Set(diarioAnomalia(jog)[cat] || []);
-    const naoVistos = [];
-    for (let i = inicio; i < inicio + total; i++) if (!vistos.has(i)) naoVistos.push(i);
-    if (naoVistos.length) return naoVistos[Math.floor(Math.random() * naoVistos.length)];
+    if (!jog) return null;
+    const livres = indicesNaoVistosAnomalia(jog, cat, [{ inicio, total, codificar: (i) => i }])[0];
+    if (livres.length) return livres[Math.floor(Math.random() * livres.length)];
   } catch {}
   return null;
 }
+// Categoria sem pool de Natal (enigmas/cursed): mesmo 100% não visto,
+// reiniciando o diário da categoria quando esgota.
+function sortearIndiceCategoriaAnomalia(jog, cat, total) {
+  return sortearIndiceAnomalia(jog, cat, [{ inicio: 0, total, codificar: (i) => i }]);
+}
+function poolsComNatal(indiceNatal, totalNatal) {
+  const pools = [{ inicio: 0, total: indiceNatal, codificar: (i) => i }];
+  if (eventoNatalAtivo()) pools.push({ inicio: indiceNatal, total: totalNatal, codificar: (i) => -(i - indiceNatal + 1) });
+  return pools;
+}
 function sortearIndiceLabirintoAnomalia(jog = null) {
-  if (eventoNatalAtivo() && Math.random() < 0.5) return indiceNaoVisto(jog, 'labirintos', LABIRINTOS_NATAL.length, INDICE_NATAL_LAB) ?? (INDICE_NATAL_LAB + Math.floor(Math.random() * LABIRINTOS_NATAL.length));
-  return indiceNaoVisto(jog, 'labirintos', INDICE_NATAL_LAB) ?? Math.floor(Math.random() * INDICE_NATAL_LAB);
+  return sortearIndiceAnomalia(jog, 'labirintos', poolsComNatal(INDICE_NATAL_LAB, LABIRINTOS_NATAL.length), 0.5);
 }
 function sortearIndiceEventoAnomalia(jog = null) {
-  if (eventoNatalAtivo() && Math.random() < 0.5) return indiceNaoVisto(jog, 'eventos', ANOMALIAS_NATAL.length, INDICE_NATAL_EV) ?? (INDICE_NATAL_EV + Math.floor(Math.random() * ANOMALIAS_NATAL.length));
-  return indiceNaoVisto(jog, 'eventos', INDICE_NATAL_EV) ?? Math.floor(Math.random() * INDICE_NATAL_EV);
+  return sortearIndiceAnomalia(jog, 'eventos', poolsComNatal(INDICE_NATAL_EV, ANOMALIAS_NATAL.length), 0.5);
 }
 // Sorteio ponderado por raridade: quanto maior, mais dificil de vir.
 const PESO_RARIDADE_DROP = { comum: 40, incomum: 30, raro: 18, epico: 9, lendario: 2.5, mitico: 0.5 };
@@ -9949,7 +10028,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       : '';
     // Nao ficar pedindo abraco/carinho em toda resposta (principalmente
     // no PV): se a ultima resposta dela ja pediu, avisa a IA pra variar.
-    const regexPedidoAbraco = /(?:me\s+d[aá]|vem\s+c[aá]|quero|posso\s+ganhar|me\s+abra[çc]a)[^.!?]{0,50}(?:abra[çc]o|abracinho|carinho|cafun[ée]|colo)|(?:abra[çc]o|abracinho|carinho)\s*(?:de\s+urso\s*)?\?/i;
+    const regexPedidoAbraco = /\bme\s+abra[çc]a\b|(?<!n[aã]o\s)(?:me\s+(?:d[aá]|abra[çc]a|faz|pega)|vem\s+c[aá](?:\s+me)?|quero|queria|preciso|t[oô]\s+querendo|posso\s+ganhar|manda|d[aá]|faz|vem\s+pro\s+meu)[^.!?]{0,50}(?:abra[çc]o|abra[çc]ar|abra[çc]a|abracinho|carinho|cafun[ée]|colo)|(?:abra[çc]o|abracinho|carinho)\s*(?:de\s+urso\s*)?\?/i;
     const ultimaRespostaIA = [...historico].reverse().find((m) => m.role === 'assistant')?.content || '';
     const pediuAbracoAntes = regexPedidoAbraco.test(ultimaRespostaIA);
     const contextoAbraco = pediuAbracoAntes
@@ -9976,7 +10055,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
         .join(' ')
         .replace(/\s{2,}/g, ' ')
         .trim();
-      if (semPedido) resposta.texto = semPedido;
+      resposta.texto = semPedido || 'Tá bom. Tô aqui com você 👻';
     }
     // Tchau pode ter chegado durante a geração da IA: não envia atrasado.
     if (papel === 'irmao' && !conversaIrmaoAtiva(chatId, geracaoIrmao)) return false;
@@ -10116,7 +10195,7 @@ async function metaGrupo(sock, chatId) {
   if (entrada?.meta && Date.now() - entrada.quando < 60 * 1000) return entrada.meta;
   if (entrada?.promessa) return entrada.promessa;
   const promessa = sock.groupMetadata(chatId).then((meta) => {
-    cacheMetaGrupo.set(chatId, { meta, quando: Date.now() });
+    if (cacheMetaGrupo.get(chatId)?.promessa === promessa) cacheMetaGrupo.set(chatId, { meta, quando: Date.now() });
     return meta;
   }).catch((erro) => {
     if (cacheMetaGrupo.get(chatId)?.promessa === promessa) cacheMetaGrupo.delete(chatId);
@@ -11397,7 +11476,7 @@ async function iniciar() {
     try {
       // Pedido de entrada vindo por este evento (versões variam):
       // dono/subdona é aprovado na hora, igual ao group.join-request.
-      if (/request/i.test(String(action || ''))) {
+      if (!CONFIG.botDesligado && /request/i.test(String(action || ''))) {
         for (const p of participants || []) {
           const tipoP = await motivoProtegidoParticipante(sock, p);
           if (tipoP !== 'dono' && tipoP !== 'subdona') continue;
@@ -11616,10 +11695,11 @@ async function iniciar() {
   // esperando aprovação manual de um admin.
   sock.ev.on('group.join-request', async (req) => {
     try {
+      if (CONFIG.botDesligado) return;
       const grupoReq = req?.id || req?.groupId || req?.jid;
       if (!grupoReq || !String(grupoReq).endsWith('@g.us')) return;
       // Só aprova pedido novo; rejeição/expiração/revogação não é pedido.
-      if (req?.action && /reject|revok|expir|denied|cancel/i.test(String(req.action))) return;
+      if (req?.action && /reject|revok|expir|denied|cancel|approv/i.test(String(req.action))) return;
       const candidatosReq = [req?.author, req?.authorPn, req?.authorLid, req?.participant, req?.participantPn, req?.jidAutor]
         .filter(Boolean).map(String);
       if (!candidatosReq.length) return;
@@ -11713,7 +11793,7 @@ async function iniciar() {
       let idMenu = '';
       try { idMenu = JSON.parse(respM)?.id || ''; } catch { idMenu = String(respM || ''); }
       if (!idMenu.startsWith('menuabrir:')) {
-        const mJsonM = JSON.stringify(mM).match(/menuabrir:([a-z]+)/i);
+        const mJsonM = String(respM || '').match(/menuabrir:([a-z]+)/i);
         if (mJsonM && (mM.interactiveResponseMessage || mM.buttonsResponseMessage || mM.listResponseMessage)) {
           idMenu = `menuabrir:${mJsonM[1].toLowerCase()}`;
         }
@@ -11744,16 +11824,12 @@ async function iniciar() {
       let formatoB = null;
       try { const idB = JSON.parse(respB)?.id || ''; if (idB.startsWith('playformato:')) formatoB = idB.split(':')[1] || null; } catch {}
       if (!formatoB) {
-        const corpoB = String(mB.interactiveResponseMessage?.body?.text || mB.buttonsResponseMessage?.selectedDisplayText || mB.templateButtonReplyMessage?.selectedDisplayText || '');
-        const mCorpoB = corpoB.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\b(audio|video|documento)\b/i);
-        if (mCorpoB) formatoB = mCorpoB[1].toLowerCase();
-      }
-      if (!formatoB) {
-        const mJsonB = JSON.stringify(mB).match(/playformato:(audio|video|documento)/i);
+        const mJsonB = String(respB || '').match(/playformato:(audio|video|documento)/i);
         if (mJsonB) formatoB = mJsonB[1].toLowerCase();
       }
       if (formatoB && (mB.interactiveResponseMessage || mB.buttonsResponseMessage || mB.templateButtonReplyMessage || JSON.stringify(mB).includes('playformato:'))) {
         let pendenteB = playPendente.get(chatId) || CONFIG.playPendente?.[chatId] || null;
+        if (pendenteB && Date.now() - (pendenteB.quando || 0) >= 60 * 60000) pendenteB = null;
         if (!pendenteB) {
           const citadaB = JSON.stringify(mB.interactiveResponseMessage?.contextInfo?.quotedMessage || {});
           const urlB = citadaB.match(/youtube\.com\/watch\?v=[\w-]+/i)?.[0];
@@ -11761,6 +11837,8 @@ async function iniciar() {
         }
         console.log('Play botão (entrada):', formatoB, 'pendente:', !!pendenteB);
         if (pendenteB) {
+          playPendente.delete(chatId);
+          if (CONFIG.playPendente?.[chatId]) { delete CONFIG.playPendente[chatId]; salvarConfig(); }
           sock.ev.emit('messages.upsert', { messages: [{
             key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `playbotao-${Date.now()}` },
             pushName: msg.pushName,
@@ -12118,16 +12196,20 @@ async function iniciar() {
       const tLinkNorm = normLink(tLink);
       const prefEscLink = PREFIXO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const mCmdLink = tLinkNorm.match(new RegExp(`^${prefEscLink}linkgrupo(?:\\s+(.+))?$`));
-      const mNatLink = tLinkNorm.match(/\b(?:me\s+)?(?:manda|envia|passa|quero|preciso(?:\s+de)?|qual(?:\s+e)?)\b[^.!?]*?\blink\s+(?:de\s+convite\s+)?(?:do|da|de)\s+grupo\s+(.+)$/)
-        || tLinkNorm.match(/^link\s+(?:de\s+convite\s+)?(?:do|da|de)\s+grupo\s+(.+)$/)
-        || (!ehGrupoMsg && souDonoOuSub ? tLinkNorm.match(/\b(?:me\s+)?(?:manda|envia|passa|quero)\b[^.!?]*?\blink\s+(?:do|da|de)\s+(.+)$/) : null);
+      const negacaoLink = /^\s*(nao|nunca|jamais)\b/.test(tLinkNorm);
+      const mNatLinkGrupo = negacaoLink ? null : (tLinkNorm.match(/\b(?:me\s+)?(?:manda|envia|passa|quero|preciso(?:\s+de)?|qual(?:\s+e|\s+o)?)\b[^.!?]*?\blink\s+(?:de\s+convite\s+)?(?:do|da|de)\s+grupo(?:\s+(.+))?$/)
+        || tLinkNorm.match(/^link\s+(?:de\s+convite\s+)?(?:do|da|de)\s+grupo(?:\s+(.+))?$/));
+      const mNatLinkSemGrupo = !negacaoLink && !ehGrupoMsg && souDonoOuSub
+        ? tLinkNorm.match(/\b(?:me\s+)?(?:manda|envia|passa|quero|preciso(?:\s+de)?|qual(?:\s+e|\s+o)?)\b[^.!?]*?\blink\s+(?:de\s+convite\s+)?(?:do|da|de)\s+(.+)$/) : null;
+      const mNatLink = mNatLinkGrupo || mNatLinkSemGrupo;
       if (!CONFIG.botDesligado && !pedidoProIrmao && (mCmdLink || mNatLink)
         && (!ehGrupoMsg || souDonoOuSub || mCmdLink)) {
         const destinoLink = ehGrupoMsg ? (remetenteAlt || remetente) : chatId;
         const responderLink = async (textoResp) => {
+          let enviouLink = true;
           await sock.sendMessage(destinoLink, { text: textoResp },
-            destinoLink === chatId ? { quoted: msg } : {}).catch(() => {});
-          if (destinoLink !== chatId) {
+            destinoLink === chatId ? { quoted: msg } : {}).catch(() => { enviouLink = false; });
+          if (destinoLink !== chatId && enviouLink) {
             await sock.sendMessage(chatId, { text: '🔗 Mandei o link no seu PV, ' + (souDono ? 'mestre' : 'mãe') + '! 👻' }, { quoted: msg }).catch(() => {});
           }
         };
@@ -12137,9 +12219,10 @@ async function iniciar() {
         }
         const vocativoLink = souDono ? 'mestre' : 'mãe';
         let nomeBuscaLink = normLink((mCmdLink ? mCmdLink[1] : mNatLink[1]) || '')
-          .replace(/[.!?]+$/, '')
-          .replace(/\s+(por favor|pra mim|para mim|ai|agora)$/, '')
-          .trim();
+          .replace(/[,.;!?]+/g, ' ').replace(/\s+/g, ' ').trim();
+        for (let i = 0; i < 4; i++) nomeBuscaLink = nomeBuscaLink.replace(/\s+(por favor|pfv|pra mim|para mim|ai|agora|sants)$/, '').trim();
+        nomeBuscaLink = nomeBuscaLink.replace(/^(do|da|de)\s+/, '').trim();
+        if (['grupo', 'por favor', 'pfv', 'ai', 'agora'].includes(nomeBuscaLink)) nomeBuscaLink = '';
         let gruposLink = [];
         try {
           gruposLink = Object.values(await sock.groupFetchAllParticipating());
@@ -12167,13 +12250,17 @@ async function iniciar() {
           .filter((c) => c.nota > 0)
           .sort((a, b) => b.nota - a.nota);
         if (!candidatosLink.length) {
+          if (mNatLinkSemGrupo && !mNatLinkGrupo && !mCmdLink) {
+            // "manda o link do video/musica": nao e grupo, nao sequestra.
+          } else {
           const listaLink = gruposLink.slice(0, 20).map((g) => `• ${g.subject || g.id}`).join('\n');
           await responderLink(`👻 Não achei nenhum grupo chamado "${nomeBuscaLink}" entre os que eu participo, ${vocativoLink}.\n\n*Meus grupos:*\n${listaLink || 'nenhum 😢'}`);
           return;
-        }
+          }
+        } else {
         const melhorNotaLink = candidatosLink[0].nota;
         const empatadosLink = candidatosLink.filter((c) => c.nota === melhorNotaLink);
-        if (empatadosLink.length > 1 && melhorNotaLink < 4) {
+        if (empatadosLink.length > 1) {
           await responderLink(`🔗 Achei mais de um grupo parecido, ${vocativoLink}. Qual deles?\n${empatadosLink.slice(0, 10).map((c) => `• ${c.g.subject || c.g.id}`).join('\n')}\n\nMe fala o nome certinho que eu mando o link.`);
           return;
         }
@@ -12193,6 +12280,7 @@ async function iniciar() {
           await responderLink(`👻 Achei o grupo *${grupoLink.subject || nomeBuscaLink}*, ${vocativoLink}, mas o WhatsApp não me deixou pegar o link — provavelmente eu não sou admin dele. Me promove a admin lá que eu mando! 🏮`);
         }
         return;
+        }
       }
     }
     // "aceita eu no grupo X" / #aceitargrupo <nome>: dono/subdona pede
@@ -12205,14 +12293,16 @@ async function iniciar() {
       const tAceNorm = normAce(tAce);
       const prefEscAce = PREFIXO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const mCmdAce = tAceNorm.match(new RegExp(`^${prefEscAce}aceitargrupo(?:\\s+(.+))?$`));
-      const mNatAce = !ehGrupoMsg && souDonoOuSub
-        ? (tAceNorm.match(/\b(?:me\s+)?(?:aceita|aprova|libera)\b[^.!?]*?\b(?:eu|minha entrada|meu pedido|minha solicitacao|me)\b[^.!?]*?\bgrupo\s+(.+)$/)
-          || tAceNorm.match(/\b(?:aceita|aprova)\s+(?:minha\s+)?(?:entrada|solicitacao|pedido)\b[^.!?]*?\bgrupo\s+(.+)$/)
-          || tAceNorm.match(/^me\s+(?:aceita|aprova|libera)\b[^.!?]*?\bgrupo\s+(.+)$/))
+      const tAceLimpo = tAceNorm.replace(/^(oi\s+|ola\s+)?sants[, ]+/, '').replace(/^pode\s+/, '');
+      const mNatAce = !ehGrupoMsg && souDonoOuSub && !/^\s*(nao|nunca|jamais)\b/.test(tAceNorm)
+        ? (tAceLimpo.match(/^(?:me\s+)?(?:aceita|aceitar|aprova|aprovar|libera|liberar)\s+(?:eu|me)\s+(?:no|na|pro|pra|para o|para a)\s+grupo\s+(.+)$/)
+          || tAceLimpo.match(/^(?:aceita|aceitar|aprova|aprovar)\s+(?:minha\s+)?(?:entrada|solicitacao|pedido)\b[^.!?]*?\bgrupo\s+(.+)$/)
+          || tAceLimpo.match(/^me\s+(?:aceita|aceitar|aprova|aprovar|libera|liberar)\s+(?:no|na|pro|pra|para o|para a)\s+grupo\s+(.+)$/))
         : null;
       if (!CONFIG.botDesligado && !pedidoProIrmao && (mCmdAce || mNatAce)) {
+        const destinoAce = ehGrupoMsg && souDonoOuSub ? (remetenteAlt || remetente) : chatId;
         const responderAce = async (textoResp) => {
-          await sock.sendMessage(chatId, { text: textoResp }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(destinoAce, { text: textoResp }, destinoAce === chatId ? { quoted: msg } : {}).catch(() => {});
         };
         if (!souDonoOuSub) {
           await responderAce('👑 Só o dono e a subdona podem pedir pra eu aprovar entrada em grupo, mortal. 👻');
@@ -12256,7 +12346,7 @@ async function iniciar() {
         }
         const melhorNotaAce = candidatosAce[0].nota;
         const empatadosAce = candidatosAce.filter((c) => c.nota === melhorNotaAce);
-        if (empatadosAce.length > 1 && melhorNotaAce < 4) {
+        if (empatadosAce.length > 1) {
           await responderAce(`✅ Achei mais de um grupo parecido, ${vocativoAce}. Qual deles?\n${empatadosAce.slice(0, 10).map((c) => `• ${c.g.subject || c.g.id}`).join('\n')}\n\nMe fala o nome certinho que eu aprovo.`);
           return;
         }
@@ -12273,7 +12363,8 @@ async function iniciar() {
           jidsDoParticipante(p).some((j) => mesmoJid(j, remetente) || (remetenteAlt && mesmoJid(j, remetenteAlt))));
         let pendentesAce = [];
         try {
-          pendentesAce = await sock.groupRequestParticipantsList(grupoAce.id) || [];
+          const listaAceRaw = await sock.groupRequestParticipantsList(grupoAce.id);
+          pendentesAce = Array.isArray(listaAceRaw) ? listaAceRaw : [];
         } catch {
           await responderAce(`👻 Achei o grupo *${grupoAce.subject || nomeBuscaAce}*, ${vocativoAce}, mas o WhatsApp não me deixou ver as solicitações — provavelmente eu não sou admin dele. Me promove a admin lá que eu aprovo! 🏮`);
           return;
@@ -12287,7 +12378,7 @@ async function iniciar() {
           if (!jidItem) continue;
           const ehMinha = mesmoJid(jidItem, remetente) || (remetenteAlt && mesmoJid(jidItem, remetenteAlt));
           const tipoItem = ehMinha ? (souDono ? 'dono' : 'subdona') : await motivoProtegido(sock, jidItem);
-          if (tipoItem === 'dono' || tipoItem === 'subdona') minhasAce.push(jidItem);
+          if (tipoItem === (souDono ? 'dono' : 'subdona')) minhasAce.push(jidItem);
         }
         if (!minhasAce.length) {
           await responderAce(jaMembroAce
@@ -12986,6 +13077,10 @@ async function iniciar() {
       }
       // Fugir no meio da luta: sai vivo, mas o chefe do dia ja foi.
       if (chf && !chf.escolha && /^(fugir|correr|sair|foge|fujo)$/i.test(tCh) && Date.now() - chf.ts < 30 * 60000) {
+        if (chf.boss.semFuga) {
+          await sock.sendMessage(chatId, { text: `🔒 *${chf.boss.nome} não deixa fugir!* A saída sumiu — responde *1*, *2* ou *3* e luta!` }, { quoted: msg }).catch(() => {});
+          return;
+        }
         apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
         await sock.sendMessage(chatId, { text: `🏃 *VOCÊ FUGIU NO MEIO DA LUTA!* 🏃\n\nVocê virou e correu... ${chf.boss.nome} ficou rindo na escuridão. O chefe de hoje já foi — volta amanhã 👻` }, { quoted: msg }).catch(() => {});
         return;
@@ -13046,20 +13141,20 @@ async function iniciar() {
         const habRegenCh = bonusHabilidadeClasse(jogCh, 'regen');
         if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
         // Aura amaldicoada: 20% de chance por rodada de te tirar HP ou curar o chefe.
-        if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogCh, 'anulacursed') <= 0 && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
+        if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogCh, 'anulacursed') <= 0 && !(temPetAtivoAnomalia(jogCh, 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogCh, 'sombra-eterna', 0.75))) && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
           if (Math.random() < 0.5) { chf.hpJog -= 10; textoCh += `\n💀 A maldição do chefe te atingiu! Você perdeu *10 HP*!`; }
           else { chf.hpBoss = Math.min(chf.bossHpTotal || chf.boss.hp, chf.hpBoss + 12); textoCh += `\n💀 O chefe se alimentou da maldição e recuperou *12 HP*!`; }
         }
         if (chf.hpBoss <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           try { const jV = jogadorRpg(RPG, remetente); const multPremioCh = 1 + (chf.bonusPremioCh || 0) / 100; jV.moedas = (jV.moedas || 0) + Math.round(chf.boss.premioMoedas * multPremioCh); jV.gold = (jV.gold || 0) + Math.round(chf.boss.premioGold * multPremioCh); jV.xp = (jV.xp || 0) + 400; if (chf.boss.amaldicoado) { jV.moedas += Math.round(chf.boss.premioMoedas * 0.5); jV.gold += 50; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, 50); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${Math.round((chf.boss.amaldicoado ? chf.boss.premioMoedas * 1.5 : chf.boss.premioMoedas) * (1 + (chf.bonusPremioCh || 0) / 100)).toLocaleString('pt-BR')} moedas*\n🌟 *${Math.round((chf.boss.amaldicoado ? chf.boss.premioGold + 50 : chf.boss.premioGold) * (1 + (chf.bonusPremioCh || 0) / 100))} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${(Math.round(chf.boss.premioMoedas * (1 + (chf.bonusPremioCh || 0) / 100)) + (chf.boss.amaldicoado ? Math.round(chf.boss.premioMoedas * 0.5) : 0)).toLocaleString('pt-BR')} moedas*\n🌟 *${Math.round(chf.boss.premioGold * (1 + (chf.bonusPremioCh || 0) / 100)) + (chf.boss.amaldicoado ? 50 : 0)} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (chf.hpJog <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           let maldicaoDerrota = '';
-          if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogadorRpg(RPG, remetente), 'anulacursed') <= 0) {
+          if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogadorRpg(RPG, remetente), 'anulacursed') <= 0 && !(temPetAtivoAnomalia(jogadorRpg(RPG, remetente), 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogadorRpg(RPG, remetente), 'sombra-eterna', 0.75)))) {
             try { const jD = jogadorRpg(RPG, remetente); jD.anomaliaLonga = { tipo: 'maldicao', ate: Date.now() + 3 * 24 * 60 * 60000 }; salvarRpg(CAMINHO_RPG, RPG); maldicaoDerrota = `\n\n🌑 *MALDIÇÃO!* O chefe amaldiçoado te marcou: por *3 dias* seus prêmios da anomalia caem 10%! Vê em #maldicao.`; } catch {}
           }
           await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU!* 💀\n\n${textoCh}\n\n${chf.boss.nome} te venceu dessa vez... Ele riu e sumiu na escuridão. Tenta de novo amanhã com #chefe 👻${maldicaoDerrota}` }, { quoted: msg }).catch(() => {});
@@ -14143,7 +14238,7 @@ async function iniciar() {
     if (texto && souDono && !ehGrupoMsg) {
       // "manda a sua mae me responder" / "fala pra sua mae me responder":
       // o recado e pedir pra mae responder o mestre.
-      const pedeMaeResponder = /^(?:sants[, ]*)?(?:manda|fala|pede|avisa|chama)\s+(?:pra\s+|para\s+)?(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?\s+(?:me\s+|eu\s+)?responder(?:\s+(?:ele|o\s+mestre|pra\s+ele|para\s+ele))?\s*[.!?]*$/is.test(texto.trim());
+      const pedeMaeResponder = /^(?:oi\s+|olá\s+)?(?:sants[, ]*)?(?:manda|fala|pede|avisa|chama)\s+(?:pra\s+|para\s+)?(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?\s+(?:pra\s+|para\s+)?(?:me\s+|eu\s+)?responder(?:\s+(?:ele|eu|o\s+mestre|pra\s+ele|para\s+ele))?(?:\s+(?:por favor|pfv|lá|la|no pv|agora))*\s*[.!?]*\s*(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\s*)*$/isu.test(texto.trim());
       const mRecMae = pedeMaeResponder
         ? [null, '__MAE_RESPONDER_MESTRE__']
         : interpretado?.comando === 'recadomae'
@@ -14174,8 +14269,11 @@ async function iniciar() {
           'Mãezinha, o mestre mandou eu vir aqui te chamar... responde ele lá 🥺',
           'Mainha, responde o pai lá vai, ele tá te chamando 💕',
         ];
+        const apelidoChamada = (i) => chamadasMae[i].split(/[, ]/)[0].toLowerCase();
         let idxChamada = Math.floor(Math.random() * chamadasMae.length);
-        if (chamadasMae.length > 1 && idxChamada === CONFIG.ultimaChamadaMaeIdx) {
+        for (let tent = 0; tent < chamadasMae.length; tent++) {
+          if (idxChamada !== CONFIG.ultimaChamadaMaeIdx
+            && apelidoChamada(idxChamada) !== CONFIG.ultimoApelidoChamadaMae) break;
           idxChamada = (idxChamada + 1) % chamadasMae.length;
         }
         try {
@@ -14185,7 +14283,7 @@ async function iniciar() {
               : `💌 Mãe, o mestre mandou te falar:\n\n"${textoRecMae.slice(0, 1000)}"`,
           });
           if (textoRecMae === '__MAE_RESPONDER_MESTRE__') {
-            CONFIG.ultimaChamadaMaeIdx = idxChamada; salvarConfig();
+            CONFIG.ultimaChamadaMaeIdx = idxChamada; CONFIG.ultimoApelidoChamadaMae = apelidoChamada(idxChamada); salvarConfig();
           }
           await sock.sendMessage(chatId, {
             text: textoRecMae === '__MAE_RESPONDER_MESTRE__'
@@ -14922,6 +15020,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const idxDiaAn = eventoDoDiaAnomalia();
         const chaveEn = `${chatId}:${remetente}`;
         const jogAn = jogadorRpg(RPG, remetente);
+        if (remetenteAlt && remetenteAlt !== remetente) mesclarDiarioAnomalia(jogAn, jogadorRpg(RPG, remetenteAlt));
         const stAn = statsAnomalia(jogAn); stAn.jogadas++; jogAn.xp = (jogAn.xp || 0) + 30; jogAn.pontosSemana = (jogAn.pontosSemana || 0) + 3; // evoluir jogando #anomalia
         ganharXpPetsAtivos(jogAn, 10); progressoMissaoDiaria(jogAn, 'anomalia', 1);
         const lojaAn = lojaAnomalia(jogAn);
@@ -14942,12 +15041,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (persAn && Date.now() - persAn.ts < 10 * 60000) {
           if (temPetAtivoAnomalia(jogAn, 'sombra-eterna')) {
             perseguicaoAnomalia.delete(chaveEn);
-            avisoEntidadeAn = `\n👤 Sua *Sombra Eterna* cresceu no escuro e encarou ${persAn.nome}... a entidade fugiu com medo da sua própria sombra!`;
+            avisoEntidadeAn += `\n👤 Sua *Sombra Eterna* cresceu no escuro e encarou ${persAn.nome}... a entidade fugiu com medo da sua própria sombra!`;
           } else if (temPetAtivoAnomalia(jogAn, 'scp173') && Math.random() < bonusPetAnomalia(jogAn, 'scp173', 0.5)) {
             perseguicaoAnomalia.delete(chaveEn);
-            avisoEntidadeAn = `\n🗿 Seu *SCP-173* encarou ${persAn.nome} sem piscar... e a entidade foi embora!`;
+            avisoEntidadeAn += `\n🗿 Seu *SCP-173* encarou ${persAn.nome} sem piscar... e a entidade foi embora!`;
           } else {
-            avisoEntidadeAn = `\n👁️ *${persAn.nome} ainda tá te seguindo...*`;
+            avisoEntidadeAn += `\n👁️ *${persAn.nome} ainda tá te seguindo...*`;
             if (!temLojaAnomalia(jogAn, 'armas', 'espingarda') && Math.random() < 0.25) {
               const bEqAn = bonusEquipRpgAnomalia(jogAn);
               if (bEqAn.danoChefe > 0 && Math.random() < 0.25) {
@@ -15017,7 +15116,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const sorteioAn = Math.random();
         if (sorteioAn < 0.25) {
           const indice = sortearIndiceLabirintoAnomalia(jogAn);
-          try { registrarDiarioAnomalia(jogAn, 'labirintos', indice); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { salvarRpg(CAMINHO_RPG, RPG); } catch {} // diário já registrado no sorteio
           const cenario = ESCOLHAS_ANOMALIA[indice];
           const ehBRAn = cenario.titulo.includes('BACKROOMS');
           const nivelBRAn = ehBRAn ? Math.min(3, stAn.nivelBR || 0) : 0;
@@ -15026,14 +15125,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${cenario.titulo}${ehBRAn ? ` — *NÍVEL ${nivelBRAn}*` : ''}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*... suas escolhas decidem seu destino.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `${cenario.titulo}. ${passo.texto} Opção 1: ${passo.opcoes[0]}. Opção 2: ${passo.opcoes[1]}.`); } catch {} }
         } else if (sorteioAn < 0.55) {
-          const idxEnAn = indiceNaoVisto(jogAn, 'enigmas', ENIGMAS_ANOMALIA.length) ?? Math.floor(Math.random() * ENIGMAS_ANOMALIA.length);
+          const idxEnAn = sortearIndiceCategoriaAnomalia(jogAn, 'enigmas', ENIGMAS_ANOMALIA.length);
           const en = ENIGMAS_ANOMALIA[idxEnAn];
           try { registrarDiarioAnomalia(jogAn, 'enigmas', idxEnAn); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           guardarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, { ...en, tentativas: 0, ts: Date.now(), donoEnigma: remetente });
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, en.texto); } catch {} }
         } else if (sorteioAn < 0.8) {
-          const idxEfAn = indiceNaoVisto(jogAn, 'cursed', EFEITOS_CURSED.length) ?? Math.floor(Math.random() * EFEITOS_CURSED.length);
+          const idxEfAn = sortearIndiceCategoriaAnomalia(jogAn, 'cursed', EFEITOS_CURSED.length);
           let ef = EFEITOS_CURSED[idxEfAn];
           let invertidoBullet = false;
           if (ef.tipo === 'perde' && temPetAtivoAnomalia(jogAn, 'bullet') && Math.random() < bonusPetAnomalia(jogAn, 'bullet', 0.25)) { ef = { ...ef, tipo: 'ganha' }; invertidoBullet = true; }
@@ -15045,12 +15144,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (ef.tipo === 'perde') {
             if (bonusHabilidadeClasse(jogEf0, 'anulacursed') > 0 && Math.random() * 100 < bonusHabilidadeClasse(jogEf0, 'anulacursed')) { anuladoEf = '\n✊ Seu *Imagine Breaker* tocou a maldição... e ela simplesmente deixou de existir!'; apagarPendenteAnomalia(maldicoesAtivas, chatId, remetente, remetenteAlt, chaveEn); }
             else if (bonusOuroLendario(jogEf0).anulaCursed) { anuladoEf = '\n👑 Seu *Amuleto de Ouro Puro* brilhou e anulou a maldição!'; }
-            else if (temPetAtivoAnomalia(jogEf0, 'sombra-eterna') && Math.random() < bonusPetAnomalia(jogEf0, 'sombra-eterna', 0.75)) anuladoEf = '\n👤 Sua *Sombra Eterna* engoliu a maldição inteira... e arrotou trevas!';
+            else if (temPetAtivoAnomalia(jogEf0, 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogEf0, 'sombra-eterna', 0.75))) anuladoEf = '\n👤 Sua *Sombra Eterna* engoliu a maldição inteira... e arrotou trevas!';
             else if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
             else if (temPetAtivoAnomalia(jogEf0, 'gato') && Math.random() < bonusPetAnomalia(jogEf0, 'gato', 0.5)) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
             else if (temPetAtivoAnomalia(jogEf0, 'scp173') && Math.random() < bonusPetAnomalia(jogEf0, 'scp173', 0.6)) anuladoEf = '\n🗿 Seu *SCP-173* não se mexeu... e a maldição travou junto!';
             else if (temLojaAnomalia(jogEf0, 'exclusivos', 'mascara-andarilho') && Math.random() < 0.5) anuladoEf = '\n🎭 Sua *Máscara do Andarilho* encarou a maldição... e ela desviou o olhar!';
           }
+          if (anuladoEf) apagarPendenteAnomalia(maldicoesAtivas, chatId, remetente, remetenteAlt, chaveEn);
           try {
             const jog = jogEf0;
             const sinal = ef.tipo === 'ganha' ? 1 : -1;
@@ -15078,14 +15178,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             salvarRpg(CAMINHO_RPG, RPG);
           } catch {}
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${resultadoEf}${anuladoEf}${invertidoBullet ? '\n🐶 Seu *Bullet* latiu e inverteu a maldição em sorte!' : ''}\n👻 Você está amaldiçoado por 10 minutos.`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n💀 *EFEITO CURSED: ${ef.nome}*\n\n${ef.texto}\n\n${resultadoEf}${anuladoEf}${invertidoBullet ? '\n🐶 Seu *Bullet* latiu e inverteu a maldição em sorte!' : ''}${anuladoEf ? '' : '\n👻 Você está amaldiçoado por 10 minutos.'}`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `Efeito cursed: ${ef.nome}. ${ef.texto}`); } catch {} }
         } else {
           const idxEvAn = sortearIndiceEventoAnomalia(jogAn);
           const ev = ANOMALIAS[idxEvAn];
           let bonusDiaAn = '';
           const premioEvAn = 150 + Math.floor(Math.random() * 251);
-          try { registrarDiarioAnomalia(jogAn, 'eventos', idxEvAn); jogAn.moedas = (jogAn.moedas || 0) + premioEvAn; if (idxEvAn === idxDiaAn) { jogAn.moedas = (jogAn.moedas || 0) + 1000; bonusDiaAn = '\n\n✨ *É A ANOMALIA DO DIA!* +1.000 moedas de bônus!'; } somarCotaAnomalia(jogAn, premioEvAn + (idxEvAn === idxDiaAn ? 1000 : 0)); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { jogAn.moedas = (jogAn.moedas || 0) + premioEvAn; if (idxEvAn === idxDiaAn) { jogAn.moedas = (jogAn.moedas || 0) + 1000; bonusDiaAn = '\n\n✨ *É A ANOMALIA DO DIA!* +1.000 moedas de bônus!'; } somarCotaAnomalia(jogAn, premioEvAn + (idxEvAn === idxDiaAn ? 1000 : 0)); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${ev}\n\n🪙 Você achou *${premioEvAn} moedas* no meio da anomalia!${bonusDiaAn}`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, String(ev).replace(/[*_]/g, '')); } catch {} }
         }
@@ -15094,8 +15194,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // #anomaliagrupo — enigma pro grupo todo: primeiro que acertar ganha.
       if (comando === 'anomaliagrupo') {
-        const enG2 = ENIGMAS_ANOMALIA[Math.floor(Math.random() * ENIGMAS_ANOMALIA.length)];
-        const evG = ANOMALIAS[sortearIndiceEventoAnomalia()];
+        const jogG2 = jogadorRpg(RPG, remetente);
+        if (remetenteAlt && remetenteAlt !== remetente) mesclarDiarioAnomalia(jogG2, jogadorRpg(RPG, remetenteAlt));
+        const enG2 = ENIGMAS_ANOMALIA[sortearIndiceCategoriaAnomalia(jogG2, 'enigmas', ENIGMAS_ANOMALIA.length)];
+        const evG = ANOMALIAS[sortearIndiceEventoAnomalia(jogG2)];
+        try { salvarRpg(CAMINHO_RPG, RPG); } catch {}
         enigmasGrupo.set(chatId, { ...enG2, ts: Date.now() });
         await responder(`🌀 *ANOMALIA EM GRUPO* 🌀\n\n${evG}\n\n👥 E tem enigma pra todo mundo:\n${enG2.texto}\n\n🏆 *Quem acertar primeiro ganha 2.000 moedas!* Responde aqui no grupo.`);
         return;
@@ -15846,7 +15949,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (!alvoD) { await responder('👥 Usa assim: #anomaliadupla @pessoa — vocês dois enfrentam um enigma juntos!'); return; }
         if (alvoD === remetente) { await responder('👥 Você não pode fazer dupla consigo mesmo...'); return; }
         if (duplasAnomalia.has(chatId)) { await responder('👥 Já tem uma dupla jogando aqui. Espera acabar.'); return; }
-        const enD = ENIGMAS_ANOMALIA[Math.floor(Math.random() * ENIGMAS_ANOMALIA.length)];
+        const jogD1 = jogadorRpg(RPG, remetente);
+        if (remetenteAlt && remetenteAlt !== remetente) mesclarDiarioAnomalia(jogD1, jogadorRpg(RPG, remetenteAlt));
+        const jogD2 = jogadorRpg(RPG, alvoD);
+        // Enigma que nenhum dos dois viu; se não houver, o que quem chamou não viu.
+        const vistosD = new Set([...diarioAnomalia(jogD1).enigmas, ...diarioAnomalia(jogD2).enigmas]);
+        const livresD = ENIGMAS_ANOMALIA.map((_, i) => i).filter((i) => !vistosD.has(i));
+        const idxEnD = livresD.length
+          ? livresD[Math.floor(Math.random() * livresD.length)]
+          : sortearIndiceCategoriaAnomalia(jogD1, 'enigmas', ENIGMAS_ANOMALIA.length);
+        registrarDiarioAnomalia(jogD1, 'enigmas', idxEnD);
+        registrarDiarioAnomalia(jogD2, 'enigmas', idxEnD);
+        try { salvarRpg(CAMINHO_RPG, RPG); } catch {}
+        const enD = ENIGMAS_ANOMALIA[idxEnD];
         duplasAnomalia.set(chatId, { j1: remetente, j2: alvoD, en: enD, tentativas: 0, ts: Date.now() });
         await sock.sendMessage(chatId, { text: `👥 *ENIGMA EM DUPLA!* 👥\n\n@${remetente.split('@')[0]} chamou @${alvoD.split('@')[0]} pra enfrentar um enigma juntos!\n\n${enD.texto}\n\n👻 Só os dois podem responder. Quem acertar primeiro ganha *1.500 moedas* e o parceiro *500*! Vocês têm 3 tentativas.`, mentions: [remetente, alvoD], quoted: msg }).catch(() => {});
         return;

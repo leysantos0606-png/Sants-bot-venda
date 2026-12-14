@@ -1,4 +1,5 @@
 #!/bin/sh
+cd "$(dirname "$0")" || exit 1
 mkdir -p .tmp
 export TMPDIR="$PWD/.tmp"
 if [ ! -x ./yt-dlp-bin ]; then
@@ -40,7 +41,7 @@ while true; do
   CODIGO=$?
   FIM=$(date +%s)
   DURACAO=$((FIM - INICIO))
-  if [ "$CODIGO" -eq 0 ] || [ "$DURACAO" -ge 300 ]; then
+  if [ "$CODIGO" -eq 0 ] || { [ "$DURACAO" -ge 300 ] && [ "$CODIGO" -ne 42 ]; }; then
     FALHAS_SEGUIDAS=0
     echo "[start.sh] Sants saiu (codigo $CODIGO, rodada de ${DURACAO}s) — reiniciando em 5s..."
     sleep 5
