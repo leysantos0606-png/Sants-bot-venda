@@ -3683,11 +3683,13 @@ function executarTurnoOndas(jog, est, acao) {
     if (crit) dano = Math.round(dano * 1.8);
     const pets = bonusPetsOndas(jog);
     dano += pets.dano;
+    const mitOd = bonusMiticosExclusivos(jog);
+    if (mitOd.danoOndas > 0) dano += mitOd.danoOndas;
     if (auraAtiva(jog)?.danoChefe) dano += auraAtiva(jog).danoChefe;
     dano += bonusEquipRpgAnomalia(jog).danoChefe;
     const habDano = bonusHabilidadeClasse(jog, 'dano');
     if (habDano > 0) dano += Math.round(dano * habDano / 100);
-    texto = `⚔️ Você atacou com *${dano}* de dano${crit ? ' 💥 *CRÍTICO!*' : ''}${pets.dano > 0 ? ` (seus pets somaram +${pets.dano})` : ''}!`;
+    texto = `⚔️ Você atacou com *${dano}* de dano${crit ? ' 💥 *CRÍTICO!*' : ''}${pets.dano > 0 ? ` (seus pets somaram +${pets.dano})` : ''}${mitOd.nomes.length ? `\n${mitOd.nomes.join(' + ')} lutou junto: +${mitOd.danoOndas} de dano!` : ''}`;
     if ((est.inimigo.escudo || 0) > 0) {
       const absorvido = Math.min(est.inimigo.escudo, dano);
       est.inimigo.escudo -= absorvido;
@@ -3697,6 +3699,10 @@ function executarTurnoOndas(jog, est, acao) {
     if (LOJA_RPG[jog.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && est.hpJog > 0) {
       est.hpJog = Math.min(est.hpMax, est.hpJog + 8);
       texto += `\n🩸 Sua espada roubou vida (+8 HP)!`;
+    }
+    if (temLojaAnomalia(jog, 'exclusivos', 'lamina') && est.hpJog > 0) {
+      est.hpJog = Math.min(est.hpMax, est.hpJog + 12);
+      texto += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue da anomalia (+12 HP)!`;
     }
   } else {
     const cura = Math.max(5, Math.round(est.hpMax * 0.06));
@@ -3714,6 +3720,8 @@ function executarTurnoOndas(jog, est, acao) {
       if (habReducao > 0) danoIni = Math.max(1, Math.round(danoIni * (1 - habReducao / 100)));
       if (acao === '2') danoIni = Math.max(1, Math.floor(danoIni * 0.3));
       if (temPetAtivoAnomalia(jog, 'sombra-eterna')) { const absorvidoSombra = Math.floor(danoIni * 0.25); if (absorvidoSombra > 0) { danoIni = Math.max(1, danoIni - absorvidoSombra); texto += `\n👤 Sua *Sombra Eterna* absorveu *${absorvidoSombra}* do golpe!`; } }
+      const mitAbsOd = bonusMiticosExclusivos(jog);
+      if (mitAbsOd.absorcao > 0) { const absorvidoMit = Math.floor(danoIni * mitAbsOd.absorcao); if (absorvidoMit > 0) { danoIni = Math.max(1, danoIni - absorvidoMit); texto += `\n${mitAbsOd.nomes.join(' + ')} absorveu *${absorvidoMit}* do golpe!`; } }
       est.hpJog -= danoIni;
       texto += `\n💥 ${est.inimigo.nome} revidou com *${danoIni}* de dano!`;
       const habReflexao = bonusHabilidadeClasse(jog, 'reflexao');
@@ -7501,6 +7509,28 @@ function lojaAnomalia(jog) {
   return jog.anomaliaLoja;
 }
 function temLojaAnomalia(jog, lista, id) { return lojaAnomalia(jog)[lista].includes(id); }
+// Exclusivos miticos unicos/limitados (1,5-2,5 mi): os itens mais fortes do
+// jogo, acima da Sombra Eterna (750k). Bonus planos/dano somam se a pessoa
+// tiver mais de um; chances/absorcao/anulacao/drop usam o MAIOR (nao somam)
+// pra nao virar farm infinito — tetos existentes (final bom 95%, lendaria
+// 99%) continuam valendo.
+const MITICOS_EXCLUSIVOS = {
+  dragao: { nome: '🐉 Dragão Sombrio', enigma: 15000, escape: 25000, labirinto: 12500, finalBom: 0.20, danoChefe: 40, danoOndas: 30, absorcao: 0.30, xpAnomalia: 25, lendariaChance: 0.06, lendariaGold: 250, lendariaMoedas: 10000, drop: 0.30, anulaCursed: 0.85, chefePremioPct: 0.25, chefeMundial: 300, acontecimento: 3000 },
+  lamina: { nome: '🗡️ Lâmina da Entidade', enigma: 20000, escape: 30000, labirinto: 20000, finalBom: 0.50, danoChefe: 60, danoOndas: 45, absorcao: 0.35, xpAnomalia: 30, lendariaChance: 0.07, lendariaGold: 350, lendariaMoedas: 15000, drop: 0.35, anulaCursed: 0.90, chefePremioPct: 0.35, chefeMundial: 450, acontecimento: 4000 },
+  'coroa-rei': { nome: '♛ Coroa do Rei Amaldiçoado', enigma: 0, escape: 40000, labirinto: 30000, finalBom: 0.35, danoChefe: 50, danoOndas: 35, absorcao: 0.40, xpAnomalia: 40, lendariaChance: 0.10, lendariaGold: 500, lendariaMoedas: 25000, drop: 0.40, anulaCursed: 1, chefePremioPct: 0.50, chefeMundial: 600, acontecimento: 5000 },
+};
+function bonusMiticosExclusivos(jog) {
+  const b = { nomes: [], enigma: 0, escape: 0, labirinto: 0, finalBom: 0, danoChefe: 0, danoOndas: 0, absorcao: 0, xpAnomalia: 0, lendariaChance: 0, lendariaGold: 0, lendariaMoedas: 0, drop: 0, anulaCursed: 0, chefePremioPct: 0, chefeMundial: 0, acontecimento: 0 };
+  try {
+    for (const [id, m] of Object.entries(MITICOS_EXCLUSIVOS)) {
+      if (!temLojaAnomalia(jog, 'exclusivos', id)) continue;
+      b.nomes.push(m.nome);
+      for (const k of ['enigma', 'escape', 'labirinto', 'finalBom', 'danoChefe', 'danoOndas', 'xpAnomalia', 'chefeMundial', 'acontecimento']) b[k] += m[k];
+      for (const k of ['absorcao', 'lendariaChance', 'lendariaGold', 'lendariaMoedas', 'drop', 'anulaCursed', 'chefePremioPct']) b[k] = Math.max(b[k], m[k]);
+    }
+  } catch {}
+  return b;
+}
 // Pets em uso (até 3): só os ativos dão efeito. Guardados: até 10 no total.
 // O pet comprado já entra em uso se tiver vaga; senão fica guardado.
 function petsAtivosAnomalia(jog) {
@@ -7992,9 +8022,9 @@ const LOJA_ANOMALIA = [
   { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 200000, raridade: 'epico', desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
   { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 750000, raridade: 'lendario', desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado, +10% de final bom no labirinto + título.', uso: 'passivo' },
   { id: 'manto', cat: 'Exclusivas', nome: '🧥 Manto da Entidade', preco: 250000, raridade: 'epico', desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
-  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 2500000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): prêmio de enigma 4x, escapes +2.000 moedas, lendária +100 Gold + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 1750000, raridade: 'mitico', desc: 'ÚNICO NO MUNDO (1 só): +40% de final bom no labirinto, +15 de dano no chefe + título. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 1500000, raridade: 'mitico', desc: 'SÓ 3 NO MUNDO: escapes dão +3.500 moedas, enigmas +1.000 moedas + título. Só quem comprar usa.', uso: 'passivo', unico: 3 },
+  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 2500000, raridade: 'mitico', desc: '♛ ÚNICO NO MUNDO (1 só) — O ITEM MAIS FORTE DA SANTS: enigma 4x e +1 tentativa, escapes +40.000, labirinto +35% de final bom e +30.000, +10% de lendária (lendária +25.000 moedas e +500 Gold), drop 40%, +40 XP por #anomalia, acontecimentos +5.000, maldição cursed SEMPRE anulada, entidade nunca te persegue/rouba, chefe +50 de dano absorvendo 40% do golpe e prêmio +50%, ondas +35 de dano, chefe mundial +600 de dano + título Rei Amaldiçoado. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 1750000, raridade: 'mitico', desc: '🗡️ ÚNICO NO MUNDO (1 só): +50% de final bom e +20.000 no labirinto, enigmas +20.000, escapes +30.000, +7% de lendária (lendária +15.000 moedas e +350 Gold), drop 35%, +30 XP por #anomalia, acontecimentos +4.000, 90% de anular maldição, entidade nunca te persegue/rouba, chefe +60 de dano absorvendo 35% do golpe e roubando 15 HP por golpe, prêmio do chefe +35%, ondas +45 de dano roubando vida, chefe mundial +450 de dano + título Portador da Lâmina. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 1500000, raridade: 'mitico', desc: '🐉 SÓ 3 NO MUNDO: enigmas +15.000, escapes +25.000, labirinto +20% de final bom e +12.500, +6% de lendária (lendária +10.000 moedas e +250 Gold), drop 30%, +25 XP por #anomalia, acontecimentos +3.000, 85% de anular maldição, entidade nunca te persegue/rouba, chefe +40 de dano absorvendo 30% do golpe e prêmio +25%, ondas +30 de dano, chefe mundial +300 de dano + título Domador de Dragão. Só quem comprar usa.', uso: 'passivo', unico: 3 },
   { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 600000, raridade: 'epico', desc: 'LIMITADO (5 cópias): enigmas dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 500000, raridade: 'epico', desc: 'LIMITADO (5 cópias): escapes dão +2.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 750000, raridade: 'epico', desc: 'LIMITADO (5 cópias): anomalia lendária dá +100 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
@@ -8557,7 +8587,8 @@ function sortearPorRaridade(itens, raridadeDe) {
 // DROPS aleatorios no #anomalia: 15% de chance de cair algo extra junto.
 function rolarDropAnomalia(jog) {
   const temSombraDrop = temPetAtivoAnomalia(jog, 'sombra-eterna');
-  if (Math.random() >= (temSombraDrop ? 0.25 : 0.15)) return '';
+  const mitDrop = bonusMiticosExclusivos(jog);
+  if (Math.random() >= Math.max(temSombraDrop ? 0.25 : 0.15, mitDrop.drop)) return '';
   const loja = lojaAnomalia(jog);
   const r = Math.random() * 100;
   let texto = '';
@@ -8622,6 +8653,7 @@ function rolarDropAnomalia(jog) {
     }
   }
   if (temSombraDrop && texto) texto += '\n👤 Sua *Sombra Eterna* farejou o drop no escuro pra você!';
+  if (mitDrop.nomes.length && texto) texto += `\n${mitDrop.nomes.join(' + ')} fez a anomalia cuspir esse drop pra você!`;
   salvarRpgAgora();
   return texto;
 }
@@ -13087,11 +13119,13 @@ async function iniciar() {
       }
       if (chf && !chf.escolha && /^[123]$/.test(tCh) && Date.now() - chf.ts < 30 * 60000) {
         const jogCh = jogadorRpg(RPG, remetente);
-        const bonusCh = (temLojaAnomalia(jogCh, 'exclusivos', 'lamina') ? 15 : 0) + (temLojaAnomalia(jogCh, 'exclusivos', 'lanterna-negra') ? 15 : 0);
+        const mitCh = bonusMiticosExclusivos(jogCh);
+        const bonusCh = mitCh.danoChefe + (temLojaAnomalia(jogCh, 'exclusivos', 'lanterna-negra') ? 15 : 0);
         let danoCh = 0, textoCh = '';
         if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh = `⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
         else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
         else { textoCh = `🛡️ Você se defendeu!`; }
+        if (danoCh > 0 && mitCh.nomes.length) textoCh += ` ${mitCh.nomes.join(' + ')} bateu junto (+${mitCh.danoChefe})!`;
         if (temPetAtivoAnomalia(jogCh, 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
         if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'haruzinho')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'haruzinho', 12)); textoCh += ` 🌑 Seu Haruzinho chicoteou as correntes no chefe (+12)!`; }
         if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'dino')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'dino', 18)); textoCh += ` 🦕 Seu Dino Ancestral pisou no chefe (+18)!`; }
@@ -13125,6 +13159,7 @@ async function iniciar() {
               const habReducaoCh = bonusHabilidadeClasse(jogCh, 'reducao');
               if (habReducaoCh > 0) { danoBoss = Math.max(1, Math.round(danoBoss * (1 - habReducaoCh / 100))); textoCh += ` ✨ Sua habilidade reduziu o dano!`; }
               if (temPetAtivoAnomalia(jogCh, 'sombra-eterna')) { const absorvidoSombraCh = Math.floor(danoBoss * 0.25); if (absorvidoSombraCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoSombraCh); textoCh += ` 👤 Sua *Sombra Eterna* absorveu *${absorvidoSombraCh}* do golpe do chefe!`; } }
+              if (mitCh.absorcao > 0) { const absorvidoMitCh = Math.floor(danoBoss * mitCh.absorcao); if (absorvidoMitCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoMitCh); textoCh += ` ${mitCh.nomes.join(' + ')} absorveu *${absorvidoMitCh}* do golpe do chefe!`; } }
               if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 5); }
               chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`;
               const habReflexaoCh = bonusHabilidadeClasse(jogCh, 'reflexao');
@@ -13138,23 +13173,27 @@ async function iniciar() {
         }
         // Habilidade da classe: regeneração por rodada (só enquanto os dois estão de pé).
         if (LOJA_RPG[jogCh.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 8); textoCh += `\n🩸 Sua ${LOJA_RPG[jogCh.equipamentos.arma].nome} roubou vida do chefe (+8 HP)!`; }
+        if (temLojaAnomalia(jogCh, 'exclusivos', 'lamina') && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 15); textoCh += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue do chefe (+15 HP)!`; }
         const habRegenCh = bonusHabilidadeClasse(jogCh, 'regen');
         if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
         // Aura amaldicoada: 20% de chance por rodada de te tirar HP ou curar o chefe.
-        if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogCh, 'anulacursed') <= 0 && !(temPetAtivoAnomalia(jogCh, 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogCh, 'sombra-eterna', 0.75))) && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
+        if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogCh, 'anulacursed') <= 0 && !(mitCh.anulaCursed > 0 && Math.random() < mitCh.anulaCursed) && !(temPetAtivoAnomalia(jogCh, 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogCh, 'sombra-eterna', 0.75))) && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
           if (Math.random() < 0.5) { chf.hpJog -= 10; textoCh += `\n💀 A maldição do chefe te atingiu! Você perdeu *10 HP*!`; }
           else { chf.hpBoss = Math.min(chf.bossHpTotal || chf.boss.hp, chf.hpBoss + 12); textoCh += `\n💀 O chefe se alimentou da maldição e recuperou *12 HP*!`; }
         }
         if (chf.hpBoss <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
-          try { const jV = jogadorRpg(RPG, remetente); const multPremioCh = 1 + (chf.bonusPremioCh || 0) / 100; jV.moedas = (jV.moedas || 0) + Math.round(chf.boss.premioMoedas * multPremioCh); jV.gold = (jV.gold || 0) + Math.round(chf.boss.premioGold * multPremioCh); jV.xp = (jV.xp || 0) + 400; if (chf.boss.amaldicoado) { jV.moedas += Math.round(chf.boss.premioMoedas * 0.5); jV.gold += 50; if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, 50); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${(Math.round(chf.boss.premioMoedas * (1 + (chf.bonusPremioCh || 0) / 100)) + (chf.boss.amaldicoado ? Math.round(chf.boss.premioMoedas * 0.5) : 0)).toLocaleString('pt-BR')} moedas*\n🌟 *${Math.round(chf.boss.premioGold * (1 + (chf.bonusPremioCh || 0) / 100)) + (chf.boss.amaldicoado ? 50 : 0)} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
+          const mitPremioCh = bonusMiticosExclusivos(jogadorRpg(RPG, remetente));
+          const moedasChefeCh = Math.round(chf.boss.premioMoedas * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct)) + (chf.boss.amaldicoado ? Math.round(chf.boss.premioMoedas * 0.5) : 0);
+          const goldChefeCh = Math.round(chf.boss.premioGold * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct)) + (chf.boss.amaldicoado ? 50 : 0);
+          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + moedasChefeCh; jV.gold = (jV.gold || 0) + goldChefeCh; jV.xp = (jV.xp || 0) + 400; if (chf.boss.amaldicoado) { if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, 50); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${moedasChefeCh.toLocaleString('pt-BR')} moedas*\n🌟 *${goldChefeCh} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}${mitPremioCh.chefePremioPct > 0 ? `\n${mitPremioCh.nomes.join(' + ')} exigiu tributo do chefe: prêmio +${Math.round(mitPremioCh.chefePremioPct * 100)}%!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (chf.hpJog <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           let maldicaoDerrota = '';
-          if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogadorRpg(RPG, remetente), 'anulacursed') <= 0 && !(temPetAtivoAnomalia(jogadorRpg(RPG, remetente), 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogadorRpg(RPG, remetente), 'sombra-eterna', 0.75)))) {
+          if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogadorRpg(RPG, remetente), 'anulacursed') <= 0 && !(bonusMiticosExclusivos(jogadorRpg(RPG, remetente)).anulaCursed > 0 && Math.random() < bonusMiticosExclusivos(jogadorRpg(RPG, remetente)).anulaCursed) && !(temPetAtivoAnomalia(jogadorRpg(RPG, remetente), 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogadorRpg(RPG, remetente), 'sombra-eterna', 0.75)))) {
             try { const jD = jogadorRpg(RPG, remetente); jD.anomaliaLonga = { tipo: 'maldicao', ate: Date.now() + 3 * 24 * 60 * 60000 }; salvarRpg(CAMINHO_RPG, RPG); maldicaoDerrota = `\n\n🌑 *MALDIÇÃO!* O chefe amaldiçoado te marcou: por *3 dias* seus prêmios da anomalia caem 10%! Vê em #maldicao.`; } catch {}
           }
           await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU!* 💀\n\n${textoCh}\n\n${chf.boss.nome} te venceu dessa vez... Ele riu e sumiu na escuridão. Tenta de novo amanhã com #chefe 👻${maldicaoDerrota}` }, { quoted: msg }).catch(() => {});
@@ -13189,11 +13228,12 @@ async function iniciar() {
           let premioEsc = 3000 * (nivelEsc + 1);
           let novasEsc = [];
           let notaCeifador = '';
+          let notaMitEsc = '';
           try {
             const j = jogadorRpg(RPG, remetente);
             if (temPetAtivoAnomalia(j, 'lobo')) premioEsc += Math.round(bonusPetAnomalia(j, 'lobo', 5000));
-            if (temLojaAnomalia(j, 'exclusivos', 'dragao')) premioEsc += 3500;
-            if (temLojaAnomalia(j, 'exclusivos', 'coroa-rei')) premioEsc += 2000;
+            const mitEsc = bonusMiticosExclusivos(j);
+            if (mitEsc.escape > 0) { premioEsc += mitEsc.escape; notaMitEsc = `\n${mitEsc.nomes.join(' + ')} te tirou de lá e cobrou o tesouro: +${mitEsc.escape.toLocaleString('pt-BR')} moedas!`; }
             if (temLojaAnomalia(j, 'exclusivos', 'coracao')) premioEsc += 2500;
             if (temLojaAnomalia(j, 'exclusivos', 'carta')) premioEsc += 500;
             if (temLojaAnomalia(j, 'exclusivos', 'coracao-entidade')) premioEsc += 3000;
@@ -13211,7 +13251,7 @@ async function iniciar() {
             const stEsc = statsAnomalia(j); stEsc.escapes++; stEsc.nivelBR = Math.min(3, nivelEsc + 1);
             novasEsc = verificarInsigniasAnomalia(j); salvarRpg(CAMINHO_RPG, RPG);
           } catch {}
-          await sock.sendMessage(chatId, { text: `🟨 *VOCÊ ESCAPOU DOS BACKROOMS — NÍVEL ${nivelEsc}!* 🟨\n\nVocê fez a rota certa e de repente o carpete virou piso normal, o zumbido parou e você tava de volta no grupo, suando frio.\n\n🪙 Você ganhou *${premioEsc.toLocaleString('pt-BR')} moedas* por escapar!${stEsc_nivel(nivelEsc)}${novasEsc.length ? `\n🏅 *Nova insígnia:* ${novasEsc.join(', ')}` : ''}${notaCeifador}\n👻 Poucos conseguem. A entidade ainda tá lá dentro... esperando o próximo.` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `🟨 *VOCÊ ESCAPOU DOS BACKROOMS — NÍVEL ${nivelEsc}!* 🟨\n\nVocê fez a rota certa e de repente o carpete virou piso normal, o zumbido parou e você tava de volta no grupo, suando frio.\n\n🪙 Você ganhou *${premioEsc.toLocaleString('pt-BR')} moedas* por escapar!${notaMitEsc}${stEsc_nivel(nivelEsc)}${novasEsc.length ? `\n🏅 *Nova insígnia:* ${novasEsc.join(', ')}` : ''}${notaCeifador}\n👻 Poucos conseguem. A entidade ainda tá lá dentro... esperando o próximo.` }, { quoted: msg }).catch(() => {});
           return;
         }
         const finaisBons = [
@@ -13232,7 +13272,7 @@ async function iniciar() {
           const jogF = jogadorRpg(RPG, remetente);
           if (temLojaAnomalia(jogF, 'armas', 'faca')) chanceFinal += 0.15;
           if (temLojaAnomalia(jogF, 'armas', 'machado')) chanceFinal += 0.2;
-          if (temLojaAnomalia(jogF, 'exclusivos', 'lamina')) chanceFinal += 0.4;
+          chanceFinal += bonusMiticosExclusivos(jogF).finalBom;
           if (temLojaAnomalia(jogF, 'exclusivos', 'coroa')) chanceFinal += 0.1;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela')) chanceFinal += 0.05;
           if (temLojaAnomalia(jogF, 'exclusivos', 'vela-negra')) chanceFinal += 0.02;
@@ -13250,8 +13290,9 @@ async function iniciar() {
         } catch {}
         if (Math.random() < chanceFinal) {
           let premio = 800 + Math.floor(Math.random() * 2200);
-          try { const jLb = jogadorRpg(RPG, remetente); if (dobrarLeshyAnomalia(jLb)) premio *= 2; if (temPetAtivoAnomalia(jLb, 'sombra-eterna')) premio += Math.round(bonusPetAnomalia(jLb, 'sombra-eterna', 7500)); if (temPetAtivoAnomalia(jLb, 'boneco')) { premio += Math.round(bonusPetAnomalia(jLb, 'boneco', 5000)); if (Math.random() < 0.1) premio = Math.max(0, premio - 2000); } const bEqLb = bonusEquipRpgAnomalia(jLb); if (bEqLb.premioPct > 0) premio = Math.round(premio * (1 + bEqLb.premioPct)); jLb.moedas += premio; jLb.xp = (jLb.xp || 0) + 120; somarCotaAnomalia(jLb, premio); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await sock.sendMessage(chatId, { text: `${finaisBons[Math.floor(Math.random() * finaisBons.length)]}\n🪙 Você ganhou *${premio} moedas* por sobreviver!` }, { quoted: msg }).catch(() => {});
+          let notaMitLb = '';
+          try { const jLb = jogadorRpg(RPG, remetente); if (dobrarLeshyAnomalia(jLb)) premio *= 2; const mitLb = bonusMiticosExclusivos(jLb); if (mitLb.labirinto > 0) { premio += mitLb.labirinto; notaMitLb = `\n${mitLb.nomes.join(' + ')} abriu o caminho e o cofre: +${mitLb.labirinto.toLocaleString('pt-BR')} moedas!`; } if (temPetAtivoAnomalia(jLb, 'sombra-eterna')) premio += Math.round(bonusPetAnomalia(jLb, 'sombra-eterna', 7500)); if (temPetAtivoAnomalia(jLb, 'boneco')) { premio += Math.round(bonusPetAnomalia(jLb, 'boneco', 5000)); if (Math.random() < 0.1) premio = Math.max(0, premio - 2000); } const bEqLb = bonusEquipRpgAnomalia(jLb); if (bEqLb.premioPct > 0) premio = Math.round(premio * (1 + bEqLb.premioPct)); jLb.moedas += premio; jLb.xp = (jLb.xp || 0) + 120; somarCotaAnomalia(jLb, premio); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          await sock.sendMessage(chatId, { text: `${finaisBons[Math.floor(Math.random() * finaisBons.length)]}\n🪙 Você ganhou *${premio.toLocaleString('pt-BR')} moedas* por sobreviver!${notaMitLb}` }, { quoted: msg }).catch(() => {});
         } else {
           let virouBom = false;
           try { if (temPetAtivoAnomalia(jogadorRpg(RPG, remetente), 'seek') && Math.random() < bonusPetAnomalia(jogadorRpg(RPG, remetente), 'seek', 0.3)) virouBom = true; } catch {}
@@ -13299,7 +13340,7 @@ async function iniciar() {
             const habEnigma = bonusHabilidadeClasse(jogEn, 'enigma');
             if (habEnigma > 0) { const extraHabEn = Math.round(premio * habEnigma / 100); premio += extraHabEn; notaMaldEn += `\n⭐ Sua habilidade de classe leu a resposta antes: +${extraHabEn.toLocaleString('pt-BR')} moedas (+${habEnigma}% no enigma)!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1500;
-            if (temLojaAnomalia(jogEn, 'exclusivos', 'dragao')) { premio += 1000; notaMaldEn += `\n🐉 Seu *Dragão Sombrio* cuspiu +1.000 moedas no prêmio!`; }
+            const mitEn = bonusMiticosExclusivos(jogEn);
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'chave-cofre')) { premio += 1000; notaMaldEn += `\n🗝️ Sua *Chave do Cofre Eterno* abriu +1.000 moedas!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'escama-dragao')) { const extraEsc = Math.round(premio * 0.5); premio += extraEsc; notaMaldEn += `\n🐉 Sua *Escama do Dragão Ancião* brilhou: +${extraEsc} moedas (+50%)!`; }
@@ -13318,8 +13359,9 @@ async function iniciar() {
             }
             if (temPetAtivoAnomalia(jogEn, 'enderman') && Math.random() < bonusPetAnomalia(jogEn, 'enderman', 0.2)) { premio *= 2; notaMaldEn += `\n⬛ Seu *Enderman* teleportou o prêmio e dobrou tudo!`; }
             if (temPetAtivoAnomalia(jogEn, 'demonio-fome')) { premio += Math.round(bonusPetAnomalia(jogEn, 'demonio-fome', 7500)); if (Math.random() < 0.1) { premio = Math.max(0, premio - 2500); notaMaldEn += `\n😈 Seu *Demônio da Fome* cobrou 2.500 moedas do prêmio!`; } else notaMaldEn += `\n😈 Seu *Demônio da Fome* te deu +7.500 moedas!`; }
-            if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa-rei')) premio *= 4;
+            if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa-rei')) { premio *= 4; notaMaldEn += `\n♛ Sua *Coroa do Rei Amaldiçoado* decretou: prêmio QUADRUPLICADO!`; }
             else if (temLojaAnomalia(jogEn, 'exclusivos', 'coroa')) premio *= 2;
+            if (mitEn.enigma > 0) { premio += mitEn.enigma; notaMaldEn += `\n${mitEn.nomes.filter((n) => !n.includes('Coroa')).join(' + ')} cuspiu/cortou o véu do enigma: +${mitEn.enigma.toLocaleString('pt-BR')} moedas!`; }
             const multEn = multLongaAnomalia(jogEn);
             if (multEn !== 1) { premio = Math.round(premio * multEn); notaMaldEn += multEn > 1 ? `\n✨ Sua *bênção longa* aumentou o prêmio!` : `\n🌑 Sua *maldição longa* diminuiu o prêmio...`; }
             if (dobrarLeshyAnomalia(jogEn)) { premio *= 2; notaMaldEn += `\n🃏 Seu *Leshy* dobrou o prêmio na carta!`; }
@@ -13335,7 +13377,7 @@ async function iniciar() {
         }
         en.tentativas++;
         salvarPendentes(); // tentativas nao resetam se o bot reiniciar no meio
-        const maxTentEn = (() => { try { const jT = jogadorRpg(RPG, en.donoEnigma || remetente); return 3 + (temLojaAnomalia(jT, 'amuletos', 'lua') ? 1 : 0) + (temLojaAnomalia(jT, 'exclusivos', 'ampulheta-fim') ? 1 : 0); } catch { return 3; } })();
+        const maxTentEn = (() => { try { const jT = jogadorRpg(RPG, en.donoEnigma || remetente); return 3 + (temLojaAnomalia(jT, 'amuletos', 'lua') ? 1 : 0) + (temLojaAnomalia(jT, 'exclusivos', 'ampulheta-fim') ? 1 : 0) + (temLojaAnomalia(jT, 'exclusivos', 'coroa-rei') ? 1 : 0); } catch { return 3; } })();
         if (en.tentativas >= maxTentEn) {
           apagarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, chaveEn);
           await sock.sendMessage(chatId, { text: `🌫️ A anomalia se fechou... a resposta era *${en.respostas[0]}*. Tenta de novo com #anomalia 👻` }, { quoted: msg }).catch(() => {});
@@ -15026,6 +15068,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const lojaAn = lojaAnomalia(jogAn);
         let avisoEntidadeAn = '';
         if (temPetAtivoAnomalia(jogAn, 'sombra-eterna')) { jogAn.xp = (jogAn.xp || 0) + Math.round(bonusPetAnomalia(jogAn, 'sombra-eterna', 15)); avisoEntidadeAn += '\n👤 Sua *Sombra Eterna* aprendeu com a anomalia: +15 XP!'; }
+        const mitAn = bonusMiticosExclusivos(jogAn);
+        if (mitAn.xpAnomalia > 0) { jogAn.xp = (jogAn.xp || 0) + mitAn.xpAnomalia; avisoEntidadeAn += `\n${mitAn.nomes.join(' + ')} dominou a anomalia: +${mitAn.xpAnomalia} XP!`; }
         if (temPetAtivoAnomalia(jogAn, 'peixe-abissal')) { jogAn.moedas = (jogAn.moedas || 0) + Math.round(bonusPetAnomalia(jogAn, 'peixe-abissal', 1500)); avisoEntidadeAn += '\n🐟 Seu *Peixe Abissal* pescou +1.500 moedas no escuro!'; }
         const invAn = jogAn.anomaliaInvestigacao;
         if (invAn && Array.isArray(invAn.evidencias) && invAn.evidencias.length < 3) {
@@ -15039,7 +15083,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         const persAn = perseguicaoAnomalia.get(chaveEn);
         if (persAn && Date.now() - persAn.ts < 10 * 60000) {
-          if (temPetAtivoAnomalia(jogAn, 'sombra-eterna')) {
+          if (mitAn.nomes.length) {
+            perseguicaoAnomalia.delete(chaveEn);
+            avisoEntidadeAn += `\n${mitAn.nomes.join(' + ')} encarou ${persAn.nome}... a entidade entendeu quem manda e fugiu sem roubar nada!`;
+          } else if (temPetAtivoAnomalia(jogAn, 'sombra-eterna')) {
             perseguicaoAnomalia.delete(chaveEn);
             avisoEntidadeAn += `\n👤 Sua *Sombra Eterna* cresceu no escuro e encarou ${persAn.nome}... a entidade fugiu com medo da sua própria sombra!`;
           } else if (temPetAtivoAnomalia(jogAn, 'scp173') && Math.random() < bonusPetAnomalia(jogAn, 'scp173', 0.5)) {
@@ -15078,15 +15125,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         const ouroLendAn = bonusOuroLendario(jogAn);
-        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + (temPetAtivoAnomalia(jogAn, 'sombra-eterna') ? bonusPetAnomalia(jogAn, 'sombra-eterna', 0.05) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0) + (auraAtiva(jogAn)?.lendaria || 0));
+        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + (temPetAtivoAnomalia(jogAn, 'sombra-eterna') ? bonusPetAnomalia(jogAn, 'sombra-eterna', 0.05) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0) + (auraAtiva(jogAn)?.lendaria || 0) + mitAn.lendariaChance);
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
           const lendAn = LENDARIAS_ANOMALIA[Math.floor(Math.random() * LENDARIAS_ANOMALIA.length)];
-          const goldLendAn = lendAn.gold + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'coroa-rei') ? 100 : 0) + (temLojaAnomalia(jogAn, 'exclusivos', 'diamante-vazio') ? 200 : 0) + ouroLendAn.goldLendaria;
+          const goldLendAn = lendAn.gold + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + mitAn.lendariaGold + (temLojaAnomalia(jogAn, 'exclusivos', 'diamante-vazio') ? 200 : 0) + ouroLendAn.goldLendaria;
+          const moedasLendAn = lendAn.moedas + mitAn.lendariaMoedas;
           let extraLendAn = '';
           try {
-            jogAn.moedas = (jogAn.moedas || 0) + lendAn.moedas; jogAn.gold = (jogAn.gold || 0) + goldLendAn; stAn.lendarias++; jogAn.xp = (jogAn.xp || 0) + 300;
+            jogAn.moedas = (jogAn.moedas || 0) + moedasLendAn; jogAn.gold = (jogAn.gold || 0) + goldLendAn; if (mitAn.nomes.length) extraLendAn += `\n${mitAn.nomes.join(' + ')} cobrou tributo da lendária: +${mitAn.lendariaMoedas.toLocaleString('pt-BR')} moedas e +${mitAn.lendariaGold} Gold!`; stAn.lendarias++; jogAn.xp = (jogAn.xp || 0) + 300;
             if (lendAn.pet) {
               const lojaLend = lojaAnomalia(jogAn);
               if (!lojaLend.pets.includes(lendAn.pet) && lojaLend.pets.length < 10) {
@@ -15097,9 +15145,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               } else { jogAn.moedas = (jogAn.moedas || 0) + 3000; extraLendAn = '\n🐾 Você já tinha esse pet — ganhou *3.000 moedas* no lugar!'; }
             }
             if (lendAn.item) { jogAn.inventario[lendAn.item] = (jogAn.inventario[lendAn.item] || 0) + (lendAn.itemQtd || 1); const itLend = LOJA_RPG[lendAn.item]; extraLendAn += `\n🎁 Você ganhou *${lendAn.itemQtd || 1}x ${itLend ? itLend.nome : lendAn.item}*!`; }
-            const novasL = verificarInsigniasAnomalia(jogAn); somarCotaAnomalia(jogAn, lendAn.moedas); salvarRpg(CAMINHO_RPG, RPG); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`;
+            const novasL = verificarInsigniasAnomalia(jogAn); somarCotaAnomalia(jogAn, moedasLendAn); salvarRpg(CAMINHO_RPG, RPG); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`;
           } catch {}
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *${lendAn.titulo}* 🌟\n\n${lendAn.texto}\n\n🪙 Você ganhou *${lendAn.moedas.toLocaleString('pt-BR')} moedas*!\n🌟 Você ganhou *${goldLendAn} Gold*!${extraLendAn}${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *${lendAn.titulo}* 🌟\n\n${lendAn.texto}\n\n🪙 Você ganhou *${moedasLendAn.toLocaleString('pt-BR')} moedas*!\n🌟 Você ganhou *${goldLendAn} Gold*!${extraLendAn}${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `${lendAn.titulo}. ${lendAn.texto}`); } catch {} }
           return;
         }
@@ -15144,6 +15192,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (ef.tipo === 'perde') {
             if (bonusHabilidadeClasse(jogEf0, 'anulacursed') > 0 && Math.random() * 100 < bonusHabilidadeClasse(jogEf0, 'anulacursed')) { anuladoEf = '\n✊ Seu *Imagine Breaker* tocou a maldição... e ela simplesmente deixou de existir!'; apagarPendenteAnomalia(maldicoesAtivas, chatId, remetente, remetenteAlt, chaveEn); }
             else if (bonusOuroLendario(jogEf0).anulaCursed) { anuladoEf = '\n👑 Seu *Amuleto de Ouro Puro* brilhou e anulou a maldição!'; }
+            else if (bonusMiticosExclusivos(jogEf0).anulaCursed > 0 && Math.random() < bonusMiticosExclusivos(jogEf0).anulaCursed) anuladoEf = `\n${bonusMiticosExclusivos(jogEf0).nomes.join(' + ')} destruiu a maldição antes dela te tocar!`;
             else if (temPetAtivoAnomalia(jogEf0, 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogEf0, 'sombra-eterna', 0.75))) anuladoEf = '\n👤 Sua *Sombra Eterna* engoliu a maldição inteira... e arrotou trevas!';
             else if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
             else if (temPetAtivoAnomalia(jogEf0, 'gato') && Math.random() < bonusPetAnomalia(jogEf0, 'gato', 0.5)) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
@@ -15171,7 +15220,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               jog.anomaliaLonga = { tipo: tipoLonga, ate: Date.now() + 3 * 24 * 60 * 60000 };
               resultadoEf += tipoLonga === 'maldicao' ? `\n🌑 *MALDIÇÃO LONGA!* Por 3 dias seus prêmios da anomalia caem 10%. Vê em #maldicao.` : `\n✨ *BÊNÇÃO LONGA!* Por 3 dias seus prêmios da anomalia sobem 10%. Vê em #maldicao.`;
             }
-            if (ef.tipo === 'perde' && !anuladoEf && !temLojaAnomalia(jog, 'exclusivos', 'manto') && Math.random() < 0.3 && !perseguicaoAnomalia.has(chaveEn)) {
+            if (ef.tipo === 'perde' && !anuladoEf && !temLojaAnomalia(jog, 'exclusivos', 'manto') && !bonusMiticosExclusivos(jog).nomes.length && Math.random() < 0.3 && !perseguicaoAnomalia.has(chaveEn)) {
               const entAn = ENTIDADES_ANOMALIA[Math.floor(Math.random() * ENTIDADES_ANOMALIA.length)];
               perseguicaoAnomalia.set(chaveEn, { nome: entAn, ts: Date.now() });
               resultadoEf += `\n👁️ *${entAn} começou a te seguir...* ele vai te perseguir por 10 minutos!`;
@@ -15184,9 +15233,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const idxEvAn = sortearIndiceEventoAnomalia(jogAn);
           const ev = ANOMALIAS[idxEvAn];
           let bonusDiaAn = '';
-          const premioEvAn = 150 + Math.floor(Math.random() * 251);
+          const premioEvAn = 150 + Math.floor(Math.random() * 251) + mitAn.acontecimento;
           try { jogAn.moedas = (jogAn.moedas || 0) + premioEvAn; if (idxEvAn === idxDiaAn) { jogAn.moedas = (jogAn.moedas || 0) + 1000; bonusDiaAn = '\n\n✨ *É A ANOMALIA DO DIA!* +1.000 moedas de bônus!'; } somarCotaAnomalia(jogAn, premioEvAn + (idxEvAn === idxDiaAn ? 1000 : 0)); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${ev}\n\n🪙 Você achou *${premioEvAn} moedas* no meio da anomalia!${bonusDiaAn}`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${ev}\n\n🪙 Você achou *${premioEvAn.toLocaleString('pt-BR')} moedas* no meio da anomalia!${mitAn.nomes.length ? `\n${mitAn.nomes.join(' + ')} farejou o tesouro escondido: +${mitAn.acontecimento.toLocaleString('pt-BR')} moedas!` : ''}${bonusDiaAn}`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, String(ev).replace(/[*_]/g, '')); } catch {} }
         }
         return;
@@ -15642,6 +15691,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         danoB += bonusEquipRpgAnomalia(jogB).danoChefe * 10;
         if (auraAtiva(jogB)?.danoChefe) danoB += auraAtiva(jogB).danoChefe * 5;
         for (const idPetB of petsAtivosAnomalia(jogB)) danoB += Math.floor(poderPet(jogB, idPetB) / 2);
+        danoB += bonusMiticosExclusivos(jogB).chefeMundial;
         danoB = Math.max(10, Math.round(danoB * (0.85 + Math.random() * 0.3)));
         const critB = Math.random() < (statsB.critico || 10) / 100;
         if (critB) danoB = Math.round(danoB * 1.5);
@@ -22598,6 +22648,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '♛🗡️🐉 Os exclusivos míticos foram REFORÇADOS pra valer o preço! *Coroa do Rei* (2,5 mi), *Lâmina da Entidade* (1,75 mi) e *Dragão Sombrio* (1,5 mi) agora são os itens mais fortes da Sants: enigmas/escapes/labirinto pagando dezenas de milhares, +lendária e drop, maldição anulada, entidade nunca rouba, chefe e ondas com dano/absorção enormes e prêmio do chefe maior. Vê na #lojaanomalia!' },
           { data: '2026-12-14', texto: '😈 DEMÔNIOS chegaram na anomalia! Lúcifer, Belzebu, Asmodeus, Abaddon, Mammon, Lilith, Legião e Mefistófeles — acontecimentos, enigmas, labirintos (Círculo de Invocação, Encruzilhada do Pacto, Tribunal do Inferno, Catedral Profanada), efeitos cursed e 4 chefes demoníacos novos no #chefe e nas #ondas! Não assina nada sem ler 📜' },
           { data: '2026-12-14', texto: '👤 PET MÍTICO novo na #lojaanomalia: *Sombra Eterna* (750.000 moedas)! +30% de final bom, enigmas +10.000, escapes +15.000, +5% lendária, +15 XP por anomalia, drop 25%, anula maldição, espanta entidade e ataca chefe/ondas absorvendo dano. O pet mais forte da Sants 🌌' },
           { data: '2026-12-14', texto: '📋 #menu agora é CLICÁVEL! Toca no botão, escolhe o menu na lista (anomalia, jogos, gold, adm, família...) e ele abre na hora — sem escrever menu por menu. Escrever o comando continua funcionando!' },
