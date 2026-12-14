@@ -19869,7 +19869,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         } else gif = await buscarGifAcao(comando);
         if (gif) {
           try {
-            await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined, caption: textoAcao, mentions: [remetente, alvoAcao] }, { quoted: msg });
+            await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined }, { quoted: msg });
+            await responder(textoAcao, { mentions: [remetente, alvoAcao] });
             return;
           } catch {}
         }
