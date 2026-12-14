@@ -9896,6 +9896,13 @@ const GIFS_TENOR_FAMILIA = {
     'https://media.tenor.com/6UgxBeM0SyMAAAAC/anime.gif',
     'https://media.tenor.com/7oDs8Q4UdRkAAAAC/aaaa.gif',
   ],
+  mordida: [
+    'https://media.tenor.com/0uRmrUvyZFEAAAAC/vamp-vampire-bite.gif',
+    'https://media.tenor.com/1AxqGIb7VP8AAAAC/call-of-the-night-yofukashi-no-uta.gif',
+    'https://media.tenor.com/2Q5mG_lvFI0AAAAC/vnc-vanitas.gif',
+    'https://media.tenor.com/3lz4gjb3q-QAAAAC/moka-bite.gif',
+    'https://media.tenor.com/1egHkU3e_8cAAAAC/girl-bite.gif',
+  ],
   tenor_risada: [
     'https://media.tenor.com/0CmFMbcGVKUAAAAC/spy-x-family-anime.gif',
     'https://media.tenor.com/2WoI87lUeIsAAAAC/frieren-frieren-haha.gif',
@@ -10016,7 +10023,7 @@ async function buscarGifAcao(comando, opcoes = {}) {
     }
   } catch {}
   let urlDireta = GIF_URL_PRESENTE[comando];
-  const listaTenor = GIFS_TENOR_FAMILIA[comando];
+  const listaTenor = GIFS_TENOR_FAMILIA[comando === 'morder' ? 'mordida' : comando];
   if (listaTenor && listaTenor.length) {
     const evitarC = opcoes.evitarUrls || [];
     const dispC = listaTenor.filter((u) => !evitarC.includes(u));
