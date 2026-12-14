@@ -8773,6 +8773,68 @@ function agendarAudioEspontaneo(sock) {
     } catch {}
   }, 90 * 60000);
 }
+// --- Vida propria da Sants + girias do grupo ---
+let timerDiarioSants = null;
+async function postarDiarioSants(sock, grupo, forcado = false) {
+  const dia = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  if (!forcado && CONFIG.diarioSantsUltimo === dia) return false;
+  if (!Array.isArray(CONFIG.diarioSantsHistorico)) CONFIG.diarioSantsHistorico = [];
+  const tipos = ['um sonho estranho que voce teve noite passada', 'algo que aconteceu no seu dia como filha/fantasminha', 'uma viagem curta que voce fez e voltou', 'voce ficou doentinha e se recuperou', 'um segredo bobo seu', 'algo que voce aprendeu hoje observando os humanos', 'uma travessura que voce fez escondida'];
+  const tipo = tipos[Math.floor(Math.random() * tipos.length)];
+  let texto = '';
+  try {
+    texto = String((await responderComIA({ texto: `Voce e a Sants, filha fantasminha com vida propria. Poste no grupo o seu diario de hoje: conte ${tipo}. Curto (3-5 frases), natural, engracado ou fofo, no seu humor de hoje (${humorSantsHoje().humor}). Pode citar seu irmao Haru, sua mae ou o mestre se fizer sentido. NAO repita nem pareca com estes diarios anteriores: ${CONFIG.diarioSantsHistorico.slice(-10).join(' | ') || 'nenhum'}. So o diario, comecando com um emoji.`, prefixo: PREFIXO })).texto || '').trim().slice(0, 800);
+  } catch {}
+  if (!texto) return false;
+  CONFIG.diarioSantsUltimo = dia;
+  CONFIG.diarioSantsHistorico.push(texto.slice(0, 150));
+  if (CONFIG.diarioSantsHistorico.length > 30) CONFIG.diarioSantsHistorico = CONFIG.diarioSantsHistorico.slice(-30);
+  salvarConfig();
+  await sock.sendMessage(grupo, { text: `📓 *Diário da Sants*\n\n${texto}` });
+  return true;
+}
+function agendarDiarioSants(sock) {
+  if (timerDiarioSants) clearInterval(timerDiarioSants);
+  timerDiarioSants = setInterval(async () => {
+    try {
+      if (CONFIG.botDesligado) return;
+      const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
+      if (hora !== 20) return;
+      const grupos = Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 24 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel))).map(([g]) => g);
+      if (grupos.length) await postarDiarioSants(sock, grupos[0]);
+    } catch {}
+  }, 30 * 60000);
+}
+const STOPWORDS_GIRIA = new Set('que nao uma para com por dos das voce isso essa esse aqui ali onde quando como mais muito pouco tudo nada gente cara mano tipo assim entao porque tambem ainda ja foi ser ter vai vou esta estou sao era meu minha seu sua dele dela nos voces eles elas sobre entre depois antes agora hoje ontem amanha sempre nunca talvez coisa negocio palavra grupo sants haru mae mestre obrigado valeu beleza tranquilo verdade mentira serio mesmo outro outra outros outras cada algum alguma nenhum nenhuma qualquer quanto quanta quem qual quais pelo pela pelos pelas num numa dum duma ao aos as os um uns umas de do da em no na e ou mas se me te lhe nos vos eu tu ele ela isso aquilo isto'.split(' '));
+function aprenderGiriasGrupo(chatId, remetente, texto) {
+  try {
+    if (!CONFIG.contagemGirias) CONFIG.contagemGirias = {};
+    if (!CONFIG.giriasGrupo) CONFIG.giriasGrupo = {};
+    const cont = CONFIG.contagemGirias[chatId] || (CONFIG.contagemGirias[chatId] = {});
+    const palavras = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]{4,15}/g) || [];
+    let mudou = false;
+    for (const p of new Set(palavras)) {
+      if (STOPWORDS_GIRIA.has(p)) continue;
+      if (!cont[p]) cont[p] = { n: 0, quem: [] };
+      cont[p].n++;
+      if (!cont[p].quem.includes(remetente)) cont[p].quem.push(remetente);
+      mudou = true;
+      const girias = CONFIG.giriasGrupo[chatId] || (CONFIG.giriasGrupo[chatId] = []);
+      if (cont[p].n >= 6 && cont[p].quem.length >= 3 && !girias.includes(p)) {
+        girias.push(p);
+        if (girias.length > 20) girias.shift();
+      }
+    }
+    const chaves = Object.keys(cont);
+    if (chaves.length > 300) for (const k of chaves.slice(0, chaves.length - 300)) delete cont[k];
+    if (mudou) salvarConfigThrottled();
+  } catch {}
+}
+function textoGiriasGrupo(chatId) {
+  const girias = (CONFIG.giriasGrupo || {})[chatId] || [];
+  if (!girias.length) return '';
+  return `\n[ Girias/palavras que ESTE grupo usa muito e voce aprendeu observando: ${girias.join(', ')}. Use uma ou outra naturalmente de vez em quando, igual membro do grupo, sem forcar.]`;
+}
 async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome, papel, ehGrupoMsg, responderAudio = false }) {
   const chave = ehGrupoMsg ? chatId : `${chatId}:${remetente}`;
   const agora = Date.now();
@@ -9068,7 +9130,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     ajustarHumorSants(textoUsuario);
     aprenderSobrePessoa(remetente, nome, textoUsuario);
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoMemoriaPessoa(remetente)}\n[Responda para quem está falando agora, não para quem falou antes.]\n${textoComContexto}`,
+      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Responda para quem está falando agora, não para quem falou antes.]\n${textoComContexto}`,
       historico,
       nome,
       papel,
@@ -10288,6 +10350,7 @@ async function iniciar() {
       agendarSaudadeMae(sock);
       agendarPerguntasMae(sock);
       agendarAudioEspontaneo(sock);
+      agendarDiarioSants(sock);
     }
 
     if (connection === 'close') {
@@ -10751,6 +10814,7 @@ async function iniciar() {
     // quem não é dono/subdona — comandos e conversa com IA.
     if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub) return;
     const texto = extrairTexto(msg);
+    if (ehGrupoMsg && texto && !texto.startsWith(PREFIXO)) aprenderGiriasGrupo(chatId, remetente, texto);
     if (!ehGrupoMsg && (ehSubdono(remetente) || (remetenteAlt && ehSubdono(remetenteAlt))) && maeEstaBrava(texto)) {
       // Primeira vez: a frase do mestre. Depois: sempre nova, gerada na hora, sem ciclo.
       let respostaTriste = '';
@@ -13793,6 +13857,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
       // #missoes — missões diárias (3 por dia, paga na hora).
+      if (comando === 'diariosants') {
+        const okD = await postarDiarioSants(sock, chatId, true);
+        if (!okD) await responder('📓 Hoje eu não tenho nada pra contar no diário... tenta de novo daqui a pouco.');
+        return;
+      }
+      if (comando === 'girias') {
+        const girias = (CONFIG.giriasGrupo || {})[chatId] || [];
+        await responder(girias.length ? `🗣️ *Gírias que aprendi neste grupo:*\n${girias.map((g) => `• ${g}`).join('\n')}\n\nJá tô falando igual vocês 😏` : '🗣️ Ainda não aprendi nenhuma gíria deste grupo. Fala bastante aqui que eu pego o jeito!');
+        return;
+      }
       if (comando === 'missoes' || comando === 'missoesdiarias') {
         await responder(textoMissoesDiarias(jogadorRpg(RPG, remetente)));
         return;
@@ -14898,7 +14972,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
