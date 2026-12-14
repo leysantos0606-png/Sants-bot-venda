@@ -10023,7 +10023,7 @@ async function buscarGifAcao(comando, opcoes = {}) {
     }
   } catch {}
   let urlDireta = GIF_URL_PRESENTE[comando];
-  const listaTenor = GIFS_TENOR_FAMILIA[comando === 'morder' ? 'mordida' : comando];
+  const listaTenor = GIFS_TENOR_FAMILIA[comando];
   if (listaTenor && listaTenor.length) {
     const evitarC = opcoes.evitarUrls || [];
     const dispC = listaTenor.filter((u) => !evitarC.includes(u));
