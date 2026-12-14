@@ -42,6 +42,36 @@ function secaoMenu(titulo, linhas) {
 }
 
 // ---------------------------------------------------------------------------
+// Menus clicáveis (#menu com lista, igual aos botões do #play): catálogo
+// dos submenus. O clique volta como id "menuabrir:<comando>" e o index.js
+// reemite como se a pessoa tivesse escrito o comando — os comandos
+// escritos continuam funcionando igual.
+// ---------------------------------------------------------------------------
+export const MENUS_CLICAVEIS = [
+  { secao: '👻 Jogar', itens: [
+    { comando: 'menuanomalia', titulo: '👻 Anomalia', descricao: 'Jogar, classes, loja, chefe e ranking' },
+    { comando: 'menujogos', titulo: '🕹️ Jogos', descricao: 'Among Us, Lobisomem, Uno e muito mais' },
+    { comando: 'menugold', titulo: '🌟 Gold', descricao: 'Loja dourada, câmbio, cassino e ranks' },
+    { comando: 'brincadeiras', titulo: '🎲 Brincadeiras', descricao: 'Rankings, medidores e diversão' },
+  ] },
+  { secao: '🏮 Grupo e família', itens: [
+    { comando: 'menuadm', titulo: '🛡️ Admin', descricao: 'Comandos de admin do grupo' },
+    { comando: 'interacoesfamilia', titulo: '💕 Família', descricao: 'Interações de mãe/pai e filha' },
+    { comando: 'menualuguel', titulo: '🏠 Aluguel', descricao: 'Aluguel da Sants por dias' },
+  ] },
+  { secao: '🧰 Ferramentas', itens: [
+    { comando: 'menufigurinhas', titulo: '🖼️ Figurinhas', descricao: 'Tudo de figurinha' },
+    { comando: 'menudownload', titulo: '⬇️ Downloads', descricao: 'Baixar TikTok, Instagram e YouTube' },
+    { comando: 'menuutilidades', titulo: '🧰 Utilidades', descricao: 'TTS, traduzir, clima, QR e edição' },
+  ] },
+  { secao: '👻 Sants', itens: [
+    { comando: 'menu', titulo: '🏮 Menu principal', descricao: 'Voltar pro começo' },
+    { comando: 'menudono', titulo: '👑 Dono', descricao: 'Comandos do dono do bot' },
+    { comando: 'novidades', titulo: '✨ Novidades', descricao: 'O que chegou de novo na Sants' },
+  ] },
+];
+
+// ---------------------------------------------------------------------------
 // Menu Anomalia — organizado no mesmo estilo dos outros menus.
 // ---------------------------------------------------------------------------
 export function textoMenuAnomalia(prefixo = '!', dono = null) {

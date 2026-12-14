@@ -69,6 +69,7 @@ import {
   textoMenuDono,
   textoMenuAnomalia,
   textoMenuJogos,
+  MENUS_CLICAVEIS,
   textoDono,
   comPrefixo,
   textoChegadaDona,
@@ -1165,6 +1166,73 @@ async function enviarBotoesPlay(sock, chatId, msg, busca, info = null) {
     });
   } catch {
     await sock.sendMessage(chatId, { text: corpo }, { quoted: msg }).catch(() => {});
+  }
+}
+
+// Menus clicáveis: lista (single_select) igual ao mecanismo de botões do
+// #play. Clicar num menu volta como id "menuabrir:<comando>" e a entrada
+// reemite como comando escrito. Se o interativo falhar, devolve false e
+// quem chamou cai pro texto normal.
+const COMANDOS_MENU_CLICAVEL = new Set(
+  MENUS_CLICAVEIS.flatMap((s) => s.itens.map((i) => i.comando)),
+);
+async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
+  const corpo = opcoes.corpo || '👻🏮 *SANTS BOT* 🏮👻\n\nToca no botão abaixo e escolhe o menu que você quer — sem precisar escrever nada! 👇';
+  const botoes = [{
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: opcoes.tituloBotao || '📋 Abrir menus',
+      sections: MENUS_CLICAVEIS.map((s) => ({
+        title: s.secao,
+        rows: s.itens.map((i) => ({
+          title: i.titulo,
+          description: i.descricao,
+          id: `menuabrir:${i.comando}`,
+        })),
+      })),
+    }),
+  }];
+  try {
+    let header = null;
+    if (opcoes.foto) {
+      try {
+        const midia = await prepareWAMessageMedia(
+          { image: opcoes.foto },
+          { upload: sock.waUploadToServer },
+        );
+        if (midia?.imageMessage) {
+          header = {
+            title: '👻🏮 SANTS BOT 🏮👻',
+            subtitle: 'Escolhe um menu',
+            hasMediaAttachment: true,
+            imageMessage: midia.imageMessage,
+          };
+        }
+      } catch (e) { console.error('Foto do menu clicável falhou:', e?.message || e); }
+    }
+    const conteudo = generateWAMessageFromContent(chatId, {
+      viewOnceMessage: { message: { interactiveMessage: {
+        ...(header ? { header } : {}),
+        body: { text: corpo },
+        footer: { text: 'SANTS BOT 👻' },
+        ...(opcoes.mentions?.length ? { contextInfo: { mentionedJid: opcoes.mentions } } : {}),
+        nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
+      } } },
+    }, { quoted: msg });
+    await sock.relayMessage(chatId, conteudo.message, {
+      messageId: conteudo.key.id,
+      additionalNodes: [{
+        tag: 'biz', attrs: {}, content: [{
+          tag: 'interactive', attrs: { type: 'native_flow', v: '1' }, content: [{
+            tag: 'native_flow', attrs: { v: '9', name: 'mixed' },
+          }],
+        }],
+      }],
+    });
+    return true;
+  } catch (e) {
+    console.error('Menu clicável falhou:', e?.message || e);
+    return false;
   }
 }
 
@@ -11567,6 +11635,38 @@ async function iniciar() {
     if (msg.key.remoteJid === 'status@broadcast') return;
 
     const chatId = msg.key.remoteJid; // conversa (grupo ou privado)
+    // Clique na lista de menus (#menu clicável): reemite como comando
+    // escrito, igual ao clique nos botões do play.
+    {
+      let mM = msg.message || {};
+      for (let i = 0; i < 4; i++) {
+        const dentroM = mM.viewOnceMessage?.message || mM.viewOnceMessageV2?.message || mM.ephemeralMessage?.message || mM.deviceSentMessage?.message;
+        if (!dentroM) break;
+        mM = dentroM;
+      }
+      const respM = mM.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
+        || mM.buttonsResponseMessage?.selectedButtonId
+        || mM.listResponseMessage?.singleSelectReply?.selectedRowId || '';
+      let idMenu = '';
+      try { idMenu = JSON.parse(respM)?.id || ''; } catch { idMenu = String(respM || ''); }
+      if (!idMenu.startsWith('menuabrir:')) {
+        const mJsonM = JSON.stringify(mM).match(/menuabrir:([a-z]+)/i);
+        if (mJsonM && (mM.interactiveResponseMessage || mM.buttonsResponseMessage || mM.listResponseMessage)) {
+          idMenu = `menuabrir:${mJsonM[1].toLowerCase()}`;
+        }
+      }
+      const comandoMenu = idMenu.startsWith('menuabrir:') ? idMenu.split(':')[1] : null;
+      if (comandoMenu && COMANDOS_MENU_CLICAVEL.has(comandoMenu)) {
+        console.log('Menu clicável:', comandoMenu);
+        sock.ev.emit('messages.upsert', { messages: [{
+          key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `menubotao-${Date.now()}` },
+          pushName: msg.pushName,
+          messageTimestamp: Math.floor(Date.now() / 1000),
+          message: { conversation: `${PREFIXO}${comandoMenu}` }, __quoted: msg,
+        }] });
+        return;
+      }
+    }
     // Clique nos botões do play: trata logo na entrada, antes de
     // qualquer trava, e reemite como comando de play com formato.
     {
@@ -11579,7 +11679,7 @@ async function iniciar() {
       const respB = mB.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
         || mB.buttonsResponseMessage?.selectedButtonId || '';
       let formatoB = null;
-      try { formatoB = JSON.parse(respB)?.id?.split(':')[1] || null; } catch {}
+      try { const idB = JSON.parse(respB)?.id || ''; if (idB.startsWith('playformato:')) formatoB = idB.split(':')[1] || null; } catch {}
       if (!formatoB) {
         const corpoB = String(mB.interactiveResponseMessage?.body?.text || mB.buttonsResponseMessage?.selectedDisplayText || mB.templateButtonReplyMessage?.selectedDisplayText || '');
         const mCorpoB = corpoB.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\b(audio|video|documento)\b/i);
@@ -13177,7 +13277,7 @@ async function iniciar() {
       const respBotao = mBotao.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
         || mBotao.buttonsResponseMessage?.selectedButtonId || '';
       let formatoEscolhido = null;
-      try { formatoEscolhido = JSON.parse(respBotao)?.id?.split(':')[1] || null; } catch {}
+      try { const idBotao = JSON.parse(respBotao)?.id || ''; if (idBotao.startsWith('playformato:')) formatoEscolhido = idBotao.split(':')[1] || null; } catch {}
       if (!formatoEscolhido && String(respBotao).startsWith('playformato:')) formatoEscolhido = String(respBotao).split(':')[1];
       if (!formatoEscolhido) {
         const corpoBotao = String(mBotao.interactiveResponseMessage?.body?.text || mBotao.buttonsResponseMessage?.selectedDisplayText || '');
@@ -14305,10 +14405,20 @@ async function iniciar() {
     };
 
     try {
-      // !menu e !ajuda — com a foto do poster Sants
+      // !menu e !ajuda — lista clicável de submenus (igual aos botões
+      // do #play); se o interativo falhar, cai pra foto + texto de sempre.
       if (comando === 'menu' || comando === 'ajuda') {
         const fotoMenu = await obterFotoMenu();
         const mencoesMenu = CONFIG.dono ? [CONFIG.dono] : [];
+        const corpoMenuClicavel = [
+          '👻🏮 *SANTS BOT* 🏮👻',
+          CONFIG.dono ? `👑 Dono: @${String(CONFIG.dono).split('@')[0]}` : null,
+          '',
+          'Toca no botão abaixo e escolhe o menu que você quer — sem precisar escrever nada! 👇',
+          '',
+          `_Prefere escrever? ${PREFIXO}menuanomalia, ${PREFIXO}menujogos, ${PREFIXO}menugold... continua funcionando._`,
+        ].filter(Boolean).join('\n');
+        if (await enviarListaMenus(sock, chatId, msg, { corpo: corpoMenuClicavel, foto: fotoMenu, mentions: mencoesMenu })) return;
         if (fotoMenu) {
           try {
             await sock.sendMessage(
@@ -14331,6 +14441,7 @@ async function iniciar() {
       if (comando === 'menuadm' || comando === 'adm') {
         const mencoesAdm = CONFIG.dono ? [CONFIG.dono] : [];
         await responder(textoMenuAdm(CONFIG.dono, PREFIXO), { mentions: mencoesAdm });
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
 
@@ -14345,6 +14456,7 @@ async function iniciar() {
         }
         const mencoesBrinc = CONFIG.dono ? [CONFIG.dono] : [];
         await responder(textoMenuBrincadeiras(CONFIG.dono, PREFIXO), { mentions: mencoesBrinc });
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
 
@@ -14394,6 +14506,7 @@ async function iniciar() {
       if (comando === 'menudono' || comando === 'dono2') {
         const mencoesDono = CONFIG.dono ? [CONFIG.dono] : [];
         await responder(textoMenuDono(CONFIG.dono, PREFIXO), { mentions: mencoesDono });
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
 
@@ -14403,6 +14516,7 @@ async function iniciar() {
         const mencoesAluguel = CONFIG.dono ? [CONFIG.dono] : [];
         const listaAlugueis = souDono ? await montarListaAlugueis() : null;
         await responder(textoMenuAluguel(CONFIG.dono, PREFIXO, listaAlugueis), { mentions: mencoesAluguel });
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
 
@@ -14539,6 +14653,7 @@ async function iniciar() {
       }
       if (comando === 'menufigurinhas' || comando === 'menufigurinha' || comando === 'menufig' || comando === 'figmenu') {
         await responder(textoMenuFigurinhas(CONFIG.dono, PREFIXO), { mentions: CONFIG.dono ? [CONFIG.dono] : [] });
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
 
@@ -14546,16 +14661,19 @@ async function iniciar() {
       if (comando === 'menudownload') {
         const mencoesDownload = CONFIG.dono ? [CONFIG.dono] : [];
         await responder(textoMenuDownload(CONFIG.dono, PREFIXO), { mentions: mencoesDownload });
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
 
       // !menuutilidades
       if (comando === 'menugold') {
         await responder(textoMenuGold(CONFIG.dono, PREFIXO), { mentions: CONFIG.dono ? [CONFIG.dono] : [] });
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
       if (comando === 'menuutilidades' || comando === 'menuutil') {
         await responder(textoMenuUtilidades(CONFIG.dono, PREFIXO), { mentions: CONFIG.dono ? [CONFIG.dono] : [] });
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
 
@@ -15153,6 +15271,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '┃ ╰───────────────',
           '╰─「 💗 sem perder ponto de casal 」',
         ].join('\n'));
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
       // Interacoes mae/pai e filha (so dono/subdona).
@@ -15449,10 +15568,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // #menuanomalia — menu de tudo da anomalia.
       if (comando === 'menuanomalia') {
         await responder(textoMenuAnomalia(PREFIXO, CONFIG.dono));
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
       if (comando === 'menujogos') {
         await responder(textoMenuJogos(CONFIG.dono, PREFIXO));
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
       // #investigar — cacada fantasma estilo Phasmophobia: 3 evidencias.
@@ -22289,6 +22410,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '📋 #menu agora é CLICÁVEL! Toca no botão, escolhe o menu na lista (anomalia, jogos, gold, adm, família...) e ele abre na hora — sem escrever menu por menu. Escrever o comando continua funcionando!' },
           { data: '2026-12-14', texto: '✅ Grupo com aprovação de entrada: se o dono ou a subdona pedir pra entrar pelo link, eu aprovo na hora (preciso ser admin)! Também dá pra pedir no meu PV: "aceita eu no grupo X" ou #aceitargrupo <nome>' },
           { data: '2026-12-14', texto: '🔗 Agora eu mando link de grupo no PV! Dono/subdona fala "me manda o link do grupo poing" ou usa #linkgrupo <nome> que eu procuro o grupo pelo nome e mando o convite (preciso ser admin dele)' },
           { data: '2026-12-14', texto: '⚡ ACADEMY CITY chegou na anomalia! 10 classes novas de Toaru no #rolarclasse: Index, Stiyl, Kuroko (Teleport), Touma (Imagine Breaker anula cursed!), Misaki (Mental Out), Gunha, Mugino, Kanzaki, Mikoto Railgun e Kakine Dark Matter — habilidades de verdade! + acontecimentos, enigmas, labirintos e chefes de Academy City, e armas drop-only novas (Moeda da Railgun, Gungnir de Othinus...)' },
@@ -22340,6 +22462,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '👻 *Novidades da Sants*', '',
           ...(recentes.length ? recentes.map((n) => n.texto) : ['Nenhuma novidade nos últimos 7 dias, mortal. 👻']),
         ].join('\n'));
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
       if (comando === 'mural' || comando === 'vergonha') {
