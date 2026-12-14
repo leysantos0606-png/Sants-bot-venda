@@ -9939,7 +9939,7 @@ async function enviarFigurinhaConversa(sock, chatId, msg, texto) {
  * Se a API ou a conversão falhar (ou a ação não tiver GIF), o handler
  * manda só o texto — a brincadeira nunca quebra por causa do GIF.
  */
-async function buscarGifAcao(comando) {
+async function buscarGifAcao(comando, opcoes = {}) {
   // GIF personalizado do dono (!setgif) tem prioridade sobre a API.
   try {
     const videoCustom = path.join(PASTA_GIF_CUSTOM, `${comando}.mp4`);
@@ -9953,8 +9953,7 @@ async function buscarGifAcao(comando) {
   const categoria = urlDireta ? comando : GIF_ACAO[comando];
   if (!categoria) return null;
   // Cache: se já tem um GIF convertido dessa categoria, usa direto.
-  const emCache = lerCacheGif(categoria);
-  if (emCache) return emCache;
+  if (!opcoes.semCache) { const emCache = lerCacheGif(categoria); if (emCache) return emCache; }
   const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const tmpGif = path.join(__dirname, `.gif-acao-${sufixo}.gif`);
   const tmpMp4 = path.join(__dirname, `.gif-acao-${sufixo}.mp4`);
@@ -9966,6 +9965,11 @@ async function buscarGifAcao(comando) {
       if (!res.ok) return null;
       const dados = await res.json();
       url = dados?.results?.[0]?.url;
+      if (url && opcoes.evitarUrls && opcoes.evitarUrls.includes(url)) {
+        const res2 = await fetch(`https://nekos.best/api/v2/${categoria}?amount=5`, { signal: AbortSignal.timeout(8000) });
+        if (res2.ok) { const d2 = await res2.json(); const nova = (d2?.results || []).map((r) => r.url).find((u) => u && !opcoes.evitarUrls.includes(u)); if (nova) url = nova; }
+      }
+      if (url && opcoes.registrarUrl) opcoes.registrarUrl(url);
     }
     if (!url) return null;
     const gif = await fetch(url, { signal: AbortSignal.timeout(15000) });
@@ -19621,7 +19625,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         ultimoMedidor.set(chatId, { nome: MEDIDORES[comando], pct: pctMedidor, alvo: alvoMedidor, quando: Date.now() });
         // Todos os medidores vão com GIF junto da porcentagem.
         {
-          const gif = await buscarGifAcao(comando);
+          let gif;
+        if (carinhoFamilia) {
+          if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
+          gif = await buscarGifAcao(comando, { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } });
+        } else gif = await buscarGifAcao(comando);
           if (gif) {
             try {
               await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined, caption: textoMedidor, mentions: [alvoMedidor] }, { quoted: msg });
