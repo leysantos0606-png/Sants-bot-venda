@@ -19837,7 +19837,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const total = premiarCasal(remetente, alvoAcao, pontosAcaoCasal, { interacoes: 1 });
           bonusCasal = `\n💕 +${pontosAcaoCasal} pontos de casal (${total} no total)`;
         }
-        let textoAcao = `╭─「 💘 𝐀𝐂̧𝐀̃𝐎 💘 」\n┃ 💕 @${remetente.split('@')[0]} ${ACOES[comando]} @${alvoAcao.split('@')[0]}${bonusCasal ? `\n┃${bonusCasal.replace('\n', '')}` : ''}\n╰───────────────`;
+        let textoAcao = '╭─「 💘 AÇÃO 💘 」\n┃ 💕 @' + remetente.split('@')[0] + ' ' + ACOES[comando] + ' @' + alvoAcao.split('@')[0] + (bonusCasal ? '\n┃' + bonusCasal.trim() : '') + '\n╰───────────────';
+
+
+
+
         if (carinhoFamilia) {
           const quemFamilia = souDono ? 'mestre' : 'mãe';
           const deQuemFamilia = souDono ? 'do mestre' : 'da mãe';
