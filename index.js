@@ -9130,7 +9130,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     ajustarHumorSants(textoUsuario);
     aprenderSobrePessoa(remetente, nome, textoUsuario);
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Responda para quem está falando agora, não para quem falou antes.]\n${textoComContexto}`,
+      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar.]\n[Responda para quem está falando agora, não para quem falou antes.]\n${textoComContexto}`,
       historico,
       nome,
       papel,
