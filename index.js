@@ -11723,7 +11723,8 @@ async function iniciar() {
       const prefEscLink = PREFIXO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const mCmdLink = tLinkNorm.match(new RegExp(`^${prefEscLink}linkgrupo(?:\\s+(.+))?$`));
       const mNatLink = tLinkNorm.match(/\b(?:me\s+)?(?:manda|envia|passa|quero|preciso(?:\s+de)?|qual(?:\s+e)?)\b[^.!?]*?\blink\s+(?:de\s+convite\s+)?(?:do|da|de)\s+grupo\s+(.+)$/)
-        || tLinkNorm.match(/^link\s+(?:de\s+convite\s+)?(?:do|da|de)\s+grupo\s+(.+)$/);
+        || tLinkNorm.match(/^link\s+(?:de\s+convite\s+)?(?:do|da|de)\s+grupo\s+(.+)$/)
+        || (!ehGrupoMsg && souDonoOuSub ? tLinkNorm.match(/\b(?:me\s+)?(?:manda|envia|passa|quero)\b[^.!?]*?\blink\s+(?:do|da|de)\s+(.+)$/) : null);
       if (!CONFIG.botDesligado && !pedidoProIrmao && (mCmdLink || mNatLink)
         && (!ehGrupoMsg || souDonoOuSub || mCmdLink)) {
         const destinoLink = ehGrupoMsg ? (remetenteAlt || remetente) : chatId;
