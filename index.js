@@ -9174,6 +9174,12 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       contextoJogo = `[Contexto de jogo: a pessoa está reagindo à ANOMALIA que você acabou de gerar pra ela no comando #anomalia (acontecimento de terror/enigma/labirinto de escolhas/efeito cursed). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja como a Sants que criou a anomalia: zoa, assusta de brincadeira, comenta o que aconteceu no jogo. NÃO pergunte o que o mestre ou o Haru fizeram, NÃO finja que não sabe do que ela tá falando.]\n`;
     } else if (/AKINATOR|Pergunta \d+|palpite/i.test(textoCitadaCtx) || jogosAkinator.has(chaveJogoCtx)) {
       contextoJogo = `[Contexto de jogo: a pessoa está no meio do jogo Akinator com você (você adivinhando o personagem dela). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja dentro do jogo, sem esquecer dele.]\n`;
+    } else if (citadaCtx.videoMessage || citadaCtx.imageMessage || citadaCtx.stickerMessage) {
+      const participanteCitadaM = contextoDaMensagem(msg)?.participant;
+      const citadaEhMinhaM = participanteCitadaM && [sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(participanteCitadaM, idBot));
+      contextoJogo = citadaEhMinhaM
+        ? '[A pessoa está reagindo a um GIF/mídia que VOCÊ mandou. O comentário dela é sobre o GIF/personagem, não necessariamente sobre você.]\n'
+        : '[A pessoa está reagindo a um GIF/mídia de outra pessoa. O comentário dela é sobre o GIF/personagem citado, NÃO sobre você — não tome pra si.]\n';
     } else if (textoCitadaCtx) {
       // Citação genérica: a pessoa marcou uma mensagem (quase sempre da
       // Sants) e reagiu a ela. Sem isso a IA não sabe do que ela tá
