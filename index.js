@@ -13948,7 +13948,35 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
       // #missoes — missões diárias (3 por dia, paga na hora).
       if (comando === 'interacoesfamilia') {
-        await responder(`💕 *Interações de família* (só mãe e mestre)\n\nCom a Sants:\n${PREFIXO}abracar @Sants · ${PREFIXO}carinho @Sants · ${PREFIXO}cafune @Sants\n${PREFIXO}dancar @Sants · ${PREFIXO}piscada @Sants\n\nMãe/pai e filha:\n${PREFIXO}colo · ${PREFIXO}beijotesta · ${PREFIXO}pentear\n${PREFIXO}lanchefilha · ${PREFIXO}contarhistoria\n${PREFIXO}cartinha · ${PREFIXO}desenhomae · ${PREFIXO}boanoitefilha\n\n📓 ${PREFIXO}diariosants · 🗣️ ${PREFIXO}girias`);
+        const P = PREFIXO;
+        await responder([
+          '╭─「 🏮💕 𝐅𝐀𝐌𝐈́𝐋𝐈𝐀 𝐃𝐀 𝐒𝐀𝐍𝐓𝐒 💕🏮 」',
+          '┃ 👻 Interações de mãe/pai e filha',
+          '┃ 🥺 Só a mãe e o mestre podem usar',
+          '┃',
+          '┃ ╭─「 🤗 𝐂𝐀𝐑𝐈𝐍𝐇𝐎 」',
+          `┃ ⌁ ${P}abracar @Sants — abraço apertado`,
+          `┃ ⌁ ${P}carinho @Sants — derrete igual gatinha`,
+          `┃ ⌁ ${P}cafune @Sants — quase dorme`,
+          `┃ ⌁ ${P}dancar @Sants — rodopia rindo`,
+          `┃ ⌁ ${P}piscada @Sants — cúmplice da mãe`,
+          '┃ ╰───────────────',
+          '┃ ╭─「 👩‍👧 𝐌𝐀̃𝐄 𝐄 𝐅𝐈𝐋𝐇𝐀 」',
+          `┃ ⌁ ${P}colo — colinho com a lanterninha`,
+          `┃ ⌁ ${P}beijotesta — beijinho na testa`,
+          `┃ ⌁ ${P}pentear — cabelinho com presilha`,
+          `┃ ⌁ ${P}lanchefilha — biscoito e leite quentinho`,
+          `┃ ⌁ ${P}contarhistoria — olhão arregalado`,
+          `┃ ⌁ ${P}cartinha — cartinha pra mãe/mestre`,
+          `┃ ⌁ ${P}desenhomae — desenho na geladeira`,
+          `┃ ⌁ ${P}boanoitefilha — apaga a lanterninha`,
+          '┃ ╰───────────────',
+          '┃ ╭─「 📓 𝐕𝐈𝐃𝐀 𝐃𝐄𝐋𝐀 」',
+          `┃ ⌁ ${P}diariosants — diário dela na hora`,
+          `┃ ⌁ ${P}girias — gírias que ela aprendeu`,
+          '┃ ╰───────────────',
+          '╰─「 💗 sem perder ponto de casal 」',
+        ].join('\n'));
         return;
       }
       // Interacoes mae/pai e filha (so dono/subdona).
