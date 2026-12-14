@@ -14823,7 +14823,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         // Nao comeca com outro 1/2/3 pendente (chefe/labirinto/enigma) pra nao roubar a resposta.
         const chavesOd = [`${chatId}:${remetente}`, ...(remetenteAlt ? [`${chatId}:${remetenteAlt}`] : [])];
-        if (chavesOd.some((k) => chefesAnomalia.has(k) || escolhasPendentes.has(k) || enigmasPendentes.has(k) || vigiasTrabalho.has(k))) {
+        const pendenteVivoOd = (mapa) => chavesOd.some((k) => { const v = mapa.get(k); return v && Date.now() - (v.ts || v.ultimaJogada || v.inicio || 0) < 10 * 60000; });
+        if (pendenteVivoOd(chefesAnomalia) || pendenteVivoOd(escolhasPendentes) || pendenteVivoOd(enigmasPendentes) || pendenteVivoOd(vigiasTrabalho)) {
           await responder('🌊 Termina o que você já tá jogando (chefe/labirinto/enigma) antes de entrar nas ondas — senão o 1/2/3 se mistura!');
           return;
         }
