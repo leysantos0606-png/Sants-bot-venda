@@ -9855,6 +9855,15 @@ const GIF_URL_PRESENTE = {
   presente_anel: 'https://media1.tenor.com/m/HieFdcgKYW4AAAAC/my-clueless-first-friend-anime-propose.gif',
   presente_lanterna: 'https://kenh14cdn.com/thumb_w/600/2018/2/11/photo1518350471722-15183504717221775202913.gif',
 };
+// Colo mae-filha do Tenor (anime lap), animados, alternando sem repetir.
+const GIFS_COLO_TENOR = [
+  'https://media.tenor.com/0ZYLA56boygAAAAM/anime-kanna.gif',
+  'https://media.tenor.com/7CZ6FKWnoxMAAAAM/nakka-tohru.gif',
+  'https://media.tenor.com/53H3rXVJ-ksAAAAM/anime-fern.gif',
+  'https://media.tenor.com/6dLDH0npv6IAAAAM/nogamenolife-shiro.gif',
+  'https://media.tenor.com/8FOQORmaLNoAAAAM/shiro-anime.gif',
+  'https://media.tenor.com/3bu6QBVHkooAAAAM/anime-lap-pillow-lap.gif',
+];
 
 // Cache de GIFs convertidos: 3 por categoria, em disco (gifs-cache/).
 // A primeira vez de cada ação baixa e converte (lento); as próximas
@@ -9953,7 +9962,13 @@ async function buscarGifAcao(comando, opcoes = {}) {
       return { video: fs.readFileSync(videoCustom), thumb: thumbCustom };
     }
   } catch {}
-  const urlDireta = GIF_URL_PRESENTE[comando];
+  let urlDireta = GIF_URL_PRESENTE[comando];
+  if (comando === 'familia_colo') {
+    const evitarC = opcoes.evitarUrls || [];
+    const dispC = GIFS_COLO_TENOR.filter((u) => !evitarC.includes(u));
+    urlDireta = (dispC.length ? dispC : GIFS_COLO_TENOR)[Math.floor(Math.random() * (dispC.length || GIFS_COLO_TENOR.length))];
+    if (opcoes.registrarUrl) opcoes.registrarUrl(urlDireta);
+  }
   const categoria = urlDireta ? comando : GIF_ACAO[comando];
   if (!categoria) return null;
   // Cache: se já tem um GIF convertido dessa categoria, usa direto.
