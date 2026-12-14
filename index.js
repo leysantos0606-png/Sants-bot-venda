@@ -10012,7 +10012,7 @@ async function buscarGifAcao(comando, opcoes = {}) {
   const categoria = urlDireta ? comando : GIF_ACAO[comando];
   if (!categoria) return null;
   // Cache: se já tem um GIF convertido dessa categoria, usa direto.
-  if (!opcoes.semCache) { const emCache = lerCacheGif(categoria); if (emCache) return emCache; }
+  // Sem cache: GIF novo toda vez, nada repetido.
   const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const tmpGif = path.join(__dirname, `.gif-acao-${sufixo}.gif`);
   const tmpMp4 = path.join(__dirname, `.gif-acao-${sufixo}.mp4`);
