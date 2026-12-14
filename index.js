@@ -8687,6 +8687,92 @@ async function enviarVozSants(sock, chatId, msg, texto) {
   await sock.sendMessage(chatId, { audio: audioFinal, mimetype: mimeFinal, ptt: true }, { quoted: msg });
 }
 
+// --- Sants viva: humor do dia, memoria das pessoas, audio espontaneo ---
+const HUMORES_SANTS = [
+  { id: 'animada', desc: 'animada e empolgada, falando com energia' },
+  { id: 'carinhosa', desc: 'carinhosa e fofa, querendo abraco de todo mundo' },
+  { id: 'sonolenta', desc: 'sonolenta e preguicosa, bocejando nas respostas' },
+  { id: 'debochada', desc: 'debochada e zoeira, zoando todo mundo com carinho' },
+  { id: 'travessa', desc: 'travessa, querendo aprontar e fazer travessura' },
+  { id: 'calminha', desc: 'calminha e serena, falando baixinho' },
+  { id: 'grudenta', desc: 'grudenta, querendo atencao e companhia o tempo todo' },
+];
+function humorSantsHoje() {
+  const dia = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  if (!CONFIG.humorDia || CONFIG.humorDia.dia !== dia) {
+    CONFIG.humorDia = { dia, humor: HUMORES_SANTS[Math.floor(Math.random() * HUMORES_SANTS.length)].id, pontos: 0 };
+    salvarConfig();
+  }
+  return CONFIG.humorDia;
+}
+function ajustarHumorSants(textoUsuario) {
+  const t = String(textoUsuario || '').toLowerCase();
+  const h = humorSantsHoje();
+  if (/(linda|fofa|te amo|adoro voce|melhor bot|obrigad|parabens|perfeita|maravilhosa)/.test(t)) h.pontos = Math.min(5, h.pontos + 1);
+  else if (/(chata|burra|idiota|cala a boca|odeio voce|bot lixo|inutil)/.test(t)) h.pontos = Math.max(-5, h.pontos - 1);
+  else return;
+  salvarConfig();
+}
+function textoHumorSants() {
+  const h = humorSantsHoje();
+  const base = HUMORES_SANTS.find((x) => x.id === h.humor) || HUMORES_SANTS[0];
+  const extra = h.pontos >= 3 ? ' As pessoas estao te tratando muito bem hoje, voce esta radiante de felicidade.' : h.pontos <= -3 ? ' As pessoas estao te tratando mal hoje, voce esta magoada e mais quietinha/debochada na defesa.' : '';
+  return `[Seu humor de hoje: voce acordou ${base.desc}.${extra} Deixe isso aparecer naturalmente nas respostas, sem anunciar "meu humor e X" toda hora. Se perguntarem como voce esta, responda de acordo.]`;
+}
+const CAMINHO_MEMORIA_PESSOAS = path.join(__dirname, 'memoria-pessoas.json');
+let MEMORIA_PESSOAS = {};
+try { MEMORIA_PESSOAS = JSON.parse(fs.readFileSync(CAMINHO_MEMORIA_PESSOAS, 'utf8')); } catch {}
+function salvarMemoriaPessoas() { try { fs.writeFileSync(CAMINHO_MEMORIA_PESSOAS, JSON.stringify(MEMORIA_PESSOAS)); } catch {} }
+function aprenderSobrePessoa(jid, nome, textoUsuario) {
+  const t = String(textoUsuario || '').trim();
+  if (!jid || t.length < 8 || t.length > 200) return;
+  const padroes = [
+    /\b(eu (?:gosto|amo|adoro|odeio|detesto) (?:de |do |da )?[^.!?]{2,60})/i,
+    /\b(meu nome (?:é|eh) [^.!?]{2,40})/i,
+    /\b(moro em [^.!?]{2,50})/i,
+    /\b(tenho \d{1,3} anos)/i,
+    /\b(meu anivers[aá]rio (?:é|eh) [^.!?]{2,40})/i,
+    /\b(tor[çc]o (?:pro|para o|pelo) [^.!?]{2,40})/i,
+    /\b(trabalho (?:com|de) [^.!?]{2,50})/i,
+    /\b(estudo [^.!?]{2,50})/i,
+    /\b(meu (?:jogo|filme|anime|time|cantor) favorito (?:é|eh) [^.!?]{2,50})/i,
+  ];
+  for (const re of padroes) {
+    const m = t.match(re);
+    if (m) {
+      if (!MEMORIA_PESSOAS[jid]) MEMORIA_PESSOAS[jid] = { nome: nome || '', fatos: [] };
+      const fato = m[1].trim();
+      if (!MEMORIA_PESSOAS[jid].fatos.some((f) => f.toLowerCase() === fato.toLowerCase())) {
+        MEMORIA_PESSOAS[jid].fatos.push(fato);
+        if (MEMORIA_PESSOAS[jid].fatos.length > 15) MEMORIA_PESSOAS[jid].fatos.shift();
+        if (nome) MEMORIA_PESSOAS[jid].nome = nome;
+        salvarMemoriaPessoas();
+      }
+    }
+  }
+}
+function textoMemoriaPessoa(jid) {
+  const p = MEMORIA_PESSOAS[jid];
+  if (!p || !p.fatos.length) return '';
+  return `\n[O que voce lembra dessa pessoa de conversas passadas: ${p.fatos.join('; ')}. Use naturalmente quando fizer sentido, como quem lembra de verdade, sem listar tudo de uma vez.]`;
+}
+let timerAudioEspontaneo = null;
+function agendarAudioEspontaneo(sock) {
+  if (timerAudioEspontaneo) clearInterval(timerAudioEspontaneo);
+  timerAudioEspontaneo = setInterval(async () => {
+    try {
+      if (CONFIG.botDesligado || Math.random() > 0.35) return;
+      const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
+      if (hora < 9 || hora >= 22) return;
+      const grupos = Object.entries(CONFIG.gruposRecentes || {}).filter(([, ts]) => Date.now() - ts < 6 * 60 * 60000).map(([g]) => g);
+      if (!grupos.length) return;
+      const grupo = grupos[Math.floor(Math.random() * grupos.length)];
+      const h = humorSantsHoje();
+      const frase = String((await responderComIA({ texto: `Voce e a Sants e resolveu mandar um audio espontaneo no grupo, do nada, igual pessoa. Seu humor hoje: ${h.humor}. Fale UMA frase curta e natural: comentar o dia, pedir atencao, contar uma bobagem, chamar pra conversar ou brincar. Sem repetir frase pronta. So a frase.`, prefixo: PREFIXO })).texto || '').trim().slice(0, 200);
+      if (frase) await enviarVozSants(sock, grupo, undefined, frase);
+    } catch {}
+  }, 90 * 60000);
+}
 async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome, papel, ehGrupoMsg, responderAudio = false }) {
   const chave = ehGrupoMsg ? chatId : `${chatId}:${remetente}`;
   const agora = Date.now();
@@ -8979,8 +9065,10 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
     const contextoMarcados = marcadosOutros.length
       ? `\n[Na mensagem, ${nome || 'quem falou'} marcou ${marcadosOutros.map(rotuloMarcado).join(', ')}. A frase é pra essa pessoa marcada, NÃO pra você, Sants: o "você/teu/pra você" da frase é a pessoa marcada. Não tome a frase pra si nem responda como se fosse a destinatária (nada de responder carinho/romance como se fosse com você); se for reagir, reaja de fora, comentando a frase entre eles. Só se coloque como destinatária se chamarem você pelo nome ou fizerem uma pergunta direta pra você.]`
       : '';
+    ajustarHumorSants(textoUsuario);
+    aprenderSobrePessoa(remetente, nome, textoUsuario);
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n[Responda para quem está falando agora, não para quem falou antes.]\n${textoComContexto}`,
+      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoMemoriaPessoa(remetente)}\n[Responda para quem está falando agora, não para quem falou antes.]\n${textoComContexto}`,
       historico,
       nome,
       papel,
@@ -10199,6 +10287,7 @@ async function iniciar() {
       preGerarImagensPets();
       agendarSaudadeMae(sock);
       agendarPerguntasMae(sock);
+      agendarAudioEspontaneo(sock);
     }
 
     if (connection === 'close') {
@@ -10651,6 +10740,7 @@ async function iniciar() {
     // Só vale em grupo; admins e dono/subdona são isentos das exclusões.
     // ------------------------------------------------------------------
     const ehGrupoMsg = ehGrupo(chatId);
+    if (ehGrupoMsg) { if (!CONFIG.gruposRecentes) CONFIG.gruposRecentes = {}; if (!CONFIG.gruposRecentes[chatId] || Date.now() - CONFIG.gruposRecentes[chatId] > 30 * 60000) { CONFIG.gruposRecentes[chatId] = Date.now(); salvarConfig(); } }
     if (!ehGrupoMsg && (ehSubdono(remetente) || (typeof remetenteAlt !== 'undefined' && remetenteAlt && ehSubdono(remetenteAlt)))) {
       CONFIG.ultimaConversaMae = Date.now();
       if (CONFIG.saudadeMaeEnviada) CONFIG.saudadeMaeEnviada = false;
