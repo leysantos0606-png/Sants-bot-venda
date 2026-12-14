@@ -8764,7 +8764,7 @@ function agendarAudioEspontaneo(sock) {
       if (CONFIG.botDesligado || Math.random() > 0.35) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
       if (hora < 9 || hora >= 22) return;
-      const grupos = Object.entries(CONFIG.gruposRecentes || {}).filter(([, ts]) => Date.now() - ts < 6 * 60 * 60000).map(([g]) => g);
+      const grupos = Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 6 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel))).map(([g]) => g);
       if (!grupos.length) return;
       const grupo = grupos[Math.floor(Math.random() * grupos.length)];
       const h = humorSantsHoje();
