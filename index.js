@@ -9714,7 +9714,7 @@ const GIF_ACAO = {
   presente_moedas: 'happy', presentes_loja: 'smile',
   // Familia mae/pai e filha: categoria que faz sentido com cada cena.
   familia_colo: 'hug', familia_beijotesta: 'peck', familia_pentear: 'pat',
-  familia_lanche: 'feed', familia_historia: 'nod', familia_cartinha: 'happy',
+  familia_lanche: 'feed', familia_historia: 'nod', familia_cartinha: 'happy', familia_abracar: 'hug', familia_cafune: 'pat', familia_feliz: 'happy', familia_dancar: 'dance',
   familia_desenho: 'happy', familia_boanoite: 'sleep',
   // Todos os medidores vão com GIF junto da porcentagem.
   puta: 'wink',
@@ -9855,15 +9855,53 @@ const GIF_URL_PRESENTE = {
   presente_anel: 'https://media1.tenor.com/m/HieFdcgKYW4AAAAC/my-clueless-first-friend-anime-propose.gif',
   presente_lanterna: 'https://kenh14cdn.com/thumb_w/600/2018/2/11/photo1518350471722-15183504717221775202913.gif',
 };
-// Colo mae-filha do Tenor (anime lap), animados, alternando sem repetir.
-const GIFS_COLO_TENOR = [
-  'https://media.tenor.com/0ZYLA56boygAAAAC/anime-kanna.gif',
-  'https://media.tenor.com/7CZ6FKWnoxMAAAAC/nakka-tohru.gif',
-  'https://media.tenor.com/53H3rXVJ-ksAAAAC/anime-fern.gif',
-  'https://media.tenor.com/6dLDH0npv6IAAAAC/nogamenolife-shiro.gif',
-  'https://media.tenor.com/8FOQORmaLNoAAAAC/shiro-anime.gif',
-  'https://media.tenor.com/3bu6QBVHkooAAAAC/anime-lap-pillow-lap.gif',
-];
+// GIFs do Tenor (qualidade maxima AAAAC) por interacao de familia.
+const GIFS_TENOR_FAMILIA = {
+  familia_colo: [
+    'https://media.tenor.com/0ZYLA56boygAAAAC/anime-kanna.gif',
+    'https://media.tenor.com/7CZ6FKWnoxMAAAAC/nakka-tohru.gif',
+    'https://media.tenor.com/53H3rXVJ-ksAAAAC/anime-fern.gif',
+    'https://media.tenor.com/6dLDH0npv6IAAAAC/nogamenolife-shiro.gif',
+    'https://media.tenor.com/8FOQORmaLNoAAAAC/shiro-anime.gif',
+    'https://media.tenor.com/3bu6QBVHkooAAAAC/anime-lap-pillow-lap.gif',
+  ],
+  familia_abracar: [
+    'https://media.tenor.com/-nkqKD7Kq9YAAAAC/hug-hugs.gif',
+    'https://media.tenor.com/5n8sJaEovT0AAAAC/fern-frieren.gif',
+    'https://media.tenor.com/-9mPQfULBdAAAAAC/anime-hug.gif',
+    'https://media.tenor.com/5Eama4HrcAsAAAAC/uchi-no-tama-shimasen-ka-anime-girls-hug.gif',
+  ],
+  familia_cafune: [
+    'https://media.tenor.com/1vt_6_y0nQsAAAAC/cat-girl-head-pat.gif',
+    'https://media.tenor.com/3PjRNS8paykAAAAC/pat-pat-head.gif',
+    'https://media.tenor.com/5Epx4bEKJA4AAAAC/frieren-pat.gif',
+    'https://media.tenor.com/8lmp82qj71QAAAAC/mambo-headpats-anime.gif',
+  ],
+  familia_beijotesta: [
+    'https://media.tenor.com/7HirBvnxBSYAAAAC/uwu-pats.gif',
+    'https://media.tenor.com/9r1t5BIRTN0AAAAC/it%27s-ogey.gif',
+  ],
+  familia_lanche: [
+    'https://media.tenor.com/8FsGzQEm1P0AAAAC/munching-on-baked-potato-slices-happily.gif',
+    'https://media.tenor.com/DivhaJeTLAMAAAAC/eating-yum.gif',
+    'https://media.tenor.com/G8l_zMNJVskAAAAC/munching-on-pineapple-sweet-ice-cream-cake.gif',
+  ],
+  familia_boanoite: [
+    'https://media.tenor.com/1XDMHAv5HcQAAAAC/anime-sleep.gif',
+    'https://media.tenor.com/3gD4PpwP4e8AAAAC/anime-sleep.gif',
+    'https://media.tenor.com/6TyS9zNfVqEAAAAC/ram-re-zero.gif',
+  ],
+  familia_feliz: [
+    'https://media.tenor.com/20SDE9NW6ssAAAAC/hikari-wanda-wandance.gif',
+    'https://media.tenor.com/6UgxBeM0SyMAAAAC/anime.gif',
+    'https://media.tenor.com/7oDs8Q4UdRkAAAAC/aaaa.gif',
+  ],
+  familia_dancar: [
+    'https://media.tenor.com/3J5EFPAXw5gAAAAC/dance.gif',
+    'https://media.tenor.com/6DxJzu87RocAAAAC/cute-girls.gif',
+    'https://media.tenor.com/6uG2vnnh4-sAAAAC/anime-girls.gif',
+  ],
+};
 
 // Cache de GIFs convertidos: 3 por categoria, em disco (gifs-cache/).
 // A primeira vez de cada ação baixa e converte (lento); as próximas
@@ -9963,10 +10001,12 @@ async function buscarGifAcao(comando, opcoes = {}) {
     }
   } catch {}
   let urlDireta = GIF_URL_PRESENTE[comando];
-  if (comando === 'familia_colo') {
+  const listaTenor = GIFS_TENOR_FAMILIA[comando];
+  if (listaTenor && listaTenor.length) {
     const evitarC = opcoes.evitarUrls || [];
-    const dispC = GIFS_COLO_TENOR.filter((u) => !evitarC.includes(u));
-    urlDireta = (dispC.length ? dispC : GIFS_COLO_TENOR)[Math.floor(Math.random() * (dispC.length || GIFS_COLO_TENOR.length))];
+    const dispC = listaTenor.filter((u) => !evitarC.includes(u));
+    const fonteC = dispC.length ? dispC : listaTenor;
+    urlDireta = fonteC[Math.floor(Math.random() * fonteC.length)];
     if (opcoes.registrarUrl) opcoes.registrarUrl(urlDireta);
   }
   const categoria = urlDireta ? comando : GIF_ACAO[comando];
@@ -9986,7 +10026,12 @@ async function buscarGifAcao(comando, opcoes = {}) {
         const res = await fetch(`https://nekos.best/api/v2/${categoria}?amount=5`, { signal: AbortSignal.timeout(8000) });
         if (!res.ok) return null;
         const dados = await res.json();
-        const urls = (dados?.results || []).map((r) => r.url).filter(Boolean);
+        // Qualidade boa sempre: entre os sorteados, pega o de maior
+        // resolucao (a API manda dimensions), sem repetir os ultimos.
+        const opcoesGif = (dados?.results || [])
+          .filter((r) => r.url)
+          .sort((a, b) => ((b.dimensions?.width || 0) * (b.dimensions?.height || 0)) - ((a.dimensions?.width || 0) * (a.dimensions?.height || 0)));
+        const urls = opcoesGif.map((r) => r.url);
         return urls.find((u) => !evitar.includes(u)) || urls[0] || null;
       };
       const buscarWaifu = async () => {
@@ -9997,7 +10042,11 @@ async function buscarGifAcao(comando, opcoes = {}) {
         const dados = await res.json();
         return dados?.url && !evitar.includes(dados.url) ? dados.url : null;
       };
-      const ordem = Math.random() < 0.5 ? [buscarWaifu, buscarNekos] : [buscarNekos, buscarWaifu];
+      // Familia mae/pai e filha: so nekos.best, nas categorias fofas.
+      // A waifu.pics nao tem peck (caia em kiss) nem wink fofo, e ja
+      // saiu beijo de adulto em interacao de familia uma vez.
+      const familiaSegura = opcoes.familiaSegura || String(comando).startsWith('familia_');
+      const ordem = familiaSegura ? [buscarNekos] : (Math.random() < 0.5 ? [buscarWaifu, buscarNekos] : [buscarNekos, buscarWaifu]);
       for (const buscar of ordem) { try { url = await buscar(); } catch {} if (url) break; }
       if (url && opcoes.registrarUrl) opcoes.registrarUrl(url);
     }
@@ -10012,6 +10061,8 @@ async function buscarGifAcao(comando, opcoes = {}) {
     await execFileAsync('ffmpeg', [
       '-y', '-i', tmpGif,
       '-movflags', 'faststart', '-pix_fmt', 'yuv420p',
+      // Qualidade boa: sem crf o ffmpeg recomprimia e borrava o GIF.
+      '-crf', '18', '-preset', 'fast',
       '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
       '-an', tmpMp4,
     ]);
@@ -14032,7 +14083,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const textoCena = opcoesC[Math.floor(Math.random() * opcoesC.length)] || listaC[0];
         CONFIG.familiaUltimaFrase[comando] = textoCena;
         salvarConfig();
-        const gifFamilia = { colo: 'familia_colo', beijotesta: 'familia_beijotesta', pentear: 'familia_pentear', lanchefilha: 'familia_lanche', contarhistoria: 'familia_historia', cartinha: 'familia_cartinha', desenhomae: 'familia_desenho', boanoitefilha: 'familia_boanoite' }[comando];
+        const gifFamilia = { colo: 'familia_colo', beijotesta: 'familia_beijotesta', pentear: 'familia_cafune', lanchefilha: 'familia_lanche', contarhistoria: 'familia_boanoite', cartinha: 'familia_feliz', desenhomae: 'familia_feliz', boanoitefilha: 'familia_boanoite' }[comando];
         if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
         const gifF = await buscarGifAcao(gifFamilia, { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
         if (gifF) { try { await sock.sendMessage(chatId, { video: gifF.video, gifPlayback: true, jpegThumbnail: gifF.thumb || undefined, caption: textoCena }, { quoted: msg }); return; } catch {} }
@@ -19788,7 +19839,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         let gif;
         if (carinhoFamilia) {
           if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
-          gif = await buscarGifAcao(comando === 'carinho' ? 'abracar' : comando, { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
+          gif = await buscarGifAcao({ abracar: 'familia_abracar', carinho: 'familia_abracar', cafune: 'familia_cafune', dancar: 'familia_dancar', piscada: 'familia_feliz' }[comando] || comando, { semCache: true, familiaSegura: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
         } else gif = await buscarGifAcao(comando);
         if (gif) {
           try {
