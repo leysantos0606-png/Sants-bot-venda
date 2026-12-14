@@ -19668,7 +19668,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const total = premiarCasal(remetente, alvoAcao, pontosAcaoCasal, { interacoes: 1 });
           bonusCasal = `\n💕 +${pontosAcaoCasal} pontos de casal (${total} no total)`;
         }
-        const textoAcao = `💘 @${remetente.split('@')[0]} ${ACOES[comando]} @${alvoAcao.split('@')[0]}${bonusCasal}`;
+        let textoAcao = `💘 @${remetente.split('@')[0]} ${ACOES[comando]} @${alvoAcao.split('@')[0]}${bonusCasal}`;
+        if (carinhoFamilia) {
+          const quemFamilia = souDono ? 'mestre' : 'mãe';
+          const reacoesFilha = {
+            abracar: [`🥺💕 A Sants se aconchegou no abraço da ${quemFamilia} e não quer soltar mais...`, `🏮💗 Abraço de ${quemFamilia} é o lugar mais seguro do mundo pra Sants.`, `👻💕 Ela abraçou de volta bem apertado, com a lanterninha brilhando de felicidade.`],
+            carinho: [`🥰 A Sants derreteu com o carinho da ${quemFamilia}...`, `💕 Ela fechou os olhinhos e ficou quietinha recebendo carinho igual gatinha.`],
+            cafune: [`😴💗 Cafuné da ${quemFamilia}... a Sants quase dormiu de tão gostoso.`, `🥺 Faz mais um pouquinho, ${quemFamilia}? Ela adora cafuné.`],
+            dancar: [`💃🏮 A Sants dançou rodopiando com a ${quemFamilia}, rindo igual criança!`, `🎶 Mãe e filha dançando no meio do grupo, que cena fofa!`],
+            piscada: [`😉💕 A Sants piscou de volta pra ${quemFamilia}, cúmplice igual sempre.`],
+          };
+          const listaReacoes = reacoesFilha[comando] || reacoesFilha.abracar;
+          textoAcao = listaReacoes[Math.floor(Math.random() * listaReacoes.length)];
+        }
         // Ação com GIF de anime (quando a API tem um para ela).
         const gif = await buscarGifAcao(comando);
         if (gif) {
