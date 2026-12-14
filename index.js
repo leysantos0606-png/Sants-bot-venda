@@ -3254,6 +3254,8 @@ function textoEstadoOnda(est) {
 }
 function finalizarOndas(jog, est, fracao) {
   pararAutoOndas(est);
+  if (est.finalizado) return { moedas: 0, gold: 0 };
+  est.finalizado = true;
   const moedas = Math.floor(est.acumuladoMoedas * fracao);
   const gold = Math.floor(est.acumuladoGold * fracao);
   jog.moedas = (jog.moedas || 0) + moedas;
@@ -3372,7 +3374,7 @@ function agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, delay = 30
         const ondaAtual = est.onda;
         const iniAtual = est.inimigo;
         let res = null;
-        for (let turno = 0; turno < 60; turno++) {
+        for (let turno = 0; turno < 500; turno++) {
           const defender = est.hpJog <= est.hpMax * 0.35 && !est.autoDefendeuUltimo;
           est.autoDefendeuUltimo = defender;
           res = executarTurnoOndas(jog, est, defender ? '2' : '1');
@@ -14821,7 +14823,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         // Nao comeca com outro 1/2/3 pendente (chefe/labirinto/enigma) pra nao roubar a resposta.
         const chavesOd = [`${chatId}:${remetente}`, ...(remetenteAlt ? [`${chatId}:${remetenteAlt}`] : [])];
-        if (chavesOd.some((k) => chefesAnomalia.has(k) || escolhasPendentes.has(k) || enigmasPendentes.has(k))) {
+        if (chavesOd.some((k) => chefesAnomalia.has(k) || escolhasPendentes.has(k) || enigmasPendentes.has(k) || vigiasTrabalho.has(k))) {
           await responder('🌊 Termina o que você já tá jogando (chefe/labirinto/enigma) antes de entrar nas ondas — senão o 1/2/3 se mistura!');
           return;
         }
