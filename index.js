@@ -9896,6 +9896,20 @@ const GIFS_TENOR_FAMILIA = {
     'https://media.tenor.com/6UgxBeM0SyMAAAAC/anime.gif',
     'https://media.tenor.com/7oDs8Q4UdRkAAAAC/aaaa.gif',
   ],
+  tenor_risada: [
+    'https://media.tenor.com/0CmFMbcGVKUAAAAC/spy-x-family-anime.gif',
+    'https://media.tenor.com/2WoI87lUeIsAAAAC/frieren-frieren-haha.gif',
+    'https://media.tenor.com/74FavY37930AAAAC/satania10661.gif',
+  ],
+  tenor_triste: [
+    'https://media.tenor.com/-yEkU9HLeoIAAAAC/k-on-mio-akiyama.gif',
+    'https://media.tenor.com/0qj0aqZ0nucAAAAC/anya-spy-x-family-anime-anya-crying.gif',
+  ],
+  tenor_acenar: [
+    'https://media.tenor.com/1MfQk9vFF7MAAAAC/anime-bye-bye-maki.gif',
+    'https://media.tenor.com/3klMF0A7MFkAAAAC/reu-waving-hi.gif',
+    'https://media.tenor.com/6stcim5v-wMAAAAC/usuialice-usui.gif',
+  ],
   familia_dancar: [
     'https://media.tenor.com/3J5EFPAXw5gAAAAC/dance.gif',
     'https://media.tenor.com/6DxJzu87RocAAAAC/cute-girls.gif',
@@ -9977,7 +9991,8 @@ async function enviarFigurinhaConversa(sock, chatId, msg, texto) {
       return true;
     }
   } catch {}
-  const gif = await buscarGifAcao(achado.acao).catch(() => null);
+  const mapaTenorFig = { abracar: 'familia_abracar', aplaudir: 'familia_feliz', cafune: 'familia_cafune', comer: 'familia_lanche', carinho: 'familia_abracar', piscada: 'familia_feliz', dancar: 'tenor_risada', acenar: 'tenor_acenar' };
+  const gif = await buscarGifAcao(mapaTenorFig[achado.acao] || achado.acao).catch(() => null);
   if (!gif) return false;
   await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined, caption: achado.frase }, { quoted: msg }).catch(() => {});
   return true;
