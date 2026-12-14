@@ -19656,7 +19656,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }[comando] || 1;
         const acoesRomanticas = ['beijo', 'abracar', 'carinho', 'cafune', 'dancar', 'esfregar', 'foda', 'foda2', 'foda3'];
         const ehCasalAcao = !!casalEntre(remetente, alvoAcao);
-        if (!ehCasalAcao && acoesRomanticas.includes(comando) && parceiroDe(remetente)) {
+        // Familia: pai/mae abracando a Sants ou o Haru nao e traicao, e carinho de familia.
+        const alvoEhFamiliaBot = mesmoJid(alvoAcao, sock.user?.id) || mesmoJid(alvoAcao, sock.user?.lid) || ehIrmao(alvoAcao);
+        const carinhoFamilia = alvoEhFamiliaBot && souDonoOuSub && ['abracar', 'carinho', 'cafune', 'dancar', 'piscada'].includes(comando);
+        if (!ehCasalAcao && !carinhoFamilia && acoesRomanticas.includes(comando) && parceiroDe(remetente)) {
           await alertarTraicao(sock, chatId, msg, remetente, alvoAcao, `usar !${comando} em`);
           return;
         }
