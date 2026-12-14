@@ -1305,6 +1305,8 @@ export function textoMenuBrincadeiras(dono, prefixo = '!') {
       '┃ ⌁ !chutar !acenar !dancar !morder !atirar',
       '┃ ⌁ !beliscar !abracar !matar !comer !beijo',
       '┃ ⌁ !foda !foda2 !foda3 !esfregar !soco',
+      '┃ ⌁ !mamada !mamada2 !mamada3 !chupada',
+      '┃ ⌁ !mordida',
       '┃ ⌁ !piscada',
       '┃ ⌁ !cutucar !rasteira',
       '┃ ⌁ !puxarorelha !ovo !voadora',
