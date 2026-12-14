@@ -1,9 +1,41 @@
-nomes.json
-config.json
+# Segredos e sessão (nunca subir)
 .env
+.env.*
+!.env.example
 auth/
 cookies.txt
+
+# Dados pessoais / progressão (ficam só no aparelho/host)
+config.json
+rpg.json
+waifus.json
+choices.json
+exclusivos-anomalia.json
+mercado-anomalia.json
 pendentes.json
-erros-crash.log
+nomes.json
+historico-ia.json
 presentes-sants.json
 memoria-pessoas.json
+backups/
+sants-bot-config.json
+
+# Personalização local do dono (sobrevive ao #atualizar, não vai pro GitHub)
+gifs-custom/
+menu.jpg
+ban.webp
+casal.jpg
+casal.mp4
+stickers/*.webp
+
+# Cache e temporários gerados em runtime
+pets-img/
+gifs-cache-v2/
+musicas-cache/
+tmp/
+.tmp/
+*.tmp
+erros-crash.log
+node_modules/
+yt-dlp
+yt-dlp-bin

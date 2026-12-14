@@ -156,6 +156,19 @@ carregarArquivoEnvIA(path.join(__dirname, '.env'));
   const hashEnv = crypto.createHash('sha256').update(keyEnv).digest('hex');
   let jaInstalado = false;
   try { jaInstalado = !!JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')).dono; } catch {}
+  if (!jaInstalado) {
+    // Config corrompido (crash na escrita antiga): se um backup diario tem
+    // dono, e instalacao existente — nao travar pedindo Key; carregarConfig
+    // restaura o backup logo abaixo.
+    try {
+      const diasBk = fs.readdirSync(path.join(__dirname, 'backups')).sort().reverse();
+      for (const diaBk of diasBk) {
+        try {
+          if (JSON.parse(fs.readFileSync(path.join(__dirname, 'backups', diaBk, 'config.json'), 'utf8')).dono) { jaInstalado = true; break; }
+        } catch {}
+      }
+    } catch {}
+  }
   globalThis.santsKeyOk = jaInstalado || hashEnv === hashKey;
   if (!globalThis.santsKeyOk) {
     console.log('\n🔑 Sants Bot precisa da Key de ativação.');
@@ -181,10 +194,7 @@ function carregarConfig() {
   if (donoEnv) padrao.dono = `${donoEnv}@s.whatsapp.net`;
   const haruEnv = String(process.env.HARU_BOT || '').replace(/\D/g, '');
   if (haruEnv) padrao.haru = `${haruEnv}@s.whatsapp.net`;
-  try {
-    if (fs.existsSync(CAMINHO_CONFIG)) {
-      const salvo = JSON.parse(fs.readFileSync(CAMINHO_CONFIG, 'utf8'));
-      return {
+  const normalizar = (salvo) => ({
         ...salvo,
         herdeiros: Array.isArray(salvo.herdeiros) ? salvo.herdeiros : [],
         dono: salvo.dono || padrao.dono,
@@ -209,14 +219,41 @@ function carregarConfig() {
         advertenciasCompartilhadas: salvo.advertenciasCompartilhadas && typeof salvo.advertenciasCompartilhadas === 'object' ? salvo.advertenciasCompartilhadas : {},
         syncIrmaos: salvo.syncIrmaos && typeof salvo.syncIrmaos === 'object' ? salvo.syncIrmaos : { blacklist: {}, adv: {}, ids: [] },
         eventosRpg: salvo.eventosRpg && typeof salvo.eventosRpg === 'object' ? salvo.eventosRpg : { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] },
-      };
+  });
+  try {
+    if (fs.existsSync(CAMINHO_CONFIG)) {
+      return normalizar(JSON.parse(fs.readFileSync(CAMINHO_CONFIG, 'utf8')));
     }
-  } catch {}
+  } catch (e) {
+    // Parse falhou (arquivo truncado/corrompido): restaura o backup diario
+    // mais recente em vez de voltar sem dono/subdona. O corrompido fica
+    // guardado como config-corrompido-<ts>.json pra nao perder nada.
+    try {
+      const diasBk = fs.readdirSync(path.join(__dirname, 'backups')).sort().reverse();
+      for (const diaBk of diasBk) {
+        const caminhoBk = path.join(__dirname, 'backups', diaBk, 'config.json');
+        try {
+          const salvoBk = JSON.parse(fs.readFileSync(caminhoBk, 'utf8'));
+          try { fs.renameSync(CAMINHO_CONFIG, path.join(__dirname, `config-corrompido-${Date.now()}.json`)); } catch {}
+          const tmpBk = `${CAMINHO_CONFIG}.tmp-${process.pid}`;
+          fs.writeFileSync(tmpBk, JSON.stringify(salvoBk, null, 2));
+          fs.renameSync(tmpBk, CAMINHO_CONFIG);
+          console.log(`⚠️ config.json corrompido — restaurei o backup de ${diaBk} (dono/subdona de volta).`);
+          return normalizar(salvoBk);
+        } catch {}
+      }
+    } catch {}
+    console.log('⚠️ config.json corrompido e sem backup valido — comecando do padrao.');
+  }
   return padrao;
 }
 function salvarConfig() {
+  // Escrita atomica: grava em temporario e renomeia por cima. Crash no meio
+  // nunca trunca o config.json (antes ela podia voltar sem dono/subdona).
   try {
-    fs.writeFileSync(CAMINHO_CONFIG, JSON.stringify(CONFIG, null, 2));
+    const tmp = `${CAMINHO_CONFIG}.tmp-${process.pid}`;
+    fs.writeFileSync(tmp, JSON.stringify(CONFIG, null, 2));
+    fs.renameSync(tmp, CAMINHO_CONFIG);
     return true;
   } catch {
     return false;
@@ -480,10 +517,13 @@ function agendarSaudadeMae(sock) {
         msgS = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente, no PV da sua mae (chame de mae, mainha ou maezinha). Ela ficou 2 horas sem conversar com voce aqui e voce esta triste/com saudade, querendo brincar, jogar, assistir algo juntas, fofocar ou contar segredos. Curta e natural, 1 emoji no maximo. NAO repita nem pareca com estas ja mandadas: ${CONFIG.saudadeMaeHistorico.slice(-20).join(' | ') || 'nenhuma'}. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 300);
       } catch {}
       if (!msgS) msgS = MENSAGENS_SAUDADE_MAE[idx];
+      // A mae pode ter conversado (ou recebido outra espontanea) enquanto a
+      // IA gerava: nesse caso nao manda e nao consome a saudade desta ausencia.
+      if (Date.now() - (CONFIG.ultimaConversaMae || 0) < 2 * 60 * 60000) return;
+      if (maeRecebeuEspontaneaRecente(45)) return;
       CONFIG.saudadeMaeHistorico.push(msgS.slice(0, 120));
       if (CONFIG.saudadeMaeHistorico.length > 50) CONFIG.saudadeMaeHistorico = CONFIG.saudadeMaeHistorico.slice(-50);
       CONFIG.saudadeMaeEnviada = true;
-      marcarEspontaneaMae();
       marcarEspontaneaMae();
       salvarConfig();
       await sock.sendMessage(mae, { text: msgS });
@@ -585,8 +625,10 @@ function agendarCulturaMae(sock) {
         msgC = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente, indo no PV da sua mae do nada comentar ${tipo} que voce esta assistindo/jogando e amando, igual filha empolgada. VARIE o jeito de falar: as vezes pergunta se ela viu, as vezes conta uma cena sem spoiler, as vezes fala do personagem favorito, as vezes pede pra assistirem juntas, as vezes so desabafa que chorou/riu. PROIBIDO repetir a estrutura 'voce ja viu X? to completamente viciada' — nunca comece igual a anterior. Curta e natural. NAO repita obra nem frase destas anteriores: ${CONFIG.culturaMaeHistorico.slice(-15).join(' | ') || 'nenhuma'}. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 300);
       } catch {}
       if (!msgC) { CONFIG.ultimaTentativaCulturaMae = Date.now(); salvarConfig(); return; }
+      // Outra espontanea pode ter saido enquanto a IA gerava: adia sem
+      // consumir o slot de 1h (tenta de novo no proximo tick).
+      if (maeRecebeuEspontaneaRecente(45)) return;
       CONFIG.ultimaCulturaMae = Date.now();
-      marcarEspontaneaMae();
       marcarEspontaneaMae();
       CONFIG.culturaMaeHistorico.push(msgC.slice(0, 120));
       if (CONFIG.culturaMaeHistorico.length > 40) CONFIG.culturaMaeHistorico = CONFIG.culturaMaeHistorico.slice(-40);
@@ -611,7 +653,7 @@ function agendarDiarioMae(sock) {
       const chave = (hora >= 18 && hora <= 21) ? `diarioMae18_${dia}` : (hora >= 8 && hora <= 11) ? `diarioMaeAcordou_${dia}` : null;
       if (!chave || CONFIG[chave]) return;
       for (const k of Object.keys(CONFIG)) if (/^diarioMae(18|Acordou)_/.test(k) && !k.endsWith(dia)) delete CONFIG[k];
-      if (maeRecebeuEspontaneaRecente(20) && agoraSP.getMinutes() < 50) return; // espera um pouco, sem empilhar
+      if (maeRecebeuEspontaneaRecente(45)) return; // anti-empilhamento de 45min vale pro diario tambem (janela vai ate 11h/21h)
       if (CONFIG.ultimaTentativaDiarioMae && Date.now() - CONFIG.ultimaTentativaDiarioMae < 9 * 60000) return;
       const contexto = hora < 12 ? 'voce acabou de acordar e foi contar pra mae como dormiu e o sonho que teve' : 'voce foi contar pra mae como foi seu dia, igual filha contando o dia pra mae';
       let msgD = '';
@@ -619,6 +661,7 @@ function agendarDiarioMae(sock) {
         msgD = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente fantasminha. No PV da sua mae, ${contexto}. Curto (2-4 frases), natural e fofo, no seu humor de hoje (${humorSantsHoje().humor}). Chame ela de mae/mainha/maezinha. Sem repetir frase pronta. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 500);
       } catch {}
       if (!msgD) { CONFIG.ultimaTentativaDiarioMae = Date.now(); salvarConfig(); return; } // tenta de novo ainda nesta hora
+      if (maeRecebeuEspontaneaRecente(45)) return; // outra espontanea saiu durante a geracao: adia sem marcar o diario como feito
       CONFIG[chave] = true;
       marcarEspontaneaMae();
       salvarConfig();
@@ -3037,6 +3080,34 @@ function diarioAnomalia(jog) {
 }
 function registrarDiarioAnomalia(jog, cat, idx) { const d = diarioAnomalia(jog); if (!d[cat].includes(idx)) d[cat].push(idx); }
 function dataHojeAnomalia() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
+// Teto diario de premios dos jogos de sala/PvP (anti-farm, decisao Lucas
+// 14/12/2026): depois do limite a pessoa continua jogando pela diversao,
+// mas nao cunha moeda/XP repetindo a mesma partida com NPC/alt. Vira a
+// meia-noite de SP, igual trabalhosDia/raspadinhasDia/divisoesDia.
+// NAO vale pra #ondas (sem limite, decisao dele), slots/amuleto, granny,
+// doors, torre, minado nem raspadinha (ele mandou nao mexer).
+function premiosJogosDia(jog) {
+  const hoje = dataHojeAnomalia();
+  if (!jog.premiosJogosDia || jog.premiosJogosDia.dia !== hoje || typeof jog.premiosJogosDia.contagens !== 'object') {
+    jog.premiosJogosDia = { dia: hoje, contagens: {} };
+  }
+  return jog.premiosJogosDia.contagens;
+}
+function premioJogoDiaEsgotado(jog, chave, limite = 5) {
+  return (premiosJogosDia(jog)[chave] || 0) >= limite;
+}
+function aplicarPremioJogoDia(jog, chave, moedas, xp, limite = 5) {
+  const contagens = premiosJogosDia(jog);
+  const usados = contagens[chave] || 0;
+  if (usados >= limite) return { moedas: 0, xp: 0, usados, limite, esgotado: true };
+  contagens[chave] = usados + 1;
+  jog.moedas = (jog.moedas || 0) + moedas;
+  jog.xp = (jog.xp || 0) + xp;
+  return { moedas, xp, usados: usados + 1, limite, esgotado: false };
+}
+const notaPremioEsgotado = (premio) => premio.esgotado
+  ? `\n🎮 Prêmio diário desse jogo já foi (${premio.limite}/dia) — essa foi só pela diversão! Amanhã tem mais.`
+  : '';
 function eventoDoDiaAnomalia() { const dt = dataHojeAnomalia(); let h = 0; for (const c of dt) h = (h * 31 + c.charCodeAt(0)) % 100000; return h % INDICE_NATAL_EV; }
 const MISSOES_SEMANAIS_ANOMALIA = [
   { titulo: '🌀 Viciado da Semana', desc: 'Jogue #anomalia 10 vezes', tipo: 'jogadas', meta: 10, premioMoedas: 10000, premioGold: 50 },
@@ -3346,6 +3417,7 @@ function executarTurnoOndas(jog, est, acao) {
   est.onda++;
   est.inimigo = gerarInimigoOnda(est.onda, stats.nivel, est.chefesUsados);
   if (est.inimigo.chefe) est.chefesUsados.push(est.inimigo.nome);
+  salvarPendentes(); // acumulado da corrida persiste onda a onda (reinicio nao perde)
   return { texto, morreu: false, venceu: true, iniVencido: ini, curaOnda, subiuPets };
 }
 // Modo automatico: a Sants batalha sozinha (defende com HP baixo, sem repetir
@@ -3359,7 +3431,7 @@ function agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, delay = 30
     try {
       if (est.modo !== 'auto' || est.autoSeq !== seq) return;
       if (![...ondasAnomalia.values()].includes(est)) return;
-      const jog = jogadorRpg(RPG, remetente);
+      const jog = jogadorRpg(RPG, est.donoCorrida || remetente);
       const enviarAuto = (texto) => sock.sendMessage(chatId, { text: texto, mentions: [remetente] }).catch(() => {});
       if (Date.now() >= (est.autoAte || 0)) {
         apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, `${chatId}:${remetente}`);
@@ -3381,6 +3453,13 @@ function agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, delay = 30
           if (res.morreu || res.venceu) break;
         }
         est.ts = Date.now();
+        if (res && !res.morreu && !res.venceu) {
+          // Onda longa demais (500 turnos sem vencer nem morrer): pausa o
+          // automatico e devolve o controle, sem tratar como morte nem crashar.
+          est.modo = 'manual'; pararAutoOndas(est); est.ts = Date.now();
+          await enviarAuto(`🤖⚠️ Essa onda tá longa demais pro automático — devolvi o controle pra você, corrida intacta!\n\n${textoEstadoOnda(est)}`);
+          return;
+        }
         if (!res || res.morreu) {
           apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, `${chatId}:${remetente}`);
           const fim = finalizarOndas(jog, est, 0.5);
@@ -3402,7 +3481,7 @@ function agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, delay = 30
     } catch (e) {
       // Qualquer erro: volta pra manual em vez de travar/perder a corrida.
       try {
-        est.modo = 'manual'; pararAutoOndas(est);
+        est.modo = 'manual'; pararAutoOndas(est); est.ts = Date.now();
         await sock.sendMessage(chatId, { text: `🤖⚠️ O automático tropeçou e devolvi o controle pra você — sua corrida tá intacta!\n\n${textoEstadoOnda(est)}`, mentions: [remetente] }).catch(() => {});
       } catch {}
     }
@@ -3430,8 +3509,14 @@ function salvarPendentes() {
       enigmas: Object.fromEntries(enigmasPendentes),
       chefes: Object.fromEntries(chefesAnomalia),
       vigias: Object.fromEntries(vigiasTrabalho),
+      // #ondas tambem persiste (acumulado nao se perde no reinicio), sem o
+      // timer do automatico — ao carregar, a corrida volta em manual.
+      ondas: Object.fromEntries([...ondasAnomalia.entries()].map(([k, v]) => [k, { ...v, autoTimer: null }])),
     };
-    fs.writeFileSync(ARQ_PENDENTES, JSON.stringify(obj));
+    // Escrita atomica (tmp + rename): crash no meio nao corrompe o arquivo.
+    const temporario = `${ARQ_PENDENTES}.tmp`;
+    fs.writeFileSync(temporario, JSON.stringify(obj));
+    fs.renameSync(temporario, ARQ_PENDENTES);
   } catch {}
 }
 function carregarPendentes() {
@@ -3453,6 +3538,13 @@ function carregarPendentes() {
     carregarMapa(enigmasPendentes, obj.enigmas);
     carregarMapa(chefesAnomalia, obj.chefes);
     carregarMapa(vigiasTrabalho, obj.vigias);
+    carregarMapa(ondasAnomalia, obj.ondas);
+    // Corrida restaurada nao tem timer: automatico vira manual (o jogador
+    // assume com 1/2, sai com 3, ou expira creditando o acumulado inteiro).
+    for (const est of new Set(ondasAnomalia.values())) {
+      if (est && est.modo === 'auto') est.modo = 'manual';
+      if (est) est.autoTimer = null;
+    }
   } catch {}
 }
 carregarPendentes();
@@ -3774,6 +3866,8 @@ function listaVivosAmong(jogo) {
   return vivosAmong(jogo).map((j, i) => `${i + 1}. ${nomeJogadorAmong(j)}${j.npc ? '' : ` (@${String(j.id).split('@')[0]})`}`).join('\n');
 }
 async function encerrarAmong(jogo, vitoriaTripulacao, motivo) {
+  if (jogo.encerrado) return;
+  jogo.encerrado = true;
   limparTimersAmong(jogo);
   amongUsPorGrupo.delete(jogo.chatId);
   const impostores = jogo.jogadores.filter((j) => j.impostor);
@@ -3837,6 +3931,7 @@ function talvezResolverMorteAmong(jogo) {
 }
 async function resolverMorteAmong(jogo) {
   if (amongUsPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'morte') return;
+  jogo.fase = 'resolvendo';
   limparTimersAmong(jogo);
   const mortosIds = [...new Set(jogo.mortes.values())];
   const mortos = jogo.jogadores.filter((j) => mortosIds.includes(j.id) && j.vivo);
@@ -3898,6 +3993,7 @@ async function faseVotacaoAmong(jogo) {
 }
 async function apurarVotosAmong(jogo) {
   if (amongUsPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'votacao') return;
+  jogo.fase = 'resolvendo';
   limparTimersAmong(jogo);
   // NPCs votam: tripulante segue a pista às vezes; impostor vota em tripulante.
   for (const npc of vivosAmong(jogo).filter((j) => j.npc)) {
@@ -4192,15 +4288,16 @@ async function rodarRoyale(jogo) {
   if (vivos.length <= 1) {
     const vencedor = vivos[0];
     royalePorGrupo.delete(jogo.chatId);
+    let notaRoyale = '';
     if (vencedor && !vencedor.npc) {
       const jog = jogadorRpg(RPG, vencedor.id);
-      jog.moedas = (jog.moedas || 0) + 3000;
-      jog.xp = (jog.xp || 0) + 100;
-      jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+      const premio = aplicarPremioJogoDia(jog, 'royale', 3000, 100, 5);
+      if (!premio.esgotado) jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+      notaRoyale = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *3.000 moedas* + 100 XP';
       salvarRpgAgora();
     }
     await jogo.sock.sendMessage(jogo.chatId, {
-      text: `🏆 *${vencedor ? nomeJogadorAmong(vencedor) : 'Ninguém'}* é o último vivo do Battle Royale da Anomalia!${vencedor && !vencedor.npc ? '\n💰 Prêmio: *3.000 moedas* + 100 XP' : ''}\n\nQuer outra? #royale ⚔️`,
+      text: `🏆 *${vencedor ? nomeJogadorAmong(vencedor) : 'Ninguém'}* é o último vivo do Battle Royale da Anomalia!${notaRoyale}\n\nQuer outra? #royale ⚔️`,
       mentions: vencedor && !vencedor.npc ? [vencedor.id] : [],
     }).catch(() => {});
     return;
@@ -4260,15 +4357,16 @@ async function rodarCorrida(jogo) {
   if (jogo.volta >= 5) {
     corridaPorGrupo.delete(jogo.chatId);
     const vencedor = ordem[0];
+    let notaCorrida = '';
     if (!vencedor.dono.npc) {
       const jog = jogadorRpg(RPG, vencedor.dono.id);
-      jog.moedas = (jog.moedas || 0) + 1500;
-      jog.xp = (jog.xp || 0) + 60;
-      jog.pontosSemana = (jog.pontosSemana || 0) + 3;
+      const premio = aplicarPremioJogoDia(jog, 'corrida', 1500, 60, 5);
+      if (!premio.esgotado) jog.pontosSemana = (jog.pontosSemana || 0) + 3;
+      notaCorrida = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *1.500 moedas* + 60 XP';
       salvarRpgAgora();
     }
     await jogo.sock.sendMessage(jogo.chatId, {
-      text: `🏁 *FIM DA CORRIDA!*\n\n${linhas.join('\n')}\n\n🏆 *${vencedor.petNome}* de ${nomeJogadorAmong(vencedor.dono)} venceu!${vencedor.dono.npc ? '' : '\n💰 Prêmio: *1.500 moedas* + 60 XP'}`,
+      text: `🏁 *FIM DA CORRIDA!*\n\n${linhas.join('\n')}\n\n🏆 *${vencedor.petNome}* de ${nomeJogadorAmong(vencedor.dono)} venceu!${notaCorrida}`,
       mentions: vencedor.dono.npc ? [] : [vencedor.dono.id],
     }).catch(() => {});
     return;
@@ -4463,6 +4561,8 @@ async function enviarMaoUno(jogo, jog) {
   }).catch(() => {});
 }
 async function encerrarUno(jogo, vencedor) {
+  if (jogo.encerrado) return;
+  jogo.encerrado = true;
   if (jogo.timer) clearTimeout(jogo.timer);
   unoPorGrupo.delete(jogo.chatId);
   if (!vencedor.npc) {
@@ -4503,6 +4603,9 @@ async function anunciarTurnoUno(jogo) {
   }
 }
 async function aplicarJogadaUno(jogo, jog, idxCarta, corEscolhida) {
+  if (jogo.resolvendo || jogo.encerrado) return;
+  jogo.resolvendo = true;
+  try {
   const carta = jog.mao[idxCarta];
   jog.mao.splice(idxCarta, 1);
   jogo.descarte.push(carta);
@@ -4535,6 +4638,7 @@ async function aplicarJogadaUno(jogo, jog, idxCarta, corEscolhida) {
   }).catch(() => {});
   jogo.turnoIdx = proximoIdxUno(jogo, passos);
   await anunciarTurnoUno(jogo);
+  } finally { jogo.resolvendo = false; }
 }
 async function turnoNpcUno(jogo) {
   if (unoPorGrupo.get(jogo.chatId) !== jogo) return;
@@ -4618,6 +4722,8 @@ function limparTimersLobo(jogo) {
   jogo.timers = [];
 }
 async function encerrarLobo(jogo, vitoriaAldeia, motivo) {
+  if (jogo.encerrado) return;
+  jogo.encerrado = true;
   limparTimersLobo(jogo);
   lobisomemPorGrupo.delete(jogo.chatId);
   const lobos = jogo.jogadores.filter((j) => j.papel === 'lobo');
@@ -4646,6 +4752,7 @@ async function verificarFimLobo(jogo) {
   const outros = vivosLobo(jogo).length - lobos;
   if (lobos === 0) { await encerrarLobo(jogo, true, 'Todos os lobisomens foram expulsos da vila! 🌕'); return true; }
   if (lobos >= outros) { await encerrarLobo(jogo, false, 'Os lobisomens dominaram a vila... a lua cheia venceu. 🐺'); return true; }
+  if (jogo.noite > 10) { await encerrarLobo(jogo, true, 'A aldeia sobreviveu 10 noites e o lobisomem fugiu da vila! 🌕'); return true; }
   return false;
 }
 async function faseNoiteLobo(jogo) {
@@ -4715,6 +4822,7 @@ function talvezResolverNoiteLobo(jogo) {
 }
 async function resolverNoiteLobo(jogo) {
   if (lobisomemPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'noite') return;
+  jogo.fase = 'resolvendo';
   limparTimersLobo(jogo);
   const alvosIds = [...new Set(jogo.acoesNoite.mortes.values())];
   jogo.ultimoSalvoId = jogo.acoesNoite.salvoId;
@@ -4769,6 +4877,7 @@ async function faseVotacaoLobo(jogo) {
 }
 async function apurarVotosLobo(jogo) {
   if (lobisomemPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'votacao') return;
+  jogo.fase = 'resolvendo';
   limparTimersLobo(jogo);
   for (const npc of vivosLobo(jogo).filter((j) => j.npc)) {
     const outros = vivosLobo(jogo).filter((j) => j.id !== npc.id);
@@ -4885,16 +4994,24 @@ function estadoBuck(jogo) {
   ].join('\n');
 }
 async function encerrarBuck(jogo, vencedor) {
+  if (jogo.encerrado) return;
+  jogo.encerrado = true;
   buckshotPorChat.delete(jogo.chatId);
   const perdedor = jogo.jogadores.find((j) => j.id !== vencedor.id);
   let premioTxt = '';
   if (!vencedor.npc) {
     const jog = jogadorRpg(RPG, vencedor.id);
-    jog.moedas = (jog.moedas || 0) + 2000;
-    jog.xp = (jog.xp || 0) + 100;
-    jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+    if (perdedor && !perdedor.npc) {
+      const premio = aplicarPremioJogoDia(jog, 'pvp', 2000, 100, 5);
+      if (!premio.esgotado) jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+      premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *2.000 moedas* + 100 XP';
+    } else {
+      jog.moedas = (jog.moedas || 0) + 2000;
+      jog.xp = (jog.xp || 0) + 100;
+      jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+      premioTxt = '\n💰 Prêmio: *2.000 moedas* + 100 XP';
+    }
     salvarRpgAgora();
-    premioTxt = '\n💰 Prêmio: *2.000 moedas* + 100 XP';
   }
   await enviarBuck(jogo, `💀 *${nomeJogadorAmong(perdedor)}* caiu. *${nomeJogadorAmong(vencedor)}* venceu o Buckshot Roulette! 🔫${premioTxt}\n\nOutra partida? #buckshot`,
     [vencedor, perdedor].filter((j) => !j.npc).map((j) => j.id));
@@ -4909,6 +5026,9 @@ async function anunciarTurnoBuck(jogo) {
   }
 }
 async function atirarBuck(jogo, atirador, alvo) {
+  if (jogo.resolvendo || jogo.encerrado) return;
+  jogo.resolvendo = true;
+  try {
   const cartucho = jogo.espingarda.shift();
   jogo.conhecidoPor = {};
   const dano = cartucho === 'vivo' ? (atirador.serraAtiva ? 2 : 1) : 0;
@@ -4939,6 +5059,7 @@ async function atirarBuck(jogo, atirador, alvo) {
     }
   }
   await anunciarTurnoBuck(jogo);
+  } finally { jogo.resolvendo = false; }
 }
 async function usarItemBuck(jogo, jog, idxItem) {
   const itemId = jog.itens[idxItem];
@@ -5064,16 +5185,24 @@ function estadoSalgadinho(jogo) {
   ].join('\n');
 }
 async function encerrarSalgadinho(jogo, vencedor) {
+  if (jogo.encerrado) return;
+  jogo.encerrado = true;
   salgadinhoPorChat.delete(jogo.chatId);
   const perdedor = jogo.jogadores.find((j) => j.id !== vencedor.id);
   let premioTxt = '';
   if (!vencedor.npc) {
     const jog = jogadorRpg(RPG, vencedor.id);
-    jog.moedas = (jog.moedas || 0) + 2000;
-    jog.xp = (jog.xp || 0) + 100;
-    jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+    if (perdedor && !perdedor.npc) {
+      const premio = aplicarPremioJogoDia(jog, 'pvp', 2000, 100, 5);
+      if (!premio.esgotado) jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+      premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *2.000 moedas* + 100 XP';
+    } else {
+      jog.moedas = (jog.moedas || 0) + 2000;
+      jog.xp = (jog.xp || 0) + 100;
+      jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+      premioTxt = '\n💰 Prêmio: *2.000 moedas* + 100 XP';
+    }
     salvarRpgAgora();
-    premioTxt = '\n💰 Prêmio: *2.000 moedas* + 100 XP';
   }
   await enviarSalg(jogo, `💥 *${nomeJogadorAmong(perdedor)}* escolheu as 3 bombas e perdeu todos os corações!\n🏆 *${nomeJogadorAmong(vencedor)}* venceu os Salgadinhos com Bomba! 🍟${premioTxt}\n\nOutra partida? #salgadinho`,
     [vencedor, perdedor].filter((j) => !j.npc).map((j) => j.id));
@@ -5087,6 +5216,9 @@ async function anunciarTurnoSalgadinho(jogo) {
   if (atual.npc) jogo.timer = setTimeout(() => turnoNpcSalgadinho(jogo), 3500);
 }
 async function escolherSalgadinho(jogo, jogador, numero) {
+  if (jogo.resolvendo || jogo.encerrado) return;
+  jogo.resolvendo = true;
+  try {
   const oponente = jogo.jogadores.find((j) => j.id !== jogador.id);
   const sabor = skinSalgadinho(oponente).itens[numero - 1];
   const emojiItem = skinSalgadinho(oponente).emoji;
@@ -5110,6 +5242,7 @@ async function escolherSalgadinho(jogo, jogador, numero) {
   }
   jogo.turnoIdx = 1 - jogo.turnoIdx;
   await anunciarTurnoSalgadinho(jogo);
+  } finally { jogo.resolvendo = false; }
 }
 async function turnoNpcSalgadinho(jogo) {
   if (salgadinhoPorChat.get(jogo.chatId) !== jogo) return;
@@ -5138,7 +5271,7 @@ async function iniciarSalgadinho(jogo) {
     '🍟 *SALGADINHOS COM BOMBA* — as bombas foram escondidas!',
     'Cada um tem 12 salgadinhos, 3 com bomba escondida e 3 corações.',
     'Na sua vez, escolhe um salgadinho do oponente: seguro = +100 pts, bomba = -1 coração.',
-    'Loja com pontos: 🛡️ Escudo 300 · 🔍 Scanner 200 · ❤️ Coração 500',
+    'Loja com pontos: 🛡️ Escudo 1.500 · 🔍 Scanner 1.000 · ❤️ Coração 2.500',
     'Quem perder os 3 corações, perde. Vencedor leva *2.000 moedas*!',
   ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
   await anunciarTurnoSalgadinho(jogo);
@@ -5198,6 +5331,7 @@ function talvezResolverDivisao(jogo) {
 }
 async function resolverDivisao(jogo) {
   if (divisaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'escolhendo') return;
+  jogo.fase = 'resolvendo';
   if (jogo.timer) clearTimeout(jogo.timer);
   if (jogo.timerNpc) clearTimeout(jogo.timerNpc);
   const [a, b] = jogo.jogadores;
@@ -5490,6 +5624,9 @@ async function turnoNpcNaval(jogo) {
   await atirarNaval(jogo, eu, alvo[0], alvo[1]);
 }
 async function atirarNaval(jogo, atirador, x, y) {
+  if (jogo.resolvendo) return;
+  jogo.resolvendo = true;
+  try {
   const oponente = jogo.jogadores.find((j) => j.id !== atirador.id);
   oponente.tirosRecebidos.push([x, y]);
   const coord = `${'ABCDEFGH'[x]}${y + 1}`;
@@ -5512,10 +5649,15 @@ async function atirarNaval(jogo, atirador, x, y) {
     let premioTxt = '';
     if (!atirador.npc) {
       const registro = jogadorRpg(RPG, atirador.id);
-      registro.moedas = (registro.moedas || 0) + 2000;
-      registro.xp = (registro.xp || 0) + 80;
+      if (oponente && !oponente.npc) {
+        const premio = aplicarPremioJogoDia(registro, 'pvp', 2000, 80, 5);
+        premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *2.000 moedas* + 80 XP';
+      } else {
+        registro.moedas = (registro.moedas || 0) + 2000;
+        registro.xp = (registro.xp || 0) + 80;
+        premioTxt = '\n💰 Prêmio: *2.000 moedas* + 80 XP';
+      }
       salvarRpgAgora();
-      premioTxt = '\n💰 Prêmio: *2.000 moedas* + 80 XP';
     }
     await enviarNaval(jogo, `🏆 *${nomeJogadorAmong(atirador)} afundou toda a frota de ${nomeJogadorAmong(oponente)} e venceu a Batalha Naval!*${premioTxt}\n\nOutra batalha? #naval`,
       jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
@@ -5537,9 +5679,11 @@ async function atirarNaval(jogo, atirador, x, y) {
       if (!livres.length) return;
       const [x, y] = livres[Math.floor(Math.random() * livres.length)];
       await enviarNaval(jogo, `⏰ ${nomeJogadorAmong(atual)} demorou! A Sants atirou por ele...`);
+      jogo.resolvendo = false;
       await atirarNaval(jogo, atual, x, y);
     }, 90000);
   }
+  } finally { jogo.resolvendo = false; }
 }
 async function iniciarNaval(jogo) {
   const skin = SKINS_JOGOS.naval[jogo.skin] || SKINS_JOGOS.naval.classico;
@@ -5635,15 +5779,17 @@ async function resolverDesastre(jogo) {
     const vencedores = vivos.length ? vivos : mortos;
     const reais = vencedores.filter((j) => !j.npc);
     const premio = reais.length ? Math.floor(3000 / reais.length) : 0;
+    let algumPagoDes = false;
     for (const v of reais) {
       const registro = jogadorRpg(RPG, v.id);
-      registro.moedas = (registro.moedas || 0) + premio;
-      registro.xp = (registro.xp || 0) + 80;
+      const pago = aplicarPremioJogoDia(registro, 'desastre', premio, 80, 5);
+      if (!pago.esgotado) algumPagoDes = true;
       salvarRpgAgora();
     }
+    const notaDes = premio && !algumPagoDes ? '\n🎮 Prêmio diário do desastre já foi (5/dia) — essa foi só pela diversão!' : '';
     await enviarDes(jogo, vivos.length
-      ? `🏆 *${nomeJogadorAmong(vivos[0])}* foi o último sobrevivente do Desastre Natural!${premio ? `\n💰 Prêmio: *${formatarMoedas(premio)}* + 80 XP` : ''}\n\nOutra rodada? #desastre`
-      : `💀 Ninguém sobreviveu ao último desastre!${premio ? ` Os últimos caídos dividem *${formatarMoedas(premio)}* cada.` : ''}\n\nOutra rodada? #desastre`,
+      ? `🏆 *${nomeJogadorAmong(vivos[0])}* foi o último sobrevivente do Desastre Natural!${premio && algumPagoDes ? `\n💰 Prêmio: *${formatarMoedas(premio)}* + 80 XP` : ''}${notaDes}\n\nOutra rodada? #desastre`
+      : `💀 Ninguém sobreviveu ao último desastre!${premio && algumPagoDes ? ` Os últimos caídos dividem *${formatarMoedas(premio)}* cada.` : ''}${notaDes}\n\nOutra rodada? #desastre`,
     reais.map((j) => j.id));
     return;
   }
@@ -5733,6 +5879,9 @@ function agendarBuscaEsconde(jogo) {
   }, 60000);
 }
 async function buscarEsconde(jogo, numero) {
+  if (jogo.resolvendo || jogo.fase !== 'procurando') return;
+  jogo.resolvendo = true;
+  try {
   if (jogo.timer) clearTimeout(jogo.timer);
   jogo.buscasRestantes--;
   jogo.lugaresProcurados.push(numero);
@@ -5757,29 +5906,31 @@ async function buscarEsconde(jogo, numero) {
       let premioTxt = '';
       if (!jogo.procurador.npc) {
         const registro = jogadorRpg(RPG, jogo.procurador.id);
-        registro.moedas = (registro.moedas || 0) + 3000;
-        registro.xp = (registro.xp || 0) + 80;
+        const premio = aplicarPremioJogoDia(registro, 'esconde', 3000, 80, 5);
         salvarRpgAgora();
-        premioTxt = '\n💰 Prêmio: *3.000 moedas* + 80 XP';
+        premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *3.000 moedas* + 80 XP';
       }
       await enviarEsc(jogo, `🏆 *${nomeJogadorAmong(jogo.procurador)}* achou todo mundo e venceu o Esconde-Esconde!${premioTxt}\n\nOutra partida? #esconde`,
         jogo.procurador.npc ? [] : [jogo.procurador.id]);
     } else {
       const reais = restantes.filter((j) => !j.npc);
       const premio = reais.length ? Math.floor(3000 / reais.length) : 0;
+      let algumPagoEsc = false;
       for (const v of reais) {
         const registro = jogadorRpg(RPG, v.id);
-        registro.moedas = (registro.moedas || 0) + premio;
-        registro.xp = (registro.xp || 0) + 80;
+        const pago = aplicarPremioJogoDia(registro, 'esconde', premio, 80, 5);
+        if (!pago.esgotado) algumPagoEsc = true;
         salvarRpgAgora();
       }
-      await enviarEsc(jogo, `🏆 *${restantes.map(nomeJogadorAmong).join(' e ')}* sobreviveu(ram) ao Esconde-Esconde!${premio ? `\n💰 Prêmio: *${formatarMoedas(premio)}* cada + 80 XP` : ''}\n\nOutra partida? #esconde`,
+      const notaEsc = premio && !algumPagoEsc ? '\n🎮 Prêmio diário do esconde já foi (5/dia) — essa foi só pela diversão!' : '';
+      await enviarEsc(jogo, `🏆 *${restantes.map(nomeJogadorAmong).join(' e ')}* sobreviveu(ram) ao Esconde-Esconde!${premio && algumPagoEsc ? `\n💰 Prêmio: *${formatarMoedas(premio)}* cada + 80 XP` : ''}${notaEsc}\n\nOutra partida? #esconde`,
         reais.map((j) => j.id));
     }
     return;
   }
   if (jogo.procurador.npc) jogo.timer = setTimeout(() => buscaNpcEsconde(jogo), 4000);
   else agendarBuscaEsconde(jogo);
+  } finally { jogo.resolvendo = false; }
 }
 async function buscaNpcEsconde(jogo) {
   if (escondePorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'procurando') return;
@@ -5795,6 +5946,8 @@ async function enviarR6(jogo, texto, mentions = []) {
 }
 const vivosR6 = (jogo) => jogo.jogadores.filter((j) => j.vivo);
 async function encerrarR6(jogo, vencedores, motivo) {
+  if (jogo.encerrado) return;
+  jogo.encerrado = true;
   if (jogo.timer) clearTimeout(jogo.timer);
   round6PorChat.delete(jogo.chatId);
   const reais = vencedores.filter((j) => !j.npc);
@@ -6015,7 +6168,8 @@ async function turnoEncadeada(jogo) {
       const opcoes = BANCO_ENCADEADA.filter((p) => p.startsWith(jogo.letra) && !jogo.usadas.has(p));
       if (!opcoes.length) {
         atual.vivo = false;
-        await enviarEnc(jogo, `💀 ${nomeJogadorAmong(atual)} travou e foi eliminado!`);
+        jogo.letra = 'abcdefghijlmnoprstuv'[Math.floor(Math.random() * 20)];
+        await enviarEnc(jogo, `💀 ${nomeJogadorAmong(atual)} travou e foi eliminado! Nova letra: *${jogo.letra.toUpperCase()}*`);
       } else {
         const palavra = opcoes[Math.floor(Math.random() * opcoes.length)];
         jogo.usadas.add(palavra);
@@ -6029,7 +6183,8 @@ async function turnoEncadeada(jogo) {
     jogo.timer = setTimeout(async () => {
       if (encadeadaPorChat.get(jogo.chatId) !== jogo) return;
       atual.vivo = false;
-      await enviarEnc(jogo, `⏰ ${nomeJogadorAmong(atual)} demorou demais e foi eliminado!`);
+      jogo.letra = 'abcdefghijlmnoprstuv'[Math.floor(Math.random() * 20)];
+      await enviarEnc(jogo, `⏰ ${nomeJogadorAmong(atual)} demorou demais e foi eliminado! Nova letra: *${jogo.letra.toUpperCase()}*`);
       jogo.turnoIdx = (jogo.turnoIdx + 1) % jogo.jogadores.length;
       await turnoEncadeada(jogo);
     }, 30000);
@@ -6742,13 +6897,14 @@ async function resolverEtapaPoker(jogo) {
   if (ativos.length <= 1) {
     pokerPorChat.delete(jogo.chatId);
     const vencedor = ativos[0];
+    let notaPoker = '';
     if (vencedor && !vencedor.npc) {
       const registro = jogadorRpg(RPG, vencedor.id);
-      registro.moedas = (registro.moedas || 0) + jogo.pote;
-      registro.xp = (registro.xp || 0) + 60;
+      const premio = aplicarPremioJogoDia(registro, 'poker', jogo.pote, 60, 5);
+      notaPoker = notaPremioEsgotado(premio);
       salvarRpgAgora();
     }
-    await enviarPok(jogo, `🏆 *${vencedor ? nomeJogadorAmong(vencedor) : 'Ninguém'}* levou o pote de *${formatarMoedas(jogo.pote)}* sem mostrar as cartas! 🂡\n\nOutra mão? #poker`,
+    await enviarPok(jogo, `🏆 *${vencedor ? nomeJogadorAmong(vencedor) : 'Ninguém'}* levou o pote de *${formatarMoedas(jogo.pote)}* sem mostrar as cartas! 🂡${notaPoker}\n\nOutra mão? #poker`,
       vencedor && !vencedor.npc ? [vencedor.id] : []);
     return;
   }
@@ -6763,17 +6919,18 @@ async function showdownPoker(jogo) {
   const resultados = ativos.map((jog) => ({ jog, mao: avaliarMaoPoker([...jog.cartas, ...jogo.mesa]) }))
     .sort((a, b) => b.mao.pontos - a.mao.pontos);
   const vencedor = resultados[0];
+  let notaPoker = '';
   if (vencedor && !vencedor.jog.npc) {
     const registro = jogadorRpg(RPG, vencedor.jog.id);
-    registro.moedas = (registro.moedas || 0) + jogo.pote;
-    registro.xp = (registro.xp || 0) + 80;
+    const premio = aplicarPremioJogoDia(registro, 'poker', jogo.pote, 80, 5);
+    notaPoker = notaPremioEsgotado(premio);
     salvarRpgAgora();
   }
   await enviarPok(jogo, [
     `🂡 *SHOWDOWN!* Mesa: ${jogo.mesa.map(textoCartaPoker).join(' ')}`,
     ...resultados.map((r) => `${nomeJogadorAmong(r.jog)}: ${r.jog.cartas.map(textoCartaPoker).join(' ')} — *${r.mao.nome}*`),
     '',
-    `🏆 *${nomeJogadorAmong(vencedor.jog)}* venceu com ${vencedor.mao.nome} e levou *${formatarMoedas(jogo.pote)}*!`,
+    `🏆 *${nomeJogadorAmong(vencedor.jog)}* venceu com ${vencedor.mao.nome} e levou *${formatarMoedas(jogo.pote)}*!${notaPoker}`,
     '',
     'Outra mão? #poker',
   ].join('\n'), ativos.filter((j) => !j.npc).map((j) => j.id));
@@ -6796,7 +6953,12 @@ async function iniciarPoker(jogo) {
     jog.cartas = [baralho.pop(), baralho.pop()];
     if (!jog.npc) {
       const registro = jogadorRpg(RPG, jog.id);
-      registro.moedas = Math.max(0, (registro.moedas || 0) - 500);
+      if ((registro.moedas || 0) < 500) {
+        jog.ativo = false;
+        await jogo.sock.sendMessage(jog.id, { text: '🂡 Você ficou sem as 500 moedas da entrada e tá fora dessa mão.' }).catch(() => {});
+        continue;
+      }
+      registro.moedas -= 500;
       salvarRpgAgora();
       await jogo.sock.sendMessage(jog.id, { text: `🂡 *Suas cartas do Poker:* ${jog.cartas.map(textoCartaPoker).join(' ')}\nEntrada de 500 paga. Boa sorte!` }).catch(() => {});
     }
@@ -6898,13 +7060,18 @@ async function encerrarLeilao(jogo) {
     return;
   }
   const registro = jogadorRpg(RPG, vencedor.id);
-  registro.moedas = Math.max(0, (registro.moedas || 0) - lanceAtual);
+  const pagoLeilao = Math.min(registro.moedas || 0, lanceAtual);
+  if (pagoLeilao < lanceAtual) {
+    await jogo.sock.sendMessage(jogo.chatId, { text: `🔨 *${nomeJogadorAmong(vencedor)}* deu lance de ${formatarMoedas(lanceAtual)} mas não tinha mais o valor na hora de pagar. O *${item.nome}* voltou pro cofre da Sants!`, mentions: [vencedor.id] }).catch(() => {});
+    return;
+  }
+  registro.moedas = (registro.moedas || 0) - pagoLeilao;
   const loja = lojaAnomalia(registro);
   let entrega;
   if (item.cat === 'Pets') {
     if (loja.pets.includes(item.id) || loja.pets.length >= 10) {
-      registro.moedas += lanceAtual * 2;
-      entrega = `Você já tinha esse pet (ou tá com 10), então a Sants te devolveu o lance em dobro: *${formatarMoedas(lanceAtual * 2)}*!`;
+      registro.moedas += pagoLeilao;
+      entrega = `Você já tinha esse pet (ou tá com 10), então a Sants te devolveu o lance: *${formatarMoedas(pagoLeilao)}*!`;
     } else {
       loja.pets.push(item.id);
       if (!Array.isArray(registro.petsAtivos)) registro.petsAtivos = [];
@@ -6913,8 +7080,8 @@ async function encerrarLeilao(jogo) {
     }
   } else if (item.uso === 'exclusivo') {
     if (loja.exclusivos.includes(item.id)) {
-      registro.moedas += lanceAtual * 2;
-      entrega = `Você já tinha esse item raro, então a Sants te devolveu o lance em dobro: *${formatarMoedas(lanceAtual * 2)}*!`;
+      registro.moedas += pagoLeilao;
+      entrega = `Você já tinha esse item raro, então a Sants te devolveu o lance: *${formatarMoedas(pagoLeilao)}*!`;
     } else {
       loja.exclusivos.push(item.id);
       entrega = '✨ Item EXCLUSIVO guardado! O efeito já tá valendo pra sempre.';
@@ -6923,8 +7090,8 @@ async function encerrarLeilao(jogo) {
     loja.consumiveis[item.id] = (loja.consumiveis[item.id] || 0) + 1;
     entrega = 'Item guardado no seu inventário da anomalia!';
   } else if (loja.amuletos.includes(item.id)) {
-    registro.moedas += lanceAtual * 2;
-    entrega = `Você já tinha esse item, então a Sants te devolveu o lance em dobro: *${formatarMoedas(lanceAtual * 2)}*!`;
+    registro.moedas += pagoLeilao;
+    entrega = `Você já tinha esse item, então a Sants te devolveu o lance: *${formatarMoedas(pagoLeilao)}*!`;
   } else {
     loja.amuletos.push(item.id);
     entrega = 'Item guardado no seu inventário da anomalia!';
@@ -6941,14 +7108,18 @@ function agendarFimLeilao(jogo, ms) {
 }
 
 // --- Fazendinha ---
+// Margens rebalanceadas 14/12/2026: antes 6 cogumelos rendiam ~84 mil/dia
+// passivo (plantar de manha/noite). Agora o teto passivo fica ~18 mil/dia e
+// a colheita ainda tem teto diario de venda (ver #fazenda colher).
 const CULTURAS_FAZENDA = {
-  alface: { nome: '🥬 Alface', custo: 50, venda: 120, minutos: 10 },
-  tomate: { nome: '🍅 Tomate', custo: 100, venda: 280, minutos: 30 },
-  milho: { nome: '🌽 Milho', custo: 200, venda: 600, minutos: 60 },
-  abobora: { nome: '🎃 Abóbora', custo: 400, venda: 1400, minutos: 180 },
-  melancia: { nome: '🍉 Melancia', custo: 800, venda: 3200, minutos: 360 },
-  cogumelo: { nome: '🍄 Cogumelo Mágico', custo: 2000, venda: 9000, minutos: 720 },
+  alface: { nome: '🥬 Alface', custo: 50, venda: 90, minutos: 10 },
+  tomate: { nome: '🍅 Tomate', custo: 100, venda: 180, minutos: 30 },
+  milho: { nome: '🌽 Milho', custo: 200, venda: 350, minutos: 60 },
+  abobora: { nome: '🎃 Abóbora', custo: 400, venda: 700, minutos: 180 },
+  melancia: { nome: '🍉 Melancia', custo: 800, venda: 1400, minutos: 360 },
+  cogumelo: { nome: '🍄 Cogumelo Mágico', custo: 2000, venda: 3500, minutos: 720 },
 };
+const FAZENDA_TETO_VENDA_DIA = 15000;
 function textoFazenda(eu) {
   const f = eu.fazenda;
   const skin = dadosSkinJogo(eu, 'fazenda');
@@ -7342,7 +7513,9 @@ function aplicarOfertaTroca(de, para, oferta) {
     de.inventario[oferta.id]--;
     if (!para.inventario) para.inventario = {};
     para.inventario[oferta.id] = (para.inventario[oferta.id] || 0) + 1;
-    if (de.equipamentos?.arma === oferta.id && (de.inventario[oferta.id] || 0) <= 0) de.equipamentos.arma = null;
+    if ((de.inventario[oferta.id] || 0) <= 0 && de.equipamentos) {
+      for (const slot of ['arma', 'armadura', 'acessorio']) if (de.equipamentos[slot] === oferta.id) de.equipamentos[slot] = null;
+    }
   }
 }
 // Classes guardadas (até 5): normaliza em cima do jogador e devolve o array (mesma referência).
@@ -10283,8 +10456,11 @@ async function buscarGifAcao(comando, opcoes = {}) {
   if (listaTenor && listaTenor.length) {
     const evitarC = opcoes.evitarUrls || [];
     const dispC = listaTenor.filter((u) => !evitarC.includes(u));
-    const fonteC = dispC.length ? dispC : listaTenor;
-    urlDireta = fonteC[Math.floor(Math.random() * fonteC.length)];
+    // Lista curta ja toda usada (ex.: beijotesta so tem 2): pelo menos nao
+    // repete o ultimo GIF dessa categoria em sequencia.
+    const ultimoC = [...evitarC].reverse().find((u) => listaTenor.includes(u));
+    const fonteC = dispC.length ? dispC : listaTenor.filter((u) => u !== ultimoC);
+    urlDireta = (fonteC.length ? fonteC : listaTenor)[Math.floor(Math.random() * (fonteC.length ? fonteC : listaTenor).length)];
     if (opcoes.registrarUrl) opcoes.registrarUrl(urlDireta);
   }
   const categoria = urlDireta ? comando : GIF_ACAO[comando];
@@ -10310,7 +10486,13 @@ async function buscarGifAcao(comando, opcoes = {}) {
           .filter((r) => r.url)
           .sort((a, b) => ((b.dimensions?.width || 0) * (b.dimensions?.height || 0)) - ((a.dimensions?.width || 0) * (a.dimensions?.height || 0)));
         const urls = opcoesGif.map((r) => r.url);
-        return urls.find((u) => !evitar.includes(u)) || urls[0] || null;
+        const livres = urls.filter((u) => !evitar.includes(u));
+        if (livres.length) return livres[0];
+        // Todos ja usados: sorteia sem repetir o ultimo (antes caia sempre
+        // no urls[0], o de maior resolucao, repetindo o mesmo GIF).
+        const ultimo = [...evitar].reverse().find((u) => urls.includes(u));
+        const semUltimo = urls.filter((u) => u !== ultimo);
+        return semUltimo.length ? semUltimo[Math.floor(Math.random() * semUltimo.length)] : (urls[0] || null);
       };
       const buscarWaifu = async () => {
         const catW = { hug: 'hug', pat: 'pat', cuddle: 'cuddle', dance: 'dance', wink: 'wink', kiss: 'kiss', peck: 'kiss', slap: 'slap', kick: 'kick', bite: 'bite', poke: 'poke', wave: 'wave', happy: 'happy', sleep: 'sleep', feed: 'nom', nom: 'nom', clap: 'happy', bonk: 'bonk', yeet: 'yeet', shoot: 'shoot', punch: 'punch', think: 'think' }[categoria];
@@ -10812,26 +10994,33 @@ async function iniciar() {
         // se repete toda vez. Apaga sozinho para a próxima tentativa já vir limpa.
         try { fs.rmSync(PASTA_AUTH, { recursive: true, force: true }); } catch {}
         console.log('   Você foi desconectado (erro 401).');
-        console.log('   Apaguei a pasta "auth" suja. Rode de novo:');
-        console.log('   npm start');
-        console.log('   Depois escolha 1 para QR ou 2 para código.');
+        console.log('   Apaguei a pasta "auth" suja. Saindo pro start.sh religar limpo:');
+        console.log('   na volta, escolha 1 para QR ou 2 para código.');
+        // Desconexao definitiva: sair de verdade. Sem exit ela virava zumbi
+        // offline (processo vivo, sem conexao) e o loop do start.sh nunca
+        // religava. Salva antes pra nao perder config/progressao.
+        try { salvarConfig(); salvarRpgAgora(); } catch {}
+        setTimeout(() => process.exit(1), 1000);
         return;
       }
       // 405 = o WhatsApp recusou a versão do WhatsApp Web que o bot anunciou.
       // Reconectar em loop não resolve, só repete o erro. Pare e avise.
       if (motivo === 405) {
         console.log('   Erro 405: o WhatsApp recusou a versão do bot.');
-        console.log('   Faça isso, nessa ordem:');
-        console.log('   1) Aperte Ctrl+C para parar');
-        console.log('   2) git pull   (para pegar a correção da versão)');
-        console.log('   3) rm -rf auth   (limpa a sessão que falhou)');
-        console.log('   4) npm start e escolha 1 para QR ou 2 para código');
+        console.log('   Saindo pro start.sh religar (a versao nova e buscada na subida).');
+        console.log('   Se repetir: git pull, rm -rf auth, npm start (1 QR / 2 codigo).');
+        // Idem 401: sem exit, zumbi offline. O start.sh religa em 5s e a
+        // subida busca a versao atual do WhatsApp Web de novo.
+        try { salvarConfig(); salvarRpgAgora(); } catch {}
+        setTimeout(() => process.exit(1), 1000);
         return;
       }
       TENTATIVAS_RECONEXAO += 1;
       if (TENTATIVAS_RECONEXAO > MAX_TENTATIVAS_RECONEXAO) {
         console.log(`   Desisti de reconectar após ${MAX_TENTATIVAS_RECONEXAO} tentativas.`);
-        console.log('   Rode npm start de novo para tentar conectar.');
+        console.log('   Saindo pro start.sh religar do zero.');
+        try { salvarConfig(); salvarRpgAgora(); } catch {}
+        setTimeout(() => process.exit(1), 1000);
         return;
       }
       const esperaS = INTERVALOS_RECONEXAO_S[Math.min(TENTATIVAS_RECONEXAO - 1, INTERVALOS_RECONEXAO_S.length - 1)];
@@ -11639,7 +11828,7 @@ async function iniciar() {
       const jogoEmoji = ehGrupoMsg ? emojiPorChat.get(chatId) : null;
       if (jogoEmoji && jogoEmoji.fase === 'esperando' && jogoEmoji.atual && texto && !texto.startsWith(PREFIXO)) {
         const respostaNorm = normalizarPalavra(texto);
-        const acertou = jogoEmoji.atual.respostas.some((r) => respostaNorm === normalizarPalavra(r) || respostaNorm.includes(normalizarPalavra(r)));
+        const acertou = jogoEmoji.atual.respostas.some((r) => respostaNorm === normalizarPalavra(r));
         if (acertou) {
           jogoEmoji.fase = 'resolvendo';
           if (jogoEmoji.timer) clearTimeout(jogoEmoji.timer);
@@ -12053,7 +12242,9 @@ async function iniciar() {
       const chaveOd = achadoOd ? achadoOd.chave : `${chatId}:${remetente}`;
       const tOd = String(texto || '').trim();
       if (estOd && /^[123]$/.test(tOd)) {
-        const jogOd = jogadorRpg(RPG, remetente);
+        // Premio/XP/recorde sao do DONO da corrida, nao de quem mandou o
+        // 1/2/3 (o fallback de LID pode achar a corrida de outra pessoa).
+        const jogOd = jogadorRpg(RPG, estOd.donoCorrida || remetente);
         if (estOd.modo !== 'auto' && Date.now() - estOd.ts >= 10 * 60000) {
           apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, chaveOd);
           const fimOd = finalizarOndas(jogOd, estOd, 1);
@@ -12102,7 +12293,7 @@ async function iniciar() {
       if (estOd && estOd.modo !== 'auto' && Date.now() - estOd.ts >= 10 * 60000) {
         // Expirou: credita o acumulado inteiro em silencio (nunca perde o que juntou).
         apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, chaveOd);
-        try { finalizarOndas(jogadorRpg(RPG, remetente), estOd, 1); salvarRpgAgora(); } catch {}
+        try { finalizarOndas(jogadorRpg(RPG, estOd.donoCorrida || remetente), estOd, 1); salvarRpgAgora(); } catch {}
       }
     }
     // Combate contra o chefe da anomalia: responde 1 (forte), 2 (rapido) ou 3 (defender).
@@ -12341,7 +12532,9 @@ async function iniciar() {
           }
           let novasEn = [];
           try {
-            const jogEn = jogadorRpg(RPG, remetente);
+            // Premio e do dono do enigma, nao de quem respondeu (fallback de
+            // LID pode achar o enigma de outra pessoa no grupo).
+            const jogEn = jogadorRpg(RPG, en.donoEnigma || remetente);
             if (temPetAtivoAnomalia(jogEn, 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 2500));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
@@ -12356,10 +12549,11 @@ async function iniciar() {
               if (Math.random() < 0.25) {
                 jogEn.anomaliaPaginas = (jogEn.anomaliaPaginas || 0) + 1;
                 if (jogEn.anomaliaPaginas >= 8) {
-                  jogEn.anomaliaPaginas = 0; jogEn.moedas += 5000;
+                  // 25.000 = o que a descricao do Slender promete na loja.
+                  jogEn.anomaliaPaginas = 0; jogEn.moedas = (jogEn.moedas || 0) + 25000;
                   if (!Array.isArray(jogEn.titulos)) jogEn.titulos = [];
                   if (!jogEn.titulos.includes('📄 Colecionador de Páginas')) jogEn.titulos.push('📄 Colecionador de Páginas');
-                  notaMaldEn += `\n🎩 *8 PÁGINAS!* Seu Slender completou a coleção: +5.000 moedas e o título 📄 Colecionador de Páginas!`;
+                  notaMaldEn += `\n🎩 *8 PÁGINAS!* Seu Slender completou a coleção: +25.000 moedas e o título 📄 Colecionador de Páginas!`;
                 } else notaMaldEn += `\n🎩 Seu *Slender* achou uma Página! (${jogEn.anomaliaPaginas}/8)`;
               }
             }
@@ -12381,7 +12575,8 @@ async function iniciar() {
           return;
         }
         en.tentativas++;
-        const maxTentEn = (() => { try { const jT = jogadorRpg(RPG, remetente); return 3 + (temLojaAnomalia(jT, 'amuletos', 'lua') ? 1 : 0) + (temLojaAnomalia(jT, 'exclusivos', 'ampulheta-fim') ? 1 : 0); } catch { return 3; } })();
+        salvarPendentes(); // tentativas nao resetam se o bot reiniciar no meio
+        const maxTentEn = (() => { try { const jT = jogadorRpg(RPG, en.donoEnigma || remetente); return 3 + (temLojaAnomalia(jT, 'amuletos', 'lua') ? 1 : 0) + (temLojaAnomalia(jT, 'exclusivos', 'ampulheta-fim') ? 1 : 0); } catch { return 3; } })();
         if (en.tentativas >= maxTentEn) {
           apagarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, chaveEn);
           await sock.sendMessage(chatId, { text: `🌫️ A anomalia se fechou... a resposta era *${en.respostas[0]}*. Tenta de novo com #anomalia 👻` }, { quoted: msg }).catch(() => {});
@@ -14083,7 +14278,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const idxEnAn = indiceNaoVisto(jogAn, 'enigmas', ENIGMAS_ANOMALIA.length) ?? Math.floor(Math.random() * ENIGMAS_ANOMALIA.length);
           const en = ENIGMAS_ANOMALIA[idxEnAn];
           try { registrarDiarioAnomalia(jogAn, 'enigmas', idxEnAn); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          guardarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, { ...en, tentativas: 0, ts: Date.now() });
+          guardarPendenteAnomalia(enigmasPendentes, chatId, remetente, remetenteAlt, { ...en, tentativas: 0, ts: Date.now(), donoEnigma: remetente });
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${en.texto}\n\n👻 Responde aqui no chat o que é... se acertar, tem prêmio.`);
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, en.texto); } catch {} }
         } else if (sorteioAn < 0.8) {
@@ -14546,7 +14741,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (!CONFIG.chefeMundialUltimoPorChat) CONFIG.chefeMundialUltimoPorChat = {};
         const ultimoCM = CONFIG.chefeMundialUltimoPorChat[chatId] || 0;
-        if (!souDonoOuSub && Date.now() - ultimoCM < 7 * 24 * 60 * 60 * 1000) {
+        // Limite semanal vale pra todo mundo, dono/subdona tambem (antes eles
+        // furavam e dava pra farmar 200k+2k Gold repetindo no mesmo grupo).
+        if (Date.now() - ultimoCM < 7 * 24 * 60 * 60 * 1000) {
           const diasCM = Math.ceil((7 * 24 * 60 * 60 * 1000 - (Date.now() - ultimoCM)) / (24 * 60 * 60 * 1000));
           await responder(`👹 O chefe mundial já veio essa semana nesse grupo. Volta em ${diasCM} dia(s).`);
           return;
@@ -14592,7 +14789,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const critB = Math.random() < (statsB.critico || 10) / 100;
         if (critB) danoB = Math.round(danoB * 1.5);
         cm.hp -= danoB;
-        cm.danoPorJogador[remetente] = (cm.danoPorJogador[remetente] || 0) + danoB;
+        // Dano na chave canonica (numero quando conhecido): a mesma pessoa
+        // alternando LID/numero nao vira dois jogadores no ranking — sem
+        // isso ela levava titulo, drop e 100 XP em dobro no fim.
+        const chaveDanoCM = [remetente, remetenteAlt].find((j) => j && String(j).endsWith('@s.whatsapp.net')) || remetente;
+        cm.danoPorJogador[chaveDanoCM] = (cm.danoPorJogador[chaveDanoCM] || 0) + danoB;
         progressoMissaoDiaria(jogB, 'bater', 1);
         const pctCM = Math.max(0, Math.floor(cm.hp / cm.hpMax * 100));
         let avisoMarco = '';
@@ -14797,9 +14998,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (estOd && Date.now() - estOd.ts < 10 * 60000) {
           if (['sair', 'fugir', 'parar', 'encerrar'].includes(argOd)) {
             apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, achadoOd.chave);
-            const fimOd = finalizarOndas(jogOd, estOd, 1);
+            const jogDonoOd = jogadorRpg(RPG, estOd.donoCorrida || remetente);
+            const fimOd = finalizarOndas(jogDonoOd, estOd, 1);
             salvarRpgAgora();
-            await responder(`🏃 *VOCÊ SAIU DAS ONDAS COM O ACUMULADO!* 🏃\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}*`);
+            await responder(`🏃 *VOCÊ SAIU DAS ONDAS COM O ACUMULADO!* 🏃\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogDonoOd.ondasRecorde}*\n🪙 *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}*`);
             return;
           }
           if (['auto', 'automatico', 'automático'].includes(argOd)) {
@@ -14816,16 +15018,25 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(`🌊 Você já tá numa corrida de ondas!\n\n${textoEstadoOnda(estOd)}`);
           return;
         }
-        if (estOd) { // expirada: credita o acumulado e comeca outra
+        if (estOd) { // expirada: credita o acumulado inteiro pro dono da corrida
           apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, achadoOd.chave);
-          finalizarOndas(jogOd, estOd, 1);
+          const jogDonoOd = jogadorRpg(RPG, estOd.donoCorrida || remetente);
+          const fimOd = finalizarOndas(jogDonoOd, estOd, 1);
           salvarRpgAgora();
+          // Quem pediu pra SAIR nao quer comecar outra corrida sem querer.
+          if (['sair', 'fugir', 'parar', 'encerrar'].includes(argOd)) {
+            await responder(`🌊 *A corrida de ondas expirou* (10 min sem responder) — saiu com o acumulado inteiro!\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogDonoOd.ondasRecorde}*\n🪙 *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}*`);
+            return;
+          }
         }
         // Nao comeca com outro 1/2/3 pendente (chefe/labirinto/enigma) pra nao roubar a resposta.
         const chavesOd = [`${chatId}:${remetente}`, ...(remetenteAlt ? [`${chatId}:${remetenteAlt}`] : [])];
-        const pendenteVivoOd = (mapa) => chavesOd.some((k) => { const v = mapa.get(k); return v && Date.now() - (v.ts || v.ultimaJogada || v.inicio || 0) < 10 * 60000; });
-        if (pendenteVivoOd(chefesAnomalia) || pendenteVivoOd(escolhasPendentes) || pendenteVivoOd(enigmasPendentes) || pendenteVivoOd(vigiasTrabalho)) {
-          await responder('🌊 Termina o que você já tá jogando (chefe/labirinto/enigma) antes de entrar nas ondas — senão o 1/2/3 se mistura!');
+        const pendenteVivoOd = (mapa, janelaMs = 10 * 60000) => chavesOd.some((k) => { const v = mapa.get(k); return v && Date.now() - (v.ts || v.ultimaJogada || v.inicio || 0) < janelaMs; });
+        // Choices (1-4) e rolagem de classe (1/2) respondem ANTES das ondas
+        // no handler: com eles pendentes, o 1/2/3 seria roubado deles.
+        if (pendenteVivoOd(chefesAnomalia) || pendenteVivoOd(escolhasPendentes) || pendenteVivoOd(enigmasPendentes) || pendenteVivoOd(vigiasTrabalho)
+          || pendenteVivoOd(choicesPendentes, 2 * 60 * 60000) || pendenteVivoOd(rolagemClassePendente, 30 * 60000)) {
+          await responder('🌊 Termina o que você já tá jogando (chefe/labirinto/enigma/choices/rolagem) antes de entrar nas ondas — senão o 1/2/3 se mistura!');
           return;
         }
         const statsOd = estatisticasRpg(jogOd);
@@ -14836,7 +15047,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           ataque: statsOd.ataque, defesa: statsOd.defesa, critico: statsOd.critico,
           nivelInicio: statsOd.nivel,
           acumuladoMoedas: 0, acumuladoGold: 0, xpGanho: 0, petXpGanho: 0,
-          ondasVencidas: 0, chefesUsados: [], ts: Date.now(),
+          ondasVencidas: 0, chefesUsados: [], ts: Date.now(), donoCorrida: remetente,
           modo: ['auto', 'automatico', 'automático'].includes(argOd) ? 'auto' : argOd === 'manual' ? 'manual' : 'escolha',
         };
         guardarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, novoEstOd);
@@ -14902,10 +15113,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const jogV = jogadorRpg(RPG, remetente);
         const listaV = itemV.cat === 'Pets' ? 'pets' : itemV.cat === 'Armas' ? 'armas' : itemV.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
         if (!lojaAnomalia(jogV)[listaV].includes(itemV.id)) { await responder(`🏴‍☠️ Você não tem *${itemV.nome}* pra vender.`); return; }
+        const copiaV = (jogV.anomaliaCopias || {})[itemV.id] || null;
         lojaAnomalia(jogV)[listaV] = lojaAnomalia(jogV)[listaV].filter((x) => x !== itemV.id);
-        if (itemV.cat === 'Pets') { const atV = petsAtivosAnomalia(jogV); const ixV = atV.indexOf(itemV.id); if (ixV >= 0) atV.splice(ixV, 1); }
+        if (itemV.cat === 'Pets') { const atV = petsAtivosAnomalia(jogV); const ixV = atV.indexOf(itemV.id); if (ixV >= 0) atV.splice(ixV, 1); if (Array.isArray(jogV.anomaliaShiny)) jogV.anomaliaShiny = jogV.anomaliaShiny.filter((x) => x !== itemV.id); }
         if (jogV.anomaliaCopias) delete jogV.anomaliaCopias[itemV.id];
-        mercadoAnomalia.push({ id: itemV.id, nome: itemV.nome, preco: precoV, vendedor: remetente, copia: (jogV.anomaliaCopias || {})[itemV.id] || null, ts: Date.now() });
+        mercadoAnomalia.push({ id: itemV.id, nome: itemV.nome, preco: precoV, vendedor: remetente, copia: copiaV, ts: Date.now() });
         salvarMercadoAnomalia(); salvarRpg(CAMINHO_RPG, RPG);
         await responder(`🏴‍☠️ *À venda!* ${itemV.nome} por *${precoV.toLocaleString('pt-BR')} moedas* no mercado. Quem quiser: #comprarmercado ${mercadoAnomalia.length}`);
         return;
@@ -16826,23 +17038,40 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           if (argJ === 'colher') {
             const agora = Date.now();
+            // Teto de venda por dia: o que passar fica no canteiro pra amanha
+            // (nao some, so nao vende hoje) — fazenda nao vira renda infinita.
+            if (!eu.fazendaColheitaDia || eu.fazendaColheitaDia.dia !== dataHojeAnomalia()) {
+              eu.fazendaColheitaDia = { dia: dataHojeAnomalia(), total: 0 };
+            }
             let total = 0;
             const colhidos = [];
+            let ficouPraAmanha = false;
             f.canteiros = f.canteiros.map((c) => {
               if (!c) return null;
               const cultura = CULTURAS_FAZENDA[c.cultura];
+              if (!cultura) return null;
               if (agora >= c.plantadoEm + cultura.minutos * 60 * 1000) {
+                if (eu.fazendaColheitaDia.total + total + cultura.venda > FAZENDA_TETO_VENDA_DIA && (total > 0 || eu.fazendaColheitaDia.total > 0)) {
+                  ficouPraAmanha = true;
+                  return c;
+                }
                 total += cultura.venda;
                 colhidos.push(cultura.nome);
                 return null;
               }
               return c;
             });
-            if (!colhidos.length) { await responder(`🧺 Nada pronto pra colher ainda...\n\n${textoFazenda(eu)}`); return; }
+            if (!colhidos.length) {
+              await responder(ficouPraAmanha
+                ? `🧺 Você já vendeu o teto de hoje da fazenda (*${formatarMoedas(FAZENDA_TETO_VENDA_DIA)}*/dia). O que tá pronto fica no canteiro e vende amanhã!\n\n${textoFazenda(eu)}`
+                : `🧺 Nada pronto pra colher ainda...\n\n${textoFazenda(eu)}`);
+              return;
+            }
+            eu.fazendaColheitaDia.total += total;
             eu.moedas = (eu.moedas || 0) + total;
             eu.xp = (eu.xp || 0) + colhidos.length * 10;
             salvarRpgAgora();
-            await responder(`🧺 *COLHEITA!* Você colheu ${colhidos.join(', ')} e vendeu por *${formatarMoedas(total)}*!\n\n${textoFazenda(eu)}`);
+            await responder(`🧺 *COLHEITA!* Você colheu ${colhidos.join(', ')} e vendeu por *${formatarMoedas(total)}*!${ficouPraAmanha ? `\n🌾 O resto ficou no canteiro: teto de venda de hoje é *${formatarMoedas(FAZENDA_TETO_VENDA_DIA)}* — vende amanhã.` : ''}\n\n${textoFazenda(eu)}`);
             return;
           }
           await responder(textoFazenda(eu));
@@ -16929,6 +17158,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const ativo = jogoAtivoNoGrupo(chatId);
             if (ativo) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativo.tipo}*)! Espera acabar.`); return; }
             if ((eu.moedas || 0) < 500) { await responder('🂡 A entrada do Poker é 500 moedas e você não tem isso...'); return; }
+            if (premioJogoDiaEsgotado(eu, 'poker', 5)) { await responder('🂡 Você já levou o prêmio do Poker *5 vezes hoje* — a mesa volta amanhã pra você não pagar entrada à toa!'); return; }
             jogo = {
               chatId, sock, host: remetente, fase: 'lobby', skin: skinAtivaJogo(eu, 'poker'),
               jogadores: [{ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, vivo: true, ativo: true, cartas: [] }],
@@ -16969,7 +17199,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             let jogo = provavelPorChat.get(chatId);
             if (!jogo) {
               const pergunta = PERGUNTAS_PROVAVEL[Math.floor(Math.random() * PERGUNTAS_PROVAVEL.length)];
-              jogo = { chatId, sock, pergunta, votos: new Map(), nomes: new Map(), timer: null };
+              jogo = { chatId, sock, pergunta, votos: new Map(), nomes: new Map(), votantes: new Set(), timer: null };
               provavelPorChat.set(chatId, jogo);
               jogo.timer = setTimeout(async () => {
                 if (provavelPorChat.get(chatId) !== jogo) return;
@@ -16982,10 +17212,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 const linhas = ranking.map(([id, v], i) => `${i + 1}. ${jogo.nomes.get(id) || id.split('@')[0]} — ${v} voto(s)`);
                 const vencedorId = ranking[0][0];
                 const registro = jogadorRpg(RPG, vencedorId);
-                registro.moedas = (registro.moedas || 0) + 500;
+                const premio = aplicarPremioJogoDia(registro, 'provavel', 500, 0, 5);
                 salvarRpgAgora();
                 await sock.sendMessage(chatId, {
-                  text: `🗳️ *QUEM É MAIS PROVÁVEL DE ${jogo.pergunta.toUpperCase()}?*\n\n${linhas.join('\n')}\n\n🏆 O grupo decidiu: *${jogo.nomes.get(vencedorId)}* (+500 moedas de consolação 😅)\n\nOutra? #provavel`,
+                  text: `🗳️ *QUEM É MAIS PROVÁVEL DE ${jogo.pergunta.toUpperCase()}?*\n\n${linhas.join('\n')}\n\n🏆 O grupo decidiu: *${jogo.nomes.get(vencedorId)}*${premio.esgotado ? ' (prêmio diário já foi: 5/dia 😅)' : ' (+500 moedas de consolação 😅)'}\n\nOutra? #provavel`,
                   mentions: [vencedorId],
                 }).catch(() => {});
               }, 60000);
@@ -16994,6 +17224,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             const alvoJid = extrairAlvo(msg, partes);
             if (!alvoJid) { await responder(`🗳️ Quem é mais provável de *${jogo.pergunta}*? Vota com *#provavel @pessoa*`); return; }
+            if (mesmoJid(alvoJid, remetente) || (remetenteAlt && mesmoJid(alvoJid, remetenteAlt))) { await responder('🗳️ Votar em si mesmo não vale, espertinho! 😅 Marca outra pessoa.'); return; }
+            if (!jogo.votantes) jogo.votantes = new Set();
+            if (jogo.votantes.has(remetente) || (remetenteAlt && jogo.votantes.has(remetenteAlt))) { await responder('🗳️ Você já votou nessa rodada! Um voto por pessoa.'); return; }
+            jogo.votantes.add(remetente);
+            if (remetenteAlt) jogo.votantes.add(remetenteAlt);
             jogo.votos.set(alvoJid, (jogo.votos.get(alvoJid) || 0) + 1);
             if (!jogo.nomes.has(alvoJid)) jogo.nomes.set(alvoJid, `@${String(alvoJid).split('@')[0]}`);
             await responder(`🗳️ Voto registrado! (${[...jogo.votos.values()].reduce((a, b) => a + b, 0)} voto(s) até agora)`);
@@ -17037,7 +17272,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               espiaoPorChat.delete(chatId);
               if (jogo.timer) clearTimeout(jogo.timer);
               (jogo.timersNpc || []).forEach(clearTimeout);
-              if (chute && (lugarNorm.includes(chute) || chute.includes(lugarNorm))) {
+              if (chute && chute === lugarNorm) {
                 const registro = jogadorRpg(RPG, euJog.id);
                 registro.moedas = (registro.moedas || 0) + 3000;
                 registro.xp = (registro.xp || 0) + 80;
@@ -17361,6 +17596,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('🔗 Essa palavra já foi usada! Pensa outra.');
             return;
           }
+          const letraFinal = palavra[palavra.length - 1];
+          if (!BANCO_ENCADEADA.some((w) => w.startsWith(letraFinal) && !jogo.usadas.has(w))) {
+            await responder(`🔗 Palavra terminando em *${letraFinal.toUpperCase()}* não vale — ninguém consegue continuar daí! Termina com outra letra.`);
+            return;
+          }
           if (jogo.timer) clearTimeout(jogo.timer);
           jogo.usadas.add(palavra);
           jogo.letra = palavra[palavra.length - 1];
@@ -17447,12 +17687,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             ? { id, ids, nome, npc, haru: false, gols: 0, cobrancas: 0 }
             : { id, ids, nome, npc, haru: false, frota: gerarFrotaNaval(), tirosRecebidos: [] };
           if (!jogo) {
-            // Limite: 10 partidas de Dividir ou Ficar por dia.
-            if (!eu.divisoesDia || eu.divisoesDia.dia !== dataHojeAnomalia()) eu.divisoesDia = { dia: dataHojeAnomalia(), usados: 0 };
-            if (eu.divisoesDia.usados >= 10) {
-              await responder('💸 Você já jogou *10 partidas* de Dividir ou Ficar hoje! Volta amanhã pra mais 💰');
-              return;
-            }
             const alvoJid = extrairAlvo(msg, partes);
             const agora = Date.now();
             const chaveCooldown = ehPen ? 'penaltisCooldown' : 'navalCooldown';
@@ -17463,7 +17697,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             const jogadorEu = novoJogador(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false);
             if (alvoJid && !mesmoJid(alvoJid, remetente)) {
-              eu.divisoesDia.usados++; salvarRpgAgora();
               jogo = { chatId, sock, fase: 'desafio', skin: skinAtivaJogo(eu, comando), desafiante: jogadorEu, desafiadoId: alvoJid, jogadores: [], turnoIdx: 0, escolhas: new Map(), timer: null, timerNpc: null };
               mapa.set(chatId, jogo);
               jogo.timer = setTimeout(() => { if (mapa.get(chatId) === jogo && jogo.fase === 'desafio') mapa.delete(chatId); }, 120000);
@@ -17732,7 +17965,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const argD = String(args[0] || '').toLowerCase();
           let jogo = divisaoPorChat.get(chatId);
           const novoJogadorDiv = (id, ids, nome, npc, streak) => ({ id, ids, nome, npc, haru: false, streak: streak || 0 });
+          if (!eu.divisoesDia || eu.divisoesDia.dia !== dataHojeAnomalia()) eu.divisoesDia = { dia: dataHojeAnomalia(), usados: 0 };
           if (!jogo) {
+            if (eu.divisoesDia.usados >= 10) {
+              await responder('💸 Você já jogou *10 partidas* de Dividir ou Ficar hoje! Volta amanhã pra mais 💰');
+              return;
+            }
             const alvoJid = extrairAlvo(msg, partes);
             const agora = Date.now();
             if (eu.divisaoCooldown && agora - eu.divisaoCooldown < 30 * 60 * 1000 && !alvoJid) {
@@ -17767,7 +18005,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 await responder('💸 Você já jogou *10 partidas* de Dividir ou Ficar hoje! Volta amanhã 💰');
                 return;
               }
-              eu.divisoesDia.usados++; salvarRpgAgora();
+              const jogDesafianteDiv = jogadorRpg(RPG, jogo.desafiante.id);
+              if (!jogDesafianteDiv.divisoesDia || jogDesafianteDiv.divisoesDia.dia !== dataHojeAnomalia()) jogDesafianteDiv.divisoesDia = { dia: dataHojeAnomalia(), usados: 0 };
+              if (jogDesafianteDiv.divisoesDia.usados >= 10) {
+                await responder('💸 Quem desafiou já jogou *10 partidas* de Dividir ou Ficar hoje! Amanhã tem mais 💰');
+                return;
+              }
+              eu.divisoesDia.usados++;
+              jogDesafianteDiv.divisoesDia.usados++;
+              salvarRpgAgora();
               if (jogo.timer) clearTimeout(jogo.timer);
               jogo.jogadores = [jogo.desafiante, novoJogadorDiv(remetente, [remetente, remetenteAlt].filter(Boolean), meuNome, false, eu.streakDivisao || 0)];
               jogo.rodada = 0;
@@ -17906,7 +18152,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           if (argS === 'scanner') {
-            if (!euJog.temScanner) { await responder('🔍 Você não tem Scanner! Compra com #salgadinho comprar scanner (200 pts).'); return; }
+            if (!euJog.temScanner) { await responder('🔍 Você não tem Scanner! Compra com #salgadinho comprar scanner (1.000 pts).'); return; }
             const numero = Number(args[1]);
             const oponente = jogo.jogadores.find((j) => j.id !== euJog.id);
             if (!Number.isInteger(numero) || numero < 1 || numero > 12) { await responder('🔍 Usa: *#salgadinho scanner <nº de 1 a 12>*'); return; }
@@ -18366,6 +18612,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (jogoN.jogadores.some((j) => mesmoJogadorAmong(j, remetente, remetenteAlt))) { await responder('👻 Você já tá na mesa!'); return; }
             if (jogoN.jogadores.length >= 6) { await responder('🂡 Mesa cheia (6)!'); return; }
             if ((eu.moedas || 0) < 500) { await responder('🂡 A entrada é 500 moedas e você não tem isso...'); return; }
+            if (premioJogoDiaEsgotado(eu, 'poker', 5)) { await responder('🂡 Você já levou o prêmio do Poker *5 vezes hoje* — volta amanhã pra não pagar entrada à toa!'); return; }
             jogoN.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, vivo: true, ativo: true, cartas: [] });
             await responder(`🂡 *${meuNome}* sentou na mesa do Poker! (${jogoN.jogadores.length} jogadores)`);
             return;
@@ -20390,7 +20637,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
       // !kick — remove alguém do grupo (só admins, só em grupo).
-      if (comando === 'kick' || comando === 'banir' || comando === 'remover') {
+      if (comando === 'kick' || comando === 'ban' || comando === 'banir' || comando === 'remover') {
         if (!ehGrupo(chatId)) {
           await responder('🛡️ O !kick só funciona em grupo.');
           return;
@@ -20513,10 +20760,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             : '🎞️ Nenhum GIF personalizado ainda. Responda um GIF/vídeo com !setgif <ação> (ex.: !setgif beijo).');
           return;
         }
-        const acaoGif = String(args[0] || '').toLowerCase()
+        const acaoDigitada = String(args[0] || '').toLowerCase()
           .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        // Interacoes de familia tem nome de comando diferente da chave interna.
+        const aliasesGif = { colo: 'familia_colo', beijotesta: 'familia_beijotesta', pentear: 'familia_cafune', lanchefilha: 'familia_lanche', contarhistoria: 'familia_boanoite', cartinha: 'familia_feliz', desenhomae: 'familia_feliz', boanoitefilha: 'familia_boanoite' };
+        const acaoGif = aliasesGif[acaoDigitada] || acaoDigitada;
+        if (comando === 'setgif' && acaoGif === 'morder') {
+          await responder('🎞️ O !morder é fixo no GIF que o mestre escolheu (Moka mordendo o pescoço) — esse não troca. Pra variar, usa o !mordida (esse dá pra trocar com !setgif mordida).');
+          return;
+        }
         if (!GIF_ACAO[acaoGif]) {
-          await responder(`🎞️ Ação não encontrada. Ações com GIF: ${Object.keys(GIF_ACAO).join(', ')}.`);
+          await responder(`🎞️ Ação não encontrada. Ações com GIF: ${Object.keys(GIF_ACAO).join(', ')}, ${Object.keys(aliasesGif).join(', ')}.`);
           return;
         }
         if (comando === 'delgif') {
@@ -20525,15 +20779,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             try { fs.unlinkSync(path.join(PASTA_GIF_CUSTOM, `${acaoGif}.${ext}`)); removeu = true; } catch {}
           }
           await responder(removeu
-            ? `🎞️ GIF personalizado do !${acaoGif} removido. Voltou o GIF padrão.`
-            : `🎞️ O !${acaoGif} não tem GIF personalizado.`);
+            ? `🎞️ GIF personalizado do !${acaoDigitada} removido. Voltou o GIF padrão.`
+            : `🎞️ O !${acaoDigitada} não tem GIF personalizado.`);
           return;
         }
         const citadaGif = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
         const conteudoGif = citadaGif || msg.message;
         const tipoGif = ['video', 'image', 'sticker', 'document'].find((t) => conteudoGif?.[`${t}Message`]);
         if (!tipoGif) {
-          await responder(`🎞️ Responda um GIF ou vídeo curto com !setgif ${acaoGif} para ele virar o GIF do comando.`);
+          await responder(`🎞️ Responda um GIF ou vídeo curto com !setgif ${acaoDigitada} para ele virar o GIF do comando.`);
           return;
         }
         try {
@@ -20546,8 +20800,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           fs.mkdirSync(PASTA_GIF_CUSTOM, { recursive: true });
           const sufixoGif = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
           const tmpInGif = path.join(__dirname, `.setgif-${sufixoGif}.bin`);
-          const tmpOutGif = path.join(PASTA_GIF_CUSTOM, `${acaoGif}.mp4`);
-          const tmpThumbGif = path.join(PASTA_GIF_CUSTOM, `${acaoGif}.jpg`);
+          // Converte pra temporario e so troca o GIF oficial no sucesso:
+          // conversao que falha no meio nao deixa mp4 corrompido como padrao.
+          const tmpOutGif = path.join(PASTA_GIF_CUSTOM, `.setgif-${sufixoGif}.mp4`);
+          const tmpThumbGif = path.join(PASTA_GIF_CUSTOM, `.setgif-${sufixoGif}.jpg`);
+          const finalGif = path.join(PASTA_GIF_CUSTOM, `${acaoGif}.mp4`);
+          const finalThumbGif = path.join(PASTA_GIF_CUSTOM, `${acaoGif}.jpg`);
           fs.writeFileSync(tmpInGif, bufferGif);
           try {
             await execFileAsync('ffmpeg', [
@@ -20556,11 +20814,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               '-vf', 'fps=20,scale=480:-2:flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2',
               '-an', tmpOutGif,
             ], { timeout: 60000 });
-            await execFileAsync('ffmpeg', ['-y', '-i', tmpOutGif, '-vframes', '1', '-q:v', '5', tmpThumbGif]).catch(() => {});
+            if (!fs.statSync(tmpOutGif).size) throw new Error('gif vazio');
+            const thumbOk = await execFileAsync('ffmpeg', ['-y', '-i', tmpOutGif, '-vframes', '1', '-q:v', '5', tmpThumbGif]).then(() => true).catch(() => false);
+            fs.renameSync(tmpOutGif, finalGif);
+            if (thumbOk) fs.renameSync(tmpThumbGif, finalThumbGif);
+            else try { fs.unlinkSync(finalThumbGif); } catch {} // sem thumb nova, nao mantem a do GIF antigo
           } finally {
             try { fs.unlinkSync(tmpInGif); } catch {}
+            try { fs.unlinkSync(tmpOutGif); } catch {}
+            try { fs.unlinkSync(tmpThumbGif); } catch {}
           }
-          await responder(`🎞️ Pronto! Agora o !${acaoGif} usa o seu GIF. Para voltar ao padrão: !delgif ${acaoGif}.`);
+          await responder(`🎞️ Pronto! Agora o !${acaoDigitada} usa o seu GIF. Para voltar ao padrão: !delgif ${acaoDigitada}.`);
         } catch {
           await responder('🎞️ Não consegui usar esse arquivo como GIF. Manda um GIF ou vídeo curto válido.');
         }
@@ -20594,6 +20858,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         antifake: ['antifake', 'Anti-fake'],
         anticatalogo: ['anticatalogo', 'Anti-catálogo'],
         antiloc: ['antiloc', 'Anti-localização'],
+        antistatus: ['antistatus', 'Anti-status'],
       };
       if (antiExtrasComandos[comando]) {
         if (!(await exigeAdminGrupo())) return;
@@ -21462,6 +21727,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🎮 Economia protegida: prêmio de poker/corrida/desastre/esconde/royale/provável e PvP agora tem teto de 5 vitórias premiadas por dia (depois é só pela diversão), fazenda tem teto de venda diária e o chefe mundial é 1x/semana pra todo mundo!' },
           { data: '2026-12-14', texto: '🌊 #ondas chegou! Ondas de anomalias cada vez mais fortes pra subir seu XP e o dos pets — a cada 5 ondas vem um CHEFE do seu nível, sem repetir! Escolhe batalhar você mesmo ou automático (a Sants luta por você)! Sair leva o acumulado, morrer perde metade. Sem cooldown · recorde com #ondas recorde' },
           { data: '2026-12-14', texto: '💕 Interações de família! Mãe/mestre abraçando a Sants não é traição — vê tudo com #interacoesfamilia (#colo, #beijotesta, #pentear, #cartinha...)' },
           { data: '2026-12-14', texto: '📓 Diário da Sants todo dia às 20h no grupo + ela aprende as gírias do grupo (#girias) e tem humor do dia!' },
