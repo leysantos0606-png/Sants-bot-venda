@@ -9713,7 +9713,7 @@ const GIF_ACAO = {
   interagir_carinho: 'pat', interagir_cafe: 'feed', interagir_passeio: 'handhold',
   presente_moedas: 'happy', presentes_loja: 'smile',
   // Familia mae/pai e filha: categoria que faz sentido com cada cena.
-  familia_colo: 'cuddle', familia_beijotesta: 'peck', familia_pentear: 'pat',
+  familia_colo: 'hug', familia_beijotesta: 'peck', familia_pentear: 'pat',
   familia_lanche: 'feed', familia_historia: 'nod', familia_cartinha: 'happy',
   familia_desenho: 'happy', familia_boanoite: 'sleep',
   // Todos os medidores vão com GIF junto da porcentagem.
