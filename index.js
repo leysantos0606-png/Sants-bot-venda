@@ -19837,7 +19837,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const total = premiarCasal(remetente, alvoAcao, pontosAcaoCasal, { interacoes: 1 });
           bonusCasal = `\n💕 +${pontosAcaoCasal} pontos de casal (${total} no total)`;
         }
-        let textoAcao = '╭─「 💘 AÇÃO 💘 」\n┃ 💕 @' + remetente.split('@')[0] + ' ' + ACOES[comando] + ' @' + alvoAcao.split('@')[0] + (bonusCasal ? '\n┃' + bonusCasal.trim() : '') + '\n╰───────────────';
+        let textoAcao = '💘 @' + remetente.split('@')[0] + ' ' + ACOES[comando] + ' @' + alvoAcao.split('@')[0] + bonusCasal;
 
 
 
