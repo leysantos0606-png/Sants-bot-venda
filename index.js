@@ -7472,6 +7472,7 @@ const PROMPTS_PETS = {
   ceifador: 'a grim reaper skeleton with scythe and dark cloak, dark fantasy digital painting',
   'olho-vazio': 'a giant floating eye with tentacles in dark void, cosmic horror digital painting',
   boneco: 'a creepy cursed doll sitting in dark room, horror digital painting',
+  'sombra-eterna': 'a living shadow creature with glowing white eyes and long clawed arms rising from the ground, eternal darkness, dark fantasy horror digital painting, no human',
 };
 async function imagemPet(id) {
   try {
@@ -7878,6 +7879,7 @@ const LOJA_ANOMALIA = [
   { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 90000, raridade: 'incomum', desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
   { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 200000, raridade: 'epico', desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
   { id: 'herobrine', cat: 'Pets', nome: '🕷️ Herobrine', preco: 500000, raridade: 'lendario', desc: '🐾 PET ANOMALIA (Minecraft): +4% de chance de anomalia lendária. Ele existe. Você viu.', uso: 'passivo' },
+  { id: 'sombra-eterna', cat: 'Pets', nome: '👤 Sombra Eterna', preco: 750000, raridade: 'mitico', desc: '🌌 PET MÍTICO: a sua própria sombra, viva e leal. +18% de final bom no labirinto, enigmas +5.000 moedas e ela ataca o chefe junto (+15 de dano). Ela nunca te deixa sozinho no escuro.', uso: 'passivo' },
   { id: 'bullet', cat: 'Pets', nome: '🐶 Bullet', preco: 150000, raridade: 'raro', desc: '🐾 PET (Blair Witch): 25% de inverter um efeito cursed negativo em positivo. Ele late antes do perigo.', uso: 'passivo' },
   { id: 'xeno', cat: 'Pets', nome: '👽 Xenomorfo', preco: 200000, raridade: 'epico', desc: '🐾 PET (Alien): +10 de dano por golpe no chefe. Impossível de matar, agora do seu lado.', uso: 'passivo' },
   { id: 'peixe-abissal', cat: 'Pets', nome: '🐟 Peixe Abissal', preco: 110000, raridade: 'incomum', desc: '🐾 PET (Dredge): +1.500 moedas toda vez que você joga #anomalia. Ele pesca no escuro por você.', uso: 'passivo' },
@@ -12937,6 +12939,7 @@ async function iniciar() {
         if (temPetAtivoAnomalia(jogCh, 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
         if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'haruzinho')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'haruzinho', 12)); textoCh += ` 🌑 Seu Haruzinho chicoteou as correntes no chefe (+12)!`; }
         if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'dino')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'dino', 18)); textoCh += ` 🦕 Seu Dino Ancestral pisou no chefe (+18)!`; }
+        if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'sombra-eterna')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'sombra-eterna', 15)); textoCh += ` 👤 Sua Sombra Eterna rasgou o chefe junto (+15)!`; }
         if (danoCh > 0 && auraAtiva(jogCh)?.danoChefe) { danoCh += auraAtiva(jogCh).danoChefe; textoCh += ` ✨ Sua ${auraAtiva(jogCh).nome} queimou o chefe (+${auraAtiva(jogCh).danoChefe})!`; }
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
@@ -13083,6 +13086,7 @@ async function iniciar() {
           if (auraAtiva(jogF)?.finalBom) chanceFinal += auraAtiva(jogF).finalBom;
           if (temPetAtivoAnomalia(jogF, 'entidade-br')) chanceFinal += bonusPetAnomalia(jogF, 'entidade-br', 0.2);
           if (temPetAtivoAnomalia(jogF, 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
+          if (temPetAtivoAnomalia(jogF, 'sombra-eterna')) chanceFinal += bonusPetAnomalia(jogF, 'sombra-eterna', 0.18);
           chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
@@ -13132,6 +13136,7 @@ async function iniciar() {
             if (temPetAtivoAnomalia(jogEn, 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 2500));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
+            if (temPetAtivoAnomalia(jogEn, 'sombra-eterna')) { premio += Math.round(bonusPetAnomalia(jogEn, 'sombra-eterna', 5000)); notaMaldEn += `\n👤 Sua *Sombra Eterna* sussurrou a resposta: +5.000 moedas!`; }
             if (auraAtiva(jogEn)?.enigma) premio += auraAtiva(jogEn).enigma;
             const habEnigma = bonusHabilidadeClasse(jogEn, 'enigma');
             if (habEnigma > 0) { const extraHabEn = Math.round(premio * habEnigma / 100); premio += extraHabEn; notaMaldEn += `\n⭐ Sua habilidade de classe leu a resposta antes: +${extraHabEn.toLocaleString('pt-BR')} moedas (+${habEnigma}% no enigma)!`; }
@@ -22410,6 +22415,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '👤 PET MÍTICO novo na #lojaanomalia: *Sombra Eterna* (750.000 moedas)! +18% de final bom no labirinto, enigmas +5.000 moedas e ela ataca o chefe junto (+15 de dano). A sua própria sombra, viva e leal 🌌' },
           { data: '2026-12-14', texto: '📋 #menu agora é CLICÁVEL! Toca no botão, escolhe o menu na lista (anomalia, jogos, gold, adm, família...) e ele abre na hora — sem escrever menu por menu. Escrever o comando continua funcionando!' },
           { data: '2026-12-14', texto: '✅ Grupo com aprovação de entrada: se o dono ou a subdona pedir pra entrar pelo link, eu aprovo na hora (preciso ser admin)! Também dá pra pedir no meu PV: "aceita eu no grupo X" ou #aceitargrupo <nome>' },
           { data: '2026-12-14', texto: '🔗 Agora eu mando link de grupo no PV! Dono/subdona fala "me manda o link do grupo poing" ou usa #linkgrupo <nome> que eu procuro o grupo pelo nome e mando o convite (preciso ser admin dele)' },
