@@ -1434,7 +1434,7 @@ export const ACOES = {
   acenar: 'acenou para', dancar: 'dançou com', morder: 'deu uma mordida em', mordida: 'deu uma mordida em',
   atirar: 'deu um tiro em', beliscar: 'deu um beliscão em',
   abracar: 'deu um abraço em', matar: 'matou', comer: 'comeu',
-  beijo: 'deu um beijo em', foda: 'fez sexo com', foda2: 'fez sexo de novo com', foda3: 'fez sexo mais uma vez com', mamada: 'pôs pra mamar na pica:', mamada2: 'pôs pra mamar de novo na pica:', mamada3: 'pôs pra mamar mais uma vez na pica:', chupada: 'fez chupar:',
+  beijo: 'deu um beijo em', foda: 'fez sexo com', foda2: 'fez sexo de novo com', foda3: 'fez sexo mais uma vez com', mamada: 'pôs pra mamar na pica:', mamada2: 'pôs pra mamar de novo na pica:', mamada3: 'pôs pra mamar mais uma vez na pica:', chupada: 'fez chupar:', chupada2: 'fez chupar de novo:',
   esfregar: 'esfregou o corpo, sem tirar a roupa, em', soco: 'deu um soco em',
   piscada: 'deu uma piscada para', cutucar: 'deu uma cutucada em',
   rasteira: 'deu uma rasteira em', puxarorelha: 'puxou a orelha de',
