@@ -11710,6 +11710,94 @@ async function iniciar() {
         return;
       }
     }
+    // "me manda o link do grupo poing" / #linkgrupo <nome>: dono/subdona
+    // pede no PV o link de convite de um grupo pelo nome. Procura entre
+    // os grupos que ela participa e pega o invite code (precisa ser
+    // admin do grupo). Se pedir de dentro de um grupo, o link vai pro
+    // PV de quem pediu, nunca exposto no grupo.
+    {
+      const tLink = String(texto || '').trim();
+      const normLink = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/\s+/g, ' ').trim();
+      const tLinkNorm = normLink(tLink);
+      const prefEscLink = PREFIXO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const mCmdLink = tLinkNorm.match(new RegExp(`^${prefEscLink}linkgrupo(?:\\s+(.+))?$`));
+      const mNatLink = tLinkNorm.match(/\b(?:me\s+)?(?:manda|envia|passa|quero|preciso(?:\s+de)?|qual(?:\s+e)?)\b[^.!?]*?\blink\s+(?:de\s+convite\s+)?(?:do|da|de)\s+grupo\s+(.+)$/)
+        || tLinkNorm.match(/^link\s+(?:de\s+convite\s+)?(?:do|da|de)\s+grupo\s+(.+)$/);
+      if (!CONFIG.botDesligado && !pedidoProIrmao && (mCmdLink || mNatLink)
+        && (!ehGrupoMsg || souDonoOuSub || mCmdLink)) {
+        const destinoLink = ehGrupoMsg ? (remetenteAlt || remetente) : chatId;
+        const responderLink = async (textoResp) => {
+          await sock.sendMessage(destinoLink, { text: textoResp },
+            destinoLink === chatId ? { quoted: msg } : {}).catch(() => {});
+          if (destinoLink !== chatId) {
+            await sock.sendMessage(chatId, { text: '🔗 Mandei o link no seu PV, ' + (souDono ? 'mestre' : 'mãe') + '! 👻' }, { quoted: msg }).catch(() => {});
+          }
+        };
+        if (!souDonoOuSub) {
+          await sock.sendMessage(chatId, { text: '👑 Só o dono e a subdona podem pedir link de grupo pra mim, mortal. 👻' }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        const vocativoLink = souDono ? 'mestre' : 'mãe';
+        let nomeBuscaLink = normLink((mCmdLink ? mCmdLink[1] : mNatLink[1]) || '')
+          .replace(/[.!?]+$/, '')
+          .replace(/\s+(por favor|pra mim|para mim|ai|agora)$/, '')
+          .trim();
+        let gruposLink = [];
+        try {
+          gruposLink = Object.values(await sock.groupFetchAllParticipating());
+        } catch {
+          await responderLink(`👻 Não consegui listar meus grupos agora, ${vocativoLink}. Tenta de novo daqui a pouco.`);
+          return;
+        }
+        if (!nomeBuscaLink) {
+          const listaLink = gruposLink.slice(0, 30).map((g) => `• ${g.subject || g.id}`).join('\n');
+          await responderLink(`🔗 Qual grupo, ${vocativoLink}? Fala o nome ou usa ${PREFIXO}linkgrupo <nome>.\n\n*Grupos que eu participo:*\n${listaLink || 'nenhum 😢'}`);
+          return;
+        }
+        const palavrasBuscaLink = nomeBuscaLink.split(' ').filter(Boolean);
+        const notaGrupoLink = (g) => {
+          const nomeG = normLink(g.subject || '');
+          if (!nomeG) return 0;
+          if (nomeG === nomeBuscaLink) return 4;
+          if (nomeG.startsWith(nomeBuscaLink)) return 3;
+          if (nomeG.includes(nomeBuscaLink)) return 2;
+          if (palavrasBuscaLink.every((p) => nomeG.includes(p))) return 1;
+          return 0;
+        };
+        const candidatosLink = gruposLink
+          .map((g) => ({ g, nota: notaGrupoLink(g) }))
+          .filter((c) => c.nota > 0)
+          .sort((a, b) => b.nota - a.nota);
+        if (!candidatosLink.length) {
+          const listaLink = gruposLink.slice(0, 20).map((g) => `• ${g.subject || g.id}`).join('\n');
+          await responderLink(`👻 Não achei nenhum grupo chamado "${nomeBuscaLink}" entre os que eu participo, ${vocativoLink}.\n\n*Meus grupos:*\n${listaLink || 'nenhum 😢'}`);
+          return;
+        }
+        const melhorNotaLink = candidatosLink[0].nota;
+        const empatadosLink = candidatosLink.filter((c) => c.nota === melhorNotaLink);
+        if (empatadosLink.length > 1 && melhorNotaLink < 4) {
+          await responderLink(`🔗 Achei mais de um grupo parecido, ${vocativoLink}. Qual deles?\n${empatadosLink.slice(0, 10).map((c) => `• ${c.g.subject || c.g.id}`).join('\n')}\n\nMe fala o nome certinho que eu mando o link.`);
+          return;
+        }
+        const grupoLink = empatadosLink[0].g;
+        const idsBotLink = [sock.user?.id, sock.user?.lid].filter(Boolean);
+        const euNoGrupoLink = (grupoLink.participants || []).find((p) =>
+          jidsDoParticipante(p).some((j) => idsBotLink.some((id) => mesmoJid(j, id))));
+        if (euNoGrupoLink && !(euNoGrupoLink.admin === 'admin' || euNoGrupoLink.admin === 'superadmin')) {
+          await responderLink(`👻 Achei o grupo *${grupoLink.subject || nomeBuscaLink}*, ${vocativoLink}, mas eu não sou admin dele — sem isso o WhatsApp não me deixa pegar o link de convite. Me promove a admin lá que eu mando na hora! 🏮`);
+          return;
+        }
+        try {
+          const codigoLink = await sock.groupInviteCode(grupoLink.id);
+          if (!codigoLink) throw new Error('sem código');
+          await responderLink(`🔗 Aqui está, ${vocativoLink}! Link do grupo *${grupoLink.subject || nomeBuscaLink}*:\nhttps://chat.whatsapp.com/${codigoLink} 🏮`);
+        } catch {
+          await responderLink(`👻 Achei o grupo *${grupoLink.subject || nomeBuscaLink}*, ${vocativoLink}, mas o WhatsApp não me deixou pegar o link — provavelmente eu não sou admin dele. Me promove a admin lá que eu mando! 🏮`);
+        }
+        return;
+      }
+    }
     // Among Us: impostor real escolhe a vítima pelo PV ("matar <número>").
     {
       const mMatar = !ehGrupoMsg && String(texto || '').trim().toLowerCase().match(/^matar\s+(\d{1,2})$/);
@@ -13533,6 +13621,38 @@ async function iniciar() {
         mentions: todosRecados.map((r) => r.de).filter(Boolean),
       }, { quoted: msg }).catch(() => {});
       return;
+    }
+
+    // Dono no PV mandando recado pra mae (subdona): ela entrega no
+    // PV da mae na hora, como filha. So o dono, so no PV.
+    if (texto && souDono && !ehGrupoMsg) {
+      const mRecMae = interpretado?.comando === 'recadomae'
+        ? [null, interpretado.args.join(' ').trim()]
+        : texto.match(/^(?:sants[, ]*)?(?:(?:manda|envia|fala|diz|avisa|passa|entrega)\s+(?:um\s+)?(?:recado\s+)?(?:pra|para|pro)\s+(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?|recado\s+(?:pra|para|pro)\s+(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?)\s*(?:que|:|,)?\s*(.+)$/is);
+      if (mRecMae) {
+        const textoRecMae = String(mRecMae[1] || '').trim();
+        if (!textoRecMae) {
+          await sock.sendMessage(chatId, { text: `💌 Qual recado, mestre? Manda assim: ${PREFIXO}recadomae <texto>` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        const jidMaeRec = (CONFIG.subdonos || []).find((j) => String(j).endsWith('@s.whatsapp.net'))
+          || (CONFIG.subdonos || [])[0]
+          || (CONFIG.subdonosLid || [])[0]
+          || null;
+        if (!jidMaeRec) {
+          await sock.sendMessage(chatId, { text: '💌 Não tenho o número da mãe registrado, mestre. Registra a subdona primeiro que eu entrego.' }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        try {
+          await sock.sendMessage(jidMaeRec, {
+            text: `💌 Mãe, o mestre mandou te falar:\n\n"${textoRecMae.slice(0, 1000)}"`,
+          });
+          await sock.sendMessage(chatId, { text: '💌 Pronto, mestre! Entreguei o recado pra mãe agora mesmo.' }, { quoted: msg }).catch(() => {});
+        } catch {
+          await sock.sendMessage(chatId, { text: '💌 Tentei entregar o recado pra mãe, mas não consegui agora, mestre. Tenta de novo daqui a pouco?' }, { quoted: msg }).catch(() => {});
+        }
+        return;
+      }
     }
 
     // Recado para dono/subdona: entrega de verdade no PV na hora,
@@ -21789,6 +21909,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🔗 Agora eu mando link de grupo no PV! Dono/subdona fala "me manda o link do grupo poing" ou usa #linkgrupo <nome> que eu procuro o grupo pelo nome e mando o convite (preciso ser admin dele)' },
           { data: '2026-12-14', texto: '⚡ ACADEMY CITY chegou na anomalia! 10 classes novas de Toaru no #rolarclasse: Index, Stiyl, Kuroko (Teleport), Touma (Imagine Breaker anula cursed!), Misaki (Mental Out), Gunha, Mugino, Kanzaki, Mikoto Railgun e Kakine Dark Matter — habilidades de verdade! + acontecimentos, enigmas, labirintos e chefes de Academy City, e armas drop-only novas (Moeda da Railgun, Gungnir de Othinus...)' },
           { data: '2026-12-14', texto: '⚫ Nova classe MÍTICA no #rolarclasse: *Accelerator*! Reflexão de Vetores — devolve 50% do dano recebido no chefe e nas #ondas e sofre 30% menos dano. Vê em #classes!' },
           { data: '2026-12-14', texto: '🎮 Economia protegida: prêmio de poker/corrida/desastre/esconde/royale/provável e PvP agora tem teto de 5 vitórias premiadas por dia (depois é só pela diversão), fazenda tem teto de venda diária e o chefe mundial é 1x/semana pra todo mundo!' },

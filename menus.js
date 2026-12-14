@@ -377,6 +377,8 @@ export function textoMenuAdm(dono, prefixo = '!') {
       '┃',
       '┃ ⌁ !linkgp',
       '┃   ↳ Gerar link do grupo',
+      '┃ ⌁ !linkgrupo <nome>',
+      '┃   ↳ Link de grupo pelo nome no PV (dono/subdona)',
       '┃',
       '┃ ⌁ !inativos [n]',
       '┃   ↳ Lista quem tem menos de n mensagens (padrão: 5)',
