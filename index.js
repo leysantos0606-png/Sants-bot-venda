@@ -9705,7 +9705,7 @@ const GIF_ACAO = {
   beliscar: 'poke', abracar: 'hug', beijo: 'kiss', soco: 'punch',
   piscada: 'wink', cutucar: 'poke', comer: 'feed', voadora: 'kick',
   tomate: 'yeet', aplaudir: 'clap', matar: 'shoot', rasteira: 'kick',
-  puxarorelha: 'bonk', ovo: 'yeet', foda: 'kabedon', foda2: 'kabedon', foda3: 'kabedon', mamada: 'kabedon', mamada2: 'kabedon', mamada3: 'kabedon', chupada: 'kabedon', chupada2: 'kabedon',
+  puxarorelha: 'bonk', ovo: 'yeet', foda: 'kabedon', foda2: 'kabedon', foda3: 'kabedon', mamada: 'kabedon', mamada2: 'kabedon', mamada3: 'kabedon', chupada: 'kabedon', chupada2: 'kabedon', leite: 'feed',
   esfregar: 'kabedon', dormir: 'sleep', estudar: 'think', jantar: 'nom', lutar: 'punch', ejetar: 'yeet', capa: 'shoot',
   // louca/varrer/cozinhar/banho/chicotear: GIF direto conferido frame a frame em GIF_URL_PRESENTE.
   interagir_sorvete: 'feed', interagir_beijo: 'kiss', interagir_dormir: 'sleep',
