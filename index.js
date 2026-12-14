@@ -9965,14 +9965,25 @@ async function buscarGifAcao(comando, opcoes = {}) {
   try {
     let url = urlDireta;
     if (!url) {
-      const res = await fetch(`https://nekos.best/api/v2/${categoria}`, { signal: AbortSignal.timeout(8000) });
-      if (!res.ok) return null;
-      const dados = await res.json();
-      url = dados?.results?.[0]?.url;
-      if (url && opcoes.evitarUrls && opcoes.evitarUrls.includes(url)) {
-        const res2 = await fetch(`https://nekos.best/api/v2/${categoria}?amount=5`, { signal: AbortSignal.timeout(8000) });
-        if (res2.ok) { const d2 = await res2.json(); const nova = (d2?.results || []).map((r) => r.url).find((u) => u && !opcoes.evitarUrls.includes(u)); if (nova) url = nova; }
-      }
+      // Duas melhores fontes de GIF anime, alternando pra variar: nekos.best + waifu.pics.
+      const evitar = opcoes.evitarUrls || [];
+      const buscarNekos = async () => {
+        const res = await fetch(`https://nekos.best/api/v2/${categoria}?amount=5`, { signal: AbortSignal.timeout(8000) });
+        if (!res.ok) return null;
+        const dados = await res.json();
+        const urls = (dados?.results || []).map((r) => r.url).filter(Boolean);
+        return urls.find((u) => !evitar.includes(u)) || urls[0] || null;
+      };
+      const buscarWaifu = async () => {
+        const catW = { hug: 'hug', pat: 'pat', cuddle: 'cuddle', dance: 'dance', wink: 'wink', kiss: 'kiss', peck: 'kiss', slap: 'slap', kick: 'kick', bite: 'bite', poke: 'poke', wave: 'wave', happy: 'happy', sleep: 'sleep', feed: 'nom', nom: 'nom', clap: 'happy', bonk: 'bonk', yeet: 'yeet', shoot: 'shoot', punch: 'punch', think: 'think' }[categoria];
+        if (!catW) return null;
+        const res = await fetch(`https://api.waifu.pics/sfw/${catW}`, { signal: AbortSignal.timeout(8000) });
+        if (!res.ok) return null;
+        const dados = await res.json();
+        return dados?.url && !evitar.includes(dados.url) ? dados.url : null;
+      };
+      const ordem = Math.random() < 0.5 ? [buscarWaifu, buscarNekos] : [buscarNekos, buscarWaifu];
+      for (const buscar of ordem) { try { url = await buscar(); } catch {} if (url) break; }
       if (url && opcoes.registrarUrl) opcoes.registrarUrl(url);
     }
     if (!url) return null;
