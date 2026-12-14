@@ -99,7 +99,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Classe amaldiçoada, habilidade, HP, mana, ataque, defesa e equipamentos',
       '┃',
       '┃ ⌁ !classes',
-      '┃   ↳ Ver as classes amaldiçoadas, as chances e as habilidades',
+      '┃   ↳ Ver as classes amaldiçoadas (tem Academy City ⚡), chances e habilidades',
       '┃',
       '┃ ⌁ !rolarclasse',
       '┃   ↳ Rolar sua classe (1º grátis, depois 25.000) — 1 ficar, 2 jogar fora',

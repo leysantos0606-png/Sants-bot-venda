@@ -21,6 +21,17 @@ export const CLASSES_RPG = {
   rei: { nome: 'Rei Amaldiçoado', emoji: '👑', hp: 160, mana: 80, ataque: 21, defesa: 12, critico: 15, habilidade: 'Coroa da Maldição', hab: { tipo: 'reducao', valor: 25, desc: 'Sofre 25% menos dano do chefe.' }, raridade: 'lendario' },
   accelerator: { nome: 'Accelerator', emoji: '⚫', hp: 165, mana: 140, ataque: 24, defesa: 13, critico: 20, habilidade: 'Reflexão de Vetores', hab: { tipo: 'reflexao', valor: 50, desc: 'Reflete 50% do dano recebido de volta no inimigo (chefe e ondas) e sofre 30% menos dano. Nenhum vetor te alcança.', extra: { tipo: 'reducao', valor: 30 } }, raridade: 'mitico' },
   anomalia: { nome: 'A Própria Anomalia', emoji: '🌀', hp: 150, mana: 130, ataque: 24, defesa: 10, critico: 20, habilidade: 'Eu Sou a Anomalia', hab: { tipo: 'lendaria', valor: 8, desc: '+8% de chance de anomalia lendária e +20% de dano no chefe.', extra: { tipo: 'dano', valor: 20 } }, raridade: 'mitico' },
+  // ⚡ Classes de Academy City (Toaru/Index/Railgun) — só por rolagem, como as outras.
+  index: { nome: 'Index — Biblioteca Proibida', emoji: '📚', hp: 105, mana: 160, ataque: 11, defesa: 6, critico: 8, habilidade: '103.000 Grimórios', hab: { tipo: 'enigma', valor: 20, desc: 'Prêmio de enigma +20% — ela já leu a resposta em algum grimório.' }, raridade: 'comum' },
+  stiyl: { nome: 'Stiyl Magnus', emoji: '🔥', hp: 118, mana: 110, ataque: 16, defesa: 7, critico: 12, habilidade: 'Innocentius', hab: { tipo: 'dano', valor: 12, desc: '+12% de dano no chefe/ondas e regenera 4 HP por rodada — o rei das chamas não apaga.', extra: { tipo: 'regen', valor: 4 } }, raridade: 'incomum' },
+  kuroko: { nome: 'Kuroko Shirai', emoji: '🎀', hp: 112, mana: 95, ataque: 15, defesa: 7, critico: 15, habilidade: 'Teleport', hab: { tipo: 'esquiva', valor: 18, desc: '18% de chance de teleportar pra longe do golpe do chefe/ondas. Judgment!' }, raridade: 'incomum' },
+  touma: { nome: 'Touma Kamijou', emoji: '✊', hp: 138, mana: 40, ataque: 15, defesa: 9, critico: 10, habilidade: 'Imagine Breaker', hab: { tipo: 'anulacursed', valor: 100, desc: 'Anula TODO efeito cursed negativo e a maldição de chefe amaldiçoado, e sofre 10% menos dano. A mão direita quebra qualquer ilusão — menos o azar dele.', extra: { tipo: 'reducao', valor: 10 } }, raridade: 'raro' },
+  misaki: { nome: 'Misaki Shokuhou', emoji: '⭐', hp: 108, mana: 145, ataque: 13, defesa: 6, critico: 10, habilidade: 'Mental Out', hab: { tipo: 'enigma', valor: 30, desc: 'Prêmio de enigma +30% e +2% de chance de anomalia lendária — ela leu a mente da anomalia.', extra: { tipo: 'lendaria', valor: 2 } }, raridade: 'raro' },
+  gunha: { nome: 'Gunha Sogiita', emoji: '💥', hp: 150, mana: 70, ataque: 19, defesa: 10, critico: 15, habilidade: 'Attack Crash', hab: { tipo: 'regen', valor: 10, desc: 'Regenera 10 HP por rodada e +10% de dano no chefe/ondas. É tudo questão de GUTS!', extra: { tipo: 'dano', valor: 10 } }, raridade: 'epico' },
+  mugino: { nome: 'Mugino Shizuri', emoji: '🟢', hp: 130, mana: 120, ataque: 20, defesa: 7, critico: 17, habilidade: 'Meltdowner', hab: { tipo: 'execucao', limiar: 30, valor: 45, desc: 'Chefe com 30% ou menos de HP toma +45% de dano — o feixe de elétrons derrete o que sobrou.' }, raridade: 'epico' },
+  kanzaki: { nome: 'Kanzaki Kaori', emoji: '🗡️', hp: 155, mana: 90, ataque: 22, defesa: 11, critico: 17, habilidade: 'Santa de Amakusa', hab: { tipo: 'esquiva', valor: 18, desc: '18% de chance de desviar do golpe e +10% de dano no chefe/ondas — fios invisíveis, corte perfeito.', extra: { tipo: 'dano', valor: 10 } }, raridade: 'lendario' },
+  mikoto: { nome: 'Mikoto Misaka — Railgun', emoji: '⚡', hp: 145, mana: 135, ataque: 22, defesa: 9, critico: 22, habilidade: 'Railgun', hab: { tipo: 'dano', valor: 20, desc: '+20% de dano no chefe/ondas e +10% de crítico — uma moeda a Mach 3 resolve.', extra: { tipo: 'critico', valor: 10 } }, raridade: 'lendario' },
+  kakine: { nome: 'Kakine Teitoku — Dark Matter', emoji: '🪽', hp: 158, mana: 150, ataque: 23, defesa: 11, critico: 18, habilidade: 'Matéria Escura', hab: { tipo: 'reducao', valor: 20, desc: 'Sofre 20% menos dano e +20% de dano no chefe/ondas — matéria que não existe neste mundo, feita só pra te proteger e atacar.', extra: { tipo: 'dano', valor: 20 } }, raridade: 'mitico' },
   // 🎄 Classes de Natal — só rolam durante o evento (até 25/12). Quem rolou, fica com ela.
   'boneco-neve': { nome: 'Boneco de Neve Amaldiçoado', emoji: '⛄', hp: 125, mana: 55, ataque: 13, defesa: 9, critico: 9, habilidade: 'Coração de Carvão', hab: { tipo: 'reducao', valor: 10, desc: 'Sofre 10% menos dano do chefe.' }, raridade: 'comum', natal: true },
   rena: { nome: 'Rena Sombria', emoji: '🦌', hp: 115, mana: 75, ataque: 16, defesa: 7, critico: 13, habilidade: 'Voo da Meia-Noite', hab: { tipo: 'esquiva', valor: 15, desc: '15% de chance de desviar do golpe do chefe.' }, raridade: 'incomum', natal: true },
@@ -33,7 +44,9 @@ export const CLASSES_RPG = {
 // Tipos: esquiva (% de desviar do golpe do chefe), regen (HP por rodada no chefe),
 // dano (+% de dano no chefe), reducao (-% de dano sofrido do chefe),
 // execucao (chefe com HP <= limiar% toma +valor% de dano), lendaria (+% de chance de lendária),
-// reflexao (devolve valor% do dano sofrido no chefe/ondas pro inimigo).
+// reflexao (devolve valor% do dano sofrido no chefe/ondas pro inimigo),
+// enigma (+valor% no prêmio de enigma), anulacursed (valor% de anular efeito cursed negativo),
+// critico (+valor% de chance de crítico).
 export function efeitosHabilidadeClasse(jogador) {
   const c = CLASSES_RPG[jogador?.classe];
   if (!c?.hab) return [];
@@ -163,6 +176,12 @@ export const LOJA_RPG = {
   'kubikiribocho': { nome: 'Kubikiribouchou', emoji: '🩸', preco: 165000, raridade: 'epico', descricao: 'CURSED BOA: +30 de ataque e rouba vida do chefe (+8 HP por rodada) (Naruto) — se regenera com o ferro do sangue (nível 8)', tipo: 'arma', ataque: 30, nivelMin: 8, cursedBoa: 'rouba-vida', dropOnly: true },
   'senbonzakura': { nome: 'Senbonzakura', emoji: '🌸', preco: 195000, raridade: 'epico', descricao: '+32 de ataque e +16% crítico (Bleach) — mil pétalas de cerejeira cortantes (nível 9)', tipo: 'arma', ataque: 32, critico: 16, nivelMin: 9, dropOnly: true },
   'ryujinjakka': { nome: 'Ryuujin Jakka', emoji: '🔥', preco: 240000, raridade: 'lendario', descricao: '+37 de ataque e +14% crítico (Bleach) — a zanpakutou de fogo mais antiga (nível 11)', tipo: 'arma', ataque: 37, critico: 14, nivelMin: 11, dropOnly: true },
+  // Armas de Academy City (Toaru) — só drop.
+  'moeda-railgun': { nome: 'Moeda da Railgun', emoji: '🪙', preco: 175000, raridade: 'epico', descricao: '+31 de ataque e +18% crítico (Toaru) — uma moeda de fliperama disparada a Mach 3 pela Mikoto (nível 9)', tipo: 'arma', ataque: 31, critico: 18, nivelMin: 9, dropOnly: true },
+  'chamas-innocentius': { nome: 'Chamas do Innocentius', emoji: '🔥', preco: 145000, raridade: 'raro', descricao: '+28 de ataque e +40 de mana (Toaru) — o rei das chamas do Stiyl, que nunca apaga (nível 7)', tipo: 'arma', ataque: 28, mana: 40, nivelMin: 7, dropOnly: true },
+  'asas-dark-matter': { nome: 'Asas de Matéria Escura', emoji: '🪽', preco: 215000, raridade: 'lendario', descricao: '+34 de ataque, +8 defesa e +10% crítico (Toaru) — as seis asas do Kakine, feitas de matéria que não existe (nível 10)', tipo: 'arma', ataque: 34, defesa: 8, critico: 10, nivelMin: 10, dropOnly: true },
+  'shichiten-shichitou': { nome: 'Shichiten Shichitou', emoji: '🗡️', preco: 225000, raridade: 'lendario', descricao: '+35 de ataque e +12% crítico (Toaru) — a katana de dois metros da Santa Kanzaki (nível 11)', tipo: 'arma', ataque: 35, critico: 12, nivelMin: 11, dropOnly: true },
+  'gungnir-othinus': { nome: 'Gungnir de Othinus', emoji: '🔱', preco: 280000, raridade: 'mitico', descricao: 'CURSED BOA: +40 de ataque, +15% crítico e rouba vida do chefe (+8 HP por rodada) (Toaru) — a lança do deus mágico que pode destruir e recriar o mundo (nível 12)', tipo: 'arma', ataque: 40, critico: 15, nivelMin: 12, cursedBoa: 'rouba-vida', dropOnly: true },
   'olho-ouro': { nome: 'Olho Dourado da Sorte', emoji: '👁️', precoGold: 75000, raridade: 'lendario', descricao: '+30% crítico e +2% de chance de anomalia lendária — o olho que só vê ouro (nível 10)', tipo: 'acessorio', critico: 30, nivelMin: 10 },
 };
 
@@ -299,6 +318,7 @@ export function estatisticasRpg(jogador) {
     stats.critico += item.critico || 0;
   }
   stats.ataque += (jogador.forjaNivel || 0) * 3 + (jogador.encantoNivel || 0) * 5;
+  stats.critico += bonusHabilidadeClasse(jogador, 'critico');
   stats.critico = Math.min(60, stats.critico);
   return stats;
 }

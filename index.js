@@ -1459,7 +1459,21 @@ const ANOMALIAS = [
   '🩸 Alguém escreveu seu nome na parede com algo vermelho. Embaixo: "ele tá de olho em você. não faz besteira."',
   '👁️ Você sentiu o Haru atrás de você a noite toda. Toda vez que virava, só tinha o escuro — e um cheiro de ferro.',
   '🌑 Uma voz seca no seu ouvido: "Corre." Você correu. Atrás, alguma coisa gritou e parou de te seguir.',
+  // ⚡ Academy City (Toaru/Index/Railgun)
+  '⚡ Um clarão azul cortou Academy City: a Railgun disparou uma moeda a Mach 3 e o trovão chegou depois. Seu cabelo ficou todo arrepiado.',
+  '✊ Um garoto de mão direita tocou a anomalia que te seguia... e ela simplesmente deixou de existir. Ele só suspirou: que azar.',
+  '🎀 Uma garota de maria-chiquinha apareceu do nada do seu lado, gritou "Judgment!" e sumiu teleportando com um criminoso algemado.',
+  '⭐ Todo mundo na rua parou ao mesmo tempo, com estrelinhas nos olhos. A Mental Out passou por aqui — e você não lembra de nada.',
+  '📚 Uma freirinha de cabelo prateado caiu do céu direto na sua varanda, morrendo de fome. Ela carrega 103.000 grimórios na cabeça.',
+  '🪽 Seis asas de matéria que não existe neste mundo se abriram sobre Academy City. O Dark Matter tá de olho em alguém. Talvez em você.',
+  '🟢 Um feixe verde derreteu a parede do prédio do lado. A Meltdowner perdeu a paciência com alguém de novo.',
+  '💥 Um garoto gritou "GUTS!" e socou o chão — a rua inteira tremeu e uma cratera apareceu. Ninguém sabe qual é o poder dele. Nem ele.',
+  '🔥 Cartas de runa pegaram fogo sozinhas no beco e um gigante de chamas se levantou: o Innocentius não apaga até o alvo cair.',
+  '🗡️ Fios invisíveis cortaram o ar ao seu redor sem te tocar. A Santa de Amakusa passou — e você só percebeu depois.',
+  '🤖 Um robô de limpeza de Academy City te seguiu por três quarteirões, apitando. Ele viu o que você fez.',
+  '🌃 O prédio sem janelas no centro da cidade... você jura que ele te olhou de volta. O Aleister sabe de tudo que acontece aqui.',
 ];
+
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
 const ANOMALIAS_NATAL = [
   '🎄 A árvore de Natal do grupo piscou três vezes... na terceira, todas as bolas viraram olhos.',
@@ -1678,6 +1692,14 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🩸 Escrito em vermelho na parede: "Sou o preço que o guardião cobra e a cor que ele veste. O que sou?"', respostas: ['sangue', 'o sangue'], dica: 'Vermelho...' },
   { texto: '🌑 A Sants perguntou rindo: "Meu irmão é seco, cortante e nunca é grosso com a mãe. Como ele chama ela?"', respostas: ['mae', 'mãe', 'mainha', 'maezinha', 'mãezinha'], dica: 'Ele respeita...' },
   { texto: '👁️ No escuro, uma voz: "Não tenho luz, mas enxergo tudo. Minha irmã ilumina, eu observo. O que sou?"', respostas: ['sombra', 'a sombra', 'escuridao', 'escuridão', 'o escuro'], dica: 'O oposto da lanterna...' },
+  { texto: '⚡ A moeda ainda tá quente no chão: "Disparo moedas a três vezes a velocidade do som e sou a Nº 3 de Academy City. Quem sou?" (Toaru)', respostas: ['mikoto', 'misaka', 'railgun', 'mikoto misaka'], dica: 'Ela odeia que chamem ela de Biribiri...' },
+  { texto: '✊ Uma mão direita estendida no escuro: "Toco e qualquer poder, magia ou milagre deixa de existir. Mas meu azar nunca acaba. Quem sou?" (Toaru)', respostas: ['touma', 'kamijou', 'touma kamijou', 'imagine breaker'], dica: 'Ele só queria uma vida normal...' },
+  { texto: '⚫ O ar ao redor dele dobra: "Controlo todos os vetores e sou o Nº 1 de Academy City. Quem sou?" (Toaru)', respostas: ['accelerator'], dica: 'O mais forte dos Level 5...' },
+  { texto: '📚 Uma freirinha com fome perguntou: "Carrego 103.000 grimórios proibidos na memória perfeita. Quem sou?" (Toaru)', respostas: ['index'], dica: 'Ela morde a cabeça de quem esquece dela...' },
+  { texto: '⭐ Estrelinhas piscam nos olhos dela: "Leio e controlo mentes com um controle remoto e sou a Nº 5. Quem sou?" (Toaru)', respostas: ['misaki', 'shokuhou', 'mental out', 'misaki shokuhou'], dica: 'Rainha da Tokiwadai...' },
+  { texto: '🎀 Ela apareceu do nada atrás de você: "Teleporto pra qualquer lugar e sou do Judgment. Quem sou?" (Toaru)', respostas: ['kuroko', 'shirai', 'kuroko shirai'], dica: 'Ela chama a Mikoto de Onee-sama...' },
+  { texto: '🪽 Seis asas se abriram no céu: "Crio matéria que não existe neste mundo e sou o Nº 2. Quem sou?" (Toaru)', respostas: ['kakine', 'dark matter', 'kakine teitoku'], dica: 'Ele quer ser o Nº 1...' },
+  { texto: '🟢 Um feixe verde derreteu a parede: "Meu poder derrete qualquer coisa e sou a Nº 4. Quem sou?" (Toaru)', respostas: ['mugino', 'meltdowner', 'mugino shizuri'], dica: 'Ela lidera a ITEM...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -2759,7 +2781,23 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Os morcegos acordaram e voam em círculos, mas nenhum te toca. Eles estão te guiando... ou te cercando.', opcoes: ['🦇 Seguir os morcegos', '🧱 Encostar na parede'] },
     { texto: 'No fundo da caverna, uma caixa trancada com correntes e um bilhete: "se você chegou até aqui, merece abrir. — H"', opcoes: ['📦 Abrir a caixa', '🚶 Ir embora sem abrir'] },
   ] },
+  { titulo: '⚡ *ACADEMY CITY À NOITE* — Toaru', passos: [
+    { texto: 'Você acordou numa rua de Academy City, cidade de estudantes com poderes. Um robô de limpeza te encara e um beco escuro cheira a ozônio.', opcoes: ['🤖 Seguir o robô', '⚡ Entrar no beco'] },
+    { texto: 'No beco, faíscas azuis dançam nas paredes: a Railgun passou por aqui. Um Judgment teleportou na sua frente pedindo documentos.', opcoes: ['🎀 Explicar tudo pro Judgment', '🏃 Fugir pelo telhado'] },
+    { texto: 'No telhado, seis asas de matéria escura se abrem sobre a cidade. O Dark Matter desceu bem na sua frente.', opcoes: ['🪽 Encarar o Dark Matter', '✊ Estender a mão direita'] },
+  ] },
+  { titulo: '📚 *OS GRIMÓRIOS PROIBIDOS* — Toaru', passos: [
+    { texto: 'Uma biblioteca sem fim, só grimórios proibidos. Uma freirinha de cabelo prateado dorme em cima de uma pilha de livros... e tá com fome.', opcoes: ['🍞 Acordar ela com comida', '📖 Abrir um grimório'] },
+    { texto: 'O grimório abriu sozinho e as letras começaram a sair da página e flutuar ao seu redor. A Index acordou gritando pra não ler.', opcoes: ['📕 Fechar o grimório', '👁️ Continuar lendo'] },
+    { texto: 'Cartas de runa pegaram fogo nas paredes e o Innocentius se levantou entre as estantes. O Stiyl chegou pra recuperar a Index.', opcoes: ['🔥 Enfrentar o Innocentius', '🤝 Devolver a Index'] },
+  ] },
+  { titulo: '⭐ *A RAINHA DA TOKIWADAI* — Toaru', passos: [
+    { texto: 'Você entrou na Tokiwadai, escola das garotas ricas de Academy City. Todas as alunas pararam ao mesmo tempo e olharam pra você, com estrelinhas nos olhos.', opcoes: ['⭐ Procurar a rainha', '🚪 Sair de fininho'] },
+    { texto: 'A Mental Out tá sentada tomando chá, com um controle remoto na mão. Ela sorri: ela já sabe tudo que você pensou.', opcoes: ['☕ Sentar e conversar', '🧠 Tentar não pensar em nada'] },
+    { texto: 'Ela apontou o controle pra você. Um clique e suas memórias de hoje somem. Ou ela te mostra um segredo de Academy City.', opcoes: ['👁️ Pedir o segredo', '🏃 Correr antes do clique'] },
+  ] },
 ];
+
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
 const LABIRINTOS_NATAL = [
   { titulo: '🎄 *A ÁRVORE AMALDIÇOADA*', passos: [
@@ -3065,6 +3103,12 @@ const EFEITOS_CURSED = [
   { nome: '🗣️ Vozes de Hellblade', texto: 'As vozes sussurraram mentiras no seu ouvido. Uma delas era verdade: tinha moeda escondida aqui.', tipo: 'ganha', valor: 800 },
   { nome: '🌑 Sombra de Don\'t Starve', texto: 'Uma criatura de sombra rastejou até você na escuridão. Você correu, mas ela levou um pedaço do seu bolso.', tipo: 'perde', valor: 1800 },
   { nome: '🔦 Luz de Alan Wake', texto: 'Sua lanterna queimou a escuridão e revelou um esconderijo de moedas que só a luz mostra.', tipo: 'ganha', valor: 1000 },
+  { nome: '⚡ Choque da Railgun', texto: 'Você chamou a Mikoto de Biribiri. O choque que veio depois fritou seu bolso junto.', tipo: 'perde', valor: 1500 },
+  { nome: '✊ Azar do Imagine Breaker', texto: 'A mão direita anulou sua sorte por um dia inteiro. Tudo que podia dar errado, deu.', tipo: 'perde', valor: 1200 },
+  { nome: '⭐ Mental Out', texto: 'A Misaki mexeu na sua cabeça e você acordou sem lembrar de nada... mas com moedas que não eram suas no bolso.', tipo: 'ganha', valor: 1100 },
+  { nome: '🎀 Teleport Errado', texto: 'A Kuroko te teleportou pra dentro de uma parede por 3 segundos. Você saiu inteiro, suas moedas não.', tipo: 'perde', valor: 900 },
+  { nome: '📚 Grimório Aberto', texto: 'Você leu uma página de um grimório proibido e ganhou conhecimento... e uma dor de cabeça de 103.000 livros.', tipo: 'ganha', acao: 'xp', valor: 400 },
+  { nome: '🟢 Meltdowner', texto: 'Um feixe verde passou raspando e derreteu parte das suas moedas. A Mugino nem pediu desculpa.', tipo: 'perde', valor: 2100 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -3238,6 +3282,9 @@ const CHEFES_ANOMALIA = [
   { nome: '🌑 O Haru Corrompido', hp: 210, danoMin: 16, danoMax: 30, premioMoedas: 22000, premioGold: 280, titulo: '⛓️ Libertador do Guardião', nivel: 11, semFuga: true },
   { nome: '🦇 O Morcego Ancião do Haru', hp: 160, danoMin: 12, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '🦇 Domador de Morcegos', nivel: 8 },
   { nome: '⛓️ O Carrasco das Correntes', hp: 190, danoMin: 14, danoMax: 28, premioMoedas: 19000, premioGold: 230, titulo: '⛓️ Quebrador de Correntes', nivel: 10, amaldicoado: true },
+  { nome: '🪽 Kakine Teitoku, o Dark Matter', hp: 215, danoMin: 16, danoMax: 31, premioMoedas: 23000, premioGold: 300, titulo: '🪽 Quebrador da Matéria Escura', nivel: 12, semFuga: true },
+  { nome: '🟢 Mugino Shizuri, a Meltdowner', hp: 185, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 240, titulo: '🟢 Sobrevivente do Meltdowner', nivel: 11 },
+  { nome: '🔥 Innocentius, o Rei das Chamas', hp: 175, danoMin: 13, danoMax: 27, premioMoedas: 17000, premioGold: 210, titulo: '🔥 Apagador do Innocentius', nivel: 10, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -12399,7 +12446,7 @@ async function iniciar() {
         const habRegenCh = bonusHabilidadeClasse(jogCh, 'regen');
         if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
         // Aura amaldicoada: 20% de chance por rodada de te tirar HP ou curar o chefe.
-        if (chf.boss.amaldicoado && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
+        if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogCh, 'anulacursed') <= 0 && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
           if (Math.random() < 0.5) { chf.hpJog -= 10; textoCh += `\n💀 A maldição do chefe te atingiu! Você perdeu *10 HP*!`; }
           else { chf.hpBoss = Math.min(chf.bossHpTotal || chf.boss.hp, chf.hpBoss + 12); textoCh += `\n💀 O chefe se alimentou da maldição e recuperou *12 HP*!`; }
         }
@@ -12412,7 +12459,7 @@ async function iniciar() {
         if (chf.hpJog <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           let maldicaoDerrota = '';
-          if (chf.boss.amaldicoado) {
+          if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogadorRpg(RPG, remetente), 'anulacursed') <= 0) {
             try { const jD = jogadorRpg(RPG, remetente); jD.anomaliaLonga = { tipo: 'maldicao', ate: Date.now() + 3 * 24 * 60 * 60000 }; salvarRpg(CAMINHO_RPG, RPG); maldicaoDerrota = `\n\n🌑 *MALDIÇÃO!* O chefe amaldiçoado te marcou: por *3 dias* seus prêmios da anomalia caem 10%! Vê em #maldicao.`; } catch {}
           }
           await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU!* 💀\n\n${textoCh}\n\n${chf.boss.nome} te venceu dessa vez... Ele riu e sumiu na escuridão. Tenta de novo amanhã com #chefe 👻${maldicaoDerrota}` }, { quoted: msg }).catch(() => {});
@@ -12551,6 +12598,8 @@ async function iniciar() {
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
             if (auraAtiva(jogEn)?.enigma) premio += auraAtiva(jogEn).enigma;
+            const habEnigma = bonusHabilidadeClasse(jogEn, 'enigma');
+            if (habEnigma > 0) { const extraHabEn = Math.round(premio * habEnigma / 100); premio += extraHabEn; notaMaldEn += `\n⭐ Sua habilidade de classe leu a resposta antes: +${extraHabEn.toLocaleString('pt-BR')} moedas (+${habEnigma}% no enigma)!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1500;
             if (temLojaAnomalia(jogEn, 'exclusivos', 'dragao')) { premio += 1000; notaMaldEn += `\n🐉 Seu *Dragão Sombrio* cuspiu +1.000 moedas no prêmio!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
@@ -14304,7 +14353,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let anuladoEf = '';
           const jogEf0 = jogadorRpg(RPG, remetente);
           if (ef.tipo === 'perde') {
-            if (bonusOuroLendario(jogEf0).anulaCursed) { anuladoEf = '\n👑 Seu *Amuleto de Ouro Puro* brilhou e anulou a maldição!'; }
+            if (bonusHabilidadeClasse(jogEf0, 'anulacursed') > 0 && Math.random() * 100 < bonusHabilidadeClasse(jogEf0, 'anulacursed')) { anuladoEf = '\n✊ Seu *Imagine Breaker* tocou a maldição... e ela simplesmente deixou de existir!'; apagarPendenteAnomalia(maldicoesAtivas, chatId, remetente, remetenteAlt, chaveEn); }
+            else if (bonusOuroLendario(jogEf0).anulaCursed) { anuladoEf = '\n👑 Seu *Amuleto de Ouro Puro* brilhou e anulou a maldição!'; }
             else if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
             else if (temPetAtivoAnomalia(jogEf0, 'gato') && Math.random() < bonusPetAnomalia(jogEf0, 'gato', 0.5)) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
             else if (temPetAtivoAnomalia(jogEf0, 'scp173') && Math.random() < bonusPetAnomalia(jogEf0, 'scp173', 0.6)) anuladoEf = '\n🗿 Seu *SCP-173* não se mexeu... e a maldição travou junto!';
@@ -21739,6 +21789,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '⚡ ACADEMY CITY chegou na anomalia! 10 classes novas de Toaru no #rolarclasse: Index, Stiyl, Kuroko (Teleport), Touma (Imagine Breaker anula cursed!), Misaki (Mental Out), Gunha, Mugino, Kanzaki, Mikoto Railgun e Kakine Dark Matter — habilidades de verdade! + acontecimentos, enigmas, labirintos e chefes de Academy City, e armas drop-only novas (Moeda da Railgun, Gungnir de Othinus...)' },
           { data: '2026-12-14', texto: '⚫ Nova classe MÍTICA no #rolarclasse: *Accelerator*! Reflexão de Vetores — devolve 50% do dano recebido no chefe e nas #ondas e sofre 30% menos dano. Vê em #classes!' },
           { data: '2026-12-14', texto: '🎮 Economia protegida: prêmio de poker/corrida/desastre/esconde/royale/provável e PvP agora tem teto de 5 vitórias premiadas por dia (depois é só pela diversão), fazenda tem teto de venda diária e o chefe mundial é 1x/semana pra todo mundo!' },
           { data: '2026-12-14', texto: '🌊 #ondas chegou! Ondas de anomalias cada vez mais fortes pra subir seu XP e o dos pets — a cada 5 ondas vem um CHEFE do seu nível, sem repetir! Escolhe batalhar você mesmo ou automático (a Sants luta por você)! Sair leva o acumulado, morrer perde metade. Sem cooldown · recorde com #ondas recorde' },
