@@ -14306,7 +14306,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             jogPremio.gold = (jogPremio.gold || 0) + premioGold;
             jogPremio.xp = (jogPremio.xp || 0) + 100;
             ganharXpPetsAtivos(jogPremio, 30);
-            return `${i + 1}. @${jid.split('@')[0]} — ${dano.toLocaleString('pt-BR')} de dano · +${premioMoedas.toLocaleString('pt-BR')} moedas + ${premioGold} Gold`;
+            if (!Array.isArray(jogPremio.titulos)) jogPremio.titulos = [];
+            if (!jogPremio.titulos.includes('🏆 Caçador da Entidade')) jogPremio.titulos.push('🏆 Caçador da Entidade');
+            let dropChefe = '';
+            for (let t = 0; t < 30 && !dropChefe; t++) dropChefe = rolarDropAnomalia(jogPremio);
+            return `${i + 1}. @${jid.split('@')[0]} — ${dano.toLocaleString('pt-BR')} de dano · +${premioMoedas.toLocaleString('pt-BR')} moedas + ${premioGold} Gold +100 XP 🏆${dropChefe}`;
           });
           salvarRpgAgora();
           await responder(`⚔️ @${remetente.split('@')[0]} deu o golpe final: *-${danoB.toLocaleString('pt-BR')} HP*${critB ? ' 💥 CRÍTICO!' : ''}\n\n🏆 *CHEFE MUNDIAL DERROTADO!* 🏆\n*${cm.nome}* caiu! O prêmio foi dividido pelo dano:\n\n${linhasFim.join('\n')}`, { mentions: ranking.map(([jid]) => jid) });
