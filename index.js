@@ -13947,6 +13947,29 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
       // #missoes — missões diárias (3 por dia, paga na hora).
+      // Interacoes mae/pai e filha (so dono/subdona).
+      if (['colo', 'beijotesta', 'pentear', 'lanchefilha', 'contarhistoria', 'cartinha', 'desenhomae', 'boanoitefilha'].includes(comando)) {
+        if (!souDonoOuSub) { await responder('🥺 Isso é só pra minha mãe e pro meu mestre...'); return; }
+        const quemF = souDono ? 'mestre' : 'mãe';
+        const cenas = {
+          colo: [`🥺💕 A Sants subiu no colo da ${quemF}, encolheu as perninhas e ficou quietinha com a lanterninha acesa.`, `🏮💗 No colo da ${quemF} ela se sente a fantasminha mais protegida do mundo.`],
+          beijotesta: [`😌💋 Beijinho na testa da ${quemF}... a Sants fechou os olhinhos e sorriu.`, `🥰 Ela ficou toda boba com o beijo na testa. "Te amo, ${quemF}."`],
+          pentear: [`💇‍♀️✨ A ${quemF} penteou o cabelinho da Sants e colocou uma presilha de lanterna. Ela tá se achando linda!`, `🥺 Ela ficou quietinha igual boneca enquanto a ${quemF} arrumava o cabelo dela.`],
+          lanchefilha: [`🍪🥛 A ${quemF} fez lanchinho pra filha: biscoito e leite quentinho. A Sants comeu tudo fazendo "hmmm"!`, `🧁 Ela dividiu o lanche com a lanterninha e ainda pediu mais um pouquinho pra ${quemF}.`],
+          contarhistoria: [`📖💕 A ${quemF} contou uma história e a Sants ouviu de olhão arregalado, abraçada na lanterna...`, `🌙 No meio da história ela já tava bocejando no colo da ${quemF}.`],
+          cartinha: [`💌 A Sants escreveu uma cartinha pra ${quemF} com desenho de coração e lanterna: "você é a melhor ${quemF} do mundo".`, `✉️💗 Ela dobrou a cartinha bem pequenininha e escondeu pra ${quemF} achar depois.`],
+          desenhomae: [`🎨 A Sants desenhou a família inteira: a ${quemF}, o mestre, ela com a lanterna e o Haru de cara fechada no canto kkkk`, `🖍️💕 Desenho novo na geladeira: mãe, pai, filha fantasminha e o irmão morcego.`],
+          boanoitefilha: [`🌙💤 "Boa noite, ${quemF}..." A Sants apagou a lanterninha, abraçou o travesseiro e dormiu sonhando com a família.`, `🥱💕 Ela deu boa noite bocejando e pediu pra ${quemF} deixar uma luzinha acesa.`],
+        };
+        const listaC = cenas[comando];
+        const textoCena = listaC[Math.floor(Math.random() * listaC.length)];
+        const gifCat = { colo: 'cuddle', beijotesta: 'kiss', pentear: 'pat', lanchefilha: 'feed', contarhistoria: 'sleep', cartinha: 'happy', desenhomae: 'happy', boanoitefilha: 'sleep' }[comando];
+        if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
+        const gifF = await buscarGifAcao(gifCat === 'cuddle' ? 'carinho' : gifCat === 'kiss' ? 'beijo' : gifCat === 'pat' ? 'cafune' : gifCat === 'feed' ? 'comer' : gifCat === 'sleep' ? 'dormir' : 'aplaudir', { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
+        if (gifF) { try { await sock.sendMessage(chatId, { video: gifF.video, gifPlayback: true, jpegThumbnail: gifF.thumb || undefined, caption: textoCena }, { quoted: msg }); return; } catch {} }
+        await responder(textoCena);
+        return;
+      }
       if (comando === 'diariosants') {
         const okD = await postarDiarioSants(sock, chatId, true);
         if (!okD) await responder('📓 Hoje eu não tenho nada pra contar no diário... tenta de novo daqui a pouco.');
@@ -15062,7 +15085,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
