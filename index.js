@@ -9896,6 +9896,7 @@ const GIFS_TENOR_FAMILIA = {
     'https://media.tenor.com/6UgxBeM0SyMAAAAC/anime.gif',
     'https://media.tenor.com/7oDs8Q4UdRkAAAAC/aaaa.gif',
   ],
+  morder: ['https://media.tenor.com/EB_f8koLh3YAAAAC/moka-bite.gif'],
   mordida: [
     'https://media.tenor.com/0uRmrUvyZFEAAAAC/vamp-vampire-bite.gif',
     'https://media.tenor.com/1AxqGIb7VP8AAAAC/call-of-the-night-yofukashi-no-uta.gif',
