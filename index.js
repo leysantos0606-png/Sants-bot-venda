@@ -19820,10 +19820,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const pontosAcaoCasal = {
           beijo: 5, abracar: 4, carinho: 3, cafune: 3, dancar: 4,
           piscada: 2, tapa: 1, beliscar: 1, cutucar: 1, comer: 3,
-          esfregar: 6, foda: 8, foda2: 8, foda3: 8, mamada: 8, mamada2: 8, chupada: 8, morder: 2,
+          esfregar: 6, foda: 8, foda2: 8, foda3: 8, mamada: 8, mamada2: 8, mamada3: 8, chupada: 8, morder: 2,
           aplaudir: 1, acenar: 1, tomate: 1, ovo: 1,
         }[comando] || 1;
-        const acoesRomanticas = ['beijo', 'abracar', 'carinho', 'cafune', 'dancar', 'esfregar', 'foda', 'foda2', 'foda3', 'mamada', 'mamada2', 'chupada'];
+        const acoesRomanticas = ['beijo', 'abracar', 'carinho', 'cafune', 'dancar', 'esfregar', 'foda', 'foda2', 'foda3', 'mamada', 'mamada2', 'mamada3', 'chupada'];
         const ehCasalAcao = !!casalEntre(remetente, alvoAcao);
         // Familia: pai/mae abracando a Sants ou o Haru nao e traicao, e carinho de familia.
         const alvoEhFamiliaBot = mesmoJid(alvoAcao, sock.user?.id) || mesmoJid(alvoAcao, sock.user?.lid) || ehIrmao(alvoAcao);
