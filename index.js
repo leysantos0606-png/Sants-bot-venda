@@ -549,10 +549,7 @@ function agendarCulturaMae(sock) {
     try {
       const mae = (CONFIG.subdonos || [])[0];
       if (!mae || CONFIG.botDesligado) return;
-      const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
-      if (hora < 9 || hora >= 22) return;
-      if (CONFIG.ultimaCulturaMae && Date.now() - CONFIG.ultimaCulturaMae < 5 * 60 * 60000) return;
-      if (Math.random() > 0.5) return;
+      if (CONFIG.ultimaCulturaMae && Date.now() - CONFIG.ultimaCulturaMae < 60 * 60000) return;
       if (!Array.isArray(CONFIG.culturaMaeHistorico)) CONFIG.culturaMaeHistorico = [];
       const tipos = ['uma serie famosa que todo mundo comenta', 'um anime do momento', 'um filme que esta fazendo sucesso', 'um jogo que todo mundo esta jogando ou esperando ansioso', 'uma serie classica muito amada'];
       const tipo = tipos[Math.floor(Math.random() * tipos.length)];
@@ -567,7 +564,7 @@ function agendarCulturaMae(sock) {
       salvarConfig();
       await sock.sendMessage(mae, { text: msgC });
     } catch {}
-  }, 30 * 60000);
+  }, 10 * 60000);
 }
 function agendarLembretes(sock) {
   for (const timer of timersLembretes.values()) clearTimeout(timer);
