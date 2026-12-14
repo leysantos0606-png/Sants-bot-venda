@@ -13947,6 +13947,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
       // #missoes — missões diárias (3 por dia, paga na hora).
+      if (comando === 'interacoesfamilia') {
+        await responder(`💕 *Interações de família* (só mãe e mestre)\n\nCom a Sants:\n${PREFIXO}abracar @Sants · ${PREFIXO}carinho @Sants · ${PREFIXO}cafune @Sants\n${PREFIXO}dancar @Sants · ${PREFIXO}piscada @Sants\n\nMãe/pai e filha:\n${PREFIXO}colo · ${PREFIXO}beijotesta · ${PREFIXO}pentear\n${PREFIXO}lanchefilha · ${PREFIXO}contarhistoria\n${PREFIXO}cartinha · ${PREFIXO}desenhomae · ${PREFIXO}boanoitefilha\n\n📓 ${PREFIXO}diariosants · 🗣️ ${PREFIXO}girias`);
+        return;
+      }
       // Interacoes mae/pai e filha (so dono/subdona).
       if (['colo', 'beijotesta', 'pentear', 'lanchefilha', 'contarhistoria', 'cartinha', 'desenhomae', 'boanoitefilha'].includes(comando)) {
         if (!souDonoOuSub) { await responder('🥺 Isso é só pra minha mãe e pro meu mestre...'); return; }
@@ -15085,7 +15089,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -20917,6 +20921,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '💕 Interações de família! Mãe/mestre abraçando a Sants não é traição — vê tudo com #interacoesfamilia (#colo, #beijotesta, #pentear, #cartinha...)' },
+          { data: '2026-12-14', texto: '📓 Diário da Sants todo dia às 20h no grupo + ela aprende as gírias do grupo (#girias) e tem humor do dia!' },
           { data: '2026-12-13', texto: '🖼️ #statusrpg agora vem com CARD em imagem: classe, nível, aura, espada e seus 3 pets!' },
           { data: '2026-12-13', texto: '🐾 #batalhapet chegou! Seus 3 pets contra os 3 do oponente (ou contra a Sants/Haru). Pet caro e shiny bate mais forte!' },
           { data: '2026-12-13', texto: '📜 #missoes — 3 missões diárias novas todo dia, completou pagou na hora (moedas + Gold)!' },
