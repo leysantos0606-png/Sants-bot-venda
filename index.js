@@ -9701,7 +9701,7 @@ async function gerarImagemGold(comando) {
 
 const GIF_ACAO = {
   tapa: 'slap', carinho: 'cuddle', cafune: 'pat', chutar: 'kick',
-  acenar: 'wave', dancar: 'dance', morder: 'bite', atirar: 'shoot',
+  acenar: 'wave', dancar: 'dance', morder: 'bite', mordida: 'bite', atirar: 'shoot',
   beliscar: 'poke', abracar: 'hug', beijo: 'kiss', soco: 'punch',
   piscada: 'wink', cutucar: 'poke', comer: 'feed', voadora: 'kick',
   tomate: 'yeet', aplaudir: 'clap', matar: 'shoot', rasteira: 'kick',
