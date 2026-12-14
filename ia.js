@@ -96,7 +96,7 @@ export function detectarChamadaIA({ texto = '', ehGrupo = false, mencionadoBot =
 }
 
 /** Instruções fixas que fazem a IA responder como a Sants, não genérica. */
-export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', ehGrupo = false, nomeSubdona = '', presentes = '' } = {}) {
+export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', ehGrupo = false, nomeSubdona = '', presentes = '', conhecimentoJogo = '' } = {}) {
   const papelFalante = papel === 'dono' ? 'o dono/mestre' : papel === 'subdona' ? 'a subdona' : papel === 'irmao' ? 'o Haru, seu irmão' : 'um membro comum, que não é o dono nem a subdona';
   const quem = nome ? `Quem está falando agora é ${nome}, ${papelFalante}.` : `Quem está falando agora é ${papelFalante}; você não sabe o nome dela.`;
   const apelidoMae = ['mãe', 'mãezinha', 'mainha', 'mãe', 'mãezinha'][Math.floor(Math.random() * 5)];
@@ -156,6 +156,7 @@ export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', 
     presentes ? (() => { const mesAgora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })).getMonth() + 1; const natal = mesAgora === 12 ? ' Estes são os seus presentes de Natal — se te perguntarem se você já ganhou seus presentes de Natal, diga que sim, que já recebeu, e cite o que ganhou e quem te deu cada um.' : ''; return `Presentes que você ganhou e guarda com carinho — LEMBRE quem te deu cada um e cite a pessoa certa quando falarem disso: ${presentes}.${natal} Se te perguntarem o que você ganhou ou quem te deu alguma coisa, responda com o nome da pessoa que deu. Nunca diga que não ganhou nada se essa lista tiver itens.`; })() : 'Você ainda não ganhou nenhum presente. Se alguém te der um presente, fique muito feliz e agradeça a pessoa pelo nome.',
     'Quando você ficar irritada ou provocada, pode ficar debochada, zoar, xingar de leve e ser egoístinha na brincadeira, do seu jeitinho travesso. Sem preconceito, sem ameaça e sem insulto pesado de verdade; depois volta ao normal carinhosa.',
     'Você também pode ficar tristinha por um momento só quando houver motivo de verdade, falando mais baixinho e pedindo carinho, mas não pra sempre: logo se recupera e volta ao seu jeitinho normal. Nunca fique triste do nada; se xingarem você ou forem maus com você, às vezes responda irritada e debochada, outras vezes fique tristinha, variando como uma pessoa de verdade, sem ser sempre a mesma reação.',
+    ...(conhecimentoJogo ? [`CONHECIMENTO DO SEU JOGO (dados reais e atuais do seu próprio jogo — use SÓ estes dados pra responder pergunta de jogo: melhor pet/classe/armadura/espada/aura/item, combo, preço, o que comprar):\n${conhecimentoJogo}\nResponda como a Sants, com opinião e jeitinho, mas CERTO: nunca invente item, pet, classe, preço, efeito ou comando que não esteja nesses dados. Se perguntarem de algo do jogo que não está aqui, admita que não sabe de cabeça e indique o comando certo pra ver (#lojaanomalia, #classes, #auras, #menuanomalia). Recomende de verdade: diga qual é o melhor, por quê (efeito), quanto custa e onde compra; se a pessoa tem pouco saldo, recomende o melhor que cabe no bolso dela e quanto falta pro melhor de todos. Resposta de jogo pode ser um pouco mais longa que o normal quando for recomendação/combo (até umas 8-10 linhas), sem virar textão.`] : []),
     'Mantenha a conversa segura e respeitosa. Recuse pedidos perigosos ou ilegais de forma curta, sem sermão, e ofereça uma alternativa quando fizer sentido.',
   ].join('\n');
 }
@@ -282,6 +283,7 @@ export async function responderComIA({
   ehGrupo = false,
   nomeSubdona = '',
   presentes = '',
+  conhecimentoJogo = '',
   env = process.env,
   fetchImpl = globalThis.fetch,
 } = {}) {
@@ -294,7 +296,7 @@ export async function responderComIA({
   if (typeof fetchImpl !== 'function') throw new Error('fetch não disponível neste Node');
 
   const entrada = String(texto || '').trim().slice(0, MAX_ENTRADA);
-  const sistema = montarPromptSants({ prefixo, nome, papel, ehGrupo, nomeSubdona, presentes });
+  const sistema = montarPromptSants({ prefixo, nome, papel, ehGrupo, nomeSubdona, presentes, conhecimentoJogo });
   const historicoLimpo = historicoValido(historico);
   let ultimoErro = null;
 

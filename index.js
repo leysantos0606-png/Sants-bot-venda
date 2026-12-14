@@ -8087,6 +8087,186 @@ function donoExclusivoAnomalia(item) {
 
 
 
+// ---------------------------------------------------------------------------
+// Conhecimento do jogo pra IA: quando perguntam "qual o melhor pet?",
+// "qual pet devo comprar?", "melhor combo pras ondas?", "qual a melhor
+// armadura/espada/aura/classe?" ela responde com dados REAIS gerados das
+// tabelas do código (LOJA_ANOMALIA, LOJA_RPG, CLASSES_RPG, AURAS) — se um
+// preço/efeito mudar no código, a resposta dela muda junto. Só entra no
+// prompt quando a pergunta é do jogo, pra conversa normal não puxar anomalia.
+// ---------------------------------------------------------------------------
+function normJogoIA(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+function nomeLimpoJogoIA(nome) {
+  return normJogoIA(nome).replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+function fmtMoedasIA(v) { return `${Math.round(v || 0).toLocaleString('pt-BR')} moedas`; }
+const RARIDADE_IA = { comum: 'comum', incomum: 'incomum', raro: 'raro', epico: 'épico', lendario: 'lendário', mitico: 'mítico' };
+function linhaItemLojaIA(it) {
+  return `- ${it.nome} (${RARIDADE_IA[it.raridade] || it.raridade || '?'}, ${fmtMoedasIA(it.preco)}): ${String(it.desc || '').slice(0, 260)}`;
+}
+function linhaEquipIA([id, it]) {
+  const stats = [
+    it.ataque ? `ataque ${it.ataque > 0 ? '+' : ''}${it.ataque}` : '',
+    it.defesa ? `defesa +${it.defesa}` : '',
+    it.hp ? `HP +${it.hp}` : '',
+    it.critico ? `crítico +${it.critico}%` : '',
+    it.mana ? `mana +${it.mana}` : '',
+  ].filter(Boolean).join(', ');
+  const preco = it.precoGold ? `${it.precoGold.toLocaleString('pt-BR')} Gold` : fmtMoedasIA(it.preco);
+  const como = it.dropOnly ? 'SÓ DROP da anomalia (não vende em loja)' : it.precoGold ? 'na #lojagold' : 'na #lojaanomalia';
+  return `- ${it.emoji || ''} ${it.nome} (${RARIDADE_IA[it.raridade] || it.raridade || '?'}, ${preco}, ${como}${it.nivelMin ? `, nível ${it.nivelMin}+` : ''})${stats ? `: ${stats}` : ''}${it.descricao ? ` — ${String(it.descricao).slice(0, 140)}` : ''}`;
+}
+function poderEquipIA(it) {
+  return (it.ataque || 0) * 2 + (it.defesa || 0) * 2 + (it.hp || 0) / 8 + (it.critico || 0) + (it.mana || 0) / 10;
+}
+// Orçamento citado na pergunta: "tenho 100 mil", "com 200k", "1 milhão", "500.000".
+function orcamentoCitadoIA(textoNorm) {
+  const m = textoNorm.match(/(\d+(?:[.,]\d+)?)\s*(milhoes|milhao|mi|mil|k)\b/)
+    || textoNorm.match(/\b(\d{1,3}(?:\.\d{3})+|\d{5,})\b/);
+  if (!m) return null;
+  let v = parseFloat(String(m[1]).replace(/\./g, '').replace(',', '.'));
+  if (!Number.isFinite(v) || v <= 0) return null;
+  const mult = { milhoes: 1e6, milhao: 1e6, mi: 1e6, mil: 1e3, k: 1e3 }[m[2]] || 1;
+  // "500.000" já veio com ponto de milhar removido acima; "1,5 milhão" vira 1.5*1e6.
+  return Math.round(v * mult);
+}
+function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt) {
+  try {
+    const t = normJogoIA(textoUsuario);
+    const histRecente = normJogoIA((historico || []).slice(-4).map((m) => m.content).join(' '));
+    const topicos = {
+      pet: /\bpets?\b|bichinho/.test(t),
+      armadura: /armadura/.test(t),
+      arma: /espada|\barma\b|katana|lamina(?! da entidade)/.test(t),
+      aura: /\bauras?\b/.test(t),
+      classe: /\bclasse|accelerator|krampus|rolar/.test(t),
+      exclusivo: /exclusiv|coroa do rei|lamina da entidade|dragao sombrio|unico no mundo|item mais forte|mais forte do jogo/.test(t),
+      ondas: /\bondas?\b/.test(t),
+      chefe: /\bchefe\b|\bboss\b|chefao/.test(t),
+      enigma: /enigma/.test(t),
+      labirinto: /labirinto|final bom|backrooms|escape|escapar/.test(t),
+      lendaria: /lendaria|portal dourado/.test(t),
+      loja: /loja|comprar|preco|quanto custa|vale a pena|devo (comprar|pegar)|recomend|equipamento|item/.test(t),
+      combo: /combo|build|melhor (jeito|forma|combinacao)|como (ganho|ganha|vence|venço|vencer|passa|passar|consigo|pego|pegar|farmo|farmar|junto|juntar)/.test(t),
+      anomalia: /anomalia|moedas|gold|xp|nivel|subir de nivel|farm/.test(t),
+    };
+    // Nome de item/classe/aura citado direto ("a sombra eterna é boa?").
+    const citados = [];
+    const checarCitados = (nome, linha) => {
+      const n = nomeLimpoJogoIA(nome);
+      if (n.length >= 5 && t.includes(n)) citados.push(linha);
+    };
+    for (const it of LOJA_ANOMALIA) checarCitados(it.nome, linhaItemLojaIA(it));
+    for (const entrada of Object.entries(LOJA_RPG)) checarCitados(entrada[1].nome, linhaEquipIA(entrada));
+    for (const [id, a] of Object.entries(AURAS)) checarCitados(a.nome, `- ${a.nome} (${fmtMoedasIA(a.preco)}, em #auras/#aura): ${a.desc}`);
+    for (const c of Object.values(CLASSES_RPG)) checarCitados(c.nome, `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}, classe só por #rolarclasse): HP ${c.hp}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`);
+    const pergunta = /\?|qual|melhor|devo|vale|recomend|quanto|combo|build|como|onde|compensa|e (o|a|esse|essa|ele|ela)\b|com \d/.test(t);
+    const algumTopico = Object.values(topicos).some(Boolean) || citados.length > 0;
+    const topicoHistorico = /pet|armadura|espada|aura|classe|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv/.test(histRecente);
+    if (!algumTopico && !(pergunta && topicoHistorico)) return '';
+    // Follow-up sem tópico próprio ("e com 100 mil?"): herda do histórico.
+    if (!algumTopico && topicoHistorico) {
+      topicos.pet = /pet/.test(histRecente); topicos.armadura = /armadura/.test(histRecente);
+      topicos.arma = /espada/.test(histRecente); topicos.aura = /aura/.test(histRecente);
+      topicos.classe = /classe/.test(histRecente); topicos.ondas = /ondas/.test(histRecente);
+      topicos.loja = true; topicos.combo = /combo|melhor/.test(histRecente);
+    }
+    const especifico = topicos.pet || topicos.armadura || topicos.arma || topicos.aura || topicos.classe
+      || topicos.exclusivo || citados.length > 0 || topicos.ondas || topicos.chefe || topicos.enigma || topicos.labirinto || topicos.lendaria;
+    // Pergunta ampla ("melhor combo", "o que compro?") leva todas as seções;
+    // pergunta específica ("melhor pet") leva só a dela, sem truncar o resto.
+    const amplo = !especifico;
+    const geral = topicos.combo || amplo;
+    const linhas = [];
+    // Quem pergunta: saldo/pets/classe/equipamento reais (sem criar registro).
+    const registros = [RPG[remetente], remetenteAlt ? RPG[remetenteAlt] : null].filter(Boolean);
+    const jog = registros.sort((a, b) => ((b.moedas || 0) + (b.xp || 0)) - ((a.moedas || 0) + (a.xp || 0)))[0] || null;
+    const petsQueTem = new Set(registros.flatMap((j) => j.anomaliaLoja?.pets || []));
+    const orcamento = orcamentoCitadoIA(t) || (jog ? (jog.moedas || 0) : null);
+    if (jog) {
+      const classeAtual = jog.classe && CLASSES_RPG[jog.classe];
+      const eq = jog.equipamentos || {};
+      const nomeEq = (id) => (id && LOJA_RPG[id] ? LOJA_RPG[id].nome : 'nenhum');
+      const ativos = (jog.anomaliaLoja?.petsAtivos || []).map((id) => LOJA_ANOMALIA.find((i) => i.id === id)?.nome).filter(Boolean);
+      linhas.push(`QUEM PERGUNTA (dados reais dela agora): saldo ${fmtMoedasIA(jog.moedas)} e ${(jog.gold || 0).toLocaleString('pt-BR')} Gold, nível ${nivelRpg(jog.xp || 0)}, classe ${classeAtual ? `${classeAtual.emoji} ${classeAtual.nome}` : 'nenhuma ainda'}, pets em uso: ${ativos.join(', ') || 'nenhum'} (tem ${petsQueTem.size} no total), arma ${nomeEq(eq.arma)}, armadura ${nomeEq(eq.armadura)}, acessório ${nomeEq(eq.acessorio)}, aura ${jog.auraAtiva && AURAS[jog.auraAtiva] ? AURAS[jog.auraAtiva].nome : 'nenhuma'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
+    } else if (orcamento) {
+      linhas.push(`Orçamento citado por quem pergunta: ${fmtMoedasIA(orcamento)}. Recomende o melhor que cabe nisso.`);
+    }
+    if (citados.length) linhas.push(`ITENS CITADOS NA PERGUNTA (dados reais):\n${[...new Set(citados)].slice(0, 4).join('\n')}`);
+    if (topicos.pet || geral) {
+      const pets = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets').sort((a, b) => b.preco - a.preco);
+      linhas.push(`PETS (os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total, SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}`);
+      if (orcamento) {
+        const cabem = pets.filter((p) => p.preco <= orcamento && !petsQueTem.has(p.id));
+        const proximo = [...pets].reverse().find((p) => p.preco > orcamento && !petsQueTem.has(p.id));
+        linhas.push(cabem.length
+          ? `Com ${fmtMoedasIA(orcamento)} o melhor pet que cabe (e ela ainda não tem) é: ${linhaItemLojaIA(cabem[0])}${cabem[1] ? `\nOutras opções que cabem: ${cabem.slice(1, 3).map((p) => `${p.nome} (${fmtMoedasIA(p.preco)})`).join(', ')}` : ''}${proximo ? `\nO próximo acima do orçamento: ${proximo.nome} (${fmtMoedasIA(proximo.preco)}), faltam ${fmtMoedasIA(proximo.preco - orcamento)}.` : ''}`
+          : `Com ${fmtMoedasIA(orcamento)} ainda não cabe nenhum pet novo${proximo ? ` — o mais barato que ela não tem é ${proximo.nome} (${fmtMoedasIA(proximo.preco)}), faltam ${fmtMoedasIA(proximo.preco - orcamento)}` : ''}. Diga isso com carinho e sugira juntar moedas jogando #anomalia/#trabalhar.`);
+      }
+    }
+    if (topicos.exclusivo || geral) {
+      const exc = LOJA_ANOMALIA.filter((i) => i.unico).sort((a, b) => b.preco - a.preco);
+      linhas.push(`EXCLUSIVOS MÍTICOS ÚNICOS (os itens mais fortes do jogo, acima de qualquer pet; na #lojaanomalia):\n${exc.map((it) => `${linhaItemLojaIA(it)} [${donoExclusivoAnomalia(it).replace(/@\d+/g, 'alguém')}]`).join('\n')}`);
+    }
+    if (topicos.classe || topicos.ondas || topicos.chefe || geral) {
+      const rank = { mitico: 5, lendario: 4, epico: 3, raro: 2, incomum: 1, comum: 0 };
+      const classes = Object.values(CLASSES_RPG)
+        .sort((a, b) => (rank[b.raridade] - rank[a.raridade]) || ((b.hp + b.ataque * 4 + b.defesa * 4 + b.critico * 2) - (a.hp + a.ataque * 4 + a.defesa * 4 + a.critico * 2)))
+        .slice(0, 7);
+      linhas.push(`CLASSES (só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis se não tem classe, depois 25.000 moedas por rolê, sem escolher qual vem; dá pra guardar até 5 em #minhasclasses; classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}`);
+    }
+    const secaoEquip = (tipo, titulo) => {
+      const todos = Object.entries(LOJA_RPG).filter(([, i]) => i.tipo === tipo);
+      const loja = todos.filter(([, i]) => !i.dropOnly && i.preco).sort((a, b) => poderEquipIA(b[1]) - poderEquipIA(a[1]));
+      const drop = todos.filter(([, i]) => i.dropOnly).sort((a, b) => poderEquipIA(b[1]) - poderEquipIA(a[1]));
+      const gold = todos.filter(([, i]) => i.precoGold).sort((a, b) => poderEquipIA(b[1]) - poderEquipIA(a[1]));
+      const custo = loja.filter(([, i]) => i.preco >= 10000).sort((a, b) => (poderEquipIA(b[1]) / b[1].preco) - (poderEquipIA(a[1]) / a[1].preco))[0];
+      const partes = [`${titulo} (equipar com #equipar <nome>; equipamento também ajuda na #anomalia):`,
+        `Melhores da loja (moedas):\n${loja.slice(0, 3).map(linhaEquipIA).join('\n')}`];
+      if (custo) partes.push(`Melhor custo-benefício da loja: ${linhaEquipIA(custo)}`);
+      if (drop.length) partes.push(`Melhores de DROP (não vendem, caem na #anomalia):\n${drop.slice(0, 2).map(linhaEquipIA).join('\n')}`);
+      if (gold.length) partes.push(`Melhores de Gold (#lojagold):\n${gold.slice(0, 2).map(linhaEquipIA).join('\n')}`);
+      if (orcamento && loja.length) {
+        const cabe = loja.find(([, i]) => i.preco <= orcamento);
+        if (cabe) partes.push(`Com ${fmtMoedasIA(orcamento)}, a melhor opção de loja que cabe é: ${linhaEquipIA(cabe)}`);
+      }
+      return partes.join('\n');
+    };
+    if (topicos.armadura || amplo) linhas.push(secaoEquip('armadura', 'ARMADURAS'));
+    if (topicos.arma || amplo) linhas.push(secaoEquip('arma', 'ESPADAS/ARMAS'));
+    if (topicos.aura || geral) {
+      const auras = Object.values(AURAS).sort((a, b) => b.preco - a.preco);
+      linhas.push(`AURAS (comprar/equipar com #aura <nome>, lista em #auras; só uma ativa por vez):\n${auras.map((a) => `- ${a.nome} (${fmtMoedasIA(a.preco)}): ${a.desc}`).join('\n')}`);
+    }
+    if (topicos.ondas || topicos.combo) {
+      const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
+      const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
+      const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
+      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos) ou Kakine/Krampus; pet ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}, bate junto e absorve 25% do dano) + pets de dano; aura de dano (Sangue/Cósmica); melhor armadura/espada que tiver; exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha.`);
+    }
+    if (topicos.chefe || topicos.combo) {
+      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); pets de dano no chefe (Sombra Eterna +25, Dino Ancestral +18, Haruzinho +12) + aura Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida).');
+    }
+    if (topicos.enigma || topicos.combo) {
+      linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo; classe Misaki (+30%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha somam fixo; aura Arco-Íris +1.000. Amuleto da Lua dá 4 tentativas em vez de 3.');
+    }
+    if (topicos.labirinto || topicos.combo) {
+      linhas.push('COMBO LABIRINTO/FINAL BOM: Lâmina da Entidade +50% de final bom, Sombra Eterna +30%, Pyramid Head +25%, Entidade dos Backrooms +20%; aura das Trevas do Haru/Cósmica; Machado do Carrasco +20%. Escape dos Backrooms paga mais com Coroa do Rei (+40.000) e Sombra Eterna (+15.000).');
+    }
+    if (topicos.lendaria || topicos.combo) {
+      linhas.push('CHANCE DE LENDÁRIA: Coroa do Rei +10%, classe A Própria Anomalia +8%, Sombra Eterna +5%, Herobrine +4%, Olho do Vazio +3%; Passe do Portal Dourado garante a próxima lendária; Olho da Sorte/Poção de Sorte deixam a próxima anomalia com 25% de ser lendária.');
+    }
+    linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #classes/#rolarclasse, #menuanomalia (moedas) e #menugold (Gold).');
+    return linhas.join('\n\n').slice(0, 9000);
+  } catch (e) {
+    console.error('conhecimentoJogoSants:', e.message);
+    return '';
+  }
+}
+
+
 // #akinator — ela adivinha o personagem com perguntas sim/não (via IA).
 const jogosAkinator = new Map();
 const revelacaoAkinator = new Map();
@@ -10077,6 +10257,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome
       ehGrupo: ehGrupoMsg,
       nomeSubdona: CONFIG.nomeSubdona || '',
       presentes: textoPresentesSantsIA(),
+      conhecimentoJogo: conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt),
     });
     // Trava de saida: nunca pedir abraco/carinho em duas respostas
     // seguidas, mesmo se a IA insistir — corta a frase do pedido.
@@ -22648,6 +22829,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🧠 Agora eu ENTENDO do meu jogo! Pergunta pra mim no PV ou no grupo: "qual o melhor pet?", "qual pet devo comprar?", "qual a melhor armadura/espada/aura/classe?", "qual o melhor combo pras ondas?" — respondo com preço, efeito e recomendação pro seu saldo, sem inventar nada 👻🏮' },
           { data: '2026-12-14', texto: '♛🗡️🐉 Os exclusivos míticos foram REFORÇADOS pra valer o preço! *Coroa do Rei* (2,5 mi), *Lâmina da Entidade* (1,75 mi) e *Dragão Sombrio* (1,5 mi) agora são os itens mais fortes da Sants: enigmas/escapes/labirinto pagando dezenas de milhares, +lendária e drop, maldição anulada, entidade nunca rouba, chefe e ondas com dano/absorção enormes e prêmio do chefe maior. Vê na #lojaanomalia!' },
           { data: '2026-12-14', texto: '😈 DEMÔNIOS chegaram na anomalia! Lúcifer, Belzebu, Asmodeus, Abaddon, Mammon, Lilith, Legião e Mefistófeles — acontecimentos, enigmas, labirintos (Círculo de Invocação, Encruzilhada do Pacto, Tribunal do Inferno, Catedral Profanada), efeitos cursed e 4 chefes demoníacos novos no #chefe e nas #ondas! Não assina nada sem ler 📜' },
           { data: '2026-12-14', texto: '👤 PET MÍTICO novo na #lojaanomalia: *Sombra Eterna* (750.000 moedas)! +30% de final bom, enigmas +10.000, escapes +15.000, +5% lendária, +15 XP por anomalia, drop 25%, anula maldição, espanta entidade e ataca chefe/ondas absorvendo dano. O pet mais forte da Sants 🌌' },
