@@ -11090,6 +11090,21 @@ async function iniciar() {
   sock.ev.on('group-participants.update', async ({ id, participants, action, author }) => {
     const cfg = configGrupo(id);
     try {
+      // Pedido de entrada vindo por este evento (versões variam):
+      // dono/subdona é aprovado na hora, igual ao group.join-request.
+      if (/request/i.test(String(action || ''))) {
+        for (const p of participants || []) {
+          const tipoP = await motivoProtegidoParticipante(sock, p);
+          if (tipoP !== 'dono' && tipoP !== 'subdona') continue;
+          for (const j of jidsDoParticipante(p)) {
+            try {
+              const resP = await sock.groupRequestParticipantsUpdate(id, [j], 'approve');
+              if (!Array.isArray(resP) || resP.some((r) => String(r?.status || '200') === '200')) break;
+            } catch {}
+          }
+        }
+        return;
+      }
       // Anti-roubo do grupo (!antiroubo on): só o dono/subdona mexe nos
       // admins. Se outro admin promover/rebaixar alguém, a Sants desfaz;
       // se tentarem remover o dono/subdona/a Sants, ela coloca de volta.
@@ -11288,6 +11303,50 @@ async function iniciar() {
         }
       }
     } catch {}
+  });
+
+  // Solicitação de entrada em grupo com aprovação (joinApprovalMode):
+  // se quem pede pra entrar pelo link for o dono ou a subdona, a Sants
+  // aprova na hora (precisa ser admin do grupo). Membro comum continua
+  // esperando aprovação manual de um admin.
+  sock.ev.on('group.join-request', async (req) => {
+    try {
+      const grupoReq = req?.id || req?.groupId || req?.jid;
+      if (!grupoReq || !String(grupoReq).endsWith('@g.us')) return;
+      // Só aprova pedido novo; rejeição/expiração/revogação não é pedido.
+      if (req?.action && /reject|revok|expir|denied|cancel/i.test(String(req.action))) return;
+      const candidatosReq = [req?.author, req?.authorPn, req?.authorLid, req?.participant, req?.participantPn, req?.jidAutor]
+        .filter(Boolean).map(String);
+      if (!candidatosReq.length) return;
+      let tipoReq = null;
+      for (const j of candidatosReq) {
+        tipoReq = await motivoProtegido(sock, j);
+        if (tipoReq === 'dono' || tipoReq === 'subdona') break;
+        tipoReq = null;
+      }
+      if (!tipoReq) return;
+      // Aprova pelo JID que veio no pedido; se recusar, tenta o outro
+      // (LID <-> número), porque o formato aceito varia.
+      let aprovadoReq = false;
+      for (const j of [...new Set(candidatosReq)]) {
+        try {
+          const resReq = await sock.groupRequestParticipantsUpdate(grupoReq, [j], 'approve');
+          aprovadoReq = !Array.isArray(resReq) || resReq.some((r) => String(r?.status || '200') === '200');
+          if (aprovadoReq) break;
+        } catch {}
+      }
+      console.log('Join-request dono/subdona:', grupoReq, candidatosReq, 'aprovado:', aprovadoReq);
+      if (aprovadoReq) {
+        let nomeGrupoReq = grupoReq;
+        try { nomeGrupoReq = (await sock.groupMetadata(grupoReq)).subject || grupoReq; } catch {}
+        const destinoReq = candidatosReq.find((j) => j.endsWith('@s.whatsapp.net')) || candidatosReq[0];
+        await sock.sendMessage(destinoReq, {
+          text: `✅ Pronto, ${tipoReq === 'dono' ? 'mestre' : 'mãe'}! Aprovei sua entrada no grupo *${nomeGrupoReq}* na hora. 🏮`,
+        }).catch(() => {});
+      }
+    } catch (e) {
+      console.error('Erro no group.join-request:', e?.message || e);
+    }
   });
 
   // Anti-delete: quando alguém apaga uma mensagem num grupo com
@@ -11796,6 +11855,119 @@ async function iniciar() {
         } catch {
           await responderLink(`👻 Achei o grupo *${grupoLink.subject || nomeBuscaLink}*, ${vocativoLink}, mas o WhatsApp não me deixou pegar o link — provavelmente eu não sou admin dele. Me promove a admin lá que eu mando! 🏮`);
         }
+        return;
+      }
+    }
+    // "aceita eu no grupo X" / #aceitargrupo <nome>: dono/subdona pede
+    // no PV pra Sants aprovar a solicitação de entrada dele/dela num
+    // grupo com aprovação (ela precisa ser admin do grupo).
+    {
+      const tAce = String(texto || '').trim();
+      const normAce = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/\s+/g, ' ').trim();
+      const tAceNorm = normAce(tAce);
+      const prefEscAce = PREFIXO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const mCmdAce = tAceNorm.match(new RegExp(`^${prefEscAce}aceitargrupo(?:\\s+(.+))?$`));
+      const mNatAce = !ehGrupoMsg && souDonoOuSub
+        ? (tAceNorm.match(/\b(?:me\s+)?(?:aceita|aprova|libera)\b[^.!?]*?\b(?:eu|minha entrada|meu pedido|minha solicitacao|me)\b[^.!?]*?\bgrupo\s+(.+)$/)
+          || tAceNorm.match(/\b(?:aceita|aprova)\s+(?:minha\s+)?(?:entrada|solicitacao|pedido)\b[^.!?]*?\bgrupo\s+(.+)$/)
+          || tAceNorm.match(/^me\s+(?:aceita|aprova|libera)\b[^.!?]*?\bgrupo\s+(.+)$/))
+        : null;
+      if (!CONFIG.botDesligado && !pedidoProIrmao && (mCmdAce || mNatAce)) {
+        const responderAce = async (textoResp) => {
+          await sock.sendMessage(chatId, { text: textoResp }, { quoted: msg }).catch(() => {});
+        };
+        if (!souDonoOuSub) {
+          await responderAce('👑 Só o dono e a subdona podem pedir pra eu aprovar entrada em grupo, mortal. 👻');
+          return;
+        }
+        const vocativoAce = souDono ? 'mestre' : 'mãe';
+        const nomeBuscaAce = normAce((mCmdAce ? mCmdAce[1] : mNatAce[1]) || '')
+          .replace(/[.!?]+$/, '')
+          .replace(/\s+(por favor|pra mim|para mim|ai|agora)$/, '')
+          .trim();
+        let gruposAce = [];
+        try {
+          gruposAce = Object.values(await sock.groupFetchAllParticipating());
+        } catch {
+          await responderAce(`👻 Não consegui listar meus grupos agora, ${vocativoAce}. Tenta de novo daqui a pouco.`);
+          return;
+        }
+        if (!nomeBuscaAce) {
+          const listaAce = gruposAce.slice(0, 30).map((g) => `• ${g.subject || g.id}`).join('\n');
+          await responderAce(`✅ Qual grupo, ${vocativoAce}? Fala o nome ou usa ${PREFIXO}aceitargrupo <nome>.\n\n*Grupos que eu participo:*\n${listaAce || 'nenhum 😢'}`);
+          return;
+        }
+        const palavrasAce = nomeBuscaAce.split(' ').filter(Boolean);
+        const notaAce = (g) => {
+          const nomeG = normAce(g.subject || '');
+          if (!nomeG) return 0;
+          if (nomeG === nomeBuscaAce) return 4;
+          if (nomeG.startsWith(nomeBuscaAce)) return 3;
+          if (nomeG.includes(nomeBuscaAce)) return 2;
+          if (palavrasAce.every((p) => nomeG.includes(p))) return 1;
+          return 0;
+        };
+        const candidatosAce = gruposAce
+          .map((g) => ({ g, nota: notaAce(g) }))
+          .filter((c) => c.nota > 0)
+          .sort((a, b) => b.nota - a.nota);
+        if (!candidatosAce.length) {
+          const listaAce = gruposAce.slice(0, 20).map((g) => `• ${g.subject || g.id}`).join('\n');
+          await responderAce(`👻 Não achei nenhum grupo chamado "${nomeBuscaAce}" entre os que eu participo, ${vocativoAce}.\n\n*Meus grupos:*\n${listaAce || 'nenhum 😢'}`);
+          return;
+        }
+        const melhorNotaAce = candidatosAce[0].nota;
+        const empatadosAce = candidatosAce.filter((c) => c.nota === melhorNotaAce);
+        if (empatadosAce.length > 1 && melhorNotaAce < 4) {
+          await responderAce(`✅ Achei mais de um grupo parecido, ${vocativoAce}. Qual deles?\n${empatadosAce.slice(0, 10).map((c) => `• ${c.g.subject || c.g.id}`).join('\n')}\n\nMe fala o nome certinho que eu aprovo.`);
+          return;
+        }
+        const grupoAce = empatadosAce[0].g;
+        const idsBotAce = [sock.user?.id, sock.user?.lid].filter(Boolean);
+        const euNoGrupoAce = (grupoAce.participants || []).find((p) =>
+          jidsDoParticipante(p).some((j) => idsBotAce.some((id) => mesmoJid(j, id))));
+        if (euNoGrupoAce && !(euNoGrupoAce.admin === 'admin' || euNoGrupoAce.admin === 'superadmin')) {
+          await responderAce(`👻 Achei o grupo *${grupoAce.subject || nomeBuscaAce}*, ${vocativoAce}, mas eu não sou admin dele — sem isso o WhatsApp não me deixa aprovar solicitação. Me promove a admin lá que eu aprovo na hora! 🏮`);
+          return;
+        }
+        // Já é membro? Então não tem solicitação pra aprovar.
+        const jaMembroAce = (grupoAce.participants || []).some((p) =>
+          jidsDoParticipante(p).some((j) => mesmoJid(j, remetente) || (remetenteAlt && mesmoJid(j, remetenteAlt))));
+        let pendentesAce = [];
+        try {
+          pendentesAce = await sock.groupRequestParticipantsList(grupoAce.id) || [];
+        } catch {
+          await responderAce(`👻 Achei o grupo *${grupoAce.subject || nomeBuscaAce}*, ${vocativoAce}, mas o WhatsApp não me deixou ver as solicitações — provavelmente eu não sou admin dele. Me promove a admin lá que eu aprovo! 🏮`);
+          return;
+        }
+        const jidPendenteAce = (item) => String(
+          (typeof item === 'string' ? item : item?.jid || item?.id || item?.participant || '') || '');
+        // Só aprova solicitação do dono/subdona — nunca a de outra pessoa.
+        const minhasAce = [];
+        for (const item of pendentesAce) {
+          const jidItem = jidPendenteAce(item);
+          if (!jidItem) continue;
+          const ehMinha = mesmoJid(jidItem, remetente) || (remetenteAlt && mesmoJid(jidItem, remetenteAlt));
+          const tipoItem = ehMinha ? (souDono ? 'dono' : 'subdona') : await motivoProtegido(sock, jidItem);
+          if (tipoItem === 'dono' || tipoItem === 'subdona') minhasAce.push(jidItem);
+        }
+        if (!minhasAce.length) {
+          await responderAce(jaMembroAce
+            ? `👻 Você já tá dentro do grupo *${grupoAce.subject || nomeBuscaAce}*, ${vocativoAce}! Não tem solicitação sua pendente. 🏮`
+            : `👻 Não achei solicitação sua pendente no grupo *${grupoAce.subject || nomeBuscaAce}*, ${vocativoAce}. Entra pelo link do grupo primeiro (vai aparecer "solicitação enviada"), aí me pede de novo que eu aprovo na hora! 🏮`);
+          return;
+        }
+        let aprovouAce = false;
+        for (const jidItem of [...new Set(minhasAce)]) {
+          try {
+            const resAce = await sock.groupRequestParticipantsUpdate(grupoAce.id, [jidItem], 'approve');
+            if (!Array.isArray(resAce) || resAce.some((r) => String(r?.status || '200') === '200')) aprovouAce = true;
+          } catch {}
+        }
+        await responderAce(aprovouAce
+          ? `✅ Pronto, ${vocativoAce}! Aprovei sua entrada no grupo *${grupoAce.subject || nomeBuscaAce}*. Bem-vindo(a) de volta! 🏮`
+          : `👻 Tentei aprovar no grupo *${grupoAce.subject || nomeBuscaAce}*, ${vocativoAce}, mas o WhatsApp recusou — confere se eu sou admin dele e me pede de novo.`);
         return;
       }
     }
@@ -21910,6 +22082,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '✅ Grupo com aprovação de entrada: se o dono ou a subdona pedir pra entrar pelo link, eu aprovo na hora (preciso ser admin)! Também dá pra pedir no meu PV: "aceita eu no grupo X" ou #aceitargrupo <nome>' },
           { data: '2026-12-14', texto: '🔗 Agora eu mando link de grupo no PV! Dono/subdona fala "me manda o link do grupo poing" ou usa #linkgrupo <nome> que eu procuro o grupo pelo nome e mando o convite (preciso ser admin dele)' },
           { data: '2026-12-14', texto: '⚡ ACADEMY CITY chegou na anomalia! 10 classes novas de Toaru no #rolarclasse: Index, Stiyl, Kuroko (Teleport), Touma (Imagine Breaker anula cursed!), Misaki (Mental Out), Gunha, Mugino, Kanzaki, Mikoto Railgun e Kakine Dark Matter — habilidades de verdade! + acontecimentos, enigmas, labirintos e chefes de Academy City, e armas drop-only novas (Moeda da Railgun, Gungnir de Othinus...)' },
           { data: '2026-12-14', texto: '⚫ Nova classe MÍTICA no #rolarclasse: *Accelerator*! Reflexão de Vetores — devolve 50% do dano recebido no chefe e nas #ondas e sofre 30% menos dano. Vê em #classes!' },
