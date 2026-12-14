@@ -1665,6 +1665,21 @@ const ANOMALIAS = [
   '🗡️ Fios invisíveis cortaram o ar ao seu redor sem te tocar. A Santa de Amakusa passou — e você só percebeu depois.',
   '🤖 Um robô de limpeza de Academy City te seguiu por três quarteirões, apitando. Ele viu o que você fez.',
   '🌃 O prédio sem janelas no centro da cidade... você jura que ele te olhou de volta. O Aleister sabe de tudo que acontece aqui.',
+  // 😈 Demônios
+  '😈 Um homem elegante de terno preto sentou do seu lado no ônibus vazio e ofereceu exatamente o que você mais quer. O preço ele só conta depois da assinatura.',
+  '🕯️ Às 3h33 da manhã, todas as velas da casa acenderam sozinhas e a chama de cada uma apontava pra você, mesmo sem vento.',
+  '📜 Um contrato apareceu na sua mesa já assinado com o seu nome — com a sua letra. Você não lembra de ter assinado. A cláusula final só diz: cobrado em breve.',
+  '🪰 Um enxame de moscas formou uma coroa no ar sobre a sua cabeça e zumbiu seu nome ao contrário. Belzebu, o senhor das moscas, sabe onde você mora.',
+  '💰 Moedas de ouro começaram a cair do teto, uma por uma. Cada uma que você pegava pesava mais que a anterior — e sussurrava: mais.',
+  '👁️ Você acordou com os olhos completamente pretos no espelho. Piscou, e voltou ao normal. No vidro, uma impressão de mão por dentro.',
+  '🔥 O cheiro de enxofre tomou o quarto e pegadas queimadas saíram da parede até a beira da sua cama. E param ali, como se algo ainda estivesse de pé te olhando.',
+  '🗣️ Uma voz grave falou de dentro do seu peito, usando a sua boca, uma frase numa língua que você não conhece. Depois riu com a sua risada.',
+  '⛓️ Correntes arrastaram no corredor às 3 da manhã, pararam na sua porta e uma voz educada demais pediu: abre, só quero conversar sobre a sua alma.',
+  '🦉 Uma coruja de olhos vermelhos pousou na janela e repetiu, com voz de homem velho, o segredo que você nunca contou pra ninguém.',
+  '😴 Você dormiu 12 horas e acordou mais cansado do que deitou, com marcas de dedos no pescoço. Algo se alimentou do seu sono a noite inteira.',
+  '🩸 Você cortou o dedo sem querer e a gota de sangue caiu no chão formando um sigilo perfeito. Alguma coisa, em algum lugar, acabou de ser chamada pelo nome.',
+  '👑 Um trono de ossos e ouro apareceu no meio da rua deserta, com uma placa: vago. Quem senta, reina. Quem reina, paga.',
+  '🌑 A sombra de um homem com chifres e asas passou pela parede do seu quarto — mas a janela tá fechada e não tem ninguém lá fora.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -1893,6 +1908,16 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🎀 Ela apareceu do nada atrás de você: "Teleporto pra qualquer lugar e sou do Judgment. Quem sou?" (Toaru)', respostas: ['kuroko', 'shirai', 'kuroko shirai'], dica: 'Ela chama a Mikoto de Onee-sama...' },
   { texto: '🪽 Seis asas se abriram no céu: "Crio matéria que não existe neste mundo e sou o Nº 2. Quem sou?" (Toaru)', respostas: ['kakine', 'dark matter', 'kakine teitoku'], dica: 'Ele quer ser o Nº 1...' },
   { texto: '🟢 Um feixe verde derreteu a parede: "Meu poder derrete qualquer coisa e sou a Nº 4. Quem sou?" (Toaru)', respostas: ['mugino', 'meltdowner', 'mugino shizuri'], dica: 'Ela lidera a ITEM...' },
+  { texto: '😈 O contrato perguntou: "Ofereço tudo que você deseja, cobro só no fim, e minha assinatura é em sangue. Quem sou?"', respostas: ['mefistofeles', 'mefistófeles', 'mephistopheles'], dica: 'Ele fez pacto com Fausto...' },
+  { texto: '🪰 O enxame perguntou: "Sou o senhor das moscas e príncipe dos demônios, e meu zumbido anuncia podridão. Quem sou?"', respostas: ['belzebu', 'beelzebub', 'belzebuth'], dica: 'Senhor das moscas...' },
+  { texto: '💰 A moeda perguntou: "Sou o demônio da ganância, e quem me serve nunca tem ouro suficiente. Quem sou?"', respostas: ['mammon', 'mamom'], dica: 'Ganância sem fim...' },
+  { texto: '🌑 A primeira mulher perguntou: "Fui feita do mesmo barro que Adão, recusei me deitar embaixo dele e virei mãe dos demônios da noite. Quem sou?"', respostas: ['lilith'], dica: 'Antes de Eva...' },
+  { texto: '🔥 O anjo caído perguntou: "Caí do céu como um raio, era o mais belo dos anjos e meu nome significa portador da luz. Quem sou?"', respostas: ['lucifer', 'lúcifer'], dica: 'Portador da luz...' },
+  { texto: '🕳️ O poço perguntou: "Sou o anjo do abismo sem fundo, rei dos gafanhotos do apocalipse, e meu nome significa destruição. Quem sou?"', respostas: ['abaddon', 'abadom'], dica: 'O abismo tem rei...' },
+  { texto: '🐐 O bode perguntou: "Sobre mim lançavam os pecados do povo e me soltavam no deserto pra levá-los embora. Quem sou?"', respostas: ['azazel'], dica: 'O bode expiatório...' },
+  { texto: '🗣️ As vozes perguntaram juntas: "Não somos um, somos muitos, e moramos num só corpo. Nosso nome é quantidade. Quem somos?"', respostas: ['legiao', 'legião'], dica: 'Somos muitos...' },
+  { texto: '😴 O sono perguntou: "Sou o demônio da preguiça, e quem me serve dorme pra sempre sem nunca descansar. Quem sou?"', respostas: ['belphegor', 'belfegor'], dica: 'Preguiça eterna...' },
+  { texto: '👑 O duque perguntou: "Sou um duque do inferno com asas de dragão e uma serpente na mão, e conto o passado e o futuro de quem me invoca. Quem sou?"', respostas: ['astaroth'], dica: 'Duque do inferno...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -2989,6 +3014,26 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'A Mental Out tá sentada tomando chá, com um controle remoto na mão. Ela sorri: ela já sabe tudo que você pensou.', opcoes: ['☕ Sentar e conversar', '🧠 Tentar não pensar em nada'] },
     { texto: 'Ela apontou o controle pra você. Um clique e suas memórias de hoje somem. Ou ela te mostra um segredo de Academy City.', opcoes: ['👁️ Pedir o segredo', '🏃 Correr antes do clique'] },
   ] },
+  { titulo: '😈 *O CÍRCULO DE INVOCAÇÃO*', passos: [
+    { texto: 'Você acordou no centro de um círculo de sal e velas pretas, num porão que cheira a enxofre. Do lado de fora do círculo, encapuzados rezam ao contrário. O sal é a única coisa entre você e eles.', opcoes: ['🧂 Ficar dentro do círculo', '🕯️ Apagar as velas'] },
+    { texto: 'A reza parou. Uma voz grave falou de dentro da sua própria cabeça: eles não te invocaram, eles me invocaram — e eu escolhi o seu corpo. Suas mãos começaram a se mexer sozinhas.', opcoes: ['✝️ Rezar o que você lembra', '🩸 Morder a própria mão pra acordar'] },
+    { texto: 'O círculo de sal rachou num ponto. A voz riu: um passo pra fora e o corpo é meu; fica aí e morre de fome cercado. Os encapuzados acenderam tochas.', opcoes: ['🚶 Sair do círculo encarando ele', '🧂 Consertar o círculo com o sal da borda'] },
+  ] },
+  { titulo: '🛤️ *A ENCRUZILHADA DO PACTO*', passos: [
+    { texto: 'Meia-noite, uma encruzilhada de terra no meio do nada. Um homem elegante de terno preto espera encostado num poste sem luz, sorrindo como quem já sabe seu nome, seu preço e seu prazo.', opcoes: ['🤝 Ouvir a proposta dele', '🏃 Escolher um caminho e correr'] },
+    { texto: 'Ele mostrou, no ar, tudo que você mais quer: riqueza, poder, a pessoa amada, vingança. Só assinar aqui, ele disse, e o contrato já tinha seu nome escrito em vermelho.', opcoes: ['📜 Ler as letras pequenas', '✍️ Assinar sem ler'] },
+    { texto: 'Nas letras pequenas: o pagamento vence em 10 anos, e ele mesmo vem cobrar, pessoalmente, onde você estiver. O homem estendeu uma pena feita de osso. O relógio da meia-noite começou a bater.', opcoes: ['🩸 Assinar com sangue', '🔥 Queimar o contrato na vela dele'] },
+  ] },
+  { titulo: '👑 *O TRIBUNAL DO INFERNO*', passos: [
+    { texto: 'Você acordou algemado num tribunal de pedra negra, com sete tronos vazios e um cheiro de carne queimada. Um escrivão sem olhos lê seus pecados em voz alta, um por um, sem errar nenhum.', opcoes: ['⚖️ Pedir um advogado', '🤫 Ficar em silêncio'] },
+    { texto: 'Os sete tronos se encheram de uma vez: orgulho, ganância, luxúria, inveja, gula, ira e preguiça, cada um com seu rosto. Cada príncipe oferece te absolver — se você servir só a ele.', opcoes: ['👑 Aceitar um dos sete', '🙅 Recusar todos'] },
+    { texto: 'O escrivão levantou a pena: última chance de defesa antes da sentença eterna. Atrás de você, uma porta de luz rachou a parede negra por um segundo.', opcoes: ['🗣️ Fazer sua defesa final', '🚪 Correr pra porta de luz'] },
+  ] },
+  { titulo: '⛪ *A CATEDRAL PROFANADA*', passos: [
+    { texto: 'Uma catedral abandonada onde todos os crucifixos viraram de cabeça pra baixo e os vitrais mostram cenas que nenhum santo aprovaria. O sino toca sozinho, 13 badaladas, e para.', opcoes: ['🔔 Subir na torre do sino', '🕯️ Acender as velas do altar'] },
+    { texto: 'No altar, um livro de capa de pele humana aberto numa página com o seu nome. A missa negra começa à meia-noite e falta um sacrifício — o livro já escolheu quem.', opcoes: ['📖 Arrancar a página com seu nome', '🔥 Tacar fogo no livro'] },
+    { texto: 'A catedral inteira tremeu e uma figura de asas negras desceu do teto, pousando no altar. Ela não veio te matar, ela veio te coroar — e a coroa tá quente demais pra ser de ouro.', opcoes: ['👑 Aceitar a coroa', '✝️ Erguer um crucifixo do chão'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -3302,6 +3347,14 @@ const EFEITOS_CURSED = [
   { nome: '🎀 Teleport Errado', texto: 'A Kuroko te teleportou pra dentro de uma parede por 3 segundos. Você saiu inteiro, suas moedas não.', tipo: 'perde', valor: 900 },
   { nome: '📚 Grimório Aberto', texto: 'Você leu uma página de um grimório proibido e ganhou conhecimento... e uma dor de cabeça de 103.000 livros.', tipo: 'ganha', acao: 'xp', valor: 400 },
   { nome: '🟢 Meltdowner', texto: 'Um feixe verde passou raspando e derreteu parte das suas moedas. A Mugino nem pediu desculpa.', tipo: 'perde', valor: 2100 },
+  { nome: '📜 Pacto Assinado', texto: 'Você assinou sem ler. O demônio pagou adiantado em moedas — a cobrança vem depois, com juros que não são em dinheiro.', tipo: 'ganha', valor: 1500 },
+  { nome: '🪰 Enxame de Belzebu', texto: 'Moscas saíram da sua boca por um minuto inteiro. Quando parou, suas moedas tinham virado casca vazia.', tipo: 'perde', valor: 1800 },
+  { nome: '💰 Toque de Mammon', texto: 'Tudo que você tocou virou ouro por uma hora. Inclusive o lanche. Você vendeu o que deu e ficou com o resto.', tipo: 'ganha', acao: 'gold', valor: 400 },
+  { nome: '👁️ Olhos Pretos', texto: 'Seus olhos ficaram pretos por um dia. Você viu coisas atrás das pessoas — e elas viram você vendo. Custou caro esquecer.', tipo: 'perde', acao: 'xp', valor: 400 },
+  { nome: '🔥 Marca de Lúcifer', texto: 'Uma marca queimou na sua palma sem doer. Os demônios menores agora te tratam como superior — e pagam tributo.', tipo: 'ganha', valor: 1300 },
+  { nome: '😴 Sono de Belphegor', texto: 'Você dormiu três dias seguidos sem sonhar nada. Acordou com a carteira mais leve e uma preguiça que não é sua.', tipo: 'perde', valor: 1500 },
+  { nome: '🗣️ Voz da Legião', texto: 'Mil vozes falaram pela sua boca ao mesmo tempo e gastaram suas moedas em coisas que você não lembra de ter comprado.', tipo: 'perde', valor: 2400 },
+  { nome: '🌑 Beijo de Lilith', texto: 'Ela sussurrou segredos da noite no seu ouvido e deixou uma moeda antiga debaixo do seu travesseiro. Conhecimento proibido vale ouro.', tipo: 'ganha', acao: 'xp', valor: 500 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -3478,6 +3531,10 @@ const CHEFES_ANOMALIA = [
   { nome: '🪽 Kakine Teitoku, o Dark Matter', hp: 215, danoMin: 16, danoMax: 31, premioMoedas: 23000, premioGold: 300, titulo: '🪽 Quebrador da Matéria Escura', nivel: 12, semFuga: true },
   { nome: '🟢 Mugino Shizuri, a Meltdowner', hp: 185, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 240, titulo: '🟢 Sobrevivente do Meltdowner', nivel: 11 },
   { nome: '🔥 Innocentius, o Rei das Chamas', hp: 175, danoMin: 13, danoMax: 27, premioMoedas: 17000, premioGold: 210, titulo: '🔥 Apagador do Innocentius', nivel: 10, amaldicoado: true },
+  { nome: '😈 Asmodeus, o Rei da Luxúria', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 240, titulo: '😈 Sobrevivente de Asmodeus', nivel: 11, amaldicoado: true },
+  { nome: '🪰 Belzebu, o Senhor das Moscas', hp: 205, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '🪰 Sobrevivente do Enxame', nivel: 12, amaldicoado: true },
+  { nome: '🕳️ Abaddon, o Anjo do Abismo', hp: 215, danoMin: 16, danoMax: 32, premioMoedas: 23000, premioGold: 290, titulo: '🕳️ Sobrevivente do Abismo', nivel: 12, semFuga: true, amaldicoado: true },
+  { nome: '👑 Lúcifer, o Portador da Luz', hp: 235, danoMin: 17, danoMax: 34, premioMoedas: 26000, premioGold: 340, titulo: '👑 Quem Encarou Lúcifer', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -22426,6 +22483,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '😈 DEMÔNIOS chegaram na anomalia! Lúcifer, Belzebu, Asmodeus, Abaddon, Mammon, Lilith, Legião e Mefistófeles — acontecimentos, enigmas, labirintos (Círculo de Invocação, Encruzilhada do Pacto, Tribunal do Inferno, Catedral Profanada), efeitos cursed e 4 chefes demoníacos novos no #chefe e nas #ondas! Não assina nada sem ler 📜' },
           { data: '2026-12-14', texto: '👤 PET MÍTICO novo na #lojaanomalia: *Sombra Eterna* (750.000 moedas)! +30% de final bom, enigmas +10.000, escapes +15.000, +5% lendária, +15 XP por anomalia, drop 25%, anula maldição, espanta entidade e ataca chefe/ondas absorvendo dano. O pet mais forte da Sants 🌌' },
           { data: '2026-12-14', texto: '📋 #menu agora é CLICÁVEL! Toca no botão, escolhe o menu na lista (anomalia, jogos, gold, adm, família...) e ele abre na hora — sem escrever menu por menu. Escrever o comando continua funcionando!' },
           { data: '2026-12-14', texto: '✅ Grupo com aprovação de entrada: se o dono ou a subdona pedir pra entrar pelo link, eu aprovo na hora (preciso ser admin)! Também dá pra pedir no meu PV: "aceita eu no grupo X" ou #aceitargrupo <nome>' },
