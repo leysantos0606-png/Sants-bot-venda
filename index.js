@@ -9857,12 +9857,12 @@ const GIF_URL_PRESENTE = {
 };
 // Colo mae-filha do Tenor (anime lap), animados, alternando sem repetir.
 const GIFS_COLO_TENOR = [
-  'https://media.tenor.com/0ZYLA56boygAAAAM/anime-kanna.gif',
-  'https://media.tenor.com/7CZ6FKWnoxMAAAAM/nakka-tohru.gif',
-  'https://media.tenor.com/53H3rXVJ-ksAAAAM/anime-fern.gif',
-  'https://media.tenor.com/6dLDH0npv6IAAAAM/nogamenolife-shiro.gif',
-  'https://media.tenor.com/8FOQORmaLNoAAAAM/shiro-anime.gif',
-  'https://media.tenor.com/3bu6QBVHkooAAAAM/anime-lap-pillow-lap.gif',
+  'https://media.tenor.com/0ZYLA56boygAAAAC/anime-kanna.gif',
+  'https://media.tenor.com/7CZ6FKWnoxMAAAAC/nakka-tohru.gif',
+  'https://media.tenor.com/53H3rXVJ-ksAAAAC/anime-fern.gif',
+  'https://media.tenor.com/6dLDH0npv6IAAAAC/nogamenolife-shiro.gif',
+  'https://media.tenor.com/8FOQORmaLNoAAAAC/shiro-anime.gif',
+  'https://media.tenor.com/3bu6QBVHkooAAAAC/anime-lap-pillow-lap.gif',
 ];
 
 // Cache de GIFs convertidos: 3 por categoria, em disco (gifs-cache/).
