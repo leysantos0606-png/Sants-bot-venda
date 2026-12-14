@@ -19773,7 +19773,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         let gif;
         if (carinhoFamilia) {
           if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
-          gif = await buscarGifAcao(comando, { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
+          gif = await buscarGifAcao(comando === 'carinho' ? 'abracar' : comando, { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
         } else gif = await buscarGifAcao(comando);
         if (gif) {
           try {
