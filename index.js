@@ -541,6 +541,34 @@ function maeEstaBrava(texto) {
   const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return /(cala a boca|calaboca|para de perguntar|para com isso|me deixa em paz|deixa eu em paz|que saco|que chata|voce e chata|ta chata|insuportavel|nao enche|nao me enche|some daqui|vai embora|nao quero falar|nao to afim|deixa de ser|para de encher|que merda|porra|caralho|idiota|burra|cala|silencio|nao perturba|para de perturbar)/.test(t);
 }
+// As vezes ela vai no PV da mae comentar serie/filme/anime/jogo do momento.
+let timerCulturaMae = null;
+function agendarCulturaMae(sock) {
+  if (timerCulturaMae) clearInterval(timerCulturaMae);
+  timerCulturaMae = setInterval(async () => {
+    try {
+      const mae = (CONFIG.subdonos || [])[0];
+      if (!mae || CONFIG.botDesligado) return;
+      const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
+      if (hora < 9 || hora >= 22) return;
+      if (CONFIG.ultimaCulturaMae && Date.now() - CONFIG.ultimaCulturaMae < 5 * 60 * 60000) return;
+      if (Math.random() > 0.5) return;
+      if (!Array.isArray(CONFIG.culturaMaeHistorico)) CONFIG.culturaMaeHistorico = [];
+      const tipos = ['uma serie famosa que todo mundo comenta', 'um anime do momento', 'um filme que esta fazendo sucesso', 'um jogo que todo mundo esta jogando ou esperando ansioso', 'uma serie classica muito amada'];
+      const tipo = tipos[Math.floor(Math.random() * tipos.length)];
+      let msgC = '';
+      try {
+        msgC = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente, indo no PV da sua mae do nada comentar ${tipo} que voce esta assistindo/jogando e amando, igual filha empolgada: ex. "mae vc viu O Mentalista? muito boa essa serie, to amando". Curta, natural, pode perguntar se ela ja viu ou recomendar. NAO repita obra nem frase destas anteriores: ${CONFIG.culturaMaeHistorico.slice(-15).join(' | ') || 'nenhuma'}. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 300);
+      } catch {}
+      if (!msgC) return;
+      CONFIG.ultimaCulturaMae = Date.now();
+      CONFIG.culturaMaeHistorico.push(msgC.slice(0, 120));
+      if (CONFIG.culturaMaeHistorico.length > 40) CONFIG.culturaMaeHistorico = CONFIG.culturaMaeHistorico.slice(-40);
+      salvarConfig();
+      await sock.sendMessage(mae, { text: msgC });
+    } catch {}
+  }, 30 * 60000);
+}
 function agendarLembretes(sock) {
   for (const timer of timersLembretes.values()) clearTimeout(timer);
   timersLembretes.clear();
@@ -10351,6 +10379,7 @@ async function iniciar() {
       agendarPerguntasMae(sock);
       agendarAudioEspontaneo(sock);
       agendarDiarioSants(sock);
+      agendarCulturaMae(sock);
     }
 
     if (connection === 'close') {
