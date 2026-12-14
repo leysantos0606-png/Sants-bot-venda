@@ -562,7 +562,7 @@ const RESPOSTAS_MAE_BRAVA = [
 ];
 function maeEstaBrava(texto) {
   const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return /(cala a boca|calaboca|para de perguntar|para com isso|me deixa em paz|deixa eu em paz|que saco|que chata|voce e chata|ta chata|insuportavel|nao enche|nao me enche|some daqui|vai embora|nao quero falar|nao to afim|deixa de ser|para de encher|que merda|porra|caralho|idiota|burra|cala|silencio|nao perturba|para de perturbar)/.test(t);
+  return /\b(cala a boca|calaboca|para de perguntar|para com isso|me deixa em paz|deixa eu em paz|que saco|que chata|voce e chata|ta chata|insuportavel|nao enche|nao me enche|some daqui|vai embora|nao quero falar|nao to afim|para de encher|faz silencio|fica em silencio|nao perturba|para de perturbar)\b/.test(t) || /\b(idiota|burra|inutil|imbecil)\b/.test(t) && /\b(voce|tu|sants|filha)\b/.test(t);
 }
 // As vezes ela vai no PV da mae comentar serie/filme/anime/jogo do momento.
 let timerCulturaMae = null;
@@ -581,7 +581,7 @@ function agendarCulturaMae(sock) {
       const tipo = tipos[Math.floor(Math.random() * tipos.length)];
       let msgC = '';
       try {
-        msgC = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente, indo no PV da sua mae do nada comentar ${tipo} que voce esta assistindo/jogando e amando, igual filha empolgada: ex. "mae vc viu O Mentalista? muito boa essa serie, to amando". Curta, natural, pode perguntar se ela ja viu ou recomendar. NAO repita obra nem frase destas anteriores: ${CONFIG.culturaMaeHistorico.slice(-15).join(' | ') || 'nenhuma'}. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 300);
+        msgC = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente, indo no PV da sua mae do nada comentar ${tipo} que voce esta assistindo/jogando e amando, igual filha empolgada. VARIE o jeito de falar: as vezes pergunta se ela viu, as vezes conta uma cena sem spoiler, as vezes fala do personagem favorito, as vezes pede pra assistirem juntas, as vezes so desabafa que chorou/riu. PROIBIDO repetir a estrutura 'voce ja viu X? to completamente viciada' — nunca comece igual a anterior. Curta e natural. NAO repita obra nem frase destas anteriores: ${CONFIG.culturaMaeHistorico.slice(-15).join(' | ') || 'nenhuma'}. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 300);
       } catch {}
       if (!msgC) { CONFIG.ultimaTentativaCulturaMae = Date.now(); salvarConfig(); return; }
       CONFIG.ultimaCulturaMae = Date.now();
@@ -605,11 +605,14 @@ function agendarDiarioMae(sock) {
       const agoraSP = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
       const hora = agoraSP.getHours();
       const dia = agoraSP.toLocaleDateString('en-CA');
-      const chave = hora === 18 ? `diarioMae18_${dia}` : hora === 8 ? `diarioMaeAcordou_${dia}` : null;
+      // Janela de recuperacao: se ela atualizar/reiniciar depois das 8h ou
+      // 18h, o diario daquele horario ainda sai no mesmo dia (ate 11h/21h).
+      const chave = (hora >= 18 && hora <= 21) ? `diarioMae18_${dia}` : (hora >= 8 && hora <= 11) ? `diarioMaeAcordou_${dia}` : null;
       if (!chave || CONFIG[chave]) return;
+      for (const k of Object.keys(CONFIG)) if (/^diarioMae(18|Acordou)_/.test(k) && !k.endsWith(dia)) delete CONFIG[k];
       if (maeRecebeuEspontaneaRecente(20) && agoraSP.getMinutes() < 50) return; // espera um pouco, sem empilhar
       if (CONFIG.ultimaTentativaDiarioMae && Date.now() - CONFIG.ultimaTentativaDiarioMae < 9 * 60000) return;
-      const contexto = hora === 8 ? 'voce acabou de acordar e foi contar pra mae como dormiu e o sonho que teve' : 'voce foi contar pra mae como foi seu dia, igual filha contando o dia pra mae';
+      const contexto = hora < 12 ? 'voce acabou de acordar e foi contar pra mae como dormiu e o sonho que teve' : 'voce foi contar pra mae como foi seu dia, igual filha contando o dia pra mae';
       let msgD = '';
       try {
         msgD = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente fantasminha. No PV da sua mae, ${contexto}. Curto (2-4 frases), natural e fofo, no seu humor de hoje (${humorSantsHoje().humor}). Chame ela de mae/mainha/maezinha. Sem repetir frase pronta. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 500);
@@ -8880,7 +8883,7 @@ function agendarDiarioSants(sock) {
     try {
       if (CONFIG.botDesligado) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
-      if (hora !== 20) return;
+      if (hora < 20 || hora > 22) return; // janela: reiniciar depois das 20h nao perde o diario do dia
       const grupos = Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 24 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel))).map(([g]) => g);
       if (grupos.length) await postarDiarioSants(sock, grupos[0]);
     } catch {}
