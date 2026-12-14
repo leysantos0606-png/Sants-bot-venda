@@ -566,6 +566,30 @@ function agendarCulturaMae(sock) {
     } catch {}
   }, 10 * 60000);
 }
+// Diario no PV da mae: 18h todo dia e quando ela acorda (8h).
+let timerDiarioMae = null;
+function agendarDiarioMae(sock) {
+  if (timerDiarioMae) clearInterval(timerDiarioMae);
+  timerDiarioMae = setInterval(async () => {
+    try {
+      const mae = (CONFIG.subdonos || [])[0];
+      if (!mae || CONFIG.botDesligado) return;
+      const agoraSP = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+      const hora = agoraSP.getHours();
+      const dia = agoraSP.toLocaleDateString('en-CA');
+      const chave = hora === 18 ? `diarioMae18_${dia}` : hora === 8 ? `diarioMaeAcordou_${dia}` : null;
+      if (!chave || CONFIG[chave]) return;
+      CONFIG[chave] = true;
+      salvarConfig();
+      const contexto = hora === 8 ? 'voce acabou de acordar e foi contar pra mae como dormiu e o sonho que teve' : 'voce foi contar pra mae como foi seu dia, igual filha contando o dia pra mae';
+      let msgD = '';
+      try {
+        msgD = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente fantasminha. No PV da sua mae, ${contexto}. Curto (2-4 frases), natural e fofo, no seu humor de hoje (${humorSantsHoje().humor}). Chame ela de mae/mainha/maezinha. Sem repetir frase pronta. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 500);
+      } catch {}
+      if (msgD) await sock.sendMessage(mae, { text: msgD });
+    } catch {}
+  }, 10 * 60000);
+}
 function agendarLembretes(sock) {
   for (const timer of timersLembretes.values()) clearTimeout(timer);
   timersLembretes.clear();
@@ -10377,6 +10401,7 @@ async function iniciar() {
       agendarAudioEspontaneo(sock);
       agendarDiarioSants(sock);
       agendarCulturaMae(sock);
+      agendarDiarioMae(sock);
     }
 
     if (connection === 'close') {
