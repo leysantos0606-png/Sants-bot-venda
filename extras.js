@@ -19,6 +19,7 @@ export const CLASSES_RPG = {
   ceifador: { nome: 'Ceifador', emoji: '💀', hp: 140, mana: 70, ataque: 19, defesa: 9, critico: 16, habilidade: 'Colheita Final', hab: { tipo: 'execucao', limiar: 25, valor: 50, desc: 'Chefe com 25% ou menos de HP toma +50% de dano.' }, raridade: 'epico' },
   filho: { nome: 'Filho da Entidade', emoji: '🌚', hp: 125, mana: 100, ataque: 17, defesa: 8, critico: 18, habilidade: 'Sussurro da Entidade', hab: { tipo: 'lendaria', valor: 5, desc: '+5% de chance de anomalia lendária.' }, raridade: 'epico' },
   rei: { nome: 'Rei Amaldiçoado', emoji: '👑', hp: 160, mana: 80, ataque: 21, defesa: 12, critico: 15, habilidade: 'Coroa da Maldição', hab: { tipo: 'reducao', valor: 25, desc: 'Sofre 25% menos dano do chefe.' }, raridade: 'lendario' },
+  accelerator: { nome: 'Accelerator', emoji: '⚫', hp: 165, mana: 140, ataque: 24, defesa: 13, critico: 20, habilidade: 'Reflexão de Vetores', hab: { tipo: 'reflexao', valor: 50, desc: 'Reflete 50% do dano recebido de volta no inimigo (chefe e ondas) e sofre 30% menos dano. Nenhum vetor te alcança.', extra: { tipo: 'reducao', valor: 30 } }, raridade: 'mitico' },
   anomalia: { nome: 'A Própria Anomalia', emoji: '🌀', hp: 150, mana: 130, ataque: 24, defesa: 10, critico: 20, habilidade: 'Eu Sou a Anomalia', hab: { tipo: 'lendaria', valor: 8, desc: '+8% de chance de anomalia lendária e +20% de dano no chefe.', extra: { tipo: 'dano', valor: 20 } }, raridade: 'mitico' },
   // 🎄 Classes de Natal — só rolam durante o evento (até 25/12). Quem rolou, fica com ela.
   'boneco-neve': { nome: 'Boneco de Neve Amaldiçoado', emoji: '⛄', hp: 125, mana: 55, ataque: 13, defesa: 9, critico: 9, habilidade: 'Coração de Carvão', hab: { tipo: 'reducao', valor: 10, desc: 'Sofre 10% menos dano do chefe.' }, raridade: 'comum', natal: true },
@@ -31,7 +32,8 @@ export const CLASSES_RPG = {
 // Habilidade da classe em uso: efeitos da habilidade (principal + extra, se houver).
 // Tipos: esquiva (% de desviar do golpe do chefe), regen (HP por rodada no chefe),
 // dano (+% de dano no chefe), reducao (-% de dano sofrido do chefe),
-// execucao (chefe com HP <= limiar% toma +valor% de dano), lendaria (+% de chance de lendária).
+// execucao (chefe com HP <= limiar% toma +valor% de dano), lendaria (+% de chance de lendária),
+// reflexao (devolve valor% do dano sofrido no chefe/ondas pro inimigo).
 export function efeitosHabilidadeClasse(jogador) {
   const c = CLASSES_RPG[jogador?.classe];
   if (!c?.hab) return [];

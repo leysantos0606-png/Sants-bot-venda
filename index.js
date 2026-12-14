@@ -3387,6 +3387,12 @@ function executarTurnoOndas(jog, est, acao) {
       if (acao === '2') danoIni = Math.max(1, Math.floor(danoIni * 0.3));
       est.hpJog -= danoIni;
       texto += `\n💥 ${est.inimigo.nome} revidou com *${danoIni}* de dano!`;
+      const habReflexao = bonusHabilidadeClasse(jog, 'reflexao');
+      if (habReflexao > 0 && danoIni > 0) {
+        const refletido = Math.max(1, Math.round(danoIni * habReflexao / 100));
+        est.inimigo.hp -= refletido;
+        texto += `\n⚫ *Reflexão de Vetores!* O golpe voltou pra ${est.inimigo.nome}: *-${refletido} HP*!`;
+      }
     }
     const habRegen = bonusHabilidadeClasse(jog, 'regen');
     if (habRegen > 0 && est.hpJog > 0) {
@@ -12379,6 +12385,12 @@ async function iniciar() {
               if (habReducaoCh > 0) { danoBoss = Math.max(1, Math.round(danoBoss * (1 - habReducaoCh / 100))); textoCh += ` ✨ Sua habilidade reduziu o dano!`; }
               if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 5); }
               chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`;
+              const habReflexaoCh = bonusHabilidadeClasse(jogCh, 'reflexao');
+              if (habReflexaoCh > 0 && danoBoss > 0) {
+                const refletidoCh = Math.max(1, Math.round(danoBoss * habReflexaoCh / 100));
+                chf.hpBoss -= refletidoCh;
+                textoCh += `\n⚫ *Reflexão de Vetores!* O golpe do chefe voltou pra ele: *-${refletidoCh} HP*!`;
+              }
             }
           }
         }
@@ -21727,6 +21739,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '⚫ Nova classe MÍTICA no #rolarclasse: *Accelerator*! Reflexão de Vetores — devolve 50% do dano recebido no chefe e nas #ondas e sofre 30% menos dano. Vê em #classes!' },
           { data: '2026-12-14', texto: '🎮 Economia protegida: prêmio de poker/corrida/desastre/esconde/royale/provável e PvP agora tem teto de 5 vitórias premiadas por dia (depois é só pela diversão), fazenda tem teto de venda diária e o chefe mundial é 1x/semana pra todo mundo!' },
           { data: '2026-12-14', texto: '🌊 #ondas chegou! Ondas de anomalias cada vez mais fortes pra subir seu XP e o dos pets — a cada 5 ondas vem um CHEFE do seu nível, sem repetir! Escolhe batalhar você mesmo ou automático (a Sants luta por você)! Sair leva o acumulado, morrer perde metade. Sem cooldown · recorde com #ondas recorde' },
           { data: '2026-12-14', texto: '💕 Interações de família! Mãe/mestre abraçando a Sants não é traição — vê tudo com #interacoesfamilia (#colo, #beijotesta, #pentear, #cartinha...)' },
