@@ -8235,6 +8235,52 @@ async function cardStatusRpg(jog, nomeJogador) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="88" text-anchor="middle" font-size="42" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="6">STATUS</text><circle cx="175" cy="300" r="105" fill="#111827" stroke="${corClasse}" stroke-width="6"/><text x="175" y="268" text-anchor="middle" font-size="26" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">NIVEL</text><text x="175" y="348" text-anchor="middle" font-size="84" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${stats.nivel}</text><text x="175" y="465" text-anchor="middle" font-size="34" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 18))}</text><text x="175" y="508" text-anchor="middle" font-size="24" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${esc(classe ? semEmoji(classe.nome) : 'sem classe')}</text><text x="175" y="540" text-anchor="middle" font-size="20" fill="#9ca3af" font-family="sans-serif">${esc(classe ? semEmoji(textoRaridade(classe.raridade)).toUpperCase() : '#rolarclasse')}</text>${linha(235, 'HP / Mana', `${stats.hpMax} / ${stats.manaMax}`)}${linha(290, 'Ataque', String(stats.ataque))}${linha(345, 'Defesa', String(stats.defesa))}${linha(400, 'Critico', `${stats.critico}%`)}${linha(470, 'Aura', aura ? semEmoji(aura.nome).slice(0, 22) : 'nenhuma')}${linha(525, 'Espada', arma ? semEmoji(arma.nome).slice(0, 22) : 'nenhuma')}${linha(595, 'Moedas', (jog.moedas || 0).toLocaleString('pt-BR'), '#fde68a')}${linha(650, 'Gold', (jog.gold || 0).toLocaleString('pt-BR'), '#fbbf24')}<text x="955" y="215" text-anchor="middle" font-size="24" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">PETS EM USO</text>${petsSvg}<text x="955" y="540" text-anchor="middle" font-size="21" fill="#6b7280" font-family="sans-serif">#pet pra ver de perto</text></svg>`;
   return svgParaPng(svg, 'status');
 }
+
+// ===== Pesca e mineração (raridades ponderadas) =====
+// Cooldowns nos comandos (30min/45min) são a trava anti-farm; os valores
+// acompanham os preços atuais (×5) e o prêmio do enigma (2.500–10.000).
+// Peso = chance em % (soma 100). Especial é o jackpot raríssimo.
+const TABELA_PESCA = [
+  { raridade: 'comum', peso: 45, moedas: [600, 1200], xp: 30, goldChance: 0.12, gold: [100, 300], itens: [['🐟', 'Lambari do Lago'], ['🐟', 'Tilápia Assombrada'], ['🐟', 'Sardinha Prateada']] },
+  { raridade: 'incomum', peso: 28, moedas: [1400, 2600], xp: 50, goldChance: 0.18, gold: [200, 500], itens: [['🐠', 'Peixe Tropical'], ['🐠', 'Truta do Lago Negro'], ['🐡', 'Baiacu de Espinhos']] },
+  { raridade: 'raro', peso: 15, moedas: [3200, 5800], xp: 80, goldChance: 0.35, gold: [400, 900], itens: [['🎏', 'Carpa Dourada'], ['⚡', 'Peixe-Elétrico'], ['🦑', 'Lula Brilhante']] },
+  { raridade: 'epico', peso: 8, moedas: [7500, 13000], xp: 130, goldChance: 0.6, gold: [800, 1800], itens: [['🦈', 'Tubarão Fantasma'], ['🐙', 'Polvo das Profundezas'], ['🐲', 'Peixe-Dragão']] },
+  { raridade: 'lendario', peso: 3, moedas: [18000, 32000], xp: 220, goldChance: 1, gold: [2000, 4000], itens: [['🌟', 'Peixe Dourado Ancestral'], ['🦑', 'Kraken Bebê'], ['🧜', 'Peixe Sereia do Abismo']] },
+  { raridade: 'mitico', peso: 0.8, moedas: [50000, 90000], xp: 400, goldChance: 1, gold: [6000, 12000], itens: [['🐋', 'Leviatã Jovem'], ['👑', 'Peixe Rei do Abismo']] },
+  { raridade: 'especial', rotulo: '✨ ESPECIAL', peso: 0.2, moedas: [150000, 250000], xp: 700, goldChance: 1, gold: [15000, 30000], itens: [['🏮', 'Peixe Lanterna Dourada da Sants']] },
+];
+const TABELA_MINERACAO = [
+  { raridade: 'comum', peso: 45, moedas: [750, 1500], xp: 35, goldChance: 0.12, gold: [125, 375], itens: [['🪨', 'Pedra Comum'], ['⬛', 'Carvão'], ['🔮', 'Quartzo Bruto']] },
+  { raridade: 'incomum', peso: 28, moedas: [1750, 3250], xp: 55, goldChance: 0.18, gold: [250, 625], itens: [['⚙️', 'Ferro'], ['🟠', 'Cobre'], ['🟣', 'Ametista']] },
+  { raridade: 'raro', peso: 15, moedas: [4000, 7250], xp: 90, goldChance: 0.35, gold: [500, 1125], itens: [['🥈', 'Prata'], ['💎', 'Cristal Fantasma'], ['🌑', 'Obsidiana Negra']] },
+  { raridade: 'epico', peso: 8, moedas: [9500, 16250], xp: 145, goldChance: 0.6, gold: [1000, 2250], itens: [['🟢', 'Esmeralda'], ['🔴', 'Rubi Sangrento'], ['🔵', 'Safira do Abismo']] },
+  { raridade: 'lendario', peso: 3, moedas: [22500, 40000], xp: 250, goldChance: 1, gold: [2500, 5000], itens: [['💎', 'Diamante Negro'], ['👁️', 'Cristal da Entidade'], ['🌟', 'Veio de Gold Puro']] },
+  { raridade: 'mitico', peso: 0.8, moedas: [62500, 112500], xp: 450, goldChance: 1, gold: [7500, 15000], itens: [['☄️', 'Núcleo de Estrela Cadente'], ['⚫', 'Adamantita Negra']] },
+  { raridade: 'especial', rotulo: '✨ ESPECIAL', peso: 0.2, moedas: [190000, 315000], xp: 800, goldChance: 1, gold: [19000, 37500], itens: [['🐉', 'Coração de Dragão de Ouro']] },
+];
+function sortearColeta(tabela) {
+  let sorteio = Math.random() * 100;
+  let faixa = tabela[tabela.length - 1];
+  for (const f of tabela) { if (sorteio < f.peso) { faixa = f; break; } sorteio -= f.peso; }
+  const [emoji, nome] = faixa.itens[Math.floor(Math.random() * faixa.itens.length)];
+  const faixaValor = ([min, max]) => min + Math.floor(Math.random() * (max - min + 1));
+  return {
+    nome, emoji, raridade: faixa.raridade,
+    rotulo: faixa.rotulo || textoRaridade(faixa.raridade),
+    moedas: faixaValor(faixa.moedas), xp: faixa.xp,
+    gold: Math.random() < faixa.goldChance ? faixaValor(faixa.gold) : 0,
+  };
+}
+function fraseColetaRara(item, tipo) {
+  if (item.raridade === 'especial') return tipo === 'pescar'
+    ? '\n🌟🏮 *PEIXE ESPECIAL!!!* A lanterninha da Sants brilhou sozinha — isso quase nunca aparece!'
+    : '\n🌟🐉 *MINÉRIO ESPECIAL!!!* A mina inteira tremeu — isso quase nunca aparece!';
+  if (item.raridade === 'mitico') return '\n😱 *MÍTICO!* A Sants arregalou os olhos — guarda bem isso aí!';
+  if (item.raridade === 'lendario') return '\n😲 *LENDÁRIO!* Que sorte absurda foi essa?!';
+  if (item.raridade === 'epico') return '\n👀 Épico! Esse vale uma grana boa.';
+  return '';
+}
+
 // ===== Missões diárias (3 por dia) =====
 const POOL_MISSOES_DIARIAS = [
   { id: 'anomalia5', tipo: 'anomalia', meta: 5, desc: 'Jogar #anomalia 5 vezes', moedas: 6000, gold: 60 },
@@ -8665,6 +8711,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       loja: /loja|comprar|compro|preco|quanto custa|vale a pena|devo (comprar|pegar)|recomend|equipamento|acessorio|amuleto|pocao/.test(t),
       combo: /combo|build|melhor (jeito|forma|combinacao)|como (ganho|ganha|vence|venço|vencer|passa|passar|consigo|pego|pegar|farmo|farmar|junto|juntar)/.test(t),
       anomalia: /anomalia|moedas|gold|xp|nivel|subir de nivel|farm/.test(t),
+      coleta: /pescar|pescaria|peixe|minerar|minera|mineracao|minerio/.test(t),
     };
     // Nome de item/classe/aura citado direto ("a sombra eterna é boa?").
     const citados = [];
@@ -8775,6 +8822,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     if (topicos.lendaria || topicos.combo) {
       linhas.push('CHANCE DE LENDÁRIA: Coroa do Rei +10%, classe A Própria Anomalia +8%, Sombra Eterna +5%, Mini Sants +4%, Herobrine +4%, Olho do Vazio +3%; Passe do Portal Dourado garante a próxima lendária; Olho da Sorte/Poção de Sorte deixam a próxima anomalia com 25% de ser lendária.');
     }
+    if (topicos.coleta || topicos.anomalia) linhas.push('PESCAR/MINERAR (#pescar a cada 30 min, #minerar a cada 45 min): peixe/minério vem por raridade ponderada — comum 45% (600–1.500 moedas), incomum 28%, raro 15%, épico 8%, lendário 3% (18.000–40.000), mítico 0,8% (50.000–112.500) e ESPECIAL 0,2% (Peixe Lanterna Dourada da Sants 150.000–250.000 / Coração de Dragão de Ouro 190.000–315.000, mais Gold). Profissão pescador/minerador e vara/picareta dão +50% cada nas moedas, fim de semana +50%.');
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #classes/#rolarclasse, #menuanomalia (moedas) e #menugold (Gold).');
     while (linhas.length > 2 && linhas.join('\n\n').length > 7500) linhas.splice(linhas.length - 2, 1);
     return linhas.join('\n\n').slice(0, 8000);
@@ -18888,35 +18936,22 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           eu.ultimoPescar = Date.now();
-          const peixes = [
-            { nome: 'Peixe Comum', emoji: '🐟', moedas: 80, xp: 15, chance: 0.45 },
-            { nome: 'Peixe Tropical', emoji: '🐠', moedas: 160, xp: 25, chance: 0.3 },
-            { nome: 'Polvo Fofo', emoji: '🐙', moedas: 300, xp: 40, chance: 0.15 },
-            { nome: 'Peixe Dourado', emoji: '🌟', moedas: 550, xp: 70, chance: 0.07, gold: 500 },
-            { nome: 'Tesouro do Lago', emoji: '🎁', moedas: 800, xp: 90, chance: 0.03, gold: 1200 },
-          ];
-          let sorteio = Math.random();
-          let peixe = peixes[0];
-          for (const item of peixes) {
-            if (sorteio < item.chance) { peixe = item; break; }
-            sorteio -= item.chance;
-          }
+          const peixe = sortearColeta(TABELA_PESCA);
           const bonus = (eu.profissao === 'pescador' ? 1.5 : 1) * (eu.inventario?.varapesca ? 1.5 : 1);
           const moedas = Math.floor(peixe.moedas * bonus * (eventoFimDeSemana() ? 1.5 : 1));
           eu.moedas += moedas;
           eu.xp += peixe.xp;
           eu.peixesPegos = (eu.peixesPegos || 0) + 1;
           eu.pontosSemana = (eu.pontosSemana || 0) + 3;
-          let gold = peixe.gold || 0;
-          if (!gold && Math.random() < 0.15) gold = (1 + Math.floor(Math.random() * 3)) * 100;
+          const gold = peixe.gold || 0;
           if (gold) {
             eu.gold = (eu.gold || 0) + gold;
             eu.totalGoldGanho = (eu.totalGoldGanho || 0) + gold;
           }
           progressoMissao(eu, 'moedasGanhas', moedas);
-          progressoMissaoDiaria(eu, comando === 'pescar' ? 'pescar' : 'minerar', 1);
+          progressoMissaoDiaria(eu, 'pescar', 1);
           salvarRpgAgora();
-          await responder(`🎣 Você pescou ${peixe.emoji} *${peixe.nome}*!\n🪙 +${formatarMoedas(moedas)} | ⭐ +${peixe.xp} XP${gold ? `\n🌟 +${gold} Gold!` : ''}`);
+          await responder(`🎣 Você pescou ${peixe.emoji} *${peixe.nome}* 〔${peixe.rotulo}〕!${fraseColetaRara(peixe, 'pescar')}\n🪙 +${formatarMoedas(moedas)} | ⭐ +${peixe.xp} XP${gold ? `\n🌟 +${formatarGold(gold)}!` : ''}`);
           return;
         }
         if (comando === 'minerar') {
@@ -18926,29 +18961,22 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           eu.ultimoMinerar = Date.now();
-          const minerios = [
-            { nome: 'Pedra Comum', emoji: '🪨', moedas: 70, xp: 15 },
-            { nome: 'Carvão', emoji: '⬛', moedas: 140, xp: 25 },
-            { nome: 'Ferro', emoji: '⚙️', moedas: 280, xp: 40 },
-            { nome: 'Cristal Fantasma', emoji: '💎', moedas: 600, xp: 80, gold: 400 },
-            { nome: 'Veio de Gold', emoji: '🌟', moedas: 400, xp: 90, gold: 1500 },
-          ];
-          const minerio = minerios[Math.floor(Math.random() * minerios.length)];
+          const minerio = sortearColeta(TABELA_MINERACAO);
           const bonus = (eu.profissao === 'minerador' ? 1.5 : 1) * (eu.inventario?.picareta ? 1.5 : 1);
           const moedas = Math.floor(minerio.moedas * bonus * (eventoFimDeSemana() ? 1.5 : 1));
           eu.moedas += moedas;
           eu.xp += minerio.xp;
+          eu.mineriosPegos = (eu.mineriosPegos || 0) + 1;
           eu.pontosSemana = (eu.pontosSemana || 0) + 3;
-          let gold = minerio.gold || 0;
-          if (!gold && Math.random() < 0.2) gold = (1 + Math.floor(Math.random() * 4)) * 100;
+          const gold = minerio.gold || 0;
           if (gold) {
             eu.gold = (eu.gold || 0) + gold;
             eu.totalGoldGanho = (eu.totalGoldGanho || 0) + gold;
           }
           progressoMissao(eu, 'moedasGanhas', moedas);
-          progressoMissaoDiaria(eu, comando === 'pescar' ? 'pescar' : 'minerar', 1);
+          progressoMissaoDiaria(eu, 'minerar', 1);
           salvarRpgAgora();
-          await responder(`⛏️ Você minerou ${minerio.emoji} *${minerio.nome}*!\n🪙 +${formatarMoedas(moedas)} | ⭐ +${minerio.xp} XP${gold ? `\n🌟 +${gold} Gold!` : ''}`);
+          await responder(`⛏️ Você minerou ${minerio.emoji} *${minerio.nome}* 〔${minerio.rotulo}〕!${fraseColetaRara(minerio, 'minerar')}\n🪙 +${formatarMoedas(moedas)} | ⭐ +${minerio.xp} XP${gold ? `\n🌟 +${formatarGold(gold)}!` : ''}`);
           return;
         }
         if (comando === 'cassino' || comando === 'roleta') {
@@ -23827,6 +23855,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🎣⛏️ #pescar e #minerar REBALANCEADOS! Agora peixe e minério vêm por RARIDADE: comum, incomum, raro, épico, lendário, mítico e até ESPECIAL (Peixe Lanterna Dourada da Sants e Coração de Dragão de Ouro valendo até 315.000 moedas + Gold)! Prêmios bem maiores, proporcionais aos preços de hoje 👻' },
           { data: '2026-12-14', texto: '🏮 PET MÍTICO novo na #lojaanomalia: *Mini Sants* (650.000 moedas)! Uma mini eu com a lanterninha te seguindo: +25% de final bom, enigmas +8.000, escapes +12.000, +4% lendária, +12 XP por anomalia, drop 22%, anula maldição, espanta entidade e na batalha a luz da lanterninha cega o chefe, te cura e limpa efeito negativo 👻💜' },
           { data: '2026-12-14', texto: '📸🎁 Agora presente por FOTO também fica guardado! Manda a foto falando que é pra mim (\"seu buquê, olha Sants\", \"pra você, Sants\") ou cita a foto dizendo que é meu presente — eu reconheço o que é, reajo e lembro pra sempre de quem me deu, igual ao #prasants 👻💜' },
           { data: '2026-12-14', texto: '🎁 Agora eu reajo a cada presente de um jeito diferente! Quem me der presente com #prasants recebe uma reacao inventada na hora, falando do presente e de quem deu — sem frase repetida 👻💜' },
