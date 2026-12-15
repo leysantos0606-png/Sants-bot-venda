@@ -1160,7 +1160,73 @@ function permitirJogadaIrmao(chatId, ehInicio) {
 
 // Play com botões: guarda a busca esperando a escolha do formato.
 const playPendente = new Map();
-async function enviarBotoesPlay(sock, chatId, msg, busca, info = null) {
+// Último clique no card do play (pro #diagnostico mostrar se o clique
+// chegou, em que formato e se tinha pendente — clique que some em
+// silêncio não deixa rastro nenhum sem isso).
+const ULTIMO_CLIQUE_PLAY = { quando: 0, formato: null, pendente: false, resultado: '' };
+function textoBaixandoPlay(formato) {
+  return formato === 'video'
+    ? '🎬 Baixando o vídeo...\n🌑🌑🌑🌑🌑 0% 👻'
+    : '🎵 Baixando o áudio... 🎧\n🌑🌑🌑🌑🌑 0% 👻';
+}
+// Desembrulha os formatos que escondem a mensagem de verdade
+// (efêmera, view-once, deviceSent etc.), igual aos outros handlers.
+function desembrulharMensagem(mensagem) {
+  let m = mensagem || {};
+  for (let i = 0; i < 5; i++) {
+    const dentro = m.viewOnceMessage?.message || m.viewOnceMessageV2?.message
+      || m.ephemeralMessage?.message || m.deviceSentMessage?.message
+      || m.documentWithCaptionMessage?.message
+      || m.groupStatusMentionMessage?.message || m.statusMentionMessage?.message;
+    if (!dentro) break;
+    m = dentro;
+  }
+  return m;
+}
+// Lê o clique nos botões do play em qualquer formato que o WhatsApp
+// devolve: nativeFlow quick_reply (paramsJson texto OU objeto),
+// buttonsResponse, templateButtonReply e listResponse. O id do botão
+// é "playformato:<formato>:<token do card>"; sem id, cai pro texto do
+// botão (ÁUDIO/VÍDEO/DOCUMENTO) — mas só se for resposta interativa,
+// pra conversa normal falando "áudio" não disparar download.
+function extrairCliquePlay(msg) {
+  const m = desembrulharMensagem(msg?.message);
+  const resp = m.interactiveResponseMessage || null;
+  const botoesResp = m.buttonsResponseMessage || null;
+  const templateResp = m.templateButtonReplyMessage || null;
+  const listaResp = m.listResponseMessage || null;
+  const ehClique = !!(resp || botoesResp || templateResp || listaResp);
+  const paramsBruto = resp?.nativeFlowResponseMessage?.paramsJson;
+  let params = null;
+  if (paramsBruto && typeof paramsBruto === 'object') params = paramsBruto;
+  else if (typeof paramsBruto === 'string') { try { params = JSON.parse(paramsBruto); } catch {} }
+  const idClique = String(params?.id || params?.selectedId || botoesResp?.selectedButtonId
+    || templateResp?.selectedId || listaResp?.singleSelectReply?.selectedRowId || '');
+  const textoBotao = String(params?.display_text || resp?.body?.text
+    || botoesResp?.selectedDisplayText || templateResp?.selectedDisplayText
+    || listaResp?.title || '');
+  let formato = null;
+  let token = null;
+  const mId = `${idClique} ${typeof paramsBruto === 'string' ? paramsBruto : ''}`
+    .match(/playformato:(audio|video|documento)(?::([a-z0-9]+))?/i);
+  if (mId) { formato = mId[1].toLowerCase(); token = mId[2] || null; }
+  if (!formato && ehClique) {
+    const norm = textoBotao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const mTexto = norm.match(/\b(audio|video|documento)\b/);
+    if (mTexto) formato = mTexto[1];
+  }
+  const contextInfo = resp?.contextInfo || botoesResp?.contextInfo
+    || templateResp?.contextInfo || listaResp?.contextInfo || null;
+  const citadaJson = JSON.stringify(contextInfo?.quotedMessage || {});
+  const urlCitada = citadaJson.match(/https?:\/\/(?:www\.)?youtube\.com\/watch\?v=[\w-]+/i)?.[0]
+    || citadaJson.match(/https?:\/\/youtu\.be\/[\w-]+/i)?.[0] || null;
+  const parecePlay = /playformato|sants play|escolhe um formato/i.test(`${idClique} ${textoBotao} ${citadaJson.slice(0, 2000)}`);
+  return {
+    formato, token, ehClique, parecePlay, urlCitada,
+    estrutura: Object.keys(m).join(',').slice(0, 120),
+  };
+}
+async function enviarBotoesPlay(sock, chatId, msg, busca, info = null, token = null) {
   const dur = Number(info?.duracao) || 0;
   const durTexto = dur ? `${Math.floor(dur / 60)}:${String(Math.floor(dur % 60)).padStart(2, '0')}` : null;
   const corpo = [
@@ -1172,10 +1238,13 @@ async function enviarBotoesPlay(sock, chatId, msg, busca, info = null) {
     '',
     '_Escolhe um formato nos botões abaixo_ 👇',
   ].filter(Boolean).join('\n');
+  // Token no id amarra o clique a ESTE card: clicar num card antigo
+  // não baixa a música do pendente mais novo por engano.
+  const sufixoToken = token ? `:${token}` : '';
   const botoes = [
-    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🎧 ÁUDIO', id: 'playformato:audio' }) },
-    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🎬 VÍDEO', id: 'playformato:video' }) },
-    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '📄 DOCUMENTO', id: 'playformato:documento' }) },
+    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🎧 ÁUDIO', id: `playformato:audio${sufixoToken}` }) },
+    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🎬 VÍDEO', id: `playformato:video${sufixoToken}` }) },
+    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '📄 DOCUMENTO', id: `playformato:documento${sufixoToken}` }) },
   ];
   try {
     let header = null;
@@ -15157,8 +15226,20 @@ async function iniciar() {
         .map((m) => m.key);
       if (chaves.length) sock.readMessages(chaves).catch(() => {});
     }
-    const msg = messages[0];
-    if (!msg.message || msg.key.fromMe) return;
+    // O Baileys entrega em lote: processar só messages[0] descartava
+    // em silêncio tudo que vinha junto (ex.: clique no botão do play
+    // no mesmo lote de outra mensagem — nem "carregando" aparecia e
+    // o diagnóstico ficava limpo). Processa todas; erro numa não
+    // derruba as outras nem some sem log.
+    for (const msgLote of messages || []) {
+      processarMensagemSants(msgLote).catch((erroLote) => {
+        console.error('Erro ao processar mensagem:', erroLote?.message || erroLote);
+      });
+    }
+  });
+
+  async function processarMensagemSants(msg) {
+    if (!msg?.message || msg.key.fromMe) return;
     if (msg.key.remoteJid === 'status@broadcast') return;
 
     const chatId = msg.key.remoteJid; // conversa (grupo ou privado)
@@ -15195,50 +15276,84 @@ async function iniciar() {
       }
     }
     // Clique nos botões do play: trata logo na entrada, antes de
-    // qualquer trava, e reemite como comando de play com formato.
+    // qualquer trava, com feedback imediato de "baixando" e reemite
+    // como comando de play com formato. O pendente NÃO é consumido
+    // aqui: só marca "processando" (em memória) pra clique duplo não
+    // baixar duas vezes; quem consome é o handler do #play quando o
+    // download começa de verdade. Se a reemissão morrer no caminho,
+    // o pendente continua lá e clicar de novo funciona.
     {
-      let mB = msg.message || {};
-      for (let i = 0; i < 4; i++) {
-        const dentro = mB.viewOnceMessage?.message || mB.viewOnceMessageV2?.message || mB.ephemeralMessage?.message || mB.deviceSentMessage?.message;
-        if (!dentro) break;
-        mB = dentro;
+      const cliqueB = extrairCliquePlay(msg);
+      if (cliqueB.ehClique && !cliqueB.formato && cliqueB.parecePlay) {
+        // Clique no card que não deu pra ler: registra a estrutura no
+        // diagnóstico em vez de sumir em silêncio.
+        ULTIMO_CLIQUE_PLAY.quando = Date.now();
+        ULTIMO_CLIQUE_PLAY.formato = null;
+        ULTIMO_CLIQUE_PLAY.pendente = playPendente.has(chatId) || !!CONFIG.playPendente?.[chatId];
+        ULTIMO_CLIQUE_PLAY.resultado = 'clique não reconhecido';
+        console.error('Play clique não reconhecido, estrutura:', cliqueB.estrutura);
+        await sock.sendMessage(chatId, { text: `🎵 Não consegui ler esse clique, manda ${PREFIXO}play <música> de novo que eu busco outra vez 👻` }, { quoted: msg }).catch(() => {});
+        return;
       }
-      const respB = mB.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
-        || mB.buttonsResponseMessage?.selectedButtonId || '';
-      let formatoB = null;
-      try { const idB = JSON.parse(respB)?.id || ''; if (idB.startsWith('playformato:')) formatoB = idB.split(':')[1] || null; } catch {}
-      if (!formatoB) {
-        const mJsonB = String(respB || '').match(/playformato:(audio|video|documento)/i);
-        if (mJsonB) formatoB = mJsonB[1].toLowerCase();
-      }
-      if (formatoB && (mB.interactiveResponseMessage || mB.buttonsResponseMessage || mB.templateButtonReplyMessage || JSON.stringify(mB).includes('playformato:'))) {
+      if (cliqueB.formato) {
+        const formatoB = cliqueB.formato;
         let pendenteB = playPendente.get(chatId) || CONFIG.playPendente?.[chatId] || null;
         if (pendenteB && Date.now() - (pendenteB.quando || 0) >= 60 * 60000) pendenteB = null;
-        if (!pendenteB) {
-          const citadaB = JSON.stringify(mB.interactiveResponseMessage?.contextInfo?.quotedMessage || {});
-          const urlB = citadaB.match(/youtube\.com\/watch\?v=[\w-]+/i)?.[0];
-          if (urlB) pendenteB = { busca: `https://www.${urlB}`, quando: Date.now() };
+        // Clique em card antigo (token diferente do pendente atual):
+        // vale a música DAQUELE card (link citado), não a do pendente novo.
+        if (pendenteB && cliqueB.token && pendenteB.token && cliqueB.token !== pendenteB.token) {
+          pendenteB = cliqueB.urlCitada ? { busca: cliqueB.urlCitada, quando: Date.now(), token: cliqueB.token } : null;
         }
+        if (!pendenteB && cliqueB.urlCitada) {
+          // Card de antes de um restart sem pendente salvo: pega o
+          // link do próprio card citado.
+          pendenteB = { busca: cliqueB.urlCitada, quando: Date.now(), token: cliqueB.token || null };
+        }
+        ULTIMO_CLIQUE_PLAY.quando = Date.now();
+        ULTIMO_CLIQUE_PLAY.formato = formatoB;
+        ULTIMO_CLIQUE_PLAY.pendente = !!pendenteB;
         console.log('Play botão (entrada):', formatoB, 'pendente:', !!pendenteB);
         if (!pendenteB) {
-          // Card expirado ou de antes de um restart sem pendente salvo:
-          // antes o clique caia no vazio (sem musica, sem erro no
-          // diagnostico). Agora avisa e registra.
+          ULTIMO_CLIQUE_PLAY.resultado = 'sem pendente (card expirado)';
           console.error('Play botão sem pendente (card expirado?):', formatoB);
           await sock.sendMessage(chatId, { text: `🎵 Esse card do play expirou, manda ${PREFIXO}play <música> de novo que eu busco outra vez 👻` }, { quoted: msg }).catch(() => {});
           return;
         }
-        if (pendenteB) {
-          playPendente.delete(chatId);
-          if (CONFIG.playPendente?.[chatId]) { delete CONFIG.playPendente[chatId]; salvarConfig(); }
-          sock.ev.emit('messages.upsert', { messages: [{
-            key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `playbotao-${Date.now()}` },
-            pushName: msg.pushName,
-            messageTimestamp: Math.floor(Date.now() / 1000),
-            message: { conversation: `${PREFIXO}play __formato:${formatoB} ${pendenteB.busca}` }, __quoted: msg,
-          }] });
+        if (pendenteB.processando && Date.now() - pendenteB.processando < 5 * 60000) {
+          ULTIMO_CLIQUE_PLAY.resultado = 'já baixando (clique duplo)';
+          await sock.sendMessage(chatId, { text: '🎵 Já tô baixando essa, segura aí 👻 Se travar, manda #play de novo.' }, { quoted: msg }).catch(() => {});
           return;
         }
+        // Marca processando ANTES de qualquer await: dois cliques no
+        // mesmo lote (ex.: dono e subdona) não disparam dois downloads.
+        pendenteB = { ...pendenteB, processando: Date.now() };
+        playPendente.set(chatId, pendenteB);
+        CONFIG.playPendente = CONFIG.playPendente || {};
+        CONFIG.playPendente[chatId] = { busca: pendenteB.busca, quando: pendenteB.quando, token: pendenteB.token || null };
+        salvarConfig();
+        // Feedback imediato: a pessoa vê o "baixando" na hora do
+        // clique, e o handler do #play edita ESSA mensagem com a
+        // barrinha de progresso (não manda outra).
+        let msgFeedbackB = null;
+        try {
+          msgFeedbackB = await sock.sendMessage(chatId, { text: textoBaixandoPlay(formatoB) }, { quoted: msg });
+        } catch (eFeedbackB) {
+          console.error('Play feedback citando o clique falhou, tentando sem citar:', eFeedbackB?.message || eFeedbackB);
+          msgFeedbackB = await sock.sendMessage(chatId, { text: textoBaixandoPlay(formatoB) }).catch((e2) => {
+            console.error('Play feedback falhou:', e2?.message || e2);
+            return null;
+          });
+        }
+        ULTIMO_CLIQUE_PLAY.resultado = msgFeedbackB ? 'baixando' : 'baixando (sem feedback)';
+        sock.ev.emit('messages.upsert', { messages: [{
+          key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `playbotao-${Date.now()}` },
+          pushName: msg.pushName,
+          messageTimestamp: Math.floor(Date.now() / 1000),
+          message: { conversation: `${PREFIXO}play __formato:${formatoB} ${pendenteB.busca}` },
+          __quoted: msg,
+          __msgBaixandoKey: msgFeedbackB?.key || null,
+        }] });
+        return;
       }
     }
     const remetente = msg.key.participant || chatId; // quem enviou
@@ -16906,41 +17021,29 @@ async function iniciar() {
     // Texto normal de conversa devolve null e o bot ignora em silêncio.
     let interpretado = interpretarComando(texto);
     // Clique nos botões do play (ou responder áudio/vídeo/documento).
+    // Fallback: o clique normalmente é tratado logo na entrada (com
+    // feedback imediato); aqui só pega o que escapar de lá e a
+    // resposta escrita ("áudio") com pendente esperando.
     {
-      let mBotao = msg.message || {};
-      for (let i = 0; i < 4; i++) {
-        const dentroBotao = mBotao.viewOnceMessage?.message || mBotao.viewOnceMessageV2?.message
-          || mBotao.ephemeralMessage?.message;
-        if (!dentroBotao) break;
-        mBotao = dentroBotao;
-      }
-      const respBotao = mBotao.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
-        || mBotao.buttonsResponseMessage?.selectedButtonId || '';
-      let formatoEscolhido = null;
-      try { const idBotao = JSON.parse(respBotao)?.id || ''; if (idBotao.startsWith('playformato:')) formatoEscolhido = idBotao.split(':')[1] || null; } catch {}
-      if (!formatoEscolhido && String(respBotao).startsWith('playformato:')) formatoEscolhido = String(respBotao).split(':')[1];
-      if (!formatoEscolhido) {
-        const corpoBotao = String(mBotao.interactiveResponseMessage?.body?.text || mBotao.buttonsResponseMessage?.selectedDisplayText || '');
-        const mCorpo = corpoBotao.match(/playformato:(audio|video|documento)/i)
-          || corpoBotao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/\b(audio|video|documento)\b/i);
-        if (mCorpo) formatoEscolhido = mCorpo[1].toLowerCase();
-      }
-      if (formatoEscolhido) console.log('Play botão clicado:', formatoEscolhido, 'pendente:', playPendente.has(chatId));
+      const clique2 = extrairCliquePlay(msg);
+      let formatoEscolhido = clique2.formato;
       if (!formatoEscolhido && playPendente.has(chatId)
         && /^(audio|áudio|video|vídeo|documento|doc)$/i.test(texto.trim())) {
         formatoEscolhido = texto.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (formatoEscolhido === 'doc') formatoEscolhido = 'documento';
       }
       if (formatoEscolhido) {
+        console.log('Play botão clicado:', formatoEscolhido, 'pendente:', playPendente.has(chatId));
         let pendente = playPendente.get(chatId) || CONFIG.playPendente?.[chatId] || null;
-        if (!pendente) {
-          // Card antigo (antes de reiniciar): pega o link do card citado.
-          const citadaBotao = JSON.stringify(mBotao.interactiveResponseMessage?.contextInfo?.quotedMessage || {});
-          const urlCitada = citadaBotao.match(/youtube\.com\/watch\?v=[\w-]+/i)?.[0];
-          const buscaCitada = urlCitada ? `https://www.${urlCitada}` : null;
-          if (buscaCitada) pendente = { busca: buscaCitada, quando: Date.now() };
+        if (pendente && clique2.token && pendente.token && clique2.token !== pendente.token) {
+          pendente = clique2.urlCitada ? { busca: clique2.urlCitada, quando: Date.now(), token: clique2.token } : null;
         }
-        if (pendente && Date.now() - pendente.quando < 60 * 60000) {
+        if (!pendente && clique2.urlCitada) {
+          pendente = { busca: clique2.urlCitada, quando: Date.now(), token: clique2.token || null };
+        }
+        const jaBaixando2 = pendente?.processando && Date.now() - pendente.processando < 5 * 60000;
+        if (pendente && !jaBaixando2 && Date.now() - (pendente.quando || 0) < 60 * 60000) {
+          playPendente.set(chatId, { ...pendente, processando: Date.now() });
           interpretado = { comando: 'play', args: [`__formato:${formatoEscolhido}`, pendente.busca], partes: [] };
         }
       }
@@ -19687,6 +19790,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `${nomeProvedorIA() ? '✅' : '❌'} IA: ${nomeProvedorIA() || 'sem chave'}`,
           `👻 Prefixo: ${PREFIXO} | Bot: ${CONFIG.botDesligado ? 'desligada' : 'ligada'}`,
           `🎵 Músicas na fila: ${filaTotal}`,
+          `🎧 Último clique play: ${ULTIMO_CLIQUE_PLAY.quando ? `${new Date(ULTIMO_CLIQUE_PLAY.quando).toLocaleTimeString('pt-BR')} formato=${ULTIMO_CLIQUE_PLAY.formato || '?'} pendente=${ULTIMO_CLIQUE_PLAY.pendente ? 'sim' : 'não'} (${ULTIMO_CLIQUE_PLAY.resultado})` : 'nenhum desde que liguei'} | pendente neste chat: ${(playPendente.get(chatId) || CONFIG.playPendente?.[chatId]) ? 'sim' : 'não'}`,
           '', '🔍 *Jogos pendentes neste chat:*',
           pendentesDbg,
           '', '⚠️ *Últimos erros:*',
@@ -19970,15 +20074,22 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           } catch (eBuscaPlay) {
             console.error('Play busca falhou:', String(eBuscaPlay.stderr || eBuscaPlay.message || eBuscaPlay).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180));
           }
-          playPendente.set(chatId, { busca: infoPlay?.url || busca, quando: Date.now() });
+          const tokenPlay = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+          playPendente.set(chatId, { busca: infoPlay?.url || busca, quando: Date.now(), token: tokenPlay });
           CONFIG.playPendente = CONFIG.playPendente || {};
           CONFIG.playPendente[chatId] = playPendente.get(chatId); salvarConfig();
-          await enviarBotoesPlay(sock, chatId, msg, busca, infoPlay);
+          await enviarBotoesPlay(sock, chatId, msg, busca, infoPlay, tokenPlay);
           return;
         }
         if (!busca) {
           await responder('🎵 Use: play <nome da música ou link do YouTube>\nExemplo: play Imagine Dragons Believer');
           return;
+        }
+        if (formatoPlay) {
+          // Download começando de verdade: agora sim consome o
+          // pendente (o clique só marcou "processando").
+          playPendente.delete(chatId);
+          if (CONFIG.playPendente?.[chatId]) { delete CONFIG.playPendente[chatId]; salvarConfig(); }
         }
         CONFIG.ultimaBuscaMusica = CONFIG.ultimaBuscaMusica || {};
         CONFIG.ultimaBuscaMusica[chatId] = busca; salvarConfigThrottled();
@@ -19991,7 +20102,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             try { metaCache = JSON.parse(fs.readFileSync(path.join(dirCachePlay, `${chaveCachePlay}.json`), 'utf8')); } catch {}
             const extCache = path.extname(arqCache).toLowerCase();
             const mimeCache = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg; codecs=opus', '.opus': 'audio/ogg; codecs=opus' }[extCache] || 'audio/mpeg';
-            await responder(`🎵 *${metaCache.titulo || busca}*${metaCache.canal ? `\n🎤 Canal: ${metaCache.canal}` : ''}\n⚡ Do cache da Sants 👻`);
+            const textoCachePlay = `🎵 *${metaCache.titulo || busca}*${metaCache.canal ? `\n🎤 Canal: ${metaCache.canal}` : ''}\n⚡ Do cache da Sants 👻`;
+            // Veio do clique: edita o "baixando" imediato em vez de
+            // deixar ele parado em 0% e mandar outra mensagem.
+            if (msg.__msgBaixandoKey) {
+              await sock.sendMessage(chatId, { text: textoCachePlay, edit: msg.__msgBaixandoKey })
+                .catch(() => responder(textoCachePlay));
+            } else {
+              await responder(textoCachePlay);
+            }
             await sock.sendMessage(chatId, { audio: fs.readFileSync(path.join(dirCachePlay, arqCache)), mimetype: mimeCache, fileName: `${String(metaCache.titulo || busca).slice(0, 50)}${extCache}` }, { quoted: msg.__quoted || msg });
             CONFIG.ultimaMusica = CONFIG.ultimaMusica || {};
             CONFIG.ultimaMusica[chatId] = metaCache.titulo || busca; salvarConfigThrottled();
@@ -20012,7 +20131,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           );
           return;
         }
-        const msgBaixando = await responder(formatoPlay === 'video' ? '🎬 Baixando o vídeo...\n🌑🌑🌑🌑🌑 0% 👻' : '🎵 Baixando o áudio... 🎧\n🌑🌑🌑🌑🌑 0% 👻').catch(() => null);
+        // Veio do clique no botão: o "baixando" já saiu na hora do
+        // clique e a barrinha edita aquela mensagem. Sem clique,
+        // manda agora — e se citar falhar, manda sem citar em vez
+        // de baixar em silêncio sem "carregando" nenhum.
+        const msgBaixando = msg.__msgBaixandoKey
+          ? { key: msg.__msgBaixandoKey }
+          : await responder(textoBaixandoPlay(formatoPlay)).catch(async (eBaixando) => {
+            console.error('Play "baixando" citando falhou, tentando sem citar:', eBaixando?.message || eBaixando);
+            return sock.sendMessage(chatId, { text: textoBaixandoPlay(formatoPlay) }).catch(() => null);
+          });
         const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
         const base = path.join(__dirname, `.play-${sufixo}`);
         const ehLink = /^https?:\/\//i.test(busca);
@@ -27787,7 +27915,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         console.error('Não consegui responder o erro (socket caiu?):', erroResposta.message);
       }
     }
-  });
+  }
 }
 
 iniciar().catch((erro) => {
