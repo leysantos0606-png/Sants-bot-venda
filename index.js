@@ -2225,6 +2225,13 @@ const ANOMALIAS = [
   '🍕 Uma menininha serviu omurice com molho de pizza por cima e declarou, orgulhosa, que é a receita secreta da família.',
   '⏳ Um rapaz de óculos escuros sorriu sem enxergar você: "já vi esse momento antes. Dessa vez vai dar certo".',
   '💫 Um garoto olhou nos seus olhos por cinco segundos... e por um instante, você viu o mundo pelos olhos dele.',
+  // 🇧🇷 Sense Life (mangá brasileiro do Glitch Tellend)
+  '🔭 Um garoto apático atravessou a rua sem olhar pros lados. Um fuzil flutuou atrás dele e disparou sozinho num carro que vinha rápido demais — o Tributo dele protege antes dele perceber o perigo.',
+  '🌀 Um fugitivo rindo alto passou por você e, por um segundo, a rua inteira dobrou: o chão virou parede, as vozes vieram de dentro da sua cabeça. Era a Transmissão do Kaleb.',
+  '🎮 Uma garota caiu do prédio, levantou do asfalto como se nada tivesse acontecido e reclamou do barulho. Game Over: morrer, pra Mortuus, é só uma tela de carregamento.',
+  '🗑️ Uma agente de uniforme sussurrou uma palavra — Memories — e você esqueceu o que tava fazendo naquela rua. Esqueceu até o rosto dela.',
+  '🧱 Um homem tomou um tiro no peito, olhou pro buraco na camisa e continuou andando. O corpo dele já tinha se adaptado. Nada para o Diego por muito tempo.',
+  '🧤 Sua carteira sumiu do bolso e apareceu na mão esquerda de um ladrão do outro lado da rua, que piscou pra você: Roubo Perfeito não pede licença.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -2568,6 +2575,11 @@ const ENIGMAS_ANOMALIA = [
   { texto: '📷 Quem é a presidente do conselho estudantil da Hoshinoumi, que fica invisível pra uma pessoa por vez e filma quem abusa de poder? (Charlotte)', respostas: ['nao tomori', 'nao', 'tomori'], dica: 'Ela adora a banda ZHIEND.' },
   { texto: '⏳ Quem voltou no tempo inúmeras vezes pra salvar os adolescentes com poderes, perdendo a visão no processo? (Charlotte)', respostas: ['shunsuke', 'shunsuke otosaka'], dica: 'É o irmão mais velho do Yuu.' },
   { texto: '🎸 Qual banda a Nao Tomori idolatra, cuja vocalista cega canta sobre o cometa Charlotte? (Charlotte)', respostas: ['zhiend'], dica: 'Começa com ZH e é o nome do show que muda tudo.' },
+  // 🇧🇷 Sense Life (mangá brasileiro do Glitch Tellend)
+  { texto: '🇧🇷 Em Sense Life, como se chama o poder que nasce do desejo positivo de alguém que morreu, passado pra quem essa pessoa amava? (Sense Life)', respostas: ['tributo', 'um tributo', 'o tributo'], dica: 'O primo sombrio dele, nascido do ódio, se chama Dívida.' },
+  { texto: '🔭 Sou um garoto apático procurando um sentido pra viver, e meu Tributo é um fuzil autônomo que dispara sozinho pra me proteger. Quem sou eu? (Sense Life)', respostas: ['noah'], dica: 'O parceiro fugitivo dele se chama Kaleb.' },
+  { texto: '🌀 Qual fugitivo tem a cabeça a prêmio e um Tributo chamado Transmissão, que projeta o que ele sente pra dentro da cabeça dos outros? (Sense Life)', respostas: ['kaleb'], dica: 'Ele ri na cara do perigo e a recompensa dele é milionária.' },
+  { texto: '🧱 O Tributo de quem se adapta a qualquer obstáculo — tiro vira resistência, distância vira velocidade — pelo desejo do irmão Cris? (Sense Life)', respostas: ['diego', 'diego santinely'], dica: 'A Resiliência dele é Irrefreável.' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3849,6 +3861,16 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Um alarme tocou: alguém invadiu o laboratório possuindo os guardas um por um, cinco segundos de cada vez, vindo na sua direção.', opcoes: ['💫 Esperar o resgate', '🏃 Fugir pelo corredor'] },
     { texto: 'O garoto de olhos brilhantes abriu sua cela e estendeu a mão: "seu poder agora é meu — e ninguém nunca mais vai te usar por ele".', opcoes: ['🤝 Pegar a mão dele', '💫 Perguntar o nome dele'] },
   ] },
+  { titulo: '🕶️ *A BASE DA CIF* — Sense Life', passos: [
+    { texto: 'Você entrou no prédio corporativo da CIF: salas de reunião, câmeras em todo canto e agentes de uniforme caçando portadores de Tributo e Dívida fora de controle. Uma agente sussurra uma palavra e um funcionário esquece o próprio nome.', opcoes: ['🗑️ Seguir a agente que apaga memórias', '🕶️ Se misturar aos agentes de uniforme'] },
+    { texto: 'No corredor dos Inquisidores, um garoto apático dorme na cadeira com um fuzil flutuando atrás dele. Ao lado, uma garota joga videogame e reclama que morrer dá muito trabalho.', opcoes: ['🔭 Acordar o garoto do fuzil', '🎮 Perguntar da garota que não morre'] },
+    { texto: 'O alarme tocou: um fugitivo com a cabeça a prêmio invadiu a base rindo, e a rua lá fora começou a dobrar na sua cabeça. A Transmissão dele tá em todo lugar.', opcoes: ['🌀 Entrar na alucinação dele', '🏃 Fugir pelo estacionamento'] },
+  ] },
+  { titulo: '🧱 *A GUERRA DE TRIBUTOS* — Sense Life', passos: [
+    { texto: 'Você caiu no meio de uma rua brasileira em guerra: caçadores de recompensa de um lado, um fugitivo rindo do outro, e um fuzil autônomo disparando sozinho pra proteger o dono.', opcoes: ['🔭 Ficar atrás do garoto do fuzil', '🌀 Correr com o fugitivo'] },
+    { texto: 'Um homem enorme atravessou o tiroteio andando, tomou tiros sem cair e quebrou uma parede de concreto com a mão. O corpo dele se adapta a tudo que enfrenta.', opcoes: ['🧱 Encarar o homem que se adapta', '🧤 Procurar o ladrão que rouba sem tocar'] },
+    { texto: 'No fim da rua, o fugitivo parou de rir pela primeira vez: o homem adaptado veio cobrar uma dívida antiga, e nem a Transmissão segura ele por muito tempo.', opcoes: ['🌀 Ajudar o fugitivo a fugir', '🧱 Ficar e ver a guerra de Tributos'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -4267,6 +4289,12 @@ const EFEITOS_CURSED = [
   { nome: '⏳ Salto do Shunsuke', texto: 'O tempo dobrou por um instante e você acordou um pouco mais experiente, como se já tivesse vivido esse dia.', tipo: 'ganha', acao: 'xp', valor: 450 },
   { nome: '🧪 Experimento do Laboratório', texto: 'Cientistas te pegaram pra testar seu poder até o limite. Você escapou, mas o corpo inteiro doeu por dias.', tipo: 'perde', acao: 'dano', valor: 1 },
   { nome: '📷 Filmado pela Nao', texto: 'A Nao filmou você usando poder em público e cobrou a multa em moedas. "Da próxima vez, usa na escola."', tipo: 'perde', valor: 1500 },
+  // 🇧🇷 Sense Life (mangá brasileiro do Glitch Tellend)
+  { nome: '🇧🇷 Desejo de Quem Ficou', texto: 'Alguém que já se foi desejou, no último instante, que você ficasse bem. O desejo virou Tributo — e moedas no seu bolso.', tipo: 'ganha', valor: 2400 },
+  { nome: '🧤 Roubo Perfeito', texto: 'Sua mão esquerda fechou sozinha e, quando abriu, tinha Gold dentro. Você não roubou de ninguém. Provavelmente.', tipo: 'ganha', acao: 'gold', valor: 2400 },
+  { nome: '🎮 Game Over', texto: 'Você morreu por um segundo, atravessou uma dimensão inversa e voltou regenerado, sabendo coisas que não devia.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '🌀 Transmissão do Kaleb', texto: 'A rua dobrou, o chão virou parede e você pagou o táxi pra uma alucinação. O Kaleb riu de longe.', tipo: 'perde', valor: 1500 },
+  { nome: '🗑️ Dívida da Delete', texto: 'Alguém sussurrou Memories e você esqueceu onde guardou as moedas — e por que seu corpo inteiro dói.', tipo: 'perde', acao: 'dano', valor: 1 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -4640,6 +4668,9 @@ const CHEFES_ANOMALIA = [
   // 💫 Charlotte
   { nome: '🧪 Cientista Chefe do Laboratório', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '💫 Quem Fugiu do Laboratório', nivel: 11, amaldicoado: true },
   { nome: '🌍 O Caçador de Poderes', hp: 228, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3300, titulo: '💫 Quem Ninguém Mais Caça', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🇧🇷 Sense Life (mangá brasileiro do Glitch Tellend)
+  { nome: '🧤 Reaver, o Ladrão Perfeito', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '🧤 Quem Segurou o Roubo Perfeito', nivel: 11, amaldicoado: true },
+  { nome: '💰 Salazar, o Homem da Recompensa', hp: 228, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3300, titulo: '💰 Quem Quebrou a Recompensa', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -4702,7 +4733,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
 // vezes). escala adapta o dano ao tamanho da batalha (chefe mundial/boss).
 function ataquePetsBatalha(jog, escala = 1) {
   const baseRaridade = { comum: 4, incomum: 6, raro: 8, epico: 11, lendario: 16, mitico: 20 };
-  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17, mimic: 14, 'charlotte-ayumi': 13 };
+  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17, mimic: 14, 'charlotte-ayumi': 13, 'sense-umbra': 14 };
   const detalhes = [];
   try {
     for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
@@ -5034,6 +5065,7 @@ const HABILIDADES_PET_BATALHA = {
   'victoria-cacadora': { nome: '🧛 Foice da Caçadora', desc: 'corta em área quebrando escudo e mortos invocados; escapes +9.000' },
   'mimic': { nome: '🧰 Mordida do Mimic', desc: 'crava os dentes no chefe e pode travar o ataque dele; enigmas +4.000' },
   'charlotte-ayumi': { nome: '🍕 Molho de Pizza da Ayumi', desc: 'cura você com omurice de molho de pizza; enigmas +3.500' },
+  'sense-umbra': { nome: '👁️ Olhos do Outro', desc: 'enxerga o ponto fraco do chefe e limpa seu efeito negativo; enigmas +3.500' },
 };
 function esquivaPetsBatalha(jog) {
   const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15, ranga: 0.15, hawk: 0.10, pakkun: 0.15, 'nu-sombra': 0.15 };
@@ -5110,6 +5142,7 @@ function habilidadePetsRodada(jog, estado, luta) {
       else if (luta.atacou && hpBoss > 0 && id === 'victoria-cacadora' && rolar(0.45)) { const d = danoExtra(22); let restoV = d; if ((estado.minionsHp || 0) > 0) { const a = Math.min(estado.minionsHp, restoV); estado.minionsHp -= a; restoV -= a; if (!estado.minionsHp) estado.minionsQtd = 0; } if (restoV > 0 && escudo > 0) { const a = Math.min(escudo, restoV); escudo -= a; restoV -= a; } hpBoss -= restoV; texto += `\n🧛 *Foice da Caçadora!* Sua Victoria girou a foice em área: *${d}* de dano quebrando escudo/mortos e o chefe!`; }
       else if (luta.atacou && hpBoss > 0 && id === 'mimic' && rolar(0.45)) { const d = danoExtra(17); hpBoss -= d; texto += `\n🧰 *Mordida do Mimic!* Seu Mimic abriu a tampa cheia de dentes e cravou no chefe: *-${d} HP*!`; if (Math.random() < 0.25) { estado.chefePerdeTurno = true; texto += ' E ele não soltou — o chefe vai perder o ataque tentando se livrar!'; } }
       else if (id === 'charlotte-ayumi' && rolar(0.45)) { const c = Math.max(3, Math.round(hpJogMax * 0.04 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🍕 *Molho de Pizza da Ayumi!* Sua Ayumi te serviu omurice com o molho secreto e curou *+${c} HP*!`; const efAyu = Object.keys(estado.efeitos || {})[0]; if (efAyu) { delete estado.efeitos[efAyu]; texto += ' E o carinho dela limpou seu efeito negativo!'; } }
+      else if (luta.atacou && hpBoss > 0 && id === 'sense-umbra' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; texto += `\n👁️ *Olhos do Outro!* Sua Umbra enxergou a luta pelos olhos do chefe e achou o ponto fraco: *-${d} HP*!`; const efUmb = Object.keys(estado.efeitos || {})[0]; if (efUmb) { delete estado.efeitos[efUmb]; texto += ' E ela te mostrou a saída do efeito negativo — limpo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'mahoraga' && rolar(0.45)) { const d = danoExtra(22); hpBoss -= d; texto += `\n☸️ *Roda da Adaptação!* A roda do seu Mahoraga girou e ele se adaptou ao chefe: *-${d} HP*!`; const efMah = Object.keys(estado.efeitos || {})[0]; if (efMah) { delete estado.efeitos[efMah]; texto += ' E a adaptação limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'demonio-fome' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; const c = Math.round(d * 0.75); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n😈 *Fome!* Seu Demônio da Fome mordeu o chefe (*-${d} HP*) e te curou com o sangue dele (*+${c} HP*)!`; }
     }
@@ -10255,6 +10288,7 @@ const PROMPTS_PETS = {
   'victoria-cacadora': 'a fierce anime vampire huntress girl with long hair holding a large scythe in a dark gothic church, moonlight, dark fantasy digital painting',
   'mimic': 'a cute treasure chest mimic monster with big teeth and a long tongue, wooden chest with gold trim and tiny legs, anime dark fantasy digital painting, no human',
   'charlotte-ayumi': 'a cute cheerful anime girl with long brown hair in a school uniform holding a plate of omurice with pizza sauce, warm smile, dark fantasy digital painting',
+  'sense-umbra': 'a mysterious tactical anime operative woman with dark hair and glowing eyes watching from the shadows of a Brazilian city street at night, urban manga style, dark fantasy digital painting',
 };
 async function imagemPet(id) {
   try {
@@ -10742,6 +10776,7 @@ const LOJA_ANOMALIA = [
   { id: 'victoria-cacadora', cat: 'Pets', nome: '🧛 Victoria, a Caçadora de Vampiros', preco: 380000, raridade: 'lendario', desc: '🐾 PET ANIME (The Eminence in Shadow): a caçadora que jurou matar a própria rainha vampira. Escapes +9.000 moedas, ataca chefe/ondas (+17) e na batalha a Foice da Caçadora corta em área, quebrando escudo e mortos invocados. Fé nela é uma arma.', uso: 'passivo' },
   { id: 'mimic', cat: 'Pets', nome: '🧰 Mimic, o Baú Faminto', preco: 220000, raridade: 'epico', desc: '🐾 PET ANIME (Frieren): o baú com dentes que vive mordendo a cabeça da Frieren. Enigmas dão +4.000 moedas (ele guarda grimórios lá dentro), ataca chefe/ondas (+14) e na batalha a Mordida do Mimic crava os dentes no chefe e pode travar o ataque dele. Não abre ele sem olhar duas vezes.', uso: 'passivo' },
   { id: 'charlotte-ayumi', cat: 'Pets', nome: '🍕 Ayumi Otosaka', preco: 210000, raridade: 'epico', desc: '🐾 PET ANIME (Charlotte): a irmãzinha que coloca molho de pizza em tudo. Enigmas dão +3.500 moedas, ataca chefe/ondas (+13) e na batalha o Molho de Pizza da Ayumi te cura e limpa efeito negativo. Ela só quer que você volte pra casa.', uso: 'passivo' },
+  { id: 'sense-umbra', cat: 'Pets', nome: '👁️ Umbra, os Olhos do Outro', preco: 225000, raridade: 'epico', desc: '🐾 PET DE MANGÁ BRASILEIRO (Sense Life): a combatente tática da CIF que enxerga a luta pelos olhos dos outros. Enigmas dão +3.500 moedas, ataca chefe/ondas (+14) e na batalha os Olhos do Outro acham o ponto fraco do chefe e limpam seu efeito negativo. Ela já viu seu próximo movimento.', uso: 'passivo' },
   { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
   { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
@@ -12163,7 +12198,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe e a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance.');
     }
     if (topicos.enigma || topicos.combo) {
-      linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo, Mini Sants +8.000; classe Misaki (+30%), Frieren (+20%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha/Mimic somam fixo; aura Arco-Íris +1.000 ou Aura dos Mil Anos +900. Amuleto da Lua dá 4 tentativas em vez de 3.');
+      linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo, Mini Sants +8.000; classe Misaki (+30%), Frieren (+20%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha/Mimic/Umbra somam fixo; aura Arco-Íris +1.000 ou Aura dos Mil Anos +900. Amuleto da Lua dá 4 tentativas em vez de 3.');
     }
     if (topicos.labirinto || topicos.combo) {
       linhas.push('COMBO LABIRINTO/FINAL BOM: Lâmina da Entidade +50% de final bom, Sombra Eterna +30%, Mini Sants +25%, Pyramid Head +25%, Entidade dos Backrooms +20%; aura das Trevas do Haru/Cósmica; Machado do Carrasco +20%. Escape dos Backrooms paga mais com Coroa do Rei (+40.000), Sombra Eterna (+15.000) e Mini Sants (+12.000).');
@@ -18463,6 +18498,7 @@ async function iniciar() {
             if (temPetAtivoAnomalia(jogEn, 'nu-sombra')) premio += Math.round(bonusPetAnomalia(jogEn, 'nu-sombra', 3500));
             if (temPetAtivoAnomalia(jogEn, 'mimic')) premio += Math.round(bonusPetAnomalia(jogEn, 'mimic', 4000));
             if (temPetAtivoAnomalia(jogEn, 'charlotte-ayumi')) premio += Math.round(bonusPetAnomalia(jogEn, 'charlotte-ayumi', 3500));
+            if (temPetAtivoAnomalia(jogEn, 'sense-umbra')) premio += Math.round(bonusPetAnomalia(jogEn, 'sense-umbra', 3500));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
             if (temPetAtivoAnomalia(jogEn, 'sombra-eterna')) { premio += Math.round(bonusPetAnomalia(jogEn, 'sombra-eterna', 10000)); notaMaldEn += `\n👤 Sua *Sombra Eterna* sussurrou a resposta: +10.000 moedas!`; }
@@ -28532,6 +28568,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🇧🇷✨ SENSE LIFE chegou na anomalia — mangá brasileiro do Glitch Tellend! Os *Tributos* entraram no #rolarclasse: Uller, Lohan, Delete (a Dívida Memories!), *Kaleb* com a Transmissão que dobra a rua, Reaver do Roubo Perfeito, *Noah* LENDÁRIO com o Fuzil Protetor autônomo, *Mortuus* LENDÁRIA que volta da morte com o Game Over e *Diego Santinely MÍTICO* — Resiliência Irrefreável: o corpo se adapta a qualquer obstáculo! Drops novos: Foice do Lohan, Soco-Inglês do Kaleb, *Fuzil Autônomo do Noah*, Uniforme de Inquisidor da CIF e Olhos do Outro da Umbra — pet novo *Umbra* na #lojaanomalia (enigmas +3.500 e ponto fraco do chefe!) e chefes *Reaver* e *Salazar, o Homem da Recompensa* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos da Base da CIF e da Guerra de Tributos e cursed novos 👁️' },
           { data: '2026-12-15', texto: '💫✨ CHARLOTTE chegou na anomalia! Classes novas no #rolarclasse: Yusarin, Misa Pirocinética, Joujirou Veloz, Nao Tomori Invisível, Shunsuke Viajante do Tempo LENDÁRIO e *Yuu Otosaka, o Ladrão de Poderes, MÍTICO* — Plunder rouba habilidade, anula maldição e desvia do golpe! Drops novos: Câmera da Nao, *Poderes Roubados do Yuu*, Uniforme da Hoshinoumi e Óculos do Shunsuke — pet novo *Ayumi Otosaka* na #lojaanomalia (enigmas +3.500 e cura de molho de pizza!) e chefes *Cientista Chefe do Laboratório* e *O Caçador de Poderes* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos da Academia Hoshinoumi e do Laboratório e cursed novos 📷' },
           { data: '2026-12-15', texto: '🌿✨ FRIEREN chegou na anomalia! Classes novas no #rolarclasse: Kanne, Lawine, Stark (o Guerreiro Medroso), Fern (Zoltraak Rápido!), Flamme LENDÁRIA e *Frieren, a Maga de Mil Anos, MÍTICA* — análise de mil anos: anula maldição, enigma turbinado e Zoltraak aprimorado! Armas drop novas: Machado do Stark, Cajado da Fern, *Cajado da Frieren*, Traje de Maga Élfica e Brincos Vermelhos — pet novo *Mimic, o Baú Faminto* na #lojaanomalia (enigmas +4.000 e mordida que trava o chefe!), *Aura dos Mil Anos* em #auras e chefes *Qual, o Ancião da Corrupção* e *Aura, a Guillotine* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos do Exame de Mago e do Campo de Flores do Himmel e cursed novos 🌸' },
           { data: '2026-12-15', texto: '⚖️🔥 *BUFFS DE BALANCEAMENTO!* Três classes que estavam fracas pra raridade ficaram mais fortes: *Guardião da Chama* (raro) ataque *14 → 18*; *Mugino Shizuri* (épica) HP *130 → 142*, defesa *7 → 8* e *+5% de crítico* com a precisão do Meltdowner; e o *Rei Amaldiçoado* (lendário) agora, além de sofrer *25%* menos dano, *reflete 15%* do dano recebido e causa *+8% de dano* — a coroa cobra de quem toca no rei 👑' },
