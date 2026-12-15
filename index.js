@@ -2239,6 +2239,13 @@ const ANOMALIAS = [
   '🎪 No picadeiro, uma acrobata levantou um elefante com os braços musculosos que saíam do chapéu dela. A plateia foi à loucura.',
   '⛪ Uma freira sorriu pra você na porta da catedral — e por um segundo a pele dela rachou, mostrando bocas demais por dentro.',
   '💀 Esqueletos marcharam pela rua atrás de uma garotinha de vestido de empregada. Ela só queria vingança. O Coração de Caveira concedeu.',
+  // 🎮 MOBA (League of Legends / Dota 2 / Mobile Legends)
+  '🌪️ Um espadachim de cabelo preso ergueu uma parede de vento no meio da rua e todos os projéteis da anomalia caíram no chão. Ele só disse: Hasaki.',
+  '🪝 Um gancho enferrujado voou do escuro do rio, mordeu o ar do seu lado e voltou arrastando uma sombra que gritava. Alguém riu grosso na névoa: fresh meat.',
+  '🦊 Uma raposa de nove caudas passou correndo, jogou um beijo de coração pra anomalia inteira e avançou três vezes até sumir. Todo mundo ficou apaixonado e confuso.',
+  '🪢 Uma garota atravessou a cidade pendurada em cabos de aço, girando lâminas em volta do corpo, sem tocar o chão uma vez sequer.',
+  '🔮 Um mago de capa dourada combinou três orbes flutuantes e chamou um meteoro, um tornado e uma parede de gelo — tudo pra espantar um pombo.',
+  '🐛 No fundo do rio, alguma coisa enorme se mexeu debaixo da água escura. Os olhos abriram. O Barão acordou com fome.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -2592,6 +2599,11 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🎀 Qual garota perdeu a memória e tem um parasita vivo chamado Samson morando no cabelo dela? (Skullgirls)', respostas: ['filia', 'filia medici'], dica: 'O sobrenome dela é o da máfia de New Meridian: Medici.' },
   { texto: '👑 Quem é a princesa do Reino de Canopy que luta com o guarda-chuva Krieg, que cospe napalm vivo? (Skullgirls)', respostas: ['parasoul', 'parasoul renoir'], dica: 'A irmãzinha dela se chama Umbrella.' },
   { texto: '💉 Qual enfermeira ninja do Laboratório Zero é a última sobrevivente do esquadrão dela e luta com seringas e serras? (Skullgirls)', respostas: ['valentine'], dica: 'O nome dela é o dia dos namorados em inglês.' },
+  // 🎮 MOBA (League of Legends / Dota 2 / Mobile Legends)
+  { texto: '🌪️ Qual espadachim do League of Legends levanta uma Parede de Vento que apaga projéteis e grita Hasaki?', respostas: ['yasuo'], dica: 'Ele é o Imperdoável, irmão do Yone.' },
+  { texto: '🪝 Qual açougueiro do Dota 2 puxa a presa com um gancho de carne e fica maior a cada vítima?', respostas: ['pudge'], dica: 'Fresh meat! Ele mora no rio.' },
+  { texto: '🔮 Qual mago do Dota 2 combina três orbes — Quas, Wex e Exort — pra invocar dez magias diferentes?', respostas: ['invoker'], dica: 'O nome dele é literalmente o que ele faz: invocar.' },
+  { texto: '🪢 Qual assassina do Mobile Legends atravessa o mapa pendurada em cabos de aço, girando as lâminas?', respostas: ['fanny'], dica: 'Ela é a irmã do Tigreal e nunca toca o chão.' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3893,6 +3905,16 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'No corredor, uma garota com uma lâmina giratória cravada nas costas gritava de dor enquanto cientistas anotavam tudo atrás do vidro.', opcoes: ['⚙️ Libertar a garota da lâmina', '👁️ Se esconder dos cientistas'] },
     { texto: 'O alarme tocou: a Skullgirl invadiu o laboratório com um exército de esqueletos, cobrando cada experimento feito ali. A enfermeira sorriu e pegou as seringas.', opcoes: ['💀 Lutar ao lado da Skullgirl', '💉 Fugir com a enfermeira'] },
   ] },
+  { titulo: '🏞️ *SUMMONER\'S RIFT* — League of Legends', passos: [
+    { texto: 'Você caiu na base azul de Summoner\'s Rift: o Nexus pulsa atrás de você, minions marcham em fila pras três rotas e a névoa do rio esconde alguma coisa.', opcoes: ['⚔️ Ir pra rota do meio', '🌿 Entrar na selva'] },
+    { texto: 'No rio, o Barão Nashor ergueu a cabeça da água escura e o time inimigo inteiro sumiu do mapa. A sentinela que você plantou acabou de apagar.', opcoes: ['🐛 Encarar o Barão', '👁️ Plantar outra sentinela e recuar'] },
+    { texto: 'Team fight na rota do meio: parede de vento de um lado, meteoro caindo do outro e o Nexus inimigo exposto atrás das torres caídas. É agora ou nunca.', opcoes: ['💥 Avançar com o time', '🏃 Fugir pelo rio'] },
+  ] },
+  { titulo: '🌊 *O RIO DO ROSHAN* — Dota 2', passos: [
+    { texto: 'Você acordou na fonte dos Radiant: a loja secreta sussurra preços na selva e um gancho enferrujado voou do escuro, mordendo o ar do seu lado.', opcoes: ['🪝 Seguir o gancho', '🛒 Ir pra loja secreta'] },
+    { texto: 'Na cova do rio, o Roshan dorme sobre o Aegis da Imortalidade. Cada respiração dele faz a água tremer — e o time inimigo tá vindo pela outra margem.', opcoes: ['🛡️ Tentar pegar o Aegis', '🌿 Se esconder nas árvores'] },
+    { texto: 'O Roshan acordou furioso e os dois times colidiram na entrada da cova: tornado, parede de gelo e um meteoro descendo do céu ao mesmo tempo.', opcoes: ['🔮 Ficar e lutar', '🏃 Correr pra fonte'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -4323,6 +4345,12 @@ const EFEITOS_CURSED = [
   { nome: '💉 Soro do Laboratório Zero', texto: 'A Valentine injetou um soro experimental em você. Doeu como o inferno — e você acordou sabendo coisas que não devia.', tipo: 'ganha', acao: 'xp', valor: 450 },
   { nome: '🎀 Mordida do Samson', texto: 'O cabelo da Filia mordeu sua carteira — e um pedaço de você junto. O Samson riu com a boca escondida nos fios.', tipo: 'perde', valor: 1500 },
   { nome: '⛪ Bênção da Double', texto: 'A freira te abençoou com um sorriso de bocas demais. Seu corpo inteiro doeu por dias, como se algo tentasse sair de dentro.', tipo: 'perde', acao: 'dano', valor: 1 },
+  // 🎮 MOBA (League of Legends / Dota 2 / Mobile Legends)
+  { nome: '🐛 Buff do Barão', texto: 'Seu time matou o Barão Nashor e o buff roxo caiu em você: minions fortalecidos, recall rápido e moedas de prêmio.', tipo: 'ganha', valor: 2400 },
+  { nome: '🛡️ Aegis da Imortalidade', texto: 'Você pegou o Aegis do Roshan. Morreu, renasceu no mesmo lugar e ainda saiu com Gold no bolso.', tipo: 'ganha', acao: 'gold', valor: 2400 },
+  { nome: '🔮 Livro do Invoker', texto: 'Você decorou as dez combinações de orbes numa noite só. A cabeça doeu, mas o conhecimento ficou.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '🪝 Gancho do Pudge', texto: 'Um gancho voou do rio, te puxou pra dentro da podridão e sua carteira ficou pelo caminho.', tipo: 'perde', valor: 1500 },
+  { nome: '💥 Gank na Rota', texto: 'Você avançou sem sentinela no rio e tomou gank de três ao mesmo tempo. O corpo inteiro doeu por dias.', tipo: 'perde', acao: 'dano', valor: 1 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -4702,6 +4730,9 @@ const CHEFES_ANOMALIA = [
   // 💀 Skullgirls Mobile (New Meridian)
   { nome: '🩸 Eliza, a Diva Sangrenta', hp: 205, danoMin: 15, danoMax: 30, premioMoedas: 23000, premioGold: 2900, titulo: '🎤 Quem Sobreviveu ao Show da Eliza', nivel: 12, amaldicoado: true },
   { nome: '💀 Marie Korbel, a Skullgirl', hp: 230, danoMin: 16, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '💀 Quem Recusou o Desejo', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🎮 MOBA (League of Legends / Dota 2 / Mobile Legends)
+  { nome: '🐛 Barão Nashor, o Terror do Rio', hp: 205, danoMin: 15, danoMax: 30, premioMoedas: 23000, premioGold: 2900, titulo: '🐛 Quem Roubou o Barão', nivel: 12, amaldicoado: true },
+  { nome: '🪨 Roshan, o Guardião do Aegis', hp: 230, danoMin: 16, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '🛡️ Quem Tomou o Aegis do Roshan', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -4764,7 +4795,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
 // vezes). escala adapta o dano ao tamanho da batalha (chefe mundial/boss).
 function ataquePetsBatalha(jog, escala = 1) {
   const baseRaridade = { comum: 4, incomum: 6, raro: 8, epico: 11, lendario: 16, mitico: 20 };
-  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17, mimic: 14, 'charlotte-ayumi': 13, 'sense-umbra': 14, 'skull-leviathan': 14 };
+  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17, mimic: 14, 'charlotte-ayumi': 13, 'sense-umbra': 14, 'moba-poro': 14, 'skull-leviathan': 14 };
   const detalhes = [];
   try {
     for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
@@ -5099,6 +5130,7 @@ const HABILIDADES_PET_BATALHA = {
   'charlotte-ayumi': { nome: '🍕 Molho de Pizza da Ayumi', desc: 'cura você com omurice de molho de pizza; enigmas +3.500' },
   'sense-umbra': { nome: '👁️ Olhos do Outro', desc: 'enxerga o ponto fraco do chefe e limpa seu efeito negativo; enigmas +3.500' },
   'skull-leviathan': { nome: '🐉 Chamas do Leviathan', desc: 'cospe chamas azuis no chefe e limpa seu efeito negativo; enigmas +3.500' },
+  'moba-poro': { nome: '🍪 Biscoito do Poro', desc: 'rola até você com um biscoito: cura você, distrai o chefe e limpa efeito negativo; enigmas +3.500' },
 };
 function esquivaPetsBatalha(jog) {
   const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15, ranga: 0.15, hawk: 0.10, pakkun: 0.15, 'nu-sombra': 0.15 };
@@ -5177,6 +5209,7 @@ function habilidadePetsRodada(jog, estado, luta) {
       else if (id === 'charlotte-ayumi' && rolar(0.45)) { const c = Math.max(3, Math.round(hpJogMax * 0.04 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🍕 *Molho de Pizza da Ayumi!* Sua Ayumi te serviu omurice com o molho secreto e curou *+${c} HP*!`; const efAyu = Object.keys(estado.efeitos || {})[0]; if (efAyu) { delete estado.efeitos[efAyu]; texto += ' E o carinho dela limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'sense-umbra' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; texto += `\n👁️ *Olhos do Outro!* Sua Umbra enxergou a luta pelos olhos do chefe e achou o ponto fraco: *-${d} HP*!`; const efUmb = Object.keys(estado.efeitos || {})[0]; if (efUmb) { delete estado.efeitos[efUmb]; texto += ' E ela te mostrou a saída do efeito negativo — limpo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'skull-leviathan' && rolar(0.45)) { const d = danoExtra(15); hpBoss -= d; texto += `\n🐉 *Chamas do Leviathan!* Seu Leviathan saiu da cabeça da Squigly cuspindo chamas azuis no chefe: *-${d} HP*!`; const efLev = Object.keys(estado.efeitos || {})[0]; if (efLev) { delete estado.efeitos[efLev]; texto += ' E as chamas queimaram seu efeito negativo — limpo!'; } }
+      else if (id === 'moba-poro' && rolar(0.45)) { const c = Math.max(3, Math.round(hpJogMax * 0.03 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); if (hpBoss > 0) estado.chefeFraco = Math.min(estado.chefeFraco || 1, 0.8); texto += `\n🍪 *Biscoito do Poro!* Seu Poro rolou até você com um biscoito, te curou *+${c} HP* e o chefe ficou distraído com a fofura (dano dele cai 20% nesta rodada)!`; const efPoro = Object.keys(estado.efeitos || {})[0]; if (efPoro) { delete estado.efeitos[efPoro]; texto += ' E a fofura limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'mahoraga' && rolar(0.45)) { const d = danoExtra(22); hpBoss -= d; texto += `\n☸️ *Roda da Adaptação!* A roda do seu Mahoraga girou e ele se adaptou ao chefe: *-${d} HP*!`; const efMah = Object.keys(estado.efeitos || {})[0]; if (efMah) { delete estado.efeitos[efMah]; texto += ' E a adaptação limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'demonio-fome' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; const c = Math.round(d * 0.75); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n😈 *Fome!* Seu Demônio da Fome mordeu o chefe (*-${d} HP*) e te curou com o sangue dele (*+${c} HP*)!`; }
     }
@@ -10596,6 +10629,7 @@ const PROMPTS_PETS = {
   'charlotte-ayumi': 'a cute cheerful anime girl with long brown hair in a school uniform holding a plate of omurice with pizza sauce, warm smile, dark fantasy digital painting',
   'skull-leviathan': 'a small cute blue dragon parasite with a long serpentine body and tiny wings breathing blue flames, art deco fighting game style, dark fantasy digital painting, no human',
   'sense-umbra': 'a mysterious tactical anime operative woman with dark hair and glowing eyes watching from the shadows of a Brazilian city street at night, urban manga style, dark fantasy digital painting',
+  'moba-poro': 'a cute round fluffy white poro creature with tiny horns, a huge pink tongue and small feet, holding a cookie, snowy bridge, adorable game art, dark fantasy digital painting, no human',
 };
 async function imagemPet(id) {
   try {
@@ -11030,6 +11064,7 @@ const AURAS = {
   'eminencia-sombra': { nome: '🌑 Aura da Eminência da Sombra', preco: 275000, desc: '+20 de dano no chefe/ondas, +8% de final bom e enigmas +400 — um manto de trevas viva atrás de você, igual ao Shadow (The Eminence in Shadow)', finalBom: 0.08, danoChefe: 20, enigma: 400 },
   'mil-anos': { nome: '🌿 Aura dos Mil Anos', preco: 260000, desc: '+12 de dano no chefe/ondas, +8% de final bom e enigmas +900 — uma mana tão antiga e suprimida que parece fraca... até ela parar de se esconder, igual à Frieren (Frieren)', finalBom: 0.08, danoChefe: 12, enigma: 900 },
   'coracao-caveira': { nome: '💀 Aura do Coração de Caveira', preco: 265000, desc: '+16 de dano no chefe/ondas, +8% de final bom e enigmas +600 — um coração de caveira pulsando atrás de você, sussurrando desejos (Skullgirls Mobile)', finalBom: 0.08, danoChefe: 16, enigma: 600 },
+  'aura-barao': { nome: '🐛 Aura do Barão Nashor', preco: 270000, desc: '+18 de dano no chefe/ondas, +8% de final bom e enigmas +500 — o buff roxo do Barão pulsando atrás de você, minions fortalecidos marchando junto (League of Legends)', finalBom: 0.08, danoChefe: 18, enigma: 500 },
   'monarca-sombras': { nome: '🖤 Aura do Monarca das Sombras', preco: 400000, desc: '+25 de dano no chefe/ondas, +12% de final bom, enigmas +1.200 e +2% de lendária — sua sombra se levanta atrás de você (soldados do Necromante batem 30% mais forte com ela)', finalBom: 0.12, danoChefe: 25, enigma: 1200, lendaria: 0.02 },
 };
 function auraAtiva(jog) { return (jog && jog.auraAtiva && AURAS[jog.auraAtiva]) ? AURAS[jog.auraAtiva] : null; }
@@ -11086,6 +11121,7 @@ const LOJA_ANOMALIA = [
   { id: 'charlotte-ayumi', cat: 'Pets', nome: '🍕 Ayumi Otosaka', preco: 210000, raridade: 'epico', desc: '🐾 PET ANIME (Charlotte): a irmãzinha que coloca molho de pizza em tudo. Enigmas dão +3.500 moedas, ataca chefe/ondas (+13) e na batalha o Molho de Pizza da Ayumi te cura e limpa efeito negativo. Ela só quer que você volte pra casa.', uso: 'passivo' },
   { id: 'sense-umbra', cat: 'Pets', nome: '👁️ Umbra, os Olhos do Outro', preco: 225000, raridade: 'epico', desc: '🐾 PET DE MANGÁ BRASILEIRO (Sense Life): a combatente tática da CIF que enxerga a luta pelos olhos dos outros. Enigmas dão +3.500 moedas, ataca chefe/ondas (+14) e na batalha os Olhos do Outro acham o ponto fraco do chefe e limpam seu efeito negativo. Ela já viu seu próximo movimento.', uso: 'passivo' },
   { id: 'skull-leviathan', cat: 'Pets', nome: '🐉 Leviathan, o Parasita da Squigly', preco: 220000, raridade: 'epico', desc: '🐾 PET DE JOGO (Skullgirls Mobile): o dragãozinho parasita que vive na cabeça da Squigly e cospe chamas azuis. Enigmas dão +3.500 moedas, ataca chefe/ondas (+14) e na batalha as Chamas do Leviathan queimam o chefe e limpam seu efeito negativo. Ele é educado. A Squigly nem tanto.', uso: 'passivo' },
+  { id: 'moba-poro', cat: 'Pets', nome: '🍪 Poro, o Fofo do Abismo', preco: 215000, raridade: 'epico', desc: '🐾 PET DE MOBA (League of Legends): a bolinha de pelo com chifrinhos que vive na ponte do Abismo Uivante e só quer biscoito. Enigmas dão +3.500 moedas, ataca chefe/ondas (+14) e na batalha o Biscoito do Poro te cura, distrai o chefe e limpa efeito negativo. Alimenta ele. Ele merece.', uso: 'passivo' },
   { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
   { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
@@ -18837,6 +18873,7 @@ async function iniciar() {
             if (temPetAtivoAnomalia(jogEn, 'charlotte-ayumi')) premio += Math.round(bonusPetAnomalia(jogEn, 'charlotte-ayumi', 3500));
             if (temPetAtivoAnomalia(jogEn, 'sense-umbra')) premio += Math.round(bonusPetAnomalia(jogEn, 'sense-umbra', 3500));
             if (temPetAtivoAnomalia(jogEn, 'skull-leviathan')) premio += Math.round(bonusPetAnomalia(jogEn, 'skull-leviathan', 3500));
+            if (temPetAtivoAnomalia(jogEn, 'moba-poro')) premio += Math.round(bonusPetAnomalia(jogEn, 'moba-poro', 3500));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
             if (temPetAtivoAnomalia(jogEn, 'sombra-eterna')) { premio += Math.round(bonusPetAnomalia(jogEn, 'sombra-eterna', 10000)); notaMaldEn += `\n👤 Sua *Sombra Eterna* sussurrou a resposta: +10.000 moedas!`; }
@@ -28906,6 +28943,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🎮⚔️ MOBA chegou na anomalia — League of Legends, Dota 2 e Mobile Legends juntos! Classes novas no #rolarclasse: *Layla* atirando de longe, *Crystal Maiden* com a Aura Arcana, *Pudge* puxando no gancho, *Lee Sin* voando no chute, *Ahri* encantando e avançando três vezes, *Gusion* na chuva de adagas, *Yasuo* LENDÁRIO com a Parede de Vento, *Fanny* LENDÁRIA pendurada nos cabos e *Invoker, o Mago dos Dez Feitiços, MÍTICO* — Quas, Wex, Exort! Drops novos: Gancho do Pudge, Adagas do Gusion, *Orbes do Invoker*, Manto do Invocador e Sentinela de Visão — pet novo *Poro* na #lojaanomalia (enigmas +3.500 e biscoito que cura na batalha!), *Aura do Barão Nashor* em #auras e chefes *Barão Nashor* e *Roshan* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos de Summoner Rift e do Rio do Roshan e cursed novos 🐛' },
           { data: '2026-12-15', texto: '🖤💀 *FUKUA* entrou no #rolarclasse! O clone que o Brain Drain fez da Filia chegou *ÉPICA*: a Shamone no cabelo dela se desdobra em *clones de sombra e de alma* que lutam ao lado dela — *16% de esquiva* (o golpe acerta a cópia errada!) e *+8% de dano* com o clone batendo junto no #chefe, nas #ondas, no #pvp e na #arena. Ela sabe que é uma cópia — e faz questão de ser melhor que o original 👻' },
           { data: '2026-12-15', texto: '💀🎀 SKULLGIRLS MOBILE chegou na anomalia — New Meridian inteira! Classes novas no #rolarclasse: Umbrella (o guarda-chuva Hungern morde!), *Filia* com o Samson morando no cabelo, Cerebella do chapéu Vice-Versa, *Parasoul* com o Krieg que cospe napalm, *Valentine* enfermeira ninja que se costura na luta, *Double* LENDÁRIA se dobrando em bocas demais, *Painwheel* LENDÁRIA com a lâmina nas costas e *Marie Korbel, a Skullgirl, MÍTICA* — o Coração de Caveira concedeu o desejo dela! Drops novos: Cabelo Parasita do Samson, Seringa da Valentine, *Coração de Caveira*, Uniforme dos Egrets e Chapéu Vice-Versa — pet novo *Leviathan* na #lojaanomalia (enigmas +3.500 e chamas azuis no chefe!), *Aura do Coração de Caveira* em #auras e chefes *Eliza, a Diva Sangrenta* e *Marie, a Skullgirl* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos da Catedral da Trindade e do Laboratório Zero e cursed novos ⛪' },
           { data: '2026-12-15', texto: '🦇🩸 CLASSE MÍTICA NOVA no #rolarclasse: *Carmilla, a Rainha Carmesim*! O *Banquete de Sangue* dela rasga a veia do inimigo a cada golpe que acerta: *sangramento de 22% do seu ATAQUE por rodada, por 3 rodadas, acumulando até 3 vezes* — quanto maior seu ataque, mais ele sangra! E ela *bebe o que escorre*: regenera *60% de todo o dano de sangramento* que o inimigo sofre. Sangramento é interno: ignora escudo, redução e até a *Reflexão de Vetores do Accelerator* — é a classe feita pra bater de frente com ele! Ainda se desfaz em névoa de sangue com *10% de esquiva*. Vale no #chefe, nas #ondas, no #pvp e na #arena 👻' },
