@@ -1324,7 +1324,7 @@ function rankearComFallbackPlay(busca, candidatos) {
   };
   const achados = [...uniao.values()]
     .sort((x, y) => scoreArtista(y) - scoreArtista(x)
-      || (Number(y.views) || 0) - (Number(x.views) || 0)
+      || (Number(y.viewsEfetivas ?? y.views) || 0) - (Number(x.viewsEfetivas ?? x.views) || 0)
       || (y.pontos || 0) - (x.pontos || 0));
   console.error('Play ranking fallback:', busca, '| escolheu:', achados[0].titulo, '|', achados[0].canal);
   return achados;
@@ -20506,9 +20506,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let infoPlay = null;
           try {
             const ehLinkPlay = /^https?:\/\//i.test(busca);
-            const candidatosPlay = await buscarCandidatosPlay(ehLinkPlay ? busca : `ytsearch20:${busca}`, true);
+            // 30 resultados: a versão verdadeira (mais vista) precisa
+            // estar na lista pro ranking por views poder escolher ela.
+            const candidatosPlay = await buscarCandidatosPlay(ehLinkPlay ? busca : `ytsearch30:${busca}`, true);
             const ranqueadosPlay = ehLinkPlay ? candidatosPlay : rankearComFallbackPlay(busca, candidatosPlay);
-            if (ranqueadosPlay.length) infoPlay = ranqueadosPlay[0];
+            if (ranqueadosPlay.length) {
+              infoPlay = ranqueadosPlay[0];
+              console.error('Play card escolheu:', infoPlay.titulo, '|', infoPlay.canal,
+                '| views:', infoPlay.views || 0, '| faixa:', infoPlay.faixa ?? '-',
+                '| aoVivo:', !!infoPlay.aoVivo, '| candidatos:', candidatosPlay.length);
+            }
             else console.error('Play busca sem candidato certo:', busca, '| top:', candidatosPlay.slice(0, 3).map((c) => c.titulo).join(' // '));
           } catch (eBuscaPlay) {
             console.error('Play busca falhou:', String(eBuscaPlay.stderr || eBuscaPlay.message || eBuscaPlay).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180));
@@ -20742,7 +20749,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // (até 3 candidatos). Sem resultado certo, vai para a próxima fonte
           // em vez de mandar música parecida errada.
           const baixarBuscaConferida = async (prefixo, termo, ehSC, conferencia = busca) => {
-            const candidatos = await buscarCandidatosPlay(`${prefixo}20:${termo}`);
+            const candidatos = await buscarCandidatosPlay(`${prefixo}30:${termo}`);
             const ranqueados = rankearComFallbackPlay(conferencia, candidatos);
             if (!ranqueados.length) {
               console.error('Play sem candidato certo:', conferencia, '| top:', candidatos.slice(0, 3).map((c) => `${c.titulo} (${c.canal})`).join(' // '));
@@ -20752,7 +20759,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             for (const cand of ranqueados.slice(0, 3)) {
               if (prazoPlay - Date.now() < 15000) throw new Error('timeout yt-dlp (prazo total do play)');
               try {
-                console.error('Play escolheu:', cand.titulo, '|', cand.canal);
+                console.error('Play escolheu:', cand.titulo, '|', cand.canal, '| views:', cand.views || 0);
                 await baixarMusica(cand.url, ehSC);
                 escolhida = { titulo: cand.titulo, canal: cand.canal, duracao: cand.duracao };
                 return;

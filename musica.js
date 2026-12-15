@@ -13,16 +13,31 @@ function tokens(s) {
 
 // Palavras que o próprio bot acrescenta à busca (não contam na conferência).
 const PALAVRAS_EXTRA = new Set(['audio', 'oficial', 'official', 'musica']);
-// Palavras comuns em títulos que não indicam outra música.
+// Palavras comuns em títulos que não indicam outra música (artigos e
+// preposições inclusos: "O Nosso Santo Bateu – Na Praia" não é título
+// poluído por causa do "o"/"na").
 const RUIDO_TITULO = new Set([
   'official', 'oficial', 'audio', 'video', 'videoclipe', 'clipe', 'lyrics', 'lyric', 'letra',
   'hd', '4k', 'feat', 'ft', 'topic', 'music', 'musica', 'com', 'with', 'prod', 'version', 'visualizer',
+  'o', 'a', 'os', 'as', 'um', 'uma', 'e', 'de', 'da', 'do', 'das', 'dos',
+  'na', 'no', 'nas', 'nos', 'em', 'ao', 'aos', 'por', 'pra', 'para',
 ]);
 // Versões alteradas: só aceitas se a pessoa pediu na busca.
 const TAGS_INDESEJADAS = [
   ['sub','espanol'],['sub','español'],['espanol'],['español'],['react'],['reagindo'],['analise'],['análise'],['sped', 'up'], ['speed', 'up'], ['slowed'], ['nightcore'], ['remix'], ['edit'], ['edited'],
-  ['cover'], ['ao', 'vivo'], ['live'], ['karaoke'], ['reverb'], ['8d'], ['mashup'], ['instrumental'],
+  ['cover'], ['karaoke'], ['reverb'], ['8d'], ['mashup'], ['instrumental'],
 ];
+// "Ao vivo"/"live" NÃO é barreira: no sertanejo/pagode a versão oficial
+// mais vista costuma ser a do DVD ao vivo (ex.: "Matheus & Kauan - O
+// Nosso Santo Bateu – Na Praia Ao Vivo", 333 milhões — barrar o ao vivo
+// fazia uma gravação de outro artista com 246 mil ganhar). Em vez de
+// barrar, as views do ao vivo valem 1/10 no ranking: estúdio ganha de
+// ao vivo parecido, mas o ao vivo esmagadoramente mais visto (a versão
+// "verdadeira" que todo mundo conhece) ganha pelas views.
+const TAGS_AO_VIVO = [['ao', 'vivo'], ['live']];
+// Título de coletânea/medley: mesmo contendo o nome, não é só aquela
+// música — fica na faixa de baixo e views de outro conteúdo não roubam.
+const PALAVRAS_COLETANEA = new Set(['coletanea', 'medley', 'playlist', 'melhores']);
 
 export function palavrasDaBusca(busca) {
   const todas = tokens(busca);
@@ -45,7 +60,10 @@ function temTag(titTokens, tag) {
  * ganha o de MAIS visualizações (pedido do Lucas: "nosso santo bateu" tem
  * que vir a versão mais vista, não a primeira da busca) — título muito
  * poluído (medley/coletânea com o nome no meio) fica numa faixa abaixo,
- * pra views de outro conteúdo não roubarem a música pedida.
+ * pra views de outro conteúdo não roubarem a música pedida. Artista na
+ * frente do título ("Matheus & Kauan - ...") e nome do canal não contam
+ * como poluição, e "ao vivo" não é barrado: só tem as views divididas
+ * por 10 (ver TAGS_AO_VIVO).
  */
 export function rankearCandidatos(busca, candidatos) {
   const palavras = palavrasDaBusca(busca);
@@ -62,19 +80,38 @@ export function rankearCandidatos(busca, candidatos) {
     if (alterada) continue;
     const dur = Number(c.duracao);
     if (Number.isFinite(dur) && dur > 0 && (dur < 45 || dur > 15 * 60)) continue;
-    const extras = titTokens.filter((t) => !buscaSet.has(t) && !RUIDO_TITULO.has(t)).length;
+    const aoVivo = TAGS_AO_VIVO.some(
+      (tag) => temTag(titTokens, tag) && !tag.every((t) => pedidas.has(t)),
+    );
+    // Poluição de verdade é palavra de OUTRA música no título. Não conta:
+    // artigo/preposição (RUIDO_TITULO), nome do canal, o artista antes do
+    // primeiro traço ("Matheus & Kauan - O Nosso Santo Bateu – Na Praia
+    // Ao Vivo" só sobra "praia") e o próprio "ao vivo"/"live".
+    const canalSet = new Set(tokens(c.canal));
+    const partesTitulo = String(c.titulo || '').split(/\s+[-–—]\s+/);
+    const prefixoArtista = partesTitulo.length > 1 ? new Set(tokens(partesTitulo[0])) : new Set();
+    const extras = titTokens.filter((t) => !buscaSet.has(t) && !RUIDO_TITULO.has(t)
+      && !canalSet.has(t) && !prefixoArtista.has(t) && t !== 'vivo' && t !== 'live').length;
     let pontos = -extras;
     if (/topic$/i.test(String(c.canal || '').trim())) pontos += 2;
     if (palavras.some((p)=>tokens(c.canal).includes(p))) pontos += 5;
     if (/lives|react/i.test(String(c.canal||''))) pontos -= 100;
     if (/official audio|audio oficial/i.test(c.titulo)) pontos += 1;
+    if (aoVivo) pontos -= 2;
+    const coletanea = titTokens.some((t) => PALAVRAS_COLETANEA.has(t) && !buscaSet.has(t))
+      || (String(c.titulo || '').match(/[|/]/g) || []).length >= 2;
     // Faixa de confiança: título limpo (poucas palavras fora da busca)
-    // ou canal do artista = faixa 1; título poluído/canal de lives =
-    // faixa 0. Dentro da faixa, manda quem tem mais views.
-    const faixa = (extras <= 3 && pontos > -50) ? 1 : 0;
-    resultado.push({ ...c, pontos, faixa, views: Number(c.views) || 0 });
+    // = faixa 1; coletânea/medley, título poluído ou canal de lives =
+    // faixa 0. Dentro da faixa, manda quem tem mais views (ao vivo com
+    // desconto de 10x, pra estúdio parecido ganhar mas o DVD oficial
+    // esmagadoramente mais visto não perder pra gravação de outro artista).
+    const faixa = (extras <= 4 && !coletanea && pontos > -50) ? 1 : 0;
+    const views = Number(c.views) || 0;
+    const viewsEfetivas = aoVivo ? views / 10 : views;
+    resultado.push({ ...c, pontos, faixa, views, viewsEfetivas, aoVivo });
   }
   return resultado.sort((a, b) => b.faixa - a.faixa
+    || b.viewsEfetivas - a.viewsEfetivas
     || b.views - a.views
     || b.pontos - a.pontos);
 }
