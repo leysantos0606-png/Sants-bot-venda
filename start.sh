@@ -6,8 +6,14 @@ if [ ! -x ./yt-dlp-bin ]; then
   if [ -x ./yt-dlp ]; then
     mv ./yt-dlp ./yt-dlp-bin
   else
-    curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o yt-dlp-bin
-    chmod +x yt-dlp-bin
+    # -f + temporario: falha/404 nao deixa yt-dlp-bin quebrado e
+    # executavel prendendo as proximas subidas sem tentar baixar de novo.
+    if curl -fL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o yt-dlp-bin.tmp; then
+      chmod +x yt-dlp-bin.tmp
+      mv yt-dlp-bin.tmp yt-dlp-bin
+    else
+      rm -f yt-dlp-bin.tmp
+    fi
   fi
 fi
 cat > yt-dlp <<'WRAPPER'

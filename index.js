@@ -273,6 +273,15 @@ let CONFIG = carregarConfig();
 // - .aviso-dono.txt: texto que o start.sh deixa (rollback/freio) pra ela
 //   mandar no PV do dono assim que voltar a conectar.
 const ARQ_ATUALIZACAO_PENDENTE = path.join(__dirname, '.atualizacao-pendente.json');
+// Escrita JSON atomica (tmp + rename, mesmo padrao do salvarConfig/
+// salvarRpg): crash no meio nao trunca o arquivo final — exclusivos
+// truncado liberava copia unica ja vendida, marcador truncado matava
+// o rollback do #atualizar.
+function escreverJsonAtomico(caminho, dados) {
+  const tmp = `${caminho}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify(dados));
+  fs.renameSync(tmp, caminho);
+}
 const ARQ_AVISO_DONO = path.join(__dirname, '.aviso-dono.txt');
 let CONECTOU_NESTA_SUBIDA = false;
 let timerWatchdogAtualizacao = null;
@@ -3437,12 +3446,12 @@ function carregarExclusivosAnomalia() {
   try { const d = JSON.parse(fs.readFileSync(CAMINHO_EXCLUSIVOS_ANOMALIA, 'utf8')); if (d && typeof d === 'object') exclusivosAnomalia = { 'coroa-rei': d['coroa-rei'] || null, 'lamina': d['lamina'] || null, 'dragao': Array.isArray(d.dragao) ? d.dragao : [], limitados: (d.limitados && typeof d.limitados === 'object') ? d.limitados : {} }; } catch {}
 }
 function copiasLimitadoAnomalia(id) { if (!Array.isArray(exclusivosAnomalia.limitados[id])) exclusivosAnomalia.limitados[id] = []; return exclusivosAnomalia.limitados[id]; }
-function salvarExclusivosAnomalia() { try { fs.writeFileSync(CAMINHO_EXCLUSIVOS_ANOMALIA, JSON.stringify(exclusivosAnomalia)); } catch {} }
+function salvarExclusivosAnomalia() { try { escreverJsonAtomico(CAMINHO_EXCLUSIVOS_ANOMALIA, exclusivosAnomalia); } catch {} }
 function salvarChoicesAtivos() {
   try {
     const dados = {};
     for (const [k, v] of choicesPendentes.entries()) dados[k] = { ...v, ordem: undefined };
-    fs.writeFileSync(CAMINHO_CHOICES, JSON.stringify(dados));
+    escreverJsonAtomico(CAMINHO_CHOICES, dados);
   } catch {}
 }
 function carregarChoicesAtivos() {
@@ -9823,6 +9832,17 @@ function jogadorNpcOculto(quem, criar = true) {
   const canonico = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0];
   let jog = ids.map((id) => RPG[id]).find((j) => ehRegistroNpcOculto(j, quem)) || null;
   if (!jog) {
+    // Numero/LID trocou (Haru/Sants reconectou com outro): o registro
+    // NPC antigo continua no RPG sob a chave velha. Adota ele em vez
+    // de estrear do zero e apagar a progressao escondida; as chaves
+    // velhas saem pra nao duplicar em rank/leitura.
+    const chavesAntigas = Object.keys(RPG).filter((id) => ehRegistroNpcOculto(RPG[id], quem));
+    if (chavesAntigas.length) {
+      jog = RPG[chavesAntigas[0]];
+      for (const id of chavesAntigas) if (!ids.includes(id)) delete RPG[id];
+    }
+  }
+  if (!jog) {
     if (!criar) return null;
     // Estreia: começa do zero igual player novo (apaga registro antigo
     // que ele/ela possa ter de jogos soltos) e sorteia a raça de
@@ -11326,9 +11346,12 @@ async function verificarPremiacaoSemanal(sock) {
     { gold: 6000, moedas: 3000, caixa: 1 },
     { gold: 3000, moedas: 1500, caixa: 0 },
   ];
-  const top = Object.entries(RPG)
-    .map(([jid, jogador]) => ({ jid, jogador, pontos: jogador.pontosSemana || 0 }))
-    .filter((item) => item.pontos > 0)
+  // Dedupe por pessoa (numero+LID nao ocupam 1o e 2o lugar nem recebem
+  // premio dobrado) e NPC oculto fora da premiacao (Haru escondido;
+  // Sants nao se premia nem manda PV pra si mesma).
+  const top = entradasRankNpc(sock)
+    .map(({ jid, jog: jogador }) => ({ jid, jogador, pontos: jogador.pontosSemana || 0 }))
+    .filter((item) => item.pontos > 0 && !ehRegistroNpcOculto(item.jogador))
     .sort((a, b) => b.pontos - a.pontos)
     .slice(0, 3);
   const vencedores = [];
@@ -12575,7 +12598,7 @@ function textoHumorSants() {
 const CAMINHO_MEMORIA_PESSOAS = path.join(__dirname, 'memoria-pessoas.json');
 let MEMORIA_PESSOAS = {};
 try { MEMORIA_PESSOAS = JSON.parse(fs.readFileSync(CAMINHO_MEMORIA_PESSOAS, 'utf8')); } catch {}
-function salvarMemoriaPessoas() { try { fs.writeFileSync(CAMINHO_MEMORIA_PESSOAS, JSON.stringify(MEMORIA_PESSOAS)); } catch {} }
+function salvarMemoriaPessoas() { try { escreverJsonAtomico(CAMINHO_MEMORIA_PESSOAS, MEMORIA_PESSOAS); } catch {} }
 function aprenderSobrePessoa(jid, nome, textoUsuario) {
   const t = String(textoUsuario || '').trim();
   if (!jid || t.length < 8 || t.length > 200) return;
@@ -14350,10 +14373,105 @@ function fundirRegistrosRpg(principal, outro) {
       principal.pvpPremioDia = { dia: ppPrincipal.dia, total: Math.max(ppPrincipal.total, ppOutro.total, oponentes.length), oponentes };
     } else principal.pvpPremioDia = ppPrincipal;
   }
+  // Contadores diarios {dia, ...} fundem pelo dia mais recente (mesmo
+  // dia = maior contador): o generico ignorava o dia (string) e pegava
+  // o max do contador, entao {ontem,10} + {hoje,3} virava {ontem,10} e
+  // o reset da meia-noite devolvia o que ja tinha sido gasto hoje na
+  // outra chave (turno/premio de jogo/batalha pet/divisao/fazenda).
+  // raspadinhasDia fica fora de proposito (decisao do Lucas: nao mexer
+  // na raspadinha) — o mesmo ressuscitar vale pra ela, so reportado.
+  const contadoresDia = {
+    trabalhosDia: ['usados'], batalhaPetDia: ['premios'],
+    divisoesDia: ['usados'], fazendaColheitaDia: ['total'],
+  };
+  const diaValido = (v) => v && typeof v === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(v.dia || '')) ? v : null;
+  for (const [campo, numericos] of Object.entries(contadoresDia)) {
+    const a = diaValido(principal[campo]); const b = diaValido(outro?.[campo]);
+    if (!a && !b) continue;
+    if (!a) { principal[campo] = b; continue; }
+    if (!b || a.dia > b.dia) continue;
+    if (b.dia > a.dia) { principal[campo] = b; continue; }
+    for (const n of numericos) a[n] = Math.max(Math.floor(Number(a[n]) || 0), Math.floor(Number(b[n]) || 0));
+  }
+  // premiosJogosDia {dia, contagens:{jogo:n}}: mesmo criterio, contagem
+  // por jogo no mesmo dia e o maior dos dois lados.
+  {
+    const a = diaValido(principal.premiosJogosDia); const b = diaValido(outro?.premiosJogosDia);
+    if (a || b) {
+      if (!a) principal.premiosJogosDia = b;
+      else if (b && b.dia > a.dia) principal.premiosJogosDia = b;
+      else if (b && b.dia === a.dia) {
+        if (!a.contagens || typeof a.contagens !== 'object') a.contagens = {};
+        for (const [jogo, n] of Object.entries(b.contagens || {})) {
+          a.contagens[jogo] = Math.max(Math.floor(Number(a.contagens[jogo]) || 0), Math.floor(Number(n) || 0));
+        }
+      }
+    }
+  }
+  // missoesDiarias {dia, lista:[{id,progresso,paga}]}: generico unia a
+  // lista e a copia nao-paga da missao ja paga pagava DE NOVO. Dia mais
+  // recente vence; mesmo dia funde por id (progresso maior, paga = OU).
+  // Listas sorteadas diferentes no mesmo dia: fica a mais avancada, sem
+  // somar missao extra das duas.
+  {
+    const a = diaValido(principal.missoesDiarias); const b = diaValido(outro?.missoesDiarias);
+    if (a || b) {
+      if (!a) principal.missoesDiarias = b;
+      else if (b && b.dia > a.dia) principal.missoesDiarias = b;
+      else if (b && b.dia === a.dia && Array.isArray(a.lista) && Array.isArray(b.lista)) {
+        const idsA = a.lista.map((i) => i?.id).sort().join('|');
+        const idsB = b.lista.map((i) => i?.id).sort().join('|');
+        if (idsA === idsB) {
+          for (const itemB of b.lista) {
+            const itemA = a.lista.find((i) => i?.id === itemB?.id);
+            if (!itemA) continue;
+            itemA.progresso = Math.max(Math.floor(Number(itemA.progresso) || 0), Math.floor(Number(itemB.progresso) || 0));
+            itemA.paga = !!(itemA.paga || itemB.paga);
+          }
+        } else {
+          const avanco = (l) => l.reduce((s, i) => s + (i?.paga ? 1000 : 0) + (Number(i?.progresso) || 0), 0);
+          if (avanco(b.lista) > avanco(a.lista)) principal.missoesDiarias = b;
+        }
+      }
+    }
+  }
+  // anomaliaMissao {semana, idx, base, resgatada}: resgatada e boolean e
+  // o generico ignorava — premio semanal resgatado numa chave voltava
+  // na outra. Semana mais recente vence (parse numerico: 'S9' > 'S10'
+  // no lexical); mesma semana, resgatada = OU e base = menor.
+  {
+    const semValida = (v) => {
+      const m = v && typeof v === 'object' ? String(v.semana || '').match(/^(\d{4})-S(\d+)$/) : null;
+      return m ? { v, ordem: Number(m[1]) * 100 + Number(m[2]) } : null;
+    };
+    const a = semValida(principal.anomaliaMissao); const b = semValida(outro?.anomaliaMissao);
+    if (a || b) {
+      if (!a) principal.anomaliaMissao = b.v;
+      else if (b && b.ordem > a.ordem) principal.anomaliaMissao = b.v;
+      else if (b && b.ordem === a.ordem) {
+        a.v.resgatada = !!(a.v.resgatada || b.v.resgatada);
+        if (Number.isFinite(Number(b.v.base))) a.v.base = Math.min(Number(a.v.base) || 0, Number(b.v.base));
+      }
+    }
+  }
+  // termoDia {dia, tentativas, venceu}: dia recente vence; mesmo dia
+  // une tentativas e venceu = OU (vitoria nao se desfaz na fusao).
+  {
+    const a = diaValido(principal.termoDia); const b = diaValido(outro?.termoDia);
+    if (a || b) {
+      if (!a) principal.termoDia = b;
+      else if (b && b.dia > a.dia) principal.termoDia = b;
+      else if (b && b.dia === a.dia) {
+        a.tentativas = [...new Set([...(Array.isArray(a.tentativas) ? a.tentativas : []), ...(Array.isArray(b.tentativas) ? b.tentativas : [])])];
+        a.venceu = !!(a.venceu || b.venceu);
+      }
+    }
+  }
+  const camposDiaFundidos = new Set([...Object.keys(contadoresDia), 'premiosJogosDia', 'missoesDiarias', 'anomaliaMissao', 'termoDia']);
   // Divida paga nao ressuscita: com carimbo, vale o lado mais recente.
   const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
   for (const [chave, valor] of Object.entries(outro || {})) {
-    if (chavesPar.has(chave) || camposRaca.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia') continue;
+    if (chavesPar.has(chave) || camposRaca.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia') continue;
     if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
     if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
       if (outroMaisRecente) principal[chave] = valor;
@@ -20627,6 +20745,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const vitima = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
           if (vitima === eu) { await responder('🦹 Você não pode roubar você mesmo (número e LID são a mesma pessoa).'); return; }
+          // NPC oculto nao e vitima de roubo: Haru so aparece em
+          // status/PvP/corrida, e a carteira da Sants ninguem leva.
+          if (ehRegistroNpcOculto(vitima) || ehIrmao(alvo) || ehSantsNpc(alvo)) { await responder('👻 Com a família da lanterninha não, espertinho! Ninguém rouba a Sants nem o Haru.'); return; }
           if ((vitima.antiRouboAte || 0) > Date.now()) {
             await responder(`🛡️ @${alvo.split('@')[0]} está com o anti-roubo ativado. Ninguém rouba essa carteira!`, { mentions: [alvo] });
             return;
@@ -20686,8 +20807,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (['evento', 'eventos', 'premiacao', 'top3semana'].includes(comando)) {
           const estado = estadoEventosRpg();
           const proxima = new Date(estado.inicioSemana + 7 * 24 * 60 * 60 * 1000);
-          const top = Object.entries(RPG)
-            .map(([jid, jogador]) => ({ jid, pontos: jogador.pontosSemana || 0 }))
+          const top = entradasRankNpc(sock)
+            .map(({ jid, jog: jogador }) => ({ jid, pontos: jogador.pontosSemana || 0 }))
             .filter((item) => item.pontos > 0)
             .sort((a, b) => b.pontos - a.pontos)
             .slice(0, 3);
@@ -20742,10 +20863,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'rankcasal' || comando === 'rankdupla') {
           const vistos = new Set();
           const lista = [];
-          for (const [jid, jogador] of Object.entries(RPG)) {
+          // Dedupe por pessoa: numero+LID do mesmo casal nao entram 2x.
+          for (const { jid, jog: jogador } of entradasRankNpc(sock)) {
             const rel = jogador.relacionamento;
             if (!rel?.parceiro) continue;
-            const chave = [jid, rel.parceiro].sort().join('|');
+            const chave = [chavePessoaRpg(jid, jogador), chavePessoaRpg(rel.parceiro)].sort().join('|');
             if (vistos.has(chave)) continue;
             vistos.add(chave);
             const pontos = totalPontosCasal(rel); const dias = rel.desde ? Math.max(0, Math.floor((Date.now() - rel.desde) / 86400000)) : 0; const pct = Math.min(100, (rel.tipo === 'casamento' ? 85 : 75) + Math.min(10, Math.floor(pontos / 30)) + Math.min(5, Math.floor(dias / 7))); lista.push({ a: jid, b: rel.parceiro, pontos, dias, pct, tipo: rel.tipo });
@@ -21340,14 +21462,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const vistosBomba = new Set([eu]);
           const chavesBomba = new Set([minhaChaveBomba]);
           const preCandidatos = Object.entries(RPG)
-            .filter(([jid, j]) => jid !== remetente && jid !== remetenteAlt && (j.gold || 0) >= 2000)
+            .filter(([jid, j]) => jid !== remetente && jid !== remetenteAlt && (j.gold || 0) >= 2000
+              && !ehIrmao(jid) && !ehSantsNpc(jid) && !ehRegistroNpcOculto(j))
             .sort((a, b) => (b[1].gold || 0) - (a[1].gold || 0))
             .slice(0, 25);
           const candidatos = [];
           for (const [jid] of preCandidatos) {
             // Unifica os equivalentes da vitima antes de debitar dela.
             const registro = await jogadorTerceiroUnificado(sock, jid, remetente, remetenteAlt).catch(() => RPG[jid]);
-            if (!registro || registro === eu || vistosBomba.has(registro)) continue;
+            if (!registro || registro === eu || vistosBomba.has(registro) || ehRegistroNpcOculto(registro)) continue;
             const chave = chavePessoaRpg(jid, registro);
             if (chavesBomba.has(chave)) continue;
             if ((registro.gold || 0) < 2000) continue;
@@ -21398,6 +21521,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           if ([sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(alvo, idBot))) { await responderGold('👻 Comigo não, espertinho! Meu Gold ninguém leva.'); return; }
+          if (ehIrmao(alvo)) { await responderGold('🌑 O Gold do meu irmão ninguém leva, espertinho!'); return; }
           if (espera > 0 && !((eu.inventario?.passeassalto || 0) > 0)) {
             await responderGold(`🦹 A Sants está vigiando. Tente roubar Gold de novo em ${Math.ceil(espera / 60000)} min.`);
             return;
@@ -23544,8 +23668,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'rankdungeon') {
-          const lista = Object.entries(RPG)
-            .map(([jid, j]) => ({ jid, feitas: j.dungeonsFeitas || 0 }))
+          const lista = entradasRankNpc(sock)
+            .map(({ jid, jog: j }) => ({ jid, feitas: j.dungeonsFeitas || 0 }))
             .filter((item) => item.feitas > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10)
             .sort((a, b) => b.feitas - a.feitas)
             .slice(0, 10);
@@ -27556,7 +27680,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // versao nova crashar em loop ao subir, o start.sh volta pra ca.
         let commitAnterior = null;
         try { commitAnterior = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: __dirname, timeout: 10000 })).stdout.trim() || null; } catch {}
-        try { fs.writeFileSync(ARQ_ATUALIZACAO_PENDENTE, JSON.stringify({ anterior: commitAnterior, novo: null, quando: Date.now() })); } catch {}
+        try { escreverJsonAtomico(ARQ_ATUALIZACAO_PENDENTE, { anterior: commitAnterior, novo: null, quando: Date.now() }); } catch {}
         try {
           let stdout;
           // fetch + reset --hard (em vez de só git pull): garante que o código
@@ -27577,7 +27701,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           try { salvarRpg(CAMINHO_RPG, RPG); salvarConfig(); salvarChoicesAtivos(); } catch {}
           try {
             const commitNovo = (await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: __dirname, timeout: 10000 })).stdout.trim();
-            fs.writeFileSync(ARQ_ATUALIZACAO_PENDENTE, JSON.stringify({ anterior: commitAnterior, novo: commitNovo, quando: Date.now() }));
+            escreverJsonAtomico(ARQ_ATUALIZACAO_PENDENTE, { anterior: commitAnterior, novo: commitNovo, quando: Date.now() });
           } catch {}
           await responder(`✅ Atualizado!\n${String(stdout).trim().slice(0, 500)}\nReiniciando...`);
           setTimeout(() => process.exit(0), 1500);
