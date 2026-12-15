@@ -15220,6 +15220,14 @@ async function iniciar() {
           if (urlB) pendenteB = { busca: `https://www.${urlB}`, quando: Date.now() };
         }
         console.log('Play botão (entrada):', formatoB, 'pendente:', !!pendenteB);
+        if (!pendenteB) {
+          // Card expirado ou de antes de um restart sem pendente salvo:
+          // antes o clique caia no vazio (sem musica, sem erro no
+          // diagnostico). Agora avisa e registra.
+          console.error('Play botão sem pendente (card expirado?):', formatoB);
+          await sock.sendMessage(chatId, { text: `🎵 Esse card do play expirou, manda ${PREFIXO}play <música> de novo que eu busco outra vez 👻` }, { quoted: msg }).catch(() => {});
+          return;
+        }
         if (pendenteB) {
           playPendente.delete(chatId);
           if (CONFIG.playPendente?.[chatId]) { delete CONFIG.playPendente[chatId]; salvarConfig(); }
@@ -19959,7 +19967,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               }));
             const ranqueadosPlay = ehLinkPlay ? candidatosPlay : rankearCandidatos(busca, candidatosPlay);
             if (ranqueadosPlay.length) infoPlay = ranqueadosPlay[0];
-          } catch {}
+          } catch (eBuscaPlay) {
+            console.error('Play busca falhou:', String(eBuscaPlay.stderr || eBuscaPlay.message || eBuscaPlay).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180));
+          }
           playPendente.set(chatId, { busca: infoPlay?.url || busca, quando: Date.now() });
           CONFIG.playPendente = CONFIG.playPendente || {};
           CONFIG.playPendente[chatId] = playPendente.get(chatId); salvarConfig();
@@ -19975,7 +19985,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const chaveCachePlay = crypto.createHash('sha1').update(busca.toLowerCase().trim()).digest('hex');
         const dirCachePlay = path.join(__dirname, 'musicas-cache');
         try {
-          const arqCache = formatoPlay === 'audio' ? fs.readdirSync(dirCachePlay).find((f) => f.startsWith(chaveCachePlay) && !f.endsWith('.json')) : null;
+          const arqCache = formatoPlay === 'audio' ? fs.readdirSync(dirCachePlay).find((f) => f.startsWith(chaveCachePlay) && !f.endsWith('.json') && fs.statSync(path.join(dirCachePlay, f)).size > 1024) : null;
           if (arqCache) {
             let metaCache = {};
             try { metaCache = JSON.parse(fs.readFileSync(path.join(dirCachePlay, `${chaveCachePlay}.json`), 'utf8')); } catch {}
@@ -20029,9 +20039,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               ? ['-f', 'bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b', '--merge-output-format', 'mp4']
               : ehSoundCloud
                 ? ['-f', 'bestaudio[ext=mp3]/bestaudio[ext=m4a]/bestaudio', '--ignore-errors']
-                : ['-f', 'bestaudio/best', '-x', '--audio-format', 'm4a'];
+                : ['-f', 'bestaudio[ext=m4a]/bestaudio/best', '-x', '--audio-format', 'm4a', '--audio-quality', '128K'];
             const saida = ['--write-info-json', '-o', `${base}.%(ext)s`, fonte];
-            const opts = { timeout: 60000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
+            const opts = { timeout: formatoPlay === 'video' ? 240000 : 180000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
             const rodarYt = (argsYt) => new Promise((resolveYt, rejectYt) => {
               const procYt = spawn('yt-dlp', argsYt, { env: opts.env });
               let erroYt = ''; let ultimoPct = -1; let ultimoEdit = 0;
@@ -20056,15 +20066,41 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 else { const eYt = new Error(erroYt.split('\n')[0] || `yt-dlp ${codeYt}`); eYt.stderr = erroYt; rejectYt(eYt); }
               });
             });
-            try {
-              await rodarYt([ ...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s', ...formato, ...(ehSoundCloud ? [] : ['--js-runtimes', 'node']), ...saida]);
-            } catch (e) {
-              if (!ehSoundCloud && /no such option|unrecognized arguments|js-runtimes/i.test(`${e.stderr || ''} ${e.message}`)) {
-                await rodarYt([ ...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s', ...formato, ...saida]);
-              } else {
-                throw e;
+            // Tentativas: normal; sem --js-runtimes se o yt-dlp for velho;
+            // outro cliente do YouTube se bloquear (igual o #yt ja fazia e
+            // o #play nao); sem cookies se o cookies.txt venceu (login/403).
+            // Retry so se a falha foi rapida: timeout longo nao repete igual.
+            const baseArgsYt = [...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s', ...formato];
+            const tentativasYt = ehSoundCloud
+              ? [[]]
+              : [
+                ['--js-runtimes', 'node'],
+                ['--js-runtimes', 'node', '--extractor-args', 'youtube:player_client=android_vr,mweb,ios'],
+                ['--js-runtimes', 'node', '--no-cookies', '--extractor-args', 'youtube:player_client=android_vr,mweb,ios'],
+              ];
+            let erroYtFinal = null;
+            for (let iYt = 0; iYt < tentativasYt.length; iYt++) {
+              const inicioYt = Date.now();
+              try {
+                await rodarYt([...baseArgsYt, ...tentativasYt[iYt], ...saida]);
+                erroYtFinal = null;
+                break;
+              } catch (e) {
+                erroYtFinal = e;
+                const detalheYt = `${e.stderr || ''} ${e.message || ''}`;
+                if (!ehSoundCloud && iYt === 0 && /no such option|unrecognized arguments|js-runtimes/i.test(detalheYt)) {
+                  limparTemp();
+                  await rodarYt([...baseArgsYt, ...saida]);
+                  erroYtFinal = null;
+                  break;
+                }
+                const bloqueioYt = /403|forbidden|sign in|login|cookies|po token|not a bot|confirm you|age|private|unavailable|format.*not available|no video formats/i.test(detalheYt);
+                if (ehSoundCloud || !bloqueioYt || Date.now() - inicioYt > 120000) throw e;
+                console.error('Play yt-dlp bloqueado, tentando outro cliente:', detalheYt.split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
+                limparTemp();
               }
             }
+            if (erroYtFinal) throw erroYtFinal;
             if (!achaArquivo()) throw new Error('yt-dlp não gerou arquivo');
           };
           // Audius (opcional, PLAY_AUDIUS=1): só uploads de usuários, então
@@ -20201,16 +20237,23 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (msgBaixando?.key) sock.sendMessage(chatId, { text: `${formatoPlay === 'video' ? '🎬 Baixando o vídeo...' : '🎵 Baixando o áudio... 🎧'}\n🏮🏮🏮🏮🏮 100% 👻`, edit: msgBaixando.key }).catch(() => {});
           const ext = path.extname(nomeArquivo).toLowerCase();
           const mimetype = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg; codecs=opus', '.opus': 'audio/ogg; codecs=opus' }[ext] || 'audio/mpeg';
-          if (formatoPlay === 'video') {
-            await sock.sendMessage(chatId, { video: fs.readFileSync(arquivo), mimetype: 'video/mp4', caption: `🎬 *${tituloMusica}*` }, { quoted: msg.__quoted || msg });
-          } else if (formatoPlay === 'documento') {
-            await sock.sendMessage(chatId, { document: fs.readFileSync(arquivo), mimetype, fileName: `${String(tituloMusica).slice(0, 50)}${ext}` }, { quoted: msg.__quoted || msg });
-          } else {
-            await sock.sendMessage(
-              chatId,
-              { audio: fs.readFileSync(arquivo), mimetype, fileName: `${String(tituloMusica).slice(0, 50)}${ext}` },
-              { quoted: msg.__quoted || msg },
-            );
+          const bufferPlay = fs.readFileSync(arquivo);
+          const nomePlay = `${String(tituloMusica).slice(0, 50)}${ext}`;
+          try {
+            if (formatoPlay === 'video') {
+              await sock.sendMessage(chatId, { video: bufferPlay, mimetype: 'video/mp4', caption: `🎬 *${tituloMusica}*` }, { quoted: msg.__quoted || msg });
+            } else if (formatoPlay === 'documento') {
+              await sock.sendMessage(chatId, { document: bufferPlay, mimetype, fileName: nomePlay }, { quoted: msg.__quoted || msg });
+            } else {
+              await sock.sendMessage(
+                chatId,
+                { audio: bufferPlay, mimetype, fileName: nomePlay },
+                { quoted: msg.__quoted || msg },
+              );
+            }
+          } catch (eEnvioPlay) {
+            console.error('Play envio falhou, tentando documento:', eEnvioPlay?.message || eEnvioPlay);
+            await sock.sendMessage(chatId, { document: bufferPlay, mimetype: formatoPlay === 'video' ? 'video/mp4' : mimetype, fileName: nomePlay }, { quoted: msg.__quoted || msg });
           }
           try {
             fs.mkdirSync(dirCachePlay, { recursive: true });
@@ -20235,8 +20278,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }, espera * 1000));
           }
         } catch (e) {
-          console.error('Erro no play:', e.message);
-          await responder('⚠️ Não achei essa música com o título certo. Tente incluir o nome do artista ou mande o link do YouTube.');
+          const detalhePlay = String(e.stderr || e.message || '').split('\n').filter(Boolean).slice(-2).join(' | ').slice(0, 300);
+          console.error('Erro no play:', detalhePlay || e.message);
+          if (/timeout/i.test(String(e.message || ''))) {
+            await responder('⚠️ O download demorou demais e eu cancelei pra não travar. Tenta de novo que costuma ir 👻');
+          } else if (/403|forbidden|sign in|login|cookies|po token|not a bot|confirm you/i.test(detalhePlay)) {
+            await responder('⚠️ O YouTube bloqueou esse download agora. Tenta de novo daqui a pouco ou manda outra versão/link 👻');
+          } else {
+            await responder('⚠️ Não achei essa música com o título certo. Tente incluir o nome do artista ou mande o link do YouTube.');
+          }
         } finally {
           // Limpa os arquivos temporários do download.
           limparTemp();
