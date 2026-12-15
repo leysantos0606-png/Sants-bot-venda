@@ -142,7 +142,7 @@ import {
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
   tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
   efeitosHabilidadeClasse, bonusHabilidadeClasse, textoHabilidadeClasse,
-  RACAS_RPG, ESTAGIOS_RACA, RACA_INICIAL_RPG, CUSTO_TROCA_RACA_RPG, custoTrocaRaca, racaDoJogador, bonusRaca, textoRacasRpg, textoNascimentoRaca, chanceNascimentoRaca, chanceTrocaRaca, sortearRacaTroca, migrarRacasNascimentoRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca,
+  RACAS_RPG, ESTAGIOS_RACA, RACA_INICIAL_RPG, CUSTO_TROCA_RACA_RPG, custoTrocaRaca, racaDoJogador, bonusRaca, textoRacasRpg, textoNascimentoRaca, chanceNascimentoRaca, chanceTrocaRaca, sortearRacaTroca, migrarRacasNascimentoRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca, encontrarRaca,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18917,7 +18917,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -19099,6 +19099,43 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           guardadas.push(idClasse);
           salvarRpgAgora();
           await responder(`✅ ${CLASSES_RPG[idClasse].emoji} *${CLASSES_RPG[idClasse].nome}* restaurada e guardada pra @${alvo.split('@')[0]}! Ela troca com #trocarclasse.`, { mentions: [alvo] });
+          return;
+        }
+        if (['darraca', 'darraça'].includes(comando)) {
+          // Comando de dono/subdona: define a raça da pessoa direto, sem
+          // sorteio e sem custo (não consome a troca grátis dela).
+          // Uso: #darraca @pessoa <raça> [estágio 1-4] — sem @, é em si mesmo.
+          if (!souDonoOuSub) { await responder('👑 Só o dono e a subdona dão raça pra alguém.'); return; }
+          const alvoMencionado = extrairAlvo(msg, partes);
+          const alvo = alvoMencionado || remetente;
+          // Sem menção, os argumentos começam na raça; com menção/número,
+          // o primeiro argumento é a pessoa e a raça vem depois.
+          const resto = (alvoMencionado ? (partes || []).slice(2) : (partes || []).slice(1)).filter(Boolean);
+          let estagioDar = 1;
+          const ultimo = resto[resto.length - 1];
+          if (resto.length > 1 && /^[1-4]$/.test(String(ultimo || ''))) { estagioDar = Number(ultimo); resto.pop(); }
+          const nomeRacaArg = resto.join(' ').trim();
+          const idRacaDar = encontrarRaca(nomeRacaArg);
+          if (!idRacaDar) { await responder('🧬 Use: #darraca @pessoa <raça> [estágio 1-4]\nEx.: #darraca @pessoa demônio 1\nRaças: ' + Object.values(RACAS_RPG).map((r) => r.nome).join(', ')); return; }
+          const outro = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
+          const antesDar = racaDoJogador(outro);
+          const statsAntesDar = estatisticasRpg(outro);
+          const pctHpDar = statsAntesDar.hpMax > 0 && Number.isFinite(outro.hpAtual) ? Math.min(1, Math.max(0, outro.hpAtual / statsAntesDar.hpMax)) : 1;
+          const pctManaDar = statsAntesDar.manaMax > 0 && Number.isFinite(outro.manaAtual) ? Math.min(1, Math.max(0, outro.manaAtual / statsAntesDar.manaMax)) : 1;
+          outro.raca = idRacaDar;
+          outro.racaEstagio = estagioDar;
+          outro.racaNascimentoPendente = false;
+          // Registro legado sem nascimento marcado: marca pra migração de
+          // estreia não sortear outra raça por cima da que foi dada.
+          if (!RACAS_RPG[outro.racaNascimento]) outro.racaNascimento = idRacaDar;
+          const statsDar = estatisticasRpg(outro);
+          outro.hpAtual = Math.max(1, Math.round(statsDar.hpMax * pctHpDar));
+          outro.manaAtual = Math.round(statsDar.manaMax * pctManaDar);
+          outro.ultimoRegen = Date.now();
+          carimbarRpg(outro);
+          salvarRpgAgora();
+          const novaDar = racaDoJogador(outro);
+          await responder(`🧬👑 ${novaDar.raca.emoji} @${alvo.split('@')[0]} agora é *${novaDar.nomeEstagio}* (estágio ${novaDar.estagio}/4)!\n${antesDar.raca.emoji} Antes: *${antesDar.nomeEstagio}* (estágio ${antesDar.estagio}/4)\n✨ Habilidades: ${novaDar.habilidades.map((h) => `${h.emoji} ${h.nome}`).join(' · ')}\n🔺 Evolução: ${novaDar.raca.estagios.join(' → ')}${novaDar.estagio < 4 ? `\nEvolui com *#evoluirraca* (próximo: nível ${ESTAGIOS_RACA[novaDar.estagio].nivel} + ${ESTAGIOS_RACA[novaDar.estagio].custo.toLocaleString('pt-BR')} moedas).` : '\n👑 Estágio MÁXIMO da raça!'}`, { mentions: [alvo] });
           return;
         }
         if (['racas', 'raças', 'minharaca', 'minharaça'].includes(comando)) {

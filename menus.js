@@ -871,6 +871,8 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃   ↳ Dar Gold para uma pessoa',
       '┃ ⌁ !removegold @pessoa <quantidade>',
       '┃   ↳ Tirar Gold de uma pessoa',
+      '┃ ⌁ !darraca @pessoa <raça> [estágio]',
+      '┃   ↳ Dar uma raça direto pra pessoa (sem sorteio)',
     ]),
     ...rodapeMenu(),
   ].join('\n'), prefixo);
