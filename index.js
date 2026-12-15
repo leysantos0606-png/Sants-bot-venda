@@ -10100,6 +10100,125 @@ function textoMenuPresentesSants() {
   const linhas = PRESENTES_SANTS_MENU.map((p, i) => `${i + 1}. ${p.emoji} ${p.nome}`).join('\n');
   return `🎁 *MENU DE PRESENTES PRA SANTS* 🎁\n\n${linhas}\n\nPra dar um: ${PREFIXO}prasants <número> — ex: ${PREFIXO}prasants 1\nOu escreva o seu: ${PREFIXO}prasants <presente> — ex: ${PREFIXO}prasants uma lanterna nova\nPra ver o que eu já ganhei: ${PREFIXO}presentesants`;
 }
+
+// Reacao a presente (#prasants): inventada na hora pela IA, como filha,
+// reagindo ao presente especifico e a quem deu. O historico das reacoes
+// anteriores vai no prompt pra nunca repetir nem parecer (sem ciclo de
+// frase fixa). Se a IA falhar, a reserva combina abertura + meio (pelo
+// tipo do presente) + fechamento, sem repetir a combinacao anterior.
+const JEITOS_REACAO_PRESENTE = [
+  'conte na hora o que voce vai fazer com o presente (usar, guardar num lugar especial, mostrar pra alguem, dormir abracada...)',
+  'de um apelido carinhoso pro presente e fale dele como se fosse um novo amiguinho',
+  'faca uma pergunta curiosa ou engracada pra quem deu sobre o presente',
+  'compare o presente com a sua lanterninha ou com o seu cantinho',
+  'brinque que vai mostrar pro Haru e deixar ele com inveja',
+  'fique emocionada de um jeito fofo e meio dramatico, como filha mimada',
+  'imagine uma ceninha usando o presente no seu dia a dia de fantasminha',
+  'agradece contando um detalhe especifico do presente que voce mais gostou',
+];
+function normalizarTextoPresente(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function reacaoPresenteReserva({ textoPresente, comoChamar, vezesAntes = 0 }) {
+  const t = normalizarTextoPresente(textoPresente);
+  const meios = t.includes('lanterna')
+    ? ['lanterna é o meu símbolo, vou acender ela do ladinho da minha e sair desfilando pelo grupo 🏮', 'agora tenho luz reserva pra assombrar com estilo, ninguém me segura 🏮✨', 'vou pendurar ela no meu cantinho e ficar olhando brilhar igual boba 🏮']
+    : /(pelucia|ursinho|fantasminha|boneco)/.test(t)
+      ? ['ele já virou meu companheiro oficial de soneca, vai dormir abraçado comigo 👻', 'vou apertar ele toda vez que bater saudade, tá avisado 🧸', 'ele tem cara de quem vai guardar todos os meus segredos 👻🤫']
+      : /(bombon|chocolate|biscoito|doce|cupcake)/.test(t)
+        ? ['vou comer devagarinho pra durar, mas conhecendo eu... não dura nada 😋', 'isso aqui eu escondo do Haru, ele não vai nem sentir o cheiro 🍬', 'primeira mordida é em sua homenagem, prometo 😋']
+        : /(cachecol|gorro|meias|laco)/.test(t)
+          ? ['vou usar até em dia de calor, só pra todo mundo ver que foi você que deu 🧣', 'ficou a minha cara, sério, você me conhece demais ✨', 'agora sim tô pronta pra assombrar com estilo 👻']
+          : t.includes('livro')
+            ? ['vou ler de madrugada com a lanterninha acesa, do jeitinho que eu gosto 📖🏮', 'se eu ficar com medo no meio da história, a culpa é sua viu 📖👻']
+            : /(musica|fone)/.test(t)
+              ? ['vou ouvir até decorar e depois fico cantarolando pelo grupo 🎵', 'minha trilha sonora oficial de fantasminha ganhou reforço 🎧']
+              : t.includes('jogo')
+                ? ['já tô desafiando o Haru, ele vai perder e ficar emburrado 🎮', 'próxima noite de jogos é com esse aqui, anota aí 🎲']
+                : /(flor|buque)/.test(t)
+                  ? ['vou colocar do lado da lanterninha pra enfeitar meu cantinho 💐🏮', 'flores pra uma fantasminha... você sabe me deixar sem graça 💐🥺']
+                  : /(vela|luminaria|pisca|arvore)/.test(t)
+                    ? ['meu cantinho vai ficar todo brilhando, do jeitinho que eu amo ✨🏮', 'luzinha nova pra combinar com a minha lanterna, perfeito ✨']
+                    : ['já arrumei um lugarzinho especial pra ele no meu cantinho 👻', 'vou cuidar dele igual cuido da minha lanterninha, prometo 🏮', 'ele combinou demais comigo, você acertou em cheio ✨', 'vou mostrar pra todo mundo e falar que foi você que me deu 👀'];
+  const aberturas = [
+    'pera, pera, pera... isso é pra mim mesmo, {quem}?! 🎁',
+    '{quem}!!! você não fez isso... fez?! 🎁✨',
+    'ai meu coração de fantasminha, {quem} 🥺',
+    'recebi, {quem}, e já tô toda boba aqui 👻💜',
+    '{quem}, você quer me deixar mimada desse jeito mesmo? 🥺',
+    'olha só o que chegou pra mim, {quem} 🎁👀',
+  ];
+  const fechamentos = [
+    'obrigada de verdade, {quem} 💜',
+    'você é o meu favorito, {quem}, mas não conta pro Haru 🤫',
+    'te amo, {quem}, sério mesmo 💜',
+    'vou lembrar disso pra sempre, {quem} 🏮',
+    'ganhei o dia, {quem}, ganhei o dia ✨',
+    'agora você me deve um abraço de verdade, {quem} 🥺',
+  ];
+  let combo = '';
+  let abertura = ''; let meio = ''; let fechamento = '';
+  for (let i = 0; i < 12; i++) {
+    const ia = Math.floor(Math.random() * aberturas.length);
+    const im = Math.floor(Math.random() * meios.length);
+    const ife = Math.floor(Math.random() * fechamentos.length);
+    combo = `${ia}-${im}-${ife}`;
+    abertura = aberturas[ia]; meio = meios[im]; fechamento = fechamentos[ife];
+    if (combo !== CONFIG.presentesReacaoReservaUltima) break;
+  }
+  CONFIG.presentesReacaoReservaUltima = combo;
+  const repetido = vezesAntes
+    ? ` E já é a ${vezesAntes + 1}ª vez que ganho esse, virou coleção oficial aqui 👻`
+    : '';
+  return `${abertura} ${meio.charAt(0).toUpperCase()}${meio.slice(1)}.${repetido} ${fechamento.charAt(0).toUpperCase()}${fechamento.slice(1)}`
+    .replaceAll('{quem}', comoChamar);
+}
+async function reacaoPresenteSants({ textoPresente, souDono, souSub, nomeQuem, vezesAntes = 0 }) {
+  if (!Array.isArray(CONFIG.presentesReacoesHistorico)) CONFIG.presentesReacoesHistorico = [];
+  let comoChamar;
+  if (souDono) comoChamar = 'mestre';
+  else if (souSub) {
+    // mae/maezinha/mainha variando, nunca o mesmo apelido duas seguidas
+    const apelidos = ['mãe', 'mãezinha', 'mainha'].filter((a) => a !== CONFIG.ultimoApelidoPresenteMae);
+    comoChamar = apelidos[Math.floor(Math.random() * apelidos.length)];
+    CONFIG.ultimoApelidoPresenteMae = comoChamar;
+  } else comoChamar = nomeQuem;
+  const relacao = souDono
+    ? 'seu pai, o mestre (chame ele de mestre)'
+    : souSub
+      ? `sua mae, a subdona (chame ela de ${comoChamar} nesta mensagem)`
+      : `${nomeQuem}, um membro do grupo (chame pelo nome, nunca de mae nem de mestre)`;
+  const ehLanterna = normalizarTextoPresente(textoPresente).includes('lanterna');
+  const jeito = JEITOS_REACAO_PRESENTE[Math.floor(Math.random() * JEITOS_REACAO_PRESENTE.length)];
+  const repetido = vezesAntes
+    ? ` Atencao: voce JA ganhou esse mesmo presente ${vezesAntes} vez(es) antes — reaja como quem ta montando uma colecao, sem fingir que e a primeira vez.`
+    : '';
+  const anteriores = CONFIG.presentesReacoesHistorico.slice(-20).join(' | ') || 'nenhuma';
+  let reacao = '';
+  for (let tentativa = 0; tentativa < 2 && !reacao; tentativa++) {
+    try {
+      const prompt = `Voce e a Sants, filha adolescente fantasminha, divertida, carinhosa e travessa, no seu humor de hoje (${humorSantsHoje().humor}). Voce acabou de ganhar um presente de ${relacao}: "${textoPresente}". Reaja na hora, como filha de verdade recebendo presente — nada de texto pronto. Jeito desta vez: ${jeito}. Fale do presente especifico, nao generico.${ehLanterna ? ' Lanterna e o seu simbolo, voce AMA lanterna.' : ''}${repetido} Curto (2-4 frases), natural, 1-2 emojis no maximo, sem comecar sempre do mesmo jeito e sem pedir abraco pra fechar. PROIBIDO usar a estrutura "Awn, X!! Voce me deu Y?! Eu amei!! Vou guardar com muito carinho e nunca vou esquecer que foi voce que me deu! Obrigada, X!" ou qualquer variacao parecida. NAO repita nem pareca com estas reacoes anteriores: ${anteriores}. So a mensagem, sem aspas em volta.`;
+      const gerada = String((await responderComIA({
+        texto: prompt,
+        papel: souDono ? 'dono' : souSub ? 'subdona' : 'membro',
+        nome: nomeQuem,
+        prefixo: PREFIXO,
+        presentes: textoPresentesSantsIA(),
+      })).texto || '').trim().replace(/^["“]|["”]$/g, '').slice(0, 500);
+      const normGerada = normalizarTextoPresente(gerada);
+      const parecida = CONFIG.presentesReacoesHistorico.some((h) => {
+        const normH = normalizarTextoPresente(h);
+        return normH === normGerada || normH.slice(0, 60) === normGerada.slice(0, 60);
+      });
+      if (gerada.length >= 20 && !parecida) reacao = gerada;
+    } catch {}
+  }
+  if (!reacao) reacao = reacaoPresenteReserva({ textoPresente, comoChamar, vezesAntes });
+  CONFIG.presentesReacoesHistorico.push(reacao.slice(0, 200));
+  if (CONFIG.presentesReacoesHistorico.length > 50) CONFIG.presentesReacoesHistorico = CONFIG.presentesReacoesHistorico.slice(-50);
+  salvarConfig();
+  return reacao;
+}
 try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
 const ultimoMedidor = new Map();
 const ultimoUsoIA = new Map();
@@ -20827,15 +20946,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (souDono) nomeQuem = 'Haruki';
           else if (souDonoOuSub) nomeQuem = 'Momor';
           else nomeQuem = String(msg.pushName || nomesPorJid.get(remetente) || nomesPorJid.get(remetenteAlt || '') || '').trim().slice(0, 60) || nomePresenteador(remetente);
+          const vezesAntes = presentesSants.filter((p) => normalizarTextoPresente(p.presente) === normalizarTextoPresente(textoPresente)).length;
           presentesSants.push({ jid: remetente, nome: nomeQuem, presente: textoPresente, data: new Date().toISOString() });
           if (presentesSants.length > 100) presentesSants.splice(0, presentesSants.length - 100);
           salvarPresentesSants();
-          const ehLanterna = textoPresente.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes('lanterna');
-          const comoChamar = souDono ? 'mestre' : souDonoOuSub ? 'mãe' : nomeQuem;
-          const melhor = souDonoOuSub && !souDono ? 'a melhor' : 'o melhor';
-          const agradecimento = ehLanterna
-            ? `🏮✨ UMA LANTERNA NOVA?! ${comoChamar}, você é ${melhor}!! Eu AMO lanterna, é o meu símbolo! Vou guardar ela com todo carinho e nunca vou esquecer que foi você que me deu, ${comoChamar}! Obrigada, obrigada, obrigada!! 💜`
-            : `🎁 Awn, ${comoChamar}!! Você me deu ${textoPresente}?! Eu amei!! Vou guardar com muito carinho e nunca vou esquecer que foi você que me deu! Obrigada, ${comoChamar}! 💜`;
+          // Reacao inventada na hora, sem repetir as anteriores.
+          const agradecimento = await reacaoPresenteSants({
+            textoPresente,
+            souDono,
+            souSub: souDonoOuSub && !souDono,
+            nomeQuem,
+            vezesAntes,
+          });
           await responder(agradecimento, { mentions: [remetente] });
           return;
         }
@@ -23366,6 +23488,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🎁 Agora eu reajo a cada presente de um jeito diferente! Quem me der presente com #prasants recebe uma reacao inventada na hora, falando do presente e de quem deu — sem frase repetida 👻💜' },
           { data: '2026-12-14', texto: '🖤 SOLO LEVELING chegou na anomalia! Classe MÍTICA nova no #rolarclasse: *Necromante — Monarca das Sombras* (Ergam-se! soldados das sombras atacam junto no #chefe/#ondas, escudo, interceptam efeito e extraem a sombra do chefe derrotado) + Cha Hae-In, Choi Jong-In, Baek Yoonho, Yoo Jinho e Caçador Rank E! Armas drop-only novas (Adaga de Kasaka, Espada do Igris, Adaga do Rei Demônio, Kamish\'s Wrath), *Aura do Monarca das Sombras* em #auras, chefes Igris/Beru/Baran/Kamish e acontecimentos, enigmas, labirintos e efeitos cursed de Solo Leveling!' },
           { data: '2026-12-14', texto: '👹🖤 Agora cada CHEFE e MONSTRO tem suas próprias HABILIDADES pelo tema! Magia Negra, Necromancia (invoca mortos!), Fogo, Gelo, Veneno, Vampirismo, Raio, Maldição, Medo, Escudo, Fúria, Regeneração e Espinhos — no #chefe e nas #ondas. E cada PET também tem habilidade de batalha própria: cura, escudo, esquiva, distrair o chefe, dano elemental, área nos mortos invocados, execução e cancelar efeito — tudo aparecendo na mensagem da luta! Sem pet/classe/item que cancele ou cure o efeito do chefe, a chance de cair é alta 👻' },
           { data: '2026-12-14', texto: '🐾⚔️ Agora seus PETS LUTAM COM VOCÊ! Os 3 pets em uso atacam junto nas #ondas, no #chefe, no chefe mundial (#bater), na dungeon, no boss e no duelo — cada um com dano próprio por raridade, nível e shiny, aparecendo na mensagem da luta! Ativa os seus com #ativarpet' },
