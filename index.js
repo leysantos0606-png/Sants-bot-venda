@@ -142,7 +142,7 @@ import {
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
   tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
   efeitosHabilidadeClasse, bonusHabilidadeClasse, textoHabilidadeClasse,
-  RACAS_RPG, ESTAGIOS_RACA, racaDoJogador, bonusRaca, encontrarRaca, textoRacasRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca,
+  RACAS_RPG, ESTAGIOS_RACA, RACA_INICIAL_RPG, CUSTO_TROCA_RACA_RPG, custoTrocaRaca, racaDoJogador, bonusRaca, encontrarRaca, textoRacasRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -8846,7 +8846,7 @@ async function cardStatusRpg(jog, nomeJogador) {
     return `<g transform="translate(${x} 250)"><circle cx="65" cy="65" r="60" fill="#1f2937" stroke="${cor}" stroke-width="4"/>${img ? `<clipPath id="st-${id}"><circle cx="65" cy="65" r="56"/></clipPath><image href="data:image/jpeg;base64,${img.toString('base64')}" x="9" y="9" width="112" height="112" clip-path="url(#st-${id})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="65" y="86" text-anchor="middle" font-size="56" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc((nomeLimpo[0] || 'P').toUpperCase())}</text>`}<text x="65" y="152" text-anchor="middle" font-size="19" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 15))}</text><text x="65" y="176" text-anchor="middle" font-size="17" fill="${cor}" font-family="sans-serif">Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' SHINY' : ''}</text></g>`;
   }).join('');
   const linha = (y, rotulo, valor, cor = '#ffffff') => `<text x="320" y="${y}" font-size="26" fill="#9ca3af" font-family="sans-serif">${rotulo}</text><text x="490" y="${y}" font-size="28" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(valor)}</text>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="88" text-anchor="middle" font-size="42" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="6">STATUS</text><circle cx="175" cy="300" r="105" fill="#111827" stroke="${corClasse}" stroke-width="6"/><text x="175" y="268" text-anchor="middle" font-size="26" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">NIVEL</text><text x="175" y="348" text-anchor="middle" font-size="84" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${stats.nivel}</text><text x="175" y="465" text-anchor="middle" font-size="34" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 18))}</text><text x="175" y="508" text-anchor="middle" font-size="24" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${esc(classe ? semEmoji(classe.nome) : 'sem classe')}</text><text x="175" y="540" text-anchor="middle" font-size="20" fill="#9ca3af" font-family="sans-serif">${esc(classe ? semEmoji(textoRaridade(classe.raridade)).toUpperCase() : '#rolarclasse')}</text><text x="175" y="578" text-anchor="middle" font-size="22" font-weight="bold" fill="#e9d5ff" font-family="sans-serif">${esc(racaCard ? semEmoji(racaCard.nomeEstagio).slice(0, 24) : 'sem raca')}</text><text x="175" y="606" text-anchor="middle" font-size="18" fill="#9ca3af" font-family="sans-serif">${esc(racaCard ? `RACA ESTAGIO ${racaCard.estagio}/4` : '#racas')}</text>${linha(235, 'HP / Mana', `${stats.hpMax} / ${stats.manaMax}`)}${linha(290, 'Ataque', String(stats.ataque))}${linha(345, 'Defesa', String(stats.defesa))}${linha(400, 'Critico', `${stats.critico}%`)}${linha(470, 'Aura', aura ? semEmoji(aura.nome).slice(0, 22) : 'nenhuma')}${linha(525, 'Espada', arma ? semEmoji(arma.nome).slice(0, 22) : 'nenhuma')}${linha(595, 'Moedas', (jog.moedas || 0).toLocaleString('pt-BR'), '#fde68a')}${linha(650, 'Gold', (jog.gold || 0).toLocaleString('pt-BR'), '#fbbf24')}<text x="955" y="215" text-anchor="middle" font-size="24" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">PETS EM USO</text>${petsSvg}<text x="955" y="540" text-anchor="middle" font-size="21" fill="#6b7280" font-family="sans-serif">#pet pra ver de perto</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="88" text-anchor="middle" font-size="42" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="6">STATUS</text><circle cx="175" cy="300" r="105" fill="#111827" stroke="${corClasse}" stroke-width="6"/><text x="175" y="268" text-anchor="middle" font-size="26" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">NIVEL</text><text x="175" y="348" text-anchor="middle" font-size="84" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${stats.nivel}</text><text x="175" y="465" text-anchor="middle" font-size="34" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 18))}</text><text x="175" y="508" text-anchor="middle" font-size="24" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${esc(classe ? semEmoji(classe.nome) : 'sem classe')}</text><text x="175" y="540" text-anchor="middle" font-size="20" fill="#9ca3af" font-family="sans-serif">${esc(classe ? semEmoji(textoRaridade(classe.raridade)).toUpperCase() : '#rolarclasse')}</text><text x="175" y="578" text-anchor="middle" font-size="22" font-weight="bold" fill="#e9d5ff" font-family="sans-serif">${esc(racaCard ? semEmoji(racaCard.nomeEstagio).slice(0, 24) : 'Humano')}</text><text x="175" y="606" text-anchor="middle" font-size="18" fill="#9ca3af" font-family="sans-serif">${esc(racaCard ? `RACA ESTAGIO ${racaCard.estagio}/4` : '#racas')}</text>${linha(235, 'HP / Mana', `${stats.hpMax} / ${stats.manaMax}`)}${linha(290, 'Ataque', String(stats.ataque))}${linha(345, 'Defesa', String(stats.defesa))}${linha(400, 'Critico', `${stats.critico}%`)}${linha(470, 'Aura', aura ? semEmoji(aura.nome).slice(0, 22) : 'nenhuma')}${linha(525, 'Espada', arma ? semEmoji(arma.nome).slice(0, 22) : 'nenhuma')}${linha(595, 'Moedas', (jog.moedas || 0).toLocaleString('pt-BR'), '#fde68a')}${linha(650, 'Gold', (jog.gold || 0).toLocaleString('pt-BR'), '#fbbf24')}<text x="955" y="215" text-anchor="middle" font-size="24" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">PETS EM USO</text>${petsSvg}<text x="955" y="540" text-anchor="middle" font-size="21" fill="#6b7280" font-family="sans-serif">#pet pra ver de perto</text></svg>`;
   return svgParaPng(svg, 'status');
 }
 
@@ -9382,7 +9382,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const nomeEq = (id) => (id && LOJA_RPG[id] ? LOJA_RPG[id].nome : 'nenhum');
       const ativos = (jog.anomaliaLoja?.petsAtivos || []).map((id) => LOJA_ANOMALIA.find((i) => i.id === id)?.nome).filter(Boolean);
       const racaAtualIA = racaDoJogador(jog);
-      linhas.push(`QUEM PERGUNTA (dados reais dela agora): saldo ${fmtMoedasIA(jog.moedas)} e ${(jog.gold || 0).toLocaleString('pt-BR')} Gold, nível ${nivelRpg(jog.xp || 0)}, classe ${classeAtual ? `${classeAtual.emoji} ${classeAtual.nome}` : 'nenhuma ainda'}, raça ${racaAtualIA ? `${racaAtualIA.raca.emoji} ${racaAtualIA.nomeEstagio} (estágio ${racaAtualIA.estagio}/4, habilidades: ${racaAtualIA.habilidades.map((h) => h.nome).join(', ')})` : 'nenhuma ainda (1ª escolha grátis em #racas)'}, pets em uso: ${ativos.join(', ') || 'nenhum'} (tem ${petsQueTem.size} no total), arma ${nomeEq(eq.arma)}, armadura ${nomeEq(eq.armadura)}, acessório ${nomeEq(eq.acessorio)}, aura ${jog.auraAtiva && AURAS[jog.auraAtiva] ? AURAS[jog.auraAtiva].nome : 'nenhuma'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
+      linhas.push(`QUEM PERGUNTA (dados reais dela agora): saldo ${fmtMoedasIA(jog.moedas)} e ${(jog.gold || 0).toLocaleString('pt-BR')} Gold, nível ${nivelRpg(jog.xp || 0)}, classe ${classeAtual ? `${classeAtual.emoji} ${classeAtual.nome}` : 'nenhuma ainda'}, raça ${racaAtualIA.raca.emoji} ${racaAtualIA.nomeEstagio} (estágio ${racaAtualIA.estagio}/4, habilidades: ${racaAtualIA.habilidades.map((h) => h.nome).join(', ')}; ${custoTrocaRaca(jog) ? 'trocar de raça custa 500.000 moedas' : 'a 1ª troca de raça dela ainda é GRÁTIS'}), pets em uso: ${ativos.join(', ') || 'nenhum'} (tem ${petsQueTem.size} no total), arma ${nomeEq(eq.arma)}, armadura ${nomeEq(eq.armadura)}, acessório ${nomeEq(eq.acessorio)}, aura ${jog.auraAtiva && AURAS[jog.auraAtiva] ? AURAS[jog.auraAtiva].nome : 'nenhuma'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
     } else if (orcamento) {
       linhas.push(`Orçamento citado por quem pergunta: ${fmtMoedasIA(orcamento)}. Recomende o melhor que cabe nisso.`);
     }
@@ -9403,8 +9403,8 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       linhas.push(`EXCLUSIVOS MÍTICOS ÚNICOS (os itens mais fortes do jogo, acima de qualquer pet; na #lojaanomalia):\n${exc.map((it) => `${linhaItemLojaIA(it)} [${donoExclusivoAnomalia(it).replace(/@\d+/g, 'alguém')}]`).join('\n')}`);
     }
     if (topicos.raca || geral) {
-      const racasIA = Object.values(RACAS_RPG).sort((a, b) => b.precoTroca - a.precoTroca);
-      linhas.push(`RAÇAS (a pessoa ESCOLHE a raça em #racas/#raca <nome> — 1ª escolha GRÁTIS, trocar paga o preço da nova e volta pro estágio 1; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus E desbloqueia uma habilidade temática nova da raça, cumulativa (no estágio 4 são 4: ex. vampiro drena sangue, lobisomem fúria da lua cheia, dragão sopro de fogo, demônio chamas infernais, fantasma atravessa o golpe, slime absorve); teto é REI DEMÔNIO e equivalentes, acima do Lorde; bônus e habilidades valem no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}, trocar: ${fmtMoedasIA(r.precoTroca)}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades: ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`).join('\n')}`);
+      const racasIA = Object.values(RACAS_RPG);
+      linhas.push(`RAÇAS (todo mundo já NASCE Humano; trocar de raça em #racas/#raca <nome> — a 1ª troca é GRÁTIS, as seguintes custam 500.000 moedas pra qualquer raça, e trocar volta pro estágio 1; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus E desbloqueia uma habilidade temática nova da raça, cumulativa (no estágio 4 são 4: ex. vampiro drena sangue, lobisomem fúria da lua cheia, dragão sopro de fogo, demônio chamas infernais, fantasma atravessa o golpe, slime absorve); teto é REI DEMÔNIO e equivalentes, acima do Lorde; bônus e habilidades valem no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades: ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`).join('\n')}`);
     }
     if (topicos.classe || topicos.ondas || topicos.chefe || geral) {
       const rank = { mitico: 5, lendario: 4, epico: 3, raro: 2, incomum: 1, comum: 0 };
@@ -13052,10 +13052,34 @@ function fundirRegistrosRpg(principal, outro) {
       principal[cofre] = outro[cofre] || 0;
     }
   }
+  // Raca+estagio+trocas fundem como conjunto (generico pegaria o estagio
+  // maior de uma raca e colaria na outra). Humano estagio 1 sem troca e o
+  // padrao de quem nunca mexeu: perde pra qualquer raca escolhida/evoluida
+  // do outro lado. Duas racas reais diferentes: vale o lado mais recente
+  // (sem carimbo, o principal). Mesma raca: maior estagio (com carimbo, o
+  // do lado recente). Trocas = maior (1a troca gratis gasta num lado nao
+  // ressuscita pelo outro).
+  const camposRaca = new Set(['raca', 'racaEstagio', 'trocasRaca']);
+  const infoRacaFusao = (r) => {
+    const id = RACAS_RPG[r?.raca] ? r.raca : RACA_INICIAL_RPG;
+    const estagio = Math.max(1, Math.min(4, Math.floor(r?.racaEstagio || 1)));
+    const trocas = Math.max(0, Math.floor(Number(r?.trocasRaca) || 0));
+    return { id, estagio, trocas, padrao: id === RACA_INICIAL_RPG && estagio === 1 && trocas === 0 };
+  };
+  const racaPrincipal = infoRacaFusao(principal);
+  const racaOutro = infoRacaFusao(outro);
+  let racaFundida = racaPrincipal;
+  if (racaPrincipal.padrao && !racaOutro.padrao) racaFundida = racaOutro;
+  else if (racaPrincipal.id === racaOutro.id) {
+    racaFundida = { ...racaPrincipal, estagio: outroMaisRecente ? racaOutro.estagio : principalMaisRecente ? racaPrincipal.estagio : Math.max(racaPrincipal.estagio, racaOutro.estagio) };
+  } else if (!racaPrincipal.padrao && !racaOutro.padrao && outroMaisRecente) racaFundida = racaOutro;
+  principal.raca = racaFundida.id;
+  principal.racaEstagio = racaFundida.estagio;
+  principal.trocasRaca = Math.max(racaPrincipal.trocas, racaOutro.trocas);
   // Divida paga nao ressuscita: com carimbo, vale o lado mais recente.
   const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
   for (const [chave, valor] of Object.entries(outro || {})) {
-    if (chavesPar.has(chave)) continue;
+    if (chavesPar.has(chave) || camposRaca.has(chave)) continue;
     if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
     if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
       if (outroMaisRecente) principal[chave] = valor;
@@ -19049,13 +19073,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const novaRaca = RACAS_RPG[idRaca];
           const atualRaca = racaDoJogador(jog);
           if (atualRaca?.id === idRaca) { await responder(`${novaRaca.emoji} Você já é *${atualRaca.nomeEstagio}* (estágio ${atualRaca.estagio}/4)! ${atualRaca.estagio < 4 ? 'Evolui com #evoluirraca.' : 'Estágio máximo — é o teto da raça.'}`); return; }
-          // Trocar de raça: paga o preço da nova, volta pro estágio 1 e perde
-          // a evolução antiga — por isso pede confirmação antes de cobrar.
-          if (atualRaca && !confirmar) {
-            await responder(`🔄 Trocar de ${atualRaca.raca.emoji} *${atualRaca.nomeEstagio}* (estágio ${atualRaca.estagio}/4) pra ${novaRaca.emoji} *${novaRaca.nome}* custa *${novaRaca.precoTroca.toLocaleString('pt-BR')} moedas*, você volta pro *estágio 1* e a evolução antiga se perde pra sempre.\n\nSe tem certeza: *#raca ${idRaca} confirmar*`);
+          // Trocar de raça: a 1ª troca é grátis, as seguintes custam
+          // 500.000 moedas (qualquer raça). Volta pro estágio 1 e perde a
+          // evolução antiga — por isso pede confirmação antes.
+          const custoTroca = custoTrocaRaca(jog);
+          if (!confirmar) {
+            await responder(`🔄 Trocar de ${atualRaca.raca.emoji} *${atualRaca.nomeEstagio}* (estágio ${atualRaca.estagio}/4) pra ${novaRaca.emoji} *${novaRaca.nome}* ${custoTroca ? `custa *${CUSTO_TROCA_RACA_RPG.toLocaleString('pt-BR')} moedas*` : 'é *GRÁTIS* (sua 1ª troca — as próximas custam 500.000 moedas)'}, você volta pro *estágio 1* e a evolução antiga se perde pra sempre.\n\nSe tem certeza: *#raca ${idRaca} confirmar*`);
             return;
           }
-          const custoTroca = atualRaca ? novaRaca.precoTroca : 0;
           if (custoTroca && (jog.moedas || 0) < custoTroca) { await responder(`🪙 Faltam moedas! Trocar pra ${novaRaca.emoji} *${novaRaca.nome}* custa *${custoTroca.toLocaleString('pt-BR')} moedas* e você tem *${(jog.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
           const statsAntesR = estatisticasRpg(jog);
           const pctHpR = statsAntesR.hpMax > 0 && Number.isFinite(jog.hpAtual) ? Math.min(1, Math.max(0, jog.hpAtual / statsAntesR.hpMax)) : 1;
@@ -19063,18 +19088,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (custoTroca) jog.moedas -= custoTroca;
           jog.raca = idRaca;
           jog.racaEstagio = 1;
+          jog.trocasRaca = Math.max(0, Math.floor(Number(jog.trocasRaca) || 0)) + 1;
           const statsR = estatisticasRpg(jog);
           jog.hpAtual = Math.max(1, Math.round(statsR.hpMax * pctHpR));
           jog.manaAtual = Math.round(statsR.manaMax * pctManaR);
           jog.ultimoRegen = Date.now();
           salvarRpgAgora();
-          await responder(`${novaRaca.emoji} *${atualRaca ? 'VOCÊ TROCOU DE RAÇA' : 'RAÇA ESCOLHIDA'}!* Agora você é *${novaRaca.estagios[0]}* (estágio 1/4)${custoTroca ? ` — pagou ${custoTroca.toLocaleString('pt-BR')} moedas` : ' — primeira escolha grátis'}!\n${novaRaca.desc}\n🧬 Bônus: ${textoBonusRaca(novaRaca, 1)}\n✨ Habilidade desbloqueada: ${habilidadesRaca(idRaca, 1)[0].emoji} *${habilidadesRaca(idRaca, 1)[0].nome}* — ${habilidadesRaca(idRaca, 1)[0].desc}\n🔓 Evoluindo você desbloqueia: ${habilidadesRaca(idRaca, 4).slice(1).map((h) => `${h.emoji} ${h.nome}`).join(' · ')} (cumulativas!)\n🔺 Evolução: ${novaRaca.estagios.join(' → ')}\nEstágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — evolui com *#evoluirraca*. Sua raça aparece no *#statusrpg*!`);
+          await responder(`${novaRaca.emoji} *VOCÊ TROCOU DE RAÇA!* Agora você é *${novaRaca.estagios[0]}* (estágio 1/4)${custoTroca ? ` — pagou ${custoTroca.toLocaleString('pt-BR')} moedas` : ' — 1ª troca grátis (próximas: 500.000 moedas)'}!\n${novaRaca.desc}\n🧬 Bônus: ${textoBonusRaca(novaRaca, 1)}\n✨ Habilidade desbloqueada: ${habilidadesRaca(idRaca, 1)[0].emoji} *${habilidadesRaca(idRaca, 1)[0].nome}* — ${habilidadesRaca(idRaca, 1)[0].desc}\n🔓 Evoluindo você desbloqueia: ${habilidadesRaca(idRaca, 4).slice(1).map((h) => `${h.emoji} ${h.nome}`).join(' · ')} (cumulativas!)\n🔺 Evolução: ${novaRaca.estagios.join(' → ')}\nEstágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — evolui com *#evoluirraca*. Sua raça aparece no *#statusrpg*!`);
           return;
         }
         if (['evoluirraca', 'evoluirraça'].includes(comando)) {
           const jog = jogadorRpg(RPG, remetente);
           const atualRaca = racaDoJogador(jog);
-          if (!atualRaca) { await responder('🧬 Você ainda não tem raça pra evoluir! Escolhe a sua (1ª grátis) com #racas.'); return; }
+          if (!atualRaca) { await responder('🧬 Vê sua raça com #racas.'); return; }
           if (atualRaca.estagio >= 4) { await responder(`👑 ${atualRaca.raca.emoji} Você já é *${atualRaca.nomeEstagio}* — estágio MÁXIMO (4/4), o teto da raça.`); return; }
           const prox = ESTAGIOS_RACA[atualRaca.estagio];
           const nivelJog = nivelRpg(jog.xp || 0);
@@ -24985,8 +25011,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🔄🧬 TROCA DE RAÇA do jeito certo! Todo mundo já NASCE com uma raça (Humano) — se quiser trocar, a *1ª troca é GRÁTIS* (#raca <nome>) e as próximas custam *500.000 moedas* pra qualquer raça. Vê a sua em #racas!' },
           { data: '2026-12-14', texto: '✨🧬 HABILIDADES DE RAÇA! Quanto maior sua hierarquia na raça, mais forte você fica E ganha habilidade temática nova a cada estágio (cumulativas — no estágio 4 são 4 lutando com você no #chefe/#ondas): vampiro drena sangue 🧛, lobisomem entra em Fúria da Lua Cheia 🌕, dragão solta Sopro de Fogo 🐉, demônio queima com Chamas Infernais 🔥, fantasma ATRAVESSA o golpe 👻, slime absorve o dano 🩵, kitsune ilusão, oni rugido que trava o chefe... Vê as suas em #racas e no #statusrpg, evolui com #evoluirraca!' },
-          { data: '2026-12-14', texto: '🧬 RAÇAS chegaram no RPG! Agora você ESCOLHE quem você é: Humano, Elfo, Lobisomem, Fantasma, Orc, Ghoul, Vampiro, Kitsune, Slime, Oni, Demônio, Anjo Caído ou Dragão — 1ª escolha GRÁTIS em #racas! E a raça EVOLUI em 4 estágios com #evoluirraca (nível 10/20/35 + moedas): Demônio → Arquidemônio → Lorde Demônio → REI DEMÔNIO 👑 Cada raça tem bônus de verdade que cresce a cada estágio (stats, dano, regen, esquiva, enigma, lendária, final bom) e aparece no #statusrpg!' },
+          { data: '2026-12-14', texto: '🧬 RAÇAS chegaram no RPG! Todo mundo já nasce Humano e pode trocar pra Elfo, Lobisomem, Fantasma, Orc, Ghoul, Vampiro, Kitsune, Slime, Oni, Demônio, Anjo Caído ou Dragão — 1ª troca GRÁTIS em #racas, depois 500.000 moedas! E a raça EVOLUI em 4 estágios com #evoluirraca (nível 10/20/35 + moedas): Demônio → Arquidemônio → Lorde Demônio → REI DEMÔNIO 👑 Cada raça tem bônus de verdade que cresce a cada estágio (stats, dano, regen, esquiva, enigma, lendária, final bom) e aparece no #statusrpg!' },
           { data: '2026-12-14', texto: '🐉 NANATSU NO TAIZAI chegou + PETS E ARMADURAS DE ANIME! Classes novas no #rolarclasse: Elizabeth, Ban, King, Escanor e Meliodas (MÍTICO — Full Counter reflete o dano!), armas drop Lostvayne e Chastiefol, chefes Hendrickson e Estarossa, acontecimentos/enigmas/labirinto/cursed da taverna Chapéu de Javali! E 9 PETS de anime novos na #lojaanomalia: Pochita, Hawk, Ranga, Covinhas, Mokke, Puck, Baskerville, Hamsuke e Mahoraga — cada um com efeito e habilidade de batalha própria! Armaduras/itens equipáveis de anime também caem de DROP na #anomalia: Manto do Alucard, Armadura de Albedo, Armadura de Escanor, Armadura do Monarca das Sombras, Uniforme Jujutsu e mais!' },
           { data: '2026-12-14', texto: '🎌 18 ANIMES NOVOS chegaram na anomalia de uma vez! Mob Psycho 100, Noragami, Hanako-kun, Dandadan, Chainsaw Man, Jujutsu Kaisen, Re:Zero, Made in Abyss, Tokyo Ghoul, Parasyte, Hellsing, Berserk, Claymore, Devilman Crybaby, The Promised Neverland, Another, Tensei Shitara Slime (Rimuru) e Overlord — 72 classes novas no #rolarclasse (míticas novas: Mob — Shigeo Kageyama, Satoru Gojo, Alucard, Akira Fudo, o Devilman, Rimuru Tempest, o Lorde Demônio, Ainz Ooal Gown, o Rei Feiticeiro), 36 armas drop-only, acontecimentos, enigmas, labirintos, efeitos cursed e 36 chefes novos no #chefe e nas #ondas!' },
           { data: '2026-12-14', texto: '🌀 *#progressoanomalia* novo! Vê quantos % das anomalias você já viu — acontecimentos, enigmas, labirintos, cursed e chefes, com barrinha de cada um. O % também aparece no #statusrpg!' },

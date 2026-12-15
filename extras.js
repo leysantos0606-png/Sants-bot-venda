@@ -178,12 +178,16 @@ export function rolarClasseAmaldicoada(natal = false) {
 // ---------------------------------------------------------------------------
 // RAÇAS do RPG: a pessoa ESCOLHE quem ela é (demônio, vampiro, elfo...) e
 // EVOLUI a raça em 4 estágios — teto é REI DEMÔNIO (acima do Lorde Demônio)
-// e equivalentes nas outras raças (nada de deus acima disso). 1ª escolha grátis;
-// trocar de raça paga o precoTroca da nova e volta pro estágio 1 (a evolução
-// antiga se perde). Evoluir pede nível + moedas (ESTAGIOS_RACA) e multiplica
+// e equivalentes nas outras raças (nada de deus acima disso). Todo mundo já
+// nasce com a raça inicial (Humano); a 1ª troca de raça é GRÁTIS e as
+// seguintes custam CUSTO_TROCA_RACA_RPG (500.000 moedas), voltando pro
+// estágio 1 (a evolução antiga se perde). Evoluir pede nível + moedas
+// (ESTAGIOS_RACA) e multiplica
 // TODOS os bônus da raça. Bônus valem de verdade: stats no estatisticasRpg,
 // dano/redução/esquiva/regen no #chefe e nas #ondas, enigma %, lendária %,
 // final bom no labirinto e anulação de cursed (ganchos no index.js).
+export const RACA_INICIAL_RPG = 'humano';
+export const CUSTO_TROCA_RACA_RPG = 500000;
 export const ESTAGIOS_RACA = [
   { nivel: 1, custo: 0, mult: 1 },
   { nivel: 10, custo: 50000, mult: 1.7 },
@@ -191,19 +195,19 @@ export const ESTAGIOS_RACA = [
   { nivel: 35, custo: 750000, mult: 3.8 },
 ];
 export const RACAS_RPG = {
-  humano: { nome: 'Humano', emoji: '🧑', raridade: 'comum', precoTroca: 25000, desc: 'Equilibrado em tudo: o humano que encara a anomalia de frente.', stats: { hp: 10, mana: 10, ataque: 1, defesa: 1, critico: 2 }, bonus: { enigma: 5, finalBom: 3, lendaria: 0.5 }, estagios: ['Humano', 'Humano Desperto', 'Caçador Amaldiçoado', 'Herói Lendário'] },
-  elfo: { nome: 'Elfo', emoji: '🧝', raridade: 'incomum', precoTroca: 50000, desc: 'Olhos antigos e passo leve: lê a anomalia antes dela acontecer.', stats: { hp: 0, mana: 25, ataque: 1, defesa: 0, critico: 4 }, bonus: { enigma: 10, finalBom: 5, esquiva: 5 }, estagios: ['Elfo', 'Elfo da Floresta Sombria', 'Alto Elfo', 'Rei Elfo'] },
-  lobisomem: { nome: 'Lobisomem', emoji: '🐺', raridade: 'incomum', precoTroca: 50000, desc: 'Fúria da lua cheia: bate forte, desvia e se cura lambendo as feridas.', stats: { hp: 15, mana: 0, ataque: 2, defesa: 0, critico: 3 }, bonus: { dano: 5, esquiva: 5, regen: 2 }, estagios: ['Lobisomem', 'Lobisomem Alfa', 'Alfa Ancestral', 'Rei Lobisomem'] },
-  fantasma: { nome: 'Fantasma', emoji: '👻', raridade: 'incomum', precoTroca: 50000, desc: 'Já morreu uma vez: o golpe atravessa, a lendária reconhece um dos seus.', stats: { hp: -10, mana: 20, ataque: 1, defesa: 0, critico: 2 }, bonus: { esquiva: 8, lendaria: 1, finalBom: 4 }, estagios: ['Fantasma', 'Espírito Vingativo', 'Espírito Ancestral', 'Rei Fantasma'] },
-  orc: { nome: 'Orc', emoji: '🪓', raridade: 'incomum', precoTroca: 50000, desc: 'Músculo e machado: HP de sobra, pancada pesada e pele que aguenta o tranco.', stats: { hp: 25, mana: 0, ataque: 2, defesa: 2, critico: -1 }, bonus: { dano: 5, reducao: 4 }, estagios: ['Orc', 'Orc Guerreiro', 'Orc Maior', 'Chefe de Guerra Orc'] },
-  ghoul: { nome: 'Ghoul', emoji: '🦑', raridade: 'raro', precoTroca: 100000, desc: 'Fome que regenera: quanto mais apanha, mais o kagune responde.', stats: { hp: 15, mana: 0, ataque: 2, defesa: 1, critico: 3 }, bonus: { regen: 3, dano: 5 }, estagios: ['Ghoul', 'Ghoul de Um Olho', 'Kakuja', 'Rei de Um Olho'] },
-  vampiro: { nome: 'Vampiro', emoji: '🧛', raridade: 'raro', precoTroca: 100000, desc: 'Sangue alheio vira vida própria: regenera e some do golpe.', stats: { hp: 10, mana: 15, ataque: 2, defesa: 1, critico: 4 }, bonus: { regen: 4, esquiva: 4 }, estagios: ['Vampiro', 'Vampiro Maior', 'Lorde Vampiro', 'Rei Vampiro'] },
-  kitsune: { nome: 'Kitsune', emoji: '🦊', raridade: 'raro', precoTroca: 100000, desc: 'Raposa de muitas caudas: esperteza pra enigma e corpo que nunca tá onde o golpe cai.', stats: { hp: 0, mana: 25, ataque: 1, defesa: 0, critico: 5 }, bonus: { enigma: 12, esquiva: 6, lendaria: 0.5 }, estagios: ['Kitsune de 1 Cauda', 'Kitsune de 3 Caudas', 'Kitsune de 6 Caudas', 'Rainha Kitsune de 9 Caudas'] },
-  slime: { nome: 'Slime', emoji: '🩵', raridade: 'epico', precoTroca: 200000, desc: 'Devora a maldição antes dela encostar e o corpo absorve o resto.', stats: { hp: 25, mana: 20, ataque: 1, defesa: 2, critico: 0 }, bonus: { anulacursed: 15, reducao: 5, enigma: 5 }, estagios: ['Slime', 'Slime Desperto', 'Lorde Demônio Slime', 'Rei Demônio Slime'] },
-  oni: { nome: 'Oni', emoji: '👹', raridade: 'epico', precoTroca: 200000, desc: 'Força bruta de montanha: HP de sobra e pancada que treme o chão.', stats: { hp: 30, mana: 0, ataque: 3, defesa: 1, critico: -2 }, bonus: { dano: 6, reducao: 5 }, estagios: ['Oni', 'Oni Vermelho', 'Lorde Oni', 'Rei Oni'] },
-  demonio: { nome: 'Demônio', emoji: '😈', raridade: 'epico', precoTroca: 200000, desc: 'Poder infernal puro: dano alto e a anomalia lendária sente o cheiro de enxofre.', stats: { hp: 15, mana: 15, ataque: 3, defesa: 1, critico: 3 }, bonus: { dano: 7, lendaria: 0.5 }, estagios: ['Demônio', 'Arquidemônio', 'Lorde Demônio', 'Rei Demônio'] },
-  'anjo-caido': { nome: 'Anjo Caído', emoji: '🪽', raridade: 'lendario', precoTroca: 350000, desc: 'Caiu do céu e trouxe a luz junto: a lendária e o final bom o reconhecem.', stats: { hp: 15, mana: 30, ataque: 2, defesa: 2, critico: 3 }, bonus: { lendaria: 1.5, finalBom: 6, dano: 5 }, estagios: ['Anjo Caído', 'Serafim Caído', 'Arcanjo Caído', 'Rei dos Caídos'] },
-  dragao: { nome: 'Dragão', emoji: '🐉', raridade: 'mitico', precoTroca: 500000, desc: 'Escama, garra e séculos de vida: o corpo mais duro e a pancada mais pesada.', stats: { hp: 30, mana: 10, ataque: 3, defesa: 3, critico: 2 }, bonus: { dano: 6, reducao: 8, finalBom: 4 }, estagios: ['Dragão Jovem', 'Dragão Adulto', 'Lorde Dragão', 'Rei Dragão'] },
+  humano: { nome: 'Humano', emoji: '🧑', raridade: 'comum', desc: 'Equilibrado em tudo: o humano que encara a anomalia de frente.', stats: { hp: 10, mana: 10, ataque: 1, defesa: 1, critico: 2 }, bonus: { enigma: 5, finalBom: 3, lendaria: 0.5 }, estagios: ['Humano', 'Humano Desperto', 'Caçador Amaldiçoado', 'Herói Lendário'] },
+  elfo: { nome: 'Elfo', emoji: '🧝', raridade: 'incomum', desc: 'Olhos antigos e passo leve: lê a anomalia antes dela acontecer.', stats: { hp: 0, mana: 25, ataque: 1, defesa: 0, critico: 4 }, bonus: { enigma: 10, finalBom: 5, esquiva: 5 }, estagios: ['Elfo', 'Elfo da Floresta Sombria', 'Alto Elfo', 'Rei Elfo'] },
+  lobisomem: { nome: 'Lobisomem', emoji: '🐺', raridade: 'incomum', desc: 'Fúria da lua cheia: bate forte, desvia e se cura lambendo as feridas.', stats: { hp: 15, mana: 0, ataque: 2, defesa: 0, critico: 3 }, bonus: { dano: 5, esquiva: 5, regen: 2 }, estagios: ['Lobisomem', 'Lobisomem Alfa', 'Alfa Ancestral', 'Rei Lobisomem'] },
+  fantasma: { nome: 'Fantasma', emoji: '👻', raridade: 'incomum', desc: 'Já morreu uma vez: o golpe atravessa, a lendária reconhece um dos seus.', stats: { hp: -10, mana: 20, ataque: 1, defesa: 0, critico: 2 }, bonus: { esquiva: 8, lendaria: 1, finalBom: 4 }, estagios: ['Fantasma', 'Espírito Vingativo', 'Espírito Ancestral', 'Rei Fantasma'] },
+  orc: { nome: 'Orc', emoji: '🪓', raridade: 'incomum', desc: 'Músculo e machado: HP de sobra, pancada pesada e pele que aguenta o tranco.', stats: { hp: 25, mana: 0, ataque: 2, defesa: 2, critico: -1 }, bonus: { dano: 5, reducao: 4 }, estagios: ['Orc', 'Orc Guerreiro', 'Orc Maior', 'Chefe de Guerra Orc'] },
+  ghoul: { nome: 'Ghoul', emoji: '🦑', raridade: 'raro', desc: 'Fome que regenera: quanto mais apanha, mais o kagune responde.', stats: { hp: 15, mana: 0, ataque: 2, defesa: 1, critico: 3 }, bonus: { regen: 3, dano: 5 }, estagios: ['Ghoul', 'Ghoul de Um Olho', 'Kakuja', 'Rei de Um Olho'] },
+  vampiro: { nome: 'Vampiro', emoji: '🧛', raridade: 'raro', desc: 'Sangue alheio vira vida própria: regenera e some do golpe.', stats: { hp: 10, mana: 15, ataque: 2, defesa: 1, critico: 4 }, bonus: { regen: 4, esquiva: 4 }, estagios: ['Vampiro', 'Vampiro Maior', 'Lorde Vampiro', 'Rei Vampiro'] },
+  kitsune: { nome: 'Kitsune', emoji: '🦊', raridade: 'raro', desc: 'Raposa de muitas caudas: esperteza pra enigma e corpo que nunca tá onde o golpe cai.', stats: { hp: 0, mana: 25, ataque: 1, defesa: 0, critico: 5 }, bonus: { enigma: 12, esquiva: 6, lendaria: 0.5 }, estagios: ['Kitsune de 1 Cauda', 'Kitsune de 3 Caudas', 'Kitsune de 6 Caudas', 'Rainha Kitsune de 9 Caudas'] },
+  slime: { nome: 'Slime', emoji: '🩵', raridade: 'epico', desc: 'Devora a maldição antes dela encostar e o corpo absorve o resto.', stats: { hp: 25, mana: 20, ataque: 1, defesa: 2, critico: 0 }, bonus: { anulacursed: 15, reducao: 5, enigma: 5 }, estagios: ['Slime', 'Slime Desperto', 'Lorde Demônio Slime', 'Rei Demônio Slime'] },
+  oni: { nome: 'Oni', emoji: '👹', raridade: 'epico', desc: 'Força bruta de montanha: HP de sobra e pancada que treme o chão.', stats: { hp: 30, mana: 0, ataque: 3, defesa: 1, critico: -2 }, bonus: { dano: 6, reducao: 5 }, estagios: ['Oni', 'Oni Vermelho', 'Lorde Oni', 'Rei Oni'] },
+  demonio: { nome: 'Demônio', emoji: '😈', raridade: 'epico', desc: 'Poder infernal puro: dano alto e a anomalia lendária sente o cheiro de enxofre.', stats: { hp: 15, mana: 15, ataque: 3, defesa: 1, critico: 3 }, bonus: { dano: 7, lendaria: 0.5 }, estagios: ['Demônio', 'Arquidemônio', 'Lorde Demônio', 'Rei Demônio'] },
+  'anjo-caido': { nome: 'Anjo Caído', emoji: '🪽', raridade: 'lendario', desc: 'Caiu do céu e trouxe a luz junto: a lendária e o final bom o reconhecem.', stats: { hp: 15, mana: 30, ataque: 2, defesa: 2, critico: 3 }, bonus: { lendaria: 1.5, finalBom: 6, dano: 5 }, estagios: ['Anjo Caído', 'Serafim Caído', 'Arcanjo Caído', 'Rei dos Caídos'] },
+  dragao: { nome: 'Dragão', emoji: '🐉', raridade: 'mitico', desc: 'Escama, garra e séculos de vida: o corpo mais duro e a pancada mais pesada.', stats: { hp: 30, mana: 10, ataque: 3, defesa: 3, critico: 2 }, bonus: { dano: 6, reducao: 8, finalBom: 4 }, estagios: ['Dragão Jovem', 'Dragão Adulto', 'Lorde Dragão', 'Rei Dragão'] },
 };
 
 // Habilidades temáticas da raça: cada estágio DESBLOQUEIA uma habilidade nova
@@ -322,11 +326,17 @@ export function encontrarRaca(arg) {
   }
   return null;
 }
-// Raça atual do jogador já com estágio e bônus multiplicados (ou null).
+// Custo da PRÓXIMA troca de raça: a 1ª é grátis, as seguintes 500.000.
+export function custoTrocaRaca(jogador) {
+  const trocas = Math.max(0, Math.floor(Number(jogador?.trocasRaca) || 0));
+  return trocas >= 1 ? CUSTO_TROCA_RACA_RPG : 0;
+}
+// Raça atual do jogador já com estágio e bônus multiplicados. Todo mundo
+// já vem com uma raça: sem raça gravada (ou inválida) é a inicial (Humano).
 export function racaDoJogador(jogador) {
-  const id = jogador?.raca;
-  const raca = id && RACAS_RPG[id];
-  if (!raca) return null;
+  if (!jogador || typeof jogador !== 'object') return null;
+  const id = RACAS_RPG[jogador.raca] ? jogador.raca : RACA_INICIAL_RPG;
+  const raca = RACAS_RPG[id];
   const estagio = Math.max(1, Math.min(4, Math.floor(jogador.racaEstagio || 1)));
   const mult = ESTAGIOS_RACA[estagio - 1].mult;
   const stats = {}, bonus = {};
@@ -354,16 +364,17 @@ export function textoBonusRaca(raca, mult = 1) {
 }
 export function textoRacasRpg(jogador) {
   const atual = racaDoJogador(jogador);
+  const custoTroca = custoTrocaRaca(jogador);
   const nivel = nivelRpg(jogador?.xp || 0);
   const linhas = [
     '🧬 *RAÇAS DO RPG* 🧬',
     '',
-    atual
-      ? `Você é ${atual.raca.emoji} *${atual.nomeEstagio}* (estágio ${atual.estagio}/4 da raça ${atual.raca.nome})\nBônus agora: ${textoBonusRaca(atual.raca, atual.mult)}\n✨ *Suas habilidades da raça* (cumulativas, valem no #chefe/#ondas):\n${textoHabilidadesRaca(atual.id, atual.estagio)}`
-      : 'Você ainda não tem raça! A *primeira escolha é GRÁTIS*: #raca <nome> (ex.: #raca demonio)',
+    `Você é ${atual.raca.emoji} *${atual.nomeEstagio}* (estágio ${atual.estagio}/4 da raça ${atual.raca.nome})\nBônus agora: ${textoBonusRaca(atual.raca, atual.mult)}\n✨ *Suas habilidades da raça* (cumulativas, valem no #chefe/#ondas):\n${textoHabilidadesRaca(atual.id, atual.estagio)}`,
     '',
     '🔺 *Evolução:* estágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — cada estágio multiplica TODOS os bônus E desbloqueia uma *habilidade temática nova* da raça (cumulativas: no estágio 4 são 4 habilidades lutando com você no #chefe/#ondas). Evolui com *#evoluirraca*. O teto é REI DEMÔNIO e equivalentes — acima disso, ninguém.',
-    '🔄 *Trocar de raça* paga o preço da nova e volta pro estágio 1 (a evolução antiga se perde).',
+    custoTroca
+      ? '🔄 *Trocar de raça* custa *500.000 moedas* e volta pro estágio 1 (a evolução antiga se perde).'
+      : '🔄 *Sua 1ª troca de raça é GRÁTIS!* Depois dela, trocar custa *500.000 moedas*. Trocar volta pro estágio 1 (a evolução antiga se perde).',
     '',
   ];
   if (atual && atual.estagio < 4) {
@@ -374,9 +385,9 @@ export function textoRacasRpg(jogador) {
     linhas.push('👑 Você tá no estágio MÁXIMO da sua raça — é o teto dela.', '');
   }
   for (const [id, r] of Object.entries(RACAS_RPG)) {
-    linhas.push(`${r.emoji} *${r.nome}* 〔${textoRaridade(r.raridade)}〕${atual?.id === id ? ' ✅ sua raça' : ''} — ${r.desc}\n   ${r.estagios.join(' → ')}\n   Estágio 1: ${textoBonusRaca(r, 1)}\n   Estágio 4 (${r.estagios[3]}): ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}\n   ✨ Habilidades por estágio (cumulativas):\n   ${textoHabilidadesRaca(id, 4).replace(/\n/g, '\n   ')}${atual && atual.id !== id ? `\n   🔄 Trocar pra ela: ${r.precoTroca.toLocaleString('pt-BR')} moedas (#raca ${id})` : ''}`);
+    linhas.push(`${r.emoji} *${r.nome}* 〔${textoRaridade(r.raridade)}〕${atual?.id === id ? ' ✅ sua raça' : ''} — ${r.desc}\n   ${r.estagios.join(' → ')}\n   Estágio 1: ${textoBonusRaca(r, 1)}\n   Estágio 4 (${r.estagios[3]}): ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}\n   ✨ Habilidades por estágio (cumulativas):\n   ${textoHabilidadesRaca(id, 4).replace(/\n/g, '\n   ')}${atual.id !== id ? `\n   🔄 Trocar pra ela: ${custoTroca ? '500.000 moedas' : 'GRÁTIS (sua 1ª troca)'} (#raca ${id})` : ''}`);
   }
-  linhas.push('', 'Escolher/trocar: *#raca <nome>* · Evoluir: *#evoluirraca* · Sua raça aparece no *#statusrpg* 👻');
+  linhas.push('', 'Trocar de raça: *#raca <nome>* · Evoluir: *#evoluirraca* · Sua raça aparece no *#statusrpg* 👻');
   return linhas.join('\n');
 }
 
@@ -614,7 +625,7 @@ export function novoJogadorRpg() {
     casadoCom: null, pedidoCasamentoDe: null,
     relacionamento: null, pedidoNamoroDe: null, antiRouboAte: 0,
     classe: null, profissao: null, hpAtual: null, manaAtual: null,
-    raca: null, racaEstagio: 1,
+    raca: RACA_INICIAL_RPG, racaEstagio: 1, trocasRaca: 0,
     equipamentos: { arma: null, armadura: null, acessorio: null },
     vitorias: 0, derrotas: 0, monstrosDerrotados: 0,
     ultimoCacar: 0, ultimoRegen: 0, dailyStreak: 0,
@@ -659,8 +670,9 @@ export function jogadorRpg(dados, jid) {
   for (const slot of ['arma', 'armadura', 'acessorio']) {
     if (j.equipamentos[slot] === undefined) j.equipamentos[slot] = null;
   }
-  if (!RACAS_RPG[j.raca]) { j.raca = null; j.racaEstagio = 1; }
+  if (!RACAS_RPG[j.raca]) { j.raca = RACA_INICIAL_RPG; j.racaEstagio = 1; }
   j.racaEstagio = Math.max(1, Math.min(4, Math.floor(j.racaEstagio || 1)));
+  j.trocasRaca = Math.max(0, Math.floor(Number(j.trocasRaca) || 0));
   return j;
 }
 
@@ -774,8 +786,9 @@ export function textoPersonagemRpg(jogador, jid) {
     ...Object.entries(jogador.anomaliaCopias || {}).filter(([, n]) => n === 1).map(([id]) => `┃ 🥇 *PRIMEIRA CÓPIA DO MUNDO* — ${{ 'coroa-rei': 'Coroa do Rei Amaldiçoado', lamina: 'Lâmina da Entidade', dragao: 'Dragão Sombrio', abobora: 'Abóbora de Ouro', coracao: 'Coração Amaldiçoado', pedra: 'Pedra da Lua Negra', vela: 'Vela Eterna', cristal: 'Cristal Sombrio', carta: 'Carta Amaldiçoada', 'vela-negra': 'Vela Negra', 'olho-gato': 'Olho de Gato' }[id] || id} (#1)`),
     `┃ ${classe ? `${classe.emoji} Classe: ${classe.nome}` : '❔ Classe: use !classes'}`,
     ...(classe?.hab ? [`┃ ✨ Habilidade: ${classe.habilidade} — ${classe.hab.desc}`] : []),
-    `┃ ${racaJog ? `${racaJog.raca.emoji} Raça: ${racaJog.nomeEstagio} (estágio ${racaJog.estagio}/4)` : '🧬 Raça: escolha com !racas (1ª grátis!)'}`,
-    ...(racaJog ? [`┃ 🧬 Bônus da raça: ${textoBonusRaca(racaJog.raca, racaJog.mult)}`, ...racaJog.habilidades.map((h, i) => `┃ ✨ Habilidade da raça ${i + 1}: ${h.emoji} ${h.nome} — ${h.desc}`)] : []),
+    `┃ ${racaJog.raca.emoji} Raça: ${racaJog.nomeEstagio} (estágio ${racaJog.estagio}/4)`,
+    `┃ 🧬 Bônus da raça: ${textoBonusRaca(racaJog.raca, racaJog.mult)}`,
+    ...racaJog.habilidades.map((h, i) => `┃ ✨ Habilidade da raça ${i + 1}: ${h.emoji} ${h.nome} — ${h.desc}`),
     `┃ ${profissao ? `${profissao.emoji} Profissão: ${profissao.nome}` : '💼 Profissão: use !profissoes'}`,
     `┃ ⭐ Level ${stats.nivel} — ${jogador.xp || 0} XP`,
     `┃ 🌀 ANOMALIA — ${(stAn.jogadas || 0)} jogadas · 🟨 ${(stAn.escapes || 0)} escapes · 🧠 ${(stAn.enigmas || 0)} enigmas · 🌟 ${(stAn.lendarias || 0)} lendárias`,
