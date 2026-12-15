@@ -1063,6 +1063,21 @@ function ehTchauConversa(texto = '') {
     || /\bpara de falar comigo\b/.test(t)
     || /\bencerrando( a conversa)?\b/.test(t);
 }
+// Ordem curta do dono/subdona pra parar a briga/discussão dos irmãos:
+// "chega", "@Haru chega", "chega de brigar", "parem vocês dois".
+// A marcação (@número/@LID) e o nome de um dos dois podem vir antes
+// ou depois — sem isso "@123 chega" não casava e a briga continuava.
+function ehOrdemPararIrmaos(texto = '') {
+  const t = normalizarTchau(texto)
+    .replace(/@\d+/g, ' ')
+    .replace(/\b(sants|haru)\b/g, ' ')
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!t || /\b(nao|nunca)\b/.test(t)) return false;
+  return /^(chega|para|parem|encerrar|tchau)( de (brigar|discutir|conversar|falar|briga|discussao|conversa))?( voces dois| os dois| ai| agora| ja| com isso| dessa (briga|discussao|conversa))?$/.test(t)
+    || /^(chega|para|parem) (com )?(essa|dessa) (briga|discussao|conversa)( voces dois| os dois)?$/.test(t);
+}
 function timestampMensagemMs(msg) {
   const bruto = msg?.messageTimestamp;
   if (!bruto) return 0;
@@ -12329,12 +12344,21 @@ function extrairTexto(msg) {
 }
 
 function contextoDaMensagem(msg) {
-  const m = msg.message || {};
+  let m = msg.message || {};
+  for (let i = 0; i < 4; i++) {
+    const dentro = m.groupStatusMentionMessage?.message || m.statusMentionMessage?.message
+      || m.ephemeralMessage?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2?.message
+      || m.deviceSentMessage?.message || m.documentWithCaptionMessage?.message;
+    if (!dentro) break;
+    m = dentro;
+  }
   return (
     m.extendedTextMessage?.contextInfo ||
     m.imageMessage?.contextInfo ||
     m.videoMessage?.contextInfo ||
     m.stickerMessage?.contextInfo ||
+    m.audioMessage?.contextInfo ||
+    m.documentMessage?.contextInfo ||
     null
   );
 }
@@ -16620,10 +16644,29 @@ async function iniciar() {
       }
     }
     // Dono/subdona encerra ("chega") ou reabre a conversa entre irmãos.
+    // "Chega" citando/marcando a mensagem de um dos dois para a briga na
+    // hora nos DOIS bots (cada um fecha a própria conversa e cancela a
+    // resposta pendente pela geração); só o bot mirado confirma, o outro
+    // fecha em silêncio. Citar/marcar um terceiro não encerra nada.
     if (ehGrupoMsg && souDonoOuSub && texto) {
       const tDono = normalizarTchau(texto);
-      if (/^(chega|para|parem|encerrar|tchau)\b/.test(tDono) && tDono.split(' ').length <= 5) {
-        encerrarConversaIrmao(chatId);
+      if (ehOrdemPararIrmaos(texto)) {
+        const ctxChega = contextoDaMensagem(msg) || {};
+        const citadosChega = [ctxChega.participant, ctxChega.participantAlt, ctxChega.participantPn, ctxChega.participant_pn].filter(Boolean);
+        const alvosChega = [...citadosChega, ...(ctxChega.mentionedJid || [])];
+        const idsSantsChega = [sock.user?.id, sock.user?.lid, CONFIG.santsJid, CONFIG.santsLid].filter(Boolean);
+        const mirouSants = alvosChega.some((j) => idsSantsChega.some((id) => mesmoJid(j, id)))
+          || /\bsants\b/.test(tDono);
+        const mirouHaru = alvosChega.some((j) => ehIrmao(j))
+          || /\bharu\b/.test(tDono);
+        const mirouTerceiro = alvosChega.length > 0 && !mirouSants && !mirouHaru;
+        if (!mirouTerceiro) {
+          encerrarConversaIrmao(chatId);
+          if (mirouSants && !CONFIG.botDesligado) {
+            await sock.sendMessage(chatId, { text: `Tá bom, ${souDono ? 'mestre' : 'mãe'}. Parei. 👻` }, { quoted: msg }).catch(() => {});
+          }
+          return;
+        }
       } else if (!/\b(nao|para|chega)\b/.test(tDono)
         && /\b(podem conversar|conversar de novo|falar de novo|conversa com (o |seu )?irmao|fala com (o |seu )?irmao|conversem)\b/.test(tDono)) {
         reabrirConversaIrmao(chatId);
@@ -26277,6 +26320,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '✋👻 Mestre ou mãe falou *chega* citando/marcando eu ou o Haru, a briga/discussão dos irmãos para NA HORA — resposta atrasada é cancelada e só quem foi citado/marcado confirma que parou!' },
           { data: '2026-12-15', texto: '⚔️🔥 #pvp ÉPICO e valendo *50.000 moedas* pro vencedor! Agora o duelo tem anúncio de entrada dos lutadores, frases de impacto nos críticos e golpes fortes, susto quando alguém fica por um fio e FINALIZAÇÃO épica no golpe final — narração variada, sem repetir! Prêmio com anti-farm: até *3 prêmios pagos por dia* por pessoa e só *1 por dia vencendo o mesmo oponente* (revanche vale XP e honra). Desafia: *#pvp @pessoa* 👻' },
           { data: '2026-12-15', texto: '👁️ Checagem do Haru agora é SÓ quando o mestre ou a mãe pede! Nada de aviso automático de 6 em 6 horas nem alerta sozinho — quer saber se ele tá online, pergunta "Haru tá online?" ou usa *#irmaoonline* que eu checo de verdade na hora 👻' },
           { data: '2026-12-15', texto: '⚔️ #pvp REFEITO! Agora o duelo é luta de verdade, rodada a rodada, com quadro bonito: classe, raça e suas habilidades, pets em uso atacando junto, aura, arma e armadura — tudo entra na luta igual no #chefe/#ondas! Quem começa é sorteado, vencedor leva 50.000 moedas e +20 XP. Desafia alguém: #pvp @pessoa 👻' },
