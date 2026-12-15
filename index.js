@@ -4680,8 +4680,162 @@ function extrairSombraChefe(jog, nomeBoss, nivelBoss, nasOndas = false) {
 // regen/execução da classe, defesa da raça (atravessar/absorver/devolver),
 // escudo dos pets, enfraquecer/atordoar/sangramento e rouba-vida da arma.
 // HP do duelo é o HP máximo dos dois (não mexe no hpAtual de ninguém).
-// Prêmio e cooldown iguais aos de antes: vencedor +100 moedas/+20 XP,
-// perdedor +5 XP, quem desafia espera 10 min pra desafiar de novo.
+// Vencedor leva 50.000 moedas + 20 XP, perdedor +5 XP, quem desafia
+// espera 10 min pra desafiar de novo. Anti-farm do prêmio: no máximo 3
+// prêmios pagos por dia por pessoa E só 1 prêmio por dia vencendo o
+// MESMO oponente — alt parado apanhando não cunha moeda (revanche no
+// mesmo dia vale XP e honra, não os 50 mil de novo).
+const PREMIO_PVP_MOEDAS = 50000;
+const LIMITE_PREMIO_PVP_DIA = 3;
+function estadoPremioPvp(jog) {
+  const hoje = dataHojeAnomalia();
+  const atual = jog.pvpPremioDia;
+  if (!atual || atual.dia !== hoje || !Array.isArray(atual.oponentes)) {
+    jog.pvpPremioDia = { dia: hoje, total: 0, oponentes: [] };
+  }
+  jog.pvpPremioDia.total = Math.max(0, Math.floor(Number(jog.pvpPremioDia.total) || 0));
+  return jog.pvpPremioDia;
+}
+// Só consulta (não consome): o texto do duelo já nasce sabendo se o
+// vencedor vai levar os 50 mil ou se bateu no anti-farm.
+function elegibilidadePremioPvp(jog, chaveOponente) {
+  const estado = estadoPremioPvp(jog);
+  if (estado.total >= LIMITE_PREMIO_PVP_DIA) return { pago: false, motivo: 'limite', usados: estado.total };
+  if (estado.oponentes.includes(chaveOponente)) return { pago: false, motivo: 'repetido', usados: estado.total };
+  return { pago: true, motivo: null, usados: estado.total + 1 };
+}
+function registrarPremioPvp(jog, chaveOponente) {
+  const eleg = elegibilidadePremioPvp(jog, chaveOponente);
+  if (!eleg.pago) return eleg;
+  const estado = estadoPremioPvp(jog);
+  estado.total += 1;
+  estado.oponentes.push(chaveOponente);
+  jog.moedas = (jog.moedas || 0) + PREMIO_PVP_MOEDAS;
+  return eleg;
+}
+// ===== Narração épica do duelo =====
+// Entrada dos lutadores, impacto nos críticos/golpes fortes, susto
+// quando alguém fica por um fio, clima da arena e finalização — tudo
+// sorteado de pools SEM repetir frase dentro do mesmo duelo.
+const ENTRADAS_PVP = [
+  'As lanternas da arena apagam uma a uma... e {rotulo} surge da névoa como {classe}, {raca}. O silêncio vira respeito.',
+  'O chão da arena racha sob os pés de {rotulo}! {classe} · {raca} — a anomalia inteira prendeu a respiração.',
+  'Um vento gelado varre a arena quando {rotulo} entra: {classe}, {raca}, com cara de quem não veio pra brincar.',
+  'Tambores ecoam no escuro! {rotulo} pisa na arena — {classe} · {raca} — e até os pets ficaram quietos.',
+  'A névoa se abre e {rotulo} aparece do outro lado: {classe}, {raca}. Alguém na arquibancada sussurrou "ih, ferrou".',
+  'Raios cortam o céu da arena! {rotulo} entra sem pressa, {classe} · {raca}, como quem já venceu antes de começar.',
+  'As chamas das tochas se inclinam pra {rotulo}: {classe}, {raca}. A arena reconheceu um predador.',
+  'Um rugido distante anuncia {rotulo}! {classe} · {raca} — o oponente engoliu seco.',
+  'Pétalas negras caem sobre a arena... {rotulo} chegou: {classe}, {raca}, pronto pra escrever o final dessa história.',
+  'O sino da anomalia toca sozinho quando {rotulo} entra: {classe} · {raca}. Hoje alguém cai.',
+  'Sombras se arrastam pelas paredes e param atrás de {rotulo}: {classe}, {raca}. A luta já começou no psicológico.',
+  'A multidão invisível grita o nome de {rotulo}! {classe} · {raca} — entrada de protagonista, sem dúvida.',
+];
+const IMPACTOS_PVP = [
+  '💥 *QUE IMPACTO!* O golpe de {atk} ecoou pela arena inteira!',
+  '🌋 A arena TREMEU com esse golpe de {atk}!',
+  '⚡ Faíscas voaram! {atk} acertou em cheio e {def} sentiu até na alma!',
+  '🔥 *GOLPE BRUTAL!* {def} cambaleou feio depois dessa!',
+  '💀 Esse golpe de {atk} fez até a Sants arregalar o olho!',
+  '🌪️ O ar cortou junto! {atk} quase arrancou {def} do chão!',
+  '🩸 Sangue na arena! {atk} não tá tendo piedade nenhuma!',
+  '👹 *FORÇA MONSTRUOSA!* {def} foi empurrado pra trás com o impacto!',
+  '✨ O golpe de {atk} brilhou igual cena final de anime!',
+  '🏮 As lanternas balançaram com a onda de choque do golpe de {atk}!',
+  '💢 {def} viu estrelas! Que pancada absurda de {atk}!',
+  '🐉 Parecia golpe de dragão! {atk} botou TUDO nesse ataque!',
+  '☠️ Se isso pega de novo, {def} não levanta mais!',
+  '🎇 A arquibancada invisível foi à loucura com esse golpe de {atk}!',
+];
+const QUASE_MORTE_PVP = [
+  '🕯️ {def} tá por um fio! A chama da vida dele tá tremendo...',
+  '💀 {def} mal consegue ficar de pé — um golpe e acaba!',
+  '🩸 {def} tá sangrando e encurralado! É agora ou nunca!',
+  '👁️ A anomalia já tá olhando pra {def} como quem escolhe a próxima vítima...',
+  '⚰️ {def} ouviu o sino tocar pra ele. Última chance de virar!',
+  '🌑 A escuridão tá chamando {def} pelo nome... ele ainda resiste!',
+  '😱 {def} no limite! O próximo golpe pode ser o último!',
+  '🏮 A lanterninha da Sants piscou pra {def}: tá quase apagando!',
+];
+const ARENA_PVP = [
+  '🌫️ A névoa da arena ficou mais grossa... ninguém quer piscar.',
+  '👻 Sussurros ecoam das arquibancadas vazias. A anomalia tá assistindo.',
+  '🕯️ As velas ao redor da arena tremem a cada golpe.',
+  '🌙 A lua da anomalia apareceu vermelha sobre a arena.',
+  '🏮 A Sants tá na beira da arena, lanterninha na mão, torcendo em silêncio.',
+  '💀 Ossos estalam no chão a cada passo dos lutadores.',
+  '🌌 O céu da arena rachou um pouquinho. Coisa normal por aqui.',
+  '🦇 Morcegos voam em círculo sobre os dois. Presságio ou torcida?',
+];
+const FINALIZACOES_PVP = {
+  nocaute: [
+    'O golpe final de {vencedor} atravessou a guarda de {perdedor} — e a arena inteira ouviu o impacto! {perdedor} caiu sem conseguir levantar.',
+    '{vencedor} juntou tudo que restava num último golpe devastador! {perdedor} desabou no meio da arena.',
+    'Foi o golpe que encerra histórias: {vencedor} acertou em cheio e {perdedor} apagou antes de cair no chão.',
+    'A poeira baixou devagar... e só {vencedor} continuava de pé. {perdedor} lutou até o fim.',
+    '{vencedor} leu o último movimento de {perdedor} e respondeu com a finalização perfeita. Sem chance de defesa!',
+    'O sino da anomalia tocou sozinho: {vencedor} derrubou {perdedor} com um golpe que vai virar lenda no grupo!',
+    'Silêncio. Depois, o grito da arquibancada invisível: {vencedor} finalizou {perdedor} de forma brutal!',
+    '{perdedor} tentou levantar uma última vez... mas {vencedor} já tinha encerrado a luta.',
+  ],
+  dominante: [
+    'Domínio absoluto! {vencedor} terminou com {hp} de HP e cara de quem nem suou — {perdedor} não teve chance.',
+    'Foi massacre: {vencedor} controlou cada rodada e fechou a luta ainda com {hp} de HP sobrando.',
+    '{vencedor} passeou na arena! {perdedor} caiu enquanto o vencedor ainda tinha {hp} de HP.',
+    'Aula de duelo: {vencedor} venceu sobrando, com {hp} de HP, sem dar respiro pra {perdedor}.',
+  ],
+  apertado: [
+    'POR UM FIO! {vencedor} venceu com só {hp} de HP — mais um golpe e a história era outra!',
+    'Que final insano! {vencedor} caiu de joelhos depois de derrubar {perdedor}, restando apenas {hp} de HP.',
+    '{perdedor} quase virou no último segundo, mas {vencedor} aguentou com {hp} de HP e fechou a luta!',
+    'Os dois destruídos, a arena em silêncio... {vencedor} sobreviveu com {hp} de HP. Vitória de guerreiro!',
+  ],
+  decisao: [
+    'Vinte rodadas e ninguém caiu! Na decisão dos juízes da anomalia, {vencedor} venceu por ter mais HP sobrando.',
+    'A luta foi até o limite das rodadas! {vencedor} levou na decisão, com a barra de HP mais cheia que a de {perdedor}.',
+    'O sino final tocou com os dois de pé — mas {vencedor} estava em melhor estado e ficou com a vitória!',
+  ],
+  empateDuplo: [
+    'OS DOIS CAÍRAM JUNTOS! O golpe final derrubou {vencedor} e {perdedor} ao mesmo tempo — empate mais épico impossível!',
+    'Nocaute duplo! A arena ficou em silêncio vendo os dois desabarem lado a lado.',
+  ],
+  empateDecisao: [
+    'Vinte rodadas, HP idêntico, ninguém cedeu um centímetro: empate perfeito entre {vencedor} e {perdedor}!',
+    'Nem os juízes da anomalia conseguiram separar os dois. Empate histórico!',
+  ],
+};
+// Sorteador sem repetição: embaralha o pool e só reembaralha quando
+// esgota, sem repetir a última frase na virada.
+function criarSorteadorPvp(pool) {
+  let baralho = [];
+  let ultima = null;
+  return () => {
+    if (!baralho.length) {
+      baralho = [...pool];
+      for (let i = baralho.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [baralho[i], baralho[j]] = [baralho[j], baralho[i]];
+      }
+      if (baralho.length > 1 && baralho[baralho.length - 1] === ultima) {
+        [baralho[baralho.length - 1], baralho[0]] = [baralho[0], baralho[baralho.length - 1]];
+      }
+    }
+    ultima = baralho.pop();
+    return ultima;
+  };
+}
+function preencherFrasePvp(frase, dados) {
+  return String(frase).replace(/\{(\w+)\}/g, (_, chave) => dados[chave] ?? '');
+}
+function criarNarracaoPvp() {
+  return {
+    entrada: criarSorteadorPvp(ENTRADAS_PVP),
+    impacto: criarSorteadorPvp(IMPACTOS_PVP),
+    quaseMorte: criarSorteadorPvp(QUASE_MORTE_PVP),
+    arena: criarSorteadorPvp(ARENA_PVP),
+    impactosUsados: 0,
+  };
+}
 function barraHpPvp(hp, hpMax) {
   const pct = Math.max(0, Math.min(1, hp / Math.max(1, hpMax)));
   const cheios = hp <= 0 ? 0 : Math.max(1, Math.min(10, Math.round(pct * 10)));
@@ -4709,7 +4863,7 @@ function montarLutadorPvp(jog, jid, canto) {
     hp: stats.hpMax, hpMax: stats.hpMax,
     estado: { efeitos: {}, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false },
     dot: null, fracoProximo: 0, perdeProximo: false,
-    danoTotal: 0, maiorGolpe: 0,
+    danoTotal: 0, maiorGolpe: 0, jaQuaseMorte: false,
   };
 }
 function linhasCartaoLutadorPvp(lut) {
@@ -4732,7 +4886,7 @@ function linhaHpPvp(lut) {
 }
 // Um ataque completo de atk em def, com todos os sistemas de batalha.
 // Empurra as linhas da rodada em `linhas` (já com a moldura ┃).
-function turnoPvp(atk, def, linhas) {
+function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp()) {
   // Sangramento/queimadura que o defensor deixou no atacante machuca antes.
   if (atk.dot && atk.hp > 0) {
     atk.hp -= atk.dot.dano;
@@ -4823,6 +4977,19 @@ function turnoPvp(atk, def, linhas) {
   else linhas.push(`┃ ${atk.canto} ${atk.rotulo} golpeou ${def.rotulo}: *-${danoFinal} HP*${crit ? ' 💥 *CRÍTICO!*' : ''}${notaExecucao}`);
   if (pets.dano > 0 && !esquivou && !perdeuGolpe) linhas.push(`┃ 🐾 Pets de ${atk.rotulo} atacaram junto: ${pets.texto} (total +${pets.dano})`);
   linhas.push(...notasDefesa);
+  // Impacto épico: só em crítico forte ou golpe que arranca um pedaço
+  // grande do HP (crítico é comum com build de crítico — sem o teto de
+  // frases a narração viraria spam e repetição).
+  const golpeForte = !esquivou && !perdeuGolpe && danoFinal > 0 && def.hp > 0
+    && ((crit && (danoFinal >= def.hpMax * 0.08 || danoFinal >= 150)) || danoFinal >= def.hpMax * 0.25);
+  if (golpeForte && narracao.impactosUsados < 6) {
+    narracao.impactosUsados++;
+    linhas.push(`┃ ${preencherFrasePvp(narracao.impacto(), { atk: atk.rotulo, def: def.rotulo })}`);
+  }
+  if (def.hp > 0 && def.hp / def.hpMax <= 0.25 && !def.jaQuaseMorte) {
+    def.jaQuaseMorte = true;
+    linhas.push(`┃ ${preencherFrasePvp(narracao.quaseMorte(), { def: def.rotulo })}`);
+  }
   if (atk.hp <= 0 || def.hp <= 0) return;
   // Habilidades dos pets, soldados do Necromante e habilidade da raça.
   const habPets = habilidadePetsRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou });
@@ -4848,11 +5015,17 @@ function turnoPvp(atk, def, linhas) {
 }
 // Duelo completo: devolve o texto bonito e quem venceu ('eu' | 'outro' |
 // 'empate'). Quem começa é sorteado; teto de 20 rodadas decide pelo HP%.
-function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro) {
+function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro, opcoes = {}) {
   const eu = montarLutadorPvp(jogEu, jidEu, '🔵');
   const outro = montarLutadorPvp(jogOutro, jidOutro, '🔴');
   const primeiro = Math.random() < 0.5 ? eu : outro;
   const segundo = primeiro === eu ? outro : eu;
+  const narracao = criarNarracaoPvp();
+  const fraseEntrada = (lut) => preencherFrasePvp(narracao.entrada(), {
+    rotulo: lut.rotulo,
+    classe: lut.classe ? `${lut.classe.emoji} ${lut.classe.nome}` : 'sem classe',
+    raca: `${lut.raca.raca.emoji} ${lut.raca.nomeEstagio}`,
+  });
   const linhas = [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
     '┃ ⚔️ 𝐃𝐔𝐄𝐋𝐎 𝐏𝐯𝐏 🏮',
@@ -4863,15 +5036,20 @@ function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro) {
     '┃',
     ...linhasCartaoLutadorPvp(outro),
     '┃',
-    `┃ 🎲 ${primeiro.rotulo} começa o duelo!`,
+    '┃ 🎬 *ENTRADA DOS LUTADORES*',
+    `┃ 🔵 ${fraseEntrada(eu)}`,
+    `┃ 🔴 ${fraseEntrada(outro)}`,
+    '┃',
+    `┃ 🎲 ${primeiro.rotulo} avança primeiro! *QUE COMECE O DUELO!* ⚔️`,
   ];
   let rodada = 0;
   while (rodada < 20 && eu.hp > 0 && outro.hp > 0) {
     rodada++;
     linhas.push('┣┄┄┅┄┅┄┅┄┅┄┄┫', `┃ 🔥 *RODADA ${rodada}*`);
-    turnoPvp(primeiro, segundo, linhas);
-    if (eu.hp > 0 && outro.hp > 0) turnoPvp(segundo, primeiro, linhas);
+    turnoPvp(primeiro, segundo, linhas, narracao);
+    if (eu.hp > 0 && outro.hp > 0) turnoPvp(segundo, primeiro, linhas, narracao);
     linhas.push('┃', linhaHpPvp(eu), linhaHpPvp(outro));
+    if (rodada % 5 === 0 && eu.hp > 0 && outro.hp > 0) linhas.push(`┃ ${narracao.arena()}`);
   }
   let vencedor = null;
   if (eu.hp > 0 && outro.hp <= 0) vencedor = eu;
@@ -4883,17 +5061,42 @@ function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro) {
   linhas.push('┣┄┄┅┄┅┄┅┄┅┄┄┫');
   if (vencedor) {
     const perdedor = vencedor === eu ? outro : eu;
+    const premio = (vencedor === eu ? opcoes.premioEu : opcoes.premioOutro) || { pago: true, usados: 1 };
+    const hpRestante = Math.max(0, Math.round(vencedor.hp));
+    const poolFinal = perdedor.hp > 0 ? FINALIZACOES_PVP.decisao
+      : vencedor.hp / vencedor.hpMax <= 0.25 ? FINALIZACOES_PVP.apertado
+        : vencedor.hp / vencedor.hpMax >= 0.65 ? FINALIZACOES_PVP.dominante
+          : FINALIZACOES_PVP.nocaute;
+    const fraseFinal = preencherFrasePvp(criarSorteadorPvp(poolFinal)(), {
+      vencedor: vencedor.rotulo, perdedor: perdedor.rotulo,
+      rodadas: rodada, maiorGolpe: vencedor.maiorGolpe, hp: hpRestante,
+    });
     linhas.push(
+      '┃ 💥 *FINALIZAÇÃO!*',
+      `┃ ${fraseFinal}`,
+      '┃',
       `┃ 🏆 *${vencedor.rotulo} VENCEU O DUELO!* 🏆`,
-      `┃ ❤️ HP restante: *${Math.max(0, Math.round(vencedor.hp))}/${vencedor.hpMax}* · 🔥 Rodadas: *${rodada}* · 💥 Maior golpe: *${vencedor.maiorGolpe}*`,
-      `┃ 🪙 ${vencedor.rotulo} levou *+100 moedas* e ⭐ *+20 XP*!`,
-      `┃ ⭐ ${perdedor.rotulo} lutou bem: *+5 XP*. Revanche em 10 min 👻`,
+      `┃ ❤️ HP restante: *${hpRestante}/${vencedor.hpMax}* · 🔥 Rodadas: *${rodada}* · 💥 Maior golpe: *${vencedor.maiorGolpe}*`,
     );
+    if (premio.pago) {
+      linhas.push(`┃ 🪙 ${vencedor.rotulo} levou *+${PREMIO_PVP_MOEDAS.toLocaleString('pt-BR')} moedas* e ⭐ *+20 XP*! (prêmio do PvP ${premio.usados}/${LIMITE_PREMIO_PVP_DIA} de hoje)`);
+    } else if (premio.motivo === 'repetido') {
+      linhas.push(`┃ 🪙 Sem os 50 mil dessa vez: ${vencedor.rotulo} já levou o prêmio vencendo ${perdedor.rotulo} hoje (anti-farm). ⭐ *+20 XP* pela vitória!`);
+    } else {
+      linhas.push(`┃ 🪙 Sem os 50 mil dessa vez: ${vencedor.rotulo} já levou o prêmio do PvP ${LIMITE_PREMIO_PVP_DIA}x hoje. ⭐ *+20 XP* pela vitória!`);
+    }
+    linhas.push(`┃ ⭐ ${perdedor.rotulo} lutou bem: *+5 XP*. Revanche em 10 min 👻`);
   } else {
+    const fraseFinal = preencherFrasePvp(criarSorteadorPvp(eu.hp <= 0 && outro.hp <= 0 ? FINALIZACOES_PVP.empateDuplo : FINALIZACOES_PVP.empateDecisao)(), {
+      vencedor: eu.rotulo, perdedor: outro.rotulo, rodadas: rodada,
+    });
     linhas.push(
-      '┃ 🤝 *EMPATE!* Os dois caíram juntos!',
+      '┃ 💥 *FINALIZAÇÃO!*',
+      `┃ ${fraseFinal}`,
+      '┃',
+      '┃ 🤝 *EMPATE!*',
       `┃ 🔥 Rodadas: *${rodada}* · 💥 Maiores golpes: ${eu.rotulo} *${eu.maiorGolpe}* · ${outro.rotulo} *${outro.maiorGolpe}*`,
-      '┃ ⭐ Os dois levam *+5 XP*. Revanche em 10 min 👻',
+      '┃ ⭐ Os dois levam *+5 XP* (empate não paga os 50 mil). Revanche em 10 min 👻',
     );
   }
   linhas.push('┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
@@ -13559,10 +13762,26 @@ function fundirRegistrosRpg(principal, outro) {
     else if (odOutro && odOutro.dia === odPrincipal.dia) principal.ondasDia = { dia: odPrincipal.dia, usados: Math.max(odPrincipal.usados, odOutro.usados) };
     else principal.ondasDia = odPrincipal;
   }
+  // Contador do premio do PvP funde pelo dia mais recente (mesmo dia =
+  // uniao dos oponentes ja pagos e maior total): premio gasto numa
+  // chave nao ressuscita pela outra, nem o reset da meia-noite apaga
+  // o que ja foi pago hoje no outro registro.
+  const ppValido = (pp) => pp && typeof pp === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(pp.dia || ''))
+    ? { dia: String(pp.dia), total: Math.max(0, Math.floor(Number(pp.total) || 0)), oponentes: Array.isArray(pp.oponentes) ? pp.oponentes.filter((o) => typeof o === 'string') : [] } : null;
+  const ppPrincipal = ppValido(principal.pvpPremioDia);
+  const ppOutro = ppValido(outro?.pvpPremioDia);
+  if (ppPrincipal || ppOutro) {
+    if (!ppPrincipal) principal.pvpPremioDia = ppOutro;
+    else if (ppOutro && ppOutro.dia > ppPrincipal.dia) principal.pvpPremioDia = ppOutro;
+    else if (ppOutro && ppOutro.dia === ppPrincipal.dia) {
+      const oponentes = [...new Set([...ppPrincipal.oponentes, ...ppOutro.oponentes])];
+      principal.pvpPremioDia = { dia: ppPrincipal.dia, total: Math.max(ppPrincipal.total, ppOutro.total, oponentes.length), oponentes };
+    } else principal.pvpPremioDia = ppPrincipal;
+  }
   // Divida paga nao ressuscita: com carimbo, vale o lado mais recente.
   const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
   for (const [chave, valor] of Object.entries(outro || {})) {
-    if (chavesPar.has(chave) || camposRaca.has(chave) || chave === 'ondasDia') continue;
+    if (chavesPar.has(chave) || camposRaca.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia') continue;
     if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
     if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
       if (outroMaisRecente) principal[chave] = valor;
@@ -25561,8 +25780,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '⚔️🔥 #pvp ÉPICO e valendo *50.000 moedas* pro vencedor! Agora o duelo tem anúncio de entrada dos lutadores, frases de impacto nos críticos e golpes fortes, susto quando alguém fica por um fio e FINALIZAÇÃO épica no golpe final — narração variada, sem repetir! Prêmio com anti-farm: até *3 prêmios pagos por dia* por pessoa e só *1 por dia vencendo o mesmo oponente* (revanche vale XP e honra). Desafia: *#pvp @pessoa* 👻' },
           { data: '2026-12-15', texto: '👁️ Checagem do Haru agora é SÓ quando o mestre ou a mãe pede! Nada de aviso automático de 6 em 6 horas nem alerta sozinho — quer saber se ele tá online, pergunta "Haru tá online?" ou usa *#irmaoonline* que eu checo de verdade na hora 👻' },
-          { data: '2026-12-15', texto: '⚔️ #pvp REFEITO! Agora o duelo é luta de verdade, rodada a rodada, com quadro bonito: classe, raça e suas habilidades, pets em uso atacando junto, aura, arma e armadura — tudo entra na luta igual no #chefe/#ondas! Quem começa é sorteado, vencedor leva +100 moedas e +20 XP. Desafia alguém: #pvp @pessoa 👻' },
+          { data: '2026-12-15', texto: '⚔️ #pvp REFEITO! Agora o duelo é luta de verdade, rodada a rodada, com quadro bonito: classe, raça e suas habilidades, pets em uso atacando junto, aura, arma e armadura — tudo entra na luta igual no #chefe/#ondas! Quem começa é sorteado, vencedor leva 50.000 moedas e +20 XP. Desafia alguém: #pvp @pessoa 👻' },
           { data: '2026-12-15', texto: '🌊 #ondas agora é *3 corridas por dia* por pessoa! O contador aparece ao começar (*1/3, 2/3, 3/3*) e vira à meia-noite — usa bem as 3, principalmente a última 👻' },
           { data: '2026-12-14', texto: '🎲🔄 TROCA DE RAÇA ALEATÓRIA! Agora trocar também é na sorte: *#trocarrera* sorteia uma raça nova com as mesmas chances do nascimento — e nunca cai na mesma que você já tem! Não dá mais pra escolher a raça pelo nome. A *1ª troca continua GRÁTIS*, as próximas custam *500.000 moedas* e voltam pro estágio 1. Vê as chances de cada raça em #racas 👻' },
           { data: '2026-12-14', texto: '🎲🧬 ESTREIA OFICIAL DAS RAÇAS! Agora jogador novo NASCE com a raça SORTEADA entre TODAS (Humano 40%, incomuns 8% cada, raras 5%, épicas 3%, lendárias 1,5% e Dragão mítico só 1% 🐉) — e quem já existia no Humano padrão sem ter escolhido recebeu a sua nesta atualização, com anúncio na primeira aparição! Quem já escolheu, trocou ou evoluiu manteve a raça. Não curtiu a sorteada? A *1ª troca continua GRÁTIS* em #trocarrera — sorteia outra raça, nunca a mesma (depois 500.000) 👻' },
@@ -25724,13 +25944,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const esperaPvp = 10 * 60 * 1000 - (Date.now() - (eu.ultimoPvp || 0));
         if (esperaPvp > 0) { await responder(`⚔️ Espera *${Math.ceil(esperaPvp / 60000)} min* pra desafiar de novo.`); return; }
         eu.ultimoPvp = Date.now();
-        const duelo = simularDueloPvp(eu, remetente, outro, alvo);
+        const chaveEuPvp = chavePessoaRpg(remetente, eu);
+        const chaveOutroPvp = chavePessoaRpg(alvo, outro);
+        const duelo = simularDueloPvp(eu, remetente, outro, alvo, {
+          premioEu: elegibilidadePremioPvp(eu, chaveOutroPvp),
+          premioOutro: elegibilidadePremioPvp(outro, chaveEuPvp),
+        });
         if (duelo.resultado === 'empate') {
           eu.xp = (eu.xp || 0) + 5; outro.xp = (outro.xp || 0) + 5;
         } else {
           const vencedor = duelo.resultado === 'eu' ? eu : outro;
           const perdedor = duelo.resultado === 'eu' ? outro : eu;
-          vencedor.moedas = (vencedor.moedas || 0) + 100;
+          registrarPremioPvp(vencedor, vencedor === eu ? chaveOutroPvp : chaveEuPvp);
           vencedor.xp = (vencedor.xp || 0) + 20;
           vencedor.vitorias = (vencedor.vitorias || 0) + 1;
           perdedor.xp = (perdedor.xp || 0) + 5;
