@@ -2218,6 +2218,13 @@ const ANOMALIAS = [
   '🌸 Um campo de flores azuis se abriu no meio do nada, plantado por alguém que já se foi há muito tempo. O vento cheirava a despedida e a reencontro.',
   '🗿 Uma estátua de herói sorria pra cidade que ele salvou há oitenta anos. Uma elfa parou diante dela e ficou olhando em silêncio por uma hora.',
   '🍺 Um padre velho ria alto numa taverna, cercado de canecas vazias, contando de quando derrotou o Rei Demônio com os amigos.',
+  // 💫 Charlotte
+  '📷 Uma garota de câmera na mão te filmou usando poder no meio da rua e sorriu: "você vem comigo pra Hoshinoumi".',
+  '💨 Um garoto passou correndo rápido demais pra frear e se espatifou na parede, rindo: "eu tava mirando ali mesmo".',
+  '🎤 Uma idol cantou no palco e, no meio da música, a voz mudou — era outra pessoa cantando pelo corpo dela.',
+  '🍕 Uma menininha serviu omurice com molho de pizza por cima e declarou, orgulhosa, que é a receita secreta da família.',
+  '⏳ Um rapaz de óculos escuros sorriu sem enxergar você: "já vi esse momento antes. Dessa vez vai dar certo".',
+  '💫 Um garoto olhou nos seus olhos por cinco segundos... e por um instante, você viu o mundo pelos olhos dele.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -2556,6 +2563,11 @@ const ENIGMAS_ANOMALIA = [
   { texto: '✨ Qual magia de matar demônios, criada pelo Qual e depois aprimorada pelos humanos, virou a magia ofensiva comum de todo mago? (Frieren)', respostas: ['zoltraak'], dica: 'Começa com Z e a Fern conjura rapidíssimo.' },
   { texto: '🧰 Qual baú de tesouro com dentes vive mordendo a cabeça da Frieren quando ela tenta abrir? (Frieren)', respostas: ['mimic', 'mímico', 'mimico', 'o mimic'], dica: 'É o monstro disfarçado de baú dos RPGs.' },
   { texto: '🦋 Quem é a aprendiz humana da Frieren, que conjura Zoltraak mais rápido que qualquer mago vivo e acorda a mestra todo dia? (Frieren)', respostas: ['fern'], dica: 'O nome dela é uma planta, em inglês.' },
+  // 💫 Charlotte
+  { texto: '💫 Qual é o verdadeiro poder do Yuu Otosaka, que ele descobre não ser só possuir corpos por cinco segundos? (Charlotte)', respostas: ['plunder', 'roubar poderes', 'roubar o poder', 'saquear'], dica: 'Em inglês, significa saquear/roubar.' },
+  { texto: '📷 Quem é a presidente do conselho estudantil da Hoshinoumi, que fica invisível pra uma pessoa por vez e filma quem abusa de poder? (Charlotte)', respostas: ['nao tomori', 'nao', 'tomori'], dica: 'Ela adora a banda ZHIEND.' },
+  { texto: '⏳ Quem voltou no tempo inúmeras vezes pra salvar os adolescentes com poderes, perdendo a visão no processo? (Charlotte)', respostas: ['shunsuke', 'shunsuke otosaka'], dica: 'É o irmão mais velho do Yuu.' },
+  { texto: '🎸 Qual banda a Nao Tomori idolatra, cuja vocalista cega canta sobre o cometa Charlotte? (Charlotte)', respostas: ['zhiend'], dica: 'Começa com ZH e é o nome do show que muda tudo.' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3827,6 +3839,16 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Na colina, uma elfa ajoelhada testava magias de flores uma atrás da outra, paciente como quem tem mil anos. O céu ameaçava neve.', opcoes: ['🌿 Ajudar a elfa a testar as magias', '❄️ Procurar abrigo da neve'] },
     { texto: 'Ao amanhecer, a colina inteira amanheceu azul: flores até onde a vista alcança, iguais às da terra natal dele. A elfa sorriu um sorriso de quem finalmente entendeu.', opcoes: ['🌸 Colher uma flor azul', '🌿 Ficar olhando o campo com ela'] },
   ] },
+  { titulo: '🏫 *A ACADEMIA HOSHINOUMI* — Charlotte', passos: [
+    { texto: 'Você entrou numa escola feita pra proteger adolescentes com poderes: câmeras em todo canto e uma garota de câmera na mão te esperando no portão.', opcoes: ['📷 Falar com a garota da câmera', '🏫 Explorar o pátio da escola'] },
+    { texto: 'No corredor, um garoto disparou em velocidade absurda e se espatifou na parede. Ao mesmo tempo, uma idol ensaiava no auditório com duas vozes diferentes.', opcoes: ['💨 Ajudar o garoto veloz', '🎤 Espiar o ensaio da idol'] },
+    { texto: 'A presidente do conselho apareceu do nada bem na sua frente — ela estava invisível o tempo todo. "Você tá seguro aqui", ela disse. "Ninguém vai te caçar."', opcoes: ['💫 Aceitar a proteção da escola', '📷 Perguntar quem caça vocês'] },
+  ] },
+  { titulo: '🧪 *O LABORATÓRIO* — Charlotte', passos: [
+    { texto: 'Você acordou numa sala branca de laboratório, com eletrodos na cabeça e cientistas anotando cada reação sua atrás do vidro.', opcoes: ['🧪 Arrancar os eletrodos', '👁️ Fingir que ainda tá apagado'] },
+    { texto: 'Um alarme tocou: alguém invadiu o laboratório possuindo os guardas um por um, cinco segundos de cada vez, vindo na sua direção.', opcoes: ['💫 Esperar o resgate', '🏃 Fugir pelo corredor'] },
+    { texto: 'O garoto de olhos brilhantes abriu sua cela e estendeu a mão: "seu poder agora é meu — e ninguém nunca mais vai te usar por ele".', opcoes: ['🤝 Pegar a mão dele', '💫 Perguntar o nome dele'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -4239,6 +4261,12 @@ const EFEITOS_CURSED = [
   { nome: '🕊️ Bênção da Deusa', texto: 'Um padre velho e risonho te abençoou na estrada e ainda enfiou poções na sua mochila "pra viagem".', tipo: 'ganha', acao: 'pocao', valor: 2 },
   { nome: '☠️ Maldição do Qual', texto: 'A magia de matar do Ancião da Corrupção te alcançou de raspão: o corpo inteiro pesou como pedra antes de você se livrar dela.', tipo: 'perde', acao: 'dano', valor: 1 },
   { nome: '🧰 Mordida do Mimic', texto: 'Era um baú de tesouro perfeito, brilhando no escuro. Era um Mimic. Ele mordeu sua cabeça e fugiu com suas moedas.', tipo: 'perde', valor: 1800 },
+  // 💫 Charlotte
+  { nome: '🍕 Molho de Pizza da Ayumi', texto: 'A Ayumi fez omurice com o molho de pizza secreto dela. Você comeu chorando de tão bom — e a anomalia pagou a conta.', tipo: 'ganha', valor: 2400 },
+  { nome: '💫 Poder Roubado', texto: 'O Yuu possuiu você por cinco segundos e levou uma habilidade sua embora. Em troca, deixou Gold no seu bolso.', tipo: 'ganha', acao: 'gold', valor: 2400 },
+  { nome: '⏳ Salto do Shunsuke', texto: 'O tempo dobrou por um instante e você acordou um pouco mais experiente, como se já tivesse vivido esse dia.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '🧪 Experimento do Laboratório', texto: 'Cientistas te pegaram pra testar seu poder até o limite. Você escapou, mas o corpo inteiro doeu por dias.', tipo: 'perde', acao: 'dano', valor: 1 },
+  { nome: '📷 Filmado pela Nao', texto: 'A Nao filmou você usando poder em público e cobrou a multa em moedas. "Da próxima vez, usa na escola."', tipo: 'perde', valor: 1500 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -4609,6 +4637,9 @@ const CHEFES_ANOMALIA = [
   // 🌿 Frieren (Sousou no Frieren)
   { nome: '☠️ Qual, o Ancião da Corrupção', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '✨ Quem Sobreviveu ao Zoltraak', nivel: 11, amaldicoado: true },
   { nome: '⚖️ Aura, a Guillotine', hp: 228, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3300, titulo: '⚖️ Quem Pesou Mais que a Aura', nivel: 13, semFuga: true, amaldicoado: true },
+  // 💫 Charlotte
+  { nome: '🧪 Cientista Chefe do Laboratório', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '💫 Quem Fugiu do Laboratório', nivel: 11, amaldicoado: true },
+  { nome: '🌍 O Caçador de Poderes', hp: 228, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3300, titulo: '💫 Quem Ninguém Mais Caça', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -4671,7 +4702,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
 // vezes). escala adapta o dano ao tamanho da batalha (chefe mundial/boss).
 function ataquePetsBatalha(jog, escala = 1) {
   const baseRaridade = { comum: 4, incomum: 6, raro: 8, epico: 11, lendario: 16, mitico: 20 };
-  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17, mimic: 14 };
+  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17, mimic: 14, 'charlotte-ayumi': 13 };
   const detalhes = [];
   try {
     for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
@@ -5002,6 +5033,7 @@ const HABILIDADES_PET_BATALHA = {
   'yukime-raposa': { nome: '🦊 Nevasca da Yukime', desc: 'dano de gelo que pode congelar o chefe e apaga queimadura; +14% final bom' },
   'victoria-cacadora': { nome: '🧛 Foice da Caçadora', desc: 'corta em área quebrando escudo e mortos invocados; escapes +9.000' },
   'mimic': { nome: '🧰 Mordida do Mimic', desc: 'crava os dentes no chefe e pode travar o ataque dele; enigmas +4.000' },
+  'charlotte-ayumi': { nome: '🍕 Molho de Pizza da Ayumi', desc: 'cura você com omurice de molho de pizza; enigmas +3.500' },
 };
 function esquivaPetsBatalha(jog) {
   const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15, ranga: 0.15, hawk: 0.10, pakkun: 0.15, 'nu-sombra': 0.15 };
@@ -5077,6 +5109,7 @@ function habilidadePetsRodada(jog, estado, luta) {
       else if (luta.atacou && hpBoss > 0 && id === 'yukime-raposa' && rolar(0.45)) { const d = danoExtra(18); hpBoss -= d; texto += `\n🦊 *Nevasca da Yukime!* Sua Yukime soltou a nevasca no chefe: *-${d} HP*!`; if (Math.random() < 0.25) { estado.chefePerdeTurno = true; texto += ' E o chefe congelou — vai perder o ataque!'; } if (estado.efeitos.queimadura) { delete estado.efeitos.queimadura; texto += ' A neve apagou sua queimadura!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'victoria-cacadora' && rolar(0.45)) { const d = danoExtra(22); let restoV = d; if ((estado.minionsHp || 0) > 0) { const a = Math.min(estado.minionsHp, restoV); estado.minionsHp -= a; restoV -= a; if (!estado.minionsHp) estado.minionsQtd = 0; } if (restoV > 0 && escudo > 0) { const a = Math.min(escudo, restoV); escudo -= a; restoV -= a; } hpBoss -= restoV; texto += `\n🧛 *Foice da Caçadora!* Sua Victoria girou a foice em área: *${d}* de dano quebrando escudo/mortos e o chefe!`; }
       else if (luta.atacou && hpBoss > 0 && id === 'mimic' && rolar(0.45)) { const d = danoExtra(17); hpBoss -= d; texto += `\n🧰 *Mordida do Mimic!* Seu Mimic abriu a tampa cheia de dentes e cravou no chefe: *-${d} HP*!`; if (Math.random() < 0.25) { estado.chefePerdeTurno = true; texto += ' E ele não soltou — o chefe vai perder o ataque tentando se livrar!'; } }
+      else if (id === 'charlotte-ayumi' && rolar(0.45)) { const c = Math.max(3, Math.round(hpJogMax * 0.04 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🍕 *Molho de Pizza da Ayumi!* Sua Ayumi te serviu omurice com o molho secreto e curou *+${c} HP*!`; const efAyu = Object.keys(estado.efeitos || {})[0]; if (efAyu) { delete estado.efeitos[efAyu]; texto += ' E o carinho dela limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'mahoraga' && rolar(0.45)) { const d = danoExtra(22); hpBoss -= d; texto += `\n☸️ *Roda da Adaptação!* A roda do seu Mahoraga girou e ele se adaptou ao chefe: *-${d} HP*!`; const efMah = Object.keys(estado.efeitos || {})[0]; if (efMah) { delete estado.efeitos[efMah]; texto += ' E a adaptação limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'demonio-fome' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; const c = Math.round(d * 0.75); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n😈 *Fome!* Seu Demônio da Fome mordeu o chefe (*-${d} HP*) e te curou com o sangue dele (*+${c} HP*)!`; }
     }
@@ -10221,6 +10254,7 @@ const PROMPTS_PETS = {
   'yukime-raposa': 'a beautiful fox spirit woman with white fox ears and tail wearing an elegant kimono in falling snow, anime dark fantasy digital painting',
   'victoria-cacadora': 'a fierce anime vampire huntress girl with long hair holding a large scythe in a dark gothic church, moonlight, dark fantasy digital painting',
   'mimic': 'a cute treasure chest mimic monster with big teeth and a long tongue, wooden chest with gold trim and tiny legs, anime dark fantasy digital painting, no human',
+  'charlotte-ayumi': 'a cute cheerful anime girl with long brown hair in a school uniform holding a plate of omurice with pizza sauce, warm smile, dark fantasy digital painting',
 };
 async function imagemPet(id) {
   try {
@@ -10707,6 +10741,7 @@ const LOJA_ANOMALIA = [
   { id: 'yukime-raposa', cat: 'Pets', nome: '🦊 Yukime, a Raposa da Neve', preco: 235000, raridade: 'epico', desc: '🐾 PET ANIME (The Eminence in Shadow): a raposa de quimono que manda na Cidade Sem Lei com sorriso e nevasca. +14% de final bom no labirinto, ataca chefe/ondas (+15) e na batalha solta a Nevasca da Yukime: dano de gelo que pode congelar o chefe. Segredo com ela tem preço.', uso: 'passivo' },
   { id: 'victoria-cacadora', cat: 'Pets', nome: '🧛 Victoria, a Caçadora de Vampiros', preco: 380000, raridade: 'lendario', desc: '🐾 PET ANIME (The Eminence in Shadow): a caçadora que jurou matar a própria rainha vampira. Escapes +9.000 moedas, ataca chefe/ondas (+17) e na batalha a Foice da Caçadora corta em área, quebrando escudo e mortos invocados. Fé nela é uma arma.', uso: 'passivo' },
   { id: 'mimic', cat: 'Pets', nome: '🧰 Mimic, o Baú Faminto', preco: 220000, raridade: 'epico', desc: '🐾 PET ANIME (Frieren): o baú com dentes que vive mordendo a cabeça da Frieren. Enigmas dão +4.000 moedas (ele guarda grimórios lá dentro), ataca chefe/ondas (+14) e na batalha a Mordida do Mimic crava os dentes no chefe e pode travar o ataque dele. Não abre ele sem olhar duas vezes.', uso: 'passivo' },
+  { id: 'charlotte-ayumi', cat: 'Pets', nome: '🍕 Ayumi Otosaka', preco: 210000, raridade: 'epico', desc: '🐾 PET ANIME (Charlotte): a irmãzinha que coloca molho de pizza em tudo. Enigmas dão +3.500 moedas, ataca chefe/ondas (+13) e na batalha o Molho de Pizza da Ayumi te cura e limpa efeito negativo. Ela só quer que você volte pra casa.', uso: 'passivo' },
   { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
   { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
@@ -18427,6 +18462,7 @@ async function iniciar() {
             if (temPetAtivoAnomalia(jogEn, 'pakkun')) premio += Math.round(bonusPetAnomalia(jogEn, 'pakkun', 2500));
             if (temPetAtivoAnomalia(jogEn, 'nu-sombra')) premio += Math.round(bonusPetAnomalia(jogEn, 'nu-sombra', 3500));
             if (temPetAtivoAnomalia(jogEn, 'mimic')) premio += Math.round(bonusPetAnomalia(jogEn, 'mimic', 4000));
+            if (temPetAtivoAnomalia(jogEn, 'charlotte-ayumi')) premio += Math.round(bonusPetAnomalia(jogEn, 'charlotte-ayumi', 3500));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
             if (temPetAtivoAnomalia(jogEn, 'sombra-eterna')) { premio += Math.round(bonusPetAnomalia(jogEn, 'sombra-eterna', 10000)); notaMaldEn += `\n👤 Sua *Sombra Eterna* sussurrou a resposta: +10.000 moedas!`; }
@@ -28496,6 +28532,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '💫✨ CHARLOTTE chegou na anomalia! Classes novas no #rolarclasse: Yusarin, Misa Pirocinética, Joujirou Veloz, Nao Tomori Invisível, Shunsuke Viajante do Tempo LENDÁRIO e *Yuu Otosaka, o Ladrão de Poderes, MÍTICO* — Plunder rouba habilidade, anula maldição e desvia do golpe! Drops novos: Câmera da Nao, *Poderes Roubados do Yuu*, Uniforme da Hoshinoumi e Óculos do Shunsuke — pet novo *Ayumi Otosaka* na #lojaanomalia (enigmas +3.500 e cura de molho de pizza!) e chefes *Cientista Chefe do Laboratório* e *O Caçador de Poderes* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos da Academia Hoshinoumi e do Laboratório e cursed novos 📷' },
           { data: '2026-12-15', texto: '🌿✨ FRIEREN chegou na anomalia! Classes novas no #rolarclasse: Kanne, Lawine, Stark (o Guerreiro Medroso), Fern (Zoltraak Rápido!), Flamme LENDÁRIA e *Frieren, a Maga de Mil Anos, MÍTICA* — análise de mil anos: anula maldição, enigma turbinado e Zoltraak aprimorado! Armas drop novas: Machado do Stark, Cajado da Fern, *Cajado da Frieren*, Traje de Maga Élfica e Brincos Vermelhos — pet novo *Mimic, o Baú Faminto* na #lojaanomalia (enigmas +4.000 e mordida que trava o chefe!), *Aura dos Mil Anos* em #auras e chefes *Qual, o Ancião da Corrupção* e *Aura, a Guillotine* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos do Exame de Mago e do Campo de Flores do Himmel e cursed novos 🌸' },
           { data: '2026-12-15', texto: '⚖️🔥 *BUFFS DE BALANCEAMENTO!* Três classes que estavam fracas pra raridade ficaram mais fortes: *Guardião da Chama* (raro) ataque *14 → 18*; *Mugino Shizuri* (épica) HP *130 → 142*, defesa *7 → 8* e *+5% de crítico* com a precisão do Meltdowner; e o *Rei Amaldiçoado* (lendário) agora, além de sofrer *25%* menos dano, *reflete 15%* do dano recebido e causa *+8% de dano* — a coroa cobra de quem toca no rei 👑' },
           { data: '2026-12-15', texto: '💀 *Ceifador* ganhou poder novo! Além da *Colheita Final* (inimigo com 25% ou menos de HP toma *+50% de dano*), ele agora tem a *Foice da Alma*: cada golpe mira o fio que prende a alma ao corpo, *+8% de chance de crítico*! E a PASSIVA *Manto da Morte*: quem já é a própria morte não teme maldição — *20% de chance de anular* efeito negativo do chefe e efeito cursed antes de encostar nele 👻' },
