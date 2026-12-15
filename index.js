@@ -9544,7 +9544,158 @@ function orcamentoCitadoIA(textoNorm) {
   // "500.000" já veio com ponto de milhar removido acima; "1,5 milhão" vira 1.5*1e6.
   return Math.round(v * mult);
 }
-function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt) {
+// --- Dados reais de jogadores pra IA (ranking/status/comparação) --------
+// Leitura SEM mutação: nunca cria registro, nunca salva, nunca expõe
+// telefone/LID no prompt. A mesma pessoa pode ter registro pelo número E
+// pelo LID (migração) — agrupa por chavePessoaRpg e pela identidade do
+// objeto, escolhendo um registro representativo (carimbo mais recente,
+// depois maior progresso), sem somar cópia migrada.
+function fmtNumIA(v) { return Math.round(Number(v) || 0).toLocaleString('pt-BR'); }
+function rotuloPessoaJogoIA(ids) {
+  const lista = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
+  try {
+    if (lista.some((id) => ehDono(id) || id === CONFIG.donoLid)) return 'Haruki (mestre)';
+    if (lista.some((id) => ehSubdono(id) || (CONFIG.subdonosLid || []).includes(id))) return 'Momor (mãe/subdona)';
+    if (lista.some((id) => ehIrmao(id))) return 'Haru (irmão)';
+    for (const id of lista) {
+      const n = nomesPorJid.get(id);
+      if (n) return String(n).slice(0, 40);
+    }
+  } catch {}
+  return 'jogador sem nome salvo';
+}
+function pessoasRpgIA() {
+  const grupos = new Map();
+  for (const [jid, jog] of Object.entries(RPG || {})) {
+    if (!jog || typeof jog !== 'object') continue;
+    let chave;
+    try { chave = chavePessoaRpg(jid, jog); } catch { chave = `id:${jid}`; }
+    const ids = [jid, ...(jog.idsEquivalentesRpg || [])].filter(Boolean);
+    const progresso = (jog.xp || 0) + (jog.moedas || 0) + (jog.banco || 0) + (jog.gold || 0) + (jog.goldBanco || 0);
+    let atual = grupos.get(chave) || [...grupos.values()].find((g) => g.jog === jog);
+    if (!atual) {
+      atual = { chave, jog, ids: [], progresso };
+      grupos.set(chave, atual);
+    } else if (!grupos.has(chave)) {
+      grupos.set(chave, atual);
+    }
+    atual.ids = [...new Set([...atual.ids, ...ids])];
+    if (atual.jog !== jog) {
+      const carimboAtual = atual.jog.rpgAtualizadoEm || 0;
+      const carimboNovo = jog.rpgAtualizadoEm || 0;
+      if (carimboNovo > carimboAtual || (carimboNovo === carimboAtual && progresso > atual.progresso)) {
+        atual.jog = jog;
+        atual.progresso = progresso;
+      }
+    }
+  }
+  return [...new Set(grupos.values())].map((p) => {
+    const st = p.jog.anomaliaStats || {};
+    return {
+      ...p,
+      nome: rotuloPessoaJogoIA(p.ids),
+      nivel: nivelRpg(p.jog.xp || 0),
+      xp: p.jog.xp || 0,
+      moedas: (p.jog.moedas || 0) + (p.jog.banco || 0),
+      gold: (p.jog.gold || 0) + (p.jog.goldBanco || 0),
+      stats: {
+        jogadas: st.jogadas || 0, escapes: st.escapes || 0,
+        enigmas: st.enigmas || 0, lendarias: st.lendarias || 0,
+      },
+    };
+  });
+}
+// Ordena, grava a posição de TODOS (pos_<metrica>) e devolve a lista.
+function rankingJogoIA(pessoas, metrica, comparador) {
+  const ordenado = [...pessoas].sort(comparador);
+  ordenado.forEach((p, i) => { p[`pos_${metrica}`] = i + 1; });
+  return ordenado;
+}
+function progressoLeituraIA(jog) {
+  try {
+    // Clone raso: progressoAnomalia/permanenteAnomalia criam campos e
+    // saneiam arrays — no clone, o registro real fica intocado.
+    const clone = {
+      ...jog,
+      anomaliaDiario: jog.anomaliaDiario ? { ...jog.anomaliaDiario } : undefined,
+      anomaliaVistosPermanentes: jog.anomaliaVistosPermanentes ? { ...jog.anomaliaVistosPermanentes } : undefined,
+      titulos: [...(jog.titulos || [])],
+    };
+    return progressoAnomalia(clone);
+  } catch { return null; }
+}
+function statusPessoaJogoIA(p) {
+  const jog = p.jog;
+  const st = estatisticasRpg(jog);
+  const classe = jog.classe && CLASSES_RPG[jog.classe];
+  const raca = racaDoJogador(jog);
+  const eq = jog.equipamentos || {};
+  const nomeEq = (id) => (id && LOJA_RPG[id] ? `${LOJA_RPG[id].emoji || ''} ${LOJA_RPG[id].nome}`.trim() : 'nenhum');
+  const loja = jog.anomaliaLoja || {};
+  const ativos = (loja.petsAtivos || []).map((id) => LOJA_ANOMALIA.find((i) => i.id === id)?.nome).filter(Boolean);
+  const guardadas = (jog.classesGuardadas || []).filter((id) => CLASSES_RPG[id]).map((id) => CLASSES_RPG[id].nome);
+  const prof = PROFISSOES_RPG[jog.profissao];
+  const prog = progressoLeituraIA(jog);
+  const chefesDerrotados = CHEFES_ANOMALIA.filter((c) => (jog.titulos || []).includes(c.titulo)).length;
+  const rel = jog.relacionamento?.parceiro
+    ? `${jog.relacionamento.tipo === 'casamento' ? 'casado(a)' : 'namorando'} com ${rotuloPessoaJogoIA([jog.relacionamento.parceiro])}`
+    : 'solteiro(a)';
+  const posicoes = p.pos_xp
+    ? `posições nos rankings: nível ${p.pos_xp}º, moedas ${p.pos_moedas}º, Gold ${p.pos_gold}º, anomalia ${p.pos_anomalia}º`
+    : '';
+  return `${p.nome}: nível ${p.nivel} (${fmtNumIA(p.xp)} XP, faltam ${fmtNumIA(Math.max(0, p.nivel * p.nivel * 100 - p.xp))} XP pro próximo nível), `
+    + `moedas ${fmtNumIA(jog.moedas)} na carteira + ${fmtNumIA(jog.banco)} no banco = ${fmtNumIA(p.moedas)} no total, `
+    + `Gold ${fmtNumIA(jog.gold)} na carteira + ${fmtNumIA(jog.goldBanco)} no cofre = ${fmtNumIA(p.gold)} no total, `
+    + `classe ${classe ? `${classe.emoji} ${classe.nome} (${RARIDADE_IA[classe.raridade] || classe.raridade}; habilidade ${classe.habilidade})` : 'nenhuma ainda'}, `
+    + `raça ${raca ? `${raca.raca.emoji} ${raca.nomeEstagio} (estágio ${raca.estagio}/4; habilidades: ${raca.habilidades.map((h) => h.nome).join(', ') || 'nenhuma'})` : '—'}, `
+    + `profissão ${prof ? `${prof.emoji} ${prof.nome}` : 'nenhuma'}, `
+    + `HP ${fmtNumIA(jog.hpAtual ?? st.hpMax)}/${fmtNumIA(st.hpMax)}, mana ${fmtNumIA(jog.manaAtual ?? st.manaMax)}/${fmtNumIA(st.manaMax)}, ataque ${st.ataque}, defesa ${st.defesa}, crítico ${st.critico}%, `
+    + `arma ${nomeEq(eq.arma)}, armadura ${nomeEq(eq.armadura)}, acessório ${nomeEq(eq.acessorio)}, `
+    + `aura ${jog.auraAtiva && AURAS[jog.auraAtiva] ? AURAS[jog.auraAtiva].nome : 'nenhuma'}, `
+    + `pets em uso: ${ativos.join(', ') || 'nenhum'} (${(loja.pets || []).length} no total), `
+    + `classes guardadas: ${guardadas.join(', ') || 'nenhuma'}, `
+    + `anomalia: ${fmtNumIA(p.stats.jogadas)} jogadas, ${fmtNumIA(p.stats.escapes)} escapes, ${fmtNumIA(p.stats.enigmas)} enigmas certos, ${fmtNumIA(p.stats.lendarias)} lendárias, `
+    + `chefes derrotados ${chefesDerrotados}/${CHEFES_ANOMALIA.length}`
+    + `${prog ? `, progresso da anomalia visto ${prog.vistos}/${prog.total} (${fmtPctAnomalia(prog.pct)})` : ''}, `
+    + `relacionamento: ${rel}${posicoes ? `; ${posicoes}` : ''}.`;
+}
+// Comandos reais extraídos dos menus (se um comando mudar no menu, a IA
+// aprende junto) — nunca inventar comando fora daqui.
+function comandosMenuJogoIA(incluirJogos, textoNorm = '') {
+  try {
+    const textos = [textoMenuAnomalia(PREFIXO), textoMenuGold(null, PREFIXO)];
+    if (incluirJogos) textos.push(textoMenuJogos(null, PREFIXO));
+    const linhasCmd = [];
+    for (const texto of textos) {
+      const ls = String(texto).split('\n');
+      for (let i = 0; i < ls.length; i++) {
+        if (!ls[i].includes('⌁')) continue;
+        const cmd = ls[i].replace(/[┃⌁]/g, '').trim();
+        const desc = (ls[i + 1] || '').replace(/[┃↳]/g, '').trim();
+        if (cmd) linhasCmd.push(`- ${cmd}${desc && !desc.includes('⌁') ? ` — ${desc}` : ''}`);
+      }
+    }
+    const unicos = [...new Set(linhasCmd)];
+    // Prioriza comando ligado às palavras da pergunta ("evoluir raça" ->
+    // #evoluirraca primeiro) e mantém os principais; o resto entra se couber.
+    const palavras = [...new Set(String(textoNorm).split(/[^a-z0-9]+/).filter((w) => w.length >= 4))];
+    const principais = ['anomalia', 'statusrpg', 'ranklevel', 'rankricos', 'rankgold', 'lojaanomalia', 'menuanomalia', 'menugold', 'rolarclasse', 'classes', 'racas', 'auras', 'chefe', 'ondas'];
+    const pontuar = (linha) => {
+      const l = normJogoIA(linha);
+      let pontos = principais.some((c) => l.includes(`${PREFIXO}${c}`)) ? 2 : 0;
+      for (const w of palavras) if (l.includes(w) || l.includes(w.replace(/r$/, ''))) pontos += 3;
+      return pontos;
+    };
+    return unicos
+      .map((linha, i) => ({ linha, i, pontos: pontuar(linha) }))
+      .sort((a, b) => (b.pontos - a.pontos) || (a.i - b.i))
+      .slice(0, 55)
+      .sort((a, b) => a.i - b.i)
+      .map((x) => x.linha)
+      .join('\n');
+  } catch { return ''; }
+}
+function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt, outrosIds = []) {
   try {
     const t = normJogoIA(textoUsuario);
     const histRecente = normJogoIA((historico || []).slice(-4).map((m) => m.content).join(' '));
@@ -9563,24 +9714,40 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       lendaria: /lendaria|portal dourado/.test(t),
       loja: /loja|comprar|compro|preco|quanto custa|vale a pena|devo (comprar|pegar)|recomend|equipamento|acessorio|amuleto|pocao/.test(t),
       combo: /combo|build|melhor (jeito|forma|combinacao)|como (ganho|ganha|vence|venço|vencer|passa|passar|consigo|pego|pegar|farmo|farmar|junto|juntar)/.test(t),
-      anomalia: /anomalia|moedas|gold|xp|nivel|subir de nivel|farm/.test(t),
+      anomalia: /anomalia|moedas|gold|xp|nivel|subir de nivel|farm|\brpg\b/.test(t),
       coleta: /pescar|pescaria|peixe|minerar|minera|mineracao|minerio/.test(t),
+      ranking: /\btop\s*\d*\b|ranking|\brank\b|lider|primeiro lugar|quem (ta|esta) em (primeiro|top)|mais (rico|rica|forte|fraco|poderoso|poderosa)|maior (nivel|level|xp|saldo)|posicao|colocacao|quem (ganha|vence|ta na frente|esta na frente)/.test(t),
+      status: /status|perfil|meu nivel|qual (meu|minha)|quantas? (moedas|gold|xp)|meu saldo|minha classe|minha raca|meus pets|quanto (eu )?tenho|(status|nivel|saldo|classe|raca) (da|do|de)\b/.test(t),
+      comando: /qual comando|que comando|como (uso|usa|faz|faco|jogo|jogar|compro|comprar|equipo|equipar|troco|trocar|evoluo|evoluir|rolo|rolar|ganho|ganha|junto|juntar|farmo|farmar)|comando (pra|para|de)/.test(t),
+      chances: /chance|probabilidade|porcentagem|%|raridade|\bdrop\b|shiny/.test(t),
+      economia: /economia|ganhar (moedas|gold)|farmar|\bfarm\b|cambio|trocar gold|vender gold|comprar gold|daily|diaria|preco|quanto custa|vale a pena/.test(t),
+      profissao: /profiss|pescador|minerador|cacador|ferreiro|alquimista/.test(t),
+      comparacao: /quem (e|eh|ta|esta) mais|eu ou|versus|\bvs\b|compar|mais forte que|ganha de mim|ganho (dele|dela)/.test(t),
     };
     // Nome de item/classe/aura citado direto ("a sombra eterna é boa?").
     const citados = [];
+    const citadosNomes = [];
     const checarCitados = (nome, linha) => {
       const n = nomeLimpoJogoIA(nome);
-      if (n.length >= 5 && t.includes(n)) citados.push(linha);
+      if (n.length >= 5 && t.includes(n)) { citados.push(linha); citadosNomes.push(n); }
     };
     for (const it of LOJA_ANOMALIA) checarCitados(it.nome, linhaItemLojaIA(it));
     for (const entrada of Object.entries(LOJA_RPG)) checarCitados(entrada[1].nome, linhaEquipIA(entrada));
     for (const [id, a] of Object.entries(AURAS)) checarCitados(a.nome, `- ${a.nome} (${fmtMoedasIA(a.preco)}, em #auras/#aura): ${a.desc}`);
     for (const c of Object.values(CLASSES_RPG)) checarCitados(c.nome, `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}, classe só por #rolarclasse): HP ${c.hp}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`);
     for (const r of Object.values(RACAS_RPG)) checarCitados(r.nome, `- ${r.emoji} Raça ${r.nome} (${RARIDADE_IA[r.raridade]}, chance de nascer ${String(Math.round(chanceNascimentoRaca(Object.keys(RACAS_RPG).find((k) => RACAS_RPG[k] === r)) * 10) / 10).replace('.', ',')}%; troca de raça é SORTEADA em #trocarrera, não dá pra escolher esta raça): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades por estágio (cumulativas): ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`);
-    const pergunta = /\?|qual|melhor|devo|vale|recomend|quanto|combo|build|como|onde|compensa|e (o|a|esse|essa|ele|ela)\b|com \d/.test(t);
-    const algumTopico = Object.values(topicos).some(Boolean) || citados.length > 0;
-    const topicoHistorico = /pet|armadura|espada|aura|classe|raca|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv/.test(histRecente);
-    const perguntaJogo = pergunta || /\b(boa|bom|forte|fraco|melhor|pior|vale|compensa|recomend|devo|qual|quanto|como|onde|combo|build)\b/.test(t);
+    // Chefe citado pelo nome ("qual o HP do Nemesis?").
+    const chefesCitados = CHEFES_ANOMALIA.filter((c) => {
+      const n = nomeLimpoJogoIA(c.nome);
+      // "Sombra Eterna" (pet) não é o chefe "A Sombra": se um item citado
+      // tem nome mais longo contendo o nome do chefe, não é o chefe.
+      if (citadosNomes.some((cn) => cn.length > n.length && cn.includes(n.replace(/^a |^o /, '')))) return false;
+      return n.length >= 4 && new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t);
+    });
+    const pergunta = /\?|qual|quais|quem|melhor|devo|vale|recomend|quanto|combo|build|como|onde|compensa|e (o|a|esse|essa|ele|ela)\b|com \d/.test(t);
+    const algumTopico = Object.values(topicos).some(Boolean) || citados.length > 0 || chefesCitados.length > 0;
+    const topicoHistorico = /pet|armadura|espada|aura|classe|raca|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv|ranking|top|status/.test(histRecente);
+    const perguntaJogo = pergunta || /\b(boa|bom|forte|fraco|melhor|pior|vale|compensa|recomend|devo|qual|quem|quanto|como|onde|combo|build|top|ranking|status)\b/.test(t);
     if (algumTopico && !perguntaJogo && !citados.length) return '';
     if (!algumTopico && !(pergunta && topicoHistorico && t.length <= 40)) return '';
     // Follow-up sem tópico próprio ("e com 100 mil?"): herda do histórico.
@@ -9591,7 +9758,8 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       topicos.loja = true; topicos.combo = /combo|melhor/.test(histRecente);
     }
     const especifico = topicos.pet || topicos.armadura || topicos.arma || topicos.aura || topicos.classe || topicos.raca
-      || topicos.exclusivo || citados.length > 0 || topicos.ondas || topicos.chefe || topicos.enigma || topicos.labirinto || topicos.lendaria;
+      || topicos.exclusivo || citados.length > 0 || chefesCitados.length > 0 || topicos.ondas || topicos.chefe || topicos.enigma || topicos.labirinto || topicos.lendaria
+      || topicos.ranking || topicos.status || topicos.comando || topicos.chances || topicos.economia || topicos.profissao || topicos.comparacao;
     // Pergunta ampla ("melhor combo", "o que compro?") leva todas as seções;
     // pergunta específica ("melhor pet") leva só a dela, sem truncar o resto.
     const amplo = !especifico;
@@ -9602,20 +9770,56 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     const jog = registros.sort((a, b) => ((b.moedas || 0) + (b.xp || 0)) - ((a.moedas || 0) + (a.xp || 0)))[0] || null;
     const petsQueTem = new Set(registros.flatMap((j) => j.anomaliaLoja?.pets || []));
     const orcamento = orcamentoCitadoIA(t) || (jog ? (jog.moedas || 0) : null);
-    if (jog) {
-      const classeAtual = jog.classe && CLASSES_RPG[jog.classe];
-      const eq = jog.equipamentos || {};
-      const nomeEq = (id) => (id && LOJA_RPG[id] ? LOJA_RPG[id].nome : 'nenhum');
-      const ativos = (jog.anomaliaLoja?.petsAtivos || []).map((id) => LOJA_ANOMALIA.find((i) => i.id === id)?.nome).filter(Boolean);
-      const racaAtualIA = racaDoJogador(jog);
-      linhas.push(`QUEM PERGUNTA (dados reais dela agora): saldo ${fmtMoedasIA(jog.moedas)} e ${(jog.gold || 0).toLocaleString('pt-BR')} Gold, nível ${nivelRpg(jog.xp || 0)}, classe ${classeAtual ? `${classeAtual.emoji} ${classeAtual.nome}` : 'nenhuma ainda'}, raça ${racaAtualIA.raca.emoji} ${racaAtualIA.nomeEstagio} (estágio ${racaAtualIA.estagio}/4, habilidades: ${racaAtualIA.habilidades.map((h) => h.nome).join(', ')}; ${custoTrocaRaca(jog) ? 'a troca ALEATÓRIA de raça dela custa 500.000 moedas (#trocarrera, sorteia outra raça sem cair na atual)' : 'a 1ª troca ALEATÓRIA de raça dela ainda é GRÁTIS (#trocarrera, sorteia outra raça sem cair na atual)'}), pets em uso: ${ativos.join(', ') || 'nenhum'} (tem ${petsQueTem.size} no total), arma ${nomeEq(eq.arma)}, armadura ${nomeEq(eq.armadura)}, acessório ${nomeEq(eq.acessorio)}, aura ${jog.auraAtiva && AURAS[jog.auraAtiva] ? AURAS[jog.auraAtiva].nome : 'nenhuma'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
+    // Jogadores reais (deduplicados) + rankings: é daqui que sai a
+    // resposta de "quem tá em top 1", status e comparação — nunca da
+    // imaginação da IA, nunca favorecendo mestre/mãe.
+    const pessoas = pessoasRpgIA();
+    const rankXp = rankingJogoIA(pessoas, 'xp', (a, b) => (b.xp - a.xp) || (b.moedas - a.moedas));
+    const rankMoedas = rankingJogoIA(pessoas, 'moedas', (a, b) => (b.moedas - a.moedas) || (b.xp - a.xp));
+    const rankGold = rankingJogoIA(pessoas, 'gold', (a, b) => (b.gold - a.gold) || (b.xp - a.xp));
+    const rankAnomalia = rankingJogoIA(pessoas, 'anomalia', (a, b) =>
+      (b.stats.escapes - a.stats.escapes) || (b.stats.enigmas - a.stats.enigmas) || (b.stats.jogadas - a.stats.jogadas));
+    const idsEu = [remetente, remetenteAlt].filter(Boolean);
+    const eu = pessoas.find((p) => p.ids.some((id) => idsEu.includes(id))) || (jog ? pessoas.find((p) => p.jog === jog) : null) || null;
+    // Outro jogador: marcado/citado na mensagem, ou nomeado no texto
+    // (mãe/Momor, mestre/Haruki, Haru ou nome salvo de um jogador).
+    const outros = [];
+    const adicionarOutro = (p) => { if (p && p !== eu && !outros.includes(p)) outros.push(p); };
+    for (const id of (outrosIds || [])) adicionarOutro(pessoas.find((p) => p.ids.includes(id)));
+    if (/\bmomor\b|\bneneca\b|\bmae\b|\bmainha\b|subdona/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Momor')));
+    if (/\bharuki\b|\bmestre\b/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Haruki')));
+    if (/\bharu\b/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Haru')));
+    for (const p of pessoas) {
+      const n = nomeLimpoJogoIA(p.nome.replace(/\(.*?\)/g, ''));
+      if (n.length >= 3 && !['haruki', 'momor', 'haru'].includes(n) && new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t)) adicionarOutro(p);
+    }
+    if (eu) {
+      linhas.push(`QUEM PERGUNTA (dados reais dela agora): ${statusPessoaJogoIA(eu)} Troca de raça dela: ${custoTrocaRaca(eu.jog) ? 'a troca ALEATÓRIA custa 500.000 moedas (#trocarrera, sorteia outra raça sem cair na atual)' : 'a 1ª troca ALEATÓRIA ainda é GRÁTIS (#trocarrera, sorteia outra raça sem cair na atual)'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
     } else if (orcamento) {
       linhas.push(`Orçamento citado por quem pergunta: ${fmtMoedasIA(orcamento)}. Recomende o melhor que cabe nisso.`);
+    }
+    if (topicos.ranking || topicos.comparacao) {
+      const linhaRank = (titulo, lista, fmt) => {
+        const top = lista.filter((p) => titulo === 'Nível/XP' || p[titulo === 'Moedas' ? 'moedas' : titulo === 'Gold' ? 'gold' : 'stats'].jogadas > 0 || (titulo !== 'Anomalia' && p[titulo === 'Moedas' ? 'moedas' : 'gold'] > 0)).slice(0, 10);
+        return `${titulo}: ${top.length ? top.map((p, i) => `${i + 1}º ${p.nome} (${fmt(p)})`).join('; ') : 'ninguém ainda'}`;
+      };
+      linhas.push(`RANKINGS REAIS AGORA (deduplicado por pessoa; "top 1 do RPG" sem especificar = maior nível/XP, comando ${PREFIXO}ranklevel; moedas = carteira + banco, ${PREFIXO}rankricos; Gold = carteira + cofre, ${PREFIXO}rankgold; anomalia = escapes/enigmas/jogadas, ${PREFIXO}rankanomalia). NUNCA favoreça o mestre nem a mãe: o líder é quem estes dados mostram, mesmo que não seja nenhum dos dois. Se o líder de nível for diferente do líder de moedas/Gold, diga cada um no seu ranking.\n`
+        + `${linhaRank('Nível/XP', rankXp, (p) => `nível ${p.nivel}, ${fmtNumIA(p.xp)} XP`)}\n`
+        + `${linhaRank('Moedas', rankMoedas, (p) => fmtMoedasIA(p.moedas))}\n`
+        + `${linhaRank('Gold', rankGold, (p) => `${fmtNumIA(p.gold)} Gold`)}\n`
+        + `${linhaRank('Anomalia', rankAnomalia, (p) => `${fmtNumIA(p.stats.escapes)} escapes, ${fmtNumIA(p.stats.enigmas)} enigmas, ${fmtNumIA(p.stats.lendarias)} lendárias, ${fmtNumIA(p.stats.jogadas)} jogadas`)}`
+        + `${eu ? `\nPosição de quem pergunta: nível ${eu.pos_xp}º, moedas ${eu.pos_moedas}º, Gold ${eu.pos_gold}º, anomalia ${eu.pos_anomalia}º.` : ''}`);
+    }
+    if (outros.length && (topicos.status || topicos.comparacao || topicos.ranking)) {
+      linhas.push(`STATUS REAL DE OUTRO(S) JOGADOR(ES) CITADO(S):\n${outros.slice(0, 3).map((p) => `- ${statusPessoaJogoIA(p)}`).join('\n')}`);
+      if (topicos.comparacao && eu) {
+        linhas.push(`COMPARAÇÃO (use SÓ os números acima): quem está na frente em nível/XP, moedas e Gold é fato dos dados; "mais forte" em luta é leitura de nível + HP/ataque/defesa/crítico + classe/raça/pets/equipamento — diga quem parece mais forte e por quê, sem inventar resultado de duelo que não aconteceu.`);
+      }
     }
     if (citados.length) linhas.push(`ITENS CITADOS NA PERGUNTA (dados reais):\n${[...new Set(citados)].slice(0, 4).join('\n')}`);
     if (topicos.pet || geral) {
       const pets = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets').sort((a, b) => b.preco - a.preco);
-      linhas.push(`PETS (os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total (20 com a 🏠 Casinha Ampliada da Matilha, 250.000 moedas na #lojaanomalia), SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível; os 3 em uso ATACAM JUNTO em toda batalha — #ondas, #chefe, chefe mundial (#bater), dungeon, boss e duelo PvP — com dano próprio por raridade/nível/shiny, mostrado na mensagem da luta):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}`);
+      linhas.push(`PETS (${pets.length} no total; os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total (20 com a 🏠 Casinha Ampliada da Matilha, 250.000 moedas na #lojaanomalia), SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível; os 3 em uso ATACAM JUNTO em toda batalha — #ondas, #chefe, chefe mundial (#bater), dungeon, boss e duelo PvP — com dano próprio por raridade/nível/shiny, mostrado na mensagem da luta):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}${/todos|lista|quais/.test(t) ? `\nTodos os pets (nome — preço): ${pets.map((p) => `${p.nome} — ${fmtMoedasIA(p.preco)}`).join('; ')}` : ''}`);
       if (orcamento) {
         const cabem = pets.filter((p) => p.preco <= orcamento && !petsQueTem.has(p.id));
         const proximo = [...pets].reverse().find((p) => p.preco > orcamento && !petsQueTem.has(p.id));
@@ -9632,12 +9836,15 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const racasIA = Object.values(RACAS_RPG);
       linhas.push(`RAÇAS (jogador novo NASCE com raça SORTEADA entre todas, ponderada por raridade: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão mítico 1%; na estreia oficial, quem já existia no Humano padrão sem ter escolhido também recebeu a sua uma vez, e quem já escolheu/trocou/evoluiu manteve; trocar de raça também é ALEATÓRIO em #trocarrera — NÃO dá pra escolher a nova raça: sorteia outra com as mesmas chances do nascimento reponderadas sem a raça atual (nunca cai na mesma; ex. saindo de Humano, Dragão passa de 1% pra ~1,7%); a 1ª troca é GRÁTIS, as seguintes custam 500.000 moedas, e trocar volta pro estágio 1 perdendo a evolução; #raca <nome> não escolhe nada, só explica o sorteio; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus E desbloqueia uma habilidade temática nova da raça, cumulativa (no estágio 4 são 4: ex. vampiro drena sangue, lobisomem fúria da lua cheia, dragão sopro de fogo, demônio chamas infernais, fantasma atravessa o golpe, slime absorve); o último estágio é uma ENTIDADE ÚNICA com nome próprio (Arthur, Fenrir, Thanatos, Grommash, Centopeia, Drácula, Tamamo, Azathoth, Shuten, The God, Lúcifer, Bahamut — só Demônio vira REI DEMÔNIO e Elfo vira REI ELFO); bônus e habilidades valem no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}, nascer ${String(Math.round(chanceNascimentoRaca(Object.keys(RACAS_RPG).find((k) => RACAS_RPG[k] === r)) * 10) / 10).replace('.', ',')}%): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades: ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`).join('\n')}`);
     }
-    if (topicos.classe || topicos.ondas || topicos.chefe || geral) {
+    if (topicos.classe || topicos.ondas || geral) {
       const rank = { mitico: 5, lendario: 4, epico: 3, raro: 2, incomum: 1, comum: 0 };
       const classes = Object.values(CLASSES_RPG).filter((c) => !c.natal || (new Date().getMonth() === 11 && new Date().getDate() <= 25))
         .sort((a, b) => (rank[b.raridade] - rank[a.raridade]) || ((b.hp + b.ataque * 4 + b.defesa * 4 + b.critico * 2) - (a.hp + a.ataque * 4 + a.defesa * 4 + a.critico * 2)))
         .slice(0, 7);
-      linhas.push(`CLASSES (só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis uma única vez (mesmo se descartar a classe), depois 25.000 moedas por rolê, sem escolher qual vem; dá pra guardar até 5 em #minhasclasses (15 com o 📚 Grimório de Classes Eternas, 250.000 moedas na #lojaanomalia); classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}`);
+      const todasClasses = /todas|lista|quais/.test(t)
+        ? `\nTodas as ${Object.keys(CLASSES_RPG).length} classes por raridade (chances: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1%): ${['comum', 'incomum', 'raro', 'epico', 'lendario', 'mitico'].map((r) => `${RARIDADE_IA[r]}: ${Object.values(CLASSES_RPG).filter((c) => c.raridade === r).map((c) => c.nome).join(', ')}`).join(' | ')}`
+        : '';
+      linhas.push(`CLASSES (${Object.keys(CLASSES_RPG).length} no total; só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis uma única vez (mesmo se descartar a classe), depois 25.000 moedas por rolê, sem escolher qual vem; chances: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1%; dá pra guardar até 5 em #minhasclasses (15 com o 📚 Grimório de Classes Eternas, 250.000 moedas na #lojaanomalia); classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}${todasClasses}`);
     }
     const secaoEquip = (tipo, titulo) => {
       const todos = Object.entries(LOJA_RPG).filter(([, i]) => i.tipo === tipo);
@@ -9681,13 +9888,54 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     if (topicos.lendaria || topicos.combo) {
       linhas.push('CHANCE DE LENDÁRIA: Coroa do Rei +10%, classe A Própria Anomalia +8%, Sombra Eterna +5%, Mini Sants +4%, Herobrine +4%, Olho do Vazio +3%; Passe do Portal Dourado garante a próxima lendária; Olho da Sorte/Poção de Sorte deixam a próxima anomalia com 25% de ser lendária.');
     }
-    if (topicos.coleta || topicos.anomalia) {
+    if (topicos.coleta) {
       const faixaColetaIA = (tabela) => tabela.map((f) => `${f.raridade} ${String(f.peso).replace('.', ',')}% (${f.moedas[0].toLocaleString('pt-BR')}–${f.moedas[1].toLocaleString('pt-BR')} moedas, ${f.xp} XP, Gold ${Math.round(f.goldChance * 100)}% de ${f.gold[0].toLocaleString('pt-BR')}–${f.gold[1].toLocaleString('pt-BR')})`).join('; ');
       linhas.push(`PESCAR/MINERAR (#pescar a cada 30 min, #minerar a cada 45 min; valores BASE, sem bônus): #pescar — ${faixaColetaIA(TABELA_PESCA)}. #minerar — ${faixaColetaIA(TABELA_MINERACAO)}. Profissão pescador dá +50% de moedas no #pescar e minerador +50% no #minerar (trocar de profissão espera 24h); vara/picareta +50% cada; fim de semana +50% nas moedas.`);
     }
+    if (topicos.chefe || chefesCitados.length) {
+      const linhaChefe = (c) => `- ${c.nome} (nível recomendado ${c.nivel}): HP ${fmtNumIA(c.hp)}${c.escudo ? ` + escudo ${fmtNumIA(c.escudo)}` : ''}, dano ${c.danoMin}–${c.danoMax} por rodada, prêmio base ${fmtMoedasIA(c.premioMoedas)} + ${fmtNumIA(c.premioGold)} Gold, título ${c.titulo}${c.semFuga ? ', SEM FUGA' : ''}${c.amaldicoado ? ', amaldiçoado' : ''}`;
+      const fortes = [...CHEFES_ANOMALIA].sort((a, b) => (b.nivel - a.nivel) || (b.hp - a.hp) || (b.danoMax - a.danoMax)).slice(0, 5);
+      const fracos = [...CHEFES_ANOMALIA].sort((a, b) => (a.nivel - b.nivel) || (a.hp - b.hp)).slice(0, 3);
+      linhas.push(`CHEFES REAIS (${CHEFES_ANOMALIA.length} no total; ${PREFIXO}chefe 1x/dia é o chefe do dia, encontro aleatório na ${PREFIXO}anomalia é 8% se ainda não lutou o do dia; o chefe ESCALA com o nível do jogador, então HP/dano/prêmio finais variam — os valores abaixo são a BASE da tabela; morrer pra chefe não perde moedas nem Gold):\n`
+        + `${chefesCitados.length ? `Citados na pergunta:\n${chefesCitados.slice(0, 3).map(linhaChefe).join('\n')}\n` : ''}`
+        + `Mais fortes da tabela:\n${fortes.map(linhaChefe).join('\n')}\nMais fracos da tabela:\n${fracos.map(linhaChefe).join('\n')}`);
+    }
+    if (topicos.profissao || geral) {
+      linhas.push(`PROFISSÕES (${PREFIXO}profissoes lista, ${PREFIXO}profissao <nome> escolhe; trocar espera 24h, a primeira escolha é livre; bônus vale no ${PREFIXO}trabalhar):\n`
+        + `${Object.entries(PROFISSOES_RPG).map(([id, p]) => `- ${p.emoji} ${p.nome} (${PREFIXO}profissao ${id}): +${Math.round((p.bonus - 1) * 100)}% no trabalhar${id === 'pescador' ? ' e +50% de moedas no pescar' : id === 'minerador' ? ' e +50% de moedas no minerar' : ''}`).join('\n')}`);
+    }
+    if (topicos.chances || topicos.economia || geral) {
+      const precosLoja = LOJA_ANOMALIA.map((i) => i.preco).filter(Boolean);
+      linhas.push(`ECONOMIA E CHANCES REAIS (valores base, sem bônus de pet/classe/item; nunca invente outro número):\n`
+        + `- ${PREFIXO}anomalia: sem cooldown, +30 XP base ao jogar. Lendária base 5% (bônus de pet/classe/item somam; Olho da Sorte/Poção de Sorte deixam a próxima com 25%, Passe do Portal Dourado garante). Encontro aleatório de chefe 8% (se ainda não lutou o chefe do dia). Passadas essas checagens, o sorteio é labirinto 25%, enigma 30%, cursed 25%, acontecimento 20% (percentuais condicionais, não absolutos). Acontecimento comum paga 150–400 moedas base. Enigma certo paga 2.500–10.000 moedas base. Drop: 25% base por anomalia (32% com Mini Sants em uso, 35% com Sombra Eterna); dentro do drop: 35% bolsa de moedas, 20% Gold, 15% consumível, 12% Poção de XP, 10% amuleto/arma da loja que ela não tem, 5% item drop-only ou pet, 3% aura.\n`
+        + `- Classes no ${PREFIXO}rolarclasse: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1% (1º rolê grátis uma única vez, depois 25.000 moedas; ${Object.keys(CLASSES_RPG).length} classes no total, lista em ${PREFIXO}classes). Raça ao nascer: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão 1%; troca de raça é sorteada (${PREFIXO}trocarrera), 1ª grátis, depois 500.000 moedas. Pet shiny: 5% ao comprar (15% com Shiny Charm), efeito x1,5.\n`
+        + `- Ganhar moedas/Gold: ${PREFIXO}daily 300–600 moedas base + bônus de sequência até +300 e +30 XP (fim de semana multiplica); ${PREFIXO}dailygold paga Gold com base multiplicada por 300, sequência e bônus de fim de semana; ${PREFIXO}trabalhar 10 turnos/dia, 5–10 ondas por turno; ${PREFIXO}pescar a cada 30 min, ${PREFIXO}minerar a cada 45 min; ${PREFIXO}ondas 3 corridas/dia; ${PREFIXO}chefe 1x/dia; chefe mundial 1x/semana/grupo. Câmbio: comprar Gold custa 10 moedas por Gold, vender Gold rende 8 moedas por Gold. Moedas NÃO são Gold: ${PREFIXO}menuanomalia é moedas, ${PREFIXO}menugold é Gold.\n`
+        + `- Preços: ${PREFIXO}lojaanomalia tem ${LOJA_ANOMALIA.length} itens de ${fmtMoedasIA(Math.min(...precosLoja))} a ${fmtMoedasIA(Math.max(...precosLoja))} (pets, amuletos, armas, poções, raras e exclusivos); auras de ${fmtMoedasIA(Math.min(...Object.values(AURAS).map((a) => a.preco)))} a ${fmtMoedasIA(Math.max(...Object.values(AURAS).map((a) => a.preco)))} em ${PREFIXO}auras; equipamento drop-only NÃO vende em loja, só cai de drop na anomalia.`);
+    }
+    if (topicos.comando) {
+      const cmds = comandosMenuJogoIA(/jogo|jogos|among|uno|poker|buckshot/.test(t), t);
+      if (cmds) linhas.push(`COMANDOS REAIS DO JOGO (extraídos dos menus ${PREFIXO}menuanomalia e ${PREFIXO}menugold; indique SÓ comando que esteja aqui, com o prefixo ${PREFIXO}):\n${cmds}`);
+    }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
-    while (linhas.length > 2 && linhas.join('\n\n').length > 7500) linhas.splice(linhas.length - 2, 1);
-    return linhas.join('\n\n').slice(0, 8000);
+    // Prioridade no prompt: quem pergunta, ranking, status/comparação,
+    // citado, chefes e comandos primeiro — o corte de tamanho só come
+    // seção genérica do fim, nunca a resposta direta da pergunta.
+    const prioridade = ['QUEM PERGUNTA', 'RANKINGS REAIS', 'STATUS REAL', 'COMPARAÇÃO', 'ITENS CITADOS', 'CHEFES REAIS', 'COMANDOS REAIS'];
+    const pesoSecao = (s) => {
+      const i = prioridade.findIndex((p) => s.startsWith(p));
+      return i >= 0 ? i : (s.startsWith('Onde ver') ? 99 : 50);
+    };
+    linhas.sort((a, b) => pesoSecao(a) - pesoSecao(b));
+    while (linhas.length > 4 && linhas.join('\n\n').length > 9500) {
+      let pior = -1;
+      for (let i = 0; i < linhas.length; i++) {
+        if (pesoSecao(linhas[i]) !== 50) continue;
+        if (pior < 0 || linhas[i].length > linhas[pior].length) pior = i;
+      }
+      if (pior < 0) break;
+      linhas.splice(pior, 1);
+    }
+    return linhas.join('\n\n').slice(0, 10000);
   } catch (e) {
     console.error('conhecimentoJogoSants:', e.message);
     return '';
@@ -11991,7 +12239,9 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       ehGrupo: ehGrupoMsg,
       nomeSubdona: CONFIG.nomeSubdona || '',
       presentes: textoPresentesSantsIA(),
-      conhecimentoJogo: conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt),
+      conhecimentoJogo: conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
+        [...marcadosOutros, contextoDaMensagem(msg)?.participant]
+          .filter((jid) => jid && !idsBotCtx.some((id) => mesmoJid(jid, id)))),
     });
     // Trava de saida: nunca pedir abraco/carinho em duas respostas
     // seguidas, mesmo se a IA insistir — corta a frase do pedido.
