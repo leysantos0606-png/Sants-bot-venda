@@ -19,7 +19,7 @@ export const CLASSES_RPG = {
   ceifador: { nome: 'Ceifador', emoji: '💀', hp: 140, mana: 70, ataque: 19, defesa: 9, critico: 16, habilidade: 'Colheita Final', hab: { tipo: 'execucao', limiar: 25, valor: 50, desc: 'Chefe com 25% ou menos de HP toma +50% de dano.' }, raridade: 'epico' },
   filho: { nome: 'Filho da Entidade', emoji: '🌚', hp: 125, mana: 100, ataque: 17, defesa: 8, critico: 18, habilidade: 'Sussurro da Entidade', hab: { tipo: 'lendaria', valor: 5, desc: '+5% de chance de anomalia lendária.' }, raridade: 'epico' },
   rei: { nome: 'Rei Amaldiçoado', emoji: '👑', hp: 160, mana: 80, ataque: 21, defesa: 12, critico: 15, habilidade: 'Coroa da Maldição', hab: { tipo: 'reducao', valor: 25, desc: 'Sofre 25% menos dano do chefe.' }, raridade: 'lendario' },
-  accelerator: { nome: 'Accelerator', emoji: '⚫', hp: 165, mana: 140, ataque: 24, defesa: 13, critico: 20, habilidade: 'Reflexão de Vetores', hab: { tipo: 'reflexao', valor: 50, desc: 'Reflete 50% do dano recebido de volta no inimigo (chefe e ondas) e sofre 35% menos dano. Nenhum vetor te alcança.', extra: { tipo: 'reducao', valor: 35 } }, raridade: 'mitico' },
+  accelerator: { nome: 'Accelerator', emoji: '⚫', hp: 165, mana: 140, ataque: 24, defesa: 13, critico: 20, habilidade: 'Reflexão e Controle de Vetores', hab: { tipo: 'reflexao', valor: 50, desc: 'Reflete 50% do dano recebido de volta no inimigo e sofre 35% menos dano. E com o Controle Vetorial Ofensivo, ele inverte os vetores do ar e do solo pra esmagar o inimigo: +5% de dano. Vale no chefe, nas ondas, no PvP e na arena. Nenhum vetor te alcança.', extra: [{ tipo: 'reducao', valor: 35 }, { tipo: 'dano', valor: 5 }] }, raridade: 'mitico' },
   anomalia: { nome: 'A Própria Anomalia', emoji: '🌀', hp: 150, mana: 130, ataque: 24, defesa: 10, critico: 20, habilidade: 'Eu Sou a Anomalia', hab: { tipo: 'lendaria', valor: 8, desc: '+8% de chance de anomalia lendária e +20% de dano no chefe.', extra: { tipo: 'dano', valor: 20 } }, raridade: 'mitico' },
   // ⚡ Classes de Academy City (Toaru/Index/Railgun) — só por rolagem, como as outras.
   index: { nome: 'Index — Biblioteca Proibida', emoji: '📚', hp: 105, mana: 160, ataque: 11, defesa: 6, critico: 8, habilidade: '103.000 Grimórios', hab: { tipo: 'enigma', valor: 20, desc: 'Prêmio de enigma +20% — ela já leu a resposta em algum grimório.' }, raridade: 'comum' },
@@ -166,7 +166,8 @@ export const CLASSES_RPG = {
   noel: { nome: 'Papai Noel Amaldiçoado', emoji: '🎅', hp: 155, mana: 90, ataque: 22, defesa: 11, critico: 16, habilidade: 'Saco Sem Fundo', hab: { tipo: 'dano', valor: 25, desc: '+25% de dano no chefe.' }, raridade: 'lendario', natal: true },
   krampus: { nome: 'Krampus', emoji: '👹', hp: 160, mana: 100, ataque: 23, defesa: 12, critico: 19, habilidade: 'Corrente do Castigo', hab: { tipo: 'execucao', limiar: 30, valor: 60, desc: 'Chefe com 30% ou menos de HP toma +60% de dano e você sofre 15% menos dano.', extra: { tipo: 'reducao', valor: 15 } }, raridade: 'mitico', natal: true },
 };
-// Habilidade da classe em uso: efeitos da habilidade (principal + extra, se houver).
+// Habilidade da classe em uso: efeitos da habilidade (principal + extra(s),
+// se houver — extra pode ser um efeito só ou uma lista, ex.: Accelerator).
 // Tipos: esquiva (% de desviar do golpe do chefe), regen (HP por rodada no chefe),
 // dano (+% de dano no chefe), reducao (-% de dano sofrido do chefe),
 // execucao (chefe com HP <= limiar% toma +valor% de dano), lendaria (+% de chance de lendária),
@@ -177,7 +178,7 @@ export function efeitosHabilidadeClasse(jogador) {
   const c = CLASSES_RPG[jogador?.classe];
   if (!c?.hab) return [];
   const ef = [{ tipo: c.hab.tipo, valor: c.hab.valor, limiar: c.hab.limiar }];
-  if (c.hab.extra) ef.push({ tipo: c.hab.extra.tipo, valor: c.hab.extra.valor, limiar: c.hab.extra.limiar });
+  for (const e of [].concat(c.hab.extra || [])) ef.push({ tipo: e.tipo, valor: e.valor, limiar: e.limiar });
   return ef;
 }
 export function bonusHabilidadeClasse(jogador, tipo) {
