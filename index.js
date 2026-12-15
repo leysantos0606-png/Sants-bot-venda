@@ -12387,7 +12387,25 @@ function extrairAlvo(msg, partes) {
 // Moedas/Gold/XP usam o MAIOR dos dois (nao soma: copia migrada somaria
 // o saldo em dobro); listas unem, objetos fundem recursivamente.
 function fundirRegistrosRpg(principal, outro) {
+  // Carteira+cofre (Gold e moedas) fundem como PAR, do lado com maior
+  // total: max de cada campo separado duplicava o saldo quando uma chave
+  // tinha depositado (carteira 0/cofre 100) e a copia ainda mostrava
+  // carteira 100/cofre 0 — virava 100+100.
+  const paresSaldo = [['gold', 'goldBanco'], ['moedas', 'banco']];
+  const chavesPar = new Set();
+  for (const [carteira, cofre] of paresSaldo) {
+    const temPar = [principal, outro].some((r) => r && (typeof r[carteira] === 'number' || typeof r[cofre] === 'number'));
+    if (!temPar) continue;
+    chavesPar.add(carteira); chavesPar.add(cofre);
+    const totalPrincipal = (principal[carteira] || 0) + (principal[cofre] || 0);
+    const totalOutro = (outro?.[carteira] || 0) + (outro?.[cofre] || 0);
+    if (totalOutro > totalPrincipal) {
+      principal[carteira] = outro[carteira] || 0;
+      principal[cofre] = outro[cofre] || 0;
+    }
+  }
   for (const [chave, valor] of Object.entries(outro || {})) {
+    if (chavesPar.has(chave)) continue;
     const atual = principal[chave];
     if (atual === undefined || atual === null) { principal[chave] = valor; continue; }
     if (typeof atual === 'number' && typeof valor === 'number') principal[chave] = Math.max(atual, valor);
@@ -16378,7 +16396,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 const itPet = LOJA_ANOMALIA.find((x) => x.id === lendAn.pet);
                 extraLendAn = `\n🐾 Você ganhou o pet *${itPet ? itPet.nome : lendAn.pet}*!`;
                 if (petsAtivosAnomalia(jogAn).length < 3) { petsAtivosAnomalia(jogAn).push(lendAn.pet); extraLendAn += ' Ele já entrou em uso!'; }
-              } else { jogAn.moedas = (jogAn.moedas || 0) + 3000; extraLendAn = '\n🐾 Você já tinha esse pet — ganhou *3.000 moedas* no lugar!'; }
+              } else { jogAn.moedas = (jogAn.moedas || 0) + 3000; extraLendAn = lojaLend.pets.includes(lendAn.pet) ? '\n🐾 Você já tinha esse pet — ganhou *3.000 moedas* no lugar!' : `\n🐾 Seu armazenamento de pets tá cheio (${limitePetsGuardados(jogAn)}/${limitePetsGuardados(jogAn)}) — ganhou *3.000 moedas* no lugar do pet!`; }
             }
             if (lendAn.item) { jogAn.inventario[lendAn.item] = (jogAn.inventario[lendAn.item] || 0) + (lendAn.itemQtd || 1); const itLend = LOJA_RPG[lendAn.item]; extraLendAn += `\n🎁 Você ganhou *${lendAn.itemQtd || 1}x ${itLend ? itLend.nome : lendAn.item}*!`; }
             const novasL = verificarInsigniasAnomalia(jogAn); somarCotaAnomalia(jogAn, moedasLendAn); salvarRpg(CAMINHO_RPG, RPG); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`;
@@ -17055,7 +17073,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (/resgatar|identificar/.test(argIv)) {
           if (inv.evidencias.length < 3) { await responder(`🔦 Você só tem *${inv.evidencias.length}/3* evidências. Joga #anomalia pra achar mais!`); return; }
           try { jogIv.moedas = (jogIv.moedas || 0) + 5000; jogIv.gold = (jogIv.gold || 0) + 500; if (!Array.isArray(jogIv.titulos)) jogIv.titulos = []; if (!jogIv.titulos.includes('👻 Caçador de Fantasmas')) jogIv.titulos.push('👻 Caçador de Fantasmas'); delete jogIv.anomaliaInvestigacao; salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await responder(`👻 *FANTASMA IDENTIFICADO: ${inv.fantasma}!* 👻\n\nEvidências: ${inv.evidencias.join(' · ')}\n\n🪙 *5.000 moedas*\n🌟 *50 Gold*\n👑 Título: *Caçador de Fantasmas*\n\nTem outro fantasma na casa... usa #investigar pra caçar de novo!`);
+          await responder(`👻 *FANTASMA IDENTIFICADO: ${inv.fantasma}!* 👻\n\nEvidências: ${inv.evidencias.join(' · ')}\n\n🪙 *5.000 moedas*\n🌟 *500 Gold*\n👑 Título: *Caçador de Fantasmas*\n\nTem outro fantasma na casa... usa #investigar pra caçar de novo!`);
           return;
         }
         await responder(`🔦 *INVESTIGAÇÃO PARANORMAL* 🔦\n\nTem um fantasma nessa casa. Descubra quem é com 3 evidências:\n\n${EVIDENCIAS_INVESTIGAR.map((e) => inv.evidencias.includes(e) ? `✅ ${e}` : `⬜ ${e}`).join('\n')}\n\nProgresso: *${inv.evidencias.length}/3*\n💡 Jogue #anomalia — cada anomalia pode revelar uma evidência!${temLojaAnomalia(jogIv, 'amuletos', 'emf') ? '\n📻 Seu Leitor EMF aumenta a chance!' : ''}${inv.evidencias.length >= 3 ? '\n\n🎉 Achou as 3! Usa #investigar resgatar' : ''}`);
@@ -17075,7 +17093,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (cota.resgatada) { await responder('🚀 Você já resgatou essa cota. A próxima começa em 3 dias.'); return; }
           if ((cota.acumulado || 0) < cota.meta) { await responder(`⏳ Cota incompleta: *${(cota.acumulado || 0).toLocaleString('pt-BR')}/${cota.meta.toLocaleString('pt-BR')}* moedas. Continua jogando #anomalia!`); return; }
           try { cota.resgatada = true; jogCt.moedas = (jogCt.moedas || 0) + 10000; jogCt.gold = (jogCt.gold || 0) + 1000; if (!Array.isArray(jogCt.titulos)) jogCt.titulos = []; if (!jogCt.titulos.includes('🚀 Funcionário do Mês')) jogCt.titulos.push('🚀 Funcionário do Mês'); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await responder(`🚀 *COTA CUMPRIDA!* 🚀\n\nA Companhia tá feliz com você.\n\n🪙 *10.000 moedas*\n🌟 *100 Gold*\n👑 Título: *Funcionário do Mês*`);
+          await responder(`🚀 *COTA CUMPRIDA!* 🚀\n\nA Companhia tá feliz com você.\n\n🪙 *10.000 moedas*\n🌟 *1.000 Gold*\n👑 Título: *Funcionário do Mês*`);
           return;
         }
         const diasRest = Math.max(0, Math.ceil((3 * 24 * 60 * 60000 - (Date.now() - cota.inicio)) / (24 * 60 * 60000)));
@@ -17272,6 +17290,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const itemV = listaLojaAnomaliaCompleta()[numV - 1];
         if (!itemV || !precoV || precoV <= 0) { await responder('🏴‍☠️ Usa assim: #vendermercado <nº> <preço> — o nº é o da #lojaanomalia.'); return; }
         if (itemV.uso !== 'passivo') { await responder('🏴‍☠️ Só dá pra vender item permanente (pet, arma, amuleto ou exclusiva). Poção e consumível não.'); return; }
+        // Item de slot não vende: vender a Casinha/Grimório depois de encher
+        // os 20 pets/15 classes manteria tudo acima do limite e ainda
+        // devolveria o dinheiro (slot grátis pra sempre).
+        if (itemV.id === 'casinha-pets' || itemV.id === 'grimorio-classes') { await responder(`🏴‍☠️ *${itemV.nome}* é ampliação de slot e não pode ser vendida — ela fica com você pra sempre!`); return; }
         const jogV = jogadorRpg(RPG, remetente);
         const listaV = itemV.cat === 'Pets' ? 'pets' : itemV.cat === 'Armas' ? 'armas' : itemV.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
         if (!lojaAnomalia(jogV)[listaV].includes(itemV.id)) { await responder(`🏴‍☠️ Você não tem *${itemV.nome}* pra vender.`); return; }
@@ -18915,7 +18937,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'usarbomba') {
-          if ((eu.inventario.bombaatomica || 0) <= 0) { await responder(`☢️ Você não tem Bomba Atômica. Compre com ${PREFIXO}comprarbomba (50.000 Gold).`); return; }
+          if ((eu.inventario.bombaatomica || 0) <= 0) { await responder(`☢️ Você não tem Bomba Atômica. Compre com ${PREFIXO}comprarbomba (250.000 Gold).`); return; }
           const esperaBomba = 10 * 60 * 60 * 1000 - (Date.now() - (eu.ultimaBomba || 0));
           if (esperaBomba > 0) { await responder(`☢️ A Sants confiscou o botão por segurança. Use outra bomba em ${Math.ceil(esperaBomba / 3600000)}h.`); return; }
           const vistosBomba = new Set([eu]);
