@@ -1529,6 +1529,141 @@ async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
   }
 }
 
+// Botões interativos de escolha (pedido do Lucas, 2026-12-15): as escolhas
+// da anomalia (labirinto/chefe/ondas/choices), vigia, rolagem de classe,
+// Akinator, jokenpô, confirmações e revanche do PvP viram botões clicáveis
+// (quick_reply até 3 opções, lista single_select com 4). Clicar reemite a
+// escolha como se a pessoa tivesse digitado ("1", "sim", comando...) —
+// os handlers que já existem cuidam do resto, e digitar o número continua
+// funcionando igual (fallback). Se o interativo falhar, cai pro texto puro.
+// O id amarra o botão ao dono da escolha (número+LID): outra pessoa
+// tocando não rouba a jogada de quem tá jogando.
+const OPCOES_BOTOES_CHEFE_LUTA = [
+  { rotulo: '1 ⚔️ Golpe forte', valor: '1' },
+  { rotulo: '2 🗡️ Golpe rápido', valor: '2' },
+  { rotulo: '3 🛡️ Defender', valor: '3' },
+];
+const OPCOES_BOTOES_SIM_NAO = [
+  { rotulo: '✅ Sim', valor: 'sim' },
+  { rotulo: '❌ Não', valor: 'nao' },
+];
+function opcoesBotoesOnda(est) {
+  if (est?.modo === 'escolha') return [
+    { rotulo: '1 ⚔️ Manual', valor: '1' },
+    { rotulo: '2 🤖 Automático', valor: '2' },
+    { rotulo: '3 🏃 Sair', valor: '3' },
+  ];
+  if (est?.modo === 'auto') return [
+    { rotulo: '3 🏃 Sair', valor: '3' },
+    { rotulo: '⚔️ Assumir', comando: 'ondas manual' },
+  ];
+  return [
+    { rotulo: '1 ⚔️ Atacar', valor: '1' },
+    { rotulo: '2 🛡️ Defender', valor: '2' },
+    { rotulo: '3 🏃 Sair', valor: '3' },
+  ];
+}
+function idBotaoEscolha(opcao, donos) {
+  const sufixoDonos = donos?.length ? `:${donos.join('.')}` : '';
+  return opcao.comando
+    ? `santsbtn:c:${String(opcao.comando).replace(/ /g, '~')}${sufixoDonos}`
+    : `santsbtn:e:${opcao.valor}${sufixoDonos}`;
+}
+// Lê o clique num botão de escolha em qualquer formato que o WhatsApp
+// devolve (mesmos do play/menu). Só aceita id nosso (santsbtn:...) —
+// texto solto nunca vira clique.
+function extrairCliqueBotaoEscolha(msg) {
+  const m = desembrulharMensagem(msg?.message);
+  const resp = m.interactiveResponseMessage || null;
+  const botoesResp = m.buttonsResponseMessage || null;
+  const templateResp = m.templateButtonReplyMessage || null;
+  const listaResp = m.listResponseMessage || null;
+  if (!resp && !botoesResp && !templateResp && !listaResp) return null;
+  const paramsBruto = resp?.nativeFlowResponseMessage?.paramsJson;
+  let params = null;
+  if (paramsBruto && typeof paramsBruto === 'object') params = paramsBruto;
+  else if (typeof paramsBruto === 'string') { try { params = JSON.parse(paramsBruto); } catch {} }
+  const idClique = String(params?.id || params?.selectedId || botoesResp?.selectedButtonId
+    || templateResp?.selectedId || listaResp?.singleSelectReply?.selectedRowId || '');
+  const achado = `${idClique} ${typeof paramsBruto === 'string' ? paramsBruto : ''}`
+    .match(/santsbtn:(e|c):([A-Za-z0-9~@._-]+?)(?::([0-9]+(?:\.[0-9]+)*))?(?=["}\s]|$)/);
+  if (!achado) return null;
+  return {
+    tipo: achado[1],
+    valor: achado[2],
+    donos: achado[3] ? achado[3].split('.') : [],
+  };
+}
+async function enviarBotoesEscolha(sock, chatId, msg, texto, opcoes, extras = {}) {
+  const lista = (opcoes || []).filter((o) => o && (o.valor || o.comando)).slice(0, 10);
+  const textoFinal = comPrefixo(String(texto || ''), PREFIXO);
+  const mentions = extras.mentions?.length ? extras.mentions : undefined;
+  const enviarTextoPuro = () => sock.sendMessage(
+    chatId,
+    { text: textoFinal, ...(mentions ? { mentions } : {}) },
+    msg ? { quoted: msg } : {},
+  );
+  if (!lista.length) { await enviarTextoPuro().catch(() => {}); return false; }
+  const donos = [...new Set((extras.donos || []).filter(Boolean)
+    .map((j) => String(j).split('@')[0].replace(/\D/g, '')).filter(Boolean))];
+  // Corpo interativo tem limite de tamanho: texto curto vai no próprio
+  // cartão; texto longo (Choices, PvP) vai em texto puro primeiro e o
+  // cartão de botões vem logo abaixo, curtinho.
+  const textoLongo = textoFinal.length > 950;
+  if (textoLongo) await enviarTextoPuro().catch(() => {});
+  const corpo = textoLongo
+    ? (extras.tituloBotoes || '👇 *Escolhe tocando num botão* — ou responde o número, do mesmo jeito 👻')
+    : textoFinal;
+  const rotuloCurto = (o) => [...String(o.rotulo || o.valor || o.comando)].slice(0, 24).join('');
+  const botoes = lista.length <= 3
+    ? lista.map((o) => ({
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({ display_text: rotuloCurto(o), id: idBotaoEscolha(o, donos) }),
+    }))
+    : [{
+      name: 'single_select',
+      buttonParamsJson: JSON.stringify({
+        title: '👇 Escolher',
+        sections: [{
+          title: 'Suas opções',
+          rows: lista.map((o) => ({
+            title: rotuloCurto(o),
+            description: String(o.rotulo || '').slice(0, 72),
+            id: idBotaoEscolha(o, donos),
+          })),
+        }],
+      }),
+    }];
+  try {
+    const conteudo = generateWAMessageFromContent(chatId, {
+      viewOnceMessage: { message: { interactiveMessage: {
+        body: { text: corpo },
+        footer: { text: 'Toca num botão ou responde o número 👻' },
+        ...(mentions && !textoLongo ? { contextInfo: { mentionedJid: mentions } } : {}),
+        nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
+      } } },
+    }, msg ? { quoted: msg } : {});
+    await sock.relayMessage(chatId, conteudo.message, {
+      messageId: conteudo.key.id,
+      additionalNodes: [{
+        tag: 'biz', attrs: {}, content: [{
+          tag: 'interactive', attrs: { type: 'native_flow', v: '1' }, content: [{
+            tag: 'native_flow', attrs: { v: '9', name: 'mixed' },
+          }],
+        }],
+      }],
+    });
+    return true;
+  } catch (e) {
+    // Interativo falhou: ninguém fica sem caminho — texto puro com as
+    // opções escritas (digitar o número sempre funcionou). Se o texto
+    // longo já foi, ele já traz as opções; só registra.
+    console.error('Botões de escolha falharam, caindo pro texto:', e?.message || e);
+    if (!textoLongo) await enviarTextoPuro().catch(() => {});
+    return false;
+  }
+}
+
 // Checagem do Haru SÓ sob demanda (pedido do Lucas, 2026-12-15): ping
 // interno no PV bot<->bot (não é conversa, não ativa comando natural)
 // apenas quando dono/subdona pede ("Haru tá online?" / #irmaoonline).
@@ -5611,7 +5746,9 @@ function agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, delay = 30
       if (est.modo !== 'auto' || est.autoSeq !== seq) return;
       if (![...ondasAnomalia.values()].includes(est)) return;
       const jog = jogadorRpg(RPG, est.donoCorrida || remetente);
-      const enviarAuto = (texto) => sock.sendMessage(chatId, { text: texto, mentions: [remetente] }).catch(() => {});
+      const enviarAuto = (texto, opcoesBotoes = null) => (opcoesBotoes
+        ? enviarBotoesEscolha(sock, chatId, null, texto, opcoesBotoes, { mentions: [remetente], donos: [remetente, remetenteAlt] })
+        : sock.sendMessage(chatId, { text: texto, mentions: [remetente] }).catch(() => {}));
       if (Date.now() >= (est.autoAte || 0)) {
         apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, `${chatId}:${remetente}`);
         const fim = finalizarOndas(jog, est, 1);
@@ -5636,7 +5773,7 @@ function agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, delay = 30
           // Onda longa demais (500 turnos sem vencer nem morrer): pausa o
           // automatico e devolve o controle, sem tratar como morte nem crashar.
           est.modo = 'manual'; pararAutoOndas(est); est.ts = Date.now();
-          await enviarAuto(`🤖⚠️ Essa onda tá longa demais pro automático — devolvi o controle pra você, corrida intacta!\n\n${textoEstadoOnda(est)}`);
+          await enviarAuto(`🤖⚠️ Essa onda tá longa demais pro automático — devolvi o controle pra você, corrida intacta!\n\n${textoEstadoOnda(est)}`, opcoesBotoesOnda(est));
           return;
         }
         if (!res || res.morreu) {
@@ -5653,7 +5790,7 @@ function agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, delay = 30
         feitas++;
         if (ini.chefe || est.inimigo.chefe) break; // chefe sozinho no resumo
       }
-      await enviarAuto(`🤖 *AUTOMÁTICO — @${String(remetente).split('@')[0]}*\n${linhas.join('\n')}\n❤️ HP: *${Math.max(0, est.hpJog)}/${est.hpMax}* · 🎒 Acumulado: 🪙 *${est.acumuladoMoedas.toLocaleString('pt-BR')}*${est.acumuladoGold ? ` + 🌟 *${est.acumuladoGold} Gold*` : ''} · ⭐ XP: *${est.xpGanho}*${est.inimigo.chefe ? `\n👹 Próxima é CHEFE: ${est.inimigo.nome}!` : ''}\n*3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir`);
+      await enviarAuto(`🤖 *AUTOMÁTICO — @${String(remetente).split('@')[0]}*\n${linhas.join('\n')}\n❤️ HP: *${Math.max(0, est.hpJog)}/${est.hpMax}* · 🎒 Acumulado: 🪙 *${est.acumuladoMoedas.toLocaleString('pt-BR')}*${est.acumuladoGold ? ` + 🌟 *${est.acumuladoGold} Gold*` : ''} · ⭐ XP: *${est.xpGanho}*${est.inimigo.chefe ? `\n👹 Próxima é CHEFE: ${est.inimigo.nome}!` : ''}\n*3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir`, opcoesBotoesOnda(est));
       if (est.modo === 'auto' && est.autoSeq === seq && [...ondasAnomalia.values()].includes(est)) {
         agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, est.inimigo.chefe ? 5000 : 8000);
       }
@@ -5661,7 +5798,7 @@ function agendarAutoOndas(sock, chatId, remetente, remetenteAlt, est, delay = 30
       // Qualquer erro: volta pra manual em vez de travar/perder a corrida.
       try {
         est.modo = 'manual'; pararAutoOndas(est); est.ts = Date.now();
-        await sock.sendMessage(chatId, { text: `🤖⚠️ O automático tropeçou e devolvi o controle pra você — sua corrida tá intacta!\n\n${textoEstadoOnda(est)}`, mentions: [remetente] }).catch(() => {});
+        await enviarBotoesEscolha(sock, chatId, null, `🤖⚠️ O automático tropeçou e devolvi o controle pra você — sua corrida tá intacta!\n\n${textoEstadoOnda(est)}`, opcoesBotoesOnda(est), { mentions: [remetente], donos: [remetente, remetenteAlt] });
       } catch {}
     }
   }, delay);
@@ -11005,7 +11142,7 @@ async function passoAkinator(sock, chatId, msg, chave, estado) {
   const mPergunta = saida.match(/PERGUNTA:\s*(.+)/i);
   if (mPalpite && podePalpitar) {
     estado.palpite = mPalpite[1].trim().slice(0, 80);
-    await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS*\n\n${reacao}\n👻 Já sei! É *${estado.palpite}*?\nResponde *sim* ou *não*.` }, { quoted: msg }).catch(() => {});
+    await enviarBotoesEscolha(sock, chatId, msg, `🔮 *AKINATOR DA SANTS*\n\n${reacao}\n👻 Já sei! É *${estado.palpite}*?\nResponde *sim* ou *não*.`, OPCOES_BOTOES_SIM_NAO, { donos: [chave.split(':').slice(1).join(':')] });
     return;
   }
   const reservas = ['É um personagem de anime?', 'É homem?', 'Tem poderes?', 'Usa alguma arma?', 'É o protagonista da história?', 'Tem cabelo colorido?', 'É de um desenho animado?', 'É um personagem de jogo?', 'Usa capa ou manto?', 'É famoso no Brasil?'];
@@ -11014,7 +11151,7 @@ async function passoAkinator(sock, chatId, msg, chave, estado) {
     pergunta = reservas.find((r) => !estado.historico.some((h) => h.pergunta === r)) || 'É um personagem conhecido?';
   }
   estado.perguntaAtual = pergunta;
-  await sock.sendMessage(chatId, { text: `🔮 *AKINATOR DA SANTS* — pergunta ${estado.historico.length + 1}\n\n${reacao}\n👻 ${pergunta}\n\nResponde: *sim*, *não* ou *não sei*` }, { quoted: msg }).catch(() => {});
+  await enviarBotoesEscolha(sock, chatId, msg, `🔮 *AKINATOR DA SANTS* — pergunta ${estado.historico.length + 1}\n\n${reacao}\n👻 ${pergunta}\n\nResponde: *sim*, *não* ou *não sei*`, [...OPCOES_BOTOES_SIM_NAO, { rotulo: '🤷 Não sei', valor: 'naosei' }], { donos: [chave.split(':').slice(1).join(':')] });
 }
 
 // Aniversário do grupo: 1 mês, 3, 6 meses, 1 ano, 2 anos...
@@ -15366,7 +15503,7 @@ async function iniciar() {
               await sock.sendMessage(id, { text: `🚫 @${jid.split('@')[0]} já está na lista negra. Se entrar de novo, eu expulso automaticamente! 👻`, mentions: [jid] }).catch(() => {});
             } else {
               perguntaBlacklist.set(id, { alvo: jid, quando: Date.now() });
-              await sock.sendMessage(id, { text: `👻 Vi que @${String(author).split('@')[0]} removeu @${jid.split('@')[0]}. Quer que eu coloque na lista negra? Se entrar de novo, eu expulso automaticamente.\nResponda *sim* ou *não* aqui no grupo.`, mentions: [author, jid] }).catch(() => {});
+              await enviarBotoesEscolha(sock, id, null, `👻 Vi que @${String(author).split('@')[0]} removeu @${jid.split('@')[0]}. Quer que eu coloque na lista negra? Se entrar de novo, eu expulso automaticamente.\nResponda *sim* ou *não* aqui no grupo.`, OPCOES_BOTOES_SIM_NAO, { mentions: [author, jid] });
             }
           } else if (cfg.despedida && (!author || jidsDoParticipante(p).includes(author))) {
             await sock.sendMessage(id, {
@@ -15489,6 +15626,57 @@ async function iniciar() {
     if (msg.key.remoteJid === 'status@broadcast') return;
 
     const chatId = msg.key.remoteJid; // conversa (grupo ou privado)
+    // Clique num botão de escolha (anomalia/chefe/ondas/choices/vigia/
+    // rolagem/Akinator/jokenpô/confirmações/revanche PvP): reemite como
+    // se a pessoa tivesse digitado a escolha — os handlers de 1/2/3,
+    // sim/não e comandos cuidam do resto, igual ao clique do play/menu.
+    {
+      const cliqueE = extrairCliqueBotaoEscolha(msg);
+      if (cliqueE) {
+        const idsClicante = [msg.key.participant, msg.key.participantAlt, msg.key.remoteJidAlt,
+          chatId.endsWith('@g.us') ? null : chatId]
+          .filter(Boolean).map((j) => String(j).split('@')[0].replace(/\D/g, ''));
+        if (cliqueE.donos.length && !cliqueE.donos.some((d) => idsClicante.includes(d))) {
+          await sock.sendMessage(chatId, { text: '👻 Essa escolha não é sua, mortal! Deixa quem tá jogando decidir 🏮' }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        let textoReemitido = null;
+        let mencionadosReemitido = null;
+        if (cliqueE.tipo === 'e') {
+          const mapaValor = { nao: 'não', naosei: 'não sei' };
+          if (/^([1-4]|sim|nao|naosei|parar|fugir|continuar|desistir|pedra|papel|tesoura)$/.test(cliqueE.valor)) {
+            textoReemitido = mapaValor[cliqueE.valor] || cliqueE.valor;
+          }
+        } else {
+          const comandoBotao = cliqueE.valor.replace(/~/g, ' ');
+          // Só comandos que os botões dela criam — nada de comando livre.
+          if (/^(trocar (confirmar|cancelar)|trocarrera confirmar|ondas (sair|manual|auto))$/.test(comandoBotao)) {
+            textoReemitido = `${PREFIXO}${comandoBotao}`;
+          } else {
+            const mPvp = comandoBotao.match(/^pvp (\d+@(s\.whatsapp\.net|lid))$/);
+            if (mPvp) {
+              textoReemitido = `${PREFIXO}pvp @${mPvp[1].split('@')[0]}`;
+              mencionadosReemitido = [mPvp[1]];
+            }
+          }
+        }
+        if (!textoReemitido) {
+          console.error('Botão de escolha com valor não reconhecido:', cliqueE.tipo, cliqueE.valor);
+          return;
+        }
+        console.log('Botão de escolha:', textoReemitido);
+        sock.ev.emit('messages.upsert', { messages: [{
+          key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `escolhabotao-${Date.now()}` },
+          pushName: msg.pushName,
+          messageTimestamp: Math.floor(Date.now() / 1000),
+          message: mencionadosReemitido
+            ? { extendedTextMessage: { text: textoReemitido, contextInfo: { mentionedJid: mencionadosReemitido } } }
+            : { conversation: textoReemitido },
+          __quoted: msg,
+        }] });
+        return;
+      }
+    }
     // Clique na lista de menus (#menu clicável): reemite como comando
     // escrito, igual ao clique nos botões do play.
     {
@@ -15818,7 +16006,7 @@ async function iniciar() {
           return;
         }
         if (jogoAk.palpite) {
-          await sock.sendMessage(chatId, { text: `👻 Ei, tamo no meio do Akinator! É *${jogoAk.palpite}*? Responde *sim* ou *não* (ou *parar* pra encerrar).` }, { quoted: msg }).catch(() => {});
+          await enviarBotoesEscolha(sock, chatId, msg, `👻 Ei, tamo no meio do Akinator! É *${jogoAk.palpite}*? Responde *sim* ou *não* (ou *parar* pra encerrar).`, [...OPCOES_BOTOES_SIM_NAO, { rotulo: '🛑 Parar', valor: 'parar' }], { donos: [remetente, remetenteAlt] });
           return;
         }
       }
@@ -16463,7 +16651,7 @@ async function iniciar() {
             vig.ts = Date.now();
             salvarPendentes();
             salvarRpgAgora();
-            await sock.sendMessage(chatId, { text: `${linhaV}\n\n👁️ *ONDA ${vig.onda}/${vig.total} — OUTRA BATIDA NA PORTA!*\n\n${sus.texto}\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2*. Acertos: *${vig.acertos}* · Erros: *${vig.erros}*` }, { quoted: msg }).catch(() => {});
+            await enviarBotoesEscolha(sock, chatId, msg, `${linhaV}\n\n👁️ *ONDA ${vig.onda}/${vig.total} — OUTRA BATIDA NA PORTA!*\n\n${sus.texto}\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2*. Acertos: *${vig.acertos}* · Erros: *${vig.erros}*`, [{ rotulo: '1 🧑 Pessoa', valor: '1' }, { rotulo: '2 👹 Anomalia', valor: '2' }], { donos: [remetente, remetenteAlt] });
             return;
           }
           // Última onda: fecha o turno e paga.
@@ -16538,7 +16726,7 @@ async function iniciar() {
             jog.classe = rol.id;
           } else if (atualId && CLASSES_RPG[atualId]) {
             if (guardadas.length >= limiteClassesGuardadas(jog)) {
-              await sock.sendMessage(chatId, { text: `📦 *Armazenamento cheio (${limiteClassesGuardadas(jog)}/${limiteClassesGuardadas(jog)})!* Não cabe sua classe atual (${CLASSES_RPG[atualId].emoji} ${CLASSES_RPG[atualId].nome}) pra você ficar com ${cN.emoji} ${cN.nome}.\n\nJoga uma guardada fora com #descartarclasse <nº> e responde *1* de novo — ou responde *2* pra jogar essa nova fora.${limiteClassesGuardadas(jog) < 15 ? '\n📚 Ou compra o *Grimório de Classes Eternas* na #lojaanomalia e guarda 15!' : ''}` }, { quoted: msg }).catch(() => {});
+              await enviarBotoesEscolha(sock, chatId, msg, `📦 *Armazenamento cheio (${limiteClassesGuardadas(jog)}/${limiteClassesGuardadas(jog)})!* Não cabe sua classe atual (${CLASSES_RPG[atualId].emoji} ${CLASSES_RPG[atualId].nome}) pra você ficar com ${cN.emoji} ${cN.nome}.\n\nJoga uma guardada fora com #descartarclasse <nº> e responde *1* de novo — ou responde *2* pra jogar essa nova fora.${limiteClassesGuardadas(jog) < 15 ? '\n📚 Ou compra o *Grimório de Classes Eternas* na #lojaanomalia e guarda 15!' : ''}`, [{ rotulo: '1 ✅ Ficar', valor: '1' }, { rotulo: '2 🗑️ Jogar fora', valor: '2' }], { donos: [remetente, remetenteAlt] });
               return;
             }
             guardadas.push(atualId);
@@ -16595,7 +16783,7 @@ async function iniciar() {
         const sensacoesCh = ['🫀 Seu coração dispara.', '🥶 Um frio sobe pela sua espinha.', '👂 Você ouve sua própria respiração, tremendo.', '🖐️ Suas mãos tão suando frio.', '🌑 O escuro parece respirar junto com você.'];
         const sensacaoCh = Math.random() < 0.5 ? `\n${sensacoesCh[Math.floor(Math.random() * sensacoesCh.length)]}\n` : '';
         const alucinacaoCh = sensacaoCh + (ch.sanidade <= 30 ? '\n😵 *Sua mente tá quebrando: você não sabe mais o que é real.*\n' : ch.sanidade <= 55 ? '\n🧠 *Sua sanidade tá abalada. Cada escolha pesa mais agora.*\n' : '');
-        await sock.sendMessage(chatId, { text: molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseCont.texto), faseCont.opcoes, alucinacaoCh + ecoEscolha(ch) + opiniaoCompanheiro(ch)) }, { quoted: msg }).catch(() => {});
+        await enviarBotoesEscolha(sock, chatId, msg, molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseCont.texto), faseCont.opcoes, alucinacaoCh + ecoEscolha(ch) + opiniaoCompanheiro(ch)), faseCont.opcoes.map((rotulo, i) => ({ rotulo: `${i + 1} ${rotulo}`, valor: String(i + 1) })), { donos: [remetente, remetenteAlt] });
         return;
       }
       if (ch && !ch.aguardando && /^[1-4]$/.test(tCh) && Date.now() - ch.ts < 2 * 60 * 60000) {
@@ -16686,10 +16874,10 @@ async function iniciar() {
             ch.trocouPersonagem = true;
             const antigoNome = ch.nomeJogador;
             ch.nomeJogador = ch.companheiro.split(',')[0].replace(/^[^\p{L}]+/u, '').trim();
-            await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n💀 *${antigoNome} MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história continua sem você. Agora você é *${ch.companheiro}*, que viu tudo acontecer e precisa terminar o que ${antigoNome} começou — ou morrer tentando.\n🧠 Sanidade: *50%*. Mortes: *${ch.mortes}*\n\n${molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseMorte.texto), faseMorte.opcoes, ecoEscolha(ch) + opiniaoCompanheiro(ch))}` }, { quoted: msg }).catch(() => {});
+            await enviarBotoesEscolha(sock, chatId, msg, `${consequenciaCh}\n\n💀 *${antigoNome} MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história continua sem você. Agora você é *${ch.companheiro}*, que viu tudo acontecer e precisa terminar o que ${antigoNome} começou — ou morrer tentando.\n🧠 Sanidade: *50%*. Mortes: *${ch.mortes}*\n\n${molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseMorte.texto), faseMorte.opcoes, ecoEscolha(ch) + opiniaoCompanheiro(ch))}`, faseMorte.opcoes.map((rotulo, i) => ({ rotulo: `${i + 1} ${rotulo}`, valor: String(i + 1) })), { donos: [remetente, remetenteAlt] });
             return;
           }
-          await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n💀 *VOCÊ MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história não te deixa ir. Você acorda de novo no começo da fase ${ch.fase + 1}, com o coração disparado e a lembrança da morte fresca na mente.\n🧠 Sanidade restaurada pra *50%*. Mortes: *${ch.mortes}*\n\n${molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseMorte.texto), faseMorte.opcoes, ecoEscolha(ch) + opiniaoCompanheiro(ch))}` }, { quoted: msg }).catch(() => {});
+          await enviarBotoesEscolha(sock, chatId, msg, `${consequenciaCh}\n\n💀 *VOCÊ MORREU* na fase ${ch.fase + 1}/15...\n\n🌑 Mas a história não te deixa ir. Você acorda de novo no começo da fase ${ch.fase + 1}, com o coração disparado e a lembrança da morte fresca na mente.\n🧠 Sanidade restaurada pra *50%*. Mortes: *${ch.mortes}*\n\n${molduraChoices(ch.historia, ch.fase + 1, textoChoices(ch, faseMorte.texto), faseMorte.opcoes, ecoEscolha(ch) + opiniaoCompanheiro(ch))}`, faseMorte.opcoes.map((rotulo, i) => ({ rotulo: `${i + 1} ${rotulo}`, valor: String(i + 1) })), { donos: [remetente, remetenteAlt] });
           return;
         }
         const faseAtualCh = (ch.ordem || CHOICES_FASES)[ch.fase];
@@ -16698,7 +16886,7 @@ async function iniciar() {
         ch.fase++; salvarChoicesAtivos();
         if (ch.fase < CHOICES_FASES.length) {
           ch.aguardando = true;
-          await sock.sendMessage(chatId, { text: `📜 *RESUMO DA FASE ${ch.fase}/15*\n\nVocê escolheu: *${faseAtualCh.opcoes[Number(tCh) - 1]}*\n${consequenciaCh}\n\n🧑‍🤝‍🧑 ${ch.companheiro}: ${ch.vidaCompanheiro > 0 ? '❤️'.repeat(ch.vidaCompanheiro) : '💀 morto'}\n🧠 Sanidade: *${Math.max(0, ch.sanidade)}%*${ch.ferimentos && ch.ferimentos.length ? `\n🩸 Ferimentos: ${ch.ferimentos.length}` : ''}${ch.itens.length ? `\n🎒 Itens: ${ch.itens.join(', ')}` : ''}\n\n👻 Quer *continuar* a história ou *desistir*?\nResponde *continuar* ou *desistir*.` }, { quoted: msg }).catch(() => {});
+          await enviarBotoesEscolha(sock, chatId, msg, `📜 *RESUMO DA FASE ${ch.fase}/15*\n\nVocê escolheu: *${faseAtualCh.opcoes[Number(tCh) - 1]}*\n${consequenciaCh}\n\n🧑‍🤝‍🧑 ${ch.companheiro}: ${ch.vidaCompanheiro > 0 ? '❤️'.repeat(ch.vidaCompanheiro) : '💀 morto'}\n🧠 Sanidade: *${Math.max(0, ch.sanidade)}%*${ch.ferimentos && ch.ferimentos.length ? `\n🩸 Ferimentos: ${ch.ferimentos.length}` : ''}${ch.itens.length ? `\n🎒 Itens: ${ch.itens.join(', ')}` : ''}\n\n👻 Quer *continuar* a história ou *desistir*?\nResponde *continuar* ou *desistir*.`, [{ rotulo: '▶️ Continuar', valor: 'continuar' }, { rotulo: '🏳️ Desistir', valor: 'desistir' }], { donos: [remetente, remetenteAlt] });
           return;
         }
         choicesPendentes.delete(chaveCh); salvarChoicesAtivos();
@@ -16770,10 +16958,10 @@ async function iniciar() {
         if (estOd.modo === 'escolha') {
           if (tOd === '1') {
             estOd.modo = 'manual';
-            await sock.sendMessage(chatId, { text: `⚔️ *MANUAL!* Você comanda a batalha.\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
+            await enviarBotoesEscolha(sock, chatId, msg, `⚔️ *MANUAL!* Você comanda a batalha.\n\n${textoEstadoOnda(estOd)}`, opcoesBotoesOnda(estOd), { donos: [remetente, remetenteAlt] });
           } else {
             iniciarAutoOndas(sock, chatId, remetente, remetenteAlt, estOd);
-            await sock.sendMessage(chatId, { text: `🤖 *AUTOMÁTICO!* Deixa comigo — batalho sozinha, defendo quando seu HP baixar e te conto o resumo (chefe a cada 5 ondas em destaque).\n*3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir.\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
+            await enviarBotoesEscolha(sock, chatId, msg, `🤖 *AUTOMÁTICO!* Deixa comigo — batalho sozinha, defendo quando seu HP baixar e te conto o resumo (chefe a cada 5 ondas em destaque).\n*3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir.\n\n${textoEstadoOnda(estOd)}`, opcoesBotoesOnda(estOd), { donos: [remetente, remetenteAlt] });
           }
           return;
         }
@@ -16791,10 +16979,10 @@ async function iniciar() {
         }
         if (resOd.venceu) {
           const iniOd = resOd.iniVencido;
-          await sock.sendMessage(chatId, { text: `${iniOd.chefe ? '🏆 *CHEFE DA ONDA DERROTADO!* 🏆' : '✅ *ONDA VENCIDA!*'} ${iniOd.nome} caiu!\n\n${resOd.texto}\n\n🎁 +🪙 *${iniOd.premioMoedas.toLocaleString('pt-BR')} moedas* no acumulado${iniOd.premioGold ? ` + 🌟 *${iniOd.premioGold} Gold*` : ''} · ⭐ *+${iniOd.premioXp} XP* pra você · 🐾 *+${iniOd.premioPetXp} XP* pros pets em uso${iniOd.chefe && iniOd.titulo ? `\n👑 Título: *${iniOd.titulo}*` : ''}${resOd.subiuPets.length ? `\n${resOd.subiuPets.join('\n')}` : ''}\n💚 Você recuperou *${resOd.curaOnda} HP* entre as ondas.\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
+          await enviarBotoesEscolha(sock, chatId, msg, `${iniOd.chefe ? '🏆 *CHEFE DA ONDA DERROTADO!* 🏆' : '✅ *ONDA VENCIDA!*'} ${iniOd.nome} caiu!\n\n${resOd.texto}\n\n🎁 +🪙 *${iniOd.premioMoedas.toLocaleString('pt-BR')} moedas* no acumulado${iniOd.premioGold ? ` + 🌟 *${iniOd.premioGold} Gold*` : ''} · ⭐ *+${iniOd.premioXp} XP* pra você · 🐾 *+${iniOd.premioPetXp} XP* pros pets em uso${iniOd.chefe && iniOd.titulo ? `\n👑 Título: *${iniOd.titulo}*` : ''}${resOd.subiuPets.length ? `\n${resOd.subiuPets.join('\n')}` : ''}\n💚 Você recuperou *${resOd.curaOnda} HP* entre as ondas.\n\n${textoEstadoOnda(estOd)}`, opcoesBotoesOnda(estOd), { donos: [remetente, remetenteAlt] });
           return;
         }
-        await sock.sendMessage(chatId, { text: `${resOd.texto}\n\n${textoEstadoOnda(estOd)}` }, { quoted: msg }).catch(() => {});
+        await enviarBotoesEscolha(sock, chatId, msg, `${resOd.texto}\n\n${textoEstadoOnda(estOd)}`, opcoesBotoesOnda(estOd), { donos: [remetente, remetenteAlt] });
         return;
       }
       if (estOd && estOd.modo !== 'auto' && Date.now() - estOd.ts >= 10 * 60000) {
@@ -16827,12 +17015,12 @@ async function iniciar() {
           chf.escolha = false; chf.hpBoss = chf.bossHpTotal; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = chf.boss.escudo || 0; chf.habChefe = novoEstadoHabChefe(chf.boss); chf.ts = Date.now();
           try { const jogE = jogadorRpg(RPG, remetente); jogE.anomaliaChefeDia = dataHojeAnomalia(); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           let habInicio = null; try { habInicio = textoHabilidadeClasse(jogadorRpg(RPG, remetente)); } catch {}
-          await sock.sendMessage(chatId, { text: `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*${chf.bonusPremioCh ? ` (ele sentiu seu poder e ficou mais forte! Prêmio +${chf.bonusPremioCh}%)` : ''}. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n👹 *Habilidade dele:* ${textoHabilidadesChefe(chf.boss)}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!` }, { quoted: msg }).catch(() => {});
+          await enviarBotoesEscolha(sock, chatId, msg, `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*${chf.bonusPremioCh ? ` (ele sentiu seu poder e ficou mais forte! Prêmio +${chf.bonusPremioCh}%)` : ''}. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n👹 *Habilidade dele:* ${textoHabilidadesChefe(chf.boss)}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!`, OPCOES_BOTOES_CHEFE_LUTA, { donos: [remetente, remetenteAlt] });
           return;
         }
         if (tCh === '2') {
           if (chf.boss.semFuga) {
-            await sock.sendMessage(chatId, { text: `❌ *NÃO DÁ PRA FUGIR DE ${chf.boss.nome}!* ❌\n\nEle bloqueou todas as saídas e tá vindo pra cima de você... não tem escolha: responde *1* e luta!` }, { quoted: msg }).catch(() => {});
+            await enviarBotoesEscolha(sock, chatId, msg, `❌ *NÃO DÁ PRA FUGIR DE ${chf.boss.nome}!* ❌\n\nEle bloqueou todas as saídas e tá vindo pra cima de você... não tem escolha: responde *1* e luta!`, [{ rotulo: '1 ⚔️ Lutar', valor: '1' }], { donos: [remetente, remetenteAlt] });
             return;
           }
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
@@ -16843,7 +17031,7 @@ async function iniciar() {
       // Fugir no meio da luta: sai vivo, mas o chefe do dia ja foi.
       if (chf && !chf.escolha && /^(fugir|correr|sair|foge|fujo)$/i.test(tCh) && Date.now() - chf.ts < 30 * 60000) {
         if (chf.boss.semFuga) {
-          await sock.sendMessage(chatId, { text: `🔒 *${chf.boss.nome} não deixa fugir!* A saída sumiu — responde *1*, *2* ou *3* e luta!` }, { quoted: msg }).catch(() => {});
+          await enviarBotoesEscolha(sock, chatId, msg, `🔒 *${chf.boss.nome} não deixa fugir!* A saída sumiu — responde *1*, *2* ou *3* e luta!`, OPCOES_BOTOES_CHEFE_LUTA, { donos: [remetente, remetenteAlt] });
           return;
         }
         apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
@@ -16965,7 +17153,7 @@ async function iniciar() {
           return;
         }
         chf.ts = Date.now(); salvarPendentes();
-        await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}/${chf.hpMax || 100}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}${textoEfeitosAtivosChefe(estadoHabCh)}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
+        await enviarBotoesEscolha(sock, chatId, msg, `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}/${chf.hpMax || 100}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}${textoEfeitosAtivosChefe(estadoHabCh)}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!`, OPCOES_BOTOES_CHEFE_LUTA, { donos: [remetente, remetenteAlt] });
         return;
       } else if (chf && Date.now() - chf.ts >= 30 * 60000) apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
     }
@@ -16985,7 +17173,7 @@ async function iniciar() {
         const cenario = ESCOLHAS_ANOMALIA[esc.indice];
         if (esc.etapa < cenario.passos.length) {
           const passo = cenario.passos[esc.etapa];
-          await sock.sendMessage(chatId, { text: `${cenario.titulo}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*...` }, { quoted: msg }).catch(() => {});
+          await enviarBotoesEscolha(sock, chatId, msg, `${cenario.titulo}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*...`, passo.opcoes.map((rotulo, i) => ({ rotulo: `${i + 1} ${rotulo}`, valor: String(i + 1) })), { donos: [remetente, remetenteAlt] });
           return;
         }
         apagarPendenteAnomalia(escolhasPendentes, chatId, remetente, remetenteAlt, chaveEsc);
@@ -18880,14 +19068,14 @@ async function iniciar() {
 🌀 *Ele lembra de você.*
 💬 "Você voltou. Eu contei: é a ${memoriaParanoia.partidas}ª vez que você me coloca aqui. Você já me deixou morrer ${memoriaParanoia.mortes} vez(es)${memoriaParanoia.desistencias ? `, desistiu de mim ${memoriaParanoia.desistencias} vez(es) no meio` : ''}. Não finge que é a primeira vez. Eu lembro de tudo."`;
         }
-        await responder(`🏮 *CHOICES* 🏮
+        await enviarBotoesEscolha(sock, chatId, msg, `🏮 *CHOICES* 🏮
 👻 ${(() => { try { return jogadorRpg(RPG, remetente).choicesPlatina ? '👑🏆 ' : ''; } catch { return ''; } })()}${String(msg.pushName || 'você')}, isso não é um personagem. É você. Seu coração tá batendo forte — 15 fases, 6 finais escondidos e cada escolha é sua, sem volta.${historiaCh.nome.includes('Paranoia') && progressoCh.jogadas.length <= 1 ? '\n🌀 *Primeira história: A Paranoia.* Depois dela, as próximas são sorteadas.' : ''}
 🧑‍🤝‍🧑 Ao seu lado: ${companheiroCh}${aberturaExtra}
 📚 Histórias zeradas: *${progressoCh.zeradas.length}/${CHOICES_HISTORIAS.length}*${progressoCh.zeradas.length ? ` (${progressoCh.zeradas.join(', ')})` : ''}
 🔓 Finais: ${(() => { try { const fin = jogadorRpg(RPG, remetente).finaisChoices || []; return ['1','2','3','4','5','secreto'].map((k) => fin.includes(k) ? (k === 'secreto' ? '🌟✅' : k + '✅') : (k === 'secreto' ? '🌟🔒' : k + '🔒')).join(' · '); } catch { return ''; } })()}
 💡 Já jogou essa? *#choices pular* troca pra uma nova · *#choices 1-9* escolhe a história · *#choices fase 5* começa da fase que quiser
 
-${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPendentes.get(chaveCh), fase.texto), fase.opcoes, opiniaoCompanheiro(choicesPendentes.get(chaveCh)))}`);
+${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPendentes.get(chaveCh), fase.texto), fase.opcoes, opiniaoCompanheiro(choicesPendentes.get(chaveCh)))}`, fase.opcoes.map((rotulo, i) => ({ rotulo: `${i + 1} ${rotulo}`, valor: String(i + 1) })), { donos: [remetente, remetenteAlt] });
         return;
       }
       if (comando === 'trofeu' || comando === 'lenda' || comando === 'platina') {
@@ -19022,7 +19210,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let statsAn = null; try { statsAn = estatisticasRpg(jogAn); } catch {}
           const fracoAn = nivelAn < (bossAn.nivel || 1);
           guardarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, { boss: bossAn, escolha: true, ts: Date.now(), aleatorio: true });
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${bossAn.hp}* · 💥 Dano: *${bossAn.danoMin}-${bossAn.danoMax}* por golpe${bossAn.escudo ? ` · 🌑 Escudo de trevas: *${bossAn.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${bossAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${bossAn.premioGold} Gold* · 👑 Título: *${bossAn.titulo}*\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(bossAn)}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${bossAn.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`);
+          await enviarBotoesEscolha(sock, chatId, msg, `🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${bossAn.hp}* · 💥 Dano: *${bossAn.danoMin}-${bossAn.danoMax}* por golpe${bossAn.escudo ? ` · 🌑 Escudo de trevas: *${bossAn.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${bossAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${bossAn.premioGold} Gold* · 👑 Título: *${bossAn.titulo}*\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(bossAn)}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${bossAn.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`, bossAn.semFuga ? [{ rotulo: '1 ⚔️ Lutar', valor: '1' }] : [{ rotulo: '1 ⚔️ Ir pra cima', valor: '1' }, { rotulo: '2 🏃 Fugir', valor: '2' }], { donos: [remetente, remetenteAlt] });
           return;
         }
         const sorteioAn = Math.random();
@@ -19034,7 +19222,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const nivelBRAn = ehBRAn ? Math.min(3, stAn.nivelBR || 0) : 0;
           guardarPendenteAnomalia(escolhasPendentes, chatId, remetente, remetenteAlt, { indice, etapa: 0, ts: Date.now(), nivelBR: nivelBRAn });
           const passo = cenario.passos[0];
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${cenario.titulo}${ehBRAn ? ` — *NÍVEL ${nivelBRAn}*` : ''}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*... suas escolhas decidem seu destino.`);
+          await enviarBotoesEscolha(sock, chatId, msg, `🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n${cenario.titulo}${ehBRAn ? ` — *NÍVEL ${nivelBRAn}*` : ''}\n\n${passo.texto}\n\n*1)* ${passo.opcoes[0]}\n*2)* ${passo.opcoes[1]}\n\n👻 Responde *1* ou *2*... suas escolhas decidem seu destino.`, passo.opcoes.map((rotulo, i) => ({ rotulo: `${i + 1} ${rotulo}`, valor: String(i + 1) })), { donos: [remetente, remetenteAlt] });
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `${cenario.titulo}. ${passo.texto} Opção 1: ${passo.opcoes[0]}. Opção 2: ${passo.opcoes[1]}.`); } catch {} }
         } else if (sorteioAn < 0.55) {
           const idxEnAn = sortearIndiceCategoriaAnomalia(jogAn, 'enigmas', ENIGMAS_ANOMALIA.length);
@@ -19630,7 +19818,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const souA = trocaAtual.a === remetente || trocaAtual.a === remetenteAlt;
           if (souA) { trocaAtual.ofertaA = oferta; trocaAtual.confirmouA = false; trocaAtual.confirmouB = false; }
           else { trocaAtual.ofertaB = oferta; trocaAtual.confirmouA = false; trocaAtual.confirmouB = false; }
-          await responder(`🔄 @${remetente.split('@')[0]} ofereceu: *${oferta.rotulo}*\nOferta atual — @${trocaAtual.a.split('@')[0]}: ${trocaAtual.ofertaA ? trocaAtual.ofertaA.rotulo : '(nada ainda)'} · @${trocaAtual.b.split('@')[0]}: ${trocaAtual.ofertaB ? trocaAtual.ofertaB.rotulo : '(nada ainda)'}\nQuando os dois oferecerem, os dois confirmam com *#trocar confirmar*.`, { mentions: [trocaAtual.a, trocaAtual.b] });
+          await enviarBotoesEscolha(sock, chatId, msg, `🔄 @${remetente.split('@')[0]} ofereceu: *${oferta.rotulo}*\nOferta atual — @${trocaAtual.a.split('@')[0]}: ${trocaAtual.ofertaA ? trocaAtual.ofertaA.rotulo : '(nada ainda)'} · @${trocaAtual.b.split('@')[0]}: ${trocaAtual.ofertaB ? trocaAtual.ofertaB.rotulo : '(nada ainda)'}\nQuando os dois oferecerem, os dois confirmam com *#trocar confirmar*.`, [{ rotulo: '✅ Confirmar troca', comando: 'trocar confirmar' }, { rotulo: '❌ Cancelar', comando: 'trocar cancelar' }], { mentions: [trocaAtual.a, trocaAtual.b] });
           return;
         }
         if (subT === 'confirmar') {
@@ -19639,7 +19827,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const souA = trocaAtual.a === remetente || trocaAtual.a === remetenteAlt;
           if (souA) trocaAtual.confirmouA = true; else trocaAtual.confirmouB = true;
           if (!trocaAtual.confirmouA || !trocaAtual.confirmouB) {
-            await responder(`🔄 @${remetente.split('@')[0]} confirmou! Falta o outro confirmar com *#trocar confirmar*.`, { mentions: [trocaAtual.a, trocaAtual.b] });
+            await enviarBotoesEscolha(sock, chatId, msg, `🔄 @${remetente.split('@')[0]} confirmou! Falta o outro confirmar com *#trocar confirmar*.`, [{ rotulo: '✅ Confirmar troca', comando: 'trocar confirmar' }, { rotulo: '❌ Cancelar', comando: 'trocar cancelar' }], { mentions: [trocaAtual.a, trocaAtual.b] });
             return;
           }
           const jogA = await jogadorTerceiroUnificado(sock, trocaAtual.a, remetente, remetenteAlt);
@@ -19666,7 +19854,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (trocaAtual) { await responder('🔄 Você já tem uma troca aberta! Termina ou cancela com #trocar cancelar.'); return; }
         const chaveT = `${chatId}:${remetente}:${alvoT}`;
         trocasPendentes.set(chaveT, { chave: chaveT, chatId, a: remetente, b: alvoT, ofertaA: null, ofertaB: null, confirmouA: false, confirmouB: false, ts: Date.now() });
-        await responder(`🔄 @${remetente.split('@')[0]} quer trocar com @${alvoT.split('@')[0]}!\nOs dois oferecem com *#trocar oferecer <moedas valor | nome do pet/espada/item>* e depois os dois confirmam com *#trocar confirmar*. Expira em 5 min.`, { mentions: [remetente, alvoT] });
+        await enviarBotoesEscolha(sock, chatId, msg, `🔄 @${remetente.split('@')[0]} quer trocar com @${alvoT.split('@')[0]}!\nOs dois oferecem com *#trocar oferecer <moedas valor | nome do pet/espada/item>* e depois os dois confirmam com *#trocar confirmar*. Expira em 5 min.`, [{ rotulo: '✅ Confirmar troca', comando: 'trocar confirmar' }, { rotulo: '❌ Cancelar', comando: 'trocar cancelar' }], { mentions: [remetente, alvoT] });
         return;
       }
       // #menuanomalia — menu de tudo da anomalia.
@@ -19781,17 +19969,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           if (['auto', 'automatico', 'automático'].includes(argOd)) {
-            if (estOd.modo === 'auto') { await responder(`🤖 Já tô no automático por você!\n\n${textoEstadoOnda(estOd)}`); return; }
+            if (estOd.modo === 'auto') { await enviarBotoesEscolha(sock, chatId, msg, `🤖 Já tô no automático por você!\n\n${textoEstadoOnda(estOd)}`, opcoesBotoesOnda(estOd), { donos: [remetente, remetenteAlt] }); return; }
             iniciarAutoOndas(sock, chatId, remetente, remetenteAlt, estOd);
-            await responder(`🤖 *AUTOMÁTICO LIGADO!* Batalho sozinha e te conto o resumo. *3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir.\n\n${textoEstadoOnda(estOd)}`);
+            await enviarBotoesEscolha(sock, chatId, msg, `🤖 *AUTOMÁTICO LIGADO!* Batalho sozinha e te conto o resumo. *3* ou *${PREFIXO}ondas sair* pra parar · *${PREFIXO}ondas manual* pra assumir.\n\n${textoEstadoOnda(estOd)}`, opcoesBotoesOnda(estOd), { donos: [remetente, remetenteAlt] });
             return;
           }
           if (argOd === 'manual') {
             pararAutoOndas(estOd); estOd.modo = 'manual'; estOd.ts = Date.now();
-            await responder(`⚔️ *MANUAL!* Você assumiu a batalha.\n\n${textoEstadoOnda(estOd)}`);
+            await enviarBotoesEscolha(sock, chatId, msg, `⚔️ *MANUAL!* Você assumiu a batalha.\n\n${textoEstadoOnda(estOd)}`, opcoesBotoesOnda(estOd), { donos: [remetente, remetenteAlt] });
             return;
           }
-          await responder(`🌊 Você já tá numa corrida de ondas!\n\n${textoEstadoOnda(estOd)}`);
+          await enviarBotoesEscolha(sock, chatId, msg, `🌊 Você já tá numa corrida de ondas!\n\n${textoEstadoOnda(estOd)}`, opcoesBotoesOnda(estOd), { donos: [remetente, remetenteAlt] });
           return;
         }
         if (estOd) { // expirada: credita o acumulado inteiro pro dono da corrida
@@ -19837,7 +20025,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           modo: ['auto', 'automatico', 'automático'].includes(argOd) ? 'auto' : argOd === 'manual' ? 'manual' : 'escolha',
         };
         guardarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, novoEstOd);
-        await responder([
+        await enviarBotoesEscolha(sock, chatId, msg, [
           '🌊 *MODO ONDAS DE ANOMALIAS* 🌊',
           '',
           'Anomalias vêm em ondas, cada uma mais forte que a outra. A cada *5 ondas* aparece um *CHEFE* do seu nível — sem repetir na mesma corrida!',
@@ -19848,7 +20036,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `🏆 Seu recorde: *${jogOd.ondasRecorde || 0} onda(s)*`,
           '',
           textoEstadoOnda(novoEstOd),
-        ].join('\n'));
+        ].join('\n'), opcoesBotoesOnda(novoEstOd), { donos: [remetente, remetenteAlt] });
         if (novoEstOd.modo === 'auto') iniciarAutoOndas(sock, chatId, remetente, remetenteAlt, novoEstOd);
         return;
       }
@@ -19860,7 +20048,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (ondasAnomalia.has(`${chatId}:${remetente}`) || (remetenteAlt && ondasAnomalia.has(`${chatId}:${remetenteAlt}`))) { await responder('🌊 Você tá no meio das ondas! Sai com *3* ou termina a corrida antes do chefe.'); return; }
         const chaveB = `${chatId}:${remetente}`;
         const chaveBAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
-        if (chefesAnomalia.has(chaveB) || (chaveBAlt && chefesAnomalia.has(chaveBAlt))) { const stB = chefesAnomalia.get(chaveB) || chefesAnomalia.get(chaveBAlt); await responder(stB?.escolha ? '👹 Você já tá escolhendo! Responde *1* pra ir pra cima ou *2* pra fugir.' : '👹 Você já tá lutando! Responde 1, 2 ou 3 — ou escreve fugir pra correr!'); return; }
+        if (chefesAnomalia.has(chaveB) || (chaveBAlt && chefesAnomalia.has(chaveBAlt))) { const stB = chefesAnomalia.get(chaveB) || chefesAnomalia.get(chaveBAlt); await enviarBotoesEscolha(sock, chatId, msg, stB?.escolha ? '👹 Você já tá escolhendo! Responde *1* pra ir pra cima ou *2* pra fugir.' : '👹 Você já tá lutando! Responde 1, 2 ou 3 — ou escreve fugir pra correr!', stB?.escolha ? [{ rotulo: '1 ⚔️ Ir pra cima', valor: '1' }, { rotulo: '2 🏃 Fugir', valor: '2' }] : OPCOES_BOTOES_CHEFE_LUTA, { donos: [remetente, remetenteAlt] }); return; }
         const boss = CHEFES_ANOMALIA[[...dataHojeAnomalia()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % CHEFES_ANOMALIA.length];
         const nivelB = nivelRpg(jogB.xp);
         let statsB = null; try { statsB = estatisticasRpg(jogB); } catch {}
@@ -19868,7 +20056,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const bEqB = bonusEquipRpgAnomalia(jogB);
         let habB = null; try { habB = textoHabilidadeClasse(jogB); } catch {}
         guardarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, { boss, escolha: true, ts: Date.now() });
-        await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${habB ? `\n${habB}` : ''}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(boss)}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`);
+        await enviarBotoesEscolha(sock, chatId, msg, `👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${habB ? `\n${habB}` : ''}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(boss)}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`, boss.semFuga ? [{ rotulo: '1 ⚔️ Lutar', valor: '1' }] : [{ rotulo: '1 ⚔️ Ir pra cima', valor: '1' }, { rotulo: '2 🏃 Fugir', valor: '2' }], { donos: [remetente, remetenteAlt] });
         return;
       }
       // #anomaliadupla — enigma em dupla.
@@ -20915,7 +21103,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (pendenteR && Date.now() - pendenteR.ts >= 30 * 60000) { limparRolagemClasse(chaveR, chaveRAlt, jogR, jogRAlt); salvarRpgAgora(); pendenteR = null; }
           if (pendenteR) {
             const pendR = CLASSES_RPG[pendenteR.id];
-            await responder(`🎲 Você já rolou ${pendR.emoji} *${pendR.nome}* e ainda não decidiu! Responde *1* (ficar) ou *2* (jogar fora).`);
+            await enviarBotoesEscolha(sock, chatId, msg, `🎲 Você já rolou ${pendR.emoji} *${pendR.nome}* e ainda não decidiu! Responde *1* (ficar) ou *2* (jogar fora).`, [{ rotulo: '1 ✅ Ficar', valor: '1' }, { rotulo: '2 🗑️ Jogar fora', valor: '2' }], { donos: [remetente, remetenteAlt] });
             return;
           }
           const temClasseValida = jogR.classe && CLASSES_RPG[jogR.classe];
@@ -20944,7 +21132,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           rolagemClassePendente.set(chaveR, rolObjR);
           if (chaveRAlt && chaveRAlt !== chaveR) rolagemClassePendente.set(chaveRAlt, rolObjR);
           salvarRpgAgora(); // o desconto e a rolagem ficam salvos mesmo se não responder (nem se reiniciar)
-          await responder(`🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}${cR.hab?.desc ? ` — ${cR.hab.desc}` : ''}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 30 min pra decidir — ou escreve ficar/jogar fora.`);
+          await enviarBotoesEscolha(sock, chatId, msg, `🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}${cR.hab?.desc ? ` — ${cR.hab.desc}` : ''}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 30 min pra decidir — ou escreve ficar/jogar fora.`, [{ rotulo: '1 ✅ Ficar', valor: '1' }, { rotulo: '2 🗑️ Jogar fora', valor: '2' }], { donos: [remetente, remetenteAlt] });
           return;
         }
         if (comando === 'classe') {
@@ -21084,7 +21272,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // 1 e perde a evolução antiga — por isso pede confirmação antes.
           const custoTroca = custoTrocaRaca(jog);
           if (!confirmar) {
-            await responder(`🎲 *Troca de raça aleatória*\n\nVocê sai de ${atualRaca.raca.emoji} *${atualRaca.nomeEstagio}* (estágio ${atualRaca.estagio}/4) e o destino sorteia outra raça — *não dá pra escolher* e ela *nunca cai na mesma* que você já tem. As chances são as do nascimento, reponderadas sem a sua raça atual (vê cada uma em #racas).\n\n${custoTroca ? `Custa *${CUSTO_TROCA_RACA_RPG.toLocaleString('pt-BR')} moedas*` : 'É *GRÁTIS* (sua 1ª troca — as próximas custam 500.000 moedas)'}, você volta pro *estágio 1* e a evolução antiga se perde pra sempre.\n\nSe tem certeza: *#trocarrera confirmar*`);
+            await enviarBotoesEscolha(sock, chatId, msg, `🎲 *Troca de raça aleatória*\n\nVocê sai de ${atualRaca.raca.emoji} *${atualRaca.nomeEstagio}* (estágio ${atualRaca.estagio}/4) e o destino sorteia outra raça — *não dá pra escolher* e ela *nunca cai na mesma* que você já tem. As chances são as do nascimento, reponderadas sem a sua raça atual (vê cada uma em #racas).\n\n${custoTroca ? `Custa *${CUSTO_TROCA_RACA_RPG.toLocaleString('pt-BR')} moedas*` : 'É *GRÁTIS* (sua 1ª troca — as próximas custam 500.000 moedas)'}, você volta pro *estágio 1* e a evolução antiga se perde pra sempre.\n\nSe tem certeza: *#trocarrera confirmar*`, [{ rotulo: '🎲 Confirmar troca', comando: 'trocarrera confirmar' }], { donos: [remetente, remetenteAlt] });
             return;
           }
           if (custoTroca && (jog.moedas || 0) < custoTroca) { await responder(`🪙 Faltam moedas! A troca aleatória de raça custa *${custoTroca.toLocaleString('pt-BR')} moedas* e você tem *${(jog.moedas || 0).toLocaleString('pt-BR')}*. Nada foi sorteado nem cobrado.`); return; }
@@ -21179,7 +21367,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const chaveVAltT = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
           const vigAtual = vigiasTrabalho.get(chaveV) || (chaveVAltT ? vigiasTrabalho.get(chaveVAltT) : null);
           if (vigAtual) {
-            await responder(`👁️ Você já tá no turno — onda *${vigAtual.onda || 1}/${vigAtual.total || 1}*! Responde *1* (pessoa de verdade) ou *2* (anomalia) — ou escreve pessoa/anomalia.`);
+            await enviarBotoesEscolha(sock, chatId, msg, `👁️ Você já tá no turno — onda *${vigAtual.onda || 1}/${vigAtual.total || 1}*! Responde *1* (pessoa de verdade) ou *2* (anomalia) — ou escreve pessoa/anomalia.`, [{ rotulo: '1 🧑 Pessoa', valor: '1' }, { rotulo: '2 👹 Anomalia', valor: '2' }], { donos: [remetente, remetenteAlt] });
             return;
           }
           // 10 turnos por dia (pedido do dono), sem espera de 1h entre eles.
@@ -21208,7 +21396,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           vigiasTrabalho.set(chaveV, vigObj);
           if (chaveVAltT && chaveVAltT !== chaveV) vigiasTrabalho.set(chaveVAltT, vigObj);
           salvarPendentes();
-          await responder(`👁️ *TURNO DE VIGIA — ${totalOndas} PESSOAS NA FILA HOJE!* 👁️\n\n*ONDA 1/${totalOndas}*\n${sus.texto}\n\nÉ uma pessoa de verdade ou uma anomalia disfarçada? Olha bem nos detalhes...\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2* (ou escreve pessoa/anomalia). Você tem 10 min por onda!\n💼 Turno *${eu.trabalhosDia.usados}/10* de hoje.`);
+          await enviarBotoesEscolha(sock, chatId, msg, `👁️ *TURNO DE VIGIA — ${totalOndas} PESSOAS NA FILA HOJE!* 👁️\n\n*ONDA 1/${totalOndas}*\n${sus.texto}\n\nÉ uma pessoa de verdade ou uma anomalia disfarçada? Olha bem nos detalhes...\n\n*1)* 🧑 Pessoa de verdade — deixa entrar\n*2)* 👹 Anomalia — barra ela!\n\nResponde *1* ou *2* (ou escreve pessoa/anomalia). Você tem 10 min por onda!\n💼 Turno *${eu.trabalhosDia.usados}/10* de hoje.`, [{ rotulo: '1 🧑 Pessoa', valor: '1' }, { rotulo: '2 👹 Anomalia', valor: '2' }], { donos: [remetente, remetenteAlt] });
           return;
         }
         if (comando === 'depositar' || comando === 'sacar') {
@@ -25502,7 +25690,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const quem = quemNoJogo(remetente, souDono, souDonoOuSub, souIrmao);
         if (['sants', 'bot', 'ela', 'voce', 'você'].includes(jogada)) {
           jogosJokenpoSants.set(chatId, { jogador: remetente, pontosJogador: 0, pontosSants: 0, rodada: 0 });
-          await responder(`👻✊✋✌️ *Jokenpô contra a Sants*\n\nPartida até *3 vitórias*, ${quem}! A lanterninha já tá aquecendo a mãozinha...\n\n_Manda só pedra, papel ou tesoura pra jogar. Pra desistir, escreve desistir._`, { mentions: [remetente] });
+          await enviarBotoesEscolha(sock, chatId, msg, `👻✊✋✌️ *Jokenpô contra a Sants*\n\nPartida até *3 vitórias*, ${quem}! A lanterninha já tá aquecendo a mãozinha...\n\n_Manda só pedra, papel ou tesoura pra jogar. Pra desistir, escreve desistir._`, [{ rotulo: '✊ Pedra', valor: 'pedra' }, { rotulo: '✋ Papel', valor: 'papel' }, { rotulo: '✌️ Tesoura', valor: 'tesoura' }], { mentions: [remetente], donos: [remetente, remetenteAlt] });
           return;
         }
         const partida = jogosJokenpoSants.get(chatId);
@@ -25555,7 +25743,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             : venceu
               ? [`Ai, essa doeu, ${quem} 🫣`, `Você ganhou essa rodada, ${quem}... mas a partida não acabou!`, `Hmm, bem jogado, ${quem}!`][Math.floor(Math.random() * 3)]
               : [`Ganhei essa, ${quem}! A fantasminha tá afiada 👻`, `Essa foi minha, ${quem}... tenta de novo`, `A lanterninha viu sua jogada, ${quem} 😏`][Math.floor(Math.random() * 3)];
-          await responder(`👻 Rodada ${partida.rodada}: você ${emoji[voce]} ${voce} | Sants ${emoji[bot]} ${bot}\n${comentario}\n${placar}\n_Manda pedra, papel ou tesoura pra próxima!_`, { mentions: [remetente] });
+          await enviarBotoesEscolha(sock, chatId, msg, `👻 Rodada ${partida.rodada}: você ${emoji[voce]} ${voce} | Sants ${emoji[bot]} ${bot}\n${comentario}\n${placar}\n_Manda pedra, papel ou tesoura pra próxima!_`, [{ rotulo: '✊ Pedra', valor: 'pedra' }, { rotulo: '✋ Papel', valor: 'papel' }, { rotulo: '✌️ Tesoura', valor: 'tesoura' }], { mentions: [remetente], donos: [remetente, remetenteAlt] });
           return;
         }
         let resultado;
@@ -25994,7 +26182,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`🚫 @${alvo.split('@')[0]} já está na lista negra. Se entrar de novo, eu expulso automaticamente! 👻`, { mentions: [alvo] });
           } else {
             perguntaBlacklist.set(chatId, { alvo, quando: Date.now() });
-            await responder(`👻 ${souDono ? 'Mestre' : `@${remetente.split('@')[0]}`}, quer que eu coloque @${alvo.split('@')[0]} na lista negra? Se entrar de novo, eu expulso automaticamente.\nResponda *sim* ou *não* aqui no grupo.`, { mentions: [alvo, remetente] });
+            await enviarBotoesEscolha(sock, chatId, msg, `👻 ${souDono ? 'Mestre' : `@${remetente.split('@')[0]}`}, quer que eu coloque @${alvo.split('@')[0]} na lista negra? Se entrar de novo, eu expulso automaticamente.\nResponda *sim* ou *não* aqui no grupo.`, OPCOES_BOTOES_SIM_NAO, { mentions: [alvo, remetente] });
           }
         } catch {
           await responder('⚠️ Não consegui remover. O bot também precisa ser admin do grupo.');
@@ -27037,6 +27225,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '👆👻 BOTÕES INTERATIVOS! As escolhas da anomalia (labirinto, chefe e #ondas), #choices, turno de vigia, #rolarclasse, Akinator e jokenpô agora têm botões clicáveis — toca na opção em vez de digitar o número! Confirmações (#trocarrera, #trocar, lista negra) e a revanche do #pvp também ganharam botão. Digitar *1*, *2*, *3* continua funcionando igual 👻' },
           { data: '2026-12-15', texto: '🎵 #play mais esperto e firme! Agora ele prioriza a versão com *mais visualizações* que bate com o nome que você escreveu, downloads têm fila (máx. 2 ao mesmo tempo, sem derrubar a Sants) e prazo total — nada de ficar baixando pra sempre em silêncio. E estabilidade: reconexão sem socket duplicado, saves que não perdem a última mudança e caches com teto de memória/disco 👻' },
           { data: '2026-12-15', texto: '🍥🐾 NARUTO SHIPPUDEN COMPLETO! Pets novos na #lojaanomalia: *Pakkun* (fareja golpe e genjutsu!), *Gamabunta* (Óleo e Fogo em área!) e *Kurama, a Raposa de Nove Caudas* LENDÁRIA (Bomba Bijuu!) — cada um com habilidade de batalha própria! Ambientes novos: labirintos da *Floresta da Morte* e do *Vale do Fim*, acontecimentos de Amegakure e do Monte Myoboku, cursed novos (Clone das Sombras, Chakra da Kurama, Caçada da Akatsuki e Mangekyou Sharingan) e a *Aura do Chakra da Kurama* em #auras 🦊' },
           { data: '2026-12-15', texto: '🌀 Auditoria da anomalia: agora as *lendárias* também entram no #progressoanomalia e não repetem até você ver todas! E chefe aleatório/#ondas prefere chefe que você ainda não derrotou, pra coleção andar 👹' },
@@ -27226,7 +27415,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         carimbarRpg(eu, outro);
         salvarRpgAgora();
-        await responder(duelo.texto, { mentions: [remetente, alvo] });
+        await enviarBotoesEscolha(sock, chatId, msg, duelo.texto, [npcPvp ? { rotulo: '⚔️ Lutar de novo', comando: `pvp ${alvo}` } : { rotulo: '⚔️ Revanche', comando: `pvp ${remetente}` }], { mentions: [remetente, alvo], tituloBotoes: '⚔️ *Quer revanche?* Toca no botão 👇 (vale o tempo de espera do desafiante)' });
         return;
       }
       if (['criarcla', 'entrarcla', 'saircla', 'cla', 'rankcla'].includes(comando)) {
