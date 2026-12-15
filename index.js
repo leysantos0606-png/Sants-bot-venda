@@ -11599,18 +11599,26 @@ async function enviarAurasClicavel(sock, chatId, msg, jog, args = [], donos = []
     return;
   }
   const entradas = Object.entries(AURAS).sort(([, a], [, b]) => a.preco - b.preco);
+  // Mesmo teto das arcanas: lista interativa corta em 10 linhas, então
+  // paginar de 7 em 7 (14 auras = 2 páginas) pra nenhuma sumir do botão.
+  const pagAuras = paginaClicavel(entradas, arg0 || 1);
   const linhas = [
-    '✨ *AURAS* ✨',
+    `✨ *AURAS* ✨ — página ${pagAuras.pagina}/${pagAuras.totalPaginas} (${entradas.length} no total)`,
     `🪙 Suas moedas: *${formatarMoedas(jog.moedas || 0)}* · toca numa aura pra ver detalhes, comprar e equipar`,
     '',
-    ...entradas.map(([id, aura]) => `${aura.nome} — ${jog.auraAtiva === id ? '✅ equipada' : jog.auras.includes(id) ? '✅ sua' : `*${formatarMoedas(aura.preco)}*`} · ${aura.desc}`),
+    ...pagAuras.visiveis.map(([id, aura]) => `${aura.nome} — ${jog.auraAtiva === id ? '✅ equipada' : jog.auras.includes(id) ? '✅ sua' : `*${formatarMoedas(aura.preco)}*`} · ${aura.desc}`),
+    '',
+    'Usa *Anterior/Próxima* pra ver as outras páginas ou escreve *#auras <página>* 👻',
   ];
-  const opcoes = entradas.map(([id, aura]) => ({
-    rotulo: aura.nome,
-    descricao: jog.auraAtiva === id ? '✅ equipada agora' : jog.auras.includes(id) ? '✅ sua · tocar pra equipar' : `${formatarMoedas(aura.preco)} · ${aura.desc}`,
-    comando: `auras item ${id}`,
-    secao: 'Auras',
-  }));
+  const opcoes = [
+    ...pagAuras.visiveis.map(([id, aura]) => ({
+      rotulo: aura.nome,
+      descricao: jog.auraAtiva === id ? '✅ equipada agora' : jog.auras.includes(id) ? '✅ sua · tocar pra equipar' : `${formatarMoedas(aura.preco)} · ${aura.desc}`,
+      comando: `auras item ${id}`,
+      secao: 'Auras',
+    })),
+    ...opcoesNavegacaoClicavel('auras', pagAuras.pagina, pagAuras.totalPaginas),
+  ];
   await enviarBotoesEscolha(sock, chatId, msg, linhas.join('\n'), opcoes, {
     donos, forcarLista: true, tituloBotao: '✨ Escolher aura', rodape: 'Toca pra escolher · #aura <nome> também funciona 👻',
   });
@@ -17307,7 +17315,7 @@ async function iniciar() {
             || /^compraranomalia \d+$/.test(comandoBotao)
             || /^lojagold( (categorias|tudo|item [a-z0-9-]+|[a-z-]+( \d+)?))?$/.test(comandoBotao)
             || /^comprargold [a-z0-9-]+$/.test(comandoBotao)
-            || /^auras( item [a-z0-9-]+)?$/.test(comandoBotao)
+            || /^auras( item [a-z0-9-]+| \d+)?$/.test(comandoBotao)
             || /^aura [a-z0-9-]+$/.test(comandoBotao)
             || /^arcanas( \d+)?$/.test(comandoBotao)
             || /^arcana [a-z0-9-]+$/.test(comandoBotao)
@@ -21172,7 +21180,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const jogA = jogadorRpg(RPG, remetente);
         if (!Array.isArray(jogA.auras)) jogA.auras = [];
         const argA = (args || []).join(' ').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        if (!argA || (comando === 'auras' && (argA === 'categorias' || argA.startsWith('item ')))) {
+        if (!argA || (comando === 'auras' && (argA === 'categorias' || argA.startsWith('item ') || /^\d+$/.test(argA)))) {
           await enviarAurasClicavel(sock, chatId, msg, jogA, args || [], [remetente, remetenteAlt]);
           return;
         }
