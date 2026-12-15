@@ -142,6 +142,7 @@ import {
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
   tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
   efeitosHabilidadeClasse, bonusHabilidadeClasse, textoHabilidadeClasse, idClasseRpg,
+  ARCANAS_RPG, MAX_ARCANAS_EQUIPADAS, arcanasAtivasRpg, bonusArcana, textoArcanasEquipadas,
   RACAS_RPG, ESTAGIOS_RACA, RACA_INICIAL_RPG, CUSTO_TROCA_RACA_RPG, custoTrocaRaca, racaDoJogador, bonusRaca, textoRacasRpg, textoNascimentoRaca, chanceNascimentoRaca, chanceTrocaRaca, sortearRacaTroca, migrarRacasNascimentoRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca, encontrarRaca,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
@@ -4937,6 +4938,8 @@ function protecaoEfeitoChefe(jog, { consumirSal = true, efeito = null } = {}) {
     if (anulacursed > 0 && Math.random() * 100 < anulacursed) return jog.classe === 'accelerator' ? '⚫ Seu *Campo Vetorial Automático* calculou sozinho e desviou o efeito antes dele te encostar!' : jog.classe === 'ceifador' ? '👁️ Seu *Plunder* roubou o efeito antes dele encostar — o Ceifador Caolho já tomou poder pior que esse!' : jog.classe === 'slime-rimuru-tempest' ? '🩵 *Raphael* analisou o efeito e o *Predador* devorou ele antes de encostar em você!' : jog.classe === 'touma' ? '✊ Seu *Imagine Breaker* tocou o efeito... e ele simplesmente deixou de existir!' : `✨ Sua habilidade *${CLASSES_RPG[jog.classe]?.habilidade || 'especial'}* desfez o efeito antes dele te pegar!`;
     const anulaRaca = bonusRaca(jog, 'anulacursed');
     if (anulaRaca > 0 && Math.random() * 100 < anulaRaca) { const rj = racaDoJogador(jog); return `${rj.raca.emoji} Seu sangue de *${rj.nomeEstagio}* devorou o efeito antes dele te pegar!`; }
+    const anulaArcana = bonusArcana(jog, 'anulacursed');
+    if (anulaArcana > 0 && Math.random() * 100 < anulaArcana) return '🌙 Sua *Arcana do Véu Anti-Maldição* rasgou o efeito antes dele te pegar!';
     if (bonusOuroLendario(jog).anulaCursed) return '👑 Seu *Amuleto de Ouro Puro* brilhou e cancelou o efeito!';
     const mit = bonusMiticosExclusivos(jog);
     if (mit.anulaCursed > 0 && Math.random() < mit.anulaCursed) return `${mit.nomes.join(' + ')} destruiu o efeito antes dele te pegar!`;
@@ -5007,14 +5010,15 @@ function habilidadeChefeRodada(jog, boss, estado, luta) {
     danoJogador += danoMinions;
     texto += `\n💀 Os *mortos invocados* te atacaram junto: *-${danoMinions} HP*!`;
   }
-  // Passivas de cura do chefe.
+  // Passivas de cura do chefe (Arcana da Ferida Aberta corta em até 50%).
+  const multCortaCuraChefe = 1 - bonusArcana(jog, 'cortaCura') / 100;
   if (estado.habilidades.includes('regeneracao')) {
-    const cura = Math.max(2, Math.round(hpBossMax * 0.025 * intensidade));
+    const cura = Math.max(1, Math.round(hpBossMax * 0.025 * intensidade * multCortaCuraChefe));
     const antes = hpBoss; hpBoss = Math.min(hpBossMax, hpBoss + cura);
     if (hpBoss > antes) texto += `\n💚 ${boss.nome} se regenerou: *+${hpBoss - antes} HP*!`;
   }
   if (estado.habilidades.includes('dreno') && (luta.danoCausado || 0) > 0) {
-    const cura = Math.round(luta.danoCausado * 0.45 * intensidade);
+    const cura = Math.round(luta.danoCausado * 0.45 * intensidade * multCortaCuraChefe);
     const antes = hpBoss; hpBoss = Math.min(hpBossMax, hpBoss + cura);
     if (hpBoss > antes) texto += `\n🧛 ${boss.nome} drenou seu sangue (vampirismo) e se curou: *+${hpBoss - antes} HP*!`;
   }
@@ -5214,6 +5218,17 @@ function habilidadePetsRodada(jog, estado, luta) {
       else if (luta.atacou && hpBoss > 0 && id === 'demonio-fome' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; const c = Math.round(d * 0.75); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n😈 *Fome!* Seu Demônio da Fome mordeu o chefe (*-${d} HP*) e te curou com o sangue dele (*+${c} HP*)!`; }
     }
   } catch {}
+  // Cura dos pets passa pelo multiplicador de cura (Maldição/Fonte Viva/
+  // Ferida Aberta do oponente no PvP): ajusta o delta e avisa se mudou.
+  const multCuraPets = luta.multCura || 1;
+  if (multCuraPets !== 1 && hpJog > luta.hpJog) {
+    const delta = hpJog - luta.hpJog;
+    const ajustado = Math.max(0, Math.round(delta * multCuraPets));
+    if (ajustado !== delta) {
+      hpJog = Math.min(hpJogMax, luta.hpJog + ajustado);
+      texto += `\n🃏 A cura dos pets foi ajustada pelas Arcanas/Maldição: *+${ajustado} HP* no total.`;
+    }
+  }
   return { texto, hpJog, hpBoss, escudo };
 }
 
@@ -5748,7 +5763,7 @@ function montarLutadorPvp(jog, jid, canto) {
     raca: racaDoJogador(jog),
     aura: auraAtiva(jog),
     hp: stats.hpMax, hpMax: stats.hpMax,
-    estado: { efeitos: {}, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false },
+    estado: { efeitos: {}, escudoJogador: escudoInicialArcana(jog, stats.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false },
     dot: null, fracoProximo: 0, perdeProximo: false,
     sangramentoClasse: [],
     danoTotal: 0, maiorGolpe: 0, jaQuaseMorte: false,
@@ -5764,6 +5779,7 @@ function linhasCartaoLutadorPvp(lut) {
   ];
   if (lut.classe?.hab) linhas.push(`┃ ✨ ${lut.classe.habilidade}`);
   if (lut.aura) linhas.push(`┃ ${lut.aura.nome}${lut.aura.danoChefe ? ` (+${lut.aura.danoChefe} de dano por rodada)` : ''}`);
+  if (textoArcanasEquipadas(lut.jog)) linhas.push(`┃ 🃏 Arcanas: ${textoArcanasEquipadas(lut.jog)}`);
   if (arma || armadura) linhas.push(`┃ ${arma ? `🗡️ ${arma.nome}` : '🗡️ Sem arma'} · ${armadura ? `🛡️ ${armadura.nome}` : '🛡️ Sem armadura'}`);
   linhas.push(pets.dano > 0 ? `┃ 🐾 Pets em uso: ${pets.texto}` : '┃ 🐾 Sem pets em uso');
   linhas.push(`┃ ❤️ HP ${lut.hpMax} · ⚔️ Ataque ${lut.stats.ataque} · 🛡️ Defesa ${lut.stats.defesa} · 💥 Crítico ${lut.stats.critico}%`);
@@ -5779,7 +5795,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   // Sangramento da Carmilla cobra no começo do turno da vítima e a fonte
   // bebe o que escorreu (cura proporcional). Interno: sem reflexão/redução.
   if (atk.sangramentoClasse?.length && atk.hp > 0) {
-    const tickSang = tickSangramentoClasse(atk.sangramentoClasse, def.hpMax);
+    const tickSang = tickSangramentoClasse(atk.sangramentoClasse, def.hpMax, multCuraArcana(def.jog, atk.jog));
     if (tickSang.dano > 0) {
       atk.hp -= tickSang.dano;
       def.danoTotal += tickSang.dano;
@@ -5819,7 +5835,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     dano += bonusMiticosExclusivos(atk.jog).danoOndas;
     if (atk.aura?.danoChefe) dano += atk.aura.danoChefe;
     dano += bonusEquipRpgAnomalia(atk.jog).danoChefe;
-    const habDano = bonusClasseLutadorPvp(atk, 'dano') + bonusRaca(atk.jog, 'dano');
+    const habDano = bonusClasseLutadorPvp(atk, 'dano') + bonusRaca(atk.jog, 'dano') + bonusArcana(atk.jog, 'dano');
     if (habDano > 0) dano += Math.round(dano * habDano / 100);
     const habExec = efeitosHabilidadeClasse(atk.jog).find((e) => e.tipo === 'execucao');
     if (habExec && def.hp > 0 && def.hp / def.hpMax <= (habExec.limiar || 25) / 100) {
@@ -5827,12 +5843,18 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
       dano += add;
       notaExecucao = ` 💀 *${atk.classe?.habilidade || 'Execução'}!* +${add} de dano!`;
     }
+    const arcExec = arcanasAtivasRpg(atk.jog).map((id) => ARCANAS_RPG[id]).find((a) => a.execucao);
+    if (arcExec && def.hp > 0 && def.hp / def.hpMax <= (arcExec.limiar || 30) / 100) {
+      const addArc = Math.round(dano * arcExec.execucao / 100);
+      dano += addArc;
+      notaExecucao += ` 👁️ *Arcana do Olho do Executador!* +${addArc} de dano!`;
+    }
     if (fraco) dano = Math.max(1, Math.round(dano * fraco));
   }
   // Esquiva do defensor (classe + raça, teto igual ao das ondas) e dos pets.
   let esquivou = false; let textoEsquiva = '';
   if (dano > 0) {
-    const habEsquiva = Math.min(75, bonusClasseLutadorPvp(def, 'esquiva') + bonusRaca(def.jog, 'esquiva'));
+    const habEsquiva = Math.min(75, bonusClasseLutadorPvp(def, 'esquiva') + bonusRaca(def.jog, 'esquiva') + bonusArcana(def.jog, 'esquiva'));
     if (habEsquiva > 0 && Math.random() < habEsquiva / 100) {
       esquivou = true;
       textoEsquiva = `┃ 💨 ${def.rotulo} desviou do golpe de ${atk.rotulo}!`;
@@ -5845,7 +5867,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   const notasDefesa = [];
   if (dano > 0 && !esquivou) {
     danoFinal = Math.max(1, dano - Math.floor(def.stats.defesa * 0.35));
-    const habReducao = Math.min(70, bonusClasseLutadorPvp(def, 'reducao') + bonusRaca(def.jog, 'reducao'));
+    const habReducao = Math.min(70, bonusClasseLutadorPvp(def, 'reducao') + bonusRaca(def.jog, 'reducao') + bonusArcana(def.jog, 'reducao'));
     if (habReducao > 0) danoFinal = Math.max(1, Math.round(danoFinal * (1 - habReducao / 100)));
     if (temPetAtivoAnomalia(def.jog, 'sombra-eterna')) {
       const absorvido = Math.floor(danoFinal * 0.25);
@@ -5865,21 +5887,30 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     def.hp -= danoFinal;
     atk.danoTotal += danoFinal;
     atk.maiorGolpe = Math.max(atk.maiorGolpe, danoFinal);
-    if (defRaca.cura > 0) def.hp = Math.min(def.hpMax, def.hp + defRaca.cura);
+    if (defRaca.cura > 0) def.hp = Math.min(def.hpMax, def.hp + Math.round(defRaca.cura * multCuraArcana(def.jog, atk.jog)));
     if (defRaca.refletido > 0) atk.hp -= defRaca.refletido;
-    const habReflexao = bonusClasseLutadorPvp(def, 'reflexao');
+    const habReflexao = bonusClasseLutadorPvp(def, 'reflexao') + bonusArcana(def.jog, 'reflexao');
     if (habReflexao > 0 && danoFinal > 0) {
       const refletido = Math.max(1, Math.round(danoFinal * habReflexao / 100));
       atk.hp -= refletido;
-      notasDefesa.push(`┃ ⚫ *${def.classe?.habilidade || 'Reflexão'}!* O golpe voltou pra ${atk.rotulo}: *-${refletido} HP*!`);
+      notasDefesa.push(`┃ ⚫ *${bonusClasseLutadorPvp(def, 'reflexao') > 0 ? (def.classe?.habilidade || 'Reflexão') : 'Arcana do Espelho Quebrado'}!* O golpe voltou pra ${atk.rotulo}: *-${refletido} HP*!`);
     }
+    const multCuraAtkPvp = multCuraArcana(atk.jog, def.jog);
     if (LOJA_RPG[atk.jog.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && atk.hp > 0) {
-      atk.hp = Math.min(atk.hpMax, atk.hp + 8);
-      notasDefesa.push(`┃ 🩸 A espada de ${atk.rotulo} roubou vida (+8 HP)!`);
+      const rouboPvp = Math.max(1, Math.round(8 * multCuraAtkPvp));
+      atk.hp = Math.min(atk.hpMax, atk.hp + rouboPvp);
+      notasDefesa.push(`┃ 🩸 A espada de ${atk.rotulo} roubou vida (+${rouboPvp} HP)!`);
     }
     if (temLojaAnomalia(atk.jog, 'exclusivos', 'lamina') && atk.hp > 0) {
-      atk.hp = Math.min(atk.hpMax, atk.hp + 12);
-      notasDefesa.push(`┃ 🗡️ A *Lâmina da Entidade* de ${atk.rotulo} bebeu sangue (+12 HP)!`);
+      const rouboLamPvp = Math.max(1, Math.round(12 * multCuraAtkPvp));
+      atk.hp = Math.min(atk.hpMax, atk.hp + rouboLamPvp);
+      notasDefesa.push(`┃ 🗡️ A *Lâmina da Entidade* de ${atk.rotulo} bebeu sangue (+${rouboLamPvp} HP)!`);
+    }
+    const arcSede = bonusArcana(atk.jog, 'roubaVida');
+    if (arcSede > 0 && atk.hp > 0 && danoFinal > 0) {
+      const sedePvp = Math.max(1, Math.round(danoFinal * arcSede / 100 * multCuraAtkPvp));
+      atk.hp = Math.min(atk.hpMax, atk.hp + sedePvp);
+      notasDefesa.push(`┃ 🧛 A *Arcana da Sede Eterna* de ${atk.rotulo} bebeu do golpe (+${sedePvp} HP)!`);
     }
   }
   if (esquivou) linhas.push(textoEsquiva);
@@ -5911,7 +5942,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   }
   if (atk.hp <= 0 || def.hp <= 0) return;
   // Habilidades dos pets, soldados do Necromante e habilidade da raça.
-  const habPets = habilidadePetsRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou });
+  const habPets = habilidadePetsRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, multCura: multCuraArcana(atk.jog, def.jog) });
   atk.hp = habPets.hpJog; def.hp = habPets.hpBoss;
   linhas.push(...linhasPvp(habPets.texto, atk.canto));
   if (atk.hp <= 0 || def.hp <= 0) return;
@@ -5919,14 +5950,14 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   def.hp = sombras.hpBoss;
   linhas.push(...linhasPvp(sombras.texto, atk.canto));
   if (atk.hp <= 0 || def.hp <= 0) return;
-  const habRaca = habilidadeRacaRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, danoCausado: esquivou ? 0 : dano });
+  const habRaca = habilidadeRacaRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, danoCausado: esquivou ? 0 : dano, multCura: multCuraArcana(atk.jog, def.jog) });
   atk.hp = habRaca.hpJog; def.hp = habRaca.hpBoss;
   linhas.push(...linhasPvp(habRaca.texto, atk.canto));
   // Enfraquecer/atordoar/sangramento impostos valem no turno do defensor.
   if (atk.estado.chefeFraco) { def.fracoProximo = atk.estado.chefeFraco; atk.estado.chefeFraco = 0; }
   if (atk.estado.chefePerdeTurno) { def.perdeProximo = true; atk.estado.chefePerdeTurno = false; }
   if (atk.estado.chefeDot) { def.dot = atk.estado.chefeDot; atk.estado.chefeDot = null; }
-  const habRegen = Math.round(bonusClasseLutadorPvp(atk, 'regen') + bonusRaca(atk.jog, 'regen'));
+  const habRegen = Math.round((bonusClasseLutadorPvp(atk, 'regen') + bonusRaca(atk.jog, 'regen') + bonusArcana(atk.jog, 'regen')) * multCuraArcana(atk.jog, def.jog));
   if (habRegen > 0 && atk.hp > 0) {
     atk.hp = Math.min(atk.hpMax, atk.hp + habRegen);
     linhas.push(`┃ 💚 ${atk.rotulo} regenerou *+${habRegen} HP*!`);
@@ -6231,7 +6262,7 @@ async function enviarVezArena(jogo, texto, msg = null) {
 }
 function prepararLutadorConfrontoArena(lut) {
   lut.hp = lut.hpMax;
-  lut.estado = { efeitos: {}, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false };
+  lut.estado = { efeitos: {}, escudoJogador: escudoInicialArcana(lut.jog, lut.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false };
   lut.dot = null;
   lut.sangramentoClasse = [];
   lut.fracoProximo = 0;
@@ -6601,7 +6632,8 @@ function executarTurnoOndas(jog, est, acao) {
   texto += curarEfeitoChefe(jog, estadoHabOd).replace(/^\n/, '');
   const plunderInicioOd = avancarPlunderChefe(estadoHabOd, { nomeBoss: est.inimigo.nome, hpBossMax: est.inimigo.hpMax, hpJogMax: est.hpMax });
   if (plunderInicioOd.texto) { texto += `${texto ? '\n' : ''}${plunderInicioOd.texto.replace(/^\n/, '')}`; est.inimigo.hp -= plunderInicioOd.danoBoss; if (plunderInicioOd.curaJog > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + plunderInicioOd.curaJog); }
-  const multCuraOd = estadoHabOd?.efeitos?.maldicao ? 0.5 : 1;
+  const multCuraOd = (estadoHabOd?.efeitos?.maldicao ? 0.5 : 1) * (1 + bonusArcana(jog, 'curaPropria') / 100);
+  if (!est.arcanaEscudoAplicado) { est.arcanaEscudoAplicado = true; const escArcOd = escudoInicialArcana(jog, est.hpMax); if (escArcOd > 0) { estadoHabOd.escudoJogador = (estadoHabOd.escudoJogador || 0) + escArcOd; texto += `${texto ? '\n' : ''}🛡️ Sua *Arcana da Casca Arcana* levantou um escudo inicial (*+${escArcOd}* de absorção)!`; } }
   // Sangramento da Carmilla cobra no começo da rodada e ela bebe o que
   // escorreu (cura proporcional; Maldição corta a cura pela metade).
   if (estadoHabOd.sangramentoClasse?.length && est.inimigo.hp > 0 && est.hpJog > 0) {
@@ -6623,8 +6655,10 @@ function executarTurnoOndas(jog, est, acao) {
     if (mitOd.danoOndas > 0) dano += mitOd.danoOndas;
     if (auraAtiva(jog)?.danoChefe) dano += auraAtiva(jog).danoChefe;
     dano += bonusEquipRpgAnomalia(jog).danoChefe;
-    const habDano = bonusHabilidadeClasse(jog, 'dano') + bonusRaca(jog, 'dano');
+    const habDano = bonusHabilidadeClasse(jog, 'dano') + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano');
     if (habDano > 0) dano += Math.round(dano * habDano / 100);
+    const arcExecOd = arcanasAtivasRpg(jog).map((id) => ARCANAS_RPG[id]).find((a) => a.execucao);
+    if (arcExecOd && est.inimigo.hp > 0 && est.inimigo.hp / est.inimigo.hpMax <= (arcExecOd.limiar || 30) / 100) dano += Math.round(dano * arcExecOd.execucao / 100);
     let notaEfeitoOd = '';
     if (estadoHabOd.efeitos.medo && Math.random() < 0.4) { dano = pets.dano; notaEfeitoOd = '\n😱 Você travou de *MEDO* e perdeu o golpe! Só seus pets atacaram.'; }
     else if (estadoHabOd.efeitos.choque && Math.random() < 0.5) { dano = pets.dano; notaEfeitoOd = '\n⚡ Você travou com o *choque* e perdeu o golpe! Só seus pets atacaram.'; }
@@ -6667,13 +6701,19 @@ function executarTurnoOndas(jog, est, acao) {
       est.hpJog = Math.min(est.hpMax, est.hpJog + rouboLamOd);
       texto += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue da anomalia (+${rouboLamOd} HP)!`;
     }
+    const arcSedeOd = bonusArcana(jog, 'roubaVida');
+    if (arcSedeOd > 0 && est.hpJog > 0 && danoCausadoRacaOd > pets.dano) {
+      const sedeOd = Math.max(1, Math.round(danoCausadoRacaOd * arcSedeOd / 100 * multCuraOd));
+      est.hpJog = Math.min(est.hpMax, est.hpJog + sedeOd);
+      texto += `\n🧛 Sua *Arcana da Sede Eterna* bebeu do golpe (+${sedeOd} HP)!`;
+    }
   } else {
     const cura = Math.max(3, Math.round(est.hpMax * 0.06 * multCuraOd));
     est.hpJog = Math.min(est.hpMax, est.hpJog + cura);
     texto += `${texto ? '\n' : ''}🛡️ Você se defendeu e recuperou *${cura} HP*!${multCuraOd < 1 ? ' (💀 Maldição cortou sua cura pela metade)' : ''}`;
   }
   if (est.hpJog > 0) {
-    const habPetsOd = habilidadePetsRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1' });
+    const habPetsOd = habilidadePetsRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1', multCura: multCuraOd });
     est.hpJog = habPetsOd.hpJog; est.inimigo.hp = habPetsOd.hpBoss; est.inimigo.escudo = habPetsOd.escudo; texto += habPetsOd.texto;
     const sombrasOd = soldadosSombrasRodada(jog, estadoHabOd, { hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, escudo: est.inimigo.escudo || 0, atacou: acao === '1' });
     est.inimigo.hp = sombrasOd.hpBoss; est.inimigo.escudo = sombrasOd.escudo; texto += sombrasOd.texto;
@@ -6682,7 +6722,7 @@ function executarTurnoOndas(jog, est, acao) {
   }
   let danoCausadoOd = 0;
   if (est.inimigo.hp > 0 && est.hpJog > 0) {
-    const habEsquiva = Math.min(75, bonusHabilidadeClasse(jog, 'esquiva') + bonusRaca(jog, 'esquiva'));
+    const habEsquiva = Math.min(75, bonusHabilidadeClasse(jog, 'esquiva') + bonusRaca(jog, 'esquiva') + bonusArcana(jog, 'esquiva'));
     const esquivaPetOd = esquivaPetsBatalha(jog);
     if (estadoHabOd.chefePerdeTurno) { estadoHabOd.chefePerdeTurno = false; texto += `\n🎩 ${est.inimigo.nome} travou e *perdeu o ataque*!`; }
     else if (habEsquiva > 0 && Math.random() < habEsquiva / 100) {
@@ -6692,7 +6732,7 @@ function executarTurnoOndas(jog, est, acao) {
       const multFuriaOd = multiplicadorFuriaChefe(estadoHabOd, est.inimigo.hp, est.inimigo.hpMax);
       if (multFuriaOd > 1) { danoIni = Math.round(danoIni * multFuriaOd); if (!estadoHabOd.furiaAvisada) { estadoHabOd.furiaAvisada = true; texto += `\n🔥 *FÚRIA!* ${est.inimigo.nome} tá quase caindo e bateu *50% mais forte*!`; } }
       danoIni = Math.max(1, danoIni - Math.floor(stats.defesa * 0.35));
-      const habReducao = Math.min(70, bonusHabilidadeClasse(jog, 'reducao') + bonusRaca(jog, 'reducao'));
+      const habReducao = Math.min(70, bonusHabilidadeClasse(jog, 'reducao') + bonusRaca(jog, 'reducao') + bonusArcana(jog, 'reducao'));
       if (habReducao > 0) danoIni = Math.max(1, Math.round(danoIni * (1 - habReducao / 100)));
       if (acao === '2') danoIni = Math.max(1, Math.floor(danoIni * 0.3));
       if (estadoHabOd.chefeFraco) { danoIni = Math.max(1, Math.round(danoIni * estadoHabOd.chefeFraco)); estadoHabOd.chefeFraco = 0; }
@@ -6702,19 +6742,19 @@ function executarTurnoOndas(jog, est, acao) {
       const defRacaOd = defesaRacaAoReceber(jog, danoIni); danoIni = defRacaOd.dano; texto += defRacaOd.texto;
       const absEscOd = absorverEscudoJogador(estadoHabOd, danoIni); danoIni = absEscOd.dano; texto += absEscOd.texto;
       est.hpJog -= danoIni; danoCausadoOd = danoIni;
-      if (defRacaOd.cura > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + defRacaOd.cura);
+      if (defRacaOd.cura > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + Math.round(defRacaOd.cura * multCuraOd));
       if (defRacaOd.refletido > 0) est.inimigo.hp -= defRacaOd.refletido;
       texto += `\n💥 ${est.inimigo.nome} revidou com *${danoIni}* de dano!`;
-      const habReflexao = bonusHabilidadeClasse(jog, 'reflexao');
+      const habReflexao = bonusHabilidadeClasse(jog, 'reflexao') + bonusArcana(jog, 'reflexao');
       if (habReflexao > 0 && danoIni > 0) {
         const refletido = Math.max(1, Math.round(danoIni * habReflexao / 100));
         est.inimigo.hp -= refletido;
-        texto += `\n⚫ *Reflexão de Vetores!* O golpe voltou pra ${est.inimigo.nome}: *-${refletido} HP*!`;
+        texto += `\n⚫ *${bonusHabilidadeClasse(jog, 'reflexao') > 0 ? 'Reflexão de Vetores' : 'Arcana do Espelho Quebrado'}!* O golpe voltou pra ${est.inimigo.nome}: *-${refletido} HP*!`;
       }
       const espinhosOd2 = espinhosRoubados(estadoHabOd, danoIni);
       if (espinhosOd2 > 0) { est.inimigo.hp -= espinhosOd2; texto += `\n🌵 Os *Espinhos roubados* sangraram ${est.inimigo.nome}: *-${espinhosOd2} HP*!`; }
     }
-    const habRegen = Math.round((bonusHabilidadeClasse(jog, 'regen') + bonusRaca(jog, 'regen')) * multCuraOd);
+    const habRegen = Math.round((bonusHabilidadeClasse(jog, 'regen') + bonusRaca(jog, 'regen') + bonusArcana(jog, 'regen')) * multCuraOd);
     if (habRegen > 0 && est.hpJog > 0) {
       est.hpJog = Math.min(est.hpMax, est.hpJog + habRegen);
       texto += `\n💚 Sua habilidade regenerou *${habRegen} HP*!`;
@@ -11068,6 +11108,18 @@ const AURAS = {
   'monarca-sombras': { nome: '🖤 Aura do Monarca das Sombras', preco: 400000, desc: '+25 de dano no chefe/ondas, +12% de final bom, enigmas +1.200 e +2% de lendária — sua sombra se levanta atrás de você (soldados do Necromante batem 30% mais forte com ela)', finalBom: 0.12, danoChefe: 25, enigma: 1200, lendaria: 0.02 },
 };
 function auraAtiva(jog) { return (jog && jog.auraAtiva && AURAS[jog.auraAtiva]) ? AURAS[jog.auraAtiva] : null; }
+// ARCANAS (catálogo em extras.js): multiplicador da cura de quem recebe,
+// já contando a Arcana da Fonte Viva (cura própria +%) e a Arcana da
+// Ferida Aberta do oponente (corta a cura do inimigo em até 50%).
+function multCuraArcana(jogQueCura, jogOponente = null) {
+  let m = 1 + bonusArcana(jogQueCura, 'curaPropria') / 100;
+  if (jogOponente) m *= 1 - bonusArcana(jogOponente, 'cortaCura') / 100;
+  return m;
+}
+function escudoInicialArcana(jog, hpMax) {
+  const pct = bonusArcana(jog, 'escudoInicial');
+  return pct > 0 ? Math.max(1, Math.round((hpMax || 200) * pct / 100)) : 0;
+}
 const LOJA_ANOMALIA = [
   { id: 'sal', cat: 'Amuletos', nome: '🧂 Amuleto de Sal', preco: 20000, raridade: 'comum', desc: 'Anula o próximo efeito cursed negativo.', uso: 'consumivel' },
   { id: 'olho', cat: 'Amuletos', nome: '🔮 Olho da Sorte', preco: 40000, raridade: 'incomum', desc: 'Próxima anomalia: 25% de ser lendária.', uso: 'consumivel' },
@@ -12343,6 +12395,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       armadura: /armadura/.test(t),
       arma: /espada|\barma\b|katana|lamina(?! da entidade)/.test(t),
       aura: /\bauras?\b/.test(t),
+      arcana: /\barcanas?\b/.test(t),
       classe: /\bclasse|accelerator|krampus|necromante|monarca das sombras|rolar/.test(t),
       raca: /\bracas?\b|demonio|vampiro|lobisomem|elfo|ghoul|slime|oni|kitsune|anjo|angel|the god|serafim|arcanjo|dragao|\borc\b|heroi lendario|chefe de guerra|evoluir|evolucao|lorde demonio|rei demonio/.test(t),
       exclusivo: /exclusiv|coroa do rei|lamina da entidade|dragao sombrio|unico no mundo|item mais forte|mais forte do jogo/.test(t),
@@ -12533,6 +12586,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const auras = Object.values(AURAS).sort((a, b) => b.preco - a.preco);
       linhas.push(`AURAS (comprar/equipar com #aura <nome>, lista em #auras; só uma ativa por vez):\n${auras.map((a) => `- ${a.nome} (${fmtMoedasIA(a.preco)}): ${a.desc}`).join('\n')}`);
     }
+    if (topicos.arcana || geral) {
+      const arcanas = Object.values(ARCANAS_RPG).sort((a, b) => b.preco - a.preco);
+      linhas.push(`ARCANAS (cartas equipáveis de build, comprar/equipar com #arcana <nome>, lista em #arcanas; até ${MAX_ARCANAS_EQUIPADAS} equipadas de uma vez, tocar de novo desequipa; valem no #chefe, nas #ondas e no PvP/arena):\n${arcanas.map((a) => `- ${a.emoji} ${a.nome} (${fmtMoedasIA(a.preco)}): ${a.desc}`).join('\n')}`);
+    }
     if (topicos.ondas || topicos.combo) {
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
@@ -12579,7 +12636,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const cmds = comandosMenuJogoIA(/jogo|jogos|among|uno|poker|buckshot/.test(t), t);
       if (cmds) linhas.push(`COMANDOS REAIS DO JOGO (extraídos dos menus ${PREFIXO}menuanomalia e ${PREFIXO}menugold; indique SÓ comando que esteja aqui, com o prefixo ${PREFIXO}):\n${cmds}`);
     }
-    linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
+    linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
     // citado, chefes e comandos primeiro — o corte de tamanho só come
     // seção genérica do fim, nunca a resposta direta da pergunta.
@@ -16413,10 +16470,15 @@ function fundirRegistrosRpg(principal, outro) {
     }
   }
   const camposDiaFundidos = new Set([...Object.keys(contadoresDia), 'premiosJogosDia', 'missoesDiarias', 'anomaliaMissao', 'termoDia']);
+  // Arcanas equipadas: vale o lado mais recente (sem carimbo, o principal)
+  // — união genérica ressuscitaria arcana desequipada e passaria de 3.
+  // As arcanas POSSUÍDAS unem normalmente pelo genérico abaixo.
+  if (outroMaisRecente && Array.isArray(outro?.arcanasEquipadas)) principal.arcanasEquipadas = [...outro.arcanasEquipadas];
+  if (Array.isArray(principal.arcanasEquipadas)) principal.arcanasEquipadas = arcanasAtivasRpg(principal);
   // Divida paga nao ressuscita: com carimbo, vale o lado mais recente.
   const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
   for (const [chave, valor] of Object.entries(outro || {})) {
-    if (chavesPar.has(chave) || camposRaca.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia') continue;
+    if (chavesPar.has(chave) || camposRaca.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia' || chave === 'arcanasEquipadas') continue;
     if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
     if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
       if (outroMaisRecente) principal[chave] = valor;
@@ -17185,6 +17247,8 @@ async function iniciar() {
             || /^comprargold [a-z0-9-]+$/.test(comandoBotao)
             || /^auras( item [a-z0-9-]+)?$/.test(comandoBotao)
             || /^aura [a-z0-9-]+$/.test(comandoBotao)
+            || /^arcanas?$/.test(comandoBotao)
+            || /^arcana [a-z0-9-]+$/.test(comandoBotao)
             || /^inventario( (categorias|tudo|item [a-z0-9-]+|(equipaveis|consumiveis|pets)( \d+)?))?$/.test(comandoBotao)
             || /^(equipar|usar|ativarpet|desativarpet) [a-z0-9-]+$/.test(comandoBotao)
             || /^arena (entrar|iniciar|cancelar|sair|acao (forte|rapido|atacar|defender)|alvo \d{1,2})$/.test(comandoBotao);
@@ -18550,7 +18614,7 @@ async function iniciar() {
           chf.bossDanoMin = Math.round(chf.boss.danoMin * (1 + niveisAcimaCh * 0.10));
           chf.bossDanoMax = Math.round(chf.boss.danoMax * (1 + niveisAcimaCh * 0.10));
           chf.bonusPremioCh = niveisAcimaCh * 10; // % a mais de premio
-          chf.escolha = false; chf.hpBoss = chf.bossHpTotal; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = chf.boss.escudo || 0; chf.habChefe = novoEstadoHabChefe(chf.boss); chf.ts = Date.now();
+          chf.escolha = false; chf.hpBoss = chf.bossHpTotal; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = chf.boss.escudo || 0; chf.habChefe = novoEstadoHabChefe(chf.boss); try { chf.habChefe.escudoJogador = escudoInicialArcana(jogadorRpg(RPG, remetente), hpMaxInicio); } catch {} chf.ts = Date.now();
           try { const jogE = jogadorRpg(RPG, remetente); jogE.anomaliaChefeDia = dataHojeAnomalia(); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           let habInicio = null; try { habInicio = textoHabilidadeClasse(jogadorRpg(RPG, remetente)); } catch {}
           await enviarBotoesEscolha(sock, chatId, msg, `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*${chf.bonusPremioCh ? ` (ele sentiu seu poder e ficou mais forte! Prêmio +${chf.bonusPremioCh}%)` : ''}. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n👹 *Habilidade dele:* ${textoHabilidadesChefe(chf.boss)}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!`, OPCOES_BOTOES_CHEFE_LUTA, { donos: [remetente, remetenteAlt] });
@@ -18579,7 +18643,7 @@ async function iniciar() {
       if (chf && !chf.escolha && /^[123]$/.test(tCh) && Date.now() - chf.ts < 30 * 60000) {
         const jogCh = jogadorRpg(RPG, remetente);
         const estadoHabCh = estadoHabChefe(chf, chf.boss);
-        const multCuraCh = estadoHabCh.efeitos.maldicao ? 0.5 : 1;
+        const multCuraCh = (estadoHabCh.efeitos.maldicao ? 0.5 : 1) * (1 + bonusArcana(jogCh, 'curaPropria') / 100);
         const mitCh = bonusMiticosExclusivos(jogCh);
         const bonusCh = mitCh.danoChefe + (temLojaAnomalia(jogCh, 'exclusivos', 'lanterna-negra') ? 15 : 0);
         let danoCh = 0, petsDanoCh = 0, textoCh = curarEfeitoChefe(jogCh, estadoHabCh).replace(/^\n/, '');
@@ -18606,10 +18670,12 @@ async function iniciar() {
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
         // Habilidade da classe: +dano e execução (chefe com pouco HP toma mais dano).
-        const habDanoCh = bonusHabilidadeClasse(jogCh, 'dano') + bonusRaca(jogCh, 'dano');
+        const habDanoCh = bonusHabilidadeClasse(jogCh, 'dano') + bonusRaca(jogCh, 'dano') + bonusArcana(jogCh, 'dano');
         if (danoCh > 0 && habDanoCh > 0) { const addHabD = Math.round(danoCh * habDanoCh / 100); danoCh += addHabD; textoCh += ` ✨ Sua habilidade somou +${addHabD} de dano!`; }
         const habExecCh = efeitosHabilidadeClasse(jogCh).find((e) => e.tipo === 'execucao');
         if (danoCh > 0 && habExecCh && chf.hpBoss > 0 && chf.hpBoss / (chf.bossHpTotal || chf.boss.hp) <= (habExecCh.limiar || 25) / 100) { const addHabE = Math.round(danoCh * (habExecCh.valor || 50) / 100); danoCh += addHabE; textoCh += ` 💀 *${CLASSES_RPG[jogCh.classe]?.habilidade || 'Execução'}!* +${addHabE} de dano!`; }
+        const arcExecCh = arcanasAtivasRpg(jogCh).map((id) => ARCANAS_RPG[id]).find((a) => a.execucao);
+        if (danoCh > 0 && arcExecCh && chf.hpBoss > 0 && chf.hpBoss / (chf.bossHpTotal || chf.boss.hp) <= (arcExecCh.limiar || 30) / 100) { const addArcE = Math.round(danoCh * arcExecCh.execucao / 100); danoCh += addArcE; textoCh += ` 👁️ *Arcana do Olho do Executador!* +${addArcE} de dano!`; }
         if (danoCh > 0 && estadoHabCh.efeitos.medo && Math.random() < 0.4) { danoCh = petsDanoCh; textoCh += `\n😱 Você travou de *MEDO* e perdeu o golpe! Só seus pets atacaram.`; }
         else if (danoCh > 0 && estadoHabCh.efeitos.choque && Math.random() < 0.5) { danoCh = petsDanoCh; textoCh += `\n⚡ Você travou com o *choque* e perdeu o golpe! Só seus pets atacaram.`; }
         else if (danoCh > 0) {
@@ -18639,7 +18705,7 @@ async function iniciar() {
         }
         if (estadoHabCh.habilidades.includes('espinhos') && chf.hpBoss > 0 && danoCh > 0) { const espinhosCh = Math.min(30, Math.max(1, Math.round(danoCh * 0.25))); chf.hpJog -= espinhosCh; textoCh += `\n🌵 Os *Espinhos* do chefe devolveram *${espinhosCh}* de dano em você!`; }
         if (chf.hpJog > 0) {
-          const habPetsCh = habilidadePetsRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3' });
+          const habPetsCh = habilidadePetsRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3', multCura: multCuraCh });
           chf.hpJog = habPetsCh.hpJog; chf.hpBoss = habPetsCh.hpBoss; chf.escudo = habPetsCh.escudo; textoCh += habPetsCh.texto;
           const sombrasCh = soldadosSombrasRodada(jogCh, estadoHabCh, { hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, escudo: chf.escudo || 0, atacou: tCh !== '3' });
           chf.hpBoss = sombrasCh.hpBoss; chf.escudo = sombrasCh.escudo; textoCh += sombrasCh.texto;
@@ -18653,7 +18719,7 @@ async function iniciar() {
           else if (chf.boss.membros && tCh === '2' && Math.random() < 0.4) { textoCh += `\n🪚 Você cortou a perna dele — o chefe ficou atordoado e não revidou!`; }
           else if (tCh === '2' && Math.random() < 0.5) { textoCh += `\n💨 Você foi rápido demais — o chefe errou o ataque!`; }
           else {
-            const habEsquivaCh = Math.min(75, bonusHabilidadeClasse(jogCh, 'esquiva') + bonusRaca(jogCh, 'esquiva'));
+            const habEsquivaCh = Math.min(75, bonusHabilidadeClasse(jogCh, 'esquiva') + bonusRaca(jogCh, 'esquiva') + bonusArcana(jogCh, 'esquiva'));
             if (habEsquivaCh > 0 && Math.random() < habEsquivaCh / 100) { textoCh += `\n💨 Você desviou do golpe do chefe!`; }
             else if (esquivaPetCh) { textoCh += esquivaPetCh; }
             else {
@@ -18661,7 +18727,7 @@ async function iniciar() {
               const multFuriaCh = multiplicadorFuriaChefe(estadoHabCh, chf.hpBoss, chf.bossHpTotal || chf.boss.hp);
               if (multFuriaCh > 1) { danoBoss = Math.round(danoBoss * multFuriaCh); if (!estadoHabCh.furiaAvisada) { estadoHabCh.furiaAvisada = true; textoCh += `\n🔥 *FÚRIA!* O chefe tá quase caindo e bateu *50% mais forte*!`; } }
               if (bEqCh.reducaoChefe > 0) { danoBoss = Math.max(1, danoBoss - bEqCh.reducaoChefe); textoCh += ` 🛡️ Sua ${bEqCh.nomeArmadura} absorveu parte do golpe!`; }
-              const habReducaoCh = Math.min(70, bonusHabilidadeClasse(jogCh, 'reducao') + bonusRaca(jogCh, 'reducao'));
+              const habReducaoCh = Math.min(70, bonusHabilidadeClasse(jogCh, 'reducao') + bonusRaca(jogCh, 'reducao') + bonusArcana(jogCh, 'reducao'));
               if (habReducaoCh > 0) { danoBoss = Math.max(1, Math.round(danoBoss * (1 - habReducaoCh / 100))); textoCh += ` ✨ Sua habilidade reduziu o dano!`; }
               if (temPetAtivoAnomalia(jogCh, 'sombra-eterna')) { const absorvidoSombraCh = Math.floor(danoBoss * 0.25); if (absorvidoSombraCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoSombraCh); textoCh += ` 👤 Sua *Sombra Eterna* absorveu *${absorvidoSombraCh}* do golpe do chefe!`; } }
               if (mitCh.absorcao > 0) { const absorvidoMitCh = Math.floor(danoBoss * mitCh.absorcao); if (absorvidoMitCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoMitCh); textoCh += ` ${mitCh.nomes.join(' + ')} absorveu *${absorvidoMitCh}* do golpe do chefe!`; } }
@@ -18670,14 +18736,14 @@ async function iniciar() {
               const defRacaCh = defesaRacaAoReceber(jogCh, danoBoss); danoBoss = defRacaCh.dano; textoCh += defRacaCh.texto;
               const absEscCh = absorverEscudoJogador(estadoHabCh, danoBoss); danoBoss = absEscCh.dano; textoCh += absEscCh.texto;
               chf.hpJog -= danoBoss;
-              if (defRacaCh.cura > 0) chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + defRacaCh.cura);
+              if (defRacaCh.cura > 0) chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + Math.round(defRacaCh.cura * multCuraCh));
               if (defRacaCh.refletido > 0) chf.hpBoss -= defRacaCh.refletido;
               textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`;
-              const habReflexaoCh = bonusHabilidadeClasse(jogCh, 'reflexao');
+              const habReflexaoCh = bonusHabilidadeClasse(jogCh, 'reflexao') + bonusArcana(jogCh, 'reflexao');
               if (habReflexaoCh > 0 && danoBoss > 0) {
                 const refletidoCh = Math.max(1, Math.round(danoBoss * habReflexaoCh / 100));
                 chf.hpBoss -= refletidoCh;
-                textoCh += `\n⚫ *Reflexão de Vetores!* O golpe do chefe voltou pra ele: *-${refletidoCh} HP*!`;
+                textoCh += `\n⚫ *${bonusHabilidadeClasse(jogCh, 'reflexao') > 0 ? 'Reflexão de Vetores' : 'Arcana do Espelho Quebrado'}!* O golpe do chefe voltou pra ele: *-${refletidoCh} HP*!`;
               }
               const espinhosCh2 = espinhosRoubados(estadoHabCh, danoBoss);
               if (espinhosCh2 > 0) { chf.hpBoss -= espinhosCh2; textoCh += `\n🌵 Os *Espinhos roubados* sangraram o chefe: *-${espinhosCh2} HP*!`; }
@@ -18687,7 +18753,9 @@ async function iniciar() {
         // Habilidade da classe: regeneração por rodada (só enquanto os dois estão de pé).
         if (LOJA_RPG[jogCh.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboCh = Math.max(1, Math.round(8 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboCh); textoCh += `\n🩸 Sua ${LOJA_RPG[jogCh.equipamentos.arma].nome} roubou vida do chefe (+${rouboCh} HP)!`; }
         if (temLojaAnomalia(jogCh, 'exclusivos', 'lamina') && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboLamCh = Math.max(1, Math.round(15 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboLamCh); textoCh += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue do chefe (+${rouboLamCh} HP)!`; }
-        const habRegenCh = Math.round((bonusHabilidadeClasse(jogCh, 'regen') + bonusRaca(jogCh, 'regen')) * multCuraCh);
+        const arcSedeCh = bonusArcana(jogCh, 'roubaVida');
+        if (arcSedeCh > 0 && danoCh > petsDanoCh && chf.hpJog > 0 && chf.hpBoss > 0) { const sedeCh = Math.max(1, Math.round(danoCh * arcSedeCh / 100 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + sedeCh); textoCh += `\n🧛 Sua *Arcana da Sede Eterna* bebeu do golpe (+${sedeCh} HP)!`; }
+        const habRegenCh = Math.round((bonusHabilidadeClasse(jogCh, 'regen') + bonusRaca(jogCh, 'regen') + bonusArcana(jogCh, 'regen')) * multCuraCh);
         if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
         // Habilidade do chefe (magia negra/maldicao/medo/dreno/escudo/
         // regeneracao) + tick dos efeitos ativos. Substitui a aura antiga
@@ -18819,6 +18887,7 @@ async function iniciar() {
           if (temPetAtivoAnomalia(jogF, 'yukime-raposa')) chanceFinal += bonusPetAnomalia(jogF, 'yukime-raposa', 0.14);
           chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
           chanceFinal += bonusRaca(jogF, 'finalBom') / 100;
+          chanceFinal += bonusArcana(jogF, 'finalBom');
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
         if (Math.random() < chanceFinal) {
@@ -18881,6 +18950,8 @@ async function iniciar() {
             if (auraAtiva(jogEn)?.enigma) premio += auraAtiva(jogEn).enigma;
             const habEnigma = bonusHabilidadeClasse(jogEn, 'enigma');
             if (habEnigma > 0) { const extraHabEn = Math.round(premio * habEnigma / 100); premio += extraHabEn; notaMaldEn += `\n⭐ Sua habilidade de classe leu a resposta antes: +${extraHabEn.toLocaleString('pt-BR')} moedas (+${habEnigma}% no enigma)!`; }
+            const arcEnigma = bonusArcana(jogEn, 'enigma');
+            if (arcEnigma > 0) { const extraArcEn = Math.round(premio * arcEnigma / 100); premio += extraArcEn; notaMaldEn += `\n👑 Sua *Arcana da Coroa da Fortuna* brilhou: +${extraArcEn.toLocaleString('pt-BR')} moedas (+${arcEnigma}% no enigma)!`; }
             const habEnigmaRaca = bonusRaca(jogEn, 'enigma');
             if (habEnigmaRaca > 0) { const extraRacaEn = Math.round(premio * habEnigmaRaca / 100); premio += extraRacaEn; const rjEn = racaDoJogador(jogEn); notaMaldEn += `\n${rjEn.raca.emoji} Seu sangue de *${rjEn.nomeEstagio}* farejou a resposta: +${extraRacaEn.toLocaleString('pt-BR')} moedas (+${habEnigmaRaca}% no enigma)!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1500;
@@ -20754,7 +20825,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           avisoEntidadeAn += `\n\n${abrirPresenteNatal(jogAn)}`;
         }
         const ouroLendAn = bonusOuroLendario(jogAn);
-        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + (temPetAtivoAnomalia(jogAn, 'sombra-eterna') ? bonusPetAnomalia(jogAn, 'sombra-eterna', 0.05) : 0) + (temPetAtivoAnomalia(jogAn, 'mini-sants') ? bonusPetAnomalia(jogAn, 'mini-sants', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'kurama') ? bonusPetAnomalia(jogAn, 'kurama', 0.02) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + bonusRaca(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0) + (auraAtiva(jogAn)?.lendaria || 0) + mitAn.lendariaChance);
+        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + (temPetAtivoAnomalia(jogAn, 'sombra-eterna') ? bonusPetAnomalia(jogAn, 'sombra-eterna', 0.05) : 0) + (temPetAtivoAnomalia(jogAn, 'mini-sants') ? bonusPetAnomalia(jogAn, 'mini-sants', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'kurama') ? bonusPetAnomalia(jogAn, 'kurama', 0.02) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + bonusRaca(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0) + (auraAtiva(jogAn)?.lendaria || 0) + bonusArcana(jogAn, 'lendaria') / 100 + mitAn.lendariaChance);
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
@@ -21056,6 +21127,66 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         salvarRpgAgora();
         await enviarBotoesEscolha(sock, chatId, msg, `✨ *${auraA.nome}* equipada! ${auraA.desc}. Agora você brilha no escuro.`, [
           { rotulo: '✨ Todas as auras', descricao: 'Trocar de aura', comando: 'auras' },
+          { rotulo: '🎒 Inventário', descricao: 'Ver e equipar seus itens', comando: 'inventario categorias' },
+        ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
+        return;
+      }
+      // #arcanas / #arcana — cartas equipáveis de build (até 3 de uma vez).
+      if (comando === 'arcanas' || comando === 'arcana') {
+        const jogArc = jogadorRpg(RPG, remetente);
+        if (!Array.isArray(jogArc.arcanas)) jogArc.arcanas = [];
+        if (!Array.isArray(jogArc.arcanasEquipadas)) jogArc.arcanasEquipadas = [];
+        const normArc = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const argArc = normArc((args || []).join(' ').trim());
+        const entradasArc = Object.entries(ARCANAS_RPG).sort(([, a], [, b]) => a.preco - b.preco);
+        if (!argArc) {
+          const equipadasArc = arcanasAtivasRpg(jogArc);
+          const textoArc = [
+            '🃏 *ARCANAS* 🃏',
+            `Cartas de build: equipa até *${MAX_ARCANAS_EQUIPADAS}* de uma vez — valem no #chefe, nas #ondas e no PvP/arena!`,
+            `Equipadas (${equipadasArc.length}/${MAX_ARCANAS_EQUIPADAS}): ${equipadasArc.length ? textoArcanasEquipadas(jogArc) : 'nenhuma ainda'}`,
+            `🪙 Seu saldo: *${formatarMoedas(jogArc.moedas || 0)}*`,
+            '',
+            ...entradasArc.map(([id, a]) => `${a.emoji} *${a.nome}* 〔${textoRaridade(a.raridade)}〕 — ${equipadasArc.includes(id) ? '✅ equipada' : jogArc.arcanas.includes(id) ? '✅ sua' : `*${formatarMoedas(a.preco)}*`} · ${a.desc}`),
+            '',
+            'Toca numa pra comprar/equipar (tocar de novo desequipa) ou escreve *#arcana <nome>* 👻',
+          ].join('\n');
+          await enviarBotoesEscolha(sock, chatId, msg, textoArc, entradasArc.map(([id, a]) => ({
+            rotulo: `${a.emoji} ${a.nome.replace('Arcana d', 'd')}`,
+            descricao: equipadasArc.includes(id) ? '✅ equipada · tocar desequipa' : jogArc.arcanas.includes(id) ? '✅ sua · tocar equipa' : `${formatarMoedas(a.preco)} · ${a.desc}`,
+            comando: `arcana ${id}`,
+          })), { donos: [remetente, remetenteAlt], rodape: '🃏 Arcanas da anomalia', tituloBotao: '🃏 Ver arcanas' });
+          return;
+        }
+        const tirarArc = argArc.startsWith('tirar ') || argArc.startsWith('desequipar ');
+        const buscaArc = tirarArc ? argArc.replace(/^(tirar|desequipar) /, '') : argArc;
+        const idArc = Object.keys(ARCANAS_RPG).find((id) => id === buscaArc || normArc(ARCANAS_RPG[id].nome).includes(buscaArc));
+        if (!idArc) { await responder('❓ Não achei essa arcana. Vê a lista com #arcanas'); return; }
+        const arcana = ARCANAS_RPG[idArc];
+        const equipadasArc2 = arcanasAtivasRpg(jogArc);
+        if (tirarArc || equipadasArc2.includes(idArc)) {
+          if (!equipadasArc2.includes(idArc)) { await responder(`🃏 ${arcana.emoji} *${arcana.nome}* não tá equipada.`); return; }
+          jogArc.arcanasEquipadas = equipadasArc2.filter((id) => id !== idArc);
+          salvarRpgAgora();
+          await responder(`🃏 ${arcana.emoji} *${arcana.nome}* desequipada. Equipadas: ${jogArc.arcanasEquipadas.length ? textoArcanasEquipadas(jogArc) : 'nenhuma'} (${jogArc.arcanasEquipadas.length}/${MAX_ARCANAS_EQUIPADAS})`);
+          return;
+        }
+        let comprouArc = false;
+        if (!jogArc.arcanas.includes(idArc)) {
+          if ((jogArc.moedas || 0) < arcana.preco) { await responder(`🪙 Faltam moedas! ${arcana.emoji} *${arcana.nome}* custa *${formatarMoedas(arcana.preco)}* e você tem *${formatarMoedas(jogArc.moedas || 0)}*.`); return; }
+          jogArc.moedas -= arcana.preco;
+          jogArc.arcanas.push(idArc);
+          comprouArc = true;
+        }
+        if (equipadasArc2.length >= MAX_ARCANAS_EQUIPADAS) {
+          salvarRpgAgora();
+          await responder(`🃏 ${comprouArc ? `Você comprou ${arcana.emoji} *${arcana.nome}*! ` : ''}Mas já tem *${MAX_ARCANAS_EQUIPADAS} arcanas equipadas* (${textoArcanasEquipadas(jogArc)}). Desequipa uma com #arcana <nome> e equipa essa depois.`);
+          return;
+        }
+        jogArc.arcanasEquipadas = [...equipadasArc2, idArc];
+        salvarRpgAgora();
+        await enviarBotoesEscolha(sock, chatId, msg, `🃏 ${arcana.emoji} *${arcana.nome}* ${comprouArc ? 'comprada e ' : ''}equipada! ${arcana.desc}.\nEquipadas (${jogArc.arcanasEquipadas.length}/${MAX_ARCANAS_EQUIPADAS}): ${textoArcanasEquipadas(jogArc)}`, [
+          { rotulo: '🃏 Todas as arcanas', descricao: 'Trocar sua build', comando: 'arcanas' },
           { rotulo: '🎒 Inventário', descricao: 'Ver e equipar seus itens', comando: 'inventario categorias' },
         ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
         return;
@@ -22618,7 +22749,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -28943,6 +29074,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🃏✨ ARCANAS chegaram na anomalia! Cartas equipáveis de build (igual às variantes do Skullgirls, mas com efeitos próprios): compra com moedas em *#arcanas* e equipa até *3 de uma vez* com *#arcana <nome>* — valem no #chefe, nas #ondas e no PvP/arena! *Arcana da Ferida Aberta* corta a cura do inimigo em 50% (regeneração, dreno e rouba-vida dele valem metade!), *Coração Gigante* dá +12% de HP, *Fonte Viva* turbina sua cura, *Sede Eterna* rouba vida do golpe, *Casca Arcana* começa a luta com escudo, *Espelho Quebrado* reflete dano, *Olho do Executador* executa quem tá quase caindo e *Coroa da Fortuna* ajuda no farm de lendária. Monta sua build! 👻' },
           { data: '2026-12-15', texto: '🎮⚔️ MOBA chegou na anomalia — League of Legends, Dota 2 e Mobile Legends juntos! Classes novas no #rolarclasse: *Layla* atirando de longe, *Crystal Maiden* com a Aura Arcana, *Pudge* puxando no gancho, *Lee Sin* voando no chute, *Ahri* encantando e avançando três vezes, *Gusion* na chuva de adagas, *Yasuo* LENDÁRIO com a Parede de Vento, *Fanny* LENDÁRIA pendurada nos cabos e *Invoker, o Mago dos Dez Feitiços, MÍTICO* — Quas, Wex, Exort! Drops novos: Gancho do Pudge, Adagas do Gusion, *Orbes do Invoker*, Manto do Invocador e Sentinela de Visão — pet novo *Poro* na #lojaanomalia (enigmas +3.500 e biscoito que cura na batalha!), *Aura do Barão Nashor* em #auras e chefes *Barão Nashor* e *Roshan* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos de Summoner Rift e do Rio do Roshan e cursed novos 🐛' },
           { data: '2026-12-15', texto: '🖤💀 *FUKUA* entrou no #rolarclasse! O clone que o Brain Drain fez da Filia chegou *ÉPICA*: a Shamone no cabelo dela se desdobra em *clones de sombra e de alma* que lutam ao lado dela — *16% de esquiva* (o golpe acerta a cópia errada!) e *+8% de dano* com o clone batendo junto no #chefe, nas #ondas, no #pvp e na #arena. Ela sabe que é uma cópia — e faz questão de ser melhor que o original 👻' },
           { data: '2026-12-15', texto: '💀🎀 SKULLGIRLS MOBILE chegou na anomalia — New Meridian inteira! Classes novas no #rolarclasse: Umbrella (o guarda-chuva Hungern morde!), *Filia* com o Samson morando no cabelo, Cerebella do chapéu Vice-Versa, *Parasoul* com o Krieg que cospe napalm, *Valentine* enfermeira ninja que se costura na luta, *Double* LENDÁRIA se dobrando em bocas demais, *Painwheel* LENDÁRIA com a lâmina nas costas e *Marie Korbel, a Skullgirl, MÍTICA* — o Coração de Caveira concedeu o desejo dela! Drops novos: Cabelo Parasita do Samson, Seringa da Valentine, *Coração de Caveira*, Uniforme dos Egrets e Chapéu Vice-Versa — pet novo *Leviathan* na #lojaanomalia (enigmas +3.500 e chamas azuis no chefe!), *Aura do Coração de Caveira* em #auras e chefes *Eliza, a Diva Sangrenta* e *Marie, a Skullgirl* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos da Catedral da Trindade e do Laboratório Zero e cursed novos ⛪' },

@@ -926,6 +926,50 @@ export const MISSOES_RPG = [
   { id: 'ganhar500', nome: 'Ganhar 500 moedas', tipo: 'moedasGanhas', meta: 500, moedas: 900, xp: 90 },
 ];
 
+
+// ---------------------------------------------------------------------------
+// ARCANAS: cartas equipáveis de build (inspirado nas variantes do
+// Skullgirls Mobile, mas com efeitos próprios da anomalia). Compra com
+// moedas em #arcanas, equipa até 3 de uma vez com #arcana <nome> (tocar de
+// novo desequipa). Efeitos valem de verdade no #chefe, nas #ondas e no
+// PvP/arena (motor em index.js); hpPct/ataque/defesa/critico entram direto
+// no estatisticasRpg. cortaCura corta a cura DO INIMIGO (regeneração e
+// dreno do chefe; regen/rouba-vida/pet/raça do oponente no PvP).
+export const MAX_ARCANAS_EQUIPADAS = 3;
+export const ARCANAS_RPG = {
+  'ferida-aberta': { nome: 'Arcana da Ferida Aberta', emoji: '🩸', preco: 180000, raridade: 'epico', desc: 'Corta a cura do inimigo em 50% — regeneração, dreno e rouba-vida dele valem metade', cortaCura: 50 },
+  'coracao-gigante': { nome: 'Arcana do Coração Gigante', emoji: '❤️', preco: 90000, raridade: 'raro', desc: '+12% de HP máximo', hpPct: 12 },
+  'lamina-arcana': { nome: 'Arcana da Lâmina Arcana', emoji: '🗡️', preco: 90000, raridade: 'raro', desc: '+8% de dano no chefe, nas ondas e no PvP', dano: 8 },
+  'muralha-viva': { nome: 'Arcana da Muralha Viva', emoji: '🧱', preco: 90000, raridade: 'raro', desc: 'Sofre 8% menos dano', reducao: 8 },
+  'passo-fantasma': { nome: 'Arcana do Passo Fantasma', emoji: '👻', preco: 160000, raridade: 'epico', desc: '+10% de chance de desviar de qualquer golpe', esquiva: 10 },
+  'fonte-viva': { nome: 'Arcana da Fonte Viva', emoji: '💚', preco: 160000, raridade: 'epico', desc: 'Sua cura vale +30% e regenera +3 HP por rodada', curaPropria: 30, regen: 3 },
+  'sede-eterna': { nome: 'Arcana da Sede Eterna', emoji: '🧛', preco: 180000, raridade: 'epico', desc: 'Rouba vida: cura 6% do dano que você causa', roubaVida: 6 },
+  'casca-arcana': { nome: 'Arcana da Casca Arcana', emoji: '🛡️', preco: 100000, raridade: 'raro', desc: 'Começa toda luta com escudo de 12% do seu HP máximo', escudoInicial: 12 },
+  'veu-anti-maldicao': { nome: 'Arcana do Véu Anti-Maldição', emoji: '🌙', preco: 150000, raridade: 'epico', desc: '20% de chance de anular efeito cursed e efeito negativo do chefe', anulacursed: 20 },
+  'espelho-quebrado': { nome: 'Arcana do Espelho Quebrado', emoji: '🪞', preco: 280000, raridade: 'lendario', desc: 'Reflete 12% do dano recebido de volta no inimigo', reflexao: 12 },
+  'olho-executador': { nome: 'Arcana do Olho do Executador', emoji: '👁️', preco: 280000, raridade: 'lendario', desc: '+30% de dano em inimigo com 30% ou menos de HP e +4% de crítico', execucao: 30, limiar: 30, critico: 4 },
+  'coroa-fortuna': { nome: 'Arcana da Coroa da Fortuna', emoji: '👑', preco: 300000, raridade: 'lendario', desc: '+1,5% de chance de anomalia lendária, enigmas +10% e +5% de final bom', lendaria: 1.5, enigma: 10, finalBom: 0.05 },
+};
+// Arcanas equipadas válidas (sem duplicar, no máximo MAX_ARCANAS_EQUIPADAS).
+export function arcanasAtivasRpg(jogador) {
+  const lista = Array.isArray(jogador?.arcanasEquipadas) ? jogador.arcanasEquipadas : [];
+  return [...new Set(lista.filter((id) => ARCANAS_RPG[id]))].slice(0, MAX_ARCANAS_EQUIPADAS);
+}
+// Soma de um efeito das arcanas equipadas. Tetos: cortaCura nunca passa de
+// 50% (nem empilhando com outra fonte) e curaPropria nunca passa de +50%.
+export function bonusArcana(jogador, tipo) {
+  let soma = 0;
+  for (const id of arcanasAtivasRpg(jogador)) soma += ARCANAS_RPG[id][tipo] || 0;
+  if (tipo === 'cortaCura') soma = Math.min(50, soma);
+  if (tipo === 'curaPropria') soma = Math.min(50, soma);
+  return soma;
+}
+export function textoArcanasEquipadas(jogador) {
+  const ativas = arcanasAtivasRpg(jogador);
+  if (!ativas.length) return null;
+  return ativas.map((id) => `${ARCANAS_RPG[id].emoji} ${ARCANAS_RPG[id].nome}`).join(' · ');
+}
+
 export function novoJogadorRpg(aleatorio = Math.random) {
   const racaNascimento = sortearRacaNascimento(aleatorio);
   return {
@@ -936,6 +980,7 @@ export function novoJogadorRpg(aleatorio = Math.random) {
     classe: null, profissao: null, hpAtual: null, manaAtual: null,
     raca: racaNascimento, racaNascimento, racaNascimentoPendente: true, racaEstagio: 1, trocasRaca: 0,
     equipamentos: { arma: null, armadura: null, acessorio: null },
+    arcanas: [], arcanasEquipadas: [],
     vitorias: 0, derrotas: 0, monstrosDerrotados: 0,
     ultimoCacar: 0, ultimoRegen: 0, dailyStreak: 0,
     missaoAtual: null, missoesConcluidas: 0,
@@ -1003,6 +1048,9 @@ export function jogadorRpg(dados, jid) {
       .filter((id) => CLASSES_RPG[id] && id !== j.classe && !vistasGuardadas.has(id) && vistasGuardadas.add(id));
   }
   if (j.rolagemPendente && ALIAS_CLASSE_RPG[j.rolagemPendente.id]) j.rolagemPendente.id = ALIAS_CLASSE_RPG[j.rolagemPendente.id];
+  if (!Array.isArray(j.arcanas)) j.arcanas = [];
+  j.arcanas = [...new Set(j.arcanas.filter((id) => ARCANAS_RPG[id]))];
+  j.arcanasEquipadas = arcanasAtivasRpg(j).filter((id) => j.arcanas.includes(id));
   if (!RACAS_RPG[j.raca]) { j.raca = RACA_INICIAL_RPG; j.racaEstagio = 1; j.racaNascimentoPendente = false; }
   if (!RACAS_RPG[j.racaNascimento]) j.racaNascimento = null;
   j.racaNascimentoPendente = j.racaNascimentoPendente === true && !!j.racaNascimento;
@@ -1161,6 +1209,12 @@ export function estatisticasRpg(jogador) {
     stats.defesa += racaJog.stats.defesa || 0;
     stats.critico += racaJog.stats.critico || 0;
   }
+  // Arcanas equipadas: vida/ataque/defesa/crítico direto nos stats.
+  const arcHpPct = bonusArcana(jogador, 'hpPct');
+  if (arcHpPct > 0) stats.hpMax = Math.round(stats.hpMax * (1 + arcHpPct / 100));
+  stats.ataque += bonusArcana(jogador, 'ataque');
+  stats.defesa += bonusArcana(jogador, 'defesa');
+  stats.critico += bonusArcana(jogador, 'critico');
   stats.hpMax = Math.max(1, stats.hpMax);
   stats.manaMax = Math.max(0, stats.manaMax);
   stats.ataque = Math.max(1, stats.ataque);
@@ -1215,6 +1269,7 @@ export function textoPersonagemRpg(jogador, jid) {
     `┃ ${racaJog.raca.emoji} Raça: ${racaJog.nomeEstagio} (estágio ${racaJog.estagio}/4)`,
     `┃ 🧬 Bônus da raça: ${textoBonusRaca(racaJog.raca, racaJog.mult)}`,
     ...racaJog.habilidades.map((h, i) => `┃ ✨ Habilidade da raça ${i + 1}: ${h.emoji} ${h.nome} — ${h.desc}`),
+    ...(textoArcanasEquipadas(jogador) ? [`┃ 🃏 Arcanas: ${textoArcanasEquipadas(jogador)}`] : []),
     `┃ ${profissao ? `${profissao.emoji} Profissão: ${profissao.nome}` : '💼 Profissão: use !profissoes'}`,
     `┃ ⭐ Level ${stats.nivel} — ${jogador.xp || 0} XP`,
     `┃ 🌀 ANOMALIA — ${(stAn.jogadas || 0)} jogadas · 🟨 ${(stAn.escapes || 0)} escapes · 🧠 ${(stAn.enigmas || 0)} enigmas · 🌟 ${(stAn.lendarias || 0)} lendárias`,
