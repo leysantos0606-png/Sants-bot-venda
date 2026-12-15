@@ -1724,19 +1724,19 @@ ANOMALIAS.push(...ANOMALIAS_NATAL);
 // 🌟 Anomalias lendárias — sorteio raro da #anomalia (5% base, a chance NÃO muda).
 // Formato: { titulo, texto, moedas, gold [, pet: id da LOJA_ANOMALIA] [, item: id da LOJA_RPG, itemQtd] }.
 const LENDARIAS_ANOMALIA = [
-  { titulo: '🌟 ANOMALIA LENDÁRIA — O PORTAL DOURADO', texto: 'Um portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.', moedas: 5000, gold: 100 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — A COROA QUE CHORA OURO', texto: 'Uma coroa flutua no meio do grupo, chorando moedas de ouro que nunca chegam ao chão. Você estendeu a mão e ela te coroou com o choro dela.', moedas: 4500, gold: 150 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — O DRAGÃO DE OURO ADORMECIDO', texto: 'Um dragão feito de ouro derretido dormia em cima de um monte de moedas. Você pegou um punhado do tesouro dele sem acordar... dessa vez.', moedas: 7000, gold: 100 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — A CHAVE DOURADA DO FIM DO MUNDO', texto: 'Uma chave dourada caiu do céu e abriu uma porta que não existia. Atrás dela: um cofre com o fim do mundo dentro, e o seu nome na tampa.', moedas: 5000, gold: 130 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — A LUA DE OURO SANGRENTO', texto: 'A lua ficou dourada e sangrou ouro sobre o grupo. Cada gota que te tocou virou moeda no seu bolso.', moedas: 5500, gold: 110 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — O VIOLINO DOURADO DO DIABO', texto: 'Um violino dourado tocou sozinho uma música que ninguém devia ouvir. Você dançou até o fim e o diabo pagou o show em Gold.', moedas: 4000, gold: 150 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — O ESPELHO DOURADO', texto: 'Um espelho dourado mostrou você... rico. A versão rica piscou e te passou as moedas por dentro do vidro.', moedas: 5000, gold: 100 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — O OVO DOURADO', texto: 'Um ovo dourado rachou no seu colo e de dentro saiu um bichinho que brilha no escuro. Ele te escolheu como dono.', moedas: 4000, gold: 50, pet: 'gato' },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — A ÂNFORA DOURADA', texto: 'Uma ânfora dourada apareceu cheia de moedas antigas. Você virou ela de cabeça pra baixo e não parava de cair moeda.', moedas: 8000, gold: 80 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — A URNA DO FARAÓ DOURADO', texto: 'A urna do faraó dourado se abriu sozinha e o faraó te olhou... e te pagou tributo. Até os mortos respeitam quem tem sorte.', moedas: 6500, gold: 120 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — A CAIXA DOURADA QUE RESPIRA', texto: 'Uma caixa dourada respirava no canto do grupo. Você abriu com cuidado: dentro tinha moedas, Gold e uma poção dourada que brilha como sol.', moedas: 5000, gold: 100, item: 'pecaodourada', itemQtd: 1 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — A ESTRELA DOURADA CADENTE', texto: 'Uma estrela dourada caiu do céu e pousou na sua mão. Você fez um pedido e ela pagou adiantado, em Gold.', moedas: 5000, gold: 200 },
-  { titulo: '🌟 ANOMALIA LENDÁRIA — A VELA DOURADA QUE NUNCA APAGA', texto: 'Uma vela dourada acendeu sozinha e a chama nunca apaga. Na luz dela, moedas aparecem do nada, uma por uma, até encher seu bolso.', moedas: 6000, gold: 120 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O PORTAL DOURADO', texto: 'Um portal dourado se abriu no meio do grupo e cuspiu um baú antigo direto no seu colo! Dentro: moedas amaldiçoadas brilhando e Gold que sussurra seu nome.', moedas: 5000, gold: 1000 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A COROA QUE CHORA OURO', texto: 'Uma coroa flutua no meio do grupo, chorando moedas de ouro que nunca chegam ao chão. Você estendeu a mão e ela te coroou com o choro dela.', moedas: 4500, gold: 1500 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O DRAGÃO DE OURO ADORMECIDO', texto: 'Um dragão feito de ouro derretido dormia em cima de um monte de moedas. Você pegou um punhado do tesouro dele sem acordar... dessa vez.', moedas: 7000, gold: 1000 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A CHAVE DOURADA DO FIM DO MUNDO', texto: 'Uma chave dourada caiu do céu e abriu uma porta que não existia. Atrás dela: um cofre com o fim do mundo dentro, e o seu nome na tampa.', moedas: 5000, gold: 1300 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A LUA DE OURO SANGRENTO', texto: 'A lua ficou dourada e sangrou ouro sobre o grupo. Cada gota que te tocou virou moeda no seu bolso.', moedas: 5500, gold: 1100 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O VIOLINO DOURADO DO DIABO', texto: 'Um violino dourado tocou sozinho uma música que ninguém devia ouvir. Você dançou até o fim e o diabo pagou o show em Gold.', moedas: 4000, gold: 1500 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O ESPELHO DOURADO', texto: 'Um espelho dourado mostrou você... rico. A versão rica piscou e te passou as moedas por dentro do vidro.', moedas: 5000, gold: 1000 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — O OVO DOURADO', texto: 'Um ovo dourado rachou no seu colo e de dentro saiu um bichinho que brilha no escuro. Ele te escolheu como dono.', moedas: 4000, gold: 500, pet: 'gato' },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A ÂNFORA DOURADA', texto: 'Uma ânfora dourada apareceu cheia de moedas antigas. Você virou ela de cabeça pra baixo e não parava de cair moeda.', moedas: 8000, gold: 800 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A URNA DO FARAÓ DOURADO', texto: 'A urna do faraó dourado se abriu sozinha e o faraó te olhou... e te pagou tributo. Até os mortos respeitam quem tem sorte.', moedas: 6500, gold: 1200 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A CAIXA DOURADA QUE RESPIRA', texto: 'Uma caixa dourada respirava no canto do grupo. Você abriu com cuidado: dentro tinha moedas, Gold e uma poção dourada que brilha como sol.', moedas: 5000, gold: 1000, item: 'pecaodourada', itemQtd: 1 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A ESTRELA DOURADA CADENTE', texto: 'Uma estrela dourada caiu do céu e pousou na sua mão. Você fez um pedido e ela pagou adiantado, em Gold.', moedas: 5000, gold: 2000 },
+  { titulo: '🌟 ANOMALIA LENDÁRIA — A VELA DOURADA QUE NUNCA APAGA', texto: 'Uma vela dourada acendeu sozinha e a chama nunca apaga. Na luz dela, moedas aparecem do nada, uma por uma, até encher seu bolso.', moedas: 6000, gold: 1200 },
 ];
 const ENIGMAS_ANOMALIA = [
   { texto: '🗝️ Uma porta flutuante apareceu com uma placa: "Tenho cidades, mas nenhuma casa. Tenho florestas, mas nenhuma árvore. Tenho rios, mas nenhuma água. O que sou eu?"', respostas: ['mapa'], dica: 'Você usa pra se localizar...' },
@@ -3343,33 +3343,33 @@ const EFEITOS_CURSED = [
   { nome: '🏮 Bênção da Lanterna', texto: 'A lanterna da Sants brilhou pra você. Sorte amaldiçoada é sorte do mesmo jeito!', tipo: 'ganha', valor: 1200 },
   { nome: '🧪 Poção da Bruxa', texto: 'Uma bruxa te deu uma poção borbulhante. Você bebeu. Corajoso... ou bobo.', tipo: 'ganha', acao: 'pocao', valor: 2 },
   { nome: '⭐ Chuva de XP', texto: 'Estrelas cadentes caíram em você e viraram experiência!', tipo: 'ganha', acao: 'xp', valor: 300 },
-  { nome: '🌟 Gold Amaldiçoado', texto: 'Moedas de Gold surgiram no seu bolso. Elas sussurram à noite, mas são suas.', tipo: 'ganha', acao: 'gold', valor: 500 },
+  { nome: '🌟 Gold Amaldiçoado', texto: 'Moedas de Gold surgiram no seu bolso. Elas sussurram à noite, mas são suas.', tipo: 'ganha', acao: 'gold', valor: 2500 },
   { nome: '🛡️ Escudo Espectral', texto: 'Um escudo de névoa te protege agora. Ninguém rouba seu Gold por um tempo.', tipo: 'ganha', acao: 'escudo', valor: 1 },
   { nome: '💚 Cura Sombria', texto: 'Uma mão gelada tocou suas feridas e elas fecharam. Assustador, mas funciona.', tipo: 'ganha', acao: 'cura', valor: 1 },
   { nome: '🏆 Glória do Além', texto: 'Os fantasmas aplaudiram você. Pontos da semana voaram pra sua conta!', tipo: 'ganha', acao: 'pontos', valor: 50 },
   { nome: '🦉 Sabedoria da Coruja', texto: 'Uma coruja te contou segredos antigos. Você ficou mais experiente.', tipo: 'ganha', acao: 'xp', valor: 500 },
   { nome: '🎁 Caixa Misteriosa', texto: 'Uma caixa apareceu com seu nome. Dentro: moedas e um bilhete "não pergunta".', tipo: 'ganha', valor: 1500 },
   { nome: '🧲 Ímã de Tesouro', texto: 'Tudo que é de metal voou pra você. Inclusive moedas dos outros... ops.', tipo: 'ganha', valor: 1000 },
-  { nome: '👑 Coroa do Rei Morto', texto: 'Uma coroa antiga pousou na sua cabeça. Gold choveu do teto.', tipo: 'ganha', acao: 'gold', valor: 1000 },
+  { nome: '👑 Coroa do Rei Morto', texto: 'Uma coroa antiga pousou na sua cabeça. Gold choveu do teto.', tipo: 'ganha', acao: 'gold', valor: 5000 },
   { nome: '🌑 Dreno de Alma', texto: 'Uma sombra sugou parte da sua experiência. Você esqueceu coisas importantes.', tipo: 'perde', acao: 'xp', valor: 300 },
-  { nome: '🕳️ Bolso Furado do Além', texto: 'Seu Gold escorreu por um buraco que só existe à meia-noite.', tipo: 'perde', acao: 'gold', valor: 500 },
+  { nome: '🕳️ Bolso Furado do Além', texto: 'Seu Gold escorreu por um buraco que só existe à meia-noite.', tipo: 'perde', acao: 'gold', valor: 2500 },
   { nome: '🩸 Ferida Amaldiçoada', texto: 'Um corte apareceu do nada no seu braço. Dói e não para de sangrar... um pouco.', tipo: 'perde', acao: 'dano', valor: 1 },
   { nome: '🧟 Mordida Zumbi', texto: 'Um zumbi te mordeu! Você tá bem... por enquanto. Perdeu vida.', tipo: 'perde', acao: 'dano', valor: 1 },
   { nome: '📉 Azar do Gato Preto', texto: 'O gato preto atravessou seu caminho 13 vezes. Seus pontos da semana sumiram.', tipo: 'perde', acao: 'pontos', valor: 50 },
   { nome: '🧪 Poção Errada', texto: 'Você bebeu a poção errada e virou sapo por 5 minutos. Perdeu moedas no brejo.', tipo: 'perde', valor: 2400 },
   { nome: '👻 Possessão Travessa', texto: 'Um fantasma te possuiu e gastou suas moedas em doces de Halloween.', tipo: 'perde', valor: 2700 },
-  { nome: '🪦 Terra de Cemitério', texto: 'Você acordou coberto de terra. Alguém te enterrou brincando. E levou seu Gold.', tipo: 'perde', acao: 'gold', valor: 800 },
+  { nome: '🪦 Terra de Cemitério', texto: 'Você acordou coberto de terra. Alguém te enterrou brincando. E levou seu Gold.', tipo: 'perde', acao: 'gold', valor: 4000 },
   { nome: '🌫️ Névoa do Esquecimento', texto: 'A névoa apagou suas memórias de batalha. XP perdido.', tipo: 'perde', acao: 'xp', valor: 500 },
   { nome: '🦇 Enxame de Morcegos', texto: 'Morcegos roubaram sua carteira e voaram rindo.', tipo: 'perde', valor: 3300 },
   { nome: '🎭 Máscara Amaldiçoada', texto: 'A máscara grudou no seu rosto e só saiu depois de pagar o preço.', tipo: 'perde', valor: 1800 },
-  { nome: '🔮 Bola de Cristal Quebrada', texto: 'Você viu seu futuro... e ele custou caro.', tipo: 'perde', acao: 'gold', valor: 300 },
+  { nome: '🔮 Bola de Cristal Quebrada', texto: 'Você viu seu futuro... e ele custou caro.', tipo: 'perde', acao: 'gold', valor: 1500 },
   { nome: '🍬 Doces Envenenados', texto: 'Os doces de Halloween tavam envenenados! Você passou mal e perdeu vida.', tipo: 'perde', acao: 'dano', valor: 1 },
   { nome: '🧙 Feitiço de Sorte', texto: 'Uma bruxa boa te abençoou (raro!). Moedas e sorte pra você.', tipo: 'ganha', valor: 1300 },
   { nome: '🛗 Elevador Fantasma', texto: 'Você subiu 13 andares sem sair do lugar. No topo, um baú de moedas.', tipo: 'ganha', valor: 1100 },
   { nome: '🪆 Boneca Amaldiçoada', texto: 'Uma boneca te seguiu até em casa e escondeu suas moedas no porão.', tipo: 'perde', valor: 2400 },
   { nome: '📱 Ligação do Além', texto: 'Seu celular tocou do além. A conta veio em moedas.', tipo: 'perde', valor: 1350 },
   { nome: '🏫 Prova Final', texto: 'Um fantasma professor te aplicou uma prova. Você passou de raspão e ganhou XP.', tipo: 'ganha', acao: 'xp', valor: 400 },
-  { nome: '🚂 Trem da Meia-Noite', texto: 'Você embarcou no trem errado e desceu numa estação de ouro.', tipo: 'ganha', acao: 'gold', valor: 300 },
+  { nome: '🚂 Trem da Meia-Noite', texto: 'Você embarcou no trem errado e desceu numa estação de ouro.', tipo: 'ganha', acao: 'gold', valor: 1500 },
   { nome: '🧸 Urso Guardião', texto: 'Um ursinho de pelúcia te protegeu a noite toda. Em troca, só pediu uma poção.', tipo: 'ganha', acao: 'pocao', valor: 1 },
   { nome: '🕳️ Espelho Quebrado', texto: 'Você quebrou o espelho e levou 7 anos de azar... em HP.', tipo: 'perde', acao: 'dano', valor: 1 },
   { nome: '🔮 Visão do Futuro', texto: 'A bola de cristal mostrou você rico. Os pontos da semana concordaram.', tipo: 'ganha', acao: 'pontos', valor: 40 },
@@ -3383,7 +3383,7 @@ const EFEITOS_CURSED = [
   { nome: '🟠 SCP-999', texto: 'A geleia laranja pulou em você e fez cócegas até você rir sem parar. Você ganhou energia e moedas!', tipo: 'ganha', valor: 900 },
   { nome: '☕ SCP-294', texto: 'A máquina de café te serviu exatamente o que você precisava. Você acordou revigorado.', tipo: 'ganha', acao: 'cura', valor: 0 },
   { nome: '🪜 SCP-087', texto: 'Você desceu a escada infinita por horas. Quando voltou, tinha perdido moedas e a noção do tempo.', tipo: 'perde', valor: 2400 },
-  { nome: '👴 SCP-106', texto: 'O Velho te puxou pra dimensão de bolso dele. Você escapou, mas deixou Gold pra trás.', tipo: 'perde', acao: 'gold', valor: 40 },
+  { nome: '👴 SCP-106', texto: 'O Velho te puxou pra dimensão de bolso dele. Você escapou, mas deixou Gold pra trás.', tipo: 'perde', acao: 'gold', valor: 200 },
   { nome: '👁️ SCP-079', texto: 'A IA velha hackeou sua sorte e te deu XP de presente. Ela só queria conversar com alguém.', tipo: 'ganha', acao: 'xp', valor: 500 },
   { nome: '🦎 SCP-682', texto: 'O réptil olhou pra você e riu. Só de olhar, você sentiu o bolso ficar mais leve.', tipo: 'perde', valor: 3000 },
   { nome: '🕯️ Sanidade Amnesia', texto: 'Você ficou no escuro tempo demais e sua sanidade caiu. Visões, sussurros... e suas moedas sumiram.', tipo: 'perde', valor: 1500 },
@@ -3400,7 +3400,7 @@ const EFEITOS_CURSED = [
   { nome: '🟢 Meltdowner', texto: 'Um feixe verde passou raspando e derreteu parte das suas moedas. A Mugino nem pediu desculpa.', tipo: 'perde', valor: 2100 },
   { nome: '📜 Pacto Assinado', texto: 'Você assinou sem ler. O demônio pagou adiantado em moedas — a cobrança vem depois, com juros que não são em dinheiro.', tipo: 'ganha', valor: 1500 },
   { nome: '🪰 Enxame de Belzebu', texto: 'Moscas saíram da sua boca por um minuto inteiro. Quando parou, suas moedas tinham virado casca vazia.', tipo: 'perde', valor: 1800 },
-  { nome: '💰 Toque de Mammon', texto: 'Tudo que você tocou virou ouro por uma hora. Inclusive o lanche. Você vendeu o que deu e ficou com o resto.', tipo: 'ganha', acao: 'gold', valor: 400 },
+  { nome: '💰 Toque de Mammon', texto: 'Tudo que você tocou virou ouro por uma hora. Inclusive o lanche. Você vendeu o que deu e ficou com o resto.', tipo: 'ganha', acao: 'gold', valor: 2000 },
   { nome: '👁️ Olhos Pretos', texto: 'Seus olhos ficaram pretos por um dia. Você viu coisas atrás das pessoas — e elas viram você vendo. Custou caro esquecer.', tipo: 'perde', acao: 'xp', valor: 400 },
   { nome: '🔥 Marca de Lúcifer', texto: 'Uma marca queimou na sua palma sem doer. Os demônios menores agora te tratam como superior — e pagam tributo.', tipo: 'ganha', valor: 1300 },
   { nome: '😴 Sono de Belphegor', texto: 'Você dormiu três dias seguidos sem sonhar nada. Acordou com a carteira mais leve e uma preguiça que não é sua.', tipo: 'perde', valor: 1500 },
@@ -3412,7 +3412,7 @@ const EFEITOS_CURSED = [
   { nome: '👑 Maldição do Monarca', texto: 'O Monarca das Sombras te olhou por um segundo. Sua própria sombra ficou pesada demais pra carregar e suas moedas escorreram pra escuridão.', tipo: 'perde', valor: 2100 },
   { nome: '📈 Level Up!', texto: 'Uma janela azul flutuou na sua frente: [Você subiu de nível!] O cansaço sumiu, o corpo ficou leve e a experiência entrou de uma vez.', tipo: 'ganha', acao: 'xp', valor: 500 },
   { nome: '🖤 Ergam-se!', texto: 'Você sussurrou a palavra e as sombras dos monstros caídos se levantaram pra te servir. Uma delas trouxe moedas do outro lado.', tipo: 'ganha', valor: 1400 },
-  { nome: '🚪 Portal de Rank S', texto: 'Um portal rank S se abriu bem em cima de você e cuspiu tesouro de dungeon antes de fechar. Gold de caçador rank S não é pouca coisa.', tipo: 'ganha', acao: 'gold', valor: 400 },
+  { nome: '🚪 Portal de Rank S', texto: 'Um portal rank S se abriu bem em cima de você e cuspiu tesouro de dungeon antes de fechar. Gold de caçador rank S não é pouca coisa.', tipo: 'ganha', acao: 'gold', valor: 2000 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -3473,10 +3473,10 @@ const notaPremioEsgotado = (premio) => premio.esgotado
   : '';
 function eventoDoDiaAnomalia() { const dt = dataHojeAnomalia(); let h = 0; for (const c of dt) h = (h * 31 + c.charCodeAt(0)) % 100000; return h % INDICE_NATAL_EV; }
 const MISSOES_SEMANAIS_ANOMALIA = [
-  { titulo: '🌀 Viciado da Semana', desc: 'Jogue #anomalia 10 vezes', tipo: 'jogadas', meta: 10, premioMoedas: 10000, premioGold: 50 },
-  { titulo: '🟨 Fugitivo da Semana', desc: 'Escape dos Backrooms 2 vezes', tipo: 'escapes', meta: 2, premioMoedas: 15000, premioGold: 80 },
-  { titulo: '🧠 Decifrador da Semana', desc: 'Acerte 5 enigmas da anomalia', tipo: 'enigmas', meta: 5, premioMoedas: 12000, premioGold: 60 },
-  { titulo: '🌟 Caçador de Lendária', desc: 'Encontre 1 anomalia lendária', tipo: 'lendarias', meta: 1, premioMoedas: 20000, premioGold: 100 },
+  { titulo: '🌀 Viciado da Semana', desc: 'Jogue #anomalia 10 vezes', tipo: 'jogadas', meta: 10, premioMoedas: 10000, premioGold: 500 },
+  { titulo: '🟨 Fugitivo da Semana', desc: 'Escape dos Backrooms 2 vezes', tipo: 'escapes', meta: 2, premioMoedas: 15000, premioGold: 800 },
+  { titulo: '🧠 Decifrador da Semana', desc: 'Acerte 5 enigmas da anomalia', tipo: 'enigmas', meta: 5, premioMoedas: 12000, premioGold: 600 },
+  { titulo: '🌟 Caçador de Lendária', desc: 'Encontre 1 anomalia lendária', tipo: 'lendarias', meta: 1, premioMoedas: 20000, premioGold: 1000 },
 ];
 function semanaAnomalia() { const d = new Date(); const ini = new Date(d.getFullYear(), 0, 1); return `${d.getFullYear()}-S${Math.floor(((d - ini) / 86400000 + ini.getDay() + 1) / 7)}`; }
 function missaoSemanalAnomalia(jog) {
@@ -3507,111 +3507,111 @@ function somarCotaAnomalia(jog, valor) {
 }
 function dobrarLeshyAnomalia(jog) { try { return temPetAtivoAnomalia(jog, 'leshy') && Math.random() < bonusPetAnomalia(jog, 'leshy', 0.1); } catch { return false; } }
 const CHEFES_ANOMALIA = [
-  { nome: '👁️ A Entidade Suprema', hp: 120, danoMin: 10, danoMax: 22, premioMoedas: 8000, premioGold: 100, titulo: '👑 Caçador da Entidade', nivel: 5 },
-  { nome: '🟨 O Rei dos Backrooms', hp: 150, danoMin: 12, danoMax: 26, premioMoedas: 12000, premioGold: 150, titulo: '🟨 Rei dos Backrooms', nivel: 6 },
-  { nome: '🦎 SCP-682, o Réptil Difícil de Destruir', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🦎 Sobrevivente do 682', nivel: 12, semFuga: true },
-  { nome: '🌑 A Presença Sombria', hp: 100, escudo: 60, danoMin: 12, danoMax: 24, premioMoedas: 15000, premioGold: 150, titulo: '🔦 Portador da Luz', nivel: 7 },
-  { nome: '🧟 Necromorfo', hp: 130, danoMin: 10, danoMax: 22, premioMoedas: 10000, premioGold: 120, titulo: '🪚 Desmembrador', membros: true, nivel: 6 },
-  { nome: '👽 Xenomorfo', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '👽 Sobrevivente da Sevastopol', nivel: 10 },
-  { nome: '🔪 Nemesis', hp: 220, danoMin: 16, danoMax: 32, premioMoedas: 22000, premioGold: 280, titulo: '🔪 Caçador do Nemesis', nivel: 12, semFuga: true },
-  { nome: '🎩 Pyramid Head', hp: 170, danoMin: 13, danoMax: 26, premioMoedas: 16000, premioGold: 200, titulo: '🎩 Juiz de Silent Hill', nivel: 10, semFuga: true },
-  { nome: '🐰 Springtrap', hp: 140, danoMin: 11, danoMax: 22, premioMoedas: 12000, premioGold: 150, titulo: '🐰 Sobrevivente da Pizzaria', nivel: 8 },
-  { nome: '🧛 Lady Dimitrescu', hp: 190, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🧛 Caçador de Vampira', nivel: 12 },
-  { nome: '👁️ The Figure', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 13000, premioGold: 160, titulo: '👁️ Sobrevivente da Biblioteca', nivel: 8 },
-  { nome: '🌑 The Thin Man', hp: 130, danoMin: 10, danoMax: 22, premioMoedas: 11000, premioGold: 140, titulo: '🌑 O Homem Magro Caiu', nivel: 7 },
-  { nome: '🐺 Wendigo', hp: 160, danoMin: 13, danoMax: 27, premioMoedas: 15000, premioGold: 180, titulo: '🐺 Caçador de Wendigo', nivel: 9 },
-  { nome: '👹 Bracken', hp: 120, danoMin: 10, danoMax: 20, premioMoedas: 9000, premioGold: 110, titulo: '👹 Caçador de Bracken', nivel: 6 },
-  { nome: '🎪 Jester', hp: 135, danoMin: 11, danoMax: 23, premioMoedas: 10000, premioGold: 130, titulo: '🎪 O Bobo Calou', nivel: 7 },
-  { nome: '🪓 Chris Walker', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '🪓 Sobrevivente do Manicômio', nivel: 11 },
-  { nome: '🔪 Michael Myers', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 190, titulo: '🔪 Sobrevivente de Haddonfield', nivel: 9, semFuga: true },
-  { nome: '😈 Demônio da Fome', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '😈 Devorador da Fome', nivel: 10, amaldicoado: true },
-  { nome: '💀 Ceifador Sombrio', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 240, titulo: '💀 Ceifador de Ceifadores', nivel: 11, amaldicoado: true },
-  { nome: '👁️ Olho do Vazio', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '👁️ Olho que Viu o Vazio', nivel: 9, amaldicoado: true },
-  { nome: '🧟 Boneco Amaldiçoado', hp: 130, danoMin: 11, danoMax: 23, premioMoedas: 11000, premioGold: 140, titulo: '🧟 Quebrador de Bonecos', nivel: 8, amaldicoado: true },
-  { nome: '🌑 Rei Demônio Amaldiçoado', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 25000, premioGold: 320, titulo: '🌑 Matador do Rei Demônio', nivel: 13, amaldicoado: true, semFuga: true },
+  { nome: '👁️ A Entidade Suprema', hp: 120, danoMin: 10, danoMax: 22, premioMoedas: 8000, premioGold: 1000, titulo: '👑 Caçador da Entidade', nivel: 5 },
+  { nome: '🟨 O Rei dos Backrooms', hp: 150, danoMin: 12, danoMax: 26, premioMoedas: 12000, premioGold: 1500, titulo: '🟨 Rei dos Backrooms', nivel: 6 },
+  { nome: '🦎 SCP-682, o Réptil Difícil de Destruir', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 2500, titulo: '🦎 Sobrevivente do 682', nivel: 12, semFuga: true },
+  { nome: '🌑 A Presença Sombria', hp: 100, escudo: 60, danoMin: 12, danoMax: 24, premioMoedas: 15000, premioGold: 1500, titulo: '🔦 Portador da Luz', nivel: 7 },
+  { nome: '🧟 Necromorfo', hp: 130, danoMin: 10, danoMax: 22, premioMoedas: 10000, premioGold: 1200, titulo: '🪚 Desmembrador', membros: true, nivel: 6 },
+  { nome: '👽 Xenomorfo', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 2200, titulo: '👽 Sobrevivente da Sevastopol', nivel: 10 },
+  { nome: '🔪 Nemesis', hp: 220, danoMin: 16, danoMax: 32, premioMoedas: 22000, premioGold: 2800, titulo: '🔪 Caçador do Nemesis', nivel: 12, semFuga: true },
+  { nome: '🎩 Pyramid Head', hp: 170, danoMin: 13, danoMax: 26, premioMoedas: 16000, premioGold: 2000, titulo: '🎩 Juiz de Silent Hill', nivel: 10, semFuga: true },
+  { nome: '🐰 Springtrap', hp: 140, danoMin: 11, danoMax: 22, premioMoedas: 12000, premioGold: 1500, titulo: '🐰 Sobrevivente da Pizzaria', nivel: 8 },
+  { nome: '🧛 Lady Dimitrescu', hp: 190, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 2500, titulo: '🧛 Caçador de Vampira', nivel: 12 },
+  { nome: '👁️ The Figure', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 13000, premioGold: 1600, titulo: '👁️ Sobrevivente da Biblioteca', nivel: 8 },
+  { nome: '🌑 The Thin Man', hp: 130, danoMin: 10, danoMax: 22, premioMoedas: 11000, premioGold: 1400, titulo: '🌑 O Homem Magro Caiu', nivel: 7 },
+  { nome: '🐺 Wendigo', hp: 160, danoMin: 13, danoMax: 27, premioMoedas: 15000, premioGold: 1800, titulo: '🐺 Caçador de Wendigo', nivel: 9 },
+  { nome: '👹 Bracken', hp: 120, danoMin: 10, danoMax: 20, premioMoedas: 9000, premioGold: 1100, titulo: '👹 Caçador de Bracken', nivel: 6 },
+  { nome: '🎪 Jester', hp: 135, danoMin: 11, danoMax: 23, premioMoedas: 10000, premioGold: 1300, titulo: '🎪 O Bobo Calou', nivel: 7 },
+  { nome: '🪓 Chris Walker', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 2100, titulo: '🪓 Sobrevivente do Manicômio', nivel: 11 },
+  { nome: '🔪 Michael Myers', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1900, titulo: '🔪 Sobrevivente de Haddonfield', nivel: 9, semFuga: true },
+  { nome: '😈 Demônio da Fome', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '😈 Devorador da Fome', nivel: 10, amaldicoado: true },
+  { nome: '💀 Ceifador Sombrio', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 2400, titulo: '💀 Ceifador de Ceifadores', nivel: 11, amaldicoado: true },
+  { nome: '👁️ Olho do Vazio', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 1700, titulo: '👁️ Olho que Viu o Vazio', nivel: 9, amaldicoado: true },
+  { nome: '🧟 Boneco Amaldiçoado', hp: 130, danoMin: 11, danoMax: 23, premioMoedas: 11000, premioGold: 1400, titulo: '🧟 Quebrador de Bonecos', nivel: 8, amaldicoado: true },
+  { nome: '🌑 Rei Demônio Amaldiçoado', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 25000, premioGold: 3200, titulo: '🌑 Matador do Rei Demônio', nivel: 13, amaldicoado: true, semFuga: true },
 // Novos chefes — Lote 1 (jogos famosos), Lote 2 (indies), Lote 3 (filmes) e Haru.
 // Formato de CHEFES_ANOMALIA: { nome, hp, danoMin, danoMax, premioMoedas, premioGold, titulo, nivel [, semFuga] [, amaldicoado] }
-  { nome: '🌑 A Sombra', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 13000, premioGold: 160, titulo: '🌑 Sobrevivente da Sombra', nivel: 8 },
-  { nome: '🪓 Marta', hp: 190, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 240, titulo: '🪓 Sobrevivente de Temple Gate', nivel: 11 },
-  { nome: '🎨 O Pintor', hp: 140, danoMin: 11, danoMax: 23, premioMoedas: 12000, premioGold: 150, titulo: '🎨 Sobrevivente da Mansão', nivel: 8 },
-  { nome: '👻 A Entidade da Casa', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '👻 Sobrevivente da Casa', nivel: 9 },
-  { nome: '👹 O Demônio', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '👹 Caçador de Demônios', nivel: 10 },
-  { nome: '👑 A Dama', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '👑 Sobrevivente do Maw', nivel: 10 },
-  { nome: '😱 Ghost Face', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '😱 Sobrevivente do Ghost Face', nivel: 9 },
-  { nome: '🧠 Ruvik', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🧠 Sobrevivente da Mente', nivel: 12 },
-  { nome: '🌑 A Escuridão', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 230, titulo: '🌑 Portador da Luz', nivel: 11 },
-  { nome: '🤖 A WAU', hp: 175, danoMin: 13, danoMax: 27, premioMoedas: 17000, premioGold: 210, titulo: '🤖 Sobrevivente da PATHOS-II', nivel: 10 },
-  { nome: '👘 Kirie, a Donzela da Corda', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '👘 Sobrevivente da Mansão Himuro', nivel: 9 },
-  { nome: '👧 Sachiko Shinozaki', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '👧 Sobrevivente da Heavenly Host', nivel: 10, amaldicoado: true },
-  { nome: '🔪 Jeff the Killer', hp: 140, danoMin: 11, danoMax: 24, premioMoedas: 13000, premioGold: 160, titulo: '🔪 Sobrevivente do Jeff', nivel: 8 },
-  { nome: '🗣️ O Hiss', hp: 190, danoMin: 15, danoMax: 29, premioMoedas: 19000, premioGold: 240, titulo: '🗣️ Sobrevivente do Hiss', nivel: 11 },
-  { nome: '🦈 O Reaper Leviathan', hp: 210, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '🦈 Sobrevivente do Oceano', nivel: 12 },
-  { nome: '👁️ Uboa', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 190, titulo: '👁️ Sobrevivente do Sonho', nivel: 9 },
-  { nome: '🪓 Alfred Drevis, o Pai Louco', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '🪓 Sobrevivente da Mansão Drevis', nivel: 10 },
-  { nome: '🖼️ Mary, a Pintura Viva', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '🖼️ Sobrevivente da Galeria', nivel: 9 },
-  { nome: '🧙 Ellen, a Bruxa', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '🧙 Sobrevivente da Mansão da Bruxa', nivel: 10, amaldicoado: true },
-  { nome: '🔵 O Ao Oni', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '🔵 Sobrevivente do Oni', nivel: 10 },
-  { nome: '👤 SOMETHING', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '👤 Sobrevivente do Black Space', nivel: 9 },
-  { nome: '🌲 O Ser da Floresta', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🌲 Sobrevivente da Floresta', nivel: 12 },
-  { nome: '🃏 Leshy, o Escriba das Feras', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 190, titulo: '🃏 Sobrevivente da Cabana', nivel: 9 },
-  { nome: '😎 O Dealer', hp: 155, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '😎 Sobrevivente da Roleta', nivel: 9 },
-  { nome: '👁️ Um Deus Antigo', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 24000, premioGold: 300, titulo: '👁️ Sobrevivente do Deus Antigo', nivel: 13, semFuga: true },
-  { nome: '😈 Malphas, o Demônio', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 230, titulo: '😈 Sobrevivente do Culto', nivel: 11 },
-  { nome: '📻 A Entidade do Sinal', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '📻 Sobrevivente do Sinal', nivel: 10 },
-  { nome: '🩸 A Coisa do Sangue', hp: 210, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '🩸 Sobrevivente do Sangue', nivel: 12 },
-  { nome: '🌀 Coil-Head', hp: 145, danoMin: 11, danoMax: 24, premioMoedas: 13000, premioGold: 160, titulo: '🌀 Sobrevivente do Coil-Head', nivel: 8 },
-  { nome: '👁️ Seek', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '👁️ Sobrevivente do Seek', nivel: 10 },
-  { nome: '🕷️ Saigomo', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🕷️ Sobrevivente da Kintoru', nivel: 12, amaldicoado: true },
-  { nome: '🧙 Bathsheba Sherman', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '🧙 Sobrevivente da Fazenda', nivel: 10 },
-  { nome: '😈 Malthus, o Demônio da Boneca', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '😈 Sobrevivente da Annabelle', nivel: 10 },
-  { nome: '👩 Valak, a Freira Demoníaca', hp: 195, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '👩 Sobrevivente da Abadia', nivel: 12 },
-  { nome: '😈 O Demônio de Rosto Vermelho', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '😈 Sobrevivente do Além', nivel: 10 },
-  { nome: '👑 Paimon, o Rei do Inferno', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 25000, premioGold: 320, titulo: '👑 Sobrevivente do Paimon', nivel: 13, semFuga: true },
-  { nome: '🌸 A Comuna Harga', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '🌸 Sobrevivente da Comuna', nivel: 9 },
-  { nome: '🎩 Mister Babadook', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '🎩 Sobrevivente do Babadook', nivel: 10, amaldicoado: true },
-  { nome: '🚶 A Entidade — Corrente do Mal', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 190, titulo: '🚶 Sobrevivente da Corrente', nivel: 9 },
-  { nome: '🐐 Black Phillip', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '🐐 Sobrevivente do Bode', nivel: 10 },
-  { nome: '👨‍👩‍👧 A Família Armitage', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '👨‍👩‍👧 Sobrevivente dos Armitage', nivel: 10 },
-  { nome: '✂️ Red, a Dupla da Adelaide', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '✂️ Sobrevivente dos Atados', nivel: 10 },
-  { nome: '👂 As Criaturas', hp: 190, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 240, titulo: '👂 Sobrevivente do Silêncio', nivel: 11 },
-  { nome: '😈 Pazuzu', hp: 210, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '😈 Sobrevivente do Exorcista', nivel: 12 },
-  { nome: '🔪 Freddy Krueger', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 230, titulo: '🔪 Sobrevivente do Pesadelo', nivel: 11 },
-  { nome: '👧 Samara Morgan', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '👧 Sobrevivente da Fita', nivel: 10 },
-  { nome: '👻 Kayako Saeki', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '👻 Sobrevivente do Grito', nivel: 10 },
-  { nome: '😈 Bughuul', hp: 190, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 240, titulo: '😈 Sobrevivente dos Filmes', nivel: 11 },
-  { nome: '🦇 Os Crawlers', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '🦇 Sobrevivente da Caverna', nivel: 10 },
-  { nome: '🪓 Jack Torrance', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 230, titulo: '🪓 Sobrevivente do Overlook', nivel: 11 },
-  { nome: '🤡 Pennywise, a Coisa', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 25000, premioGold: 320, titulo: '🤡 Sobrevivente de Derry', nivel: 13, semFuga: true },
-  { nome: '🌑 A Sombra do Andarilho', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '⛓️ Irmão do Andarilho', nivel: 9 },
-  { nome: '🪓 Jack Baker', hp: 185, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '🪓 Sobrevivente da Fazenda Baker', nivel: 10 },
-  { nome: '🕷️ Marguerite Baker', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '🕷️ Sobrevivente da Colmeia', nivel: 9 },
-  { nome: '👧 Eveline', hp: 210, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '👧 Sobrevivente do Mofo', nivel: 12, amaldicoado: true },
-  { nome: '🧥 Mr. X', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🧥 Sobrevivente de Raccoon City', nivel: 11, semFuga: true },
-  { nome: '👁️ William Birkin', hp: 205, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '👁️ Sobrevivente do Laboratório', nivel: 12 },
-  { nome: '🔪 Jason Voorhees', hp: 220, danoMin: 16, danoMax: 32, premioMoedas: 22000, premioGold: 280, titulo: '🔪 Sobrevivente de Crystal Lake', nivel: 12, semFuga: true },
-  { nome: '🚂 Choo-Choo Charles', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 220, titulo: '🚂 Sobrevivente da Ilha', nivel: 10 },
-  { nome: '🧸 Mommy Long Legs', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '🧸 Sobrevivente da Fábrica de Brinquedos', nivel: 9 },
-  { nome: '😺 CatNap', hp: 155, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '😺 Sobrevivente da Playtime Co.', nivel: 9 },
-  { nome: '👵 Granny', hp: 140, danoMin: 11, danoMax: 23, premioMoedas: 12000, premioGold: 150, titulo: '👵 Sobrevivente da Casa da Vovó', nivel: 8 },
-  { nome: '🏠 O Vizinho', hp: 145, danoMin: 11, danoMax: 24, premioMoedas: 13000, premioGold: 160, titulo: '🏠 Sobrevivente da Rua Raven Brooks', nivel: 8 },
-  { nome: '📼 Amanda, a Aventureira', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 200, titulo: '📼 Sobrevivente das Fitas', nivel: 10, amaldicoado: true },
-  { nome: '🔴 Banban', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 170, titulo: '🔴 Sobrevivente do Jardim', nivel: 9 },
-  { nome: '🎩 O Homem Torto', hp: 195, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 250, titulo: '🎩 Sobrevivente da Mansão Hodgson', nivel: 11, amaldicoado: true },
-  { nome: '😈 O Demônio de Verônica', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 210, titulo: '😈 Sobrevivente da Verônica', nivel: 10, amaldicoado: true },
-  { nome: '🌑 O Haru Corrompido', hp: 210, danoMin: 16, danoMax: 30, premioMoedas: 22000, premioGold: 280, titulo: '⛓️ Libertador do Guardião', nivel: 11, semFuga: true },
-  { nome: '🦇 O Morcego Ancião do Haru', hp: 160, danoMin: 12, danoMax: 26, premioMoedas: 15000, premioGold: 180, titulo: '🦇 Domador de Morcegos', nivel: 8 },
-  { nome: '⛓️ O Carrasco das Correntes', hp: 190, danoMin: 14, danoMax: 28, premioMoedas: 19000, premioGold: 230, titulo: '⛓️ Quebrador de Correntes', nivel: 10, amaldicoado: true },
-  { nome: '🪽 Kakine Teitoku, o Dark Matter', hp: 215, danoMin: 16, danoMax: 31, premioMoedas: 23000, premioGold: 300, titulo: '🪽 Quebrador da Matéria Escura', nivel: 12, semFuga: true },
-  { nome: '🟢 Mugino Shizuri, a Meltdowner', hp: 185, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 240, titulo: '🟢 Sobrevivente do Meltdowner', nivel: 11 },
-  { nome: '🔥 Innocentius, o Rei das Chamas', hp: 175, danoMin: 13, danoMax: 27, premioMoedas: 17000, premioGold: 210, titulo: '🔥 Apagador do Innocentius', nivel: 10, amaldicoado: true },
-  { nome: '😈 Asmodeus, o Rei da Luxúria', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 240, titulo: '😈 Sobrevivente de Asmodeus', nivel: 11, amaldicoado: true },
-  { nome: '🪰 Belzebu, o Senhor das Moscas', hp: 205, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '🪰 Sobrevivente do Enxame', nivel: 12, amaldicoado: true },
-  { nome: '🕳️ Abaddon, o Anjo do Abismo', hp: 215, danoMin: 16, danoMax: 32, premioMoedas: 23000, premioGold: 290, titulo: '🕳️ Sobrevivente do Abismo', nivel: 12, semFuga: true, amaldicoado: true },
-  { nome: '👑 Lúcifer, o Portador da Luz', hp: 235, danoMin: 17, danoMax: 34, premioMoedas: 26000, premioGold: 340, titulo: '👑 Quem Encarou Lúcifer', nivel: 13, semFuga: true, amaldicoado: true },
-  { nome: '⚔️ Igris, o Cavaleiro de Sangue', hp: 185, danoMin: 14, danoMax: 28, premioMoedas: 19000, premioGold: 230, titulo: '⚔️ Quem Venceu Igris', nivel: 10 },
-  { nome: '🐜 Beru, o Rei das Formigas', hp: 210, danoMin: 16, danoMax: 32, premioMoedas: 23000, premioGold: 300, titulo: '🐜 Sobrevivente de Beru', nivel: 12, semFuga: true },
-  { nome: '👑 Baran, o Rei Demônio', hp: 220, danoMin: 16, danoMax: 33, premioMoedas: 24000, premioGold: 310, titulo: '👑 Quem Derrubou Baran', nivel: 12, amaldicoado: true },
-  { nome: '🐉 Kamish, o Dragão do Desastre', hp: 240, danoMin: 17, danoMax: 35, premioMoedas: 27000, premioGold: 350, titulo: '🐉 Quem Encarou Kamish', nivel: 13, semFuga: true, amaldicoado: true },
+  { nome: '🌑 A Sombra', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 13000, premioGold: 1600, titulo: '🌑 Sobrevivente da Sombra', nivel: 8 },
+  { nome: '🪓 Marta', hp: 190, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 2400, titulo: '🪓 Sobrevivente de Temple Gate', nivel: 11 },
+  { nome: '🎨 O Pintor', hp: 140, danoMin: 11, danoMax: 23, premioMoedas: 12000, premioGold: 1500, titulo: '🎨 Sobrevivente da Mansão', nivel: 8 },
+  { nome: '👻 A Entidade da Casa', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1800, titulo: '👻 Sobrevivente da Casa', nivel: 9 },
+  { nome: '👹 O Demônio', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 2200, titulo: '👹 Caçador de Demônios', nivel: 10 },
+  { nome: '👑 A Dama', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '👑 Sobrevivente do Maw', nivel: 10 },
+  { nome: '😱 Ghost Face', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 1700, titulo: '😱 Sobrevivente do Ghost Face', nivel: 9 },
+  { nome: '🧠 Ruvik', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 2500, titulo: '🧠 Sobrevivente da Mente', nivel: 12 },
+  { nome: '🌑 A Escuridão', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 2300, titulo: '🌑 Portador da Luz', nivel: 11 },
+  { nome: '🤖 A WAU', hp: 175, danoMin: 13, danoMax: 27, premioMoedas: 17000, premioGold: 2100, titulo: '🤖 Sobrevivente da PATHOS-II', nivel: 10 },
+  { nome: '👘 Kirie, a Donzela da Corda', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1800, titulo: '👘 Sobrevivente da Mansão Himuro', nivel: 9 },
+  { nome: '👧 Sachiko Shinozaki', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '👧 Sobrevivente da Heavenly Host', nivel: 10, amaldicoado: true },
+  { nome: '🔪 Jeff the Killer', hp: 140, danoMin: 11, danoMax: 24, premioMoedas: 13000, premioGold: 1600, titulo: '🔪 Sobrevivente do Jeff', nivel: 8 },
+  { nome: '🗣️ O Hiss', hp: 190, danoMin: 15, danoMax: 29, premioMoedas: 19000, premioGold: 2400, titulo: '🗣️ Sobrevivente do Hiss', nivel: 11 },
+  { nome: '🦈 O Reaper Leviathan', hp: 210, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 2600, titulo: '🦈 Sobrevivente do Oceano', nivel: 12 },
+  { nome: '👁️ Uboa', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1900, titulo: '👁️ Sobrevivente do Sonho', nivel: 9 },
+  { nome: '🪓 Alfred Drevis, o Pai Louco', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 2100, titulo: '🪓 Sobrevivente da Mansão Drevis', nivel: 10 },
+  { nome: '🖼️ Mary, a Pintura Viva', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 1700, titulo: '🖼️ Sobrevivente da Galeria', nivel: 9 },
+  { nome: '🧙 Ellen, a Bruxa', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '🧙 Sobrevivente da Mansão da Bruxa', nivel: 10, amaldicoado: true },
+  { nome: '🔵 O Ao Oni', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 2200, titulo: '🔵 Sobrevivente do Oni', nivel: 10 },
+  { nome: '👤 SOMETHING', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1800, titulo: '👤 Sobrevivente do Black Space', nivel: 9 },
+  { nome: '🌲 O Ser da Floresta', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 2500, titulo: '🌲 Sobrevivente da Floresta', nivel: 12 },
+  { nome: '🃏 Leshy, o Escriba das Feras', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1900, titulo: '🃏 Sobrevivente da Cabana', nivel: 9 },
+  { nome: '😎 O Dealer', hp: 155, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 1700, titulo: '😎 Sobrevivente da Roleta', nivel: 9 },
+  { nome: '👁️ Um Deus Antigo', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 24000, premioGold: 3000, titulo: '👁️ Sobrevivente do Deus Antigo', nivel: 13, semFuga: true },
+  { nome: '😈 Malphas, o Demônio', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 2300, titulo: '😈 Sobrevivente do Culto', nivel: 11 },
+  { nome: '📻 A Entidade do Sinal', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 2100, titulo: '📻 Sobrevivente do Sinal', nivel: 10 },
+  { nome: '🩸 A Coisa do Sangue', hp: 210, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 2600, titulo: '🩸 Sobrevivente do Sangue', nivel: 12 },
+  { nome: '🌀 Coil-Head', hp: 145, danoMin: 11, danoMax: 24, premioMoedas: 13000, premioGold: 1600, titulo: '🌀 Sobrevivente do Coil-Head', nivel: 8 },
+  { nome: '👁️ Seek', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '👁️ Sobrevivente do Seek', nivel: 10 },
+  { nome: '🕷️ Saigomo', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 2500, titulo: '🕷️ Sobrevivente da Kintoru', nivel: 12, amaldicoado: true },
+  { nome: '🧙 Bathsheba Sherman', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 2200, titulo: '🧙 Sobrevivente da Fazenda', nivel: 10 },
+  { nome: '😈 Malthus, o Demônio da Boneca', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '😈 Sobrevivente da Annabelle', nivel: 10 },
+  { nome: '👩 Valak, a Freira Demoníaca', hp: 195, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 2500, titulo: '👩 Sobrevivente da Abadia', nivel: 12 },
+  { nome: '😈 O Demônio de Rosto Vermelho', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 2100, titulo: '😈 Sobrevivente do Além', nivel: 10 },
+  { nome: '👑 Paimon, o Rei do Inferno', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 25000, premioGold: 3200, titulo: '👑 Sobrevivente do Paimon', nivel: 13, semFuga: true },
+  { nome: '🌸 A Comuna Harga', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1800, titulo: '🌸 Sobrevivente da Comuna', nivel: 9 },
+  { nome: '🎩 Mister Babadook', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '🎩 Sobrevivente do Babadook', nivel: 10, amaldicoado: true },
+  { nome: '🚶 A Entidade — Corrente do Mal', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1900, titulo: '🚶 Sobrevivente da Corrente', nivel: 9 },
+  { nome: '🐐 Black Phillip', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 2200, titulo: '🐐 Sobrevivente do Bode', nivel: 10 },
+  { nome: '👨‍👩‍👧 A Família Armitage', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 2100, titulo: '👨‍👩‍👧 Sobrevivente dos Armitage', nivel: 10 },
+  { nome: '✂️ Red, a Dupla da Adelaide', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '✂️ Sobrevivente dos Atados', nivel: 10 },
+  { nome: '👂 As Criaturas', hp: 190, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 2400, titulo: '👂 Sobrevivente do Silêncio', nivel: 11 },
+  { nome: '😈 Pazuzu', hp: 210, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 2600, titulo: '😈 Sobrevivente do Exorcista', nivel: 12 },
+  { nome: '🔪 Freddy Krueger', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 2300, titulo: '🔪 Sobrevivente do Pesadelo', nivel: 11 },
+  { nome: '👧 Samara Morgan', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 2200, titulo: '👧 Sobrevivente da Fita', nivel: 10 },
+  { nome: '👻 Kayako Saeki', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 2100, titulo: '👻 Sobrevivente do Grito', nivel: 10 },
+  { nome: '😈 Bughuul', hp: 190, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 2400, titulo: '😈 Sobrevivente dos Filmes', nivel: 11 },
+  { nome: '🦇 Os Crawlers', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 2200, titulo: '🦇 Sobrevivente da Caverna', nivel: 10 },
+  { nome: '🪓 Jack Torrance', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 2300, titulo: '🪓 Sobrevivente do Overlook', nivel: 11 },
+  { nome: '🤡 Pennywise, a Coisa', hp: 230, danoMin: 17, danoMax: 33, premioMoedas: 25000, premioGold: 3200, titulo: '🤡 Sobrevivente de Derry', nivel: 13, semFuga: true },
+  { nome: '🌑 A Sombra do Andarilho', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '⛓️ Irmão do Andarilho', nivel: 9 },
+  { nome: '🪓 Jack Baker', hp: 185, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 2200, titulo: '🪓 Sobrevivente da Fazenda Baker', nivel: 10 },
+  { nome: '🕷️ Marguerite Baker', hp: 165, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1800, titulo: '🕷️ Sobrevivente da Colmeia', nivel: 9 },
+  { nome: '👧 Eveline', hp: 210, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 2600, titulo: '👧 Sobrevivente do Mofo', nivel: 12, amaldicoado: true },
+  { nome: '🧥 Mr. X', hp: 200, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 2500, titulo: '🧥 Sobrevivente de Raccoon City', nivel: 11, semFuga: true },
+  { nome: '👁️ William Birkin', hp: 205, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 2600, titulo: '👁️ Sobrevivente do Laboratório', nivel: 12 },
+  { nome: '🔪 Jason Voorhees', hp: 220, danoMin: 16, danoMax: 32, premioMoedas: 22000, premioGold: 2800, titulo: '🔪 Sobrevivente de Crystal Lake', nivel: 12, semFuga: true },
+  { nome: '🚂 Choo-Choo Charles', hp: 180, danoMin: 14, danoMax: 28, premioMoedas: 18000, premioGold: 2200, titulo: '🚂 Sobrevivente da Ilha', nivel: 10 },
+  { nome: '🧸 Mommy Long Legs', hp: 160, danoMin: 13, danoMax: 26, premioMoedas: 15000, premioGold: 1800, titulo: '🧸 Sobrevivente da Fábrica de Brinquedos', nivel: 9 },
+  { nome: '😺 CatNap', hp: 155, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 1700, titulo: '😺 Sobrevivente da Playtime Co.', nivel: 9 },
+  { nome: '👵 Granny', hp: 140, danoMin: 11, danoMax: 23, premioMoedas: 12000, premioGold: 1500, titulo: '👵 Sobrevivente da Casa da Vovó', nivel: 8 },
+  { nome: '🏠 O Vizinho', hp: 145, danoMin: 11, danoMax: 24, premioMoedas: 13000, premioGold: 1600, titulo: '🏠 Sobrevivente da Rua Raven Brooks', nivel: 8 },
+  { nome: '📼 Amanda, a Aventureira', hp: 170, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '📼 Sobrevivente das Fitas', nivel: 10, amaldicoado: true },
+  { nome: '🔴 Banban', hp: 150, danoMin: 12, danoMax: 25, premioMoedas: 14000, premioGold: 1700, titulo: '🔴 Sobrevivente do Jardim', nivel: 9 },
+  { nome: '🎩 O Homem Torto', hp: 195, danoMin: 15, danoMax: 30, premioMoedas: 20000, premioGold: 2500, titulo: '🎩 Sobrevivente da Mansão Hodgson', nivel: 11, amaldicoado: true },
+  { nome: '😈 O Demônio de Verônica', hp: 175, danoMin: 14, danoMax: 28, premioMoedas: 17000, premioGold: 2100, titulo: '😈 Sobrevivente da Verônica', nivel: 10, amaldicoado: true },
+  { nome: '🌑 O Haru Corrompido', hp: 210, danoMin: 16, danoMax: 30, premioMoedas: 22000, premioGold: 2800, titulo: '⛓️ Libertador do Guardião', nivel: 11, semFuga: true },
+  { nome: '🦇 O Morcego Ancião do Haru', hp: 160, danoMin: 12, danoMax: 26, premioMoedas: 15000, premioGold: 1800, titulo: '🦇 Domador de Morcegos', nivel: 8 },
+  { nome: '⛓️ O Carrasco das Correntes', hp: 190, danoMin: 14, danoMax: 28, premioMoedas: 19000, premioGold: 2300, titulo: '⛓️ Quebrador de Correntes', nivel: 10, amaldicoado: true },
+  { nome: '🪽 Kakine Teitoku, o Dark Matter', hp: 215, danoMin: 16, danoMax: 31, premioMoedas: 23000, premioGold: 3000, titulo: '🪽 Quebrador da Matéria Escura', nivel: 12, semFuga: true },
+  { nome: '🟢 Mugino Shizuri, a Meltdowner', hp: 185, danoMin: 15, danoMax: 30, premioMoedas: 19000, premioGold: 2400, titulo: '🟢 Sobrevivente do Meltdowner', nivel: 11 },
+  { nome: '🔥 Innocentius, o Rei das Chamas', hp: 175, danoMin: 13, danoMax: 27, premioMoedas: 17000, premioGold: 2100, titulo: '🔥 Apagador do Innocentius', nivel: 10, amaldicoado: true },
+  { nome: '😈 Asmodeus, o Rei da Luxúria', hp: 185, danoMin: 14, danoMax: 29, premioMoedas: 19000, premioGold: 2400, titulo: '😈 Sobrevivente de Asmodeus', nivel: 11, amaldicoado: true },
+  { nome: '🪰 Belzebu, o Senhor das Moscas', hp: 205, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 2600, titulo: '🪰 Sobrevivente do Enxame', nivel: 12, amaldicoado: true },
+  { nome: '🕳️ Abaddon, o Anjo do Abismo', hp: 215, danoMin: 16, danoMax: 32, premioMoedas: 23000, premioGold: 2900, titulo: '🕳️ Sobrevivente do Abismo', nivel: 12, semFuga: true, amaldicoado: true },
+  { nome: '👑 Lúcifer, o Portador da Luz', hp: 235, danoMin: 17, danoMax: 34, premioMoedas: 26000, premioGold: 3400, titulo: '👑 Quem Encarou Lúcifer', nivel: 13, semFuga: true, amaldicoado: true },
+  { nome: '⚔️ Igris, o Cavaleiro de Sangue', hp: 185, danoMin: 14, danoMax: 28, premioMoedas: 19000, premioGold: 2300, titulo: '⚔️ Quem Venceu Igris', nivel: 10 },
+  { nome: '🐜 Beru, o Rei das Formigas', hp: 210, danoMin: 16, danoMax: 32, premioMoedas: 23000, premioGold: 3000, titulo: '🐜 Sobrevivente de Beru', nivel: 12, semFuga: true },
+  { nome: '👑 Baran, o Rei Demônio', hp: 220, danoMin: 16, danoMax: 33, premioMoedas: 24000, premioGold: 3100, titulo: '👑 Quem Derrubou Baran', nivel: 12, amaldicoado: true },
+  { nome: '🐉 Kamish, o Dragão do Desastre', hp: 240, danoMin: 17, danoMax: 35, premioMoedas: 27000, premioGold: 3500, titulo: '🐉 Quem Encarou Kamish', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -3651,7 +3651,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = []) {
       danoMax: Math.max(2, Math.round(boss.danoMax * escalaDano)),
       premioXp: 70 + onda * 9 + nivel * 3,
       premioMoedas: Math.round((1000 + onda * 180) * (1 + (ciclo - 1) * 0.2)),
-      premioGold: 10 + onda * 2,
+      premioGold: 100 + onda * 20,
       premioPetXp: 15 + onda,
     };
   }
@@ -7893,7 +7893,7 @@ const ITENS_LEILAO = [
   { id: 'olho-juizo', cat: 'Leilão', nome: '👁️ Olho do Juízo', preco: 450000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: +5% de chance de anomalia lendária em toda jogada (dobra a chance base!).', uso: 'exclusivo' },
   { id: 'escama-dragao', cat: 'Leilão', nome: '🐉 Escama do Dragão Ancião', preco: 300000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: prêmio de enigma +50%, pra sempre.', uso: 'exclusivo' },
   { id: 'ampulheta-fim', cat: 'Leilão', nome: '⏳ Ampulheta do Fim', preco: 175000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: +1 tentativa em todo enigma da anomalia.', uso: 'exclusivo' },
-  { id: 'diamante-vazio', cat: 'Leilão', nome: '💎 Diamante do Vazio', preco: 375000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: toda anomalia lendária paga +200 Gold a mais.', uso: 'exclusivo' },
+  { id: 'diamante-vazio', cat: 'Leilão', nome: '💎 Diamante do Vazio', preco: 375000, raridade: 'lendário', desc: 'EXCLUSIVO DO LEILÃO: toda anomalia lendária paga +1.000 Gold a mais.', uso: 'exclusivo' },
   { id: 'mascara-andarilho', cat: 'Leilão', nome: '🎭 Máscara do Andarilho', preco: 275000, raridade: 'épico', desc: 'EXCLUSIVO DO LEILÃO: 50% de anular qualquer efeito cursed negativo e +10% de final bom. O Haru aprova.', uso: 'exclusivo' },
 ];
 
@@ -8026,9 +8026,9 @@ function temLojaAnomalia(jog, lista, id) { return lojaAnomalia(jog)[lista].inclu
 // pra nao virar farm infinito — tetos existentes (final bom 95%, lendaria
 // 99%) continuam valendo.
 const MITICOS_EXCLUSIVOS = {
-  dragao: { nome: '🐉 Dragão Sombrio', enigma: 15000, escape: 25000, labirinto: 12500, finalBom: 0.20, danoChefe: 40, danoOndas: 30, absorcao: 0.30, xpAnomalia: 25, lendariaChance: 0.06, lendariaGold: 250, lendariaMoedas: 10000, drop: 0.30, anulaCursed: 0.85, chefePremioPct: 0.25, chefeMundial: 300, acontecimento: 3000 },
-  lamina: { nome: '🗡️ Lâmina da Entidade', enigma: 20000, escape: 30000, labirinto: 20000, finalBom: 0.50, danoChefe: 60, danoOndas: 45, absorcao: 0.35, xpAnomalia: 30, lendariaChance: 0.07, lendariaGold: 350, lendariaMoedas: 15000, drop: 0.35, anulaCursed: 0.90, chefePremioPct: 0.35, chefeMundial: 450, acontecimento: 4000 },
-  'coroa-rei': { nome: '♛ Coroa do Rei Amaldiçoado', enigma: 0, escape: 40000, labirinto: 30000, finalBom: 0.35, danoChefe: 50, danoOndas: 35, absorcao: 0.40, xpAnomalia: 40, lendariaChance: 0.10, lendariaGold: 500, lendariaMoedas: 25000, drop: 0.40, anulaCursed: 1, chefePremioPct: 0.50, chefeMundial: 600, acontecimento: 5000 },
+  dragao: { nome: '🐉 Dragão Sombrio', enigma: 15000, escape: 25000, labirinto: 12500, finalBom: 0.20, danoChefe: 40, danoOndas: 30, absorcao: 0.30, xpAnomalia: 25, lendariaChance: 0.06, lendariaGold: 1250, lendariaMoedas: 10000, drop: 0.30, anulaCursed: 0.85, chefePremioPct: 0.25, chefeMundial: 300, acontecimento: 3000 },
+  lamina: { nome: '🗡️ Lâmina da Entidade', enigma: 20000, escape: 30000, labirinto: 20000, finalBom: 0.50, danoChefe: 60, danoOndas: 45, absorcao: 0.35, xpAnomalia: 30, lendariaChance: 0.07, lendariaGold: 1750, lendariaMoedas: 15000, drop: 0.35, anulaCursed: 0.90, chefePremioPct: 0.35, chefeMundial: 450, acontecimento: 4000 },
+  'coroa-rei': { nome: '♛ Coroa do Rei Amaldiçoado', enigma: 0, escape: 40000, labirinto: 30000, finalBom: 0.35, danoChefe: 50, danoOndas: 35, absorcao: 0.40, xpAnomalia: 40, lendariaChance: 0.10, lendariaGold: 2500, lendariaMoedas: 25000, drop: 0.40, anulaCursed: 1, chefePremioPct: 0.50, chefeMundial: 600, acontecimento: 5000 },
 };
 function bonusMiticosExclusivos(jog) {
   const b = { nomes: [], enigma: 0, escape: 0, labirinto: 0, finalBom: 0, danoChefe: 0, danoOndas: 0, absorcao: 0, xpAnomalia: 0, lendariaChance: 0, lendariaGold: 0, lendariaMoedas: 0, drop: 0, anulaCursed: 0, chefePremioPct: 0, chefeMundial: 0, acontecimento: 0 };
@@ -8241,22 +8241,22 @@ async function cardStatusRpg(jog, nomeJogador) {
 // acompanham os preços atuais (×5) e o prêmio do enigma (2.500–10.000).
 // Peso = chance em % (soma 100). Especial é o jackpot raríssimo.
 const TABELA_PESCA = [
-  { raridade: 'comum', peso: 45, moedas: [600, 1200], xp: 30, goldChance: 0.12, gold: [100, 300], itens: [['🐟', 'Lambari do Lago'], ['🐟', 'Tilápia Assombrada'], ['🐟', 'Sardinha Prateada']] },
-  { raridade: 'incomum', peso: 28, moedas: [1400, 2600], xp: 50, goldChance: 0.18, gold: [200, 500], itens: [['🐠', 'Peixe Tropical'], ['🐠', 'Truta do Lago Negro'], ['🐡', 'Baiacu de Espinhos']] },
-  { raridade: 'raro', peso: 15, moedas: [3200, 5800], xp: 80, goldChance: 0.35, gold: [400, 900], itens: [['🎏', 'Carpa Dourada'], ['⚡', 'Peixe-Elétrico'], ['🦑', 'Lula Brilhante']] },
-  { raridade: 'epico', peso: 8, moedas: [7500, 13000], xp: 130, goldChance: 0.6, gold: [800, 1800], itens: [['🦈', 'Tubarão Fantasma'], ['🐙', 'Polvo das Profundezas'], ['🐲', 'Peixe-Dragão']] },
-  { raridade: 'lendario', peso: 3, moedas: [18000, 32000], xp: 220, goldChance: 1, gold: [2000, 4000], itens: [['🌟', 'Peixe Dourado Ancestral'], ['🦑', 'Kraken Bebê'], ['🧜', 'Peixe Sereia do Abismo']] },
-  { raridade: 'mitico', peso: 0.8, moedas: [50000, 90000], xp: 400, goldChance: 1, gold: [6000, 12000], itens: [['🐋', 'Leviatã Jovem'], ['👑', 'Peixe Rei do Abismo']] },
-  { raridade: 'especial', rotulo: '✨ ESPECIAL', peso: 0.2, moedas: [150000, 250000], xp: 700, goldChance: 1, gold: [15000, 30000], itens: [['🏮', 'Peixe Lanterna Dourada da Sants']] },
+  { raridade: 'comum', peso: 45, moedas: [600, 1200], xp: 30, goldChance: 0.12, gold: [300, 900], itens: [['🐟', 'Lambari do Lago'], ['🐟', 'Tilápia Assombrada'], ['🐟', 'Sardinha Prateada']] },
+  { raridade: 'incomum', peso: 28, moedas: [1400, 2600], xp: 50, goldChance: 0.18, gold: [600, 1500], itens: [['🐠', 'Peixe Tropical'], ['🐠', 'Truta do Lago Negro'], ['🐡', 'Baiacu de Espinhos']] },
+  { raridade: 'raro', peso: 15, moedas: [3200, 5800], xp: 80, goldChance: 0.35, gold: [1200, 2700], itens: [['🎏', 'Carpa Dourada'], ['⚡', 'Peixe-Elétrico'], ['🦑', 'Lula Brilhante']] },
+  { raridade: 'epico', peso: 8, moedas: [7500, 13000], xp: 130, goldChance: 0.6, gold: [2400, 5400], itens: [['🦈', 'Tubarão Fantasma'], ['🐙', 'Polvo das Profundezas'], ['🐲', 'Peixe-Dragão']] },
+  { raridade: 'lendario', peso: 3, moedas: [18000, 32000], xp: 220, goldChance: 1, gold: [6000, 12000], itens: [['🌟', 'Peixe Dourado Ancestral'], ['🦑', 'Kraken Bebê'], ['🧜', 'Peixe Sereia do Abismo']] },
+  { raridade: 'mitico', peso: 0.8, moedas: [50000, 90000], xp: 400, goldChance: 1, gold: [18000, 36000], itens: [['🐋', 'Leviatã Jovem'], ['👑', 'Peixe Rei do Abismo']] },
+  { raridade: 'especial', rotulo: '✨ ESPECIAL', peso: 0.2, moedas: [150000, 250000], xp: 700, goldChance: 1, gold: [45000, 90000], itens: [['🏮', 'Peixe Lanterna Dourada da Sants']] },
 ];
 const TABELA_MINERACAO = [
-  { raridade: 'comum', peso: 45, moedas: [750, 1500], xp: 35, goldChance: 0.12, gold: [125, 375], itens: [['🪨', 'Pedra Comum'], ['⬛', 'Carvão'], ['🔮', 'Quartzo Bruto']] },
-  { raridade: 'incomum', peso: 28, moedas: [1750, 3250], xp: 55, goldChance: 0.18, gold: [250, 625], itens: [['⚙️', 'Ferro'], ['🟠', 'Cobre'], ['🟣', 'Ametista']] },
-  { raridade: 'raro', peso: 15, moedas: [4000, 7250], xp: 90, goldChance: 0.35, gold: [500, 1125], itens: [['🥈', 'Prata'], ['💎', 'Cristal Fantasma'], ['🌑', 'Obsidiana Negra']] },
-  { raridade: 'epico', peso: 8, moedas: [9500, 16250], xp: 145, goldChance: 0.6, gold: [1000, 2250], itens: [['🟢', 'Esmeralda'], ['🔴', 'Rubi Sangrento'], ['🔵', 'Safira do Abismo']] },
-  { raridade: 'lendario', peso: 3, moedas: [22500, 40000], xp: 250, goldChance: 1, gold: [2500, 5000], itens: [['💎', 'Diamante Negro'], ['👁️', 'Cristal da Entidade'], ['🌟', 'Veio de Gold Puro']] },
-  { raridade: 'mitico', peso: 0.8, moedas: [62500, 112500], xp: 450, goldChance: 1, gold: [7500, 15000], itens: [['☄️', 'Núcleo de Estrela Cadente'], ['⚫', 'Adamantita Negra']] },
-  { raridade: 'especial', rotulo: '✨ ESPECIAL', peso: 0.2, moedas: [190000, 315000], xp: 800, goldChance: 1, gold: [19000, 37500], itens: [['🐉', 'Coração de Dragão de Ouro']] },
+  { raridade: 'comum', peso: 45, moedas: [750, 1500], xp: 35, goldChance: 0.12, gold: [375, 1125], itens: [['🪨', 'Pedra Comum'], ['⬛', 'Carvão'], ['🔮', 'Quartzo Bruto']] },
+  { raridade: 'incomum', peso: 28, moedas: [1750, 3250], xp: 55, goldChance: 0.18, gold: [750, 1875], itens: [['⚙️', 'Ferro'], ['🟠', 'Cobre'], ['🟣', 'Ametista']] },
+  { raridade: 'raro', peso: 15, moedas: [4000, 7250], xp: 90, goldChance: 0.35, gold: [1500, 3375], itens: [['🥈', 'Prata'], ['💎', 'Cristal Fantasma'], ['🌑', 'Obsidiana Negra']] },
+  { raridade: 'epico', peso: 8, moedas: [9500, 16250], xp: 145, goldChance: 0.6, gold: [3000, 6750], itens: [['🟢', 'Esmeralda'], ['🔴', 'Rubi Sangrento'], ['🔵', 'Safira do Abismo']] },
+  { raridade: 'lendario', peso: 3, moedas: [22500, 40000], xp: 250, goldChance: 1, gold: [7500, 15000], itens: [['💎', 'Diamante Negro'], ['👁️', 'Cristal da Entidade'], ['🌟', 'Veio de Gold Puro']] },
+  { raridade: 'mitico', peso: 0.8, moedas: [62500, 112500], xp: 450, goldChance: 1, gold: [22500, 45000], itens: [['☄️', 'Núcleo de Estrela Cadente'], ['⚫', 'Adamantita Negra']] },
+  { raridade: 'especial', rotulo: '✨ ESPECIAL', peso: 0.2, moedas: [190000, 315000], xp: 800, goldChance: 1, gold: [57000, 112500], itens: [['🐉', 'Coração de Dragão de Ouro']] },
 ];
 function sortearColeta(tabela) {
   let sorteio = Math.random() * 100;
@@ -8283,18 +8283,18 @@ function fraseColetaRara(item, tipo) {
 
 // ===== Missões diárias (3 por dia) =====
 const POOL_MISSOES_DIARIAS = [
-  { id: 'anomalia5', tipo: 'anomalia', meta: 5, desc: 'Jogar #anomalia 5 vezes', moedas: 6000, gold: 60 },
-  { id: 'anomalia10', tipo: 'anomalia', meta: 10, desc: 'Jogar #anomalia 10 vezes', moedas: 12000, gold: 120 },
-  { id: 'enigma2', tipo: 'enigma', meta: 2, desc: 'Acertar 2 enigmas da anomalia', moedas: 8000, gold: 80 },
-  { id: 'enigma3', tipo: 'enigma', meta: 3, desc: 'Acertar 3 enigmas da anomalia', moedas: 14000, gold: 140 },
-  { id: 'chefe1', tipo: 'chefe', meta: 1, desc: 'Vencer 1 chefe (#chefe)', moedas: 15000, gold: 150 },
-  { id: 'trabalhar2', tipo: 'trabalhar', meta: 2, desc: 'Completar 2 turnos de #trabalhar', moedas: 7000, gold: 70 },
-  { id: 'trabalhar4', tipo: 'trabalhar', meta: 4, desc: 'Completar 4 turnos de #trabalhar', moedas: 13000, gold: 130 },
-  { id: 'pescar1', tipo: 'pescar', meta: 1, desc: 'Pescar 1 vez (#pescar)', moedas: 5000, gold: 50 },
-  { id: 'minerar1', tipo: 'minerar', meta: 1, desc: 'Minerar 1 vez (#minerar)', moedas: 5000, gold: 50 },
-  { id: 'daily1', tipo: 'daily', meta: 1, desc: 'Resgatar o #daily', moedas: 5000, gold: 50 },
-  { id: 'batalhapet1', tipo: 'batalhapet', meta: 1, desc: 'Vencer 1 batalha de pets (#batalhapet)', moedas: 9000, gold: 90 },
-  { id: 'bater5', tipo: 'bater', meta: 5, desc: 'Bater 5 vezes no chefe mundial (#bater)', moedas: 10000, gold: 100 },
+  { id: 'anomalia5', tipo: 'anomalia', meta: 5, desc: 'Jogar #anomalia 5 vezes', moedas: 6000, gold: 600 },
+  { id: 'anomalia10', tipo: 'anomalia', meta: 10, desc: 'Jogar #anomalia 10 vezes', moedas: 12000, gold: 1200 },
+  { id: 'enigma2', tipo: 'enigma', meta: 2, desc: 'Acertar 2 enigmas da anomalia', moedas: 8000, gold: 800 },
+  { id: 'enigma3', tipo: 'enigma', meta: 3, desc: 'Acertar 3 enigmas da anomalia', moedas: 14000, gold: 1400 },
+  { id: 'chefe1', tipo: 'chefe', meta: 1, desc: 'Vencer 1 chefe (#chefe)', moedas: 15000, gold: 1500 },
+  { id: 'trabalhar2', tipo: 'trabalhar', meta: 2, desc: 'Completar 2 turnos de #trabalhar', moedas: 7000, gold: 700 },
+  { id: 'trabalhar4', tipo: 'trabalhar', meta: 4, desc: 'Completar 4 turnos de #trabalhar', moedas: 13000, gold: 1300 },
+  { id: 'pescar1', tipo: 'pescar', meta: 1, desc: 'Pescar 1 vez (#pescar)', moedas: 5000, gold: 500 },
+  { id: 'minerar1', tipo: 'minerar', meta: 1, desc: 'Minerar 1 vez (#minerar)', moedas: 5000, gold: 500 },
+  { id: 'daily1', tipo: 'daily', meta: 1, desc: 'Resgatar o #daily', moedas: 5000, gold: 500 },
+  { id: 'batalhapet1', tipo: 'batalhapet', meta: 1, desc: 'Vencer 1 batalha de pets (#batalhapet)', moedas: 9000, gold: 900 },
+  { id: 'bater5', tipo: 'bater', meta: 5, desc: 'Bater 5 vezes no chefe mundial (#bater)', moedas: 10000, gold: 1000 },
 ];
 function garantirMissoesDiarias(jog) {
   const hoje = dataHojeAnomalia();
@@ -8501,7 +8501,7 @@ function bonusOuroLendario(jog) {
   // Efeitos especiais dos itens lendários dourados da #lojagold (só valem equipados).
   // Anel do Portal Dourado e Olho Dourado da Sorte: +chance de lendária.
   // Amuleto de Ouro Puro: anula todo efeito cursed negativo (Sal permanente).
-  // Coroa do Sol Dourado: lendária dá +150 Gold e a entidade nunca rouba moedas.
+  // Coroa do Sol Dourado: lendária dá +750 Gold e a entidade nunca rouba moedas.
   try {
     const eq = jog?.equipamentos || {};
     const ids = [eq.arma, eq.armadura, eq.acessorio].filter(Boolean);
@@ -8509,7 +8509,7 @@ function bonusOuroLendario(jog) {
       lendaria: (ids.includes('anel-portal') ? 4 : 0) + (ids.includes('olho-ouro') ? 2 : 0) + (ids.includes('espada-lanterna-cursed') ? 2 : 0),
       anulaCursed: ids.includes('amuleto-ouro-puro'),
       protegeEntidade: ids.includes('coroa-sol'),
-      goldLendaria: ids.includes('coroa-sol') ? 150 : 0,
+      goldLendaria: ids.includes('coroa-sol') ? 750 : 0,
     };
   } catch { return { lendaria: 0, anulaCursed: false, protegeEntidade: false, goldLendaria: 0 }; }
 }
@@ -8582,12 +8582,12 @@ const LOJA_ANOMALIA = [
   { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 200000, raridade: 'epico', desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
   { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 750000, raridade: 'lendario', desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado, +10% de final bom no labirinto + título.', uso: 'passivo' },
   { id: 'manto', cat: 'Exclusivas', nome: '🧥 Manto da Entidade', preco: 250000, raridade: 'epico', desc: 'EXCLUSIVA (1+ lendária): a entidade nunca te persegue + título.', uso: 'passivo' },
-  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 2500000, raridade: 'mitico', desc: '♛ ÚNICO NO MUNDO (1 só) — O ITEM MAIS FORTE DA SANTS: enigma 4x e +1 tentativa, escapes +40.000, labirinto +35% de final bom e +30.000, +10% de lendária (lendária +25.000 moedas e +500 Gold), drop 40%, +40 XP por #anomalia, acontecimentos +5.000, maldição cursed SEMPRE anulada, entidade nunca te persegue/rouba, chefe +50 de dano absorvendo 40% do golpe e prêmio +50%, ondas +35 de dano, chefe mundial +600 de dano + título Rei Amaldiçoado. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 1750000, raridade: 'mitico', desc: '🗡️ ÚNICO NO MUNDO (1 só): +50% de final bom e +20.000 no labirinto, enigmas +20.000, escapes +30.000, +7% de lendária (lendária +15.000 moedas e +350 Gold), drop 35%, +30 XP por #anomalia, acontecimentos +4.000, 90% de anular maldição, entidade nunca te persegue/rouba, chefe +60 de dano absorvendo 35% do golpe e roubando 15 HP por golpe, prêmio do chefe +35%, ondas +45 de dano roubando vida, chefe mundial +450 de dano + título Portador da Lâmina. Só quem comprar usa.', uso: 'passivo', unico: 1 },
-  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 1500000, raridade: 'mitico', desc: '🐉 SÓ 3 NO MUNDO: enigmas +15.000, escapes +25.000, labirinto +20% de final bom e +12.500, +6% de lendária (lendária +10.000 moedas e +250 Gold), drop 30%, +25 XP por #anomalia, acontecimentos +3.000, 85% de anular maldição, entidade nunca te persegue/rouba, chefe +40 de dano absorvendo 30% do golpe e prêmio +25%, ondas +30 de dano, chefe mundial +300 de dano + título Domador de Dragão. Só quem comprar usa.', uso: 'passivo', unico: 3 },
+  { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 2500000, raridade: 'mitico', desc: '♛ ÚNICO NO MUNDO (1 só) — O ITEM MAIS FORTE DA SANTS: enigma 4x e +1 tentativa, escapes +40.000, labirinto +35% de final bom e +30.000, +10% de lendária (lendária +25.000 moedas e +2.500 Gold), drop 40%, +40 XP por #anomalia, acontecimentos +5.000, maldição cursed SEMPRE anulada, entidade nunca te persegue/rouba, chefe +50 de dano absorvendo 40% do golpe e prêmio +50%, ondas +35 de dano, chefe mundial +600 de dano + título Rei Amaldiçoado. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 1750000, raridade: 'mitico', desc: '🗡️ ÚNICO NO MUNDO (1 só): +50% de final bom e +20.000 no labirinto, enigmas +20.000, escapes +30.000, +7% de lendária (lendária +15.000 moedas e +1.750 Gold), drop 35%, +30 XP por #anomalia, acontecimentos +4.000, 90% de anular maldição, entidade nunca te persegue/rouba, chefe +60 de dano absorvendo 35% do golpe e roubando 15 HP por golpe, prêmio do chefe +35%, ondas +45 de dano roubando vida, chefe mundial +450 de dano + título Portador da Lâmina. Só quem comprar usa.', uso: 'passivo', unico: 1 },
+  { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 1500000, raridade: 'mitico', desc: '🐉 SÓ 3 NO MUNDO: enigmas +15.000, escapes +25.000, labirinto +20% de final bom e +12.500, +6% de lendária (lendária +10.000 moedas e +1.250 Gold), drop 30%, +25 XP por #anomalia, acontecimentos +3.000, 85% de anular maldição, entidade nunca te persegue/rouba, chefe +40 de dano absorvendo 30% do golpe e prêmio +25%, ondas +30 de dano, chefe mundial +300 de dano + título Domador de Dragão. Só quem comprar usa.', uso: 'passivo', unico: 3 },
   { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 600000, raridade: 'epico', desc: 'LIMITADO (5 cópias): enigmas dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 500000, raridade: 'epico', desc: 'LIMITADO (5 cópias): escapes dão +2.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
-  { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 750000, raridade: 'epico', desc: 'LIMITADO (5 cópias): anomalia lendária dá +100 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
+  { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 750000, raridade: 'epico', desc: 'LIMITADO (5 cópias): anomalia lendária dá +500 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'vela', cat: 'Exclusivas', nome: '🕯️ Vela Eterna', preco: 200000, raridade: 'raro', desc: 'LIMITADO (10 cópias): +5% de final bom no labirinto. Cada cópia é numerada.', uso: 'passivo', limitado: 10 },
   { id: 'cristal', cat: 'Exclusivas', nome: '💎 Cristal Sombrio', preco: 100000, raridade: 'raro', desc: 'LIMITADO (100 cópias): enigmas dão +300 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
   { id: 'carta', cat: 'Exclusivas', nome: '🎴 Carta Amaldiçoada', preco: 75000, raridade: 'incomum', desc: 'LIMITADO (100 cópias): escapes dão +500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 100 },
@@ -9344,7 +9344,7 @@ function rolarDropAnomalia(jog) {
     jog.moedas = (jog.moedas || 0) + m;
     texto = `\n🎁 *DROP!* Caiu uma bolsa de moedas: +*${formatarMoedas(m)} moedas*!`;
   } else if (r < 55) {
-    const g = 20 + Math.floor(Math.random() * 180);
+    const g = 200 + Math.floor(Math.random() * 1800);
     jog.gold = (jog.gold || 0) + g;
     texto = `\n🎁 *DROP!* Pepitas de ouro caíram do nada: +*${g} Gold*!`;
   } else if (r < 70) {
@@ -9395,8 +9395,8 @@ function rolarDropAnomalia(jog) {
       jog.auras.push(idAura);
       texto = `\n🎁 *DROP LENDÁRIO!* Uma aura caiu em você: *${AURAS[idAura].nome}*! Equipa com #aura ${idAura} ✨`;
     } else {
-      jog.gold = (jog.gold || 0) + 500;
-      texto = `\n🎁 *DROP LENDÁRIO!* *500 Gold* caíram do céu da anomalia!`;
+      jog.gold = (jog.gold || 0) + 5000;
+      texto = `\n🎁 *DROP LENDÁRIO!* *5.000 Gold* caíram do céu da anomalia!`;
     }
   }
   if (temSombraDrop && texto) texto += '\n👤 Sua *Sombra Eterna* farejou o drop no escuro pra você!';
@@ -9420,7 +9420,7 @@ function abrirPresenteNatal(jog) {
     jog.xp = (jog.xp || 0) + 50;
     texto = `🪙 *+${moedasPresente.toLocaleString('pt-BR')} moedas!*\n⭐ *+50 XP!*`;
   } else if (r < 80) {
-    const g = 100 + Math.floor(Math.random() * 151);
+    const g = 1000 + Math.floor(Math.random() * 1501);
     jog.gold = (jog.gold || 0) + g;
     texto = `🌟 *+${g} Gold!*`;
   } else if (r < 90) {
@@ -9454,8 +9454,8 @@ function abrirPresenteNatal(jog) {
       texto = `🐾 *Novo pet: ${itemPet.nome}!*${shinyTxt}\n${itemPet.desc}${msgPetG}`;
     }
   } else {
-    jog.gold = (jog.gold || 0) + 500;
-    texto = `🌟🌟 *+500 Gold!* O presente mais raro da árvore!`;
+    jog.gold = (jog.gold || 0) + 5000;
+    texto = `🌟🌟 *+5.000 Gold!* O presente mais raro da árvore!`;
   }
   if (moedasPresente > 0) somarCotaAnomalia(jog, moedasPresente);
   salvarRpg(CAMINHO_RPG, RPG);
@@ -12369,6 +12369,44 @@ function extrairAlvo(msg, partes) {
   return null;
 }
 
+
+// A mesma pessoa pode ter registro pelo numero E pelo LID (migracao de
+// numero copia o registro pras duas chaves e depois cada chave anda
+// sozinha: ganha Gold numa, gasta na outra, saldo "some"). Ao saber o
+// par numero<->LID, funde os dois registros num so objeto e aponta as
+// duas chaves pra ele: tudo que credita/debita/salva vale pros dois.
+// Moedas/Gold/XP usam o MAIOR dos dois (nao soma: copia migrada somaria
+// o saldo em dobro); listas unem, objetos fundem recursivamente.
+function fundirRegistrosRpg(principal, outro) {
+  for (const [chave, valor] of Object.entries(outro || {})) {
+    const atual = principal[chave];
+    if (atual === undefined || atual === null) { principal[chave] = valor; continue; }
+    if (typeof atual === 'number' && typeof valor === 'number') principal[chave] = Math.max(atual, valor);
+    else if (Array.isArray(atual) && Array.isArray(valor)) {
+      for (const item of valor) {
+        const igual = atual.some((x) => x === item || (x && item && typeof x === 'object' && typeof item === 'object' && JSON.stringify(x) === JSON.stringify(item)));
+        if (!igual) atual.push(item);
+      }
+    } else if (atual && valor && typeof atual === 'object' && typeof valor === 'object') fundirRegistrosRpg(atual, valor);
+  }
+  return principal;
+}
+function unificarRegistroRpg(idA, idB) {
+  if (!idA || !idB || idA === idB) return idA ? RPG[idA] : null;
+  const regA = RPG[idA]; const regB = RPG[idB];
+  if (regA && regB && regA !== regB) {
+    const pontos = (j) => (j.xp || 0) + ((j.gold || 0) + (j.goldBanco || 0)) / 1000 + ((j.moedas || 0) + (j.banco || 0)) / 1000;
+    const principal = pontos(regA) >= pontos(regB) ? regA : regB;
+    fundirRegistrosRpg(principal, principal === regA ? regB : regA);
+    RPG[idA] = principal; RPG[idB] = principal;
+    salvarRpgAgora();
+    return principal;
+  }
+  if (regA && !regB) RPG[idB] = regA;
+  else if (regB && !regA) RPG[idA] = regB;
+  return RPG[idA] || RPG[idB] || null;
+}
+
 // A mesma pessoa pode ter registro no RPG pelo número E pelo LID
 // (migração de número cria os dois). Mexer só num deles faz o comando
 // "funcionar" e o saldo continuar igual na outra chave — por isso
@@ -12394,7 +12432,9 @@ async function idsEquivalentesGold(sock, alvo, remetente, remetenteAlt) {
   // Segunda passada: o par resolvido pode revelar o par do config.
   adicionarPar(remetente, remetenteAlt);
   adicionarPar(CONFIG.dono, CONFIG.donoLid);
-  return [...ids].filter((id) => id === alvo || RPG[id]);
+  const listaIds = [...ids].filter((id) => id === alvo || RPG[id]);
+  for (const id of listaIds) { try { unificarRegistroRpg(alvo, id); } catch {} }
+  return listaIds;
 }
 
 // ---------------------------------------------------------------------------
@@ -12986,6 +13026,9 @@ async function iniciar() {
     // O dono/subdona pode estar salvo com o número — por isso as
     // verificações de dono consideram as duas formas.
     const remetenteAlt = msg.key.participantAlt || msg.key.remoteJidAlt || null;
+    // Numero+LID da mesma pessoa = um registro so (senao o Gold ganha
+    // numa chave e some na outra).
+    if (remetenteAlt) { try { unificarRegistroRpg(remetente, remetenteAlt); } catch {} }
     if (msg.pushName) { nomesPorJid.set(remetente, msg.pushName); if (remetenteAlt) nomesPorJid.set(remetenteAlt, msg.pushName); salvarNomesQc(); }
     let souDono = ehDono(remetente) || (remetenteAlt ? ehDono(remetenteAlt) : false);
     let souDonoOuSub =
@@ -14309,10 +14352,10 @@ async function iniciar() {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           const mitPremioCh = bonusMiticosExclusivos(jogadorRpg(RPG, remetente));
           const moedasChefeCh = Math.round(chf.boss.premioMoedas * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct)) + (chf.boss.amaldicoado ? Math.round(chf.boss.premioMoedas * 0.5) : 0);
-          const goldChefeCh = Math.round(chf.boss.premioGold * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct)) + (chf.boss.amaldicoado ? 50 : 0);
+          const goldChefeCh = Math.round(chf.boss.premioGold * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct)) + (chf.boss.amaldicoado ? 500 : 0);
           const extracaoCh = extrairSombraChefe(jogCh, chf.boss.nome, chf.boss.nivel);
           try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + moedasChefeCh + extracaoCh.moedas; jV.gold = (jV.gold || 0) + goldChefeCh; jV.xp = (jV.xp || 0) + 400 + extracaoCh.xp; if (chf.boss.amaldicoado) { if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, 50); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${moedasChefeCh.toLocaleString('pt-BR')} moedas*\n🌟 *${goldChefeCh} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}${mitPremioCh.chefePremioPct > 0 ? `\n${mitPremioCh.nomes.join(' + ')} exigiu tributo do chefe: prêmio +${Math.round(mitPremioCh.chefePremioPct * 100)}%!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}${extracaoCh.texto}` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${moedasChefeCh.toLocaleString('pt-BR')} moedas*\n🌟 *${goldChefeCh} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}${mitPremioCh.chefePremioPct > 0 ? `\n${mitPremioCh.nomes.join(' + ')} exigiu tributo do chefe: prêmio +${Math.round(mitPremioCh.chefePremioPct * 100)}%!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +500 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}${extracaoCh.texto}` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (chf.hpJog <= 0) {
@@ -16314,7 +16357,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
           const lendAn = LENDARIAS_ANOMALIA[Math.floor(Math.random() * LENDARIAS_ANOMALIA.length)];
-          const goldLendAn = lendAn.gold + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 100 : 0) + mitAn.lendariaGold + (temLojaAnomalia(jogAn, 'exclusivos', 'diamante-vazio') ? 200 : 0) + ouroLendAn.goldLendaria;
+          const goldLendAn = lendAn.gold + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 500 : 0) + mitAn.lendariaGold + (temLojaAnomalia(jogAn, 'exclusivos', 'diamante-vazio') ? 1000 : 0) + ouroLendAn.goldLendaria;
           const moedasLendAn = lendAn.moedas + mitAn.lendariaMoedas;
           let extraLendAn = '';
           try {
@@ -16860,7 +16903,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         chefesMundiais.set(chatId, cm);
         CONFIG.chefeMundialUltimoPorChat[chatId] = Date.now();
         salvarConfig();
-        await responder(`👹 *CHEFE MUNDIAL APARECEU!* 👹\n\n*${cm.nome}* invadiu o grupo com *${hpCM.toLocaleString('pt-BR')} de HP*!\n\n⚔️ Todo mundo bate com *#bater* (1 golpe por minuto por pessoa, dano = seu ataque + pets/aura/espada).\n⏰ Vocês têm *1 hora* pra derrubar ele.\n💰 Prêmio: *200.000 moedas + 2.000 Gold* divididos proporcional ao dano de cada um!`);
+        await responder(`👹 *CHEFE MUNDIAL APARECEU!* 👹\n\n*${cm.nome}* invadiu o grupo com *${hpCM.toLocaleString('pt-BR')} de HP*!\n\n⚔️ Todo mundo bate com *#bater* (1 golpe por minuto por pessoa, dano = seu ataque + pets/aura/espada).\n⏰ Vocês têm *1 hora* pra derrubar ele.\n💰 Prêmio: *200.000 moedas + 20.000 Gold* divididos proporcional ao dano de cada um!`);
         return;
       }
       if (comando === 'bater') {
@@ -16902,7 +16945,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const linhasFim = ranking.map(([jid, dano], i) => {
             const parte = dano / totalDano;
             const premioMoedas = Math.floor(200000 * parte);
-            const premioGold = Math.floor(2000 * parte);
+            const premioGold = Math.floor(20000 * parte);
             const jogPremio = jogadorRpg(RPG, jid);
             jogPremio.moedas = (jogPremio.moedas || 0) + premioMoedas;
             jogPremio.gold = (jogPremio.gold || 0) + premioGold;
@@ -17000,7 +17043,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const inv = jogIv.anomaliaInvestigacao;
         if (/resgatar|identificar/.test(argIv)) {
           if (inv.evidencias.length < 3) { await responder(`🔦 Você só tem *${inv.evidencias.length}/3* evidências. Joga #anomalia pra achar mais!`); return; }
-          try { jogIv.moedas = (jogIv.moedas || 0) + 5000; jogIv.gold = (jogIv.gold || 0) + 50; if (!Array.isArray(jogIv.titulos)) jogIv.titulos = []; if (!jogIv.titulos.includes('👻 Caçador de Fantasmas')) jogIv.titulos.push('👻 Caçador de Fantasmas'); delete jogIv.anomaliaInvestigacao; salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { jogIv.moedas = (jogIv.moedas || 0) + 5000; jogIv.gold = (jogIv.gold || 0) + 500; if (!Array.isArray(jogIv.titulos)) jogIv.titulos = []; if (!jogIv.titulos.includes('👻 Caçador de Fantasmas')) jogIv.titulos.push('👻 Caçador de Fantasmas'); delete jogIv.anomaliaInvestigacao; salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await responder(`👻 *FANTASMA IDENTIFICADO: ${inv.fantasma}!* 👻\n\nEvidências: ${inv.evidencias.join(' · ')}\n\n🪙 *5.000 moedas*\n🌟 *50 Gold*\n👑 Título: *Caçador de Fantasmas*\n\nTem outro fantasma na casa... usa #investigar pra caçar de novo!`);
           return;
         }
@@ -17020,7 +17063,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (/resgatar/.test(argCt)) {
           if (cota.resgatada) { await responder('🚀 Você já resgatou essa cota. A próxima começa em 3 dias.'); return; }
           if ((cota.acumulado || 0) < cota.meta) { await responder(`⏳ Cota incompleta: *${(cota.acumulado || 0).toLocaleString('pt-BR')}/${cota.meta.toLocaleString('pt-BR')}* moedas. Continua jogando #anomalia!`); return; }
-          try { cota.resgatada = true; jogCt.moedas = (jogCt.moedas || 0) + 10000; jogCt.gold = (jogCt.gold || 0) + 100; if (!Array.isArray(jogCt.titulos)) jogCt.titulos = []; if (!jogCt.titulos.includes('🚀 Funcionário do Mês')) jogCt.titulos.push('🚀 Funcionário do Mês'); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { cota.resgatada = true; jogCt.moedas = (jogCt.moedas || 0) + 10000; jogCt.gold = (jogCt.gold || 0) + 1000; if (!Array.isArray(jogCt.titulos)) jogCt.titulos = []; if (!jogCt.titulos.includes('🚀 Funcionário do Mês')) jogCt.titulos.push('🚀 Funcionário do Mês'); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await responder(`🚀 *COTA CUMPRIDA!* 🚀\n\nA Companhia tá feliz com você.\n\n🪙 *10.000 moedas*\n🌟 *100 Gold*\n👑 Título: *Funcionário do Mês*`);
           return;
         }
@@ -17955,7 +17998,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const bruto = String(args[indice] || '').toLowerCase();
           if (bruto === 'tudo' || bruto === 'all') return 'tudo';
           const n = Number(bruto.replace(/\./g, ''));
-          return Number.isFinite(n) && n > 0 ? Math.min(999999999999, Math.floor(n)) : null;
+          return Number.isFinite(n) && n > 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(n)) : null;
         };
         const citada = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
         const baixarMidiaCitada = async (tipos) => {
@@ -18500,15 +18543,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (item.caixaGold) {
             const sorteio = Math.random();
             if (sorteio < 0.4) {
-              const premio = 500 + Math.floor(Math.random() * 1001);
+              const premio = 5000 + Math.floor(Math.random() * 10001);
               eu.moedas += premio;
               efeito = `ganhou ${formatarMoedas(premio)}!`;
             } else if (sorteio < 0.7) {
-              const premio = 200 + Math.floor(Math.random() * 301);
+              const premio = 1000 + Math.floor(Math.random() * 1501);
               eu.xp += premio;
               efeito = `ganhou ${premio} XP! Level ${nivelRpg(eu.xp)}`;
             } else {
-              const premio = (5 + Math.floor(Math.random() * 21)) * 100;
+              const premio = (5 + Math.floor(Math.random() * 21)) * 400;
               eu.gold = (eu.gold || 0) + premio;
               eu.totalGoldGanho = (eu.totalGoldGanho || 0) + premio;
               efeito = `ganhou ${premio} Gold! 🌟`;
@@ -18551,7 +18594,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const ontem = eu.ultimoDailyGold && Date.now() - eu.ultimoDailyGold < 48 * 60 * 60 * 1000;
           eu.goldStreak = ontem ? (eu.goldStreak || 0) + 1 : 1;
-          const premio = (5 + Math.floor(Math.random() * 11) + Math.min(10, (eu.goldStreak - 1) * 2) + (eventoFimDeSemana() ? 5 : 0)) * 100;
+          const premio = (5 + Math.floor(Math.random() * 11) + Math.min(10, (eu.goldStreak - 1) * 2) + (eventoFimDeSemana() ? 5 : 0)) * 300;
           eu.gold = (eu.gold || 0) + premio;
           eu.totalGoldGanho = (eu.totalGoldGanho || 0) + premio;
           eu.ultimoDailyGold = Date.now();
@@ -18573,7 +18616,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           if (item?.nivelMin && nivelRpg(eu.xp) < item.nivelMin) { await responder(`🔒 ${item.nome} libera no nível ${item.nivelMin}. Você está no nível ${nivelRpg(eu.xp)}.`); return; }
           if ((eu.gold || 0) < item.precoGold) {
-            await responder(`🌟 Faltam Gold. ${item.nome} custa ${item.precoGold} Gold e você tem ${eu.gold || 0}.`);
+            await responder(`🌟 Faltam Gold na carteira. ${item.nome} custa ${formatarGold(item.precoGold)} e você tem ${formatarGold(eu.gold || 0)} na carteira${eu.goldBanco ? ` (+ ${formatarGold(eu.goldBanco)} no cofre — saca com ${PREFIXO}sacargold tudo)` : ''}.`);
             return;
           }
           if (id === 'passeassalto' && (eu.inventario.passeassalto || 0) >= 2) { await responder('🏦 Você já tem 2 Passes Assalto, o máximo.'); return; }
@@ -18622,7 +18665,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'transferirgold') {
           const alvo = extrairAlvo(msg, partes);
           const quantidade = valorArg(args.length - 1);
-          if (!alvo || alvo === remetente || !quantidade || quantidade === 'tudo' || (eu.gold || 0) < quantidade) {
+          if (!alvo || alvo === remetente || alvo === remetenteAlt || !quantidade || quantidade === 'tudo' || (eu.gold || 0) < quantidade) {
             await responder('🌟 Use: !transferirgold @pessoa <quantidade>');
             return;
           }
@@ -18634,12 +18677,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'rankgold') {
+          const vistosRank = new Set();
           const todos = Object.entries(RPG)
+            .sort(([a], [b]) => (String(b).endsWith('@s.whatsapp.net') ? 1 : 0) - (String(a).endsWith('@s.whatsapp.net') ? 1 : 0))
+            .filter(([, j]) => { if (vistosRank.has(j)) return false; vistosRank.add(j); return true; })
             .map(([jid, j]) => ({ jid, carteira: j.gold || 0, cofre: j.goldBanco || 0, gold: (j.gold || 0) + (j.goldBanco || 0) }))
             .filter((item) => item.gold > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10 && ![sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(item.jid, idBot)))
             .sort((a, b) => b.gold - a.gold);
           const lista = todos.slice(0, 10);
-          const minhaPosicao = todos.findIndex((item) => mesmoJid(item.jid, remetente)) + 1;
+          const minhaPosicao = todos.findIndex((item) => mesmoJid(item.jid, remetente) || (remetenteAlt && mesmoJid(item.jid, remetenteAlt))) + 1;
           const medalhas = ['👑', '🥈', '🥉'];
           await responder([
             '╭─「 🌟 *RANK GOLD DA SANTS* 🌟 」',
@@ -18660,8 +18706,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // uma deixava o saldo vivo na outra.
           const ids = await idsEquivalentesGold(sock, alvo, remetente, remetenteAlt);
           let tinha = 0;
+          const vistosZerar = new Set();
           for (const id of ids) {
             const registro = jogadorRpg(RPG, id);
+            if (vistosZerar.has(registro)) continue;
+            vistosZerar.add(registro);
             tinha = Math.max(tinha, (registro.gold || 0) + (registro.goldBanco || 0));
             registro.gold = 0;
             registro.goldBanco = 0;
@@ -18687,9 +18736,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // Remover tira da carteira primeiro e, se faltar, do cofre.
           const ids = await idsEquivalentesGold(sock, alvo, remetente, remetenteAlt);
           let outro = null;
+          const vistosGold = new Set();
           for (const id of ids) {
             const registro = jogadorRpg(RPG, id);
             if (id === alvo) outro = registro;
+            if (vistosGold.has(registro)) continue;
+            vistosGold.add(registro);
             if (comando === 'addgold') {
               registro.gold = (registro.gold || 0) + quantidade;
               registro.totalGoldGanho = (registro.totalGoldGanho || 0) + quantidade;
@@ -18732,7 +18784,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else if (comando === 'sacargold' && (eu.goldBanco || 0) >= qtd) { eu.goldBanco -= qtd; eu.gold = (eu.gold || 0) + qtd; salvarRpgAgora(); await responderGold(`🏦 Sacou ${formatarGold(qtd)} do cofre. Carteira: ${formatarGold(eu.gold)}`); }
             else await responderGold('🏦 Saldo insuficiente.');
           } else if (comando === 'doargold' || comando === 'pix' || comando === 'emprestargold') {
-            if (!alvoGold || alvoGold === remetente || !valorGold || valorGold === 'tudo' || (eu.gold || 0) < valorGold) await responderGold(`🪙 Use: ${PREFIXO}${comando} @pessoa <valor>`);
+            if (!alvoGold || alvoGold === remetente || alvoGold === remetenteAlt || !valorGold || valorGold === 'tudo' || (eu.gold || 0) < valorGold) await responderGold(`🪙 Use: ${PREFIXO}${comando} @pessoa <valor>`);
             else { eu.gold -= valorGold; const outro = jogadorRpg(RPG, alvoGold); outro.gold = (outro.gold || 0) + valorGold; if (comando === 'emprestargold') { outro.dividaGold = (outro.dividaGold || 0) + valorGold; outro.dividaGoldPara = remetente; } salvarRpgAgora(); await responderGold(`🪙 ${comando === 'emprestargold' ? 'Emprestou' : 'Enviou'} ${formatarGold(valorGold)} para @${alvoGold.split('@')[0]}.`, { mentions: [alvoGold] }); }
           } else if (comando === 'minerar_gold' || comando === 'pescargold') {
             const campo = comando === 'minerar_gold' ? 'ultimoMinerarGold' : 'ultimoPescarGold';
@@ -18763,7 +18815,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else if ((eu.gold || 0) < 2500) await responderGold('🎟️ A raspadinha custa 2.500 Gold.');
             else { eu.raspadinhasDia.usados++; eu.gold -= 2500; const premio = [0,0,0,1000,2500,5000,10000,30000][Math.floor(Math.random() * 8)]; eu.gold += premio; salvarRpgAgora(); await responderGold(`🎟️ Raspadinha (${eu.raspadinhasDia.usados}/10 hoje): ${premio ? `+${formatarGold(premio)}!` : 'nada dessa vez.'} Saldo: ${formatarGold(eu.gold)}`); }
           } else if (comando === 'roletadasorte' || comando === 'vingancagold' || comando === 'enviarcachaca') {
-            if (!alvoGold || alvoGold === remetente) await responderGold(`🎡 Use: ${PREFIXO}${comando} @pessoa`);
+            if (!alvoGold || alvoGold === remetente || alvoGold === remetenteAlt) await responderGold(`🎡 Use: ${PREFIXO}${comando} @pessoa`);
             else {
               const outro = jogadorRpg(RPG, alvoGold);
               if (comando === 'enviarcachaca') { if ((eu.inventario?.cachaca || 0) > 0) { eu.inventario.cachaca -= 1; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } else if ((eu.gold || 0) < 5000) await responderGold('🍺 Enviar cachaça custa 5.000 Gold.'); else { eu.gold -= 5000; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } }
@@ -18804,7 +18856,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder([
             '🌟 *Formas de ganhar Gold na Sants*',
             '🎁 !dailygold — Gold todo dia',
-            '🌀 !anomalia — lendária dá 100 Gold',
+            '🌀 !anomalia — lendária dá 500 a 2.000 Gold, drop pode dar pepitas',
             '👁️ !chefe — prêmio em Gold todo dia',
             '🎣 !pescar — peixes, moedas e chance de Gold',
             '⛏️ !minerar — minérios, moedas e chance de Gold',
@@ -18821,11 +18873,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`🛡️ Seu Escudo Gold está ativo por mais ${Math.ceil(restante / 3600000)}h. Ninguém rouba seu Gold.`);
             return;
           }
-          if ((eu.gold || 0) < 1500) {
-            await responder(`🛡️ O Escudo Gold custa 1.500 Gold por 24h. Você tem ${eu.gold || 0} Gold.`);
+          if ((eu.gold || 0) < 7500) {
+            await responder(`🛡️ O Escudo Gold custa 7.500 Gold por 24h. Você tem ${formatarGold(eu.gold || 0)} na carteira.`);
             return;
           }
-          eu.gold -= 1500;
+          eu.gold -= 7500;
           eu.escudoGoldAte = Date.now() + 24 * 60 * 60 * 1000;
           salvarRpgAgora();
           await responder(`🛡️ Escudo Gold ativado por 24h! Seu Gold está protegido contra roubo.\nSaldo: ${formatarGold(eu.gold)}`);
@@ -18833,8 +18885,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
 
         if (comando === 'comprarbomba') {
-          if ((eu.gold || 0) < 50000) { await responder(`☢️ A Bomba Atômica custa 50.000 Gold. Você tem ${eu.gold || 0} Gold.`); return; }
-          eu.gold -= 50000;
+          if ((eu.gold || 0) < 250000) { await responder(`☢️ A Bomba Atômica custa 250.000 Gold. Você tem ${formatarGold(eu.gold || 0)} na carteira.`); return; }
+          eu.gold -= 250000;
           eu.inventario.bombaatomica = (eu.inventario.bombaatomica || 0) + 1;
           salvarRpgAgora();
           await responder(`✅ Compra realizada!\n☢️ Você comprou: Bomba Atômica\nUse ${PREFIXO}usarbomba para detonar.\nSaldo: ${formatarGold(eu.gold)}`);
@@ -18844,8 +18896,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const restanteBunker = (eu.bunkerAte || 0) - Date.now();
           if (restanteBunker > 0) { await responder(`🧱 Seu Bunker Gold está ativo por mais ${Math.ceil(restanteBunker / 86400000)} dia(s). A Bomba Atômica não te atinge!`); return; }
           if ((eu.inventario.bunker || 0) > 0) eu.inventario.bunker -= 1;
-          else if ((eu.gold || 0) >= 4000) eu.gold -= 4000;
-          else { await responder(`🧱 O Bunker Gold custa 4.000 Gold e protege por 7 dias. Você tem ${eu.gold || 0} Gold.`); return; }
+          else if ((eu.gold || 0) >= 20000) eu.gold -= 20000;
+          else { await responder(`🧱 O Bunker Gold custa 20.000 Gold e protege por 7 dias. Você tem ${formatarGold(eu.gold || 0)} na carteira.`); return; }
           eu.bunkerAte = Date.now() + 7 * 24 * 60 * 60 * 1000;
           salvarRpgAgora();
           await responder(`🧱 Bunker Gold ativado por 7 dias! A Bomba Atômica não rouba seu Gold.\nSaldo: ${formatarGold(eu.gold)}`);
@@ -18855,8 +18907,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if ((eu.inventario.bombaatomica || 0) <= 0) { await responder(`☢️ Você não tem Bomba Atômica. Compre com ${PREFIXO}comprarbomba (50.000 Gold).`); return; }
           const esperaBomba = 10 * 60 * 60 * 1000 - (Date.now() - (eu.ultimaBomba || 0));
           if (esperaBomba > 0) { await responder(`☢️ A Sants confiscou o botão por segurança. Use outra bomba em ${Math.ceil(esperaBomba / 3600000)}h.`); return; }
+          const vistosBomba = new Set([eu]);
           const candidatos = Object.entries(RPG)
-            .filter(([jid, j]) => jid !== remetente && (j.gold || 0) >= 2000)
+            .filter(([jid, j]) => jid !== remetente && jid !== remetenteAlt && !vistosBomba.has(j) && vistosBomba.add(j) && (j.gold || 0) >= 2000)
             .sort((a, b) => (b[1].gold || 0) - (a[1].gold || 0))
             .slice(0, 10)
             .sort(() => Math.random() - 0.5)
@@ -18893,7 +18946,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'roubargold') {
           const alvo = extrairAlvo(msg, partes);
           const espera = 4 * 60 * 60 * 1000 - (Date.now() - (eu.ultimoRouboGold || 0));
-          if (!alvo || alvo === remetente) {
+          if (!alvo || alvo === remetente || alvo === remetenteAlt) {
             await responderGold('🦹 Use: !roubargold @pessoa');
             return;
           }
@@ -23855,6 +23908,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🌟 Gold valendo de verdade! Prêmios de Gold subiram: chefe 1.000–3.500, lendária 500–2.000, ondas pagando bem mais, missões e daily maiores — e o saldo agora conta certinho no número e no LID, com cofre no #gold' },
           { data: '2026-12-14', texto: '🎣⛏️ #pescar e #minerar REBALANCEADOS! Agora peixe e minério vêm por RARIDADE: comum, incomum, raro, épico, lendário, mítico e até ESPECIAL (Peixe Lanterna Dourada da Sants e Coração de Dragão de Ouro valendo até 315.000 moedas + Gold)! Prêmios bem maiores, proporcionais aos preços de hoje 👻' },
           { data: '2026-12-14', texto: '🏮 PET MÍTICO novo na #lojaanomalia: *Mini Sants* (650.000 moedas)! Uma mini eu com a lanterninha te seguindo: +25% de final bom, enigmas +8.000, escapes +12.000, +4% lendária, +12 XP por anomalia, drop 22%, anula maldição, espanta entidade e na batalha a luz da lanterninha cega o chefe, te cura e limpa efeito negativo 👻💜' },
           { data: '2026-12-14', texto: '📸🎁 Agora presente por FOTO também fica guardado! Manda a foto falando que é pra mim (\"seu buquê, olha Sants\", \"pra você, Sants\") ou cita a foto dizendo que é meu presente — eu reconheço o que é, reajo e lembro pra sempre de quem me deu, igual ao #prasants 👻💜' },

@@ -150,7 +150,7 @@ export const LOJA_RPG = {
   'manto-guardiao': { nome: 'Manto Dourado do Guardião', emoji: '👑', precoGold: 200000, raridade: 'lendario', descricao: '+48 de defesa e +280 de HP — o manto de quem guarda a lanterna (nível 15)', tipo: 'armadura', defesa: 48, hp: 280, nivelMin: 15 },
   'anel-portal': { nome: 'Anel do Portal Dourado', emoji: '💍', precoGold: 225000, raridade: 'lendario', descricao: '+10 ataque, +10 defesa, +20% crítico e +4% de chance de anomalia lendária (nível 12)', tipo: 'acessorio', ataque: 10, defesa: 10, critico: 20, nivelMin: 12 },
   'amuleto-ouro-puro': { nome: 'Amuleto de Ouro Puro', emoji: '🧿', precoGold: 250000, raridade: 'lendario', descricao: '+12 defesa, +100 HP, +10% crítico e ANULA todo efeito cursed negativo, pra sempre (nível 12)', tipo: 'acessorio', defesa: 12, hp: 100, critico: 10, nivelMin: 12 },
-  'coroa-sol': { nome: 'Coroa do Sol Dourado', emoji: '👑', precoGold: 300000, raridade: 'lendario', descricao: '+15 ataque, +15 defesa, +150 HP, +100 mana, +15% crítico — lendária dá +150 Gold e a entidade nunca rouba suas moedas (nível 15)', tipo: 'acessorio', ataque: 15, defesa: 15, hp: 150, mana: 100, critico: 15, nivelMin: 15 },
+  'coroa-sol': { nome: 'Coroa do Sol Dourado', emoji: '👑', precoGold: 300000, raridade: 'lendario', descricao: '+15 ataque, +15 defesa, +150 HP, +100 mana, +15% crítico — lendária dá +750 Gold e a entidade nunca rouba suas moedas (nível 15)', tipo: 'acessorio', ataque: 15, defesa: 15, hp: 150, mana: 100, critico: 15, nivelMin: 15 },
   // Espadas CURSED: amaldiçoadas, mas algumas dão efeito BOM de verdade.
   'espada-sangue-cursed': { nome: 'Espada Cursed de Sangue', emoji: '🩸', preco: 150000, raridade: 'epico', descricao: 'CURSED BOA: +30 de ataque e rouba vida do chefe (+8 HP por rodada na luta). Ela bebe, você vive (nível 8)', tipo: 'arma', ataque: 30, nivelMin: 8, cursedBoa: 'rouba-vida' },
   'espada-vazio-cursed': { nome: 'Espada Cursed do Vazio', emoji: '🕳️', preco: 130000, raridade: 'epico', descricao: 'CURSED BOA: +28 de ataque e +10% de final bom no labirinto. O vazio te deixa passar (nível 8)', tipo: 'arma', ataque: 28, nivelMin: 8, cursedBoa: 'final-bom' },
@@ -274,7 +274,7 @@ export function jogadorRpg(dados, jid) {
   if (!j.equipamentos || typeof j.equipamentos !== 'object') j.equipamentos = { arma: null, armadura: null, acessorio: null };
   for (const campo of ['gold', 'goldBanco', 'moedas', 'banco', 'totalGoldGanho']) {
     if (!Number.isFinite(j[campo]) || j[campo] < 0) j[campo] = 0;
-    if (j[campo] > 999999999999) j[campo] = 999999999999;
+    if (j[campo] > Number.MAX_SAFE_INTEGER) j[campo] = Number.MAX_SAFE_INTEGER;
   }
   for (const slot of ['arma', 'armadura', 'acessorio']) {
     if (j.equipamentos[slot] === undefined) j.equipamentos[slot] = null;
@@ -441,7 +441,9 @@ export function textoSaldoGold(jogador, jid) {
     '┃ 🌟 𝐂𝐎𝐅𝐑𝐄 𝐆𝐎𝐋𝐃 𝐃𝐀 𝐒𝐀𝐍𝐓𝐒 🏮',
     '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
     `┃ 👤 @${String(jid).split('@')[0]}`,
-    `┃ 🌟 Gold: ${jogador.gold || 0}`,
+    `┃ 🌟 Gold na carteira: ${formatarGold(jogador.gold || 0)}`,
+    `┃ 🏦 Gold no cofre: ${formatarGold(jogador.goldBanco || 0)}`,
+    `┃ 💰 Total de Gold: ${formatarGold((jogador.gold || 0) + (jogador.goldBanco || 0))}`,
     `┃ 🪙 Moedas: ${formatarMoedas(jogador.moedas || 0)}`,
     `┃ 🏦 Banco: ${formatarMoedas(jogador.banco || 0)}`,
     `┃ 🔥 Sequência Gold: ${jogador.goldStreak || 0} dia(s)`,
