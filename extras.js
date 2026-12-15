@@ -16,7 +16,12 @@ export const CLASSES_RPG = {
   cacador: { nome: 'Caçador de Sombras', emoji: '🔪', hp: 115, mana: 60, ataque: 16, defesa: 7, critico: 15, habilidade: 'Lâmina Sombria', hab: { tipo: 'dano', valor: 15, desc: '+15% de dano no chefe.' }, raridade: 'incomum' },
   guardiao: { nome: 'Guardião da Chama', emoji: '🕯️', hp: 130, mana: 90, ataque: 18, defesa: 10, critico: 10, habilidade: 'Chama que não Apaga', hab: { tipo: 'reducao', valor: 15, desc: 'A chama eterna que ele guarda envolve o corpo e queima quem chega perto: sofre 15% menos dano no chefe, nas ondas, no PvP e na arena.' }, raridade: 'raro' },
   medium: { nome: 'Médium', emoji: '👻', hp: 100, mana: 120, ataque: 18, defesa: 5, critico: 14, habilidade: 'Voz dos Mortos', hab: { tipo: 'lendaria', valor: 3, desc: '+3% de chance de anomalia lendária.' }, raridade: 'raro' },
-  ceifador: { nome: 'Ceifador', emoji: '💀', hp: 140, mana: 70, ataque: 19, defesa: 9, critico: 16, habilidade: 'Colheita Final', hab: { tipo: 'execucao', limiar: 25, valor: 50, desc: 'Inimigo com 25% ou menos de HP toma +50% de dano — a foice só desce pra terminar. Com a Foice da Alma, cada golpe mira o fio que prende a alma ao corpo: +8% de chance de crítico. E tem a PASSIVA Manto da Morte: quem já é a própria morte não teme maldição — 20% de chance de anular qualquer efeito negativo do chefe e efeito cursed antes de encostar nele. Vale no chefe, nas ondas, no PvP e na arena.', extra: [{ tipo: 'critico', valor: 8 }, { tipo: 'anulacursed', valor: 20 }] }, raridade: 'epico' },
+  // 👁️ Ceifador Caolho = Yuu Otosaka (Charlotte) depois de roubar os poderes
+  // do mundo inteiro e perder o olho direito. É a MESMA classe do antigo
+  // Ceifador (id 'ceifador' mantido: quem tinha, mantém — só que agora
+  // MÍTICA e com o Plunder fundido na Colheita Final). Não existe outra
+  // classe do Yuu: o 'charlotte-yuu' virou alias migrado pra cá.
+  ceifador: { nome: 'Ceifador Caolho', emoji: '👁️', hp: 162, mana: 135, ataque: 23, defesa: 12, critico: 19, habilidade: 'Plunder — Colheita Final', hab: { tipo: 'execucao', limiar: 25, valor: 50, desc: 'Yuu Otosaka atravessou o mundo roubando o poder de cada usuário que possuiu — e pagou com o olho direito. Virou lenda: o Ceifador Caolho. Com o Plunder, cada poder roubado é dele pra sempre: +8% de dano contra chefes e nas ondas, 30% de chance de anular efeito cursed e efeito negativo do chefe e 8% de chance de desviar de qualquer ataque. E a PASSIVA Colheita Final continua: inimigo com 25% ou menos de HP toma +50% de dano — o Ceifador Caolho só desce pra terminar o serviço. Vale no chefe, nas ondas, no PvP e na arena.', extra: [{ tipo: 'dano', valor: 8 }, { tipo: 'anulacursed', valor: 30 }, { tipo: 'esquiva', valor: 8 }] }, raridade: 'mitico' },
   filho: { nome: 'Filho da Entidade', emoji: '🌚', hp: 125, mana: 100, ataque: 17, defesa: 8, critico: 18, habilidade: 'Sussurro da Entidade', hab: { tipo: 'lendaria', valor: 5, desc: '+5% de chance de anomalia lendária.' }, raridade: 'epico' },
   rei: { nome: 'Rei Amaldiçoado', emoji: '👑', hp: 160, mana: 80, ataque: 21, defesa: 12, critico: 15, habilidade: 'Coroa da Maldição', hab: { tipo: 'reducao', valor: 25, desc: 'A coroa amaldiçoada protege o rei e cobra de quem ousa tocá-lo: sofre 25% menos dano, reflete 15% do dano recebido de volta no inimigo e causa +8% de dano. Vale no chefe, nas ondas, no PvP e na arena.', extra: [{ tipo: 'reflexao', valor: 15 }, { tipo: 'dano', valor: 8 }] }, raridade: 'lendario' },
   accelerator: { nome: 'Accelerator', emoji: '⚫', hp: 165, mana: 140, ataque: 24, defesa: 13, critico: 20, habilidade: 'Reflexão e Controle de Vetores', hab: { tipo: 'reflexao', valor: 50, desc: 'Reflete 50% do dano recebido de volta no inimigo e sofre 35% menos dano. Com o Controle Vetorial Ofensivo, ele inverte os vetores do ar e do solo pra esmagar o inimigo: +5% de dano. E tem a PASSIVA Campo Vetorial Automático: o cálculo roda sozinho, mesmo sem ele pensar — 25% de chance de anular qualquer efeito negativo do chefe e efeito cursed antes de encostar nele. Vale no chefe, nas ondas, no PvP e na arena. Nenhum vetor te alcança.', extra: [{ tipo: 'reducao', valor: 35 }, { tipo: 'dano', valor: 5 }, { tipo: 'anulacursed', valor: 25 }] }, raridade: 'mitico' },
@@ -168,13 +173,13 @@ export const CLASSES_RPG = {
   'frieren-flamme': { nome: 'Flamme, a Fundadora da Magia Humana', emoji: '🔥', hp: 154, mana: 140, ataque: 21, defesa: 11, critico: 17, habilidade: 'Análise da Magia Demoníaca', hab: { tipo: 'anulacursed', valor: 35, desc: 'Flamme passou a vida dissecando a magia dos demônios até criar a resposta perfeita pra ela: 35% de chance de anular efeito cursed e efeito negativo do chefe, e +15% de prêmio em enigmas.', extra: { tipo: 'enigma', valor: 15 } }, raridade: 'lendario' },
   'frieren-frieren': { nome: 'Frieren, a Maga de Mil Anos', emoji: '🌿', hp: 162, mana: 150, ataque: 23, defesa: 12, critico: 19, habilidade: 'Análise de Mil Anos', hab: { tipo: 'anulacursed', valor: 45, desc: 'Mil anos estudando magia: Frieren suprime a própria mana, lê qualquer feitiço como um livro aberto e desfaz maldição como quem desata um nó — 45% de chance de anular efeito cursed e efeito negativo do chefe, +20% de prêmio em enigmas e o Zoltraak aprimorado causa +14% de dano contra chefes e nas ondas. Pra ela, uma década de estudo é só um piscar de olhos.', extra: [{ tipo: 'enigma', valor: 20 }, { tipo: 'dano', valor: 14 }] }, raridade: 'mitico' },
   // 💫 Classes de Charlotte — poderes de adolescente, incompletos e com preço.
-  // Yuu mítico fica abaixo do Accelerator em tudo.
+  // O protagonista Yuu Otosaka é o Ceifador Caolho MÍTICO (id 'ceifador',
+  // lá em cima, abaixo do Accelerator em tudo) — sem classe duplicada dele.
   'charlotte-yusarin': { nome: 'Yusarin, a Idol Possuída', emoji: '🎤', hp: 114, mana: 90, ataque: 12, defesa: 7, critico: 11, habilidade: 'Show da Yusarin', hab: { tipo: 'enigma', valor: 12, desc: 'A idol que divide o corpo com a irmã falecida canta e a plateia inteira presta atenção: +12% de prêmio em enigmas.' }, raridade: 'comum' },
   'charlotte-misa': { nome: 'Misa Kurobane, a Pirocinética', emoji: '🔥', hp: 126, mana: 95, ataque: 16, defesa: 8, critico: 14, habilidade: 'Pirocinese da Misa', hab: { tipo: 'dano', valor: 10, desc: 'Misa assume o corpo da Yusa e ateia fogo em tudo que olha torto pra ela: +10% de dano contra chefes e nas ondas e +5% de crítico.', extra: { tipo: 'critico', valor: 5 } }, raridade: 'incomum' },
   'charlotte-joujirou': { nome: 'Joujirou Takajou, o Veloz', emoji: '💨', hp: 136, mana: 80, ataque: 18, defesa: 9, critico: 16, habilidade: 'Velocidade Sem Freio', hab: { tipo: 'esquiva', valor: 16, desc: 'Joujirou se move rápido demais pra parar — ele mira, dispara e torce pra não quebrar nada: 16% de chance de desviar de qualquer ataque e +6% de crítico.', extra: { tipo: 'critico', valor: 6 } }, raridade: 'raro' },
   'charlotte-nao': { nome: 'Nao Tomori, a Invisível', emoji: '📷', hp: 146, mana: 110, ataque: 20, defesa: 10, critico: 17, habilidade: 'Invisibilidade Seletiva', hab: { tipo: 'esquiva', valor: 20, desc: 'Nao some da vista de uma pessoa por vez — bem na hora do golpe: 20% de chance de desviar de qualquer ataque e +10% de dano contra chefes e nas ondas.', extra: { tipo: 'dano', valor: 10 } }, raridade: 'epico' },
   'charlotte-shunsuke': { nome: 'Shunsuke Otosaka, o Viajante do Tempo', emoji: '⏳', hp: 154, mana: 130, ataque: 21, defesa: 11, critico: 17, habilidade: 'Salto Temporal', hab: { tipo: 'anulacursed', valor: 35, desc: 'Shunsuke voltou no tempo tantas vezes que perdeu a visão salvando todo mundo: 35% de chance de anular efeito cursed e efeito negativo do chefe, e +15% de prêmio em enigmas.', extra: { tipo: 'enigma', valor: 15 } }, raridade: 'lendario' },
-  'charlotte-yuu': { nome: 'Yuu Otosaka, o Ladrão de Poderes', emoji: '💫', hp: 162, mana: 135, ataque: 23, defesa: 12, critico: 19, habilidade: 'Plunder', hab: { tipo: 'dano', valor: 16, desc: 'O poder do Yuu não é possuir corpos — é ROUBAR o poder de quem ele possui, pra sempre. Cada habilidade roubada vira dele: +16% de dano contra chefes e nas ondas, 30% de chance de anular efeito cursed e efeito negativo do chefe e 8% de chance de desviar de qualquer ataque. Ele atravessou o mundo roubando poderes pra ninguém mais ser caçado.', extra: [{ tipo: 'anulacursed', valor: 30 }, { tipo: 'esquiva', valor: 8 }] }, raridade: 'mitico' },
   // 🇧🇷 Classes de Sense Life (mangá brasileiro do Glitch Tellend) — Tributos
   // nascem do desejo positivo de quem morreu; Dívidas, do ódio e da maldição.
   // Diego mítico se adapta a tudo, mas fica abaixo do Accelerator em tudo.
@@ -203,8 +208,12 @@ export const CLASSES_RPG = {
 // enigma (+valor% no prêmio de enigma), anulacursed (valor% de anular efeito cursed negativo),
 // critico (+valor% de chance de crítico), dominio-sombras (Necromante: valor% de
 // chance dos soldados causarem +50% de dano na rodada — Domínio do Monarca).
+// Ids antigos de classe que viraram outra classe (migração sem perder
+// progressão): o Yuu de Charlotte virou o Ceifador Caolho (id 'ceifador').
+export const ALIAS_CLASSE_RPG = { 'charlotte-yuu': 'ceifador' };
+export function idClasseRpg(id) { return ALIAS_CLASSE_RPG[id] || id; }
 export function efeitosHabilidadeClasse(jogador) {
-  const c = CLASSES_RPG[jogador?.classe];
+  const c = CLASSES_RPG[idClasseRpg(jogador?.classe)];
   if (!c?.hab) return [];
   const ef = [{ tipo: c.hab.tipo, valor: c.hab.valor, limiar: c.hab.limiar }];
   for (const e of [].concat(c.hab.extra || [])) ef.push({ tipo: e.tipo, valor: e.valor, limiar: e.limiar });
@@ -214,7 +223,7 @@ export function bonusHabilidadeClasse(jogador, tipo) {
   return efeitosHabilidadeClasse(jogador).filter((e) => e.tipo === tipo).reduce((s, e) => s + (e.valor || 0), 0);
 }
 export function textoHabilidadeClasse(jogador) {
-  const c = CLASSES_RPG[jogador?.classe];
+  const c = CLASSES_RPG[idClasseRpg(jogador?.classe)];
   if (!c?.hab) return null;
   return `✨ *Habilidade:* ${c.habilidade} — ${c.hab.desc}`;
 }
@@ -936,6 +945,15 @@ export function jogadorRpg(dados, jid) {
   for (const slot of ['arma', 'armadura', 'acessorio']) {
     if (j.equipamentos[slot] === undefined) j.equipamentos[slot] = null;
   }
+  // Classe renomeada/fundida (Yuu -> Ceifador Caolho): migra o id antigo
+  // pra classe nova em uso, guardadas e rolagem pendente, sem duplicar.
+  if (ALIAS_CLASSE_RPG[j.classe]) j.classe = ALIAS_CLASSE_RPG[j.classe];
+  if (Array.isArray(j.classesGuardadas)) {
+    const vistasGuardadas = new Set();
+    j.classesGuardadas = j.classesGuardadas.map((id) => idClasseRpg(id))
+      .filter((id) => CLASSES_RPG[id] && id !== j.classe && !vistasGuardadas.has(id) && vistasGuardadas.add(id));
+  }
+  if (j.rolagemPendente && ALIAS_CLASSE_RPG[j.rolagemPendente.id]) j.rolagemPendente.id = ALIAS_CLASSE_RPG[j.rolagemPendente.id];
   if (!RACAS_RPG[j.raca]) { j.raca = RACA_INICIAL_RPG; j.racaEstagio = 1; j.racaNascimentoPendente = false; }
   if (!RACAS_RPG[j.racaNascimento]) j.racaNascimento = null;
   j.racaNascimentoPendente = j.racaNascimentoPendente === true && !!j.racaNascimento;
@@ -1065,7 +1083,7 @@ export function textoCarteira(jogador, jid) {
 
 export function estatisticasRpg(jogador) {
   const nivel = nivelRpg(jogador.xp || 0);
-  const classe = CLASSES_RPG[jogador.classe] || { hp: 100, mana: 50, ataque: 10, defesa: 5, critico: 10 };
+  const classe = CLASSES_RPG[idClasseRpg(jogador.classe)] || { hp: 100, mana: 50, ataque: 10, defesa: 5, critico: 10 };
   const stats = {
     nivel,
     hpMax: classe.hp + (nivel - 1) * 15,
@@ -1126,7 +1144,7 @@ export function textoPersonagemRpg(jogador, jid) {
   const stats = regenerarRpg(jogador);
   const stAn = jogador.anomaliaStats || {};
   const insAn = [(stAn.escapes || 0) >= 1, (stAn.escapes || 0) >= 3, (stAn.escapes || 0) >= 5, (stAn.enigmas || 0) >= 5, (stAn.lendarias || 0) >= 1, (stAn.jogadas || 0) >= 20].filter(Boolean).length;
-  const classe = CLASSES_RPG[jogador.classe];
+  const classe = CLASSES_RPG[idClasseRpg(jogador.classe)];
   const racaJog = racaDoJogador(jogador);
   const profissao = PROFISSOES_RPG[jogador.profissao];
   const equipamento = (slot) => {
