@@ -379,7 +379,7 @@ export function textoRacasRpg(jogador) {
     '',
     `Você é ${atual.raca.emoji} *${atual.nomeEstagio}* (estágio ${atual.estagio}/4 da raça ${atual.raca.nome})\nBônus agora: ${textoBonusRaca(atual.raca, atual.mult)}\n✨ *Suas habilidades da raça* (cumulativas, valem no #chefe/#ondas):\n${textoHabilidadesRaca(atual.id, atual.estagio)}`,
     '',
-    '🔺 *Evolução:* estágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — cada estágio multiplica TODOS os bônus E desbloqueia uma *habilidade temática nova* da raça (cumulativas: no estágio 4 são 4 habilidades lutando com você no #chefe/#ondas). Evolui com *#evoluirraca*. O teto é REI DEMÔNIO e equivalentes — acima disso, ninguém.',
+    '🔺 *Evolução:* estágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — cada estágio multiplica TODOS os bônus E desbloqueia uma *habilidade temática nova* da raça (cumulativas: no estágio 4 são 4 habilidades lutando com você no #chefe/#ondas). Evolui com *#evoluirraca*. Cada raça tem seu teto único (Arthur, Fenrir, Drácula, Lúcifer, The God...) — acima disso, ninguém.',
     custoTroca
       ? '🔄 *Trocar de raça* custa *500.000 moedas* e volta pro estágio 1 (a evolução antiga se perde).'
       : '🔄 *Sua 1ª troca de raça é GRÁTIS!* Depois dela, trocar custa *500.000 moedas*. Trocar volta pro estágio 1 (a evolução antiga se perde).',
