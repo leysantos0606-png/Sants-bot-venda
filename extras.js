@@ -177,8 +177,9 @@ export function rolarClasseAmaldicoada(natal = false) {
 
 // ---------------------------------------------------------------------------
 // RAÇAS do RPG: a pessoa ESCOLHE quem ela é (demônio, vampiro, elfo...) e
-// EVOLUI a raça em 4 estágios — teto é REI DEMÔNIO (acima do Lorde Demônio)
-// e equivalentes nas outras raças (nada de deus acima disso). Todo mundo já
+// EVOLUI a raça em 4 estágios — o último estágio é uma ENTIDADE ÚNICA com
+// nome próprio (Fenrir, Drácula, Lúcifer, Bahamut...); só Demônio (Rei
+// Demônio, acima do Lorde Demônio) e Elfo (Rei Elfo) mantêm o título de rei. Todo mundo já
 // nasce com a raça inicial (Humano); a 1ª troca de raça é GRÁTIS e as
 // seguintes custam CUSTO_TROCA_RACA_RPG (500.000 moedas), voltando pro
 // estágio 1 (a evolução antiga se perde). Evoluir pede nível + moedas
@@ -195,19 +196,19 @@ export const ESTAGIOS_RACA = [
   { nivel: 35, custo: 750000, mult: 3.8 },
 ];
 export const RACAS_RPG = {
-  humano: { nome: 'Humano', emoji: '🧑', raridade: 'comum', desc: 'Equilibrado em tudo: o humano que encara a anomalia de frente.', stats: { hp: 10, mana: 10, ataque: 1, defesa: 1, critico: 2 }, bonus: { enigma: 5, finalBom: 3, lendaria: 0.5 }, estagios: ['Humano', 'Humano Desperto', 'Caçador Amaldiçoado', 'Herói Lendário'] },
+  humano: { nome: 'Humano', emoji: '🧑', raridade: 'comum', desc: 'Equilibrado em tudo: o humano que encara a anomalia de frente.', stats: { hp: 10, mana: 10, ataque: 1, defesa: 1, critico: 2 }, bonus: { enigma: 5, finalBom: 3, lendaria: 0.5 }, estagios: ['Humano', 'Humano Desperto', 'Caçador Amaldiçoado', 'Arthur, o Herói Lendário'] },
   elfo: { nome: 'Elfo', emoji: '🧝', raridade: 'incomum', desc: 'Olhos antigos e passo leve: lê a anomalia antes dela acontecer.', stats: { hp: 0, mana: 25, ataque: 1, defesa: 0, critico: 4 }, bonus: { enigma: 10, finalBom: 5, esquiva: 5 }, estagios: ['Elfo', 'Elfo da Floresta Sombria', 'Alto Elfo', 'Rei Elfo'] },
-  lobisomem: { nome: 'Lobisomem', emoji: '🐺', raridade: 'incomum', desc: 'Fúria da lua cheia: bate forte, desvia e se cura lambendo as feridas.', stats: { hp: 15, mana: 0, ataque: 2, defesa: 0, critico: 3 }, bonus: { dano: 5, esquiva: 5, regen: 2 }, estagios: ['Lobisomem', 'Lobisomem Alfa', 'Alfa Ancestral', 'Rei Lobisomem'] },
-  fantasma: { nome: 'Fantasma', emoji: '👻', raridade: 'incomum', desc: 'Já morreu uma vez: o golpe atravessa, a lendária reconhece um dos seus.', stats: { hp: -10, mana: 20, ataque: 1, defesa: 0, critico: 2 }, bonus: { esquiva: 8, lendaria: 1, finalBom: 4 }, estagios: ['Fantasma', 'Espírito Vingativo', 'Espírito Ancestral', 'Rei Fantasma'] },
-  orc: { nome: 'Orc', emoji: '🪓', raridade: 'incomum', desc: 'Músculo e machado: HP de sobra, pancada pesada e pele que aguenta o tranco.', stats: { hp: 25, mana: 0, ataque: 2, defesa: 2, critico: -1 }, bonus: { dano: 5, reducao: 4 }, estagios: ['Orc', 'Orc Guerreiro', 'Orc Maior', 'Chefe de Guerra Orc'] },
-  ghoul: { nome: 'Ghoul', emoji: '🦑', raridade: 'raro', desc: 'Fome que regenera: quanto mais apanha, mais o kagune responde.', stats: { hp: 15, mana: 0, ataque: 2, defesa: 1, critico: 3 }, bonus: { regen: 3, dano: 5 }, estagios: ['Ghoul', 'Ghoul de Um Olho', 'Kakuja', 'Rei de Um Olho'] },
-  vampiro: { nome: 'Vampiro', emoji: '🧛', raridade: 'raro', desc: 'Sangue alheio vira vida própria: regenera e some do golpe.', stats: { hp: 10, mana: 15, ataque: 2, defesa: 1, critico: 4 }, bonus: { regen: 4, esquiva: 4 }, estagios: ['Vampiro', 'Vampiro Maior', 'Lorde Vampiro', 'Rei Vampiro'] },
-  kitsune: { nome: 'Kitsune', emoji: '🦊', raridade: 'raro', desc: 'Raposa de muitas caudas: esperteza pra enigma e corpo que nunca tá onde o golpe cai.', stats: { hp: 0, mana: 25, ataque: 1, defesa: 0, critico: 5 }, bonus: { enigma: 12, esquiva: 6, lendaria: 0.5 }, estagios: ['Kitsune de 1 Cauda', 'Kitsune de 3 Caudas', 'Kitsune de 6 Caudas', 'Rainha Kitsune de 9 Caudas'] },
-  slime: { nome: 'Slime', emoji: '🩵', raridade: 'epico', desc: 'Devora a maldição antes dela encostar e o corpo absorve o resto.', stats: { hp: 25, mana: 20, ataque: 1, defesa: 2, critico: 0 }, bonus: { anulacursed: 15, reducao: 5, enigma: 5 }, estagios: ['Slime', 'Slime Desperto', 'Lorde Demônio Slime', 'Rei Demônio Slime'] },
-  oni: { nome: 'Oni', emoji: '👹', raridade: 'epico', desc: 'Força bruta de montanha: HP de sobra e pancada que treme o chão.', stats: { hp: 30, mana: 0, ataque: 3, defesa: 1, critico: -2 }, bonus: { dano: 6, reducao: 5 }, estagios: ['Oni', 'Oni Vermelho', 'Lorde Oni', 'Rei Oni'] },
+  lobisomem: { nome: 'Lobisomem', emoji: '🐺', raridade: 'incomum', desc: 'Fúria da lua cheia: bate forte, desvia e se cura lambendo as feridas.', stats: { hp: 15, mana: 0, ataque: 2, defesa: 0, critico: 3 }, bonus: { dano: 5, esquiva: 5, regen: 2 }, estagios: ['Lobisomem', 'Lobo da Lua Cheia', 'Alfa Ancestral', 'Fenrir, o Alfa Primordial'] },
+  fantasma: { nome: 'Fantasma', emoji: '👻', raridade: 'incomum', desc: 'Já morreu uma vez: o golpe atravessa, a lendária reconhece um dos seus.', stats: { hp: -10, mana: 20, ataque: 1, defesa: 0, critico: 2 }, bonus: { esquiva: 8, lendaria: 1, finalBom: 4 }, estagios: ['Fantasma', 'Espírito Vingativo', 'Ceifador Espectral', 'Thanatos, Soberano dos Mortos'] },
+  orc: { nome: 'Orc', emoji: '🪓', raridade: 'incomum', desc: 'Músculo e machado: HP de sobra, pancada pesada e pele que aguenta o tranco.', stats: { hp: 25, mana: 0, ataque: 2, defesa: 2, critico: -1 }, bonus: { dano: 5, reducao: 4 }, estagios: ['Orc', 'Orc Guerreiro', 'Orc Maior', 'Grommash, o Quebra-Mundos'] },
+  ghoul: { nome: 'Ghoul', emoji: '🦑', raridade: 'raro', desc: 'Fome que regenera: quanto mais apanha, mais o kagune responde.', stats: { hp: 15, mana: 0, ataque: 2, defesa: 1, critico: 3 }, bonus: { regen: 3, dano: 5 }, estagios: ['Ghoul', 'Ghoul de Um Olho', 'Kakuja', 'Centopeia, o Olho Soberano'] },
+  vampiro: { nome: 'Vampiro', emoji: '🧛', raridade: 'raro', desc: 'Sangue alheio vira vida própria: regenera e some do golpe.', stats: { hp: 10, mana: 15, ataque: 2, defesa: 1, critico: 4 }, bonus: { regen: 4, esquiva: 4 }, estagios: ['Vampiro', 'Vampiro Maior', 'Nosferatu Ancestral', 'Drácula, o Lorde Eterno'] },
+  kitsune: { nome: 'Kitsune', emoji: '🦊', raridade: 'raro', desc: 'Raposa de muitas caudas: esperteza pra enigma e corpo que nunca tá onde o golpe cai.', stats: { hp: 0, mana: 25, ataque: 1, defesa: 0, critico: 5 }, bonus: { enigma: 12, esquiva: 6, lendaria: 0.5 }, estagios: ['Kitsune de 1 Cauda', 'Kitsune de 3 Caudas', 'Kitsune de 6 Caudas', 'Tamamo, a de Nove Caudas'] },
+  slime: { nome: 'Slime', emoji: '🩵', raridade: 'epico', desc: 'Devora a maldição antes dela encostar e o corpo absorve o resto.', stats: { hp: 25, mana: 20, ataque: 1, defesa: 2, critico: 0 }, bonus: { anulacursed: 15, reducao: 5, enigma: 5 }, estagios: ['Slime', 'Slime Desperto', 'Slime Demônio Desperto', 'Azathoth, o Devorador de Mundos'] },
+  oni: { nome: 'Oni', emoji: '👹', raridade: 'epico', desc: 'Força bruta de montanha: HP de sobra e pancada que treme o chão.', stats: { hp: 30, mana: 0, ataque: 3, defesa: 1, critico: -2 }, bonus: { dano: 6, reducao: 5 }, estagios: ['Oni', 'Oni Vermelho', 'Oni da Montanha', 'Shuten, o Oni Supremo'] },
   demonio: { nome: 'Demônio', emoji: '😈', raridade: 'epico', desc: 'Poder infernal puro: dano alto e a anomalia lendária sente o cheiro de enxofre.', stats: { hp: 15, mana: 15, ataque: 3, defesa: 1, critico: 3 }, bonus: { dano: 7, lendaria: 0.5 }, estagios: ['Demônio', 'Arquidemônio', 'Lorde Demônio', 'Rei Demônio'] },
-  'anjo-caido': { nome: 'Anjo Caído', emoji: '🪽', raridade: 'lendario', desc: 'Caiu do céu e trouxe a luz junto: a lendária e o final bom o reconhecem.', stats: { hp: 15, mana: 30, ataque: 2, defesa: 2, critico: 3 }, bonus: { lendaria: 1.5, finalBom: 6, dano: 5 }, estagios: ['Anjo Caído', 'Serafim Caído', 'Arcanjo Caído', 'Rei dos Caídos'] },
-  dragao: { nome: 'Dragão', emoji: '🐉', raridade: 'mitico', desc: 'Escama, garra e séculos de vida: o corpo mais duro e a pancada mais pesada.', stats: { hp: 30, mana: 10, ataque: 3, defesa: 3, critico: 2 }, bonus: { dano: 6, reducao: 8, finalBom: 4 }, estagios: ['Dragão Jovem', 'Dragão Adulto', 'Lorde Dragão', 'Rei Dragão'] },
+  'anjo-caido': { nome: 'Anjo Caído', emoji: '🪽', raridade: 'lendario', desc: 'Caiu do céu e trouxe a luz junto: a lendária e o final bom o reconhecem.', stats: { hp: 15, mana: 30, ataque: 2, defesa: 2, critico: 3 }, bonus: { lendaria: 1.5, finalBom: 6, dano: 5 }, estagios: ['Anjo Caído', 'Serafim Caído', 'Arcanjo Caído', 'Lúcifer, o Primeiro Caído'] },
+  dragao: { nome: 'Dragão', emoji: '🐉', raridade: 'mitico', desc: 'Escama, garra e séculos de vida: o corpo mais duro e a pancada mais pesada.', stats: { hp: 30, mana: 10, ataque: 3, defesa: 3, critico: 2 }, bonus: { dano: 6, reducao: 8, finalBom: 4 }, estagios: ['Dragão Jovem', 'Dragão Adulto', 'Dragão Ancião', 'Bahamut, o Ancestral Supremo'] },
 };
 
 // Habilidades temáticas da raça: cada estágio DESBLOQUEIA uma habilidade nova
@@ -225,7 +226,7 @@ export const HABILIDADES_RACAS_RPG = {
     { nome: 'Determinação', emoji: '💪', tipo: 'furia', chance: 100, valor: 15, limiar: 50, desc: 'com HP abaixo de 50%, seu dano sobe +15%' },
     { nome: 'Golpe Preciso', emoji: '🎯', tipo: 'golpe', chance: 30, valor: 25, desc: '30% de chance de acertar o ponto fraco: +25% de dano' },
     { nome: 'Segundo Fôlego', emoji: '🌬️', tipo: 'cura', chance: 25, valor: 6, desc: '25% de chance de recuperar o fôlego: cura 6% do HP máximo' },
-    { nome: 'Golpe Final do Herói Lendário', emoji: '⚔️', tipo: 'execucao', chance: 100, valor: 60, limiar: 35, desc: 'inimigo com HP abaixo de 35% toma +60% de dano do herói' },
+    { nome: 'Golpe Final de Arthur', emoji: '⚔️', tipo: 'execucao', chance: 100, valor: 60, limiar: 35, desc: 'inimigo com HP abaixo de 35% toma +60% de dano de Arthur, o Herói Lendário' },
   ],
   elfo: [
     { nome: 'Flecha Guiada', emoji: '🏹', tipo: 'golpe', chance: 35, valor: 25, desc: '35% de chance da flecha guiada acertar: +25% de dano' },
@@ -237,31 +238,31 @@ export const HABILIDADES_RACAS_RPG = {
     { nome: 'Garras da Lua', emoji: '🐺', tipo: 'golpe', chance: 35, valor: 25, desc: '35% de chance de rasgar com as garras: +25% de dano' },
     { nome: 'Fúria da Lua Cheia', emoji: '🌕', tipo: 'furia', chance: 100, valor: 25, limiar: 60, desc: 'com HP abaixo de 60%, a fúria sobe seu dano em +25%' },
     { nome: 'Uivo do Alfa', emoji: '🌙', tipo: 'enfraquecer', chance: 35, valor: 30, desc: '35% de chance do uivo intimidar o inimigo: dano dele cai 30% na rodada' },
-    { nome: 'Caçada do Rei Lobisomem', emoji: '👑', tipo: 'golpe', chance: 45, valor: 60, desc: '45% de chance da caçada real: +60% de dano' },
+    { nome: 'Caçada de Fenrir', emoji: '🐺', tipo: 'golpe', chance: 45, valor: 60, desc: '45% de chance da caçada de Fenrir, o Alfa Primordial: +60% de dano' },
   ],
   fantasma: [
     { nome: 'Toque Espectral', emoji: '👻', tipo: 'golpe', chance: 30, valor: 25, desc: '30% de chance do toque espectral gelar a alma: +25% de dano' },
     { nome: 'Atravessar', emoji: '🌫️', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance do golpe atravessar seu corpo espectral sem machucar' },
     { nome: 'Possessão', emoji: '😱', tipo: 'atordoar', chance: 25, valor: 100, desc: '25% de chance de possuir o inimigo por um instante: ele perde o ataque' },
-    { nome: 'Grito do Rei Fantasma', emoji: '👑', tipo: 'golpe', chance: 40, valor: 55, desc: '40% de chance do grito real: +55% de dano e o inimigo enfraquece', extra: { nome: 'Eco do Grito', emoji: '🌫️', tipo: 'enfraquecer', chance: 100, valor: 30, desc: 'dano do inimigo cai 30% na rodada' } },
+    { nome: 'Grito de Thanatos', emoji: '💀', tipo: 'golpe', chance: 40, valor: 55, desc: '40% de chance do grito de Thanatos, Soberano dos Mortos: +55% de dano e o inimigo enfraquece', extra: { nome: 'Eco do Grito', emoji: '🌫️', tipo: 'enfraquecer', chance: 100, valor: 30, desc: 'dano do inimigo cai 30% na rodada' } },
   ],
   orc: [
     { nome: 'Pancada Brutal', emoji: '🪓', tipo: 'golpe', chance: 35, valor: 25, desc: '35% de chance de pancada brutal: +25% de dano' },
     { nome: 'Pele de Couro Grosso', emoji: '🛡️', tipo: 'absorver', chance: 30, valor: 40, desc: '30% de chance da pele grossa absorver 40% do golpe recebido (e curar metade do absorvido)' },
     { nome: 'Grito de Guerra', emoji: '📣', tipo: 'enfraquecer', chance: 35, valor: 30, desc: '35% de chance do grito de guerra intimidar: dano do inimigo cai 30% na rodada' },
-    { nome: 'Fúria do Chefe de Guerra', emoji: '👑', tipo: 'furia', chance: 100, valor: 40, limiar: 60, desc: 'com HP abaixo de 60%, a fúria do chefe de guerra sobe seu dano em +40%' },
+    { nome: 'Fúria de Grommash', emoji: '🪓', tipo: 'furia', chance: 100, valor: 40, limiar: 60, desc: 'com HP abaixo de 60%, a fúria de Grommash, o Quebra-Mundos, sobe seu dano em +40%' },
   ],
   ghoul: [
     { nome: 'Kagune', emoji: '🦑', tipo: 'golpe', chance: 35, valor: 25, desc: '35% de chance do kagune atacar junto: +25% de dano' },
     { nome: 'Fome Regeneradora', emoji: '🩸', tipo: 'dreno', chance: 100, valor: 12, desc: 'sua fome drena o inimigo: cura 12% do dano que você causa' },
     { nome: 'Frenesi Kakuja', emoji: '😈', tipo: 'furia', chance: 100, valor: 30, limiar: 60, desc: 'com HP abaixo de 60%, o frenesi kakuja sobe seu dano em +30%' },
-    { nome: 'Banquete do Rei de Um Olho', emoji: '👑', tipo: 'dreno', chance: 100, valor: 25, desc: 'o banquete real drena forte: cura mais 25% do dano que você causa' },
+    { nome: 'Banquete da Centopeia', emoji: '🦑', tipo: 'dreno', chance: 100, valor: 25, desc: 'o banquete da Centopeia, o Olho Soberano, drena forte: cura mais 25% do dano que você causa' },
   ],
   vampiro: [
     { nome: 'Mordida', emoji: '🧛', tipo: 'dreno', chance: 100, valor: 15, desc: 'você morde e drena o sangue: cura 15% do dano que você causa' },
     { nome: 'Névoa de Sangue', emoji: '🌫️', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance de virar névoa e o golpe recebido passar direto' },
     { nome: 'Dominação', emoji: '👁️', tipo: 'enfraquecer', chance: 40, valor: 35, desc: '40% de chance de dominar a mente do inimigo: dano dele cai 35% na rodada' },
-    { nome: 'Drenar do Rei Vampiro', emoji: '👑', tipo: 'dreno', chance: 100, valor: 30, desc: 'o drenar real: cura mais 30% do dano que você causa e rasga junto', extra: { nome: 'Garras Reais', emoji: '🩸', tipo: 'golpe', chance: 40, valor: 40, desc: '40% de chance de +40% de dano' } },
+    { nome: 'Drenar de Drácula', emoji: '🦇', tipo: 'dreno', chance: 100, valor: 30, desc: 'o drenar de Drácula, o Lorde Eterno: cura mais 30% do dano que você causa e rasga junto', extra: { nome: 'Garras das Trevas', emoji: '🩸', tipo: 'golpe', chance: 40, valor: 40, desc: '40% de chance de +40% de dano' } },
   ],
   kitsune: [
     { nome: 'Fogo Fátuo', emoji: '🔥', tipo: 'dot', chance: 35, valor: 8, desc: '35% de chance de deixar o inimigo queimando: -8 HP por rodada por 3 rodadas' },
@@ -273,13 +274,13 @@ export const HABILIDADES_RACAS_RPG = {
     { nome: 'Absorver', emoji: '🩵', tipo: 'absorver', chance: 35, valor: 50, desc: '35% de chance do corpo de slime absorver 50% do golpe recebido (e curar metade do absorvido)' },
     { nome: 'Corpo Gelatinoso', emoji: '🫧', tipo: 'escudo', chance: 35, valor: 8, desc: '35% de chance do corpo gelatinoso virar escudo: +8% do HP máximo de absorção' },
     { nome: 'Predador', emoji: '👄', tipo: 'dreno', chance: 100, valor: 20, desc: 'você devora parte do inimigo: cura 20% do dano que você causa' },
-    { nome: 'Devorar do Rei Demônio Slime', emoji: '👑', tipo: 'absorver', chance: 45, valor: 70, desc: '45% de chance de devorar o golpe recebido: absorve 70% dele (e cura metade do absorvido)' },
+    { nome: 'Devorar de Azathoth', emoji: '🌀', tipo: 'absorver', chance: 45, valor: 70, desc: '45% de chance de Azathoth, o Devorador de Mundos, devorar o golpe recebido: absorve 70% dele (e cura metade do absorvido)' },
   ],
   oni: [
     { nome: 'Clava de Ferro', emoji: '👹', tipo: 'golpe', chance: 35, valor: 30, desc: '35% de chance da clava de ferro esmagar: +30% de dano' },
     { nome: 'Pele de Oni', emoji: '🛡️', tipo: 'absorver', chance: 30, valor: 40, desc: '30% de chance da pele de oni absorver 40% do golpe recebido (e curar metade do absorvido)' },
     { nome: 'Rugido Oni', emoji: '📣', tipo: 'atordoar', chance: 25, valor: 100, desc: '25% de chance do rugido travar o inimigo: ele perde o ataque' },
-    { nome: 'Fúria do Rei Oni', emoji: '👑', tipo: 'furia', chance: 100, valor: 45, limiar: 60, desc: 'com HP abaixo de 60%, a fúria do rei oni sobe seu dano em +45%' },
+    { nome: 'Fúria de Shuten', emoji: '👹', tipo: 'furia', chance: 100, valor: 45, limiar: 60, desc: 'com HP abaixo de 60%, a fúria de Shuten, o Oni Supremo, sobe seu dano em +45%' },
   ],
   demonio: [
     { nome: 'Chamas Infernais', emoji: '🔥', tipo: 'dot', chance: 35, valor: 9, desc: '35% de chance das chamas infernais queimarem: -9 HP por rodada por 3 rodadas' },
@@ -291,13 +292,13 @@ export const HABILIDADES_RACAS_RPG = {
     { nome: 'Luz Caída', emoji: '✨', tipo: 'golpe', chance: 30, valor: 25, desc: '30% de chance da luz caída queimar: +25% de dano' },
     { nome: 'Asas Negras', emoji: '🪽', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance das asas negras te tirarem do golpe recebido' },
     { nome: 'Julgamento', emoji: '⚖️', tipo: 'enfraquecer', chance: 40, valor: 35, desc: '40% de chance do julgamento pesar no inimigo: dano dele cai 35% na rodada' },
-    { nome: 'Queda do Rei dos Caídos', emoji: '👑', tipo: 'golpe', chance: 45, valor: 60, desc: '45% de chance da queda real: +60% de dano e a luz te cura', extra: { nome: 'Luz que Cura', emoji: '💚', tipo: 'cura', chance: 100, valor: 6, desc: 'cura 6% do HP máximo' } },
+    { nome: 'Queda de Lúcifer', emoji: '🪽', tipo: 'golpe', chance: 45, valor: 60, desc: '45% de chance da queda de Lúcifer, o Primeiro Caído: +60% de dano e a luz te cura', extra: { nome: 'Luz que Cura', emoji: '💚', tipo: 'cura', chance: 100, valor: 6, desc: 'cura 6% do HP máximo' } },
   ],
   dragao: [
     { nome: 'Garras de Dragão', emoji: '🐉', tipo: 'golpe', chance: 35, valor: 30, desc: '35% de chance das garras rasgarem: +30% de dano' },
     { nome: 'Escamas Ancestrais', emoji: '🛡️', tipo: 'absorver', chance: 35, valor: 50, desc: '35% de chance das escamas absorverem 50% do golpe recebido (e curar metade do absorvido)' },
     { nome: 'Sopro de Fogo', emoji: '🔥', tipo: 'dot', chance: 40, valor: 12, desc: '40% de chance do sopro deixar queimando: -12 HP por rodada por 3 rodadas' },
-    { nome: 'Sopro do Rei Dragão', emoji: '👑', tipo: 'golpe', chance: 50, valor: 70, desc: '50% de chance do sopro real: +70% de dano e queimadura forte', extra: { nome: 'Chamas do Rei Dragão', emoji: '🔥', tipo: 'dot', chance: 100, valor: 20, desc: '-20 HP por rodada por 3 rodadas' } },
+    { nome: 'Sopro de Bahamut', emoji: '🐉', tipo: 'golpe', chance: 50, valor: 70, desc: '50% de chance do sopro de Bahamut, o Ancestral Supremo: +70% de dano e queimadura forte', extra: { nome: 'Chamas Ancestrais', emoji: '🔥', tipo: 'dot', chance: 100, valor: 20, desc: '-20 HP por rodada por 3 rodadas' } },
   ],
 };
 export function habilidadesRaca(racaOuId, estagio = 4) {

@@ -147,7 +147,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ 🧬 Sua raça (nasce Humano): demônio, vampiro, elfo... 1ª troca grátis, depois 500.000',
       '┃',
       '┃ ⌁ !evoluirraca',
-      '┃   ↳ 🔺 Evoluir a raça em 4 estágios até Rei Demônio e equivalentes',
+      '┃   ↳ 🔺 Evoluir a raça em 4 estágios até virar entidade única (Fenrir, Drácula, Lúcifer...)',
       '┃',
       '┃ ⌁ !equipar <item> / !equipamentos',
       '┃   ↳ Arma, armadura e acessório — vale na anomalia!',
