@@ -1708,6 +1708,96 @@ const ANOMALIAS = [
   '🏰 Você entrou num portal vermelho e a saída fechou atrás de você. Do outro lado, um exército de sombras marchava em silêncio absoluto.',
   '🖤 Uma voz grave ecoou do escuro, de milhares de gargantas ao mesmo tempo: meu monarca... e todas as sombras do quarto se ajoelharam.',
   '⚡ O ar cheirou a ozônio e uma adaga carregada de raios cravou na parede do seu lado, ainda estalando. Alguém tá caçando demônios por aqui.',
+  // 🎌 Mob Psycho 100
+  '👻 Um espírito verde e debochado flutua até seu ouvido e sussurra que seu corpo ficaria ótimo com ele no comando — você recua antes que ele tente possuir você.',
+  '📈 Um contador invisível surge sobre sua cabeça marcando 97%... cada passo seu racha o chão, e algo dentro de você está prestes a explodir.',
+  '🌱 Brócolis gigantes brotam das paredes pulsando como corações, e uma voz coletiva repete seu nome em coro, cada vez mais alto.',
+  '🪞 Seu reflexo no espelho sorri antes de você e levanta a mão primeiro; objetos ao redor começam a levitar em sua direção.',
+  // 🎌 Noragami
+  '🪙 Uma moeda de 5 ienes aparece no seu bolso sem explicação, e um número rabiscado na parede promete realizar qualquer desejo — por um preço.',
+  '👁️ Olhos gigantes se abrem nas sombras da rua, sussurrando seus piores pensamentos de volta para você com a sua própria voz.',
+  '🐈 Uma cauda translúcida balança atrás de você no reflexo da vitrine; seu corpo dorme em algum lugar, e algo fareja sua alma solta.',
+  '⛩️ Um santuário minúsculo feito à mão surge no beco, cercado de oferendas podres. Uma voz infantil pede para você rezar — e não parar nunca.',
+  // 🎌 Toilet-Bound Hanako-kun
+  '🚽 Do banheiro feminino vazio, alguém bate três vezes na porta da cabine e chama seu nome com uma voz de criança rindo.',
+  '✂️ Tesouras gigantes estalam no escuro do corredor, e uma voz pergunta se você quer um corte de cabelo — bem no pescoço.',
+  '🪜 Uma escada que não existia ontem surge no prédio, com degraus molhados de sangue que sobem para um andar que não está no mapa.',
+  '🐟 Você acorda com escamas nas pernas e barbatanas no lugar dos pés; de algum lugar, uma sereia canta chamando você para o fundo do mar.',
+  // 🎌 Dandadan
+  '👵 Uma velha de vestido vermelho surge no fim da rua gritando que quer suas bolas douradas — e ela corre mais rápido que qualquer carro.',
+  '🛸 Luzes giram no céu e seu corpo começa a flutuar em direção a um disco voador, enquanto vozes alienígenas discutem o que fazer com você.',
+  '🦀 Um caranguejo gigante com rosto humano emerge do esgoto cobrando pedágio em moedas de ouro para deixar você passar.',
+  '👁️ No espelho do banheiro, uma mulher de cabelos longuíssimos e boca rasgada sussurra perguntando se você a acha bonita.',
+  // 🎌 Chainsaw Man
+  '🪚 Um ronco de motosserra ecoa no beco, mas não há ninguém lá — só um rastro de sangue que termina numa porta que não existia ontem.',
+  '👁️ Uma mulher de olhos em espiral sorri do outro lado da rua e sussurra seu nome. Quando você pisca, ela sumiu, mas o cheiro de cachorro molhado ficou.',
+  '🔫 Às 3h33, todos os relógios da cidade param por um segundo e um som de tiro distante faz os pássaros caírem do céu.',
+  '🩸 Um gato com chifres te encara da janela e mia com voz humana: \'ela está ouvindo\'. O vidro amanhece riscado por dentro.',
+  // 🎌 Jujutsu Kaisen
+  '👁️ Um olho se abre na parede do seu quarto à meia-noite, pisca uma vez e some — mas a marca úmida continua lá de manhã.',
+  '🖐️ Você encontra um dedo mumificado enrolado em talismãs no fundo da gaveta. Você nunca guardou isso ali, e ele está quente.',
+  '🌑 A sombra do poste se descola do chão e late como dois cachorros antes de voltar ao lugar, como se nada tivesse acontecido.',
+  '🪑 Numa sala vazia, uma cadeira range sozinha e uma voz educada pergunta: \'você acha que eu sou uma pessoa?\'',
+  // 🎌 Re:Zero
+  '⏳ Você acorda no mesmo banco da praça pela terceira vez hoje. As mesmas pessoas, as mesmas falas — só você lembra das outras vezes.',
+  '🖤 Uma mão sombria sai do seu peito quando você tenta contar um segredo, apertando seu coração até as palavras morrerem.',
+  '🐋 Uma névoa espessa cobre a estrada e, lá no alto, algo imenso nada pelo céu cantando uma nota que apaga memórias.',
+  '🗡️ Uma garota de vestido preto sorri na feira e pergunta, educada demais, se você quer ver suas entranhas.',
+  // 🎌 Made in Abyss
+  '🕳️ Um buraco perfeitamente redondo apareceu no quintal durante a noite. De dentro dele sobe um cheiro de flores e um som de sinos distantes.',
+  '🎈 Um balão com uma carta amarrada desce do céu sem vento. A letra é a sua, mas a data é de daqui a dez anos — e a mensagem diz apenas \'não suba\'.',
+  '🐰 Algo peludo e gentil te observa da mata com olhos de gente. Quando você chama, ele responde com a voz da sua mãe.',
+  '⬇️ Ao descer a escada de casa, cada degrau pesa mais que o anterior e seu nariz começa a sangrar sem motivo.',
+  // 🎌 Tokyo Ghoul
+  '☕ Um café servido no Anteiku tem gosto de casa, mas o garçom de um olho só sussurra que você não deveria ter vindo hoje.',
+  '🐰 Uma máscara de coelho aparece pendurada na sua porta, ainda quente, com um bilhete: \'não conte pra CCG\'.',
+  '🧵 Você ouve o tilintar de quinques no beco e um garoto costurado ri no escuro, contando os seus dedos um por um.',
+  '👁️ Seu reflexo no espelho pisca com um olho vermelho que não é seu — e sorri um segundo depois de você.',
+  // 🎌 Parasyte
+  '✋ Sua mão direita coça por dentro, como se algo pequeno estivesse se virando pra te olhar.',
+  '👂 No silêncio da madrugada, você ouve uma vozinha educada vindo da sua própria mão: \'não durma ainda\'.',
+  '🪱 Um fio fino e brilhante tenta entrar pelo seu ouvido enquanto você cochila no ônibus — e recua quando você acorda.',
+  '🧠 O cachorro da vizinha late pra você sem parar, farejando algo na sua cabeça que não deveria estar ali.',
+  // 🎌 Hellsing
+  '🩸 Um homem de chapéu vermelho atravessa a parede da sua sala, sorri com dentes demais e some antes de você gritar.',
+  '✝️ Páginas da Bíblia caem do teto em espiral, e cada uma tem o seu nome escrito em tinta fresca.',
+  '🌕 A lua está vermelha demais esta noite, e os cachorros da rua uivam todos olhando pro mesmo telhado.',
+  '🧤 Fios invisíveis cortam o ar ao seu redor; um bule de chá se parte em fatias perfeitas sem ninguém tocar.',
+  // 🎌 Berserk
+  '🌑 A marca no seu pescoço arde e sangra sozinha: os mortos já sabem onde você vai dormir esta noite.',
+  '🥚 Um ovo de pedra com um rosto torto aparece na sua mochila, chorando um fio de sangue que não seca.',
+  '🦅 Um falcão branco pousa na sua janela e te encara como quem já decidiu o seu destino por você.',
+  '⚔️ Você ouve o arrastar de uma espada gigante demais pra qualquer homem no beco, e o som para bem atrás de você.',
+  // 🎌 Claymore
+  '🗡️ Uma guerreira de olhos prateados atravessa a vila sem dizer palavra. O cheiro de Yoma some do ar, mas ninguém dorme tranquilo naquela noite.',
+  '🌕 Na estrada, um viajante sorri com dentes demais. Quando você pisca, só restam pegadas fundas demais na lama e um silêncio errado.',
+  '⚔️ Uma espada gigante está cravada no chão como lápide. Ao redor, flores frescas — alguém ainda volta aqui para lembrar de quem caiu lutando.',
+  '👁️ Os olhos de um estranho brilham dourados por um segundo. Ele percebe que você notou... e sorri como se fosse um convite.',
+  // 🎌 Devilman Crybaby
+  '😈 Numa festa subterrânea, a música para por um segundo e todo mundo sorri ao mesmo tempo. Você decide ir embora antes do refrão.',
+  '🌕 A lua está enorme e vermelha demais. Na rua vazia, uma sombra com asas cruza o céu chorando — ou rindo, não dá para saber.',
+  '🏃 Uma corredora passa por você à noite, rápida demais para ser humana, deixando só o som de respiração e um rastro de poeira.',
+  '🕊️ Um rapaz loiro de olhar frio observa a cidade do alto de um prédio. Ele parece esperar algo que só ele sabe que vem.',
+  // 🎌 The Promised Neverland
+  '🏡 Um orfanato perfeito demais no meio da floresta: risadas, comida boa e um muro alto que ninguém pode passar. A Mama sorri e chama para o jantar.',
+  '🦉 Uma coruja pousa no telhado com um símbolo estranho no peito. Alguém, em algum lugar, está deixando pistas para quem quiser fugir.',
+  '🌲 Além do muro, a floresta respira. Pegadas enormes e antigas cruzam a trilha, mas nenhuma delas entra no orfanato... ainda.',
+  '🕰️ O relógio da casa marca a hora do teste diário. As crianças respondem sorrindo, sem saber que nota alta também é um perigo.',
+  // 🎌 Another
+  '🏫 Na turma 3-3, há uma carteira vazia que ninguém usa e uma aluna que ninguém enxerga. A chamada nunca bate com o número de alunos.',
+  '☂️ Chove em Yomiyama e uma garota de tapa-olho espera sozinha no ponto. Quando o ônibus chega, o motorista jura que não havia ninguém ali.',
+  '🪆 Na loja de bonecas do porão, uma boneca de vestido vermelho está virada para a parede. Você tem certeza de que ela estava de frente quando entrou.',
+  '📼 Uma fita antiga guarda a voz de um aluno de anos atrás contando como a turma sobreviveu. A gravação corta bem na parte mais importante.',
+  // 🎌 Tensei Shitara Slime
+  '🩵 Uma gosma azul saltitante aparece no seu caminho, te encara por dois segundos... e te oferece um cargo de ministro em Tempest. Você recusa com educação e ela some rindo.',
+  '🐉 Um rugido de dragão ecoa de dentro de uma caverna selada há 300 anos. Uma voz empolgada grita lá de dentro pedindo mangá emprestado.',
+  '💜 Um cheiro de comida queimada e roxa invade o corredor. Shion aparece com uma panela fumegante e um sorriso orgulhoso: "Prova, vai!" Você foge antes da primeira colherada.',
+  '🌳 A floresta inteira se curva quando você passa, como se um lorde demônio estivesse por perto. Os goblins sussurram seu nome com respeito — e um pouco de medo.',
+  // 🎌 Overlord
+  '💀 Um esqueleto de manto negro observa você do topo de uma colina, imóvel. Quando você pisca, ele sumiu — e deixou uma moeda de ouro de Nazarick no chão.',
+  '🖤 Uma mulher de asas negras e chifres te encara com um sorriso doce demais. "Você conhece o meu Ainz-sama?" Você nega rápido e sai de costas.',
+  '🦗 O chão congela sob seus pés e um inseto gigante de armadura azul sussurra com honra: "Um guerreiro digno..." Ele se curva e desaparece na nevasca.',
+  '🏰 Uma tumba colossal surge onde ontem só havia pasto. Nenhum aldeão ousa chegar perto: dizem que lá dentro, os mortos servem a um rei.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -1954,6 +2044,78 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🖤 A sombra perguntou: "Não sou magia nem milagre: sou a palavra que o Monarca diz e os mortos obedecem. O que sou?" (Solo Leveling)', respostas: ['ergam-se', 'ergam se', 'arise'], dica: 'Uma palavra só...' },
   { texto: '🚪 O portal perguntou: "Apareço do nada, ligo o mundo a uma dungeon e se ninguém fechar, os monstros saem. O que sou?" (Solo Leveling)', respostas: ['portal', 'gate', 'portao', 'portão'], dica: 'Caçadores entram por mim...' },
   { texto: '🌸 A caçadora perguntou: "Sinto o cheiro da mana dos outros, danço com a espada e sou a rank S mais forte da Coreia. Quem sou?" (Solo Leveling)', respostas: ['cha hae-in', 'cha haein', 'hae-in', 'haein'], dica: 'Ela dança lutando...' },
+  // 🎌 Mob Psycho 100
+  { texto: '🧠 Qual é o apelido do garoto psíquico cujo poder explode quando suas emoções chegam a 100%? (Mob Psycho 100)', respostas: ['mob', 'shigeo', 'shigeo kageyama'], dica: 'É uma palavra curta em inglês que também significa multidão.' },
+  { texto: '🕴️ Qual é o nome do mestre charlatão que não tem poder nenhum, mas resolve tudo na lábia? (Mob Psycho 100)', respostas: ['reigen', 'arataka reigen', 'reigen arataka'], dica: 'Ele se autoproclama a maior estrela psíquica do século XXI.' },
+  { texto: '👻 Como se chama o espírito verde debochado que vive tentando possuir corpos alheios? (Mob Psycho 100)', respostas: ['covinhas', 'dimple', 'ekubo'], dica: 'No Brasil, o nome dele é uma parte fofa do rosto.' },
+  // 🎌 Noragami
+  { texto: '🪙 Por quantos ienes o deus sem templo realiza qualquer trabalho? (Noragami)', respostas: ['5', 'cinco', '5 ienes', 'cinco ienes'], dica: 'É o valor da moeda da sorte no Japão.' },
+  { texto: '❄️ Qual é o nome do shinki loiro que vira uma katana nas mãos de Yato? (Noragami)', respostas: ['yukine', 'sekki'], dica: 'O nome dele lembra neve em japonês.' },
+  { texto: '⚔️ Qual deusa da guerra loira odeia Yato e comanda um clã inteiro de shinkis? (Noragami)', respostas: ['bishamon', 'bishamonten', 'veena'], dica: 'Ela também é chamada de Veena pelos íntimos.' },
+  // 🎌 Toilet-Bound Hanako-kun
+  { texto: '🚽 Quantas batidas na porta da cabine são necessárias para invocar o Hanako? (Toilet-Bound Hanako-kun)', respostas: ['3', 'tres', 'três', 'tres batidas', 'três batidas'], dica: 'É o número dos mistérios menos quatro.' },
+  { texto: '🌸 Qual é o nome da garota de tornozelos grossos que vira assistente do Hanako? (Toilet-Bound Hanako-kun)', respostas: ['nene', 'yashiro', 'nene yashiro'], dica: 'O nome dela também é o de uma planta aquática.' },
+  { texto: '👻 Qual é o nome do irmão gêmeo sombrio e cruel do Hanako? (Toilet-Bound Hanako-kun)', respostas: ['tsukasa', 'tsukasa yugi'], dica: 'Ele usa um quimono preto e adora brincar com os vivos.' },
+  // 🎌 Dandadan
+  { texto: '👵 Qual é o nome da velha fantasma obcecada pelas bolas douradas do Okarun? (Dandadan)', respostas: ['turbo vovo', 'turbo vovó', 'vovo turbo', 'vovó turbo', 'turbo granny'], dica: 'Ela é a lenda urbana mais rápida do Japão.' },
+  { texto: '🖐️ Qual é o nome da garota de mãos psíquicas gigantes que não acredita em alienígenas? (Dandadan)', respostas: ['momo', 'momo ayase', 'ayase'], dica: 'O nome dela também é o de uma fruta japonesa.' },
+  { texto: '👽 Qual é o nome da raça alienígena obcecada por bananas e órgãos reprodutores? (Dandadan)', respostas: ['serpo', 'serpos', 'serpoianos'], dica: 'Eles têm cabeças enormes e aparecem num disco voador.' },
+  // 🎌 Chainsaw Man
+  { texto: '🪚 Que demônio virou o coração de Denji depois de um contrato selado com sangue e um sonho simples? (Chainsaw Man)', respostas: ['pochita', 'demônio motosserra', 'demonio motosserra'], dica: 'Ele tinha forma de cachorrinho com uma serra na cabeça.' },
+  { texto: '👁️ Quem comanda a Segurança Pública e mantém todos os caçadores na coleira com um sorriso calmo? (Chainsaw Man)', respostas: ['makima'], dica: 'Os olhos dela têm anéis, como uma espiral.' },
+  { texto: '🦊 Qual demônio Aki invoca pedindo \'kon\' e oferecendo um pedaço do próprio corpo? (Chainsaw Man)', respostas: ['raposa', 'demônio raposa', 'demonio raposa'], dica: 'Ela aparece como uma cabeça gigante e adora o gosto do Aki.' },
+  // 🎌 Jujutsu Kaisen
+  { texto: '👁️ Que objeto amaldiçoado Yuji engoliu para salvar os amigos e virar o receptáculo do Rei das Maldições? (Jujutsu Kaisen)', respostas: ['dedo', 'dedo do sukuna', 'dedo amaldiçoado', 'dedo amaldicoado'], dica: 'São vinte deles espalhados pelo Japão.' },
+  { texto: '🌀 Qual técnica de Gojo mistura atração e repulsão para apagar tudo que toca, tingida de roxo? (Jujutsu Kaisen)', respostas: ['vazio roxo', 'roxo', 'murasaki'], dica: 'É a técnica secreta do clã Gojo, união do Azul e do Vermelho.' },
+  { texto: '🐺 Qual shikigami das Dez Sombras de Megumi nunca foi domado por ninguém na história do clã Zenin? (Jujutsu Kaisen)', respostas: ['mahoraga', 'general mahoraga'], dica: 'Ele se adapta a qualquer ataque e tem uma roda sobre a cabeça.' },
+  // 🎌 Re:Zero
+  { texto: '⏳ Qual habilidade faz Subaru voltar no tempo toda vez que morre, sem poder contar a ninguém? (Re:Zero)', respostas: ['retorno pela morte', 'return by death'], dica: 'Uma bruxa ciumenta não deixa ele falar sobre isso.' },
+  { texto: '💙 Qual das gêmeas oni de cabelo azul se apaixonou pelo Subaru e luta com uma maça de ferro? (Re:Zero)', respostas: ['rem'], dica: 'A irmã dela, de cabelo rosa, é bem menos gentil.' },
+  { texto: '🐋 Qual besta demoníaca gigante nada pelo céu apagando a existência de quem a névoa alcança? (Re:Zero)', respostas: ['baleia branca', 'baleia'], dica: 'Ela foi criada pela Bruxa da Gula.' },
+  // 🎌 Made in Abyss
+  { texto: '🎒 Como se chama a cidade construída na borda do abismo, de onde partem os exploradores? (Made in Abyss)', respostas: ['orth'], dica: 'Ela rodeia o buraco como um anel de casas e guindastes.' },
+  { texto: '🤍 Qual é a cor do apito dos exploradores lendários, o posto mais alto que existe? (Made in Abyss)', respostas: ['branco', 'apito branco'], dica: 'Dizem que ele é feito da alma de uma pessoa.' },
+  { texto: '🎭 Qual Apito Branco de máscara negra comanda a base Idofront e faz experimentos com crianças? (Made in Abyss)', respostas: ['bondrewd'], dica: 'Ele chama todo mundo de \'maravilhoso\' e troca de corpo como quem troca de roupa.' },
+  // 🎌 Tokyo Ghoul
+  { texto: '☕ Qual cafeteria de Tóquio serve ghouls e humanos sem que ninguém pergunte o que vai no café? (Tokyo Ghoul)', respostas: ['anteiku', 'cafe anteiku', 'café anteiku'], dica: 'É onde o Kaneki arruma emprego depois do acidente.' },
+  { texto: '👁️ Como chamam quem é metade humano e metade ghoul, com um olho de cada mundo? (Tokyo Ghoul)', respostas: ['meio-ghoul', 'meio ghoul', 'hibrido', 'híbrido'], dica: 'O Kaneki vira isso depois do transplante da Rize.' },
+  { texto: '🔢 De quanto em quanto o Kaneki conta pra trás pra aguentar a tortura do Jason? (Tokyo Ghoul)', respostas: ['1000 menos 7', 'mil menos sete', '1000-7', 'de 7 em 7'], dica: 'Começa em 1000 e vai subtraindo sempre o mesmo número.' },
+  // 🎌 Parasyte
+  { texto: '✋ Qual é o nome do parasita que mora na mão direita do Shinichi? (Parasyte)', respostas: ['migi'], dica: 'Significa \'direita\' em japonês.' },
+  { texto: '🧠 O que os parasitas tentam tomar do hospedeiro quando entram pelo ouvido ou pelo nariz? (Parasyte)', respostas: ['cerebro', 'cérebro', 'a cabeca', 'a cabeça'], dica: 'É o que o Migi não conseguiu alcançar a tempo.' },
+  { texto: '👶 Qual parasita resolve ter um filho humano pra entender o que é ser mãe? (Parasyte)', respostas: ['reiko', 'reiko tamura', 'tamura reiko', 'ryoko tamiya'], dica: 'Ela era professora do Shinichi.' },
+  // 🎌 Hellsing
+  { texto: '🩸 Qual vampiro da Organização Hellsing tem o nome de Drácula escrito ao contrário? (Hellsing)', respostas: ['alucard'], dica: 'Leia o nome dele de trás pra frente.' },
+  { texto: '✝️ Qual padre regenerador do Vaticano caça vampiros com baionetas abençoadas? (Hellsing)', respostas: ['anderson', 'alexander anderson', 'padre anderson'], dica: 'Ele pertence à Seção XIII, a Iscariotes.' },
+  { texto: '👮 Como o Alucard chama a Seras Victoria, a policial que ele transformou? (Hellsing)', respostas: ['draculina', 'policial', 'garota policial', 'police girl'], dica: 'É um apelido carinhoso de \'pequena Drácula\'.' },
+  // 🎌 Berserk
+  { texto: '⚔️ Como chamam o Guts por causa da armadura e da espada gigantesca que ele carrega? (Berserk)', respostas: ['espadachim negro', 'o espadachim negro', 'black swordsman'], dica: 'É o apelido que os apóstolos temem ouvir.' },
+  { texto: '🥚 Qual objeto em forma de ovo com rosto abre a porta pra Mão de Deus durante um eclipse? (Berserk)', respostas: ['behelit', 'beherit', 'behelit carmesim'], dica: 'Ele chora sangue quando o momento chega.' },
+  { texto: '🦅 Qual bando de mercenários o Griffith comandava antes do Eclipse? (Berserk)', respostas: ['bando do falcao', 'bando do falcão', 'bando do gaviao', 'bando do gavião'], dica: 'O símbolo deles voa alto e caça de cima.' },
+  // 🎌 Claymore
+  { texto: '🗡️ Como são chamadas as guerreiras meio-humanas, meio-Yoma, que caçam monstros com espadas gigantes? (Claymore)', respostas: ['claymore', 'claymores', 'as claymore'], dica: 'É o nome do anime e também da espada que elas carregam.' },
+  { texto: '👁️ Que nome recebem os monstros que devoram humanos e se disfarçam entre eles? (Claymore)', respostas: ['yoma', 'yomas'], dica: 'Começa com Y e as Claymores sentem o cheiro deles.' },
+  { texto: '🌙 Qual é o nome da Claymore lendária conhecida pelo sorriso, que protegeu Clare quando criança? (Claymore)', respostas: ['teresa', 'teresa do sorriso'], dica: 'Começa com T e era considerada a mais forte de sua geração.' },
+  // 🎌 Devilman Crybaby
+  { texto: '😈 Como Akira é chamado depois de se fundir com o demônio Amon mantendo o coração humano? (Devilman Crybaby)', respostas: ['devilman'], dica: 'É metade do título do anime.' },
+  { texto: '🕊️ Qual é o nome do melhor amigo de Akira, o loiro frio que o leva à festa onde tudo começa? (Devilman Crybaby)', respostas: ['ryo', 'ryo asuka'], dica: 'Três letras, começa com R.' },
+  { texto: '🌻 Como se chama a garota que acolhe Akira em casa e é o coração da história? (Devilman Crybaby)', respostas: ['miki', 'miki makimura'], dica: 'Começa com M e rima com o nome da corredora Miko.' },
+  // 🎌 The Promised Neverland
+  { texto: '🏡 Como as crianças chamam a mulher que cuida do orfanato Grace Field? (The Promised Neverland)', respostas: ['mama', 'isabella', 'mama isabella'], dica: 'É como chamam a mãe — em inglês, com quatro letras.' },
+  { texto: '🦉 Qual é o codinome de quem deixou pistas e livros para as crianças fugirem? (The Promised Neverland)', respostas: ['minerva', 'william minerva', 'james ratri'], dica: 'Nome de deusa romana da sabedoria, símbolo da coruja.' },
+  { texto: '🌻 Qual é o nome da garota de cabelo laranja que jura não deixar ninguém para trás? (The Promised Neverland)', respostas: ['emma'], dica: 'Quatro letras, começa com E.' },
+  // 🎌 Another
+  { texto: '👁️ Qual é o nome da garota de tapa-olho que a turma 3-3 finge que não existe? (Another)', respostas: ['mei', 'mei misaki', 'misaki mei'], dica: 'Três letras, começa com M.' },
+  { texto: '🏫 Qual turma da escola de Yomiyama carrega a maldição há 26 anos? (Another)', respostas: ['3-3', 'turma 3-3', 'classe 3-3', '3 3'], dica: 'Dois números iguais separados por um hífen.' },
+  { texto: '🎒 Como se chama o aluno transferido que chega no meio do ano e começa a fazer perguntas? (Another)', respostas: ['kouichi', 'kouichi sakakibara', 'sakakibara'], dica: 'Começa com K e o sobrenome é Sakakibara.' },
+  // 🎌 Tensei Shitara Slime
+  { texto: '🩵 Morri esfaqueado na rua e acordei como uma gosma azul sem olhos, mas com um sábio na cabeça. Quem sou eu? (Tensei Shitara Slime)', respostas: ['rimuru', 'rimuru tempest', 'satoru mikami'], dica: 'Ele vira o fundador de uma nação de monstros chamada Tempest.' },
+  { texto: '🐉 Fiquei selado numa caverna por 300 anos e dei meu nome de família a um slime. Quem sou eu? (Tensei Shitara Slime)', respostas: ['veldora', 'veldora tempest'], dica: 'É o Dragão da Tempestade, uma das quatro calamidades.' },
+  { texto: '💜 Sou a secretária oni de Rimuru, leal até a morte — e minha comida já quase matou o próprio chefe. Quem sou eu? (Tensei Shitara Slime)', respostas: ['shion'], dica: 'Ela carrega uma espada enorme e tem um chifre só.' },
+  // 🎌 Overlord
+  { texto: '💀 Fui um assalariado japonês viciado num jogo; quando os servidores fecharam, acordei preso no corpo de um esqueleto rei. Quem sou eu? (Overlord)', respostas: ['ainz', 'ainz ooal gown', 'momonga', 'suzuki satoru'], dica: 'Ele comanda a Grande Tumba de Nazarick.' },
+  { texto: '🖤 Sou a supervisora dos guardiões de Nazarick, apaixonada pelo meu mestre a ponto de ter um travesseiro com o rosto dele. Quem sou eu? (Overlord)', respostas: ['albedo'], dica: 'Ela tem asas negras, chifres e usa armadura completa em batalha.' },
+  { texto: '🩸 Sou a vampira guardiã dos três primeiros andares de Nazarick, de vestido vermelho e lança que bebe sangue. Quem sou eu? (Overlord)', respostas: ['shalltear', 'shalltear bloodfallen'], dica: 'Ela foi dominada por um item mundial e lutou contra o próprio mestre.' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3085,6 +3247,96 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Dentro da montanha, um formigueiro gigante pulsa como um coração. Formigas soldado passam por você carregando ossos de caçadores. No fundo, algo enorme se mexe: a rainha.', opcoes: ['👑 Ir até a rainha', '🔥 Tacar fogo no ninho'] },
     { texto: 'A rainha morreu... e o filho dela nasceu falando. Beru, a formiga negra de olhos roxos, parou na sua frente e perguntou, com voz de criança e fome de monstro: onde está o rei?', opcoes: ['🖤 Responder: sou eu', '⚔️ Lutar com o Beru'] },
   ] },
+  { titulo: '🧠 *ESCRITÓRIO ESPIRITUAL ASSOMBRADO* — Mob Psycho 100', passos: [
+    { texto: 'Você entra num escritório de exorcismo vazio. O telefone toca sozinho e uma voz pede socorro de dentro da gaveta trancada.', opcoes: ['📞 Atender o telefone', '🗄️ Arrombar a gaveta'] },
+    { texto: 'Objetos começam a levitar e girar ao seu redor. Um contador invisível marca 78% e subindo.', opcoes: ['🧘 Respirar fundo e se acalmar', '🏃 Correr para a porta'] },
+    { texto: 'Um espírito enorme bloqueia a saída, rindo com a sua própria voz. Ele oferece deixar você passar se entregar suas emoções.', opcoes: ['💥 Deixar o contador chegar a 100%', '🧂 Jogar sal exorcista nele'] },
+  ] },
+  { titulo: '⛩️ *MARGEM DISTANTE* — Noragami', passos: [
+    { texto: 'Você acorda na Margem Distante, onde os mortos caminham. Ayakashis farejam sua alma por todos os lados.', opcoes: ['🏃 Correr para a luz de um santuário', '🫥 Se esconder entre os espíritos'] },
+    { texto: 'Uma voz doce chama seu nome de dentro da névoa, prometendo devolver tudo que você perdeu em vida.', opcoes: ['👂 Seguir a voz', '🙉 Tampar os ouvidos e avançar'] },
+    { texto: 'Um deus de olhos azuis surge com uma katana brilhante e oferece cortar seu laço com este lugar — mas o corte pode doer.', opcoes: ['🪙 Pagar 5 ienes e aceitar o corte', '🚪 Procurar outra saída sozinho'] },
+  ] },
+  { titulo: '🏫 *ACADEMIA KAMOME À MEIA-NOITE* — Toilet-Bound Hanako-kun', passos: [
+    { texto: 'A escola está vazia e os corredores mudam de lugar. Do banheiro do terceiro andar, alguém bate três vezes na porta.', opcoes: ['🚽 Bater de volta três vezes', '🏃 Fugir pelo corredor escuro'] },
+    { texto: 'Uma escada molhada surge onde não havia nada, e degraus ensanguentados sobem para a escuridão.', opcoes: ['🪜 Subir a escada proibida', '🚪 Entrar na sala de aula ao lado'] },
+    { texto: 'Um garoto de boné flutua diante de você com uma faca na mão, sorrindo: ele pode conceder um desejo, por um preço.', opcoes: ['✨ Fazer um desejo', '🙅 Recusar e pedir só para sair'] },
+  ] },
+  { titulo: '🌀 *TÚNEL ASSOMBRADO DE KAMIGOEE* — Dandadan', passos: [
+    { texto: 'Você entra num túnel onde uma velha fantasma já levou dezenas de pessoas. Risadas ecoam das paredes molhadas.', opcoes: ['🔦 Avançar com a lanterna acesa', '🫣 Avançar no escuro, em silêncio'] },
+    { texto: 'Um disco voador paira sobre a saída do túnel e um feixe de luz varre o chão procurando por você.', opcoes: ['🏃 Correr em zigue-zague', '🧱 Se esconder atrás dos escombros'] },
+    { texto: 'A Turbo Vovó surge na sua frente exigindo uma corrida: se você perder, ela fica com algo seu para sempre.', opcoes: ['🏁 Aceitar a corrida', '🙏 Tentar negociar com oferendas'] },
+  ] },
+  { titulo: '🪚 *O BECO DO CONTRATO* — Chainsaw Man', passos: [
+    { texto: 'Você acorda num beco cheirando a sangue e gasolina. Um cachorrinho com serra na cabeça choraminga ao seu lado, ferido. Ao fundo, passos de terno se aproximam.', opcoes: ['🤝 Fazer um contrato com o cachorrinho', '🏃 Fugir pelo beco escuro'] },
+    { texto: 'O ronco da serra nasce no seu peito. Um demônio de carne podre bloqueia a saída, rindo com bocas demais. A corda no seu peito pulsa, esperando ser puxada.', opcoes: ['🪚 Puxar a corda e virar a motosserra', '🗣️ Tentar negociar com o demônio'] },
+    { texto: 'No fim do beco, uma porta vermelha range sozinha. Atrás dela, uma voz calma promete realizar qualquer sonho — por um preço que ela não diz qual é.', opcoes: ['🚪 Abrir a porta vermelha', '🙈 Ignorar a voz e voltar correndo'] },
+  ] },
+  { titulo: '🏫 *A ESCOLA AMALDIÇOADA* — Jujutsu Kaisen', passos: [
+    { texto: 'O corredor da escola se estica além do possível e as luzes piscam em ritmo de batimento cardíaco. Um talismã rasgado balança numa porta entreaberta.', opcoes: ['🚪 Entrar na sala do talismã', '🔦 Seguir o corredor sem fim'] },
+    { texto: 'Uma maldição de olhos demais bloqueia a escada, mastigando algo que sussurra seu nome. No chão, um dedo enrolado em papel pulsa como um coração.', opcoes: ['👊 Encarar a maldição de frente', '🖐️ Pegar o dedo pulsante'] },
+    { texto: 'No telhado, o céu virou um olho gigante que te observa. Uma figura de olhos vendados flutua sorrindo: \'quer que eu resolva isso, ou vai tentar sozinho?\'', opcoes: ['🌀 Pedir ajuda ao de olhos vendados', '💪 Resolver sozinho, do seu jeito'] },
+  ] },
+  { titulo: '🏰 *A MANSÃO QUE SE REPETE* — Re:Zero', passos: [
+    { texto: 'Você acorda numa mansão luxuosa pela quarta vez. Lá fora, o mesmo jardineiro corta a mesma roseira. Algo nesta casa vai te matar antes do amanhecer — de novo.', opcoes: ['🔍 Investigar a biblioteca proibida', '🛏️ Fingir que está tudo normal'] },
+    { texto: 'No corredor escuro, correntes tilintam e um chifre brilha na penumbra. Uma voz doce pergunta por que você cheira à bruxa.', opcoes: ['🗣️ Explicar tudo, sem mentir', '🏃 Correr para o jardim'] },
+    { texto: 'O amanhecer finalmente chega, mas a névoa cobre a estrada e um canto distante faz suas memórias tremerem. A carroça espera, com ou sem você.', opcoes: ['🐎 Pegar a carroça e fugir da névoa', '🌫️ Encarar o que canta na névoa'] },
+  ] },
+  { titulo: '🕳️ *A DESCIDA SEM VOLTA* — Made in Abyss', passos: [
+    { texto: 'O guindaste te desce para dentro do abismo e a luz do céu vira um círculo cada vez menor. Na parede, fósseis de criaturas impossíveis te encaram.', opcoes: ['⬇️ Continuar descendo sem olhar para cima', '🔦 Parar numa caverna lateral'] },
+    { texto: 'Um campo de flores brancas cobre o chão, mas algo enorme se move sob as pétalas, paciente. Seu apito treme no peito, como se reconhecesse o perigo.', opcoes: ['🌸 Atravessar as flores em silêncio', '🧗 Escalar a parede do abismo'] },
+    { texto: 'Uma base de pedra surge na névoa, com uma máscara negra esperando na porta, de braços abertos: \'maravilhoso... você chegou tão longe\'.', opcoes: ['🎭 Aceitar o convite da máscara', '🌫️ Sumir na névoa e seguir descendo'] },
+  ] },
+  { titulo: '☕ *O CAFÉ QUE NÃO FECHA* — Tokyo Ghoul', passos: [
+    { texto: 'Você entra numa cafeteria vazia à meia-noite. O sino da porta toca sozinho e todas as xícaras estão cheias de um café preto demais.', opcoes: ['☕ Beber um gole do café', '🚪 Voltar pra rua correndo'] },
+    { texto: 'Atrás do balcão, uma escada desce pra um porão onde algo respira devagar, no ritmo de quem conta pra trás.', opcoes: ['🕯️ Descer com a vela do balcão', '📢 Chamar pelo dono da cafeteria'] },
+    { texto: 'No fundo do porão, um garoto de cabelo branco está sentado numa cadeira, e os dedos dele estalam um por um.', opcoes: ['🤝 Sentar e conversar com ele', '🏃 Fugir sem olhar pra trás'] },
+  ] },
+  { titulo: '✋ *A MÃO QUE PENSA* — Parasyte', passos: [
+    { texto: 'Você acorda e sua mão direita está de pé na cama, com dois olhinhos te encarando. Ela diz que sentiu outro parasita por perto.', opcoes: ['👂 Ouvir o que a mão tem a dizer', '🧤 Enfiar a mão numa luva grossa'] },
+    { texto: 'No corredor escuro, uma silhueta alta espera imóvel. A cabeça dela começa a se abrir em pétalas de carne.', opcoes: ['🔪 Deixar sua mão virar lâmina', '🏃 Correr pra escada de incêndio'] },
+    { texto: 'Encurralado no telhado, o parasita pergunta, com voz calma demais, se você quer viver ou ser comido.', opcoes: ['🗣️ Negociar como um humano', '⚔️ Lutar junto com sua mão'] },
+  ] },
+  { titulo: '🏰 *A MANSÃO HELLSING* — Hellsing', passos: [
+    { texto: 'Você entra numa mansão inglesa onde os retratos têm os olhos riscados e um cheiro de pólvora mora nas paredes.', opcoes: ['🕯️ Subir a escadaria principal', '🚪 Descer pro porão trancado'] },
+    { texto: 'No porão, um caixão enorme está aberto e vazio. Pegadas de sangue levam até uma porta com um olho desenhado.', opcoes: ['👁️ Abrir a porta do olho', '✝️ Desenhar uma cruz na porta'] },
+    { texto: 'Um homem de óculos laranja ri no escuro e pergunta se você é um homem de verdade ou só mais um monstro.', opcoes: ['🗣️ Responder sem abaixar a cabeça', '🔫 Apontar a arma e atirar'] },
+  ] },
+  { titulo: '🌑 *O ECLIPSE* — Berserk', passos: [
+    { texto: 'O céu fica vermelho e o sol vira um buraco preto. Ao redor, rostos gigantes de pedra riem sem boca.', opcoes: ['⚔️ Sacar a espada e ficar de pé', '🙈 Fechar os olhos e rezar'] },
+    { texto: 'Uma escadaria de corpos leva até um falcão de asas negras que te chama pelo nome, com uma voz que você conhece.', opcoes: ['🦅 Subir e encarar o falcão', '🏃 Correr procurando os seus amigos'] },
+    { texto: 'A marca no seu pescoço sangra e todos os monstros viram a cabeça pra você ao mesmo tempo.', opcoes: ['🔥 Lutar até o amanhecer', '🌅 Apostar tudo na primeira luz'] },
+  ] },
+  { titulo: '🗡️ *A VILA DOS OLHOS PRATEADOS* — Claymore', passos: [
+    { texto: 'Você chega a uma vila onde ninguém sai de casa depois do pôr do sol. Uma guerreira de olhos prateados observa a praça em silêncio.', opcoes: ['🗡️ Seguir a guerreira de longe', '🏠 Bater na porta de uma casa acesa'] },
+    { texto: 'Um morador sorri demais e oferece comida, mas a sombra dele na parede tem chifres. A guerreira levou a mão à espada.', opcoes: ['⚔️ Ficar atrás da guerreira', '🕯️ Apagar a lamparina e correr'] },
+    { texto: 'O Yoma se revela e a batalha sacode a praça. A espada gigante voa e crava no chão bem na sua frente.', opcoes: ['🗡️ Puxar a espada e ajudar', '🌕 Gritar para distrair o monstro'] },
+  ] },
+  { titulo: '😈 *A FESTA ONDE OS DEMÔNIOS DANÇAM* — Devilman Crybaby', passos: [
+    { texto: 'Você desce as escadas de uma festa subterrânea. A música é alta, as luzes piscam e ninguém parece piscar de volta.', opcoes: ['🎵 Misturar-se à multidão', '🚪 Procurar uma saída lateral'] },
+    { texto: 'Um rapaz loiro te encara e sussurra que os demônios já estão entre nós. Ao redor, rostos começam a mudar de forma.', opcoes: ['🕊️ Ouvir o rapaz loiro', '🏃 Correr para a escada'] },
+    { texto: 'Uma figura com asas e chifres pousa entre você e as criaturas — e chora. Ela estende a mão para te tirar dali.', opcoes: ['😈 Segurar a mão do Devilman', '🌕 Esconder-se até a lua baixar'] },
+  ] },
+  { titulo: '🏡 *O MURO DE GRACE FIELD* — The Promised Neverland', passos: [
+    { texto: 'Você acorda num orfanato perfeito, com café da manhã farto e uma Mama sorridente. Mas ninguém nunca viu o que há além do muro.', opcoes: ['🌻 Brincar de pega-pega no jardim', '🌲 Espiar a floresta perto do muro'] },
+    { texto: 'À noite, um caminhão espera no portão e vozes estranhas falam do outro lado. A Mama conta as crianças com um sorriso calmo demais.', opcoes: ['🕯️ Seguir as vozes escondido', '📚 Procurar pistas nos livros da biblioteca'] },
+    { texto: 'A verdade aparece: o orfanato é uma fazenda e a fuga precisa ser hoje. Cordas, lençóis e coragem estão prontos junto ao muro.', opcoes: ['🧗 Escalar o muro com todos', '🦉 Seguir o símbolo da coruja na floresta'] },
+  ] },
+  { titulo: '🏫 *A TURMA 3-3 DE YOMIYAMA* — Another', passos: [
+    { texto: 'Você se transfere para a turma 3-3 no meio do ano. Todos são gentis demais — e uma garota de tapa-olho senta sozinha no fundo, ignorada por todos.', opcoes: ['👁️ Falar com a garota do tapa-olho', '📋 Perguntar à chefe da turma'] },
+    { texto: 'Acidentes estranhos começam a rondar a turma e ninguém quer explicar. Uma loja de bonecas no porão guarda respostas e um cheiro de poeira antiga.', opcoes: ['🪆 Descer à loja de bonecas', '📼 Procurar a fita do aluno antigo'] },
+    { texto: 'A verdade surge: há alguém a mais na turma, e a maldição só para quando o \'outro\' for encontrado. A foto antiga da turma está na sua mão.', opcoes: ['📸 Contar os rostos na foto antiga', '☂️ Seguir Mei até o ponto de ônibus'] },
+  ] },
+  { titulo: '🩵 *O LABIRINTO DE TEMPEST* — Tensei Shitara Slime', passos: [
+    { texto: 'Você entra nos túneis sob a cidade de Tempest. À esquerda, cheiro de comida roxa e fumaça; à direita, o som de martelos da forja dos anões.', opcoes: ['🍲 Seguir o cheiro da cozinha da Shion', '⚒️ Ir para a forja de Kaijin'] },
+    { texto: 'O corredor termina numa câmara de cristal onde um dragão colossal dorme atrás de uma barreira brilhante. Ele abre um olho e boceja.', opcoes: ['📚 Oferecer um mangá ao Veldora', '🤫 Passar de fininho sem acordar o dragão'] },
+    { texto: 'No fundo do labirinto, uma porta azul pulsa com magicula. Uma voz calma ecoa na sua mente: "Análise concluída. Escolha."', opcoes: ['🩵 Tocar a porta e confiar no Raphael', '⚔️ Empurrar a porta com a espada em punho'] },
+  ] },
+  { titulo: '💀 *A GRANDE TUMBA DE NAZARICK* — Overlord', passos: [
+    { texto: 'Você desce ao primeiro andar da tumba. À esquerda, um corredor cheira a sangue e rosas; à direita, o ar congela e estala sob seus pés.', opcoes: ['🩸 Seguir o cheiro de sangue da Shalltear', '❄️ Entrar no corredor congelado de Cocytus'] },
+    { texto: 'Uma arena subterrânea se abre diante de você. Nas arquibancadas, mortos-vivos silenciosos assistem. No centro, um trono vazio espera.', opcoes: ['👑 Sentar no trono e desafiar a tumba', '🚪 Procurar a saída pelos túneis laterais'] },
+    { texto: 'No décimo andar, uma porta dourada guarda o salão do trono. Uma voz grave ecoa: "Ajoelhe-se... ou prove seu valor."', opcoes: ['🙇 Ajoelhar-se diante do Rei Feiticeiro', '⚔️ Erguer a arma e provar seu valor'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -3413,6 +3665,64 @@ const EFEITOS_CURSED = [
   { nome: '📈 Level Up!', texto: 'Uma janela azul flutuou na sua frente: [Você subiu de nível!] O cansaço sumiu, o corpo ficou leve e a experiência entrou de uma vez.', tipo: 'ganha', acao: 'xp', valor: 500 },
   { nome: '🖤 Ergam-se!', texto: 'Você sussurrou a palavra e as sombras dos monstros caídos se levantaram pra te servir. Uma delas trouxe moedas do outro lado.', tipo: 'ganha', valor: 1400 },
   { nome: '🚪 Portal de Rank S', texto: 'Um portal rank S se abriu bem em cima de você e cuspiu tesouro de dungeon antes de fechar. Gold de caçador rank S não é pouca coisa.', tipo: 'ganha', acao: 'gold', valor: 2000 },
+  // 🎌 Mob Psycho 100
+  { nome: '👻 Possessão do Covinhas', texto: 'Covinhas possuiu seu corpo por uma tarde e gastou suas moedas em besteiras. Você acorda sem lembrar de nada — e mais pobre.', tipo: 'perde', valor: 1500 },
+  { nome: '💥 Despertar Psíquico', texto: 'Uma onda de energia psíquica atravessa seu corpo e sua mente se expande. Você sente seu poder crescer de verdade.', tipo: 'ganha', acao: 'xp', valor: 400 },
+  // 🎌 Noragami
+  { nome: '🍀 Bênção de Kofuku', texto: 'A deusa da pobreza sorriu para você... e, milagrosamente, o azar caiu em outra pessoa. Uma bolsa de moedas surge no seu caminho.', tipo: 'ganha', valor: 2200 },
+  { nome: '👁️ Sussurro do Ayakashi', texto: 'Um ayakashi sussurrou a noite toda no seu ouvido. Você acorda exausto, ferido e sem saber o que fez durante a madrugada.', tipo: 'perde', acao: 'dano', valor: 1 },
+  // 🎌 Toilet-Bound Hanako-kun
+  { nome: '🐟 Escamas de Sereia', texto: 'Você engoliu uma escama de sereia sem querer e passou a noite como peixe num aquário. Alguém cobrou caro pelo resgate.', tipo: 'perde', valor: 1200 },
+  { nome: '🍩 Donuts do Hanako', texto: 'Hanako compartilhou os donuts caseiros dele com você. O sabor de infância perdida restaura suas forças por completo.', tipo: 'ganha', acao: 'cura', valor: 1 },
+  // 🎌 Dandadan
+  { nome: '🟡 Bola Dourada Perdida', texto: 'Você perdeu algo muito importante numa confusão com espíritos e alienígenas. Recuperar vai custar caro — em moedas e em dignidade.', tipo: 'perde', valor: 2000 },
+  { nome: '🛸 Tecnologia Serpo', texto: 'Um fragmento de tecnologia alienígena caiu nas suas mãos e vale uma fortuna no mercado sobrenatural.', tipo: 'ganha', acao: 'gold', valor: 2000 },
+  // 🎌 Chainsaw Man
+  { nome: '🩸 Banquete da Power', texto: 'Power declara que você é seu servo e, em troca da \'honra\', joga um saco de moedas roubadas no seu colo.', tipo: 'ganha', valor: 1800 },
+  { nome: '👁️ Coleira da Makima', texto: 'Uma coleira invisível aperta seu pescoço e você obedece sem entender por quê, entregando parte das suas moedas a um estranho de terno.', tipo: 'perde', valor: 1500 },
+  // 🎌 Jujutsu Kaisen
+  { nome: '🎓 Aula do Gojo', texto: 'Gojo aparece do nada, te arrasta para um \'treino especial\' de cinco minutos e some — você volta exausto, mas muito mais experiente.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '🧵 Transfiguração Ociosa', texto: 'Uma mão costurada encosta no seu ombro e sua alma se contorce por um instante. Você acorda no chão, machucado e sem lembrar de nada.', tipo: 'perde', acao: 'dano', valor: 1 },
+  // 🎌 Re:Zero
+  { nome: '💙 Chá da Rem', texto: 'Rem prepara um chá perfeito e fica ao seu lado até você se sentir melhor. Você sai renovado, com uma poção a mais na mochila.', tipo: 'ganha', acao: 'pocao', valor: 1 },
+  { nome: '🗡️ Visita da Elsa', texto: 'Você sente um corte frio na barriga e uma risada suave atrás de você. Quando se vira, só há moedas faltando na sua bolsa.', tipo: 'perde', valor: 2200 },
+  // 🎌 Made in Abyss
+  { nome: '💎 Relíquia de Primeira Classe', texto: 'Você desenterra uma relíquia brilhante que nenhum explorador tinha visto. Um colecionador de Orth paga uma fortuna por ela.', tipo: 'ganha', valor: 2800 },
+  { nome: '⬆️ Maldição da Subida', texto: 'Você subiu rápido demais e a maldição do abismo cobrou: enjoo, sangramento e moedas escorrendo pelos dedos enquanto você desmaia.', tipo: 'perde', valor: 1600 },
+  // 🎌 Tokyo Ghoul
+  { nome: '☕ Café do Anteiku', texto: 'O café do Anteiku desce quente e estranhamente reconfortante. Você se sente em casa pela primeira vez em semanas.', tipo: 'ganha', valor: 1800 },
+  { nome: '🧵 Costura do Juuzou', texto: 'Você acorda com pontos vermelhos costurados no braço formando o número XIII. Dói só de olhar.', tipo: 'perde', acao: 'dano', valor: 1 },
+  // 🎌 Parasyte
+  { nome: '✋ Conselho do Migi', texto: 'Sua mão direita te ensina, com paciência de professor, exatamente onde o inimigo é fraco. Você aprende rápido.', tipo: 'ganha', acao: 'xp', valor: 400 },
+  { nome: '🪱 Fome Parasita', texto: 'Algo dentro de você acorda com fome no meio da noite e come suas economias sem pedir licença.', tipo: 'perde', valor: 1400 },
+  // 🎌 Hellsing
+  { nome: '🩸 Bolsa de Sangue Médico', texto: 'Você encontra uma bolsa de sangue etiquetada com o seu nome. Beber é nojento, mas o corpo agradece na hora.', tipo: 'ganha', acao: 'cura', valor: 1 },
+  { nome: '🌕 Noite de Lua Cheia', texto: 'A lua cheia chama todos os monstros da cidade pra rua, e você paga o preço de estar no caminho deles.', tipo: 'perde', valor: 2200 },
+  // 🎌 Berserk
+  { nome: '🧚 Pó de Fada do Puck', texto: 'Um pozinho brilhante cai sobre as suas feridas e elas se fecham coçando, como se nunca tivessem existido.', tipo: 'ganha', acao: 'pocao', valor: 2 },
+  { nome: '🌑 Marca do Sacrifício', texto: 'A marca no seu pescoço chama os espíritos da noite, e eles cobram pedágio em ouro pra te deixar em paz.', tipo: 'perde', acao: 'gold', valor: 2000 },
+  // 🎌 Claymore
+  { nome: '👁️ Olhar Dourado', texto: 'Seus olhos brilham dourados por um instante e o Yoma hesita. Você aproveita e foge com o bolso cheio.', tipo: 'ganha', valor: 2200 },
+  { nome: '🩸 Sangue de Yoma', texto: 'O sangue da criatura queima sua pele e a ferida demora a fechar. Você perde HP no caminho de volta.', tipo: 'perde', acao: 'dano', valor: 1 },
+  // 🎌 Devilman Crybaby
+  { nome: '🌕 Lua de Sangue', texto: 'Sob a lua vermelha, uma força estranha corre nas suas veias e você acorda mais experiente do que dormiu.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '🕊️ Verdade de Ryo', texto: 'Uma transmissão revela demônios escondidos na cidade e o pânico esvazia seus bolsos na fuga.', tipo: 'perde', valor: 1800 },
+  // 🎌 The Promised Neverland
+  { nome: '🦉 Pista de Minerva', texto: 'Dentro de um livro, um mapa escondido revela um esconderijo com suprimentos e Gold esquecido.', tipo: 'ganha', acao: 'gold', valor: 2400 },
+  { nome: '🕰️ Teste da Mama', texto: 'Você tira nota baixa no teste diário e a Mama anota seu nome num caderno que ninguém pode ver. O medo custa caro.', tipo: 'perde', valor: 1200 },
+  // 🎌 Another
+  { nome: '📼 Fita do Sobrevivente', texto: 'A gravação antiga revela o truque para enganar a maldição — e um esconderijo com uma poção guardada há anos.', tipo: 'ganha', acao: 'pocao', valor: 2 },
+  { nome: '🏫 Carteira a Mais', texto: 'Você senta na carteira que deveria ficar vazia. O ano inteiro parece olhar para você, e a sorte cobra seu preço.', tipo: 'perde', valor: 1600 },
+  // 🎌 Tensei Shitara Slime
+  { nome: '🩵 Bênção de Tempest', texto: 'Rimuru te nomeia cidadão honorário de Tempest e a magicula da cidade enche seus bolsos de moedas.', tipo: 'ganha', valor: 2400 },
+  { nome: '💜 Jantar da Shion', texto: 'Você aceita provar a comida da Shion. Sobrevive... mas perde um dia inteiro de consciência e algumas moedas no curandeiro.', tipo: 'perde', valor: 1200 },
+  { nome: '🐉 Amizade de Veldora', texto: 'Veldora te declara seu melhor amigo e compartilha uma fração do poder do Dragão da Tempestade com você.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '⚔️ Emboscada de Hinata', texto: 'Uma lâmina sagrada corta o ar a milímetros do seu pescoço. Você escapa, mas não ileso.', tipo: 'perde', acao: 'dano', valor: 1 },
+  // 🎌 Overlord
+  { nome: '💀 Tributo de Nazarick', texto: 'Um mensageiro morto-vivo entrega um saco de moedas de ouro: o Rei Feiticeiro recompensa quem não o incomoda.', tipo: 'ganha', valor: 2800 },
+  { nome: '🩸 Caçada da Shalltear', texto: 'A vampira decide que seu sangue cheira bem demais. Você escapa por pouco, deixando moedas e dignidade para trás.', tipo: 'perde', valor: 1500 },
+  { nome: '🏰 Tesouro da Tumba', texto: 'Você acha um cofre esquecido num andar abandonado de Nazarick, cheio de Gold antigo da guilda.', tipo: 'ganha', acao: 'gold', valor: 2400 },
+  { nome: '🖤 Ciúmes da Albedo', texto: 'Albedo ouviu você falando do Ainz-sama com intimidade demais. O machado dela passa raspando.', tipo: 'perde', acao: 'dano', valor: 1 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -3441,6 +3751,67 @@ function mesclarDiarioAnomalia(jog, jogAlt) {
     const uniao = [...new Set([...a[k], ...b[k]])];
     a[k] = uniao; b[k] = uniao;
   }
+}
+// Progresso da coleção da anomalia (#progressoanomalia): % visto por
+// categoria a partir do diário de vistos. Só conta índice válido hoje
+// (índice velho fora do alcance não infla o %); Natal só entra no total
+// durante o evento, senão o 100% ficaria impossível fora de dezembro.
+// Chefes: não há registro por nome, mas cada chefe derrotado dá um título
+// único — chefes distintos = títulos de chefe que a pessoa tem.
+function progressoAnomalia(jog) {
+  const d = diarioAnomalia(jog);
+  const natal = eventoNatalAtivo();
+  const contar = (lista, valido) => lista.filter(valido).length;
+  const cats = [
+    { id: 'eventos', emoji: '🎭', nome: 'Acontecimentos',
+      vistos: contar(d.eventos, (i) => (i >= 0 && i < INDICE_NATAL_EV) || (natal && i < 0 && i >= -ANOMALIAS_NATAL.length)),
+      total: INDICE_NATAL_EV + (natal ? ANOMALIAS_NATAL.length : 0) },
+    { id: 'enigmas', emoji: '🧠', nome: 'Enigmas',
+      vistos: contar(d.enigmas, (i) => i >= 0 && i < ENIGMAS_ANOMALIA.length),
+      total: ENIGMAS_ANOMALIA.length },
+    { id: 'labirintos', emoji: '🌀', nome: 'Labirintos',
+      vistos: contar(d.labirintos, (i) => (i >= 0 && i < INDICE_NATAL_LAB) || (natal && i < 0 && i >= -LABIRINTOS_NATAL.length)),
+      total: INDICE_NATAL_LAB + (natal ? LABIRINTOS_NATAL.length : 0) },
+    { id: 'cursed', emoji: '💀', nome: 'Efeitos cursed',
+      vistos: contar(d.cursed, (i) => i >= 0 && i < EFEITOS_CURSED.length),
+      total: EFEITOS_CURSED.length },
+    { id: 'chefes', emoji: '👹', nome: 'Chefes derrotados',
+      vistos: CHEFES_ANOMALIA.filter((c) => (jog.titulos || []).includes(c.titulo)).length,
+      total: CHEFES_ANOMALIA.length },
+  ];
+  for (const c of cats) c.pct = c.total ? Math.min(100, (c.vistos / c.total) * 100) : 0;
+  const vistos = cats.reduce((a, c) => a + c.vistos, 0);
+  const total = cats.reduce((a, c) => a + c.total, 0);
+  return { cats, vistos, total, pct: total ? Math.min(100, (vistos / total) * 100) : 0, natal };
+}
+function fmtPctAnomalia(pct) {
+  return (pct >= 100 ? '100' : pct.toFixed(1).replace('.', ',')) + '%';
+}
+function barraProgressoAnomalia(pct) {
+  const cheios = pct >= 100 ? 10 : Math.max(pct > 0 ? 1 : 0, Math.min(9, Math.round(pct / 10)));
+  return '🟪'.repeat(cheios) + '⬛'.repeat(10 - cheios);
+}
+function textoProgressoAnomalia(jog) {
+  const p = progressoAnomalia(jog);
+  const jogadas = (jog.anomaliaStats && jog.anomaliaStats.jogadas) || 0;
+  const linhas = [
+    '🌀 *PROGRESSO DA ANOMALIA* 🌀',
+    '',
+    `👻 Você já viu *${p.vistos} de ${p.total}* (*${fmtPctAnomalia(p.pct)}*)`,
+    barraProgressoAnomalia(p.pct),
+    `🎲 #anomalia jogadas: *${jogadas}*`,
+    '',
+  ];
+  for (const c of p.cats) {
+    const faltam = c.total - c.vistos;
+    linhas.push(`${c.emoji} *${c.nome}:* ${c.vistos}/${c.total} — *${fmtPctAnomalia(c.pct)}*${faltam ? ` (faltam ${faltam})` : ' ✅ COMPLETO!'}`);
+    linhas.push(barraProgressoAnomalia(c.pct));
+  }
+  linhas.push('', p.natal
+    ? '🎄 Os de Natal contam no total e só aparecem até 25/12 — corre pra completar!'
+    : '🎄 Fora do Natal, os de Natal não contam no total. Joga #anomalia pra completar!');
+  if (p.pct >= 100) linhas.push('👑 *PLATINOU A ANOMALIA!* Viu tudo que existe. A Sants tá de boca aberta 🏮');
+  return linhas.join('\n');
 }
 function dataHojeAnomalia() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
 // Teto diario de premios dos jogos de sala/PvP (anti-farm, decisao Lucas
@@ -3612,6 +3983,60 @@ const CHEFES_ANOMALIA = [
   { nome: '🐜 Beru, o Rei das Formigas', hp: 210, danoMin: 16, danoMax: 32, premioMoedas: 23000, premioGold: 3000, titulo: '🐜 Sobrevivente de Beru', nivel: 12, semFuga: true },
   { nome: '👑 Baran, o Rei Demônio', hp: 220, danoMin: 16, danoMax: 33, premioMoedas: 24000, premioGold: 3100, titulo: '👑 Quem Derrubou Baran', nivel: 12, amaldicoado: true },
   { nome: '🐉 Kamish, o Dragão do Desastre', hp: 240, danoMin: 17, danoMax: 35, premioMoedas: 27000, premioGold: 3500, titulo: '🐉 Quem Encarou Kamish', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🎌 Mob Psycho 100
+  { nome: '👹 Keiji Mogami, o Psíquico Maligno', hp: 210, danoMin: 14, danoMax: 29, premioMoedas: 21000, premioGold: 2600, titulo: '🧠 Sobrevivente do Mundo de Mogami', nivel: 11, amaldicoado: true },
+  { nome: '🌱 Broccoli, a Árvore Divina', hp: 235, danoMin: 16, danoMax: 32, premioMoedas: 26000, premioGold: 3400, titulo: '🌿 Derrubador do Deus Brócolis', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🎌 Noragami
+  { nome: '🦊 Nora, a Shinki de Muitos Nomes', hp: 175, danoMin: 12, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '🪢 Cortador de Laços da Nora', nivel: 9, amaldicoado: true },
+  { nome: '👹 Pai, o Feiticeiro da Margem Distante', hp: 225, danoMin: 15, danoMax: 31, premioMoedas: 24000, premioGold: 3200, titulo: '⛩️ Quebrador do Feitiço do Pai', nivel: 12, semFuga: true, amaldicoado: true },
+  // 🎌 Toilet-Bound Hanako-kun
+  { nome: '✂️ Aka Manto, o Espírito da Capa Vermelha', hp: 160, danoMin: 11, danoMax: 25, premioMoedas: 14000, premioGold: 1800, titulo: '🧻 Sobrevivente do Papel Vermelho', nivel: 8, amaldicoado: true },
+  { nome: '👻 Tsukasa Yugi, o Gêmeo do Caos', hp: 230, danoMin: 16, danoMax: 33, premioMoedas: 25000, premioGold: 3300, titulo: '🌑 Quem Encarou o Outro Hanako', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🎌 Dandadan
+  { nome: '🦀 Caranguejo Turbo, o Espírito do Esgoto', hp: 185, danoMin: 13, danoMax: 28, premioMoedas: 18000, premioGold: 2300, titulo: '🏁 Vencedor da Corrida Impossível', nivel: 10, amaldicoado: true },
+  { nome: '👽 Serpo Supremo, o Coletor de Órgãos', hp: 220, danoMin: 15, danoMax: 30, premioMoedas: 23000, premioGold: 3000, titulo: '🛸 Pesadelo dos Serpos', nivel: 12, semFuga: true },
+  // 🎌 Chainsaw Man
+  { nome: '🔫 Demônio Pistola, o Massacre de 5 Minutos', hp: 205, danoMin: 14, danoMax: 29, premioMoedas: 21000, premioGold: 2600, titulo: '🔫 Sobrevivente do Massacre', nivel: 11 },
+  { nome: '👁️ Makima, o Demônio do Controle', hp: 230, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3350, titulo: '🐕 Quem Escapou da Coleira', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🎌 Jujutsu Kaisen
+  { nome: '🌋 Jogo, a Maldição do Vulcão', hp: 190, danoMin: 13, danoMax: 28, premioMoedas: 18500, premioGold: 2200, titulo: '🌋 Quem Não Virou Cinza', nivel: 10 },
+  { nome: '🧵 Mahito, a Maldição da Alma Humana', hp: 220, danoMin: 15, danoMax: 31, premioMoedas: 24000, premioGold: 3100, titulo: '🪡 Alma que Não se Deformou', nivel: 12, semFuga: true, amaldicoado: true },
+  // 🎌 Re:Zero
+  { nome: '🗡️ Elsa Granhiert, a Caçadora de Entranhas', hp: 185, danoMin: 14, danoMax: 28, premioMoedas: 19500, premioGold: 2400, titulo: '🩸 Entranhas Intactas', nivel: 10 },
+  { nome: '🐋 Baleia Branca, a Névoa que Apaga Nomes', hp: 235, danoMin: 15, danoMax: 32, premioMoedas: 26000, premioGold: 3400, titulo: '🌫️ Nome que a Névoa Não Levou', nivel: 13, semFuga: true },
+  // 🎌 Made in Abyss
+  { nome: '🦂 Orbe-Piercer, o Predador da Quarta Camada', hp: 175, danoMin: 12, danoMax: 26, premioMoedas: 17000, premioGold: 2000, titulo: '🦂 Sobrevivente das Agulhas', nivel: 9 },
+  { nome: '🎭 Bondrewd, o Senhor do Amanhecer', hp: 215, danoMin: 15, danoMax: 30, premioMoedas: 23500, premioGold: 3000, titulo: '🌅 Quem Recusou a Bênção', nivel: 12, semFuga: true, amaldicoado: true },
+  // 🎌 Tokyo Ghoul
+  { nome: '🪚 Jason (Yamori), o Torturador da 13ª Ala', hp: 180, danoMin: 13, danoMax: 27, premioMoedas: 17000, premioGold: 2100, titulo: '🪚 Sobrevivente da Cadeira', nivel: 9, amaldicoado: true },
+  { nome: '🦉 Eto Yoshimura, a Coruja de Um Olho', hp: 225, danoMin: 16, danoMax: 32, premioMoedas: 25000, premioGold: 3200, titulo: '🦉 Quem Leu o Final da Coruja', nivel: 12, semFuga: true, amaldicoado: true },
+  // 🎌 Parasyte
+  { nome: '🎭 Hideo Shimada, o Aluno de Rosto Errado', hp: 165, danoMin: 12, danoMax: 26, premioMoedas: 15000, premioGold: 1800, titulo: '🎭 Quem Sobreviveu à Escola', nivel: 8 },
+  { nome: '🦀 Gotou, o Corpo de Cinco Parasitas', hp: 232, danoMin: 17, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '🦀 Matador do Predador Perfeito', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🎌 Hellsing
+  { nome: '🐺 O Capitão, o Lobisomem Silencioso', hp: 205, danoMin: 15, danoMax: 30, premioMoedas: 22000, premioGold: 2800, titulo: '🐺 Quem Encarou a Lua Cheia', nivel: 11, amaldicoado: true },
+  { nome: '🎩 O Major, o Homem que Ama a Guerra', hp: 230, danoMin: 16, danoMax: 33, premioMoedas: 25500, premioGold: 3300, titulo: '🎩 Quem Negou a Guerra Eterna', nivel: 13, semFuga: true },
+  // 🎌 Berserk
+  { nome: '🦁 Zodd, o Imortal', hp: 215, danoMin: 15, danoMax: 31, premioMoedas: 23000, premioGold: 2900, titulo: '🦁 Quem Sobreviveu ao Imortal', nivel: 11, amaldicoado: true },
+  { nome: '🦅 Femto, as Asas das Trevas', hp: 235, danoMin: 17, danoMax: 34, premioMoedas: 26000, premioGold: 3400, titulo: '🦅 Quem Desafiou a Mão de Deus', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🎌 Claymore
+  { nome: '🦋 Riful do Oeste, a Abissal Curiosa', hp: 195, danoMin: 13, danoMax: 27, premioMoedas: 18000, premioGold: 2200, titulo: '🦋 Sobrevivente do Oeste', nivel: 10 },
+  { nome: '🌑 Priscilla, a Despertada de Um Chifre', hp: 232, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3350, titulo: '🗡️ Vingador de Teresa', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🎌 Devilman Crybaby
+  { nome: '🐢 Jinmen, a Tartaruga das Vozes', hp: 188, danoMin: 12, danoMax: 26, premioMoedas: 16500, premioGold: 2000, titulo: '🐢 Quem Calou as Vozes', nivel: 10, amaldicoado: true },
+  { nome: '🕊️ Satan, o Anjo que Amou Tarde Demais', hp: 235, danoMin: 17, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '😈 Coração que Não se Rendeu', nivel: 13, semFuga: true },
+  // 🎌 The Promised Neverland
+  { nome: '🏡 Isabella, a Mama de Grace Field', hp: 172, danoMin: 11, danoMax: 24, premioMoedas: 15000, premioGold: 1800, titulo: '🌻 Quem Enganou a Mama', nivel: 9 },
+  { nome: '👹 Leuvis, o Arquiduque da Caça', hp: 228, danoMin: 15, danoMax: 31, premioMoedas: 24500, premioGold: 3200, titulo: '🏹 Caçador do Caçador', nivel: 12, semFuga: true },
+  // 🎌 Another
+  { nome: '🪆 Misaki Fujioka, a Outra da Turma 3-3', hp: 178, danoMin: 12, danoMax: 25, premioMoedas: 17000, premioGold: 2100, titulo: '📸 Quem Contou os Rostos', nivel: 10, amaldicoado: true },
+  { nome: '🏫 A Maldição da Turma 3-3, o Ano que Não Acaba', hp: 220, danoMin: 14, danoMax: 30, premioMoedas: 23500, premioGold: 3000, titulo: '☂️ Sobrevivente de Yomiyama', nivel: 12, semFuga: true, amaldicoado: true },
+  // 🎌 Tensei Shitara Slime
+  { nome: '🎭 Clayman, o Marionetista', hp: 175, danoMin: 13, danoMax: 27, premioMoedas: 16000, premioGold: 2000, titulo: '🩵 Quebrador de Marionetes', nivel: 9 },
+  { nome: '⚔️ Hinata Sakaguchi, a Santa', hp: 225, danoMin: 16, danoMax: 32, premioMoedas: 25000, premioGold: 3200, titulo: '🛡️ Sobrevivente da Lâmina Santa', nivel: 12, semFuga: true, amaldicoado: true },
+  // 🎌 Overlord
+  { nome: '🗡️ Clementine, a Sádica', hp: 155, danoMin: 12, danoMax: 26, premioMoedas: 14000, premioGold: 1700, titulo: '💀 Vingador de Carne', nivel: 8 },
+  { nome: '😈 Jaldabaoth, o Imperador Demônio', hp: 232, danoMin: 17, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '🏰 Queimador de Reinos', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -17106,25 +17531,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await responder(`📅 *ANOMALIA DO DIA* 📅\n\nHoje o evento especial é:\n\n${ANOMALIAS[idxDd]}\n\n✨ Se ele cair pra você no #anomalia hoje, ganha *+1.000 moedas* de bônus!`);
         return;
       }
-      // #diario — colecao de anomalias vividas.
-      if (comando === 'diarioanomalia') {
-        const jogD = jogadorRpg(RPG, remetente);
-        const d = diarioAnomalia(jogD);
-        const tot = { eventos: ANOMALIAS.length, enigmas: ENIGMAS_ANOMALIA.length, cursed: EFEITOS_CURSED.length, labirintos: ESCOLHAS_ANOMALIA.length };
-        const soma = d.eventos.length + d.enigmas.length + d.cursed.length + d.labirintos.length;
-        const somaTot = tot.eventos + tot.enigmas + tot.cursed + tot.labirintos;
-        await responder([
-          '📖 *DIÁRIO DE ANOMALIAS* 📖',
-          '',
-          `👻 Você já viveu *${soma} de ${somaTot}* anomalias (*${Math.round((soma / somaTot) * 100)}%*)`,
-          '',
-          `🎭 Acontecimentos: ${d.eventos.length}/${tot.eventos}`,
-          `🧠 Enigmas: ${d.enigmas.length}/${tot.enigmas}`,
-          `💀 Efeitos cursed: ${d.cursed.length}/${tot.cursed}`,
-          `🌀 Labirintos: ${d.labirintos.length}/${tot.labirintos}`,
-          '',
-          'Joga #anomalia todo dia pra completar o diário!',
-        ].join('\n'));
+      // #progressoanomalia / #diarioanomalia — quantos % da coleção já viu.
+      if (comando === 'progressoanomalia' || comando === 'diarioanomalia' || comando === 'progresso') {
+        const alvoP = extrairAlvo(msg, partes) || remetente;
+        const jogP = jogadorRpg(RPG, alvoP);
+        if (alvoP === remetente && remetenteAlt && remetenteAlt !== remetente) mesclarDiarioAnomalia(jogP, jogadorRpg(RPG, remetenteAlt));
+        await responder(textoProgressoAnomalia(jogP), { mentions: [alvoP] });
         return;
       }
       // #missaosemanal — missao da semana.
@@ -18066,7 +18478,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const jogador = jogadorRpg(RPG, alvo);
           regenerarRpg(jogador);
           salvarRpgAgora();
-          const textoStatus = textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : '');
+          const progStatus = progressoAnomalia(jogador);
+          const textoStatus = textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : '') + `\n🌀 Anomalias vistas: *${fmtPctAnomalia(progStatus.pct)}* (${progStatus.vistos}/${progStatus.total}) — detalhe no #progressoanomalia`;
           const nomeStatus = alvo === remetente ? String(msg.pushName || 'jogador') : `@${alvo.split('@')[0]}`;
           const imgStatus = await cardStatusRpg(jogador, nomeStatus).catch(() => null);
           if (imgStatus) {
@@ -23941,6 +24354,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🎌 18 ANIMES NOVOS chegaram na anomalia de uma vez! Mob Psycho 100, Noragami, Hanako-kun, Dandadan, Chainsaw Man, Jujutsu Kaisen, Re:Zero, Made in Abyss, Tokyo Ghoul, Parasyte, Hellsing, Berserk, Claymore, Devilman Crybaby, The Promised Neverland, Another, Tensei Shitara Slime (Rimuru) e Overlord — 72 classes novas no #rolarclasse (míticas novas: Mob — Shigeo Kageyama, Satoru Gojo, Alucard, Akira Fudo, o Devilman, Rimuru Tempest, o Lorde Demônio, Ainz Ooal Gown, o Rei Feiticeiro), 36 armas drop-only, acontecimentos, enigmas, labirintos, efeitos cursed e 36 chefes novos no #chefe e nas #ondas!' },
+          { data: '2026-12-14', texto: '🌀 *#progressoanomalia* novo! Vê quantos % das anomalias você já viu — acontecimentos, enigmas, labirintos, cursed e chefes, com barrinha de cada um. O % também aparece no #statusrpg!' },
           { data: '2026-12-14', texto: '🏠📚 SLOT AMPLIADO na #lojaanomalia! *Casinha Ampliada da Matilha* (250.000 moedas): total de pets de 10 pra *20*! E *Grimório de Classes Eternas* (250.000 moedas): classes guardadas de 5 pra *15*! Pra sempre, sem vender pet nem jogar classe fora 👻' },
           { data: '2026-12-14', texto: '🌟 Gold valendo de verdade! Prêmios de Gold subiram: chefe 1.000–3.500, lendária 500–2.000, ondas pagando bem mais, missões e daily maiores — e o saldo agora conta certinho no número e no LID, com cofre no #gold' },
           { data: '2026-12-14', texto: '🎣⛏️ #pescar e #minerar REBALANCEADOS! Agora peixe e minério vêm por RARIDADE: comum, incomum, raro, épico, lendário, mítico e até ESPECIAL (Peixe Lanterna Dourada da Sants e Coração de Dragão de Ouro valendo até 315.000 moedas + Gold)! Prêmios bem maiores, proporcionais aos preços de hoje 👻' },
