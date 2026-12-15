@@ -207,6 +207,7 @@ export const RACAS_RPG = {
   slime: { nome: 'Slime', emoji: '🩵', raridade: 'epico', desc: 'Devora a maldição antes dela encostar e o corpo absorve o resto.', stats: { hp: 25, mana: 20, ataque: 1, defesa: 2, critico: 0 }, bonus: { anulacursed: 15, reducao: 5, enigma: 5 }, estagios: ['Slime', 'Slime Desperto', 'Slime Demônio Desperto', 'Azathoth, o Devorador de Mundos'] },
   oni: { nome: 'Oni', emoji: '👹', raridade: 'epico', desc: 'Força bruta de montanha: HP de sobra e pancada que treme o chão.', stats: { hp: 30, mana: 0, ataque: 3, defesa: 1, critico: -2 }, bonus: { dano: 6, reducao: 5 }, estagios: ['Oni', 'Oni Vermelho', 'Oni da Montanha', 'Shuten, o Oni Supremo'] },
   demonio: { nome: 'Demônio', emoji: '😈', raridade: 'epico', desc: 'Poder infernal puro: dano alto e a anomalia lendária sente o cheiro de enxofre.', stats: { hp: 15, mana: 15, ataque: 3, defesa: 1, critico: 3 }, bonus: { dano: 7, lendaria: 0.5 }, estagios: ['Demônio', 'Arquidemônio', 'Lorde Demônio', 'Rei Demônio'] },
+  anjo: { nome: 'Anjo', emoji: '👼', raridade: 'lendario', desc: 'Luz que não caiu: purifica a maldição, cura e o julgamento dele pesa no inimigo.', stats: { hp: 10, mana: 35, ataque: 2, defesa: 3, critico: 2 }, bonus: { lendaria: 1.5, finalBom: 6, anulacursed: 10 }, estagios: ['Anjo', 'Arcanjo', 'Serafim', 'The God'] },
   'anjo-caido': { nome: 'Anjo Caído', emoji: '🪽', raridade: 'lendario', desc: 'Caiu do céu e trouxe a luz junto: a lendária e o final bom o reconhecem.', stats: { hp: 15, mana: 30, ataque: 2, defesa: 2, critico: 3 }, bonus: { lendaria: 1.5, finalBom: 6, dano: 5 }, estagios: ['Anjo Caído', 'Serafim Caído', 'Arcanjo Caído', 'Lúcifer, o Primeiro Caído'] },
   dragao: { nome: 'Dragão', emoji: '🐉', raridade: 'mitico', desc: 'Escama, garra e séculos de vida: o corpo mais duro e a pancada mais pesada.', stats: { hp: 30, mana: 10, ataque: 3, defesa: 3, critico: 2 }, bonus: { dano: 6, reducao: 8, finalBom: 4 }, estagios: ['Dragão Jovem', 'Dragão Adulto', 'Dragão Ancião', 'Bahamut, o Ancestral Supremo'] },
 };
@@ -288,6 +289,12 @@ export const HABILIDADES_RACAS_RPG = {
     { nome: 'Asas do Lorde', emoji: '🦇', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance das asas do lorde te tirarem do golpe recebido' },
     { nome: 'Ira do Rei Demônio', emoji: '👑', tipo: 'golpe', chance: 45, valor: 65, desc: '45% de chance da ira real: +65% de dano e chamas infernais mais fortes', extra: { nome: 'Chamas do Rei', emoji: '🔥', tipo: 'dot', chance: 100, valor: 16, desc: '-16 HP por rodada por 3 rodadas' } },
   ],
+  anjo: [
+    { nome: 'Luz Sagrada', emoji: '✨', tipo: 'golpe', chance: 30, valor: 25, desc: '30% de chance da luz sagrada queimar o inimigo: +25% de dano' },
+    { nome: 'Bênção', emoji: '💚', tipo: 'cura', chance: 30, valor: 7, desc: '30% de chance da bênção te envolver: cura 7% do HP máximo' },
+    { nome: 'Voz Celestial', emoji: '🔔', tipo: 'atordoar', chance: 25, valor: 100, desc: '25% de chance da voz celestial travar o inimigo: ele perde o ataque' },
+    { nome: 'Julgamento de The God', emoji: '👼', tipo: 'golpe', chance: 45, valor: 65, desc: '45% de chance do julgamento de The God cair sobre o inimigo: +65% de dano e a luz te cura', extra: { nome: 'Luz Restauradora', emoji: '💚', tipo: 'cura', chance: 100, valor: 8, desc: 'cura 8% do HP máximo' } },
+  ],
   'anjo-caido': [
     { nome: 'Luz Caída', emoji: '✨', tipo: 'golpe', chance: 30, valor: 25, desc: '30% de chance da luz caída queimar: +25% de dano' },
     { nome: 'Asas Negras', emoji: '🪽', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance das asas negras te tirarem do golpe recebido' },
@@ -310,7 +317,7 @@ export function textoHabilidadesRaca(racaOuId, estagio = 4) {
   return habilidadesRaca(racaOuId, estagio).map((h, i) => `${i + 1}️⃣ ${h.emoji} *${h.nome}* — ${h.desc}`).join('\n');
 }
 
-const ALIASES_RACA = { lobo: 'lobisomem', raposa: 'kitsune', espirito: 'fantasma', anjo: 'anjo-caido', caido: 'anjo-caido' };
+const ALIASES_RACA = { lobo: 'lobisomem', raposa: 'kitsune', espirito: 'fantasma', angel: 'anjo', caido: 'anjo-caido' };
 function normRaca(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
 export function encontrarRaca(arg) {
   const a = normRaca(arg).replace(/\s+/g, ' ');
