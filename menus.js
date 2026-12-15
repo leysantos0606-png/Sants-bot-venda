@@ -103,6 +103,8 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃',
       '┃ ⌁ !ondas',
       '┃   ↳ 🌊 Ondas de anomalias: XP seu e dos pets, chefe a cada 5 ondas · 3 corridas por dia',
+      '┃ ⌁ !masmorra',
+      '┃   ↳ 🏰 Masmorra: 10 salas, baú/fonte, elite na 5 e chefe final na 10 · 2 entradas por dia',
       '┃',
       '┃ ⌁ !investigar',
       '┃   ↳ Caça-fantasma · 3 evidências = 5.000 moedas + 500 Gold',

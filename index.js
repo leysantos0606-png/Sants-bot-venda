@@ -1581,6 +1581,23 @@ function opcoesBotoesOnda(est) {
     { rotulo: '3 🏃 Sair', valor: '3' },
   ];
 }
+function opcoesBotoesMasmorra(est) {
+  if (est?.fase === 'luta') return [
+    { rotulo: '1 ⚔️ Atacar', valor: '1' },
+    { rotulo: '2 🛡️ Defender', valor: '2' },
+    { rotulo: '3 🏃 Fugir', valor: '3' },
+  ];
+  if (est?.fase === 'evento') return [
+    { rotulo: est.evento?.rotulo1 || '1 ✨ Investigar', valor: '1' },
+    { rotulo: '2 🚶 Deixar e seguir', valor: '2' },
+    { rotulo: '3 🏃 Sair', valor: '3' },
+  ];
+  return [
+    { rotulo: '1 🚪 Avançar', valor: '1' },
+    { rotulo: `2 😴 Descansar (${est?.descansos ?? 0})`, valor: '2' },
+    { rotulo: '3 🏃 Sair c/ loot', valor: '3' },
+  ];
+}
 function idBotaoEscolha(opcao, donos) {
   const sufixoDonos = donos?.length ? `:${donos.join('.')}` : '';
   return opcao.comando
@@ -4502,6 +4519,17 @@ function ondasDia(jog) {
   jog.ondasDia.usados = Math.max(0, Math.floor(Number(jog.ondasDia.usados) || 0));
   return jog.ondasDia;
 }
+// #masmorra: 2 entradas por dia por pessoa (anti-farm, mesmo criterio
+// das #ondas). Conta ao ENTRAR; sair/morrer/expirar nao devolve.
+const LIMITE_MASMORRA_DIA = 2;
+function masmorraDia(jog) {
+  const hoje = dataHojeAnomalia();
+  if (!jog.masmorraDia || jog.masmorraDia.dia !== hoje || !Number.isFinite(Number(jog.masmorraDia.usados))) {
+    jog.masmorraDia = { dia: hoje, usados: 0 };
+  }
+  jog.masmorraDia.usados = Math.max(0, Math.floor(Number(jog.masmorraDia.usados) || 0));
+  return jog.masmorraDia;
+}
 // Teto diario de premios dos jogos de sala/PvP (anti-farm, decisao Lucas
 // 14/12/2026): depois do limite a pessoa continua jogando pela diversao,
 // mas nao cunha moeda/XP repetindo a mesma partida com NPC/alt. Vira a
@@ -4806,6 +4834,127 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
     premioGold: 0,
     premioPetXp: 3 + Math.ceil(onda / 2),
   };
+}
+
+// ===== #masmorra — masmorra da anomalia (solo, 2 entradas/dia) =====
+// 10 salas com tema sorteado: monstros nas salas comuns, ELITE na sala 5,
+// CHEFE FINAL na sala 10 e salas de evento (baú/fonte) nas 3 e 7. Entre as
+// salas a pessoa escolhe avançar, descansar (cura 25%, só 2 descansos na
+// exploração) ou sair com o loot acumulado. A luta usa o MESMO motor das
+// #ondas (executarTurnoOndas): classe, raça, pets, arcanas, aura e
+// equipamento valem igual, XP entra na hora e moedas/Gold acumulam — sair
+// leva tudo, morrer leva metade do acumulado (saldo intacto). Zerar paga
+// o tesouro final + título. Estado persiste em pendentes.json igual às
+// ondas; expira em 15 min creditando o acumulado inteiro.
+const masmorrasAnomalia = new Map();
+const SALAS_MASMORRA = 10;
+const PLANO_MASMORRA = ['luta', 'luta', 'evento', 'luta', 'elite', 'luta', 'evento', 'luta', 'luta', 'chefe'];
+const TEMAS_MASMORRA = [
+  { id: 'cripta', nome: '🏰 Cripta da Lanterna Apagada', desc: 'Túmulos abertos, velas que apagam sozinhas e um cheiro de terra molhada.', monstros: ['💀 Esqueleto da Cripta', '🧟 Ghoul Faminto', '👻 Espírito do Túmulo', '🕷️ Aranha de Ossos', '⚰️ Caixão que Anda', '🦇 Morcego de Pedra'] },
+  { id: 'esgoto', nome: '🕳️ Esgotos da Cidade Afundada', desc: 'Água até o joelho, canos que respiram e algo nadando contra a correnteza.', monstros: ['🐀 Rato Rei do Esgoto', '🐊 Jacaré Cego', '🧌 Troll do Bueiro', '🦠 Gosma Viva', '🐙 Tentáculo do Cano', '🦟 Enxame do Brejo'] },
+  { id: 'espelhos', nome: '🪞 Castelo dos Espelhos Errados', desc: 'Cada espelho mostra você um segundo atrasado — e um deles sorri antes.', monstros: ['🪞 Seu Reflexo Errado', '🎭 Mordomo Sem Rosto', '🗡️ Cavaleiro de Vidro', '👁️ Dama do Espelho', '🕯️ Servo de Cera', '♟️ Peão Vivo'] },
+  { id: 'mina', nome: '⛏️ Mina do Coração de Pedra', desc: 'Trilhos quebrados, picaretas largadas no meio do golpe e um coração batendo na rocha.', monstros: ['🪨 Golem de Minério', '🦇 Morcego de Cristal', '👺 Duende Mineiro', '🐛 Verme de Pedra', '💎 Elemental de Quartzo', '🧨 Dinamite Viva'] },
+  { id: 'templo', nome: '🌊 Templo Afundado da Maré', desc: 'Colunas cobertas de coral e sinos que tocam debaixo d\u2019água sem ninguém tocar.', monstros: ['🧜 Sereia de Coral', '🦀 Caranguejo Colossal', '🐙 Polvo do Altar', '👻 Sacerdote Afogado', '🦈 Tubarão de Vidro', '🪼 Água-Viva Rainha'] },
+  { id: 'biblioteca', nome: '📚 Biblioteca que Lê Você', desc: 'Livros que viram a página sozinhos — e o seu nome já tá escrito em um deles.', monstros: ['📖 Livro Faminto', '🖋️ Pena Assassina', '👓 Bibliotecário Cego', '🗂️ Arquivo Vivo', '🦉 Coruja de Tinta', '📜 Pergaminho Amaldiçoado'] },
+];
+function temaMasmorra(est) {
+  return TEMAS_MASMORRA.find((t) => t.id === est?.temaId) || TEMAS_MASMORRA[0];
+}
+function gerarInimigoMasmorra(est, sala, jog) {
+  const nivel = Math.max(1, est.nivelInicio || 1);
+  if (sala === 5 || sala === SALAS_MASMORRA) {
+    const ini = gerarInimigoOnda(sala, nivel, est.chefesUsados, jog);
+    if (!est.chefesUsados.includes(ini.nome)) est.chefesUsados.push(ini.nome);
+    ini.premioMoedas = Math.round(ini.premioMoedas * 1.5);
+    ini.premioGold = Math.round(ini.premioGold * 1.5);
+    ini.elite = sala === 5;
+    ini.chefeFinal = sala === SALAS_MASMORRA;
+    return ini;
+  }
+  const ini = gerarInimigoOnda(sala, nivel, [], jog);
+  const tema = temaMasmorra(est);
+  const ordem = Array.isArray(est.monstrosOrdem) && est.monstrosOrdem.length ? est.monstrosOrdem : tema.monstros;
+  ini.nome = ordem[(sala - 1) % ordem.length];
+  ini.premioMoedas = Math.round(ini.premioMoedas * 1.4);
+  ini.premioXp = Math.round(ini.premioXp * 0.9);
+  return ini;
+}
+function gerarEventoMasmorra(est, sala) {
+  const tipos = ['bau', 'fonte'];
+  const tipo = tipos[Math.floor(Math.random() * tipos.length)];
+  if (tipo === 'fonte') return {
+    tipo, sala, rotulo1: '1 💧 Beber da fonte',
+    titulo: '⛲ *FONTE ESTRANHA*',
+    desc: 'Uma fonte de água brilhante no meio da sala. Beber pode curar... ou pode dar muito errado.',
+  };
+  return {
+    tipo, sala, rotulo1: '1 🎁 Abrir o baú',
+    titulo: '🎁 *BAÚ TRANCADO*',
+    desc: 'Um baú pesado com o cadeado já meio aberto. Tesouro, armadilha ou algo com dentes?',
+  };
+}
+function barraSalasMasmorra(est) {
+  const feitas = Math.max(0, Math.min(SALAS_MASMORRA, est.salasLimpas || 0));
+  return '▰'.repeat(feitas) + '▱'.repeat(SALAS_MASMORRA - feitas);
+}
+function textoEstadoMasmorra(est) {
+  const tema = temaMasmorra(est);
+  const linhas = [
+    `${tema.nome}`,
+    `🚪 Salas: *${est.salasLimpas || 0}/${SALAS_MASMORRA}* ${barraSalasMasmorra(est)}`,
+    `❤️ Seu HP: *${Math.max(0, est.hpJog)}/${est.hpMax}* · ⚔️ Atk *${est.ataque}* · 🛡️ Def *${est.defesa}* · 🎯 Crit *${est.critico}%*`,
+    `🎒 Loot acumulado: 🪙 *${est.acumuladoMoedas.toLocaleString('pt-BR')} moedas*${est.acumuladoGold ? ` + 🌟 *${est.acumuladoGold} Gold*` : ''} · ⭐ XP já ganho: *${est.xpGanho}* · 😴 Descansos: *${est.descansos}*`,
+    '',
+  ];
+  if (est.fase === 'luta' && est.inimigo) {
+    const ini = est.inimigo;
+    linhas.push(
+      ini.chefeFinal ? `👹 *SALA ${est.salaAtual}/${SALAS_MASMORRA} — CHEFE FINAL!* 👹`
+        : ini.elite ? `⚔️ *SALA ${est.salaAtual}/${SALAS_MASMORRA} — ELITE!* ⚔️`
+        : `👾 *SALA ${est.salaAtual}/${SALAS_MASMORRA}*`,
+      '',
+      `${ini.nome} (nível ~${ini.nivel})`,
+      `💀 HP dele: *${Math.max(0, ini.hp)}/${ini.hpMax}*${ini.escudo > 0 ? ` · 🌑 Escudo: *${ini.escudo}*` : ''} · 💥 Dano: *${ini.danoMin}-${ini.danoMax}*`,
+      ini.chefe ? `👹 *Habilidade:* ${textoHabilidadesChefe(ini)}${textoEfeitosAtivosChefe(est.habBatalha)}` : `👾 *Habilidade:* ${HABILIDADES_CHEFE[habilidadeMonstroOnda(ini.nome)]?.nome || '—'} (${HABILIDADES_CHEFE[habilidadeMonstroOnda(ini.nome)]?.desc || ''})${textoEfeitosAtivosChefe(est.habBatalha)}`,
+      ini.semFuga ? '🔒 *Ele bloqueou a saída — não dá pra fugir dessa sala!*' : '',
+      '',
+      '*1)* ⚔️ Atacar', '*2)* 🛡️ Defender e recuperar HP', '*3)* 🏃 Fugir da masmorra com o loot',
+    );
+  } else if (est.fase === 'evento' && est.evento) {
+    linhas.push(
+      `✨ *SALA ${est.salaAtual}/${SALAS_MASMORRA}*`,
+      '',
+      est.evento.titulo,
+      est.evento.desc,
+      '',
+      `*1)* ${est.evento.rotulo1.replace(/^1 /, '')}`,
+      '*2)* 🚶 Deixar pra lá e seguir',
+      '*3)* 🏃 Sair da masmorra com o loot',
+    );
+  } else {
+    const prox = (est.salasLimpas || 0) + 1;
+    const tipoProx = PLANO_MASMORRA[prox - 1];
+    linhas.push(
+      prox > SALAS_MASMORRA ? '🏆 *Você limpou a masmorra inteira!*' : `🚪 Próxima: *sala ${prox}/${SALAS_MASMORRA}*${tipoProx === 'chefe' ? ' — 👹 *o CHEFE FINAL te espera!*' : tipoProx === 'elite' ? ' — ⚔️ *um ELITE guarda essa sala!*' : tipoProx === 'evento' ? ' — ✨ *algo brilha lá dentro...*' : ''}`,
+      '',
+      '*1)* 🚪 Avançar pra próxima sala',
+      `*2)* 😴 Descansar e recuperar 25% do HP (restam ${est.descansos})`,
+      '*3)* 🏃 Sair com o loot acumulado',
+    );
+  }
+  return linhas.filter((l) => l !== null && l !== undefined).join('\n');
+}
+function finalizarMasmorra(jog, est, fracao) {
+  if (est.finalizado) return { moedas: 0, gold: 0 };
+  est.finalizado = true;
+  const moedas = Math.floor(est.acumuladoMoedas * fracao);
+  const gold = Math.floor(est.acumuladoGold * fracao);
+  jog.moedas = (jog.moedas || 0) + moedas;
+  jog.gold = (jog.gold || 0) + gold;
+  jog.masmorraRecorde = Math.max(jog.masmorraRecorde || 0, est.salasLimpas || 0);
+  jog.masmorrasFeitas = (jog.masmorrasFeitas || 0) + 1;
+  somarCotaAnomalia(jog, moedas);
+  return { moedas, gold };
 }
 // Pets em uso (até 3) atacam junto em TODA batalha: dano próprio por pet,
 // por raridade + nível do pet + shiny (bonusPetAnomalia). Pets que já eram
@@ -6956,6 +7105,7 @@ function salvarPendentes() {
       // #ondas tambem persiste (acumulado nao se perde no reinicio), sem o
       // timer do automatico — ao carregar, a corrida volta em manual.
       ondas: Object.fromEntries([...ondasAnomalia.entries()].map(([k, v]) => [k, { ...v, autoTimer: null }])),
+      masmorras: Object.fromEntries(masmorrasAnomalia),
     };
     // Escrita atomica (tmp + rename): crash no meio nao corrompe o arquivo.
     const temporario = `${ARQ_PENDENTES}.tmp`;
@@ -6983,6 +7133,7 @@ function carregarPendentes() {
     carregarMapa(chefesAnomalia, obj.chefes);
     carregarMapa(vigiasTrabalho, obj.vigias);
     carregarMapa(ondasAnomalia, obj.ondas);
+    carregarMapa(masmorrasAnomalia, obj.masmorras);
     // Corrida restaurada nao tem timer: automatico vira manual (o jogador
     // assume com 1/2, sai com 3, ou expira creditando o acumulado inteiro).
     for (const est of new Set(ondasAnomalia.values())) {
@@ -12451,7 +12602,7 @@ function comandosMenuJogoIA(incluirJogos, textoNorm = '') {
     // Prioriza comando ligado às palavras da pergunta ("evoluir raça" ->
     // #evoluirraca primeiro) e mantém os principais; o resto entra se couber.
     const palavras = [...new Set(String(textoNorm).split(/[^a-z0-9]+/).filter((w) => w.length >= 4))];
-    const principais = ['anomalia', 'statusrpg', 'ranklevel', 'rankricos', 'rankgold', 'lojaanomalia', 'menuanomalia', 'menugold', 'rolarclasse', 'classes', 'racas', 'auras', 'chefe', 'ondas'];
+    const principais = ['anomalia', 'statusrpg', 'ranklevel', 'rankricos', 'rankgold', 'lojaanomalia', 'menuanomalia', 'menugold', 'rolarclasse', 'classes', 'racas', 'auras', 'chefe', 'ondas', 'masmorra'];
     const pontuar = (linha) => {
       const l = normJogoIA(linha);
       let pontos = principais.some((c) => l.includes(`${PREFIXO}${c}`)) ? 2 : 0;
@@ -12481,6 +12632,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       raca: /\bracas?\b|demonio|vampiro|lobisomem|elfo|ghoul|slime|oni|kitsune|anjo|angel|the god|serafim|arcanjo|dragao|\borc\b|heroi lendario|chefe de guerra|evoluir|evolucao|lorde demonio|rei demonio/.test(t),
       exclusivo: /exclusiv|coroa do rei|lamina da entidade|dragao sombrio|unico no mundo|item mais forte|mais forte do jogo/.test(t),
       ondas: /\bondas?\b/.test(t),
+      masmorra: /\bmasmorras?\b|\bdungeon\b/.test(t),
       chefe: /\bchefe\b|\bboss\b|chefao|magia negra|necromancia|habilidade do chefe|habilidade do pet|efeito negativo|dreno|vampirismo|furia do chefe|congelado|envenenado|queimando/.test(t),
       enigma: /enigma/.test(t),
       labirinto: /labirinto|final bom|backrooms|escape|escapar/.test(t),
@@ -12536,7 +12688,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       topicos.loja = true; topicos.combo = /combo|melhor/.test(histRecente);
     }
     const especifico = topicos.pet || topicos.armadura || topicos.arma || topicos.aura || topicos.classe || topicos.raca
-      || topicos.exclusivo || citados.length > 0 || chefesCitados.length > 0 || topicos.ondas || topicos.chefe || topicos.enigma || topicos.labirinto || topicos.lendaria
+      || topicos.exclusivo || citados.length > 0 || chefesCitados.length > 0 || topicos.ondas || topicos.masmorra || topicos.chefe || topicos.enigma || topicos.labirinto || topicos.lendaria
       || topicos.ranking || topicos.status || topicos.comando || topicos.chances || topicos.economia || topicos.profissao || topicos.comparacao || topicos.pvp;
     // Pergunta ampla ("melhor combo", "o que compro?") leva todas as seções;
     // pergunta específica ("melhor pet") leva só a dela, sem truncar o resto.
@@ -12676,6 +12828,9 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
       linhas.push(`COMBO ONDAS (#ondas: só 3 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano, sofre 35% menos, Controle Vetorial Ofensivo +5% de dano e passivas Campo Vetorial Automático com 25% de anular efeito negativo/cursed e Fluxo Vetorial Interno regenerando 5 HP por rodada), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito, extraem a sombra do chefe derrotado pra bônus e soldados mais fortes, e o Domínio do Monarca dá 25% de chance dos soldados causarem +50% de dano na rodada), Carmilla, a Rainha Carmesim (MÍTICA de sangramento: cada golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, e ela regenera 60% do dano de sangramento — quanto maior o ataque, mais sangra e mais cura; sangramento ignora escudo/redução/reflexão, é o counter do Accelerator) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, a PASSIVA Campo Vetorial Automático tem 25% de anular efeito negativo/cursed sozinha (mas não é garantia igual Touma/Rimuru) e a PASSIVA Fluxo Vetorial Interno regenera 5 HP por rodada controlando o sangue e o oxigênio do corpo.`);
+    }
+    if (topicos.masmorra || topicos.combo) {
+      linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro de 8.000 + 100 por nível de moedas + 500 Gold e o título Explorador da Masmorra; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
     }
     if (topicos.chefe || topicos.combo) {
       linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 60% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
@@ -16486,7 +16641,7 @@ function fundirRegistrosRpg(principal, outro) {
   // na raspadinha) — o mesmo ressuscitar vale pra ela, so reportado.
   const contadoresDia = {
     trabalhosDia: ['usados'], batalhaPetDia: ['premios'],
-    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'],
+    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'],
   };
   const diaValido = (v) => v && typeof v === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(v.dia || '')) ? v : null;
   for (const [campo, numericos] of Object.entries(contadoresDia)) {
@@ -18641,6 +18796,167 @@ async function iniciar() {
         try { const cardCh = await cardFinalChoices(final, ch.historia, ch.nomeJogador, desbloqueadosCh); if (cardCh) await sock.sendMessage(chatId, { image: cardCh, caption: `${final.titulo} 🏮` }, { quoted: msg }); } catch {}
         await sock.sendMessage(chatId, { text: `${consequenciaCh}\n\n📜 *Resumo da jornada:*\n${(ch.resumo || []).join('\n')}\n\n${final.titulo}\n\n${final.texto}${final.premio ? `\n🪙 Prêmio: *${final.premio} moedas*!` : ''}\n\n${ch.vidaCompanheiro > 0 ? `\n🧑‍🤝‍🧑 ${ch.companheiro} sobreviveu com você!` : `\n🪦 ${ch.companheiro} não voltou...`}\n\n🔓 *Final desbloqueado!* (${desbloqueadosCh.length}/6)\n${['1','2','3','4','5','secreto'].map((k) => desbloqueadosCh.includes(k) ? (k === 'secreto' ? '🌟 Secreto ✅' : `Final ${k} ✅`) : (k === 'secreto' ? '🌟 Secreto 🔒' : `Final ${k} 🔒`)).join(' · ')}\n👻 Tem outros finais escondidos... tenta desbloquear todos, inclusive o *final secreto*. Jogar de novo? #choices${platinaCh}` }, { quoted: msg }).catch(() => {});
         return;
+      }
+    }
+    // Masmorra (#masmorra): 1/2/3 muda de significado por fase — escolha
+    // (avançar/descansar/sair), evento (investigar/seguir/sair) e luta
+    // (atacar/defender/fugir). Vem ANTES das ondas pra resposta não se
+    // misturar; começar uma bloqueia a outra.
+    {
+      const achadoMs = await acharPendenteAnomalia(masmorrasAnomalia, sock, chatId, remetente, remetenteAlt);
+      const estMs = achadoMs ? achadoMs.valor : null;
+      const chaveMs = achadoMs ? achadoMs.chave : `${chatId}:${remetente}`;
+      const tMs = String(texto || '').trim();
+      if (estMs && /^[123]$/.test(tMs)) {
+        const jogMs = jogadorRpg(RPG, estMs.donoCorrida || remetente);
+        const enviarMs = (txt) => enviarBotoesEscolha(sock, chatId, msg, txt, opcoesBotoesMasmorra(estMs), { donos: [remetente, remetenteAlt] });
+        if (Date.now() - estMs.ts >= 15 * 60000) {
+          apagarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, chaveMs);
+          const fimMs = finalizarMasmorra(jogMs, estMs, 1);
+          salvarRpgAgora();
+          await sock.sendMessage(chatId, { text: `🏰 *A masmorra te expulsou* (15 min sem responder) — mas você saiu com o loot inteiro!\n\n🚪 Salas limpas: *${estMs.salasLimpas}/${SALAS_MASMORRA}*\n🪙 *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}*\n\nDe novo: *${PREFIXO}masmorra* (2 entradas por dia)` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        estMs.ts = Date.now();
+        const sairMs = async (titulo) => {
+          apagarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, chaveMs);
+          const fimMs = finalizarMasmorra(jogMs, estMs, 1);
+          salvarRpgAgora();
+          await sock.sendMessage(chatId, { text: `${titulo}\n\n🚪 Salas limpas: *${estMs.salasLimpas}/${SALAS_MASMORRA}* · 🏆 Recorde: *${jogMs.masmorraRecorde || 0} sala(s)*\n🪙 *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}* (seus pets ganharam *${estMs.petXpGanho} XP* cada)\n\nDe novo: *${PREFIXO}masmorra* (2 entradas por dia)` }, { quoted: msg }).catch(() => {});
+        };
+        if (estMs.fase === 'escolha') {
+          if (tMs === '3') { await sairMs('🏃 *VOCÊ SAIU DA MASMORRA COM O LOOT!* 🏃'); return; }
+          if (tMs === '2') {
+            if (estMs.descansos <= 0) { await enviarMs(`😴 *Sem descansos sobrando!* A masmorra não deixa dormir de novo...\n\n${textoEstadoMasmorra(estMs)}`); return; }
+            if (estMs.hpJog >= estMs.hpMax) { await enviarMs(`💪 Você já tá com o HP cheio — descansar agora é desperdício!\n\n${textoEstadoMasmorra(estMs)}`); return; }
+            estMs.descansos--;
+            const curaMs = Math.round(estMs.hpMax * 0.25);
+            estMs.hpJog = Math.min(estMs.hpMax, estMs.hpJog + curaMs);
+            salvarPendentes();
+            await enviarMs(`😴 *DESCANSO!* Você encostou na parede, respirou e recuperou *${curaMs} HP* (restam ${estMs.descansos} descanso(s)).\n\n${textoEstadoMasmorra(estMs)}`);
+            return;
+          }
+          const proxMs = (estMs.salasLimpas || 0) + 1;
+          estMs.salaAtual = proxMs;
+          const tipoMs = PLANO_MASMORRA[proxMs - 1];
+          if (tipoMs === 'evento') {
+            estMs.fase = 'evento';
+            estMs.evento = gerarEventoMasmorra(estMs, proxMs);
+            estMs.inimigo = null;
+          } else {
+            estMs.fase = 'luta';
+            estMs.onda = proxMs;
+            estMs.inimigo = gerarInimigoMasmorra(estMs, proxMs, jogMs);
+          }
+          salvarPendentes();
+          await enviarMs(`🚪 *Você avançou pra sala ${proxMs}/${SALAS_MASMORRA}...*\n\n${textoEstadoMasmorra(estMs)}`);
+          return;
+        }
+        if (estMs.fase === 'evento') {
+          if (tMs === '3') { await sairMs('🏃 *VOCÊ SAIU DA MASMORRA COM O LOOT!* 🏃'); return; }
+          const evMs = estMs.evento;
+          if (tMs === '2') {
+            estMs.salasLimpas = estMs.salaAtual;
+            estMs.fase = 'escolha'; estMs.evento = null;
+            salvarPendentes();
+            await enviarMs(`🚶 Você deixou pra lá e seguiu em frente. Sala ${estMs.salaAtual} limpa sem risco — e sem loot.\n\n${textoEstadoMasmorra(estMs)}`);
+            return;
+          }
+          // Investigar: baú (tesouro/gold/mimic) ou fonte (cura/enjoo).
+          if (evMs?.tipo === 'fonte') {
+            estMs.salasLimpas = estMs.salaAtual;
+            estMs.fase = 'escolha'; estMs.evento = null;
+            if (Math.random() < 0.7) {
+              const curaMs = Math.round(estMs.hpMax * 0.3);
+              estMs.hpJog = Math.min(estMs.hpMax, estMs.hpJog + curaMs);
+              salvarPendentes();
+              await enviarMs(`⛲ *A ÁGUA ERA MÁGICA!* Você bebeu e recuperou *${curaMs} HP*! ✨\n\n${textoEstadoMasmorra(estMs)}`);
+            } else {
+              const danoMs = Math.max(1, Math.min(estMs.hpJog - 1, Math.round(estMs.hpMax * 0.05)));
+              estMs.hpJog -= danoMs;
+              salvarPendentes();
+              await enviarMs(`🤢 *EITA!* A água tinha gosto de ferrugem e arrependimento — você perdeu *${danoMs} HP* de enjoo!\n\n${textoEstadoMasmorra(estMs)}`);
+            }
+            return;
+          }
+          const rolMs = Math.random();
+          if (rolMs < 0.15) {
+            estMs.fase = 'luta';
+            estMs.onda = estMs.salaAtual;
+            estMs.inimigo = gerarInimigoMasmorra(estMs, estMs.salaAtual, jogMs);
+            estMs.inimigo.nome = '🎁 Baú Mimic Faminto';
+            estMs.inimigo.premioMoedas = Math.round(estMs.inimigo.premioMoedas * 2);
+            estMs.evento = null;
+            salvarPendentes();
+            await enviarMs(`🎁💀 *ERA UM MIMIC!* O baú abriu a boca cheia de dentes e pulou em você!\n\n${textoEstadoMasmorra(estMs)}`);
+            return;
+          }
+          estMs.salasLimpas = estMs.salaAtual;
+          estMs.fase = 'escolha'; estMs.evento = null;
+          if (rolMs < 0.75) {
+            const lootMs = 800 + estMs.salaAtual * 300 + (estMs.nivelInicio || 1) * 20;
+            estMs.acumuladoMoedas += lootMs;
+            salvarPendentes();
+            await enviarMs(`🎁 *TESOURO!* Dentro do baú: 🪙 *${lootMs.toLocaleString('pt-BR')} moedas* no loot acumulado!\n\n${textoEstadoMasmorra(estMs)}`);
+          } else {
+            const lootMs = 100 + estMs.salaAtual * 30;
+            estMs.acumuladoGold += lootMs;
+            salvarPendentes();
+            await enviarMs(`🎁🌟 *GOLD!* No fundo do baú brilhava 🌟 *${lootMs} Gold* — foi pro loot acumulado!\n\n${textoEstadoMasmorra(estMs)}`);
+          }
+          return;
+        }
+        // Fase de luta: mesmo motor das ondas.
+        if (tMs === '3') {
+          if (estMs.inimigo?.semFuga) { await enviarMs(`🔒 *NÃO DÁ PRA FUGIR!* ${estMs.inimigo.nome} bloqueou a saída da sala!\n\n${textoEstadoMasmorra(estMs)}`); return; }
+          await sairMs('🏃 *VOCÊ FUGIU DA MASMORRA COM O LOOT!* 🏃');
+          return;
+        }
+        const recOndasMs = jogMs.ondasRecorde;
+        const chefOndasMs = jogMs.ondasChefoes;
+        const resMs = executarTurnoOndas(jogMs, estMs, tMs);
+        // O motor é o das ondas: não deixa a masmorra inflar recorde/chefões de lá.
+        jogMs.ondasRecorde = recOndasMs;
+        jogMs.ondasChefoes = chefOndasMs;
+        if (resMs.morreu) {
+          apagarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, chaveMs);
+          const fimMs = finalizarMasmorra(jogMs, estMs, 0.5);
+          salvarRpgAgora();
+          await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU NA SALA ${estMs.salaAtual} DA MASMORRA!* 💀\n\n${resMs.texto}\n\n${estMs.inimigo.nome} te derrubou... você perdeu *metade do loot acumulado* (seu saldo não foi tocado).\n\n🚪 Salas limpas: *${estMs.salasLimpas}/${SALAS_MASMORRA}* · 🏆 Recorde: *${jogMs.masmorraRecorde || 0} sala(s)*\n🪙 Levou *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}* (XP não se perde!)\n\nLevanta e tenta de novo: *${PREFIXO}masmorra* (2 entradas por dia)` }, { quoted: msg }).catch(() => {});
+          return;
+        }
+        if (resMs.venceu) {
+          const iniMs = resMs.iniVencido;
+          estMs.salasLimpas = estMs.salaAtual;
+          jogMs.masmorraRecorde = Math.max(jogMs.masmorraRecorde || 0, estMs.salasLimpas);
+          if (estMs.salaAtual >= SALAS_MASMORRA) {
+            const tesouroMs = 8000 + (estMs.nivelInicio || 1) * 100;
+            estMs.acumuladoMoedas += tesouroMs;
+            estMs.acumuladoGold += 500;
+            jogMs.masmorrasZeradas = (jogMs.masmorrasZeradas || 0) + 1;
+            if (!Array.isArray(jogMs.titulos)) jogMs.titulos = [];
+            if (!jogMs.titulos.includes('🏰 Explorador da Masmorra')) jogMs.titulos.push('🏰 Explorador da Masmorra');
+            apagarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, chaveMs);
+            const fimMs = finalizarMasmorra(jogMs, estMs, 1);
+            salvarRpgAgora();
+            await sock.sendMessage(chatId, { text: `🏆🏰 *MASMORRA ZERADA!* 🏰🏆\n\n${resMs.texto}\n\n👹 O CHEFE FINAL ${iniMs.nome} caiu! Atrás dele, o *TESOURO DA MASMORRA*: 🪙 *${tesouroMs.toLocaleString('pt-BR')} moedas* + 🌟 *500 Gold*!\n🎁 Sala final: +🪙 *${iniMs.premioMoedas.toLocaleString('pt-BR')} moedas*${iniMs.premioGold ? ` + 🌟 *${iniMs.premioGold} Gold*` : ''} · ⭐ *+${iniMs.premioXp} XP* · 🐾 *+${iniMs.premioPetXp} XP* pros pets${iniMs.titulo ? `\n👑 Título: *${iniMs.titulo}*` : ''}\n🏰 Título: *🏰 Explorador da Masmorra* · Masmorras zeradas: *${jogMs.masmorrasZeradas}*\n\n🚪 Salas limpas: *${SALAS_MASMORRA}/${SALAS_MASMORRA}*\n🪙 Total levado: *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}* (pets: *${estMs.petXpGanho} XP* cada)\n\nDe novo amanhã: *${PREFIXO}masmorra* (2 entradas por dia)` }, { quoted: msg }).catch(() => {});
+            return;
+          }
+          estMs.fase = 'escolha';
+          estMs.inimigo = null;
+          estMs.onda = estMs.salaAtual;
+          salvarPendentes();
+          salvarRpgAgora();
+          await enviarMs(`${iniMs.chefe ? '🏆 *ELITE DERROTADO!* 🏆' : '✅ *SALA LIMPA!*'} ${iniMs.nome} caiu!\n\n${resMs.texto}\n\n🎁 +🪙 *${iniMs.premioMoedas.toLocaleString('pt-BR')} moedas* no loot${iniMs.premioGold ? ` + 🌟 *${iniMs.premioGold} Gold*` : ''} · ⭐ *+${iniMs.premioXp} XP* pra você · 🐾 *+${iniMs.premioPetXp} XP* pros pets em uso${iniMs.chefe && iniMs.titulo ? `\n👑 Título: *${iniMs.titulo}*` : ''}${resMs.subiuPets.length ? `\n${resMs.subiuPets.join('\n')}` : ''}\n💚 Você recuperou *${resMs.curaOnda} HP* ao limpar a sala.\n\n${textoEstadoMasmorra(estMs)}`);
+          return;
+        }
+        salvarPendentes();
+        await enviarMs(`${resMs.texto}\n\n${textoEstadoMasmorra(estMs)}`);
+        return;
+      }
+      if (estMs && Date.now() - estMs.ts >= 15 * 60000) {
+        apagarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, chaveMs);
+        try { finalizarMasmorra(jogadorRpg(RPG, estMs.donoCorrida || remetente), estMs, 1); salvarRpgAgora(); } catch {}
       }
     }
     // Combate do #ondas: escolha de modo (1 manual / 2 automatico), turno
@@ -21840,7 +22156,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const pendenteVivoOd = (mapa, janelaMs = 10 * 60000) => chavesOd.some((k) => { const v = mapa.get(k); return v && Date.now() - (v.ts || v.ultimaJogada || v.inicio || 0) < janelaMs; });
         // Choices (1-4) e rolagem de classe (1/2) respondem ANTES das ondas
         // no handler: com eles pendentes, o 1/2/3 seria roubado deles.
-        if (pendenteVivoOd(chefesAnomalia) || pendenteVivoOd(escolhasPendentes) || pendenteVivoOd(enigmasPendentes) || pendenteVivoOd(vigiasTrabalho)
+        if (pendenteVivoOd(masmorrasAnomalia, 15 * 60000) || pendenteVivoOd(chefesAnomalia) || pendenteVivoOd(escolhasPendentes) || pendenteVivoOd(enigmasPendentes) || pendenteVivoOd(vigiasTrabalho)
           || pendenteVivoOd(choicesPendentes, 2 * 60 * 60000) || pendenteVivoOd(rolagemClassePendente, 30 * 60000)) {
           await responder('🌊 Termina o que você já tá jogando (chefe/labirinto/enigma/choices/rolagem) antes de entrar nas ondas — senão o 1/2/3 se mistura!');
           return;
@@ -21882,12 +22198,96 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (novoEstOd.modo === 'auto') iniciarAutoOndas(sock, chatId, remetente, remetenteAlt, novoEstOd);
         return;
       }
+      // #masmorra — 10 salas, elite na 5, chefe final na 10, 2 entradas/dia.
+      if (comando === 'masmorra') {
+        const jogMs = jogadorRpg(RPG, remetente);
+        const argMs = (args || []).join(' ').trim().toLowerCase();
+        const achadoMs = await acharPendenteAnomalia(masmorrasAnomalia, sock, chatId, remetente, remetenteAlt);
+        const estMs = achadoMs ? achadoMs.valor : null;
+        if (argMs === 'recorde' || argMs === 'recordes') {
+          await responder(`🏰 *SUA MASMORRA* 🏰\n\n🚪 Maior exploração: *${jogMs.masmorraRecorde || 0}/${SALAS_MASMORRA} sala(s)*\n🏆 Masmorras zeradas: *${jogMs.masmorrasZeradas || 0}*\n🏁 Explorações feitas: *${jogMs.masmorrasFeitas || 0}*\n🏰 Entradas de hoje: *${masmorraDia(jogMs).usados}/${LIMITE_MASMORRA_DIA}*\n\nExplorar: *${PREFIXO}masmorra* (2 entradas por dia)`);
+          return;
+        }
+        if (estMs && Date.now() - estMs.ts < 15 * 60000) {
+          if (['sair', 'fugir', 'parar', 'encerrar'].includes(argMs)) {
+            if (estMs.fase === 'luta' && estMs.inimigo?.semFuga) {
+              await enviarBotoesEscolha(sock, chatId, msg, `🔒 *NÃO DÁ PRA FUGIR!* ${estMs.inimigo.nome} bloqueou a saída da sala!\n\n${textoEstadoMasmorra(estMs)}`, opcoesBotoesMasmorra(estMs), { donos: [remetente, remetenteAlt] });
+              return;
+            }
+            apagarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, achadoMs.chave);
+            const jogDonoMs = jogadorRpg(RPG, estMs.donoCorrida || remetente);
+            const fimMs = finalizarMasmorra(jogDonoMs, estMs, 1);
+            salvarRpgAgora();
+            await responder(`🏃 *VOCÊ SAIU DA MASMORRA COM O LOOT!* 🏃\n\n🚪 Salas limpas: *${estMs.salasLimpas}/${SALAS_MASMORRA}* · 🏆 Recorde: *${jogDonoMs.masmorraRecorde || 0} sala(s)*\n🪙 *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}*`);
+            return;
+          }
+          await enviarBotoesEscolha(sock, chatId, msg, `🏰 Você já tá explorando uma masmorra!\n\n${textoEstadoMasmorra(estMs)}`, opcoesBotoesMasmorra(estMs), { donos: [remetente, remetenteAlt] });
+          return;
+        }
+        if (estMs) { // expirada: credita o loot inteiro pro dono da exploração
+          apagarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, achadoMs.chave);
+          const jogDonoMs = jogadorRpg(RPG, estMs.donoCorrida || remetente);
+          const fimMs = finalizarMasmorra(jogDonoMs, estMs, 1);
+          salvarRpgAgora();
+          if (['sair', 'fugir', 'parar', 'encerrar'].includes(argMs)) {
+            await responder(`🏰 *A exploração expirou* (15 min sem responder) — saiu com o loot inteiro!\n\n🚪 Salas limpas: *${estMs.salasLimpas}/${SALAS_MASMORRA}*\n🪙 *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}*`);
+            return;
+          }
+        }
+        const chavesMs = [`${chatId}:${remetente}`, ...(remetenteAlt ? [`${chatId}:${remetenteAlt}`] : [])];
+        const pendenteVivoMs = (mapa, janelaMs = 10 * 60000) => chavesMs.some((k) => { const v = mapa.get(k); return v && Date.now() - (v.ts || v.ultimaJogada || v.inicio || 0) < janelaMs; });
+        if (pendenteVivoMs(ondasAnomalia) || pendenteVivoMs(chefesAnomalia) || pendenteVivoMs(escolhasPendentes) || pendenteVivoMs(enigmasPendentes) || pendenteVivoMs(vigiasTrabalho)
+          || pendenteVivoMs(choicesPendentes, 2 * 60 * 60000) || pendenteVivoMs(rolagemClassePendente, 30 * 60000)) {
+          await responder('🏰 Termina o que você já tá jogando (ondas/chefe/labirinto/enigma/choices/rolagem) antes de entrar na masmorra — senão o 1/2/3 se mistura!');
+          return;
+        }
+        const msHoje = masmorraDia(jogMs);
+        if (msHoje.usados >= LIMITE_MASMORRA_DIA) {
+          await responder(`🏰 *SUAS ENTRADAS DE HOJE ACABARAM!* 🏰\n\nVocê já explorou *${LIMITE_MASMORRA_DIA}/${LIMITE_MASMORRA_DIA} masmorras* hoje. O contador vira à meia-noite — volta amanhã com *${PREFIXO}masmorra*! 🏮`);
+          return;
+        }
+        msHoje.usados++;
+        carimbarRpg(jogMs);
+        salvarRpgAgora();
+        const statsMs = estatisticasRpg(jogMs);
+        const petsMs = bonusPetsOndas(jogMs);
+        const temaMs = TEMAS_MASMORRA[Math.floor(Math.random() * TEMAS_MASMORRA.length)];
+        const monstrosMs = [...temaMs.monstros].sort(() => Math.random() - 0.5);
+        const novoEstMs = {
+          fase: 'escolha', salaAtual: 0, salasLimpas: 0, onda: 0, inimigo: null, evento: null,
+          temaId: temaMs.id, monstrosOrdem: monstrosMs, descansos: 2,
+          hpJog: statsMs.hpMax, hpMax: statsMs.hpMax,
+          ataque: statsMs.ataque, defesa: statsMs.defesa, critico: statsMs.critico,
+          nivelInicio: statsMs.nivel,
+          acumuladoMoedas: 0, acumuladoGold: 0, xpGanho: 0, petXpGanho: 0,
+          ondasVencidas: 0, chefesUsados: [], ts: Date.now(), donoCorrida: remetente,
+          modo: 'manual',
+        };
+        guardarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, novoEstMs);
+        await enviarBotoesEscolha(sock, chatId, msg, [
+          `🏰 *MASMORRA DA ANOMALIA* 🏰`,
+          '',
+          `${temaMs.nome}`,
+          `_${temaMs.desc}_`,
+          '',
+          `🚪 São *${SALAS_MASMORRA} salas*: monstros pelo caminho, baú/fonte nas salas 3 e 7, um *ELITE* na sala 5 e o *CHEFE FINAL* na sala 10 guardando o tesouro!`,
+          `⭐ XP seu e dos pets entra na hora a cada sala limpa. Moedas/Gold acumulam no loot: sair leva tudo, morrer perde metade do acumulado. Entre as salas dá pra *descansar* (cura 25%, só 2 descansos).`,
+          `🏰 Entrada *${msHoje.usados}/${LIMITE_MASMORRA_DIA}* de hoje${msHoje.usados >= LIMITE_MASMORRA_DIA ? ' — essa é a última de hoje, faz valer! O contador vira à meia-noite.' : ` — ainda resta *${LIMITE_MASMORRA_DIA - msHoje.usados}* hoje.`}`,
+          `👤 Você: nível *${statsMs.nivel}* · ❤️ *${statsMs.hpMax} HP* · ⚔️ *${statsMs.ataque} atk* · 🛡️ *${statsMs.defesa} def* · 🎯 *${statsMs.critico}% crit*`,
+          petsMs.nomes.length ? `🐾 Pets em uso batendo junto: ${petsMs.nomes.join(' · ')} (+${petsMs.dano} de dano)` : '🐾 Nenhum pet em uso — ativa com #ativarpet pra eles ganharem XP junto!',
+          `🏆 Seu recorde: *${jogMs.masmorraRecorde || 0}/${SALAS_MASMORRA} sala(s)* · Masmorras zeradas: *${jogMs.masmorrasZeradas || 0}*`,
+          '',
+          textoEstadoMasmorra(novoEstMs),
+        ].join('\n'), opcoesBotoesMasmorra(novoEstMs), { donos: [remetente, remetenteAlt] });
+        return;
+      }
       // #chefe — chefe da anomalia, 1x por dia.
       if (comando === 'chefe') {
         const jogB = jogadorRpg(RPG, remetente);
         const hojeB = dataHojeAnomalia();
         if (jogB.anomaliaChefeDia === hojeB) { await responder('👹 Você já enfrentou o chefe hoje. Ele volta amanhã...'); return; }
         if (ondasAnomalia.has(`${chatId}:${remetente}`) || (remetenteAlt && ondasAnomalia.has(`${chatId}:${remetenteAlt}`))) { await responder('🌊 Você tá no meio das ondas! Sai com *3* ou termina a corrida antes do chefe.'); return; }
+        if (masmorrasAnomalia.has(`${chatId}:${remetente}`) || (remetenteAlt && masmorrasAnomalia.has(`${chatId}:${remetenteAlt}`))) { await responder('🏰 Você tá no meio da masmorra! Sai com *3* ou termina a exploração antes do chefe.'); return; }
         const chaveB = `${chatId}:${remetente}`;
         const chaveBAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
         if (chefesAnomalia.has(chaveB) || (chaveBAlt && chefesAnomalia.has(chaveBAlt))) { const stB = chefesAnomalia.get(chaveB) || chefesAnomalia.get(chaveBAlt); await enviarBotoesEscolha(sock, chatId, msg, stB?.escolha ? '👹 Você já tá escolhendo! Responde *1* pra ir pra cima ou *2* pra fugir.' : '👹 Você já tá lutando! Responde 1, 2 ou 3 — ou escreve fugir pra correr!', stB?.escolha ? [{ rotulo: '1 ⚔️ Ir pra cima', valor: '1' }, { rotulo: '2 🏃 Fugir', valor: '2' }] : OPCOES_BOTOES_CHEFE_LUTA, { donos: [remetente, remetenteAlt] }); return; }
@@ -29198,6 +29598,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🏰🚪 *MASMORRA DA ANOMALIA* chegou em *#masmorra*! São *10 salas* com tema sorteado (cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca): monstros pelo caminho, *baú ou fonte* nas salas 3 e 7 (cuidado com o mimic!), um *ELITE* na sala 5 e o *CHEFE FINAL* na sala 10 guardando o tesouro! Entre as salas você escolhe *avançar*, *descansar* (cura 25% do HP, só 2 descansos) ou *sair com o loot* — XP entra na hora, moedas/Gold acumulam e morrer perde metade do acumulado. Zerar paga o tesouro + o título *🏰 Explorador da Masmorra*! São *2 entradas por dia* — classe, raça, pets e arcanas valem igual nas lutas 👻' },
           { data: '2026-12-15', texto: '🌟⚔️ *ESPADA NA LENDÁRIA!* Agora a *anomalia lendária* tem *20% de chance (1 em 5)* de dropar junto uma *espada/equipamento drop-only* que você ainda não tem — sorteado ponderado por raridade, igual ao drop normal (raro cai mais, mítico é quase milagre). Achou o Portal Dourado? Pode sair de lá armado 👻' },
           { data: '2026-12-15', texto: '☠️🃏 *ARCANAS CURSED* chegaram em *#arcanas*! Cartas amaldiçoadas: *efeito negativo em você, efeito mais forte no inimigo*! *Pacto Carmesim* (260 mil): -12% do seu HP máximo, mas +18% de dano. *Espinhos do Abismo* (280 mil): você sofre +10% de dano, mas reflete 18% de todo golpe. *Fome do Vazio* (260 mil): sua cura vale 40% menos, mas inimigo com 35% ou menos de HP toma +40% de dano seu. *Sede Cega* (260 mil): -10% de crítico, mas rouba 10% de vida do dano. *Chaga Aberta* (250 mil): você sofre +8% de dano, mas a cura do inimigo é cortada em 50% e seu dano sobe +8%. Todas lendárias, valem no #chefe, nas #ondas e no PvP/arena — monta a build se tiver coragem 👻' },
           { data: '2026-12-15', texto: '✨🔁 *2 ARCANAS NOVAS* em *#arcanas*! *Arcana da Purificação* (épica, 180 mil): no começo de cada rodada da luta, *60% de chance de remover 1 efeito negativo* de você — veneno, queimadura, maldição, medo, congelamento, atordoamento... E a *Arcana do Retorno Maldito* (lendária, 300 mil): *35% de chance de refletir o efeito negativo de volta no inimigo* — o chefe sofre o próprio veneno/maldição/medo no seu lugar, e no PvP o enfraquecimento/atordoamento volta pra quem mandou! Valem no #chefe, nas #ondas e no PvP/arena 🃏' },
