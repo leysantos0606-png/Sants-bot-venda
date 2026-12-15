@@ -38,10 +38,14 @@ function temTag(titTokens, tag) {
 }
 
 /**
- * Escolhe e ordena candidatos. Cada candidato: { titulo, url, duracao?, canal? }.
+ * Escolhe e ordena candidatos. Cada candidato: { titulo, url, duracao?, canal?, views? }.
  * Regras: todas as palavras da busca precisam aparecer (título + canal) como
  * palavras inteiras; versões alteradas (remix, sped up, cover...) só se pedidas;
- * duração fora de 45s–15min é descartada; empate vai para o título mais "limpo".
+ * duração fora de 45s–15min é descartada. Entre os que batem com o nome,
+ * ganha o de MAIS visualizações (pedido do Lucas: "nosso santo bateu" tem
+ * que vir a versão mais vista, não a primeira da busca) — título muito
+ * poluído (medley/coletânea com o nome no meio) fica numa faixa abaixo,
+ * pra views de outro conteúdo não roubarem a música pedida.
  */
 export function rankearCandidatos(busca, candidatos) {
   const palavras = palavrasDaBusca(busca);
@@ -64,9 +68,15 @@ export function rankearCandidatos(busca, candidatos) {
     if (palavras.some((p)=>tokens(c.canal).includes(p))) pontos += 5;
     if (/lives|react/i.test(String(c.canal||''))) pontos -= 100;
     if (/official audio|audio oficial/i.test(c.titulo)) pontos += 1;
-    resultado.push({ ...c, pontos });
+    // Faixa de confiança: título limpo (poucas palavras fora da busca)
+    // ou canal do artista = faixa 1; título poluído/canal de lives =
+    // faixa 0. Dentro da faixa, manda quem tem mais views.
+    const faixa = (extras <= 3 && pontos > -50) ? 1 : 0;
+    resultado.push({ ...c, pontos, faixa, views: Number(c.views) || 0 });
   }
-  return resultado.sort((a, b) => b.pontos - a.pontos);
+  return resultado.sort((a, b) => b.faixa - a.faixa
+    || b.views - a.views
+    || b.pontos - a.pontos);
 }
 
 /**

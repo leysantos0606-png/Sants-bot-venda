@@ -432,12 +432,25 @@ try {
   }
 } catch (erro) { console.error('Estreia das raças falhou:', erro.message); }
 let ultimoSaveRpg = 0;
+let timerSaveRpg = null;
 let ATUALIZANDO_SANTS = false;
 function salvarRpgThrottled() {
   const agora = Date.now();
   if (agora - ultimoSaveRpg > 10000) {
     ultimoSaveRpg = agora;
     salvarRpg(CAMINHO_RPG, RPG);
+    return;
+  }
+  // Trailing: sem isso, a ultima mudanca dentro da janela de 10s nunca
+  // era gravada (so salvava se viesse outra chamada depois) e um crash/
+  // restart nesse meio perdia progressao em silencio.
+  if (!timerSaveRpg) {
+    timerSaveRpg = setTimeout(() => {
+      timerSaveRpg = null;
+      ultimoSaveRpg = Date.now();
+      try { salvarRpg(CAMINHO_RPG, RPG); } catch (e) { console.error('Salvar RPG (trailing) falhou:', e?.message || e); }
+    }, 10000 - (agora - ultimoSaveRpg));
+    timerSaveRpg.unref?.();
   }
 }
 // Salva o rpg.json na hora. Era definido só dentro do bloco de comandos extras,
@@ -963,11 +976,23 @@ async function verificarMurais(sock) {
 // do grupo incrementa o contador; gravar no disco a cada mensagem seria
 // desperdício).
 let ultimoSaveConfig = 0;
+let timerSaveConfig = null;
 function salvarConfigThrottled() {
   const agora = Date.now();
   if (agora - ultimoSaveConfig > 10000) {
     ultimoSaveConfig = agora;
     salvarConfig();
+    return;
+  }
+  // Trailing igual ao do RPG: a ultima mudanca da janela nao pode ficar
+  // so na memoria esperando uma proxima chamada que talvez nunca venha.
+  if (!timerSaveConfig) {
+    timerSaveConfig = setTimeout(() => {
+      timerSaveConfig = null;
+      ultimoSaveConfig = Date.now();
+      salvarConfig();
+    }, 10000 - (agora - ultimoSaveConfig));
+    timerSaveConfig.unref?.();
   }
 }
 
@@ -1160,6 +1185,51 @@ function permitirJogadaIrmao(chatId, ehInicio) {
 
 // Play com botões: guarda a busca esperando a escolha do formato.
 const playPendente = new Map();
+// Semaforo global de downloads pesados (play + #download): sem teto,
+// varios yt-dlp ao mesmo tempo (180-240s cada, buffer de 25-45MB na
+// memoria) derrubavam a Bronxys (2GB RAM) e TODOS ficavam lentos/
+// timeout. Max 2 ao mesmo tempo, fila curta com espera limitada e
+// um download por chat — quem espera e avisado, nunca fica no vazio.
+let slotsDownloadAtivos = 0;
+const filaSlotsDownload = [];
+const chatsBaixando = new Set();
+function adquirirSlotDownload(chatId) {
+  if (chatsBaixando.has(chatId)) return Promise.resolve({ erro: 'ja-baixando' });
+  if (slotsDownloadAtivos >= 2 && filaSlotsDownload.length >= 8) return Promise.resolve({ erro: 'fila-cheia' });
+  chatsBaixando.add(chatId);
+  return new Promise((resolve) => {
+    const entrada = { cancelada: false, tentar: null, timer: null };
+    entrada.tentar = () => {
+      if (entrada.cancelada) return;
+      if (slotsDownloadAtivos < 2) {
+        slotsDownloadAtivos += 1;
+        clearTimeout(entrada.timer);
+        let liberado = false;
+        resolve({
+          liberar: () => {
+            if (liberado) return;
+            liberado = true;
+            slotsDownloadAtivos -= 1;
+            chatsBaixando.delete(chatId);
+            const prox = filaSlotsDownload.shift();
+            if (prox) prox.tentar();
+          },
+        });
+      } else {
+        filaSlotsDownload.push(entrada);
+      }
+    };
+    entrada.timer = setTimeout(() => {
+      entrada.cancelada = true;
+      const i = filaSlotsDownload.indexOf(entrada);
+      if (i >= 0) filaSlotsDownload.splice(i, 1);
+      chatsBaixando.delete(chatId);
+      resolve({ erro: 'espera-longa' });
+    }, 8 * 60 * 1000);
+    entrada.timer.unref?.();
+    entrada.tentar();
+  });
+}
 // Último clique no card do play (pro #diagnostico mostrar se o clique
 // chegou, em que formato e se tinha pendente — clique que some em
 // silêncio não deixa rastro nenhum sem isso).
@@ -1175,9 +1245,11 @@ function textoBaixandoPlay(formato) {
 // isso, a busca voltava vazia/bloqueada, o card saía sem canal/link
 // e o clique caía em "não achei essa música" mesmo ela existindo.
 async function buscarCandidatosPlay(fonte, comExtras = false) {
-  const print = comExtras
-    ? '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s\t%(thumbnail)s\t%(view_count)s'
-    : '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s';
+  // view_count SEMPRE (nao so no card): o ranking prioriza o resultado
+  // que bate com o nome e tem mais visualizacoes (pedido do Lucas,
+  // ex.: "nosso santo bateu") — sem views na busca do download, o
+  // clique podia baixar outro video que nao o do card.
+  const print = '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s\t%(thumbnail)s\t%(view_count)s';
   const variantes = String(fonte).startsWith('scsearch')
     ? [[]]
     : [
@@ -1192,7 +1264,7 @@ async function buscarCandidatosPlay(fonte, comExtras = false) {
       const { stdout } = await execFileAsync('yt-dlp', [
         '--flat-playlist', '--no-warnings', '--ignore-errors', '--socket-timeout', '8',
         ...extra, '--print', print, fonte,
-      ], { timeout: 30000 });
+      ], { timeout: 30000, maxBuffer: 4 * 1024 * 1024 });
       const candidatos = stdout.trim().split('\n').filter(Boolean).map((l) => l.split('\t'))
         .filter((p) => p[1] && /^https?:\/\//i.test(p[1]))
         .map(([titulo, url, duracao, canal, thumb, views]) => ({
@@ -1251,7 +1323,9 @@ function rankearComFallbackPlay(busca, candidatos) {
     return pontas.reduce((s, p) => s + (conjunto.has(p) ? (p === 'mc' ? 0.5 : 1) : 0), 0);
   };
   const achados = [...uniao.values()]
-    .sort((x, y) => scoreArtista(y) - scoreArtista(x) || (y.pontos || 0) - (x.pontos || 0));
+    .sort((x, y) => scoreArtista(y) - scoreArtista(x)
+      || (Number(y.views) || 0) - (Number(x.views) || 0)
+      || (y.pontos || 0) - (x.pontos || 0));
   console.error('Play ranking fallback:', busca, '| escolheu:', achados[0].titulo, '|', achados[0].canal);
   return achados;
 }
@@ -1375,8 +1449,16 @@ async function enviarBotoesPlay(sock, chatId, msg, busca, info = null, token = n
         }],
       }],
     });
-  } catch {
-    await sock.sendMessage(chatId, { text: corpo }, { quoted: msg }).catch(() => {});
+  } catch (eBotoesPlay) {
+    // Card interativo falhou: nao some em silencio nem deixa a pessoa
+    // sem caminho — texto com a instrucao de responder o formato
+    // (o handler aceita "audio"/"video"/"documento" com pendente).
+    console.error('Card do play falhou, mandando texto:', eBotoesPlay?.message || eBotoesPlay);
+    await sock.sendMessage(chatId, {
+      text: `${corpo}\n\n🎧 Responde *áudio*, *vídeo* ou *documento* que eu baixo 👻`,
+    }, { quoted: msg }).catch((eTextoPlay) => {
+      console.error('Play: nem o texto de fallback foi:', eTextoPlay?.message || eTextoPlay);
+    });
   }
 }
 
@@ -11715,17 +11797,63 @@ const filaTimers = new Map();
 // o labirinto: o processo caía, o start.sh religava e a memória zerava).
 // Agora ele registra o erro (na tela do #diagnostico e no arquivo erros-crash.log)
 // e o bot continua vivo.
+const crashesRecentes = [];
 const registrarCrash = (origem, erro) => {
   try {
     const linha = `${new Date().toLocaleString('pt-BR')} [${origem}] ${String(erro?.stack || erro?.message || erro).slice(0, 500)}`;
     ULTIMOS_ERROS.push(linha.slice(0, 180));
     if (ULTIMOS_ERROS.length > 8) ULTIMOS_ERROS.shift();
-    fs.appendFileSync(path.join(__dirname, 'erros-crash.log'), linha + '\n');
+    const arqCrash = path.join(__dirname, 'erros-crash.log');
+    // Rotacao: log sem teto enchia o disco da Bronxys (3GB) com o tempo.
+    try {
+      if (fs.statSync(arqCrash).size > 1024 * 1024) fs.renameSync(arqCrash, `${arqCrash}.old`);
+    } catch {}
+    fs.appendFileSync(arqCrash, linha + '\n');
   } catch {}
   consoleErrorOriginal('[CRASH]', origem, erro);
+  // Erro isolado: registra e segue vivo (nao apaga labirinto/jogo).
+  // Loop de crash (20+ em 1 min): o estado ja esta quebrado e ficar
+  // "vivo" so gera erro infinito sem responder direito — sai pro
+  // start.sh religar limpo (e contar pro freio/rollback se repetir).
+  const agoraCrash = Date.now();
+  crashesRecentes.push(agoraCrash);
+  while (crashesRecentes.length && agoraCrash - crashesRecentes[0] > 60000) crashesRecentes.shift();
+  if (crashesRecentes.length >= 20) {
+    consoleErrorOriginal('[CRASH] Loop de erros nao tratados — saindo pro start.sh religar limpo.');
+    try { salvarConfig(); salvarRpgAgora(); } catch {}
+    setTimeout(() => process.exit(1), 500);
+  }
 };
 process.on('uncaughtException', (erro) => registrarCrash('uncaughtException', erro));
 process.on('unhandledRejection', (erro) => registrarCrash('unhandledRejection', erro));
+// Painel/host mandando parar (SIGTERM): salva config/progressao
+// antes de sair, em vez de morrer no meio e perder o que estava so na
+// memoria (saves throttled de ate 10s).
+let encerrandoSants = false;
+for (const sinal of ['SIGTERM']) { // SIGINT (Ctrl+C) fica livre: parar na mao tem que parar
+  process.on(sinal, () => {
+    if (encerrandoSants) return;
+    encerrandoSants = true;
+    console.log(`Recebi ${sinal} — salvando e saindo...`);
+    try { salvarConfig(); salvarRpgAgora(); salvarChoicesAtivos(); } catch {}
+    setTimeout(() => process.exit(0), 300);
+  });
+}
+// Vigia de memoria (Bronxys ~2GB): se o RSS passar de ~1,4GB, poda os
+// caches pesados em memoria e registra — melhor perder cache do que
+// ser morta pelo host no meio de um jogo/download.
+setInterval(() => {
+  try {
+    const rss = process.memoryUsage().rss;
+    if (rss < 1400 * 1024 * 1024) return;
+    console.error(`Memoria alta (${Math.round(rss / 1048576)}MB) — podando caches.`);
+    cacheMensagens.clear();
+    mensagensGuardadas.clear();
+    if (historicoIA.size > 50) {
+      for (const chaveHist of [...historicoIA.keys()].slice(0, historicoIA.size - 50)) historicoIA.delete(chaveHist);
+    }
+  } catch {}
+}, 10 * 60 * 1000).unref?.();
 const CAMINHO_FOTO_MENU = path.join(__dirname, 'menu.jpg');
 const CAMINHO_FIG_BAN = path.join(__dirname, 'ban.webp');
 const CAMINHO_FOTO_CASAL = path.join(__dirname, 'casal.jpg');
@@ -14815,9 +14943,13 @@ async function idsEquivalentesGold(sock, alvo, remetente, remetenteAlt) {
 // velha embutida no pacote. Já o fetchLatestWaWebVersion() lê a versão
 // atual de web.whatsapp.com e funciona. Por isso tentamos ele primeiro
 // e só usamos o outro como reserva, checando isLatest.
+const comTimeout = (promessa, ms, rotulo) => Promise.race([
+  promessa,
+  new Promise((_, reject) => setTimeout(() => reject(new Error(`timeout ${rotulo}`)), ms)),
+]);
 async function escolherVersaoWhatsApp() {
   try {
-    const waWeb = await fetchLatestWaWebVersion();
+    const waWeb = await comTimeout(fetchLatestWaWebVersion(), 12000, 'versao WaWeb');
     if (waWeb?.isLatest && waWeb.version) {
       console.log(`   Versão do WhatsApp Web: ${waWeb.version.join('.')}`);
       return waWeb.version;
@@ -14827,7 +14959,7 @@ async function escolherVersaoWhatsApp() {
     console.log(`   Aviso: fetchLatestWaWebVersion falhou (${e.message}), tentando a do Baileys...`);
   }
   try {
-    const baileys = await fetchLatestBaileysVersion();
+    const baileys = await comTimeout(fetchLatestBaileysVersion(), 12000, 'versao Baileys');
     if (baileys?.isLatest && baileys.version) return baileys.version;
     if (baileys?.version) {
       console.log('   Aviso: usando versão do Baileys (pode estar desatualizada e dar erro 405).');
@@ -14843,6 +14975,8 @@ async function escolherVersaoWhatsApp() {
 // tentando a cada 3 segundos para sempre. Conta as tentativas, aumenta
 // o intervalo e para após 10, pedindo para rodar o bot de novo.
 let TENTATIVAS_RECONEXAO = 0;
+let SOCK_ATUAL = null;
+let RECONEXAO_AGENDADA = false;
 const MAX_TENTATIVAS_RECONEXAO = 10;
 const INTERVALOS_RECONEXAO_S = [3, 3, 5, 10, 10, 15, 30, 30, 30, 30];
 // O aviso "modo código ativado" aparece só uma vez por execução.
@@ -14877,6 +15011,7 @@ async function iniciar() {
     getMessage: async (key) => mensagensGuardadas.get(key.id),
   });
 
+  SOCK_ATUAL = sock;
   sock.ev.on('creds.update', saveCreds);
   // Ligação para a Sants: recusa, manda mensagem brava e bloqueia.
   // Dono e subdona são exceção: só recusa, sem bloquear.
@@ -14940,7 +15075,9 @@ async function iniciar() {
     }
 
     if (connection === 'open') {
+      if (sock !== SOCK_ATUAL) return; // socket velho de reconexao anterior
       TENTATIVAS_RECONEXAO = 0; // conectou: zera o contador de reconexão
+      RECONEXAO_AGENDADA = false;
       console.log('✅ Sants Bot conectado! 👻');
       console.log(`   Prefixo: ${PREFIXO}   |   Comandos: !menu, !menuadm, !brincadeiras, !menudono, !ping, !figurinha, !roll, !dado, !ppt, !quiz, !todos, !regras, !kick, !promover, !play, !fechargp, !abrirgp   |   Sem prefixo: D, S, take, ban, play, fechar gp, abrir gp`);
       // Reativa as programações de fechar/abrir (!tempo-pg) salvas.
@@ -14959,6 +15096,13 @@ async function iniciar() {
     }
 
     if (connection === 'close') {
+      // Close de socket velho (ja substituido) ou close duplicado nao
+      // pode agendar outra reconexao: dois sockets na mesma sessao =
+      // conflito (stream error) e loop de queda. Um por vez.
+      if (sock !== SOCK_ATUAL || RECONEXAO_AGENDADA) return;
+      RECONEXAO_AGENDADA = true;
+      try { sock.ev.removeAllListeners(); } catch {}
+      try { sock.ws?.close?.(); } catch {}
       const motivo = lastDisconnect?.error?.output?.statusCode;
       const deslogado = motivo === DisconnectReason.loggedOut;
       console.log(`\n❌ Conexão fechada (código ${motivo}).`);
@@ -14999,7 +15143,16 @@ async function iniciar() {
       }
       const esperaS = INTERVALOS_RECONEXAO_S[Math.min(TENTATIVAS_RECONEXAO - 1, INTERVALOS_RECONEXAO_S.length - 1)];
       console.log(`   Tentando reconectar em ${esperaS} segundos... (tentativa ${TENTATIVAS_RECONEXAO}/${MAX_TENTATIVAS_RECONEXAO})`);
-      setTimeout(iniciar, esperaS * 1000);
+      setTimeout(() => {
+        RECONEXAO_AGENDADA = false;
+        iniciar().catch((erroRec) => {
+          console.error('Falha ao reconectar:', erroRec?.message || erroRec);
+          // iniciar() que lanca (ex.: auth ilegivel) nao pode virar
+          // zumbi offline: sai pro start.sh religar do zero.
+          try { salvarConfig(); salvarRpgAgora(); } catch {}
+          setTimeout(() => process.exit(1), 500);
+        });
+      }, esperaS * 1000);
     }
   });
 
@@ -15326,6 +15479,13 @@ async function iniciar() {
 
   async function processarMensagemSants(msg) {
     if (!msg?.message || msg.key.fromMe) return;
+    // getMessage do Baileys (pedido de reenvio/descriptografia) lia um
+    // mapa que nunca era populado: sempre undefined. Guarda as ultimas
+    // 500 mensagens recebidas (so o objeto da mensagem, sem buffer).
+    if (msg.key.id) {
+      mensagensGuardadas.set(msg.key.id, msg.message);
+      while (mensagensGuardadas.size > 500) mensagensGuardadas.delete(mensagensGuardadas.keys().next().value);
+    }
     if (msg.key.remoteJid === 'status@broadcast') return;
 
     const chatId = msg.key.remoteJid; // conversa (grupo ou privado)
@@ -17302,13 +17462,21 @@ async function iniciar() {
       if (tipoMidia) {
         try {
           bufferCache = await downloadMediaMessage(msg, 'buffer', {});
-          if (bufferCache && bufferCache.length > 20 * 1024 * 1024) bufferCache = null;
+          if (bufferCache && bufferCache.length > 12 * 1024 * 1024) bufferCache = null;
         } catch {}
       }
       cacheMensagens.set(`${chatId}:${msg.key.id}`, {
         remetente, texto, tipoMidia, buffer: bufferCache,
       });
-      while (cacheMensagens.size > 500) cacheMensagens.delete(cacheMensagens.keys().next().value);
+      // Teto de QUANTIDADE e de BYTES: 500 midias de ate 12MB em memoria
+      // estouravam a RAM da Bronxys. 64MB de cache anti-delete basta.
+      let bytesCacheMsg = 0;
+      for (const vCache of cacheMensagens.values()) bytesCacheMsg += vCache.buffer?.length || 0;
+      while (cacheMensagens.size > 500 || bytesCacheMsg > 64 * 1024 * 1024) {
+        const chaveVelha = cacheMensagens.keys().next().value;
+        bytesCacheMsg -= cacheMensagens.get(chaveVelha)?.buffer?.length || 0;
+        cacheMensagens.delete(chaveVelha);
+      }
     }
 
     const apagarAtual = async () => {
@@ -19964,7 +20132,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (nomeQc && !nomeQc.startsWith('@')) nomeQc = nomeQc.replace(/^./, c => c.toUpperCase());
         } catch {}
         let fotoQc = null;
-        try { const u = await sock.profilePictureUrl(alvoQc, 'image'); if (u) { const r = await fetch(u); if (r.ok) fotoQc = Buffer.from(await r.arrayBuffer()); } } catch {}
+        try { const u = await sock.profilePictureUrl(alvoQc, 'image'); if (u) { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (r.ok) fotoQc = Buffer.from(await r.arrayBuffer()); } } catch {}
         const webpQc = await figurinhaBalao(nomeQc, textoQc, fotoQc).catch(() => null);
         if (!webpQc) { await responder('⚠️ Não consegui fazer essa figurinha agora.'); return; }
         await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpQc, 'Sants Bot', comando) }, { quoted: msg });
@@ -20143,6 +20311,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         const busca = argsPlay.join(' ').trim();
         if (busca && !formatoPlay) {
+          // Feedback imediato: a busca pode levar dezenas de segundos
+          // (fallbacks do yt-dlp) e sem sinal parecia que ela ignorou.
+          sock.sendMessage(chatId, { react: { text: '🔎', key: msg.key } }).catch(() => {});
           // Busca a capa/info da versão certa antes de mostrar os botões.
           let infoPlay = null;
           try {
@@ -20162,7 +20333,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             buscaOriginal: busca, quando: Date.now(), token: tokenPlay,
           });
           CONFIG.playPendente = CONFIG.playPendente || {};
-          CONFIG.playPendente[chatId] = playPendente.get(chatId); salvarConfig();
+          CONFIG.playPendente[chatId] = playPendente.get(chatId);
+          // Poda: pendente vencido (>60min) de outros chats nao acumula
+          // pra sempre no config (crescia sem teto, um por chat).
+          for (const [chatVelho, pendVelho] of Object.entries(CONFIG.playPendente)) {
+            if (Date.now() - (pendVelho?.quando || 0) >= 60 * 60000) {
+              delete CONFIG.playPendente[chatVelho];
+              playPendente.delete(chatVelho);
+            }
+          }
+          salvarConfig();
           await enviarBotoesPlay(sock, chatId, msg, busca, infoPlay, tokenPlay);
           return;
         }
@@ -20199,14 +20379,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             } else {
               await responder(textoCachePlay);
             }
+            try { const agoraCache = new Date(); fs.utimesSync(path.join(dirCachePlay, arqCache), agoraCache, agoraCache); } catch {}
             await sock.sendMessage(chatId, { audio: fs.readFileSync(path.join(dirCachePlay, arqCache)), mimetype: mimeCache, fileName: `${String(metaCache.titulo || busca).slice(0, 50)}${extCache}` }, { quoted: msg.__quoted || msg });
             CONFIG.ultimaMusica = CONFIG.ultimaMusica || {};
             CONFIG.ultimaMusica[chatId] = metaCache.titulo || busca; salvarConfigThrottled();
             return;
           }
-        } catch {}
+        } catch (eCachePlay) {
+          // Cache achado mas envio falhou: registra e cai pro download
+          // normal (fallback), em vez de engolir o erro em silencio.
+          console.error('Play cache falhou, baixando de novo:', eCachePlay?.message || eCachePlay);
+        }
         try {
-          await execFileAsync('yt-dlp', ['--version']);
+          await execFileAsync('yt-dlp', ['--version'], { timeout: 10000 });
         } catch {
           await responder(
             [
@@ -20223,6 +20408,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // clique e a barrinha edita aquela mensagem. Sem clique,
         // manda agora — e se citar falhar, manda sem citar em vez
         // de baixar em silêncio sem "carregando" nenhum.
+        if (slotsDownloadAtivos >= 2) {
+          await responder('🎵 Tem música baixando na frente, a sua entrou na fila 👻').catch(() => {});
+        }
+        const slotPlay = await adquirirSlotDownload(chatId);
+        if (slotPlay.erro) {
+          await responder(slotPlay.erro === 'ja-baixando'
+            ? '🎵 Já tô baixando uma música aqui, espera ela chegar 👻'
+            : '🎵 Tem muita música baixando agora, tenta de novo daqui a pouco 👻');
+          return;
+        }
+        // Prazo TOTAL do download (todas as fontes/candidatos/retries
+        // somados): sem isso o pior caso passava de 20 min em silencio.
+        const prazoPlay = Date.now() + (formatoPlay === 'video' ? 360000 : 300000);
         const msgBaixando = msg.__msgBaixandoKey
           ? { key: msg.__msgBaixandoKey }
           : await responder(textoBaixandoPlay(formatoPlay)).catch(async (eBaixando) => {
@@ -20259,14 +20457,25 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const saida = ['--write-info-json', '-o', `${base}.%(ext)s`, fonte];
             const opts = { timeout: formatoPlay === 'video' ? 240000 : 180000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
             const rodarYt = (argsYt) => new Promise((resolveYt, rejectYt) => {
-              const procYt = spawn('yt-dlp', argsYt, { env: opts.env });
+              const restanteYt = prazoPlay - Date.now();
+              if (restanteYt < 15000) { rejectYt(new Error('timeout yt-dlp (prazo total do play)')); return; }
+              // detached = grupo proprio: no timeout mata yt-dlp E o
+              // ffmpeg filho (merge/extracao), que senao ficava orfao
+              // comendo CPU e escrevendo no temporario.
+              const procYt = spawn('yt-dlp', argsYt, { env: opts.env, detached: true });
               let erroYt = ''; let ultimoPct = -1; let ultimoEdit = 0;
-              const timerYt = setTimeout(() => { procYt.kill('SIGKILL'); rejectYt(new Error('timeout yt-dlp')); }, opts.timeout);
+              const timerYt = setTimeout(() => {
+                try { process.kill(-procYt.pid, 'SIGKILL'); } catch { try { procYt.kill('SIGKILL'); } catch {} }
+                rejectYt(new Error('timeout yt-dlp'));
+              }, Math.min(opts.timeout, restanteYt));
               const aoProgressoYt = (dYt) => {
                 const mPct = String(dYt).match(/(\d+(?:\.\d+)?)%/);
                 if (!mPct || !msgBaixando?.key) return;
                 const pct = Math.min(100, Math.floor(Number(mPct[1])));
-                if (pct === ultimoPct || Date.now() - ultimoEdit < 800) return;
+                // Edit no maximo a cada 2,5s e em passos de 5%: edit a
+                // cada 800ms por minutos e spam/rate-limit no WhatsApp.
+                if (pct < ultimoPct + 5 && pct < 100) return;
+                if (Date.now() - ultimoEdit < 2500 && pct < 100) return;
                 ultimoPct = pct; ultimoEdit = Date.now();
                 const cheios = Math.round(pct / 20);
                 const barra = '🏮'.repeat(cheios) + '🌑'.repeat(5 - cheios);
@@ -20274,7 +20483,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               };
               procYt.stdout.on('data', aoProgressoYt);
               procYt.stderr.on('data', aoProgressoYt);
-              procYt.stderr.on('data', (dYt) => { erroYt += dYt; });
+              procYt.stderr.on('data', (dYt) => { erroYt = (erroYt + dYt).slice(-32768); });
               procYt.on('error', (eYt) => { clearTimeout(timerYt); rejectYt(eYt); });
               procYt.on('close', (codeYt) => {
                 clearTimeout(timerYt);
@@ -20353,6 +20562,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             let ultimo = null;
             for (const cand of ranqueados.slice(0, 3)) {
+              if (prazoPlay - Date.now() < 15000) throw new Error('timeout yt-dlp (prazo total do play)');
               try {
                 console.error('Play escolheu:', cand.titulo, '|', cand.canal);
                 await baixarMusica(cand.url, ehSC);
@@ -20388,6 +20598,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             ];
           let ultimoErro = null;
           for (const [fonte, termo] of tentativas) {
+            if (prazoPlay - Date.now() < 15000) { ultimoErro = new Error('timeout yt-dlp (prazo total do play)'); break; }
             try {
               if (fonte === 'audius') await baixarAudius();
               else if (fonte === 'link') await baixarMusica(termo, false);
@@ -20483,8 +20694,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             fs.copyFileSync(arquivo, path.join(dirCachePlay, `${chaveCachePlay}${ext}`));
             fs.writeFileSync(path.join(dirCachePlay, `${chaveCachePlay}.json`), JSON.stringify({ titulo: tituloMusica, canal: infoMusica?.uploader || infoMusica?.channel || '' }));
             const arquivosCache = fs.readdirSync(dirCachePlay).filter((f) => !f.endsWith('.json'))
-              .map((f) => ({ f, t: fs.statSync(path.join(dirCachePlay, f)).mtimeMs })).sort((a, b) => a.t - b.t);
-            while (arquivosCache.length > 50) { const velho = arquivosCache.shift(); fs.unlinkSync(path.join(dirCachePlay, velho.f)); try { fs.unlinkSync(path.join(dirCachePlay, velho.f.replace(/\.[^.]+$/, '.json'))); } catch {} }
+              .map((f) => { const stC = fs.statSync(path.join(dirCachePlay, f)); return { f, t: stC.mtimeMs, tam: stC.size }; }).sort((a, b) => a.t - b.t);
+            let totalCache = arquivosCache.reduce((somaC, aC) => somaC + aC.tam, 0);
+            while (arquivosCache.length > 50 || totalCache > 300 * 1024 * 1024) {
+              const velho = arquivosCache.shift();
+              totalCache -= velho.tam;
+              fs.unlinkSync(path.join(dirCachePlay, velho.f));
+              try { fs.unlinkSync(path.join(dirCachePlay, velho.f.replace(/\.[^.]+$/, '.json'))); } catch {}
+            }
           } catch {}
           if (!infoMusica && !formatoPlay) await responder(assinaturaSants());
           // Fila automática: quando esta música acabar (duração dela),
@@ -20495,9 +20712,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const espera = Math.min(900, Math.max(30, Number(infoMusica?.duration) || 180));
             await responder(`🎵 Na fila: ${filaChat[0]} — mando sozinha quando esta acabar (~${Math.round(espera / 60)} min). #fila limpar cancela.`);
             filaTimers.set(chatId, setTimeout(() => {
-              const proxima = (CONFIG.filaMusica?.[chatId] || []).shift(); salvarConfig();
+              const proxima = (CONFIG.filaMusica?.[chatId] || [])[0];
               if (!proxima) return;
-              sock.ev.emit('messages.upsert', { messages: [{ key: { remoteJid: chatId, participant: remetente, fromMe: false, id: `fila-${Date.now()}` }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: `${PREFIXO}play ${proxima}` } }] });
+              const sockFila = SOCK_ATUAL || sock;
+              if (!sockFila) { console.error('Fila de musica: sem socket, mantendo', proxima, 'na fila'); return; }
+              CONFIG.filaMusica[chatId].shift(); salvarConfig();
+              sockFila.ev.emit('messages.upsert', { messages: [{ key: { remoteJid: chatId, participant: remetente, fromMe: false, id: `fila-${Date.now()}` }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: `${PREFIXO}play ${proxima}` } }] });
             }, espera * 1000));
           }
         } catch (e) {
@@ -20511,8 +20731,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('⚠️ Não achei essa música com o título certo. Tente incluir o nome do artista ou mande o link do YouTube.');
           }
         } finally {
-          // Limpa os arquivos temporários do download.
+          // Limpa os arquivos temporários do download e libera o slot.
           limparTemp();
+          slotPlay.liberar();
         }
         return;
       }
@@ -20537,7 +20758,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         try {
-          await execFileAsync('yt-dlp', ['--version']);
+          await execFileAsync('yt-dlp', ['--version'], { timeout: 10000 });
         } catch {
           await responder([
             '⬇️ Para baixar vídeo, instale o yt-dlp no Termux:',
@@ -20548,15 +20769,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           ].join('\n'));
           return;
         }
+        const slotDl = await adquirirSlotDownload(chatId);
+        if (slotDl.erro) {
+          await responder(slotDl.erro === 'ja-baixando'
+            ? '⏳ Já estou baixando algo aqui. Espera terminar para pedir outro.'
+            : '⏳ Tem muito download rolando agora, tenta de novo daqui a pouco.');
+          return;
+        }
         downloadsEmAndamento.add(chatId);
         const { url, plataforma } = validacao;
         await responder(`${emojiPlataforma(plataforma)} Baixando do ${nomePlataforma(plataforma)}, aguarde...`);
         const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
         const base = path.join(__dirname, `.download-${sufixo}`);
         try {
-          const argsDl = (extra=[]) => ['--no-playlist','--no-warnings','--max-filesize','45M','--match-filter','duration <= 600','-f','bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b','--merge-output-format','mp4',...extra,'-o',`${base}.%(ext)s`,url];
-          try { await execFileAsync('yt-dlp', argsDl(), { timeout: 240000 }); }
-          catch { await execFileAsync('yt-dlp', argsDl(['--extractor-args','youtube:player_client=android_vr,mweb,ios']), { timeout: 240000 }); }
+          const argsDl = (extra=[]) => ['--no-playlist','--no-warnings','--no-progress','--max-filesize','45M','--match-filter','duration <= 600','-f','bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b','--merge-output-format','mp4',...extra,'-o',`${base}.%(ext)s`,url];
+          const optsDl = { timeout: 240000, maxBuffer: 8 * 1024 * 1024 };
+          const inicioDl = Date.now();
+          try { await execFileAsync('yt-dlp', argsDl(), optsDl); }
+          catch (eDl) {
+            // Retry com outro cliente so se falhou rapido (bloqueio):
+            // apos timeout longo, repetir dobrava a espera pra 8 min.
+            if (Date.now() - inicioDl > 120000) throw eDl;
+            console.error('Download falhou, tentando outro cliente:', String(eDl.stderr || eDl.message || '').split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
+            await execFileAsync('yt-dlp', argsDl(['--extractor-args','youtube:player_client=android_vr,mweb,ios']), optsDl);
+          }
           const arquivos = fs.readdirSync(__dirname)
             .filter((f) => f.startsWith(`.download-${sufixo}.`))
             .map((f) => path.join(__dirname, f));
@@ -20588,6 +20824,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
         } finally {
           downloadsEmAndamento.delete(chatId);
+          slotDl.liberar();
           try {
             for (const f of fs.readdirSync(__dirname)) {
               if (f.startsWith(`.download-${sufixo}.`)) fs.unlinkSync(path.join(__dirname, f));
@@ -26637,7 +26874,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'cep') {
         const cep = args.join('').replace(/\D/g, '');
         if (cep.length !== 8) { await responder(`📍 Use: ${PREFIXO}cep 01001000`); return; }
-        try { const d = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
+        try { const d = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.timeout(15000) })).json();
           await responder(d.erro ? '👻 CEP não encontrado na névoa...' : `📍🏮 ${d.logradouro || 'Sem logradouro'}, ${d.bairro || ''}\n${d.localidade}/${d.uf}`); }
         catch { await responder('👻 Não consegui consultar agora.'); }
         return;
@@ -26645,7 +26882,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'ddd') {
         const ddd = (args[0] || '').replace(/\D/g, '');
         if (!ddd) { await responder(`☎️ Use: ${PREFIXO}ddd 31`); return; }
-        try { const d = await (await fetch(`https://brasilapi.com.br/api/ddd/v1/${ddd}`)).json();
+        try { const d = await (await fetch(`https://brasilapi.com.br/api/ddd/v1/${ddd}`, { signal: AbortSignal.timeout(15000) })).json();
           await responder(`☎️🏮 DDD ${ddd} — ${d.state}\n${(d.cities || []).slice(0, 30).join(', ')}`); }
         catch { await responder('👻 Não consegui consultar agora.'); }
         return;
@@ -26800,6 +27037,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🎵 #play mais esperto e firme! Agora ele prioriza a versão com *mais visualizações* que bate com o nome que você escreveu, downloads têm fila (máx. 2 ao mesmo tempo, sem derrubar a Sants) e prazo total — nada de ficar baixando pra sempre em silêncio. E estabilidade: reconexão sem socket duplicado, saves que não perdem a última mudança e caches com teto de memória/disco 👻' },
           { data: '2026-12-15', texto: '🍥🐾 NARUTO SHIPPUDEN COMPLETO! Pets novos na #lojaanomalia: *Pakkun* (fareja golpe e genjutsu!), *Gamabunta* (Óleo e Fogo em área!) e *Kurama, a Raposa de Nove Caudas* LENDÁRIA (Bomba Bijuu!) — cada um com habilidade de batalha própria! Ambientes novos: labirintos da *Floresta da Morte* e do *Vale do Fim*, acontecimentos de Amegakure e do Monte Myoboku, cursed novos (Clone das Sombras, Chakra da Kurama, Caçada da Akatsuki e Mangekyou Sharingan) e a *Aura do Chakra da Kurama* em #auras 🦊' },
           { data: '2026-12-15', texto: '🌀 Auditoria da anomalia: agora as *lendárias* também entram no #progressoanomalia e não repetem até você ver todas! E chefe aleatório/#ondas prefere chefe que você ainda não derrotou, pra coleção andar 👹' },
           { data: '2026-12-15', texto: '🍥 NARUTO SHIPPUDEN chegou na anomalia! Classes novas no #rolarclasse: Sakura, Kakashi, Sasuke, Itachi, Naruto (Jinchuuriki da Kurama) e *Madara Uchiha MÍTICO* (Susanoo Perfeito reflete o dano)! Armas drop novas: Kusanagi do Sasuke, Espada de Totsuka do Itachi e o Manto da Akatsuki — e chefes Orochimaru e Pain, o Deus que Destruiu Konoha, no #chefe e nas #ondas! Acontecimentos, enigmas, labirinto da Vila Oculta da Folha e cursed do Tsukuyomi também entraram 👁️' },
@@ -27121,7 +27359,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         let foto = null;
         try {
           const urlFoto = await sock.profilePictureUrl(alvo, 'image');
-          if (urlFoto) { const r = await fetch(urlFoto); if (r.ok) foto = Buffer.from(await r.arrayBuffer()); }
+          if (urlFoto) { const r = await fetch(urlFoto, { signal: AbortSignal.timeout(15000) }); if (r.ok) foto = Buffer.from(await r.arrayBuffer()); }
         } catch {}
         if (foto) await sock.sendMessage(chatId, { image: foto, caption: textoCard, mentions: [alvo] }, { quoted: msg }).catch(() => {});
         else await responder(textoCard, { mentions: [alvo] });
