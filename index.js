@@ -3621,19 +3621,32 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = []) {
     premioPetXp: 3 + Math.ceil(onda / 2),
   };
 }
-function bonusPetsOndas(jog) {
-  // Pets ativos batem junto: dano por pet conforme o nivel dele (shiny bate mais).
-  let dano = 0; const nomes = [];
+// Pets em uso (até 3) atacam junto em TODA batalha: dano próprio por pet,
+// por raridade + nível do pet + shiny (bonusPetAnomalia). Pets que já eram
+// de dano no chefe mantêm o dano especial deles como piso (sem somar duas
+// vezes). escala adapta o dano ao tamanho da batalha (chefe mundial/boss).
+function ataquePetsBatalha(jog, escala = 1) {
+  const baseRaridade = { comum: 4, incomum: 6, raro: 8, epico: 11, lendario: 16, mitico: 20 };
+  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'sombra-eterna': 25 };
+  const detalhes = [];
   try {
-    for (const id of petsAtivosAnomalia(jog)) {
+    for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
       const it = LOJA_ANOMALIA.find((x) => x.id === id);
-      dano += Math.round(bonusPetAnomalia(jog, id, 3 + nivelPet(jog, id) * 2));
-      if (id === 'sombra-eterna') dano += Math.round(bonusPetAnomalia(jog, id, 15));
-      if (it) nomes.push(it.nome);
+      if (!it) continue;
+      const rar = String(it.raridade || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const base = Math.max(baseRaridade[rar] || 4, especial[id] || 0);
+      const dano = Math.max(1, Math.round(bonusPetAnomalia(jog, id, base) * escala));
+      detalhes.push({ id, nome: it.nome, dano });
     }
   } catch {}
-  return { dano, nomes };
+  return {
+    dano: detalhes.reduce((s, d) => s + d.dano, 0),
+    nomes: detalhes.map((d) => d.nome),
+    detalhes,
+    texto: detalhes.map((d) => `${d.nome} +${d.dano}`).join(' · '),
+  };
 }
+function bonusPetsOndas(jog) { return ataquePetsBatalha(jog); }
 function textoEstadoOnda(est) {
   const ini = est.inimigo;
   return [
@@ -3689,7 +3702,7 @@ function executarTurnoOndas(jog, est, acao) {
     dano += bonusEquipRpgAnomalia(jog).danoChefe;
     const habDano = bonusHabilidadeClasse(jog, 'dano');
     if (habDano > 0) dano += Math.round(dano * habDano / 100);
-    texto = `⚔️ Você atacou com *${dano}* de dano${crit ? ' 💥 *CRÍTICO!*' : ''}${pets.dano > 0 ? ` (seus pets somaram +${pets.dano})` : ''}${mitOd.nomes.length ? `\n${mitOd.nomes.join(' + ')} lutou junto: +${mitOd.danoOndas} de dano!` : ''}`;
+    texto = `⚔️ Você atacou com *${dano}* de dano${crit ? ' 💥 *CRÍTICO!*' : ''}${pets.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${pets.texto} (total +${pets.dano})` : ''}${mitOd.nomes.length ? `\n${mitOd.nomes.join(' + ')} lutou junto: +${mitOd.danoOndas} de dano!` : ''}`;
     if ((est.inimigo.escudo || 0) > 0) {
       const absorvido = Math.min(est.inimigo.escudo, dano);
       est.inimigo.escudo -= absorvido;
@@ -8197,7 +8210,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     if (citados.length) linhas.push(`ITENS CITADOS NA PERGUNTA (dados reais):\n${[...new Set(citados)].slice(0, 4).join('\n')}`);
     if (topicos.pet || geral) {
       const pets = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets').sort((a, b) => b.preco - a.preco);
-      linhas.push(`PETS (os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total, SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}`);
+      linhas.push(`PETS (os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total, SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível; os 3 em uso ATACAM JUNTO em toda batalha — #ondas, #chefe, chefe mundial (#bater), dungeon, boss e duelo PvP — com dano próprio por raridade/nível/shiny, mostrado na mensagem da luta):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}`);
       if (orcamento) {
         const cabem = pets.filter((p) => p.preco <= orcamento && !petsQueTem.has(p.id));
         const proximo = [...pets].reverse().find((p) => p.preco > orcamento && !petsQueTem.has(p.id));
@@ -8244,10 +8257,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos) ou Kakine/Krampus; pet ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}, bate junto e absorve 25% do dano) + pets de dano; aura de dano (Sangue/Cósmica); melhor armadura/espada que tiver; exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha.`);
+      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Sangue/Cósmica); melhor armadura/espada que tiver; exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha.`);
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); pets de dano no chefe (Sombra Eterna +25, Dino Ancestral +18, Haruzinho +12) + aura Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida).');
+      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida).');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo; classe Misaki (+30%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha somam fixo; aura Arco-Íris +1.000. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -13307,10 +13320,7 @@ async function iniciar() {
         else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
         else { textoCh = `🛡️ Você se defendeu!`; }
         if (danoCh > 0 && mitCh.nomes.length) textoCh += ` ${mitCh.nomes.join(' + ')} bateu junto (+${mitCh.danoChefe})!`;
-        if (temPetAtivoAnomalia(jogCh, 'xeno')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'xeno', 10)); textoCh += ` 👽 Seu Xenomorfo mordeu junto (+10)!`; }
-        if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'haruzinho')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'haruzinho', 12)); textoCh += ` 🌑 Seu Haruzinho chicoteou as correntes no chefe (+12)!`; }
-        if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'dino')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'dino', 18)); textoCh += ` 🦕 Seu Dino Ancestral pisou no chefe (+18)!`; }
-        if (danoCh > 0 && temPetAtivoAnomalia(jogCh, 'sombra-eterna')) { danoCh += Math.round(bonusPetAnomalia(jogCh, 'sombra-eterna', 25)); textoCh += ` 👤 Sua Sombra Eterna rasgou o chefe junto (+25)!`; }
+        if (danoCh > 0) { const petsCh = ataquePetsBatalha(jogCh); if (petsCh.dano > 0) { danoCh += petsCh.dano; textoCh += `\n🐾 Seus pets atacaram o chefe junto: ${petsCh.texto} (total +${petsCh.dano})!`; } }
         if (danoCh > 0 && auraAtiva(jogCh)?.danoChefe) { danoCh += auraAtiva(jogCh).danoChefe; textoCh += ` ✨ Sua ${auraAtiva(jogCh).nome} queimou o chefe (+${auraAtiva(jogCh).danoChefe})!`; }
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
@@ -15871,11 +15881,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         let danoB = statsB.ataque * 10;
         danoB += bonusEquipRpgAnomalia(jogB).danoChefe * 10;
         if (auraAtiva(jogB)?.danoChefe) danoB += auraAtiva(jogB).danoChefe * 5;
-        for (const idPetB of petsAtivosAnomalia(jogB)) danoB += Math.floor(poderPet(jogB, idPetB) / 2);
         danoB += bonusMiticosExclusivos(jogB).chefeMundial;
         danoB = Math.max(10, Math.round(danoB * (0.85 + Math.random() * 0.3)));
         const critB = Math.random() < (statsB.critico || 10) / 100;
         if (critB) danoB = Math.round(danoB * 1.5);
+        const petsB = ataquePetsBatalha(jogB, 4);
+        danoB += petsB.dano;
+        const textoPetsB = petsB.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${petsB.texto} (total +${petsB.dano.toLocaleString('pt-BR')})` : '';
         cm.hp -= danoB;
         // Dano na chave canonica (numero quando conhecido): a mesma pessoa
         // alternando LID/numero nao vira dois jogadores no ranking — sem
@@ -15909,10 +15921,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return `${i + 1}. @${jid.split('@')[0]} — ${dano.toLocaleString('pt-BR')} de dano · +${premioMoedas.toLocaleString('pt-BR')} moedas + ${premioGold} Gold +100 XP 🏆${dropChefe}`;
           });
           salvarRpgAgora();
-          await responder(`⚔️ @${remetente.split('@')[0]} deu o golpe final: *-${danoB.toLocaleString('pt-BR')} HP*${critB ? ' 💥 CRÍTICO!' : ''}\n\n🏆 *CHEFE MUNDIAL DERROTADO!* 🏆\n*${cm.nome}* caiu! O prêmio foi dividido pelo dano:\n\n${linhasFim.join('\n')}`, { mentions: ranking.map(([jid]) => jid) });
+          await responder(`⚔️ @${remetente.split('@')[0]} deu o golpe final: *-${danoB.toLocaleString('pt-BR')} HP*${critB ? ' 💥 CRÍTICO!' : ''}${textoPetsB}\n\n🏆 *CHEFE MUNDIAL DERROTADO!* 🏆\n*${cm.nome}* caiu! O prêmio foi dividido pelo dano:\n\n${linhasFim.join('\n')}`, { mentions: ranking.map(([jid]) => jid) });
           return;
         }
-        await responder(`⚔️ @${remetente.split('@')[0]} bateu em *${cm.nome}*: *-${danoB.toLocaleString('pt-BR')} HP*${critB ? ' 💥 CRÍTICO!' : ''}\n👹 HP do chefe: *${cm.hp.toLocaleString('pt-BR')}/${cm.hpMax.toLocaleString('pt-BR')}* (${pctCM}%)${avisoMarco}`, { mentions: [remetente] });
+        await responder(`⚔️ @${remetente.split('@')[0]} bateu em *${cm.nome}*: *-${danoB.toLocaleString('pt-BR')} HP*${critB ? ' 💥 CRÍTICO!' : ''}${textoPetsB}\n👹 HP do chefe: *${cm.hp.toLocaleString('pt-BR')}/${cm.hpMax.toLocaleString('pt-BR')}* (${pctCM}%)${avisoMarco}`, { mentions: [remetente] });
         return;
       }
       // #trocar — troca entre jogadores com confirmação dos dois.
@@ -18080,7 +18092,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               rodadas++;
               for (const m of vivos) {
                 const critico = Math.random() * 100 < m.stats.critico;
-                hpMonstro -= Math.max(1, Math.round(m.stats.ataque * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1) - base.defesa));
+                hpMonstro -= Math.max(1, Math.round(m.stats.ataque * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1) - base.defesa)) + ataquePetsBatalha(m.jogador, 0.5).dano;
                 if (hpMonstro <= 0) break;
               }
               if (hpMonstro <= 0) break;
@@ -18092,7 +18104,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               const moedas = Math.round((base.moedas + andar * 80) * 1.5);
               const xp = Math.round((base.xp + andar * 30) * 1.5);
               for (const m of membros) { m.jogador.moedas += moedas; m.jogador.xp += xp; }
-              linhas.push(`🏰 Andar ${andar}: ${base.emoji} ${base.nome} derrotado! Cada um +${formatarMoedas(moedas)} e +${xp} XP`);
+              linhas.push(`🏰 Andar ${andar}: ${base.emoji} ${base.nome} derrotado! Cada um +${formatarMoedas(moedas)} e +${xp} XP${membros.some((m) => ataquePetsBatalha(m.jogador, 0.5).dano > 0) ? ' 🐾 (pets da party lutaram junto!)' : ''}`);
             } else {
               linhas.push(`💀 Andar ${andar}: a party caiu pro ${base.emoji} ${base.nome}.`);
               break;
@@ -19963,12 +19975,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           eu.ultimoBoss = Date.now();
           const stats = regenerarRpg(eu);
           const critico = Math.random() * 100 < stats.critico;
-          const dano = Math.max(1, Math.round(stats.ataque * 3 * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1)));
+          const petsBoss = ataquePetsBatalha(eu, 2);
+          const dano = Math.max(1, Math.round(stats.ataque * 3 * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1))) + petsBoss.dano;
           CONFIG.bossRpg.hp -= dano;
           CONFIG.bossRpg.danos[remetente] = (CONFIG.bossRpg.danos[remetente] || 0) + dano;
           if (CONFIG.bossRpg.hp > 0) {
             salvarConfig(); salvarRpgAgora();
-            await responder(`⚔️ Você causou ${dano}${critico ? ' CRÍTICO!' : ''} no ${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome}!\n❤️ HP do boss: ${CONFIG.bossRpg.hp}/${CONFIG.bossRpg.hpMax}`);
+            await responder(`⚔️ Você causou ${dano}${critico ? ' CRÍTICO!' : ''} no ${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome}!${petsBoss.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${petsBoss.texto} (total +${petsBoss.dano})` : ''}\n❤️ HP do boss: ${CONFIG.bossRpg.hp}/${CONFIG.bossRpg.hpMax}`);
             return;
           }
           const ranking = Object.entries(CONFIG.bossRpg.danos).sort((a, b) => b[1] - a[1]);
@@ -20016,7 +20029,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             while (hpMonstro > 0 && eu.hpAtual > 0 && turnos < 30) {
               turnos++;
               const critico = Math.random() * 100 < stats.critico;
-              hpMonstro -= Math.max(1, Math.round(stats.ataque * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1) - defMonstro));
+              hpMonstro -= Math.max(1, Math.round(stats.ataque * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1) - defMonstro)) + ataquePetsBatalha(eu, 0.5).dano;
               if (hpMonstro > 0) eu.hpAtual -= Math.max(1, Math.round(atkMonstro * (0.8 + Math.random() * 0.4) - stats.defesa));
             }
             if (eu.hpAtual <= 0) {
@@ -20027,7 +20040,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             andares = andar;
             const moedasAndar = Math.round(base.moedas * escala);
             moedasGanhas += moedasAndar;
-            linhas.push(`${andar === 5 ? '👑' : '⚔️'} Andar ${andar}: venceu ${base.emoji} ${base.nome} (+${formatarMoedas(moedasAndar)}) — HP ${Math.floor(eu.hpAtual)}/${stats.hpMax}`);
+            linhas.push(`${andar === 5 ? '👑' : '⚔️'} Andar ${andar}: venceu ${base.emoji} ${base.nome} (+${formatarMoedas(moedasAndar)}) — HP ${Math.floor(eu.hpAtual)}/${stats.hpMax}${ataquePetsBatalha(eu, 0.5).dano > 0 ? ` 🐾 pets junto: ${ataquePetsBatalha(eu, 0.5).texto}` : ''}`);
             if (andar === 5) {
               goldGanho = 500 + Math.floor(Math.random() * 1001);
               linhas.push('', `🎁 *BAÚ DA DUNGEON ABERTO!* +${formatarGold(goldGanho)}`);
@@ -22829,6 +22842,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🐾⚔️ Agora seus PETS LUTAM COM VOCÊ! Os 3 pets em uso atacam junto nas #ondas, no #chefe, no chefe mundial (#bater), na dungeon, no boss e no duelo — cada um com dano próprio por raridade, nível e shiny, aparecendo na mensagem da luta! Ativa os seus com #ativarpet' },
           { data: '2026-12-14', texto: '🧠 Agora eu ENTENDO do meu jogo! Pergunta pra mim no PV ou no grupo: "qual o melhor pet?", "qual pet devo comprar?", "qual a melhor armadura/espada/aura/classe?", "qual o melhor combo pras ondas?" — respondo com preço, efeito e recomendação pro seu saldo, sem inventar nada 👻🏮' },
           { data: '2026-12-14', texto: '♛🗡️🐉 Os exclusivos míticos foram REFORÇADOS pra valer o preço! *Coroa do Rei* (2,5 mi), *Lâmina da Entidade* (1,75 mi) e *Dragão Sombrio* (1,5 mi) agora são os itens mais fortes da Sants: enigmas/escapes/labirinto pagando dezenas de milhares, +lendária e drop, maldição anulada, entidade nunca rouba, chefe e ondas com dano/absorção enormes e prêmio do chefe maior. Vê na #lojaanomalia!' },
           { data: '2026-12-14', texto: '😈 DEMÔNIOS chegaram na anomalia! Lúcifer, Belzebu, Asmodeus, Abaddon, Mammon, Lilith, Legião e Mefistófeles — acontecimentos, enigmas, labirintos (Círculo de Invocação, Encruzilhada do Pacto, Tribunal do Inferno, Catedral Profanada), efeitos cursed e 4 chefes demoníacos novos no #chefe e nas #ondas! Não assina nada sem ler 📜' },
@@ -22967,13 +22981,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const eu = jogadorRpg(RPG, remetente); const outro = jogadorRpg(RPG, alvo);
         if (Date.now() - (eu.ultimoPvp || 0) < 10 * 60 * 1000) { await responder('⚔️ Espera um pouco pra duelar de novo.'); return; }
         eu.ultimoPvp = Date.now();
-        const forca = (j) => Math.sqrt(Math.max(0, j.xp)) + (j.vitorias || 0) * 2 + Math.random() * 30;
+        const forca = (j) => Math.sqrt(Math.max(0, j.xp)) + (j.vitorias || 0) * 2 + ataquePetsBatalha(j, 0.5).dano + Math.random() * 30;
         const venci = forca(eu) >= forca(outro);
         const vencedor = venci ? eu : outro; const perdedor = venci ? outro : eu;
         vencedor.moedas += 100; vencedor.xp += 20; vencedor.vitorias = (vencedor.vitorias || 0) + 1;
         perdedor.xp += 5; perdedor.derrotas = (perdedor.derrotas || 0) + 1;
         salvarRpgAgora();
-        await responder(`⚔️ *Duelo PvP*\n\n@${remetente.split('@')[0]} x @${alvo.split('@')[0]}\n\n🏆 Vencedor: @${(venci ? remetente : alvo).split('@')[0]} (+100 moedas, +20 XP)`,
+        const petsEuPvp = ataquePetsBatalha(eu, 0.5); const petsOutroPvp = ataquePetsBatalha(outro, 0.5);
+        await responder(`⚔️ *Duelo PvP*\n\n@${remetente.split('@')[0]} x @${alvo.split('@')[0]}${petsEuPvp.dano > 0 ? `\n🐾 Seus pets lutaram junto: ${petsEuPvp.texto}` : ''}${petsOutroPvp.dano > 0 ? `\n🐾 Pets do oponente: ${petsOutroPvp.texto}` : ''}\n\n🏆 Vencedor: @${(venci ? remetente : alvo).split('@')[0]} (+100 moedas, +20 XP)`,
           { mentions: alvo === 'sants' ? [remetente] : [remetente, alvo] });
         return;
       }
