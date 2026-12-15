@@ -12171,7 +12171,7 @@ function abrirPresenteNatal(jog) {
   }
   if (moedasPresente > 0) somarCotaAnomalia(jog, moedasPresente);
   salvarRpg(CAMINHO_RPG, RPG);
-  return `🎄🎁 *PRESENTE DE NATAL!* 🎁🎄\n\nEm vez de uma anomalia, caiu um presente na sua cabeça! Você abriu e achou...\n\n${texto}\n\n🎄 Evento de Natal — só até 25/12!`;
+  return `🎄🎁 *PRESENTE DE NATAL (EXTRA)!* 🎁🎄\n\nJunto da anomalia, caiu um presente na sua cabeça! Você abriu e achou...\n\n${texto}\n\n🎄 Evento de Natal — só até 25/12!`;
 }
 function estadoEventosRpg() {
   if (!CONFIG.eventosRpg || typeof CONFIG.eventosRpg !== 'object') {
@@ -19651,12 +19651,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         } else if (persAn) perseguicaoAnomalia.delete(chaveEn);
         // Progressao da anomalia nunca pode se perder: salva na hora (jogadas, evidencia, Peixe).
         try { salvarRpg(CAMINHO_RPG, RPG); } catch {}
+        // Drop NORMAL rola em TODA #anomalia (25% base; 32/35% com
+        // Mini Sants/Sombra Eterna), independente do evento.
         avisoEntidadeAn += rolarDropAnomalia(jogAn);
-        // 🎄 Natal: 10% de chance de vir um presente em vez da anomalia (só até 25/12).
+        // 🎄 Natal é EXTRA: 20% de presente JUNTO da anomalia — nunca
+        // substitui a anomalia nem o drop normal (antes ele retornava
+        // aqui e parecia que só vinha drop de Natal).
         if (eventoNatalAtivo() && Math.random() < 0.20) {
-          await responder(`${abrirPresenteNatal(jogAn)}${avisoEntidadeAn}`);
-          if (audioAn) { try { await enviarVozSants(sock, chatId, msg, 'Presente de Natal! Em vez de uma anomalia, caiu um presente na sua cabeça! Abre e vê o que veio dentro!'); } catch {} }
-          return;
+          avisoEntidadeAn += `\n\n${abrirPresenteNatal(jogAn)}`;
         }
         const ouroLendAn = bonusOuroLendario(jogAn);
         let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + (temPetAtivoAnomalia(jogAn, 'sombra-eterna') ? bonusPetAnomalia(jogAn, 'sombra-eterna', 0.05) : 0) + (temPetAtivoAnomalia(jogAn, 'mini-sants') ? bonusPetAnomalia(jogAn, 'mini-sants', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'kurama') ? bonusPetAnomalia(jogAn, 'kurama', 0.02) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + bonusRaca(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0) + (auraAtiva(jogAn)?.lendaria || 0) + mitAn.lendariaChance);
@@ -27743,6 +27745,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🎁🎄 DROP NORMAL + NATAL EXTRA! O drop normal rola em TODA #anomalia (25% base, 32% com Mini Sants e 35% com Sombra Eterna em uso) e o presente de Natal (20%, só até 25/12) agora vem JUNTO como bônus — ele não substitui mais a anomalia nem o drop normal 👻' },
           { data: '2026-12-15', texto: '🛒🎒 LOJAS E INVENTÁRIO CLICÁVEIS! #lojaanomalia/#loja, #lojagold e #auras agora abrem por categoria: toca na categoria, escolhe o item na página, vê preço/efeito e confirma a compra no botão — nada é cobrado antes de confirmar! #inventario/#equipamentos também: toca no equipamento pra equipar, no consumível pra confirmar o uso e no pet pra ativar/desativar. Catálogo completo continua em #lojaanomalia tudo e #lojagold tudo, e todos os comandos digitados seguem funcionando 👻' },
           { data: '2026-12-15', texto: '👆👻 BOTÕES INTERATIVOS! As escolhas da anomalia (labirinto, chefe e #ondas), #choices, turno de vigia, #rolarclasse, Akinator e jokenpô agora têm botões clicáveis — toca na opção em vez de digitar o número! Confirmações (#trocarrera, #trocar, lista negra) e a revanche do #pvp também ganharam botão. Digitar *1*, *2*, *3* continua funcionando igual 👻' },
           { data: '2026-12-15', texto: '🎵 #play mais esperto e firme! Agora ele prioriza a versão com *mais visualizações* que bate com o nome que você escreveu, downloads têm fila (máx. 2 ao mesmo tempo, sem derrubar a Sants) e prazo total — nada de ficar baixando pra sempre em silêncio. E estabilidade: reconexão sem socket duplicado, saves que não perdem a última mudança e caches com teto de memória/disco 👻' },
