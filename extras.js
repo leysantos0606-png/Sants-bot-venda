@@ -179,8 +179,11 @@ export function rolarClasseAmaldicoada(natal = false) {
 // RAÇAS do RPG: a pessoa ESCOLHE quem ela é (demônio, vampiro, elfo...) e
 // EVOLUI a raça em 4 estágios — o último estágio é uma ENTIDADE ÚNICA com
 // nome próprio (Fenrir, Drácula, Lúcifer, Bahamut...); só Demônio (Rei
-// Demônio, acima do Lorde Demônio) e Elfo (Rei Elfo) mantêm o título de rei. Todo mundo já
-// nasce com a raça inicial (Humano); a 1ª troca de raça é GRÁTIS e as
+// Demônio, acima do Lorde Demônio) e Elfo (Rei Elfo) mantêm o título de rei. Jogador
+// NOVO nasce com uma raça SORTEADA entre TODAS (ponderada por raridade) e,
+// na estreia oficial (migrarRacasNascimentoRpg), quem já existia no Humano
+// padrão sem ter escolhido também recebe a sua uma vez; quem já
+// escolheu/trocou/evoluiu mantém. A 1ª troca de raça é GRÁTIS e as
 // seguintes custam CUSTO_TROCA_RACA_RPG (500.000 moedas), voltando pro
 // estágio 1 (a evolução antiga se perde). Evoluir pede nível + moedas
 // (ESTAGIOS_RACA) e multiplica
@@ -211,6 +214,30 @@ export const RACAS_RPG = {
   'anjo-caido': { nome: 'Anjo Caído', emoji: '🪽', raridade: 'lendario', desc: 'Caiu do céu e trouxe a luz junto: a lendária e o final bom o reconhecem.', stats: { hp: 15, mana: 30, ataque: 2, defesa: 2, critico: 3 }, bonus: { lendaria: 1.5, finalBom: 6, dano: 5 }, estagios: ['Anjo Caído', 'Serafim Caído', 'Arcanjo Caído', 'Lúcifer, o Primeiro Caído'] },
   dragao: { nome: 'Dragão', emoji: '🐉', raridade: 'mitico', desc: 'Escama, garra e séculos de vida: o corpo mais duro e a pancada mais pesada.', stats: { hp: 30, mana: 10, ataque: 3, defesa: 3, critico: 2 }, bonus: { dano: 6, reducao: 8, finalBom: 4 }, estagios: ['Dragão Jovem', 'Dragão Adulto', 'Dragão Ancião', 'Bahamut, o Ancestral Supremo'] },
 };
+
+// Nascimento aleatório: TODAS as raças entram no sorteio, ponderadas pela
+// raridade. Peso é POR RAÇA (total 200): Humano 40%; cada incomum 8%;
+// cada rara 5%; cada épica 3%; cada lendária 1,5%; Dragão mítico 1%.
+export const PESOS_NASCIMENTO_RACA = { comum: 80, incomum: 16, raro: 10, epico: 6, lendario: 3, mitico: 2 };
+export function chanceNascimentoRaca(id) {
+  const raca = RACAS_RPG[id];
+  if (!raca) return 0;
+  const total = Object.values(RACAS_RPG).reduce((soma, r) => soma + (PESOS_NASCIMENTO_RACA[r.raridade] || 0), 0);
+  return total ? ((PESOS_NASCIMENTO_RACA[raca.raridade] || 0) / total) * 100 : 0;
+}
+export function sortearRacaNascimento(aleatorio = Math.random) {
+  const entradas = Object.entries(RACAS_RPG).map(([id, r]) => [id, PESOS_NASCIMENTO_RACA[r.raridade] || 0]);
+  const total = entradas.reduce((soma, [, peso]) => soma + peso, 0);
+  let sorteio = Math.min(0.999999999, Math.max(0, Number(aleatorio()) || 0)) * total;
+  for (const [id, peso] of entradas) {
+    if (sorteio < peso) return id;
+    sorteio -= peso;
+  }
+  return entradas[entradas.length - 1][0];
+}
+function formatarChanceRaca(chance) {
+  return `${String(Math.round(chance * 10) / 10).replace('.', ',')}%`;
+}
 
 // Habilidades temáticas da raça: cada estágio DESBLOQUEIA uma habilidade nova
 // (cumulativas — no estágio 4 a pessoa tem as 4), além dos bônus que já
@@ -339,8 +366,9 @@ export function custoTrocaRaca(jogador) {
   const trocas = Math.max(0, Math.floor(Number(jogador?.trocasRaca) || 0));
   return trocas >= 1 ? CUSTO_TROCA_RACA_RPG : 0;
 }
-// Raça atual do jogador já com estágio e bônus multiplicados. Todo mundo
-// já vem com uma raça: sem raça gravada (ou inválida) é a inicial (Humano).
+// Raça atual do jogador já com estágio e bônus multiplicados. Sem raça
+// gravada (ou inválida) cai no Humano aqui; o sorteio acontece na criação
+// do jogador novo e na migração de estreia dos registros padrão.
 export function racaDoJogador(jogador) {
   if (!jogador || typeof jogador !== 'object') return null;
   const id = RACAS_RPG[jogador.raca] ? jogador.raca : RACA_INICIAL_RPG;
@@ -370,35 +398,135 @@ export function textoBonusRaca(raca, mult = 1) {
   }
   return partes.join(' · ');
 }
+export function textoNascimentoRaca(jogador, jid = null) {
+  const atual = racaDoJogador(jogador);
+  if (!atual) return '';
+  const quem = jid ? `@${String(jid).split('@')[0]}` : 'você';
+  const habilidade = habilidadesRaca(atual.id, 1)[0];
+  return [
+    '┏╾═╼🧬╾═╼⟡╾═╼🧬╾═╼┓',
+    '┃ 🏮 𝐍𝐀𝐒𝐂𝐈𝐌𝐄𝐍𝐓𝐎 𝐃𝐀 𝐀𝐍𝐎𝐌𝐀𝐋𝐈𝐀 🌀',
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    `┃ 🎲 ${quem}, o destino sorteou sua raça!`,
+    '┃',
+    `┃ ${atual.raca.emoji} *${atual.raca.estagios[0]}* 〔${textoRaridade(atual.raca.raridade)}〕`,
+    `┃   ↳ Chance de nascer assim: *${formatarChanceRaca(chanceNascimentoRaca(atual.id))}*`,
+    `┃   ↳ ${atual.raca.desc}`,
+    `┃   ↳ Bônus: ${textoBonusRaca(atual.raca, 1)}`,
+    ...(habilidade ? [`┃   ↳ ✨ Habilidade: ${habilidade.emoji} *${habilidade.nome}* — ${habilidade.desc}`] : []),
+    '┃',
+    `┃ 🔺 Evolução: ${atual.raca.estagios.join(' → ')}`,
+    '┃ 🔄 Não curtiu? Sua *1ª troca de raça é GRÁTIS* em *#racas*.',
+    '┗╾═╼🧬╾═╼⟡╾═╼🧬╾═╼┛',
+  ].join('\n');
+}
+
 export function textoRacasRpg(jogador) {
   const atual = racaDoJogador(jogador);
   const custoTroca = custoTrocaRaca(jogador);
   const nivel = nivelRpg(jogador?.xp || 0);
+  const nascimento = RACAS_RPG[jogador?.racaNascimento] ? jogador.racaNascimento : null;
+  const ordemRaridades = ['comum', 'incomum', 'raro', 'epico', 'lendario', 'mitico'];
   const linhas = [
-    '🧬 *RAÇAS DO RPG* 🧬',
-    '',
-    `Você é ${atual.raca.emoji} *${atual.nomeEstagio}* (estágio ${atual.estagio}/4 da raça ${atual.raca.nome})\nBônus agora: ${textoBonusRaca(atual.raca, atual.mult)}\n✨ *Suas habilidades da raça* (cumulativas, valem no #chefe/#ondas):\n${textoHabilidadesRaca(atual.id, atual.estagio)}`,
-    '',
-    '🔺 *Evolução:* estágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — cada estágio multiplica TODOS os bônus E desbloqueia uma *habilidade temática nova* da raça (cumulativas: no estágio 4 são 4 habilidades lutando com você no #chefe/#ondas). Evolui com *#evoluirraca*. Cada raça tem seu teto único (Arthur, Fenrir, Drácula, Lúcifer, The God...) — acima disso, ninguém.',
-    custoTroca
-      ? '🔄 *Trocar de raça* custa *500.000 moedas* e volta pro estágio 1 (a evolução antiga se perde).'
-      : '🔄 *Sua 1ª troca de raça é GRÁTIS!* Depois dela, trocar custa *500.000 moedas*. Trocar volta pro estágio 1 (a evolução antiga se perde).',
-    '',
+    '┏╾═╼🧬╾═╼⟡╾═╼🧬╾═╼┓',
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    '┃ 🏮 ⟡ 𝐑𝐀𝐂̧𝐀𝐒 𝐃𝐀 𝐒𝐀𝐍𝐓𝐒 ⟡ 🧬',
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    '┃ ❖ 🪞 𝐒𝐔𝐀 𝐑𝐀𝐂̧𝐀 ❖',
+    '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫',
+    `┃ ${atual.raca.emoji} *${atual.nomeEstagio}* 〔${textoRaridade(atual.raca.raridade)}〕`,
+    `┃   ↳ Raça: *${atual.raca.nome}* · Estágio *${atual.estagio}/4*`,
+    ...(nascimento ? [`┃   ↳ 🎲 Nascimento: ${RACAS_RPG[nascimento].emoji} *${RACAS_RPG[nascimento].nome}* (${formatarChanceRaca(chanceNascimentoRaca(nascimento))} de chance)`] : []),
+    `┃   ↳ Bônus agora: ${textoBonusRaca(atual.raca, atual.mult)}`,
+    '┃',
+    '┃ ✨ *Habilidades desbloqueadas*',
+    '┃   ↳ Cumulativas · valem no #chefe e nas #ondas',
+    ...textoHabilidadesRaca(atual.id, atual.estagio).split('\n').map((linha) => `┃   ${linha}`),
+    '┃',
   ];
-  if (atual && atual.estagio < 4) {
+  if (atual.estagio < 4) {
     const prox = ESTAGIOS_RACA[atual.estagio];
     const habProx = habilidadesRaca(atual.id, atual.estagio + 1)[atual.estagio];
-    linhas.push(`⏭️ Próxima evolução: *${atual.raca.estagios[atual.estagio]}* — nível ${prox.nivel} + ${prox.custo.toLocaleString('pt-BR')} moedas${nivel >= prox.nivel && (jogador.moedas || 0) >= prox.custo ? ' — *você já pode!* #evoluirraca' : ` (você: nível ${nivel}, ${(jogador.moedas || 0).toLocaleString('pt-BR')} moedas)`}${habProx ? `\n   🔓 Desbloqueia: ${habProx.emoji} *${habProx.nome}* — ${habProx.desc}` : ''}`, '');
-  } else if (atual) {
-    linhas.push('👑 Você tá no estágio MÁXIMO da sua raça — é o teto dela.', '');
+    linhas.push(
+      `┃ ⏭️ *Próxima evolução:* ${atual.raca.estagios[atual.estagio]}`,
+      `┃   ↳ Nível ${prox.nivel} + ${prox.custo.toLocaleString('pt-BR')} moedas${nivel >= prox.nivel && (jogador.moedas || 0) >= prox.custo ? ' — *você já pode!* #evoluirraca' : ` (você: nível ${nivel}, ${(jogador.moedas || 0).toLocaleString('pt-BR')} moedas)`}`,
+      ...(habProx ? [`┃   ↳ 🔓 Desbloqueia: ${habProx.emoji} *${habProx.nome}* — ${habProx.desc}`] : []),
+    );
+  } else {
+    linhas.push('┃ 👑 *Estágio MÁXIMO* — você virou o teto único da sua raça.');
   }
-  for (const [id, r] of Object.entries(RACAS_RPG)) {
-    linhas.push(`${r.emoji} *${r.nome}* 〔${textoRaridade(r.raridade)}〕${atual?.id === id ? ' ✅ sua raça' : ''} — ${r.desc}\n   ${r.estagios.join(' → ')}\n   Estágio 1: ${textoBonusRaca(r, 1)}\n   Estágio 4 (${r.estagios[3]}): ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}\n   ✨ Habilidades por estágio (cumulativas):\n   ${textoHabilidadesRaca(id, 4).replace(/\n/g, '\n   ')}${atual.id !== id ? `\n   🔄 Trocar pra ela: ${custoTroca ? '500.000 moedas' : 'GRÁTIS (sua 1ª troca)'} (#raca ${id})` : ''}`);
+  linhas.push(
+    '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫',
+    '┃ ❖ 🎲 𝐍𝐀𝐒𝐂𝐈𝐌𝐄𝐍𝐓𝐎 𝐄 𝐓𝐑𝐎𝐂𝐀 ❖',
+    '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫',
+    '┃ 🎲 Jogador novo nasce com a raça *sorteada*',
+    '┃   ↳ Todas as raças entram, ponderadas por raridade.',
+    '┃   ↳ Quem já existia no Humano padrão recebeu a sua',
+    '┃     na estreia oficial das raças.',
+    ...ordemRaridades.map((raridade) => {
+      const ids = Object.keys(RACAS_RPG).filter((id) => RACAS_RPG[id].raridade === raridade);
+      const chanceCada = ids.length ? chanceNascimentoRaca(ids[0]) : 0;
+      const chanceTotal = chanceCada * ids.length;
+      return `┃   ↳ 〔${textoRaridade(raridade)}〕 *${formatarChanceRaca(chanceTotal)}* no total${ids.length > 1 ? ` · ${formatarChanceRaca(chanceCada)} cada` : ''}`;
+    }),
+    '┃',
+    custoTroca
+      ? '┃ 🔄 Trocar de raça custa *500.000 moedas*'
+      : '┃ 🔄 Sua *1ª troca de raça é GRÁTIS!*',
+    custoTroca
+      ? '┃   ↳ Volta pro estágio 1 e a evolução antiga se perde.'
+      : '┃   ↳ Depois dela, trocar custa *500.000 moedas*.',
+    '┃   ↳ Trocar sempre volta pro estágio 1.',
+    '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫',
+    '┃ ❖ 🔺 𝐄𝐕𝐎𝐋𝐔𝐂̧𝐀̃𝐎 ❖',
+    '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫',
+    '┃ 🌱 Estágio 2 · nível 10 + 50.000 moedas',
+    '┃ 🌿 Estágio 3 · nível 20 + 200.000 moedas',
+    '┃ 👑 Estágio 4 · nível 35 + 750.000 moedas',
+    '┃   ↳ Cada estágio multiplica TODOS os bônus',
+    '┃   ↳ E desbloqueia uma habilidade nova da raça.',
+    '┃   ↳ No estágio 4 são 4 habilidades lutando com você.',
+    '┃   ↳ O teto é uma entidade única: Arthur, Fenrir,',
+    '┃     Drácula, Lúcifer, The God, Bahamut...',
+  );
+
+  for (const raridade of ordemRaridades) {
+    const racas = Object.entries(RACAS_RPG).filter(([, r]) => r.raridade === raridade);
+    if (!racas.length) continue;
+    const chanceCada = chanceNascimentoRaca(racas[0][0]);
+    linhas.push(
+      '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫',
+      `┃ ❖ 〔${textoRaridade(raridade)}〕 ❖`,
+      `┃   🎲 Nascimento: ${formatarChanceRaca(chanceCada * racas.length)} no total${racas.length > 1 ? ` · ${formatarChanceRaca(chanceCada)} cada` : ''}`,
+      '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫',
+    );
+    racas.forEach(([id, r], indice) => {
+      if (indice) linhas.push('┃ ┄┄┄┄┄┄┄┄┄┄┄┄┄');
+      linhas.push(
+        `┃ ${r.emoji} *${r.nome}* 〔${textoRaridade(r.raridade)}〕${atual.id === id ? ' ✅ sua raça' : ''}`,
+        `┃   ↳ ${r.desc}`,
+        `┃   ↳ 🎲 Nascer assim: *${formatarChanceRaca(chanceNascimentoRaca(id))}*`,
+        `┃   ↳ 🔺 ${r.estagios.join(' → ')}`,
+        `┃   ↳ 🌱 Estágio 1: ${textoBonusRaca(r, 1)}`,
+        `┃   ↳ 👑 Estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}`,
+        '┃   ✨ Habilidades por estágio:',
+        ...textoHabilidadesRaca(id, 4).split('\n').map((linha) => `┃      ${linha}`),
+        ...(atual.id !== id
+          ? [`┃   🔄 Trocar pra ela: *${custoTroca ? '500.000 moedas' : 'GRÁTIS (1ª troca)'}* · #raca ${id}`]
+          : ['┃   ✅ Essa é a sua raça atual.']),
+      );
+    });
   }
-  linhas.push('', 'Trocar de raça: *#raca <nome>* · Evoluir: *#evoluirraca* · Sua raça aparece no *#statusrpg* 👻');
+
+  linhas.push(
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    '┃ 🧬 Trocar: *#raca <nome>*',
+    '┃ 🔺 Evoluir: *#evoluirraca*',
+    '┃ 🪞 Ver no perfil: *#statusrpg*',
+    '┗╾═╼🧬╾═╼⟡╾═╼🧬╾═╼┛',
+  );
   return linhas.join('\n');
 }
-
 export const PROFISSOES_RPG = {
   minerador: { nome: 'Minerador', emoji: '⛏️', bonus: 1.2 },
   pescador: { nome: 'Pescador', emoji: '🎣', bonus: 1.1 },
@@ -626,14 +754,15 @@ export const MISSOES_RPG = [
   { id: 'ganhar500', nome: 'Ganhar 500 moedas', tipo: 'moedasGanhas', meta: 500, moedas: 900, xp: 90 },
 ];
 
-export function novoJogadorRpg() {
+export function novoJogadorRpg(aleatorio = Math.random) {
+  const racaNascimento = sortearRacaNascimento(aleatorio);
   return {
     moedas: 100, banco: 0, xp: 0, inventario: {},
     ultimoDaily: 0, ultimoTrabalho: 0, ultimoRoubo: 0,
     casadoCom: null, pedidoCasamentoDe: null,
     relacionamento: null, pedidoNamoroDe: null, antiRouboAte: 0,
     classe: null, profissao: null, hpAtual: null, manaAtual: null,
-    raca: RACA_INICIAL_RPG, racaEstagio: 1, trocasRaca: 0,
+    raca: racaNascimento, racaNascimento, racaNascimentoPendente: true, racaEstagio: 1, trocasRaca: 0,
     equipamentos: { arma: null, armadura: null, acessorio: null },
     vitorias: 0, derrotas: 0, monstrosDerrotados: 0,
     ultimoCacar: 0, ultimoRegen: 0, dailyStreak: 0,
@@ -664,9 +793,24 @@ export function salvarRpg(caminho, dados) {
 }
 
 export function jogadorRpg(dados, jid) {
-  if (!dados[jid] || typeof dados[jid] !== 'object') dados[jid] = novoJogadorRpg();
+  const tinhaRegistro = Object.prototype.hasOwnProperty.call(dados, jid) && dados[jid] != null;
+  if (!dados[jid] || typeof dados[jid] !== 'object') {
+    dados[jid] = novoJogadorRpg();
+    // Registro antigo corrompido não é jogador novo: não rerrola a raça.
+    if (tinhaRegistro) {
+      dados[jid].raca = RACA_INICIAL_RPG;
+      dados[jid].racaNascimento = null;
+      dados[jid].racaNascimentoPendente = false;
+    }
+  }
   const j = dados[jid];
-  for (const [chave, valor] of Object.entries(novoJogadorRpg())) {
+  // Defaults de registro EXISTENTE nunca sorteiam raça aqui: legado sem
+  // raça fica Humano padrão até a migração de estreia sortear (startup).
+  const padraoExistente = novoJogadorRpg(() => 0);
+  padraoExistente.raca = RACA_INICIAL_RPG;
+  padraoExistente.racaNascimento = null;
+  padraoExistente.racaNascimentoPendente = false;
+  for (const [chave, valor] of Object.entries(padraoExistente)) {
     if (j[chave] === undefined) j[chave] = valor;
   }
   if (!j.inventario || typeof j.inventario !== 'object') j.inventario = {};
@@ -678,10 +822,103 @@ export function jogadorRpg(dados, jid) {
   for (const slot of ['arma', 'armadura', 'acessorio']) {
     if (j.equipamentos[slot] === undefined) j.equipamentos[slot] = null;
   }
-  if (!RACAS_RPG[j.raca]) { j.raca = RACA_INICIAL_RPG; j.racaEstagio = 1; }
+  if (!RACAS_RPG[j.raca]) { j.raca = RACA_INICIAL_RPG; j.racaEstagio = 1; j.racaNascimentoPendente = false; }
+  if (!RACAS_RPG[j.racaNascimento]) j.racaNascimento = null;
+  j.racaNascimentoPendente = j.racaNascimentoPendente === true && !!j.racaNascimento;
   j.racaEstagio = Math.max(1, Math.min(4, Math.floor(j.racaEstagio || 1)));
   j.trocasRaca = Math.max(0, Math.floor(Number(j.trocasRaca) || 0));
   return j;
+}
+
+// Estreia oficial das raças: na atualização, todo registro EXISTENTE que
+// ainda está no Humano padrão sem ter escolhido (estágio 1, 0 trocas, sem
+// racaNascimento) recebe a raça aleatória de nascimento UMA vez, com
+// anúncio pendente pra primeira aparição. Quem já escolheu/trocou/evoluiu
+// (raça não-humana, estágio >1, trocas >0 ou nascimento já sorteado,
+// inclusive Humano sorteado) mantém a sua — rodar de novo não rerrola.
+// Chaves equivalentes conhecidas (número/LID) formam um grupo só: sorteia
+// uma raça pro grupo inteiro; se um lado já definiu a raça, o lado padrão
+// sincroniza com ela em vez de sortear outra.
+export function migrarRacasNascimentoRpg(dados, aleatorio = Math.random, gruposEquivalentes = []) {
+  if (!dados || typeof dados !== 'object') return 0;
+  const chaves = Object.keys(dados).filter((chave) => dados[chave] && typeof dados[chave] === 'object');
+  if (!chaves.length) return 0;
+  const pai = new Map(chaves.map((chave) => [chave, chave]));
+  const achar = (chave) => {
+    let raiz = chave;
+    while (pai.get(raiz) !== raiz) raiz = pai.get(raiz);
+    while (pai.get(chave) !== raiz) { const prox = pai.get(chave); pai.set(chave, raiz); chave = prox; }
+    return raiz;
+  };
+  const unir = (a, b) => {
+    if (!pai.has(a) || !pai.has(b)) return;
+    const ra = achar(a); const rb = achar(b);
+    if (ra !== rb) pai.set(rb, ra);
+  };
+  for (const chave of chaves) {
+    for (const par of (Array.isArray(dados[chave].idsEquivalentesRpg) ? dados[chave].idsEquivalentesRpg : [])) unir(chave, par);
+  }
+  for (const grupo of (gruposEquivalentes || [])) {
+    const lista = (grupo || []).filter((chave) => pai.has(chave));
+    for (let i = 1; i < lista.length; i++) unir(lista[0], lista[i]);
+  }
+  // Mesmo objeto em duas chaves também é a mesma pessoa.
+  const chavePorObjeto = new Map();
+  for (const chave of chaves) {
+    if (chavePorObjeto.has(dados[chave])) unir(chave, chavePorObjeto.get(dados[chave]));
+    else chavePorObjeto.set(dados[chave], chave);
+  }
+  const grupos = new Map();
+  for (const chave of chaves) {
+    const raiz = achar(chave);
+    if (!grupos.has(raiz)) grupos.set(raiz, []);
+    grupos.get(raiz).push(chave);
+  }
+  const info = (j) => {
+    const id = RACAS_RPG[j.raca] ? j.raca : RACA_INICIAL_RPG;
+    const estagio = Math.max(1, Math.min(4, Math.floor(j.racaEstagio || 1)));
+    const trocas = Math.max(0, Math.floor(Number(j.trocasRaca) || 0));
+    const nascimento = RACAS_RPG[j.racaNascimento] ? j.racaNascimento : null;
+    return {
+      id, estagio, trocas, nascimento,
+      pendente: j.racaNascimentoPendente === true && !!nascimento,
+      padrao: id === RACA_INICIAL_RPG && estagio === 1 && trocas === 0 && nascimento !== RACA_INICIAL_RPG,
+    };
+  };
+  const aplicar = (j, destino) => {
+    const antes = estatisticasRpg(j);
+    const pctHp = antes.hpMax > 0 && Number.isFinite(j.hpAtual) ? Math.min(1, Math.max(0, j.hpAtual / antes.hpMax)) : null;
+    const pctMana = antes.manaMax > 0 && Number.isFinite(j.manaAtual) ? Math.min(1, Math.max(0, j.manaAtual / antes.manaMax)) : null;
+    j.raca = destino.id;
+    j.racaEstagio = destino.estagio;
+    j.trocasRaca = destino.trocas;
+    j.racaNascimento = destino.nascimento;
+    j.racaNascimentoPendente = !!destino.pendente;
+    const depois = estatisticasRpg(j);
+    if (pctHp !== null) j.hpAtual = Math.max(1, Math.round(depois.hpMax * pctHp));
+    if (pctMana !== null) j.manaAtual = Math.round(depois.manaMax * pctMana);
+  };
+  let migrados = 0;
+  for (const lista of grupos.values()) {
+    const registros = [...new Set(lista.map((chave) => dados[chave]))];
+    const infos = registros.map(info);
+    const definidas = infos.filter((i) => !i.padrao);
+    if (definidas.length) {
+      // Uma única raça definida no grupo: o lado padrão sincroniza com ela.
+      const assinaturas = new Set(definidas.map((i) => `${i.id}|${i.estagio}|${i.trocas}|${i.nascimento || ''}`));
+      if (assinaturas.size === 1) {
+        const destino = { ...definidas[0], pendente: definidas.some((i) => i.pendente) };
+        registros.forEach((j, indice) => { if (infos[indice].padrao) aplicar(j, destino); });
+      }
+      continue;
+    }
+    const sorteada = sortearRacaNascimento(aleatorio);
+    for (const j of registros) {
+      aplicar(j, { id: sorteada, estagio: 1, trocas: 0, nascimento: sorteada, pendente: true });
+    }
+    migrados++;
+  }
+  return migrados;
 }
 
 export function nivelRpg(xp) {

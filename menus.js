@@ -144,7 +144,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Jogar fora uma classe guardada',
       '┃',
       '┃ ⌁ !racas / !raca <nome>',
-      '┃   ↳ 🧬 Sua raça (nasce Humano): demônio, vampiro, elfo... 1ª troca grátis, depois 500.000',
+      '┃   ↳ 🧬 Sua raça nasce sorteada (todas entram!): demônio, vampiro, elfo, Angel, dragão... 1ª troca grátis, depois 500.000',
       '┃',
       '┃ ⌁ !evoluirraca',
       '┃   ↳ 🔺 Evoluir a raça em 4 estágios até virar entidade única (Fenrir, Drácula, The God, Lúcifer...)',

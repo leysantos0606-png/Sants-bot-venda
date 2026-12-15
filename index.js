@@ -142,7 +142,7 @@ import {
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
   tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
   efeitosHabilidadeClasse, bonusHabilidadeClasse, textoHabilidadeClasse,
-  RACAS_RPG, ESTAGIOS_RACA, RACA_INICIAL_RPG, CUSTO_TROCA_RACA_RPG, custoTrocaRaca, racaDoJogador, bonusRaca, encontrarRaca, textoRacasRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca,
+  RACAS_RPG, ESTAGIOS_RACA, RACA_INICIAL_RPG, CUSTO_TROCA_RACA_RPG, custoTrocaRaca, racaDoJogador, bonusRaca, encontrarRaca, textoRacasRpg, textoNascimentoRaca, chanceNascimentoRaca, migrarRacasNascimentoRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -406,6 +406,22 @@ setInterval(limparTemporariosAntigos, 6 * 60 * 60 * 1000).unref?.();
 // RPG/economia salvo em rpg.json (não vai para o GitHub).
 const CAMINHO_RPG = path.join(__dirname, 'rpg.json');
 let RPG = carregarRpgComBackup(CAMINHO_RPG);
+// Estreia oficial das racas: quem ja existia e tava no Humano padrao sem
+// ter escolhido recebe a raca aleatoria de nascimento nesta atualizacao
+// (uma vez so; quem escolheu/trocou/evoluiu mantem). Numero/LID do dono,
+// da subdona e do Haru entram como grupo pra nao sortear duas racas.
+try {
+  const gruposRacaEstreia = [
+    [CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])],
+    ...(((CONFIG.subdonos || []).length <= 1) ? [[...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])]] : []),
+    [CONFIG.haru, CONFIG.haruLid],
+  ];
+  const racasEstreia = migrarRacasNascimentoRpg(RPG, Math.random, gruposRacaEstreia);
+  if (racasEstreia > 0) {
+    salvarRpg(CAMINHO_RPG, RPG);
+    console.log(`🧬 Estreia das raças: ${racasEstreia} jogador(es) receberam a raça de nascimento.`);
+  }
+} catch (erro) { console.error('Estreia das raças falhou:', erro.message); }
 let ultimoSaveRpg = 0;
 let ATUALIZANDO_SANTS = false;
 function salvarRpgThrottled() {
@@ -9350,7 +9366,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     for (const entrada of Object.entries(LOJA_RPG)) checarCitados(entrada[1].nome, linhaEquipIA(entrada));
     for (const [id, a] of Object.entries(AURAS)) checarCitados(a.nome, `- ${a.nome} (${fmtMoedasIA(a.preco)}, em #auras/#aura): ${a.desc}`);
     for (const c of Object.values(CLASSES_RPG)) checarCitados(c.nome, `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}, classe só por #rolarclasse): HP ${c.hp}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`);
-    for (const r of Object.values(RACAS_RPG)) checarCitados(r.nome, `- ${r.emoji} Raça ${r.nome} (${RARIDADE_IA[r.raridade]}, #raca ${r.nome.toLowerCase()}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades por estágio (cumulativas): ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`);
+    for (const r of Object.values(RACAS_RPG)) checarCitados(r.nome, `- ${r.emoji} Raça ${r.nome} (${RARIDADE_IA[r.raridade]}, chance de nascer ${String(Math.round(chanceNascimentoRaca(Object.keys(RACAS_RPG).find((k) => RACAS_RPG[k] === r)) * 10) / 10).replace('.', ',')}%, #raca ${r.nome.toLowerCase()}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades por estágio (cumulativas): ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`);
     const pergunta = /\?|qual|melhor|devo|vale|recomend|quanto|combo|build|como|onde|compensa|e (o|a|esse|essa|ele|ela)\b|com \d/.test(t);
     const algumTopico = Object.values(topicos).some(Boolean) || citados.length > 0;
     const topicoHistorico = /pet|armadura|espada|aura|classe|raca|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv/.test(histRecente);
@@ -9404,7 +9420,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     }
     if (topicos.raca || geral) {
       const racasIA = Object.values(RACAS_RPG);
-      linhas.push(`RAÇAS (todo mundo já NASCE Humano; trocar de raça em #racas/#raca <nome> — a 1ª troca é GRÁTIS, as seguintes custam 500.000 moedas pra qualquer raça, e trocar volta pro estágio 1; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus E desbloqueia uma habilidade temática nova da raça, cumulativa (no estágio 4 são 4: ex. vampiro drena sangue, lobisomem fúria da lua cheia, dragão sopro de fogo, demônio chamas infernais, fantasma atravessa o golpe, slime absorve); o último estágio é uma ENTIDADE ÚNICA com nome próprio (Arthur, Fenrir, Thanatos, Grommash, Centopeia, Drácula, Tamamo, Azathoth, Shuten, The God, Lúcifer, Bahamut — só Demônio vira REI DEMÔNIO e Elfo vira REI ELFO); bônus e habilidades valem no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades: ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`).join('\n')}`);
+      linhas.push(`RAÇAS (jogador novo NASCE com raça SORTEADA entre todas, ponderada por raridade: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão mítico 1%; na estreia oficial, quem já existia no Humano padrão sem ter escolhido também recebeu a sua uma vez, e quem já escolheu/trocou/evoluiu manteve; trocar de raça em #racas/#raca <nome> — a 1ª troca é GRÁTIS, as seguintes custam 500.000 moedas pra qualquer raça, e trocar volta pro estágio 1; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus E desbloqueia uma habilidade temática nova da raça, cumulativa (no estágio 4 são 4: ex. vampiro drena sangue, lobisomem fúria da lua cheia, dragão sopro de fogo, demônio chamas infernais, fantasma atravessa o golpe, slime absorve); o último estágio é uma ENTIDADE ÚNICA com nome próprio (Arthur, Fenrir, Thanatos, Grommash, Centopeia, Drácula, Tamamo, Azathoth, Shuten, The God, Lúcifer, Bahamut — só Demônio vira REI DEMÔNIO e Elfo vira REI ELFO); bônus e habilidades valem no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}, nascer ${String(Math.round(chanceNascimentoRaca(Object.keys(RACAS_RPG).find((k) => RACAS_RPG[k] === r)) * 10) / 10).replace('.', ',')}%): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades: ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`).join('\n')}`);
     }
     if (topicos.classe || topicos.ondas || topicos.chefe || geral) {
       const rank = { mitico: 5, lendario: 4, epico: 3, raro: 2, incomum: 1, comum: 0 };
@@ -13052,29 +13068,44 @@ function fundirRegistrosRpg(principal, outro) {
       principal[cofre] = outro[cofre] || 0;
     }
   }
-  // Raca+estagio+trocas fundem como conjunto (generico pegaria o estagio
-  // maior de uma raca e colaria na outra). Humano estagio 1 sem troca e o
-  // padrao de quem nunca mexeu: perde pra qualquer raca escolhida/evoluida
-  // do outro lado. Duas racas reais diferentes: vale o lado mais recente
-  // (sem carimbo, o principal). Mesma raca: maior estagio (com carimbo, o
-  // do lado recente). Trocas = maior (1a troca gratis gasta num lado nao
-  // ressuscita pelo outro).
-  const camposRaca = new Set(['raca', 'racaEstagio', 'trocasRaca']);
+  // Raca+estagio+trocas+nascimento fundem como conjunto (generico pegaria
+  // o estagio maior de uma raca e colaria na outra). Humano estagio 1 sem
+  // troca E sem racaNascimento e o padrao legado de quem nunca mexeu:
+  // perde pra qualquer raca de nascimento/escolhida/evoluida do outro
+  // lado. Humano SORTEADO no nascimento tem racaNascimento='humano', entao
+  // nao e padrao e nao e sobrescrito por um registro duplicado. Duas
+  // racas reais diferentes: vale o lado mais recente (sem carimbo, o
+  // principal). Mesma raca: maior estagio (com carimbo, o do lado
+  // recente). Trocas = maior (1a troca gratis gasta num lado nao
+  // ressuscita pelo outro). O anuncio pendente acompanha a raca escolhida.
+  const camposRaca = new Set(['raca', 'racaEstagio', 'trocasRaca', 'racaNascimento', 'racaNascimentoPendente']);
   const infoRacaFusao = (r) => {
     const id = RACAS_RPG[r?.raca] ? r.raca : RACA_INICIAL_RPG;
     const estagio = Math.max(1, Math.min(4, Math.floor(r?.racaEstagio || 1)));
     const trocas = Math.max(0, Math.floor(Number(r?.trocasRaca) || 0));
-    return { id, estagio, trocas, padrao: id === RACA_INICIAL_RPG && estagio === 1 && trocas === 0 };
+    const nascimento = RACAS_RPG[r?.racaNascimento] ? r.racaNascimento : null;
+    return {
+      id, estagio, trocas, nascimento,
+      pendente: r?.racaNascimentoPendente === true && !!nascimento,
+      padrao: id === RACA_INICIAL_RPG && estagio === 1 && trocas === 0 && nascimento !== RACA_INICIAL_RPG,
+    };
   };
   const racaPrincipal = infoRacaFusao(principal);
   const racaOutro = infoRacaFusao(outro);
   let racaFundida = racaPrincipal;
   if (racaPrincipal.padrao && !racaOutro.padrao) racaFundida = racaOutro;
   else if (racaPrincipal.id === racaOutro.id) {
-    racaFundida = { ...racaPrincipal, estagio: outroMaisRecente ? racaOutro.estagio : principalMaisRecente ? racaPrincipal.estagio : Math.max(racaPrincipal.estagio, racaOutro.estagio) };
+    racaFundida = {
+      ...racaPrincipal,
+      estagio: outroMaisRecente ? racaOutro.estagio : principalMaisRecente ? racaPrincipal.estagio : Math.max(racaPrincipal.estagio, racaOutro.estagio),
+      nascimento: racaPrincipal.nascimento || racaOutro.nascimento,
+      pendente: racaPrincipal.pendente || racaOutro.pendente,
+    };
   } else if (!racaPrincipal.padrao && !racaOutro.padrao && outroMaisRecente) racaFundida = racaOutro;
   principal.raca = racaFundida.id;
   principal.racaEstagio = racaFundida.estagio;
+  principal.racaNascimento = racaFundida.nascimento;
+  principal.racaNascimentoPendente = !!racaFundida.pendente;
   principal.trocasRaca = Math.max(racaPrincipal.trocas, racaOutro.trocas);
   // Divida paga nao ressuscita: com carimbo, vale o lado mais recente.
   const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
@@ -15659,8 +15690,20 @@ async function iniciar() {
     // XP do RPG: conversar rende XP (1x por minuto por pessoa).
     if (texto && Date.now() - (ultimoXpPorUsuario.get(remetente) || 0) > 60000) {
       ultimoXpPorUsuario.set(remetente, Date.now());
-      jogadorRpg(RPG, remetente).xp += 5;
-      salvarRpgThrottled();
+      const jogConversa = jogadorRpg(RPG, remetente);
+      jogConversa.xp += 5;
+      // Primeira aparicao de jogador novo: mostra a raca sorteada no
+      // nascimento uma unica vez (quem ja tinha raca nao tem o pendente).
+      if (jogConversa.racaNascimentoPendente && !souIrmao) {
+        jogConversa.racaNascimentoPendente = false;
+        salvarRpgAgora();
+        await sock.sendMessage(chatId, {
+          text: comPrefixo(textoNascimentoRaca(jogConversa, remetente), PREFIXO),
+          mentions: [remetente],
+        }, { quoted: msg }).catch(() => {});
+      } else {
+        salvarRpgThrottled();
+      }
     }
     // Cache para o anti-delete (só onde ele está ligado).
     if (ehGrupoMsg && configGrupo(chatId).antidelete && msg.key.id) {
@@ -19072,7 +19115,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (!idRaca) { await responder(`❓ Não achei essa raça. As raças são: ${Object.values(RACAS_RPG).map((r) => `${r.emoji} ${r.nome}`).join(' · ')}\nVê tudo com #racas.`); return; }
           const novaRaca = RACAS_RPG[idRaca];
           const atualRaca = racaDoJogador(jog);
-          if (atualRaca?.id === idRaca) { await responder(`${novaRaca.emoji} Você já é *${atualRaca.nomeEstagio}* (estágio ${atualRaca.estagio}/4)! ${atualRaca.estagio < 4 ? 'Evolui com #evoluirraca.' : 'Estágio máximo — é o teto da raça.'}`); return; }
+          if (atualRaca?.id === idRaca) {
+            // Escolher ficar na raça atual conta como escolha (a estreia
+            // oficial não rerrola quem decidiu ser Humano).
+            if (!jog.racaNascimento) { jog.racaNascimento = idRaca; jog.racaNascimentoPendente = false; salvarRpgAgora(); }
+            await responder(`${novaRaca.emoji} Você já é *${atualRaca.nomeEstagio}* (estágio ${atualRaca.estagio}/4)! ${atualRaca.estagio < 4 ? 'Evolui com #evoluirraca.' : 'Estágio máximo — é o teto da raça.'}`);
+            return;
+          }
           // Trocar de raça: a 1ª troca é grátis, as seguintes custam
           // 500.000 moedas (qualquer raça). Volta pro estágio 1 e perde a
           // evolução antiga — por isso pede confirmação antes.
@@ -19087,6 +19136,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const pctManaR = statsAntesR.manaMax > 0 && Number.isFinite(jog.manaAtual) ? Math.min(1, Math.max(0, jog.manaAtual / statsAntesR.manaMax)) : 1;
           if (custoTroca) jog.moedas -= custoTroca;
           jog.raca = idRaca;
+          jog.racaNascimentoPendente = false;
           jog.racaEstagio = 1;
           jog.trocasRaca = Math.max(0, Math.floor(Number(jog.trocasRaca) || 0)) + 1;
           const statsR = estatisticasRpg(jog);
@@ -25011,11 +25061,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🎲🧬 ESTREIA OFICIAL DAS RAÇAS! Agora jogador novo NASCE com a raça SORTEADA entre TODAS (Humano 40%, incomuns 8% cada, raras 5%, épicas 3%, lendárias 1,5% e Dragão mítico só 1% 🐉) — e quem já existia no Humano padrão sem ter escolhido recebeu a sua nesta atualização, com anúncio na primeira aparição! Quem já escolheu, trocou ou evoluiu manteve a raça. Não curtiu a sorteada? A *1ª troca continua GRÁTIS* em #racas (depois 500.000) 👻' },
           { data: '2026-12-14', texto: '👼🧬 RAÇA NOVA: *ANJO* (Angel)! Além do Anjo Caído, agora dá pra ser Anjo de luz: Anjo → Arcanjo → Serafim → *THE GOD* 👼 Luz sagrada, bênção que cura, voz celestial que trava o chefe e o Julgamento de The God no estágio máximo — e a luz purifica maldição cursed! Troca em #racas (#raca anjo), evolui com #evoluirraca!' },
           { data: '2026-12-14', texto: '👑🧬 O último estágio da raça agora é uma ENTIDADE ÚNICA com nome próprio, nada de título genérico! Humano vira *Arthur, o Herói Lendário*, Lobisomem vira *Fenrir, o Alfa Primordial*, Fantasma vira *Thanatos, Soberano dos Mortos*, Orc vira *Grommash, o Quebra-Mundos*, Ghoul vira *Centopeia, o Olho Soberano*, Vampiro vira *Drácula, o Lorde Eterno*, Kitsune vira *Tamamo, a de Nove Caudas*, Slime vira *Azathoth, o Devorador de Mundos*, Oni vira *Shuten, o Oni Supremo*, Anjo Caído vira *Lúcifer, o Primeiro Caído* e Dragão vira *Bahamut, o Ancestral Supremo*! Demônio segue *Rei Demônio* e Elfo segue *Rei Elfo*. Vê a evolução da sua raça em #racas!' },
-          { data: '2026-12-14', texto: '🔄🧬 TROCA DE RAÇA do jeito certo! Todo mundo já NASCE com uma raça (Humano) — se quiser trocar, a *1ª troca é GRÁTIS* (#raca <nome>) e as próximas custam *500.000 moedas* pra qualquer raça. Vê a sua em #racas!' },
+          { data: '2026-12-14', texto: '🔄🧬 TROCA DE RAÇA do jeito certo! Todo mundo já NASCE com uma raça sorteada — se quiser trocar, a *1ª troca é GRÁTIS* (#raca <nome>) e as próximas custam *500.000 moedas* pra qualquer raça. Vê a sua em #racas!' },
           { data: '2026-12-14', texto: '✨🧬 HABILIDADES DE RAÇA! Quanto maior sua hierarquia na raça, mais forte você fica E ganha habilidade temática nova a cada estágio (cumulativas — no estágio 4 são 4 lutando com você no #chefe/#ondas): vampiro drena sangue 🧛, lobisomem entra em Fúria da Lua Cheia 🌕, dragão solta Sopro de Fogo 🐉, demônio queima com Chamas Infernais 🔥, fantasma ATRAVESSA o golpe 👻, slime absorve o dano 🩵, kitsune ilusão, oni rugido que trava o chefe... Vê as suas em #racas e no #statusrpg, evolui com #evoluirraca!' },
-          { data: '2026-12-14', texto: '🧬 RAÇAS chegaram no RPG! Todo mundo já nasce Humano e pode trocar pra Elfo, Lobisomem, Fantasma, Orc, Ghoul, Vampiro, Kitsune, Slime, Oni, Demônio, Anjo Caído ou Dragão — 1ª troca GRÁTIS em #racas, depois 500.000 moedas! E a raça EVOLUI em 4 estágios com #evoluirraca (nível 10/20/35 + moedas): Demônio → Arquidemônio → Lorde Demônio → REI DEMÔNIO 👑 Cada raça tem bônus de verdade que cresce a cada estágio (stats, dano, regen, esquiva, enigma, lendária, final bom) e aparece no #statusrpg!' },
+          { data: '2026-12-14', texto: '🧬 RAÇAS chegaram no RPG! A raça de nascimento é sorteada entre Humano, Elfo, Lobisomem, Fantasma, Orc, Ghoul, Vampiro, Kitsune, Slime, Oni, Demônio, Angel, Anjo Caído e Dragão — 1ª troca GRÁTIS em #racas, depois 500.000 moedas! E a raça EVOLUI em 4 estágios com #evoluirraca (nível 10/20/35 + moedas): Demônio → Arquidemônio → Lorde Demônio → REI DEMÔNIO 👑 Cada raça tem bônus de verdade que cresce a cada estágio (stats, dano, regen, esquiva, enigma, lendária, final bom) e aparece no #statusrpg!' },
           { data: '2026-12-14', texto: '🐉 NANATSU NO TAIZAI chegou + PETS E ARMADURAS DE ANIME! Classes novas no #rolarclasse: Elizabeth, Ban, King, Escanor e Meliodas (MÍTICO — Full Counter reflete o dano!), armas drop Lostvayne e Chastiefol, chefes Hendrickson e Estarossa, acontecimentos/enigmas/labirinto/cursed da taverna Chapéu de Javali! E 9 PETS de anime novos na #lojaanomalia: Pochita, Hawk, Ranga, Covinhas, Mokke, Puck, Baskerville, Hamsuke e Mahoraga — cada um com efeito e habilidade de batalha própria! Armaduras/itens equipáveis de anime também caem de DROP na #anomalia: Manto do Alucard, Armadura de Albedo, Armadura de Escanor, Armadura do Monarca das Sombras, Uniforme Jujutsu e mais!' },
           { data: '2026-12-14', texto: '🎌 18 ANIMES NOVOS chegaram na anomalia de uma vez! Mob Psycho 100, Noragami, Hanako-kun, Dandadan, Chainsaw Man, Jujutsu Kaisen, Re:Zero, Made in Abyss, Tokyo Ghoul, Parasyte, Hellsing, Berserk, Claymore, Devilman Crybaby, The Promised Neverland, Another, Tensei Shitara Slime (Rimuru) e Overlord — 72 classes novas no #rolarclasse (míticas novas: Mob — Shigeo Kageyama, Satoru Gojo, Alucard, Akira Fudo, o Devilman, Rimuru Tempest, o Lorde Demônio, Ainz Ooal Gown, o Rei Feiticeiro), 36 armas drop-only, acontecimentos, enigmas, labirintos, efeitos cursed e 36 chefes novos no #chefe e nas #ondas!' },
           { data: '2026-12-14', texto: '🌀 *#progressoanomalia* novo! Vê quantos % das anomalias você já viu — acontecimentos, enigmas, labirintos, cursed e chefes, com barrinha de cada um. O % também aparece no #statusrpg!' },
