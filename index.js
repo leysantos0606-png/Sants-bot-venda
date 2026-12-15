@@ -3874,12 +3874,25 @@ function textoProgressoAnomalia(jog) {
   return linhas.join('\n');
 }
 function dataHojeAnomalia() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
+// #ondas: 3 corridas por dia por pessoa (pedido do Lucas em 15/12/2026).
+// O contador fica salvo no jogador e vira a meia-noite de SP; reiniciar
+// nao devolve corrida. Conta ao COMECAR a corrida (sair/morrer/expirar
+// nao devolve), igual ao turno do #trabalhar.
+const LIMITE_ONDAS_DIA = 3;
+function ondasDia(jog) {
+  const hoje = dataHojeAnomalia();
+  if (!jog.ondasDia || jog.ondasDia.dia !== hoje || !Number.isFinite(Number(jog.ondasDia.usados))) {
+    jog.ondasDia = { dia: hoje, usados: 0 };
+  }
+  jog.ondasDia.usados = Math.max(0, Math.floor(Number(jog.ondasDia.usados) || 0));
+  return jog.ondasDia;
+}
 // Teto diario de premios dos jogos de sala/PvP (anti-farm, decisao Lucas
 // 14/12/2026): depois do limite a pessoa continua jogando pela diversao,
 // mas nao cunha moeda/XP repetindo a mesma partida com NPC/alt. Vira a
 // meia-noite de SP, igual trabalhosDia/raspadinhasDia/divisoesDia.
-// NAO vale pra #ondas (sem limite, decisao dele), slots/amuleto, granny,
-// doors, torre, minado nem raspadinha (ele mandou nao mexer).
+// NAO vale pra #ondas (limite proprio de 3 corridas/dia, ondasDia),
+// slots/amuleto, granny, doors, torre, minado nem raspadinha.
 function premiosJogosDia(jog) {
   const hoje = dataHojeAnomalia();
   if (!jog.premiosJogosDia || jog.premiosJogosDia.dia !== hoje || typeof jog.premiosJogosDia.contagens !== 'object') {
@@ -4103,7 +4116,7 @@ const CHEFES_ANOMALIA = [
 ];
 const chefesAnomalia = new Map();
 
-// ===== #ondas — modo ondas de anomalias (solo, sem cooldown) =====
+// ===== #ondas — modo ondas de anomalias (solo, 3 corridas/dia) =====
 // Inimigo mais forte a cada onda; a cada 5 ondas vem um CHEFE sorteado de
 // CHEFES_ANOMALIA com nivel proximo do jogador, sem repetir na mesma corrida.
 // XP do jogador e dos pets entra NA HORA a cada onda vencida (salvo no disco);
@@ -9457,7 +9470,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito e extraem a sombra do chefe derrotado pra bônus e soldados mais fortes) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17 quebrando escudo), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
+      linhas.push(`COMBO ONDAS (#ondas: só 3 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito e extraem a sombra do chefe derrotado pra bônus e soldados mais fortes) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17 quebrando escudo), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
     }
     if (topicos.chefe || topicos.combo) {
       linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, mas não cancela magia negra.');
@@ -13107,10 +13120,23 @@ function fundirRegistrosRpg(principal, outro) {
   principal.racaNascimento = racaFundida.nascimento;
   principal.racaNascimentoPendente = !!racaFundida.pendente;
   principal.trocasRaca = Math.max(racaPrincipal.trocas, racaOutro.trocas);
+  // Contador diario das #ondas funde pelo dia mais recente (mesmo dia =
+  // maior usados): generico colaria o usados de ontem no dia de hoje e
+  // o reset da meia-noite devolveria corrida ja gasta na outra chave.
+  const odValido = (od) => od && typeof od === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(od.dia || ''))
+    ? { dia: String(od.dia), usados: Math.max(0, Math.floor(Number(od.usados) || 0)) } : null;
+  const odPrincipal = odValido(principal.ondasDia);
+  const odOutro = odValido(outro?.ondasDia);
+  if (odPrincipal || odOutro) {
+    if (!odPrincipal) principal.ondasDia = odOutro;
+    else if (odOutro && odOutro.dia > odPrincipal.dia) principal.ondasDia = odOutro;
+    else if (odOutro && odOutro.dia === odPrincipal.dia) principal.ondasDia = { dia: odPrincipal.dia, usados: Math.max(odPrincipal.usados, odOutro.usados) };
+    else principal.ondasDia = odPrincipal;
+  }
   // Divida paga nao ressuscita: com carimbo, vale o lado mais recente.
   const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
   for (const [chave, valor] of Object.entries(outro || {})) {
-    if (chavesPar.has(chave) || camposRaca.has(chave)) continue;
+    if (chavesPar.has(chave) || camposRaca.has(chave) || chave === 'ondasDia') continue;
     if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
     if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
       if (outroMaisRecente) principal[chave] = valor;
@@ -15019,7 +15045,7 @@ async function iniciar() {
           apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, chaveOd);
           const fimOd = finalizarOndas(jogOd, estOd, 1);
           salvarRpgAgora();
-          await sock.sendMessage(chatId, { text: `🌊 *A corrida de ondas expirou* (10 min sem responder) — mas você saiu com o acumulado inteiro!\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}*\n\nDe novo quando quiser: *${PREFIXO}ondas* (sem cooldown!)` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `🌊 *A corrida de ondas expirou* (10 min sem responder) — mas você saiu com o acumulado inteiro!\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}*\n\nDe novo: *${PREFIXO}ondas* (3 corridas por dia)` }, { quoted: msg }).catch(() => {});
           return;
         }
         estOd.ts = Date.now();
@@ -15027,7 +15053,7 @@ async function iniciar() {
           apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, chaveOd);
           const fimOd = finalizarOndas(jogOd, estOd, 1);
           salvarRpgAgora();
-          await sock.sendMessage(chatId, { text: `🏃 *VOCÊ SAIU DAS ONDAS COM O ACUMULADO!* 🏃\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}* (seus pets ganharam *${estOd.petXpGanho} XP* cada)\n\nDe novo quando quiser: *${PREFIXO}ondas* (sem cooldown!)` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `🏃 *VOCÊ SAIU DAS ONDAS COM O ACUMULADO!* 🏃\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}* (seus pets ganharam *${estOd.petXpGanho} XP* cada)\n\nDe novo: *${PREFIXO}ondas* (3 corridas por dia)` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (estOd.modo === 'escolha') {
@@ -15049,7 +15075,7 @@ async function iniciar() {
           apagarPendenteAnomalia(ondasAnomalia, chatId, remetente, remetenteAlt, chaveOd);
           const fimOd = finalizarOndas(jogOd, estOd, 0.5);
           salvarRpgAgora();
-          await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU NA ONDA ${estOd.onda}!* 💀\n\n${resOd.texto}\n\n${estOd.inimigo.nome} te derrubou... você perdeu *metade do acumulado da corrida* (seu saldo não foi tocado).\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 Levou *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}* (XP não se perde!)\n\nLevanta e tenta de novo: *${PREFIXO}ondas* (sem cooldown!)` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU NA ONDA ${estOd.onda}!* 💀\n\n${resOd.texto}\n\n${estOd.inimigo.nome} te derrubou... você perdeu *metade do acumulado da corrida* (seu saldo não foi tocado).\n\n🏁 Ondas vencidas: *${estOd.ondasVencidas}* · 🏆 Recorde: *${jogOd.ondasRecorde}*\n🪙 Levou *${fimOd.moedas.toLocaleString('pt-BR')} moedas*${fimOd.gold ? ` + 🌟 *${fimOd.gold} Gold*` : ''} · ⭐ XP ganho na corrida: *${estOd.xpGanho}* (XP não se perde!)\n\nLevanta e tenta de novo: *${PREFIXO}ondas* (3 corridas por dia)` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (resOd.venceu) {
@@ -18007,7 +18033,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const achadoOd = await acharPendenteAnomalia(ondasAnomalia, sock, chatId, remetente, remetenteAlt);
         const estOd = achadoOd ? achadoOd.valor : null;
         if (argOd === 'recorde' || argOd === 'recordes') {
-          await responder(`🌊 *SEU RECORDE NAS ONDAS* 🌊\n\n🏆 Maior corrida: *${jogOd.ondasRecorde || 0} onda(s) vencida(s)*\n👹 Chefões de onda derrotados: *${jogOd.ondasChefoes || 0}*\n🏁 Corridas feitas: *${jogOd.ondasCorridas || 0}*\n\nBater o recorde: *${PREFIXO}ondas*`);
+          await responder(`🌊 *SEU RECORDE NAS ONDAS* 🌊\n\n🏆 Maior corrida: *${jogOd.ondasRecorde || 0} onda(s) vencida(s)*\n👹 Chefões de onda derrotados: *${jogOd.ondasChefoes || 0}*\n🏁 Corridas feitas: *${jogOd.ondasCorridas || 0}*\n🌊 Corridas de hoje: *${ondasDia(jogOd).usados}/${LIMITE_ONDAS_DIA}*\n\nBater o recorde: *${PREFIXO}ondas* (3 corridas por dia)`);
           return;
         }
         if (estOd && Date.now() - estOd.ts < 10 * 60000) {
@@ -18054,6 +18080,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🌊 Termina o que você já tá jogando (chefe/labirinto/enigma/choices/rolagem) antes de entrar nas ondas — senão o 1/2/3 se mistura!');
           return;
         }
+        // Limite diario: 3 corridas/dia. So consome quando a corrida
+        // comeca de verdade (pendente de outro jogo nao gasta corrida).
+        const odHoje = ondasDia(jogOd);
+        if (odHoje.usados >= LIMITE_ONDAS_DIA) {
+          await responder(`🌊 *SUAS ONDAS DE HOJE ACABARAM!* 🌊\n\nVocê já fez as *${LIMITE_ONDAS_DIA}/${LIMITE_ONDAS_DIA} corridas* de hoje. O contador vira à meia-noite — volta amanhã com *${PREFIXO}ondas*! 🏮`);
+          return;
+        }
+        odHoje.usados++;
+        carimbarRpg(jogOd);
+        salvarRpgAgora();
         const statsOd = estatisticasRpg(jogOd);
         const petsOd = bonusPetsOndas(jogOd);
         const novoEstOd = {
@@ -18070,7 +18106,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '🌊 *MODO ONDAS DE ANOMALIAS* 🌊',
           '',
           'Anomalias vêm em ondas, cada uma mais forte que a outra. A cada *5 ondas* aparece um *CHEFE* do seu nível — sem repetir na mesma corrida!',
-          `⭐ XP seu e dos pets entra na hora a cada onda vencida. Moedas/Gold acumulam: sair leva tudo, morrer perde metade do acumulado. Sem cooldown!`,
+          `⭐ XP seu e dos pets entra na hora a cada onda vencida. Moedas/Gold acumulam: sair leva tudo, morrer perde metade do acumulado.`,
+          `🌊 Corrida *${odHoje.usados}/${LIMITE_ONDAS_DIA}* de hoje${odHoje.usados >= LIMITE_ONDAS_DIA ? ' — essa é a última de hoje, faz valer! O contador vira à meia-noite.' : ` — ainda restam *${LIMITE_ONDAS_DIA - odHoje.usados}* hoje.`}`,
           `👤 Você: nível *${statsOd.nivel}* · ❤️ *${statsOd.hpMax} HP* · ⚔️ *${statsOd.ataque} atk* · 🛡️ *${statsOd.defesa} def* · 🎯 *${statsOd.critico}% crit*`,
           petsOd.nomes.length ? `🐾 Pets em uso batendo junto: ${petsOd.nomes.join(' · ')} (+${petsOd.dano} de dano)` : '🐾 Nenhum pet em uso — ativa com #ativarpet pra eles ganharem XP junto!',
           `🏆 Seu recorde: *${jogOd.ondasRecorde || 0} onda(s)*`,
@@ -25099,6 +25136,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🌊 #ondas agora é *3 corridas por dia* por pessoa! O contador aparece ao começar (*1/3, 2/3, 3/3*) e vira à meia-noite — usa bem as 3, principalmente a última 👻' },
           { data: '2026-12-14', texto: '🎲🔄 TROCA DE RAÇA ALEATÓRIA! Agora trocar também é na sorte: *#trocarrera* sorteia uma raça nova com as mesmas chances do nascimento — e nunca cai na mesma que você já tem! Não dá mais pra escolher a raça pelo nome. A *1ª troca continua GRÁTIS*, as próximas custam *500.000 moedas* e voltam pro estágio 1. Vê as chances de cada raça em #racas 👻' },
           { data: '2026-12-14', texto: '🎲🧬 ESTREIA OFICIAL DAS RAÇAS! Agora jogador novo NASCE com a raça SORTEADA entre TODAS (Humano 40%, incomuns 8% cada, raras 5%, épicas 3%, lendárias 1,5% e Dragão mítico só 1% 🐉) — e quem já existia no Humano padrão sem ter escolhido recebeu a sua nesta atualização, com anúncio na primeira aparição! Quem já escolheu, trocou ou evoluiu manteve a raça. Não curtiu a sorteada? A *1ª troca continua GRÁTIS* em #trocarrera — sorteia outra raça, nunca a mesma (depois 500.000) 👻' },
           { data: '2026-12-14', texto: '👼🧬 RAÇA NOVA: *ANJO* (Angel)! Além do Anjo Caído, agora dá pra ser Anjo de luz: Anjo → Arcanjo → Serafim → *THE GOD* 👼 Luz sagrada, bênção que cura, voz celestial que trava o chefe e o Julgamento de The God no estágio máximo — e a luz purifica maldição cursed! Nasce ou cai na troca aleatória (#trocarrera), evolui com #evoluirraca!' },

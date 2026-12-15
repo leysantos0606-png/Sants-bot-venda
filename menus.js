@@ -101,7 +101,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ O chefe do dia · 1x por dia · lutar ou fugir',
       '┃',
       '┃ ⌁ !ondas',
-      '┃   ↳ 🌊 Ondas de anomalias: XP seu e dos pets, chefe a cada 5 ondas · sem cooldown',
+      '┃   ↳ 🌊 Ondas de anomalias: XP seu e dos pets, chefe a cada 5 ondas · 3 corridas por dia',
       '┃',
       '┃ ⌁ !investigar',
       '┃   ↳ Caça-fantasma · 3 evidências = 5.000 moedas + 500 Gold',
