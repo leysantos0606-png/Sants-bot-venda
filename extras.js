@@ -183,9 +183,12 @@ export function rolarClasseAmaldicoada(natal = false) {
 // NOVO nasce com uma raça SORTEADA entre TODAS (ponderada por raridade) e,
 // na estreia oficial (migrarRacasNascimentoRpg), quem já existia no Humano
 // padrão sem ter escolhido também recebe a sua uma vez; quem já
-// escolheu/trocou/evoluiu mantém. A 1ª troca de raça é GRÁTIS e as
-// seguintes custam CUSTO_TROCA_RACA_RPG (500.000 moedas), voltando pro
-// estágio 1 (a evolução antiga se perde). Evoluir pede nível + moedas
+// escolheu/trocou/evoluiu mantém. A troca de raça também é ALEATÓRIA:
+// não dá pra escolher a nova raça — sorteia outra com as mesmas chances
+// do nascimento (reponderadas sem a raça atual, que nunca cai). A 1ª
+// troca é GRÁTIS e as seguintes custam CUSTO_TROCA_RACA_RPG (500.000
+// moedas), voltando pro estágio 1 (a evolução antiga se perde). Evoluir
+// pede nível + moedas
 // (ESTAGIOS_RACA) e multiplica
 // TODOS os bônus da raça. Bônus valem de verdade: stats no estatisticasRpg,
 // dano/redução/esquiva/regen no #chefe e nas #ondas, enigma %, lendária %,
@@ -219,14 +222,28 @@ export const RACAS_RPG = {
 // raridade. Peso é POR RAÇA (total 200): Humano 40%; cada incomum 8%;
 // cada rara 5%; cada épica 3%; cada lendária 1,5%; Dragão mítico 1%.
 export const PESOS_NASCIMENTO_RACA = { comum: 80, incomum: 16, raro: 10, epico: 6, lendario: 3, mitico: 2 };
-export function chanceNascimentoRaca(id) {
+function pesoRaca(id) {
   const raca = RACAS_RPG[id];
-  if (!raca) return 0;
-  const total = Object.values(RACAS_RPG).reduce((soma, r) => soma + (PESOS_NASCIMENTO_RACA[r.raridade] || 0), 0);
-  return total ? ((PESOS_NASCIMENTO_RACA[raca.raridade] || 0) / total) * 100 : 0;
+  return raca ? (PESOS_NASCIMENTO_RACA[raca.raridade] || 0) : 0;
 }
-export function sortearRacaNascimento(aleatorio = Math.random) {
-  const entradas = Object.entries(RACAS_RPG).map(([id, r]) => [id, PESOS_NASCIMENTO_RACA[r.raridade] || 0]);
+function totalPesoRacas(excluirId = null) {
+  return Object.keys(RACAS_RPG).reduce((soma, id) => soma + (id === excluirId ? 0 : pesoRaca(id)), 0);
+}
+export function chanceNascimentoRaca(id) {
+  const total = totalPesoRacas();
+  return total ? (pesoRaca(id) / total) * 100 : 0;
+}
+// Chance de uma raça cair na TROCA saindo de `atualId`: mesmos pesos do
+// nascimento, reponderados sem a raça atual (que nunca cai na troca).
+export function chanceTrocaRaca(id, atualId) {
+  if (!RACAS_RPG[id] || id === atualId) return 0;
+  const total = totalPesoRacas(atualId);
+  return total ? (pesoRaca(id) / total) * 100 : 0;
+}
+function sortearRacaPonderada(excluirId = null, aleatorio = Math.random) {
+  const entradas = Object.keys(RACAS_RPG)
+    .filter((id) => id !== excluirId)
+    .map((id) => [id, pesoRaca(id)]);
   const total = entradas.reduce((soma, [, peso]) => soma + peso, 0);
   let sorteio = Math.min(0.999999999, Math.max(0, Number(aleatorio()) || 0)) * total;
   for (const [id, peso] of entradas) {
@@ -234,6 +251,14 @@ export function sortearRacaNascimento(aleatorio = Math.random) {
     sorteio -= peso;
   }
   return entradas[entradas.length - 1][0];
+}
+export function sortearRacaNascimento(aleatorio = Math.random) {
+  return sortearRacaPonderada(null, aleatorio);
+}
+// Troca aleatória: sorteia a nova raça com as chances do nascimento,
+// excluindo a atual (nunca cai na mesma que a pessoa já tem).
+export function sortearRacaTroca(atualId, aleatorio = Math.random) {
+  return sortearRacaPonderada(RACAS_RPG[atualId] ? atualId : null, aleatorio);
 }
 function formatarChanceRaca(chance) {
   return `${String(Math.round(chance * 10) / 10).replace('.', ',')}%`;
@@ -416,7 +441,8 @@ export function textoNascimentoRaca(jogador, jid = null) {
     ...(habilidade ? [`┃   ↳ ✨ Habilidade: ${habilidade.emoji} *${habilidade.nome}* — ${habilidade.desc}`] : []),
     '┃',
     `┃ 🔺 Evolução: ${atual.raca.estagios.join(' → ')}`,
-    '┃ 🔄 Não curtiu? Sua *1ª troca de raça é GRÁTIS* em *#racas*.',
+    '┃ 🔄 Não curtiu? Sua *1ª troca é GRÁTIS* em *#trocarrera*',
+    '┃   ↳ A nova raça é *sorteada* (nunca cai na mesma).',
     '┗╾═╼🧬╾═╼⟡╾═╼🧬╾═╼┛',
   ].join('\n');
 }
@@ -473,10 +499,13 @@ export function textoRacasRpg(jogador) {
     custoTroca
       ? '┃ 🔄 Trocar de raça custa *500.000 moedas*'
       : '┃ 🔄 Sua *1ª troca de raça é GRÁTIS!*',
+    '┃   ↳ A nova raça é *SORTEADA* — não dá pra escolher.',
+    '┃   ↳ Mesmas chances do nascimento, reponderadas',
+    '┃     sem a sua raça atual: ela *nunca* cai na troca.',
     custoTroca
       ? '┃   ↳ Volta pro estágio 1 e a evolução antiga se perde.'
       : '┃   ↳ Depois dela, trocar custa *500.000 moedas*.',
-    '┃   ↳ Trocar sempre volta pro estágio 1.',
+    '┃   ↳ Trocar sempre volta pro estágio 1: *#trocarrera*',
     '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫',
     '┃ ❖ 🔺 𝐄𝐕𝐎𝐋𝐔𝐂̧𝐀̃𝐎 ❖',
     '┣┄┄┄┄┄┄┄┄┄┄┄┄┄┄┫',
@@ -506,21 +535,22 @@ export function textoRacasRpg(jogador) {
         `┃ ${r.emoji} *${r.nome}* 〔${textoRaridade(r.raridade)}〕${atual.id === id ? ' ✅ sua raça' : ''}`,
         `┃   ↳ ${r.desc}`,
         `┃   ↳ 🎲 Nascer assim: *${formatarChanceRaca(chanceNascimentoRaca(id))}*`,
+        ...(atual.id === id
+          ? ['┃   ↳ 🔄 Na troca: *não cai* (é a sua raça atual)']
+          : [`┃   ↳ 🔄 Cair na sua troca: *${formatarChanceRaca(chanceTrocaRaca(id, atual.id))}*`]),
         `┃   ↳ 🔺 ${r.estagios.join(' → ')}`,
         `┃   ↳ 🌱 Estágio 1: ${textoBonusRaca(r, 1)}`,
         `┃   ↳ 👑 Estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}`,
         '┃   ✨ Habilidades por estágio:',
         ...textoHabilidadesRaca(id, 4).split('\n').map((linha) => `┃      ${linha}`),
-        ...(atual.id !== id
-          ? [`┃   🔄 Trocar pra ela: *${custoTroca ? '500.000 moedas' : 'GRÁTIS (1ª troca)'}* · #raca ${id}`]
-          : ['┃   ✅ Essa é a sua raça atual.']),
+        ...(atual.id === id ? ['┃   ✅ Essa é a sua raça atual.'] : []),
       );
     });
   }
 
   linhas.push(
     '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
-    '┃ 🧬 Trocar: *#raca <nome>*',
+    '┃ 🎲 Trocar (sorteia outra raça): *#trocarrera*',
     '┃ 🔺 Evoluir: *#evoluirraca*',
     '┃ 🪞 Ver no perfil: *#statusrpg*',
     '┗╾═╼🧬╾═╼⟡╾═╼🧬╾═╼┛',
