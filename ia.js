@@ -194,9 +194,20 @@ async function erroDoProvedor(nome, resposta) {
   return erro;
 }
 
-async function chamarProvedor(provedor, { sistema, historico, texto, env, fetchImpl }) {
+// Timeout POR TENTATIVA: cada fetch tem seu AbortController. Antes um
+// controller unico cobria todos os modelos — se o 1o modelo estourava o
+// timeout, o signal ja abortado matava o fallback pros proximos.
+async function fetchComTimeout(fetchImpl, url, opcoes = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    return await fetchImpl(url, { ...opcoes, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function chamarProvedor(provedor, { sistema, historico, texto, env, fetchImpl }) {
   try {
     if (provedor === 'gemini') {
       const modelos = env.GEMINI_MODEL
@@ -204,11 +215,12 @@ async function chamarProvedor(provedor, { sistema, historico, texto, env, fetchI
         : MODELOS_GEMINI_PADRAO;
       let ultimoErro = null;
       for (const modelo of modelos) {
-        const resposta = await fetchImpl(
+        let resposta;
+        try {
+          resposta = await fetchComTimeout(fetchImpl,
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
           {
             method: 'POST',
-            signal: controller.signal,
             headers: {
               'Content-Type': 'application/json',
               'x-goog-api-key': chaveGemini(env),
@@ -225,7 +237,13 @@ async function chamarProvedor(provedor, { sistema, historico, texto, env, fetchI
               generationConfig: { temperature: 0.85, maxOutputTokens: 450 },
             }),
           },
-        );
+          );
+        } catch (erroFetch) {
+          // Timeout/erro de rede num modelo nao mata os proximos.
+          ultimoErro = erroFetch;
+          if (modelo !== modelos[modelos.length - 1]) continue;
+          throw ultimoErro;
+        }
         if (!resposta.ok) {
           ultimoErro = await erroDoProvedor('Gemini', resposta);
           // 404 = modelo não liberado; 429/5xx = lotado/instável:
@@ -244,9 +262,8 @@ async function chamarProvedor(provedor, { sistema, historico, texto, env, fetchI
     }
 
     const modelo = String(env.GROQ_MODEL || MODELO_GROQ_PADRAO).trim();
-    const resposta = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+    const resposta = await fetchComTimeout(fetchImpl, 'https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
-      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${chaveGroq(env)}`,
@@ -267,8 +284,8 @@ async function chamarProvedor(provedor, { sistema, historico, texto, env, fetchI
     if (!resposta.ok) throw await erroDoProvedor('Groq', resposta);
     const dados = await resposta.json();
     return String(dados?.choices?.[0]?.message?.content || '').trim();
-  } finally {
-    clearTimeout(timer);
+  } catch (erro) {
+    throw erro;
   }
 }
 

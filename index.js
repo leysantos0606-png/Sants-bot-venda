@@ -3757,16 +3757,41 @@ function diarioAnomalia(jog) {
   }
   return jog.anomaliaDiario;
 }
-function registrarDiarioAnomalia(jog, cat, idx) { const d = diarioAnomalia(jog); if (!d[cat].includes(idx)) d[cat].push(idx); }
+// Registro PERMANENTE de vistos, separado do diário de sorteio: o diário
+// reinicia ao esgotar a categoria (pra não repetir até esgotar de novo),
+// e isso fazia o #progressoanomalia nunca platinar. O permanente nunca
+// reinicia — nasce migrando do diário atual e só cresce.
+function permanenteAnomalia(jog) {
+  if (!jog.anomaliaVistosPermanentes || typeof jog.anomaliaVistosPermanentes !== 'object') {
+    jog.anomaliaVistosPermanentes = { eventos: [], enigmas: [], cursed: [], labirintos: [] };
+  }
+  const perm = jog.anomaliaVistosPermanentes;
+  const d = diarioAnomalia(jog);
+  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos']) {
+    if (!Array.isArray(perm[k])) perm[k] = [];
+    // Migração + saneamento: une o diário atual (quem já viu não perde).
+    perm[k] = [...new Set([...perm[k], ...d[k]].filter((i) => Number.isInteger(i)))];
+  }
+  return perm;
+}
+function registrarDiarioAnomalia(jog, cat, idx) {
+  const d = diarioAnomalia(jog);
+  if (!d[cat].includes(idx)) d[cat].push(idx);
+  const perm = permanenteAnomalia(jog);
+  if (perm[cat] && !perm[cat].includes(idx)) perm[cat].push(idx);
+}
 // A mesma pessoa pode cair ora pelo LID, ora pelo número — sem mesclar, o
 // diário fica partido em dois registros e a anomalia "nova" de um já foi
 // vista no outro. União dos dois lados, os dois registros apontam pro mesmo.
 function mesclarDiarioAnomalia(jog, jogAlt) {
   if (!jog || !jogAlt || jog === jogAlt) return;
   const a = diarioAnomalia(jog); const b = diarioAnomalia(jogAlt);
+  const pa = permanenteAnomalia(jog); const pb = permanenteAnomalia(jogAlt);
   for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos']) {
     const uniao = [...new Set([...a[k], ...b[k]])];
     a[k] = uniao; b[k] = uniao;
+    const uniaoPerm = [...new Set([...pa[k], ...pb[k], ...uniao])];
+    pa[k] = uniaoPerm; pb[k] = uniaoPerm;
   }
 }
 // Progresso da coleção da anomalia (#progressoanomalia): % visto por
@@ -3776,7 +3801,8 @@ function mesclarDiarioAnomalia(jog, jogAlt) {
 // Chefes: não há registro por nome, mas cada chefe derrotado dá um título
 // único — chefes distintos = títulos de chefe que a pessoa tem.
 function progressoAnomalia(jog) {
-  const d = diarioAnomalia(jog);
+  // % vem do registro permanente (nunca reinicia), não do diário de sorteio.
+  const d = permanenteAnomalia(jog);
   const natal = eventoNatalAtivo();
   const contar = (lista, valido) => lista.filter(valido).length;
   const cats = [
@@ -8466,7 +8492,15 @@ const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
 function carregarMercadoAnomalia() { try { const d = JSON.parse(fs.readFileSync(CAMINHO_MERCADO_ANOMALIA, 'utf8')); if (Array.isArray(d)) mercadoAnomalia = d; } catch {} }
-function salvarMercadoAnomalia() { try { fs.writeFileSync(CAMINHO_MERCADO_ANOMALIA, JSON.stringify(mercadoAnomalia)); } catch {} }
+function salvarMercadoAnomalia() {
+  // Save atomico tmp+rename: crash no meio nao corrompe o mercado.
+  try {
+    const temporario = `${CAMINHO_MERCADO_ANOMALIA}.tmp-${process.pid}`;
+    fs.writeFileSync(temporario, JSON.stringify(mercadoAnomalia));
+    fs.renameSync(temporario, CAMINHO_MERCADO_ANOMALIA);
+    return true;
+  } catch { return false; }
+}
 carregarMercadoAnomalia();
 function transferirExclusivoAnomalia(id, de, para) {
   if (id === 'coroa-rei' || id === 'lamina') { if (exclusivosAnomalia[id] === de) exclusivosAnomalia[id] = para; }
@@ -9038,8 +9072,8 @@ const LOJA_ANOMALIA = [
   { id: 'enderman', cat: 'Pets', nome: '⬛ Enderman', preco: 90000, raridade: 'incomum', desc: '🐾 PET (Minecraft): 20% de dobrar o prêmio do enigma. Ele teleporta o prêmio pra você.', uso: 'passivo' },
   { id: 'pyramid', cat: 'Pets', nome: '🎭 Pyramid Head', preco: 200000, raridade: 'epico', desc: '🐾 PET (Silent Hill): +25% de final bom no labirinto. O julgamento chegou.', uso: 'passivo' },
   { id: 'herobrine', cat: 'Pets', nome: '🕷️ Herobrine', preco: 500000, raridade: 'lendario', desc: '🐾 PET ANOMALIA (Minecraft): +4% de chance de anomalia lendária. Ele existe. Você viu.', uso: 'passivo' },
-  { id: 'sombra-eterna', cat: 'Pets', nome: '👤 Sombra Eterna', preco: 750000, raridade: 'mitico', desc: '🌌 PET MÍTICO: a sua própria sombra, viva e leal. +30% de final bom e +7.500 moedas no labirinto, enigmas +10.000, escapes +15.000, +5% de anomalia lendária, +15 XP por #anomalia, drop 15%→25%, 75% de anular maldição, espanta entidade perseguidora e roubo, ataca chefe (+25) e ondas (+15) absorvendo 25% do dano sofrido. O pet mais forte da Sants.', uso: 'passivo' },
-  { id: 'mini-sants', cat: 'Pets', nome: '🏮 Mini Sants', preco: 650000, raridade: 'mitico', desc: '🏮 PET MÍTICO DA SANTS: uma mini Sants com a lanterninha dela, te seguindo pra todo lado. +25% de final bom e +6.000 moedas no labirinto, enigmas +8.000, escapes +12.000, +4% de anomalia lendária, +12 XP por #anomalia, drop 15%→22%, 65% de anular maldição/efeito de chefe, a luz da lanterninha espanta entidade perseguidora e roubo, ataca chefe/ondas (+22) e na batalha cega o chefe, te cura e limpa efeito negativo. Ela é a dona da casa, afinal 👻', uso: 'passivo' },
+  { id: 'sombra-eterna', cat: 'Pets', nome: '👤 Sombra Eterna', preco: 750000, raridade: 'mitico', desc: '🌌 PET MÍTICO: a sua própria sombra, viva e leal. +30% de final bom e +7.500 moedas no labirinto, enigmas +10.000, escapes +15.000, +5% de anomalia lendária, +15 XP por #anomalia, drop 25%→35%, 75% de anular maldição, espanta entidade perseguidora e roubo, ataca chefe (+25) e ondas (+15) absorvendo 25% do dano sofrido. O pet mais forte da Sants.', uso: 'passivo' },
+  { id: 'mini-sants', cat: 'Pets', nome: '🏮 Mini Sants', preco: 650000, raridade: 'mitico', desc: '🏮 PET MÍTICO DA SANTS: uma mini Sants com a lanterninha dela, te seguindo pra todo lado. +25% de final bom e +6.000 moedas no labirinto, enigmas +8.000, escapes +12.000, +4% de anomalia lendária, +12 XP por #anomalia, drop 25%→32%, 65% de anular maldição/efeito de chefe, a luz da lanterninha espanta entidade perseguidora e roubo, ataca chefe/ondas (+22) e na batalha cega o chefe, te cura e limpa efeito negativo. Ela é a dona da casa, afinal 👻', uso: 'passivo' },
   { id: 'bullet', cat: 'Pets', nome: '🐶 Bullet', preco: 150000, raridade: 'raro', desc: '🐾 PET (Blair Witch): 25% de inverter um efeito cursed negativo em positivo. Ele late antes do perigo.', uso: 'passivo' },
   { id: 'xeno', cat: 'Pets', nome: '👽 Xenomorfo', preco: 200000, raridade: 'epico', desc: '🐾 PET (Alien): +10 de dano por golpe no chefe. Impossível de matar, agora do seu lado.', uso: 'passivo' },
   { id: 'peixe-abissal', cat: 'Pets', nome: '🐟 Peixe Abissal', preco: 110000, raridade: 'incomum', desc: '🐾 PET (Dredge): +1.500 moedas toda vez que você joga #anomalia. Ele pesca no escuro por você.', uso: 'passivo' },
@@ -9270,7 +9304,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const classes = Object.values(CLASSES_RPG).filter((c) => !c.natal || (new Date().getMonth() === 11 && new Date().getDate() <= 25))
         .sort((a, b) => (rank[b.raridade] - rank[a.raridade]) || ((b.hp + b.ataque * 4 + b.defesa * 4 + b.critico * 2) - (a.hp + a.ataque * 4 + a.defesa * 4 + a.critico * 2)))
         .slice(0, 7);
-      linhas.push(`CLASSES (só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis se não tem classe, depois 25.000 moedas por rolê, sem escolher qual vem; dá pra guardar até 5 em #minhasclasses (15 com o 📚 Grimório de Classes Eternas, 250.000 moedas na #lojaanomalia); classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}`);
+      linhas.push(`CLASSES (só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis uma única vez (mesmo se descartar a classe), depois 25.000 moedas por rolê, sem escolher qual vem; dá pra guardar até 5 em #minhasclasses (15 com o 📚 Grimório de Classes Eternas, 250.000 moedas na #lojaanomalia); classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}`);
     }
     const secaoEquip = (tipo, titulo) => {
       const todos = Object.entries(LOJA_RPG).filter(([, i]) => i.tipo === tipo);
@@ -9300,10 +9334,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito e extraem a sombra do chefe derrotado pra bônus e soldados mais fortes) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender), dano elemental (Wendigo gelo/Herobrine raio), sangramento/ácido (Lobo/Xenomorfo), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55%/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
+      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito e extraem a sombra do chefe derrotado pra bônus e soldados mais fortes) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17 quebrando escudo), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine), sangramento/ácido (Lobo/Xenomorfo), área nos mortos (Dino/Leshy/Ceifador), execução (Ceifador/Pyramid/SCP-096), vampirismo do Demônio da Fome. Accelerator reflete golpe, mas não cancela magia negra.');
+      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, mas não cancela magia negra.');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo, Mini Sants +8.000; classe Misaki (+30%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha somam fixo; aura Arco-Íris +1.000. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -9314,7 +9348,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     if (topicos.lendaria || topicos.combo) {
       linhas.push('CHANCE DE LENDÁRIA: Coroa do Rei +10%, classe A Própria Anomalia +8%, Sombra Eterna +5%, Mini Sants +4%, Herobrine +4%, Olho do Vazio +3%; Passe do Portal Dourado garante a próxima lendária; Olho da Sorte/Poção de Sorte deixam a próxima anomalia com 25% de ser lendária.');
     }
-    if (topicos.coleta || topicos.anomalia) linhas.push('PESCAR/MINERAR (#pescar a cada 30 min, #minerar a cada 45 min): peixe/minério vem por raridade ponderada — comum 45% (600–1.500 moedas), incomum 28%, raro 15%, épico 8%, lendário 3% (18.000–40.000), mítico 0,8% (50.000–112.500) e ESPECIAL 0,2% (Peixe Lanterna Dourada da Sants 150.000–250.000 / Coração de Dragão de Ouro 190.000–315.000, mais Gold). Profissão pescador/minerador e vara/picareta dão +50% cada nas moedas, fim de semana +50%.');
+    if (topicos.coleta || topicos.anomalia) {
+      const faixaColetaIA = (tabela) => tabela.map((f) => `${f.raridade} ${String(f.peso).replace('.', ',')}% (${f.moedas[0].toLocaleString('pt-BR')}–${f.moedas[1].toLocaleString('pt-BR')} moedas, ${f.xp} XP, Gold ${Math.round(f.goldChance * 100)}% de ${f.gold[0].toLocaleString('pt-BR')}–${f.gold[1].toLocaleString('pt-BR')})`).join('; ');
+      linhas.push(`PESCAR/MINERAR (#pescar a cada 30 min, #minerar a cada 45 min; valores BASE, sem bônus): #pescar — ${faixaColetaIA(TABELA_PESCA)}. #minerar — ${faixaColetaIA(TABELA_MINERACAO)}. Profissão pescador dá +50% de moedas no #pescar e minerador +50% no #minerar (trocar de profissão espera 24h); vara/picareta +50% cada; fim de semana +50% nas moedas.`);
+    }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #classes/#rolarclasse, #menuanomalia (moedas) e #menugold (Gold).');
     while (linhas.length > 2 && linhas.join('\n\n').length > 7500) linhas.splice(linhas.length - 2, 1);
     return linhas.join('\n\n').slice(0, 8000);
@@ -9822,12 +9859,14 @@ function sortearPorRaridade(itens, raridadeDe) {
   for (let i = 0; i < itens.length; i++) { r -= pesos[i]; if (r <= 0) return itens[i]; }
   return itens[itens.length - 1];
 }
-// DROPS aleatorios no #anomalia: 15% de chance de cair algo extra junto.
+// DROPS aleatorios no #anomalia: 25% de chance de cair algo extra junto
+// (era 15% — com 93 itens no pool, item quase nunca caia: a faixa de
+// item e 10% dos drops, ou seja 1,5% -> 2,5% por #anomalia).
 function rolarDropAnomalia(jog) {
   const temSombraDrop = temPetAtivoAnomalia(jog, 'sombra-eterna');
   const temMiniSantsDrop = temPetAtivoAnomalia(jog, 'mini-sants');
   const mitDrop = bonusMiticosExclusivos(jog);
-  if (Math.random() >= Math.max(temSombraDrop ? 0.25 : (temMiniSantsDrop ? 0.22 : 0.15), mitDrop.drop)) return '';
+  if (Math.random() >= Math.max(temSombraDrop ? 0.35 : (temMiniSantsDrop ? 0.32 : 0.25), mitDrop.drop)) return '';
   const loja = lojaAnomalia(jog);
   const r = Math.random() * 100;
   let texto = '';
@@ -9849,10 +9888,11 @@ function rolarDropAnomalia(jog) {
     jog.inventario.pocao = (jog.inventario.pocao || 0) + 1;
     texto = `\n🎁 *DROP!* Uma *🧪 Poção de XP* rolou até seus pés! Usa com #usar poção de XP`;
   } else if (r < 92) {
-    const itens = LOJA_ANOMALIA.filter((i) => (i.cat === 'Amuletos' || i.cat === 'Armas') && i.preco <= 60000 && i.uso === 'passivo');
-    const item = sortearPorRaridade(itens, (i) => i.raridade);
-    const catKey = item.cat === 'Armas' ? 'armas' : 'amuletos';
-    if (Array.isArray(loja[catKey]) && !loja[catKey].includes(item.id)) {
+    const itens = LOJA_ANOMALIA.filter((i) => (i.cat === 'Amuletos' || i.cat === 'Armas') && i.preco <= 60000 && i.uso === 'passivo'
+      && !lojaAnomalia(jog)[i.cat === 'Armas' ? 'armas' : 'amuletos'].includes(i.id));
+    const item = itens.length ? sortearPorRaridade(itens, (i) => i.raridade) : null;
+    const catKey = item?.cat === 'Armas' ? 'armas' : 'amuletos';
+    if (item && Array.isArray(loja[catKey]) && !loja[catKey].includes(item.id)) {
       loja[catKey].push(item.id);
       texto = `\n🎁 *DROP RARO!* A anomalia cuspiu *${item.nome}* e ele é seu agora!`;
     } else {
@@ -12869,17 +12909,35 @@ function extrairAlvo(msg, partes) {
 // duas chaves pra ele: tudo que credita/debita/salva vale pros dois.
 // Moedas/Gold/XP usam o MAIOR dos dois (nao soma: copia migrada somaria
 // o saldo em dobro); listas unem, objetos fundem recursivamente.
+//
+// Anti-ressurreicao: o par conhecido fica gravado no proprio registro
+// (idsEquivalentesRpg) e cada fusao carimba rpgAtualizadoEm. Se os dois
+// lados tem carimbo, saldo/divida vem do lado MAIS RECENTE (gasto feito
+// numa chave nao ressuscita pelo saldo velho da outra). Sem carimbo
+// (registro legado), mantem o maior total — apagar progressao e pior.
+// Depois da 1a unificacao as duas chaves apontam pro mesmo objeto e o
+// save grava as duas iguais; debito/credito em terceiro unifica antes
+// (jogadorTerceiroUnificado), entao a divergencia nao se recria.
 function fundirRegistrosRpg(principal, outro) {
-  // Carteira+cofre (Gold e moedas) fundem como PAR, do lado com maior
-  // total: max de cada campo separado duplicava o saldo quando uma chave
-  // tinha depositado (carteira 0/cofre 100) e a copia ainda mostrava
-  // carteira 100/cofre 0 — virava 100+100.
+  const tsPrincipal = Number(principal?.rpgAtualizadoEm) || 0;
+  const tsOutro = Number(outro?.rpgAtualizadoEm) || 0;
+  const outroMaisRecente = tsOutro > 0 && tsPrincipal > 0 && tsOutro > tsPrincipal;
+  const principalMaisRecente = tsPrincipal > 0 && tsOutro > 0 && tsPrincipal > tsOutro;
+  // Carteira+cofre (Gold e moedas) fundem como PAR: max de cada campo
+  // separado duplicava o saldo quando uma chave tinha depositado
+  // (carteira 0/cofre 100) e a copia ainda mostrava carteira 100/cofre 0.
   const paresSaldo = [['gold', 'goldBanco'], ['moedas', 'banco']];
   const chavesPar = new Set();
   for (const [carteira, cofre] of paresSaldo) {
     const temPar = [principal, outro].some((r) => r && (typeof r[carteira] === 'number' || typeof r[cofre] === 'number'));
     if (!temPar) continue;
     chavesPar.add(carteira); chavesPar.add(cofre);
+    if (outroMaisRecente) {
+      principal[carteira] = outro[carteira] || 0;
+      principal[cofre] = outro[cofre] || 0;
+      continue;
+    }
+    if (principalMaisRecente) continue; // saldo do principal e o atual
     const totalPrincipal = (principal[carteira] || 0) + (principal[cofre] || 0);
     const totalOutro = (outro?.[carteira] || 0) + (outro?.[cofre] || 0);
     if (totalOutro > totalPrincipal) {
@@ -12887,8 +12945,15 @@ function fundirRegistrosRpg(principal, outro) {
       principal[cofre] = outro[cofre] || 0;
     }
   }
+  // Divida paga nao ressuscita: com carimbo, vale o lado mais recente.
+  const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
   for (const [chave, valor] of Object.entries(outro || {})) {
     if (chavesPar.has(chave)) continue;
+    if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
+    if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
+      if (outroMaisRecente) principal[chave] = valor;
+      continue;
+    }
     const atual = principal[chave];
     if (atual === undefined || atual === null) { principal[chave] = valor; continue; }
     if (typeof atual === 'number' && typeof valor === 'number') principal[chave] = Math.max(atual, valor);
@@ -12904,17 +12969,147 @@ function fundirRegistrosRpg(principal, outro) {
 function unificarRegistroRpg(idA, idB) {
   if (!idA || !idB || idA === idB) return idA ? RPG[idA] : null;
   const regA = RPG[idA]; const regB = RPG[idB];
+  // Ja unificado e par ja gravado: nao salva de novo (rank/bomba chamam
+  // isso pra muita gente de uma vez).
+  if (regA && regA === regB && Array.isArray(regA.idsEquivalentesRpg)
+    && regA.idsEquivalentesRpg.includes(idA) && regA.idsEquivalentesRpg.includes(idB)) return regA;
+  let principal = null;
   if (regA && regB && regA !== regB) {
     const pontos = (j) => (j.xp || 0) + ((j.gold || 0) + (j.goldBanco || 0)) / 1000 + ((j.moedas || 0) + (j.banco || 0)) / 1000;
-    const principal = pontos(regA) >= pontos(regB) ? regA : regB;
+    principal = pontos(regA) >= pontos(regB) ? regA : regB;
     fundirRegistrosRpg(principal, principal === regA ? regB : regA);
-    RPG[idA] = principal; RPG[idB] = principal;
-    salvarRpgAgora();
-    return principal;
+  } else {
+    principal = regA || regB || null;
   }
-  if (regA && !regB) RPG[idB] = regA;
-  else if (regB && !regA) RPG[idA] = regB;
-  return RPG[idA] || RPG[idB] || null;
+  if (!principal) return null;
+  // Grava o par conhecido + carimbo: e isso que impede a divergencia de
+  // se recriar depois do save/reload (as chaves voltam objetos separados,
+  // mas cada um sabe quem e o par e qual lado e o mais recente).
+  const conhecidos = new Set([
+    ...(Array.isArray(principal.idsEquivalentesRpg) ? principal.idsEquivalentesRpg : []),
+    ...(regA && Array.isArray(regA.idsEquivalentesRpg) ? regA.idsEquivalentesRpg : []),
+    ...(regB && Array.isArray(regB.idsEquivalentesRpg) ? regB.idsEquivalentesRpg : []),
+    idA, idB,
+  ]);
+  principal.idsEquivalentesRpg = [...conhecidos];
+  principal.rpgAtualizadoEm = Date.now();
+  RPG[idA] = principal; RPG[idB] = principal;
+  salvarRpgAgora();
+  return principal;
+}
+// Unifica todas as chaves equivalentes CONHECIDAS de uma pessoa: as
+// gravadas no registro, o par remetente/alt (se for ela), dono+donoLid+
+// donoExtras (mesma pessoa) e subdona+subdonosLid quando ha uma so
+// subdona cadastrada (varias subdonas = pessoas distintas, nao funde).
+function idsEquivalentesConhecidos(alvo, remetente = null, remetenteAlt = null) {
+  const ids = new Set([alvo].filter(Boolean));
+  const adicionarGrupo = (grupo) => {
+    const lista = (grupo || []).filter(Boolean);
+    if (lista.some((id) => ids.has(id))) for (const id of lista) ids.add(id);
+  };
+  adicionarGrupo([remetente, remetenteAlt]);
+  adicionarGrupo([CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])]);
+  if ((CONFIG.subdonos || []).length <= 1) adicionarGrupo([...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])]);
+  else adicionarGrupo((CONFIG.subdonos || []).filter((id) => ids.has(id)));
+  // Par gravado no registro (e nos registros das chaves ja achadas).
+  for (let passada = 0; passada < 3; passada++) {
+    let cresceu = false;
+    for (const id of [...ids]) {
+      for (const par of (RPG[id]?.idsEquivalentesRpg || [])) {
+        if (par && !ids.has(par)) { ids.add(par); cresceu = true; }
+      }
+    }
+    adicionarGrupo([CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])]);
+    if ((CONFIG.subdonos || []).length <= 1) adicionarGrupo([...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])]);
+    if (!cresceu) break;
+  }
+  return [...ids];
+}
+function unificarConhecidosRpg(alvo, remetente = null, remetenteAlt = null) {
+  if (!alvo) return null;
+  let principal = RPG[alvo] || null;
+  for (const id of idsEquivalentesConhecidos(alvo, remetente, remetenteAlt)) {
+    if (id === alvo) continue;
+    const fundido = unificarRegistroRpg(alvo, id);
+    if (fundido) principal = fundido;
+  }
+  return principal;
+}
+// Resolve o par numero<->LID pelo lidMapping do Baileys (quando o
+// participantAlt nao veio) e unifica. E o caminho que faltava: antes so
+// unificava com remetenteAlt, e o par via pnDeJid nunca unificava.
+async function resolverEUnificarRpg(sock, alvo, remetente = null, remetenteAlt = null) {
+  if (!alvo) return null;
+  const ids = new Set(idsEquivalentesConhecidos(alvo, remetente, remetenteAlt));
+  for (const id of [...ids]) {
+    try {
+      if (String(id).endsWith('@lid')) {
+        const pn = await pnDeJid(sock, id).catch(() => null);
+        if (pn) ids.add(String(pn));
+      } else if (String(id).endsWith('@s.whatsapp.net')) {
+        const lid = await sock?.signalRepository?.lidMapping?.getLIDForPN?.(id).catch(() => null);
+        if (lid) ids.add(String(lid));
+      }
+    } catch {}
+  }
+  // O par resolvido pode revelar donoExtras/subdona/par gravado.
+  for (const id of [...ids]) for (const par of idsEquivalentesConhecidos(id, remetente, remetenteAlt)) ids.add(par);
+  let principal = RPG[alvo] || null;
+  for (const id of ids) {
+    if (id === alvo) continue;
+    const fundido = unificarRegistroRpg(alvo, id);
+    if (fundido) principal = fundido;
+  }
+  return principal;
+}
+// Registro de TERCEIRO pronto pra debitar/creditar: unifica os
+// equivalentes dele ANTES (senao o debito cai numa chave e a outra,
+// com saldo velho maior, ressuscita o valor na proxima fusao = cunhagem).
+async function jogadorTerceiroUnificado(sock, alvo, remetente = null, remetenteAlt = null) {
+  await resolverEUnificarRpg(sock, alvo, remetente, remetenteAlt).catch(() => null);
+  const jog = jogadorRpg(RPG, alvo);
+  // Se o registro nasceu agora mas ja existe par conhecido, aponta as
+  // chaves equivalentes pro mesmo objeto.
+  unificarConhecidosRpg(alvo, remetente, remetenteAlt);
+  return jogadorRpg(RPG, alvo);
+}
+// Dividas de Gold por credor: dividasGold = { jidCredor: valor }.
+// dividaGold (total) e dividaGoldPara (ultimo credor) ficam como espelho
+// pra compatibilidade — emprestar de outra pessoa nao sobrescreve mais
+// quem ja tinha emprestado.
+function dividasGoldDe(jog) {
+  if (!jog.dividasGold || typeof jog.dividasGold !== 'object' || Array.isArray(jog.dividasGold)) jog.dividasGold = {};
+  for (const [credor, valor] of Object.entries(jog.dividasGold)) {
+    if (!Number.isFinite(valor) || valor <= 0) delete jog.dividasGold[credor];
+  }
+  if (!Object.keys(jog.dividasGold).length && (jog.dividaGold || 0) > 0 && jog.dividaGoldPara) {
+    jog.dividasGold[jog.dividaGoldPara] = jog.dividaGold;
+  }
+  sincronizarDividaGold(jog);
+  return jog.dividasGold;
+}
+function sincronizarDividaGold(jog) {
+  const entradas = Object.entries(jog.dividasGold || {}).filter(([, v]) => Number.isFinite(v) && v > 0);
+  jog.dividaGold = entradas.reduce((a, [, v]) => a + v, 0);
+  jog.dividaGoldPara = entradas.length ? entradas[entradas.length - 1][0] : null;
+}
+function carimbarRpg(...jogs) {
+  const agora = Date.now();
+  for (const j of jogs) if (j && typeof j === 'object') j.rpgAtualizadoEm = agora;
+}
+// Chave canonica da pessoa pra dedupe em rank/bomba: numero de telefone
+// normalizado quando algum id equivalente e PN; senao o proprio id.
+function chavePessoaRpg(jid, registro = null) {
+  const ids = [jid, ...((registro || RPG[jid])?.idsEquivalentesRpg || [])].filter(Boolean);
+  const pn = ids.find((id) => String(id).endsWith('@s.whatsapp.net'));
+  if (pn) return `pn:${String(pn).split('@')[0].replace(/\D/g, '')}`;
+  const donoIds = [CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])].filter(Boolean);
+  if (ids.some((id) => donoIds.includes(id))) return 'pessoa:dono';
+  if ((CONFIG.subdonos || []).length <= 1) {
+    const subIds = [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].filter(Boolean);
+    if (ids.some((id) => subIds.includes(id))) return 'pessoa:subdona';
+  }
+  return `id:${String(jid).split('@')[0].replace(/\D/g, '')}`;
 }
 
 // A mesma pessoa pode ter registro no RPG pelo número E pelo LID
@@ -12922,29 +13117,11 @@ function unificarRegistroRpg(idA, idB) {
 // "funcionar" e o saldo continuar igual na outra chave — por isso
 // add/remover/zerar Gold aplica em todas as chaves equivalentes que
 // já existem: o par número<->LID resolvido, o par do próprio
-// remetente (mirar em si mesmo pelo número) e o par dono<->donoLid.
+// remetente (mirar em si mesmo pelo número) e dono/donoExtras/subdona.
 async function idsEquivalentesGold(sock, alvo, remetente, remetenteAlt) {
-  const ids = new Set([alvo]);
-  const adicionarPar = (a, b) => {
-    if (a && b && (ids.has(a) || ids.has(b))) { ids.add(a); ids.add(b); }
-  };
-  adicionarPar(remetente, remetenteAlt);
-  adicionarPar(CONFIG.dono, CONFIG.donoLid);
-  try {
-    if (String(alvo).endsWith('@lid')) {
-      const pn = await pnDeJid(sock, alvo).catch(() => null);
-      if (pn) ids.add(pn);
-    } else if (String(alvo).endsWith('@s.whatsapp.net')) {
-      const lid = await sock.signalRepository?.lidMapping?.getLIDForPN?.(alvo).catch(() => null);
-      if (lid) ids.add(String(lid));
-    }
-  } catch {}
-  // Segunda passada: o par resolvido pode revelar o par do config.
-  adicionarPar(remetente, remetenteAlt);
-  adicionarPar(CONFIG.dono, CONFIG.donoLid);
-  const listaIds = [...ids].filter((id) => id === alvo || RPG[id]);
-  for (const id of listaIds) { try { unificarRegistroRpg(alvo, id); } catch {} }
-  return listaIds;
+  await resolverEUnificarRpg(sock, alvo, remetente, remetenteAlt).catch(() => null);
+  return idsEquivalentesConhecidos(alvo, remetente, remetenteAlt)
+    .filter((id) => id === alvo || RPG[id]);
 }
 
 // ---------------------------------------------------------------------------
@@ -13537,8 +13714,13 @@ async function iniciar() {
     // verificações de dono consideram as duas formas.
     const remetenteAlt = msg.key.participantAlt || msg.key.remoteJidAlt || null;
     // Numero+LID da mesma pessoa = um registro so (senao o Gold ganha
-    // numa chave e some na outra).
-    if (remetenteAlt) { try { unificarRegistroRpg(remetente, remetenteAlt); } catch {} }
+    // numa chave e some na outra). Com participantAlt o par ja veio;
+    // sem ele, resolve pelo lidMapping (pnDeJid/getLIDForPN) — antes
+    // esse par nunca unificava. donoExtras/subdona entram nos conhecidos.
+    try {
+      if (remetenteAlt) unificarConhecidosRpg(remetente, remetente, remetenteAlt);
+      else await resolverEUnificarRpg(sock, remetente, remetente, remetenteAlt);
+    } catch {}
     if (msg.pushName) { nomesPorJid.set(remetente, msg.pushName); if (remetenteAlt) nomesPorJid.set(remetenteAlt, msg.pushName); salvarNomesQc(); }
     let souDono = ehDono(remetente) || (remetenteAlt ? ehDono(remetenteAlt) : false);
     let souDonoOuSub =
@@ -17517,19 +17699,21 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`🔄 @${remetente.split('@')[0]} confirmou! Falta o outro confirmar com *#trocar confirmar*.`, { mentions: [trocaAtual.a, trocaAtual.b] });
             return;
           }
-          const jogA = jogadorRpg(RPG, trocaAtual.a);
-          const jogB2 = jogadorRpg(RPG, trocaAtual.b);
+          const jogA = await jogadorTerceiroUnificado(sock, trocaAtual.a, remetente, remetenteAlt);
+          const jogB2 = await jogadorTerceiroUnificado(sock, trocaAtual.b, remetente, remetenteAlt);
           const erroValidacao =
             !validarOfertaTroca(jogA, trocaAtual.ofertaA) ? `@${trocaAtual.a.split('@')[0]} não tem mais o que ofereceu.` :
             !validarOfertaTroca(jogB2, trocaAtual.ofertaB) ? `@${trocaAtual.b.split('@')[0]} não tem mais o que ofereceu.` :
-            (trocaAtual.ofertaA.tipo === 'pet' && lojaAnomalia(jogB2).pets.length >= limitePetsGuardados(jogB2) && !lojaAnomalia(jogB2).pets.includes(trocaAtual.ofertaA.id)) ? `Quem vai receber o pet já tá com o slot cheio (${limitePetsGuardados(jogB2)} pets).` :
-            (trocaAtual.ofertaB.tipo === 'pet' && lojaAnomalia(jogA).pets.length >= limitePetsGuardados(jogA) && !lojaAnomalia(jogA).pets.includes(trocaAtual.ofertaB.id)) ? `Quem vai receber o pet já tá com o slot cheio (${limitePetsGuardados(jogA)} pets).` :
-            (trocaAtual.ofertaA.tipo === 'pet' && lojaAnomalia(jogB2).pets.includes(trocaAtual.ofertaA.id)) ? 'Quem vai receber já tem esse pet.' :
-            (trocaAtual.ofertaB.tipo === 'pet' && lojaAnomalia(jogA).pets.includes(trocaAtual.ofertaB.id)) ? 'Quem vai receber já tem esse pet.' : null;
+            (trocaAtual.ofertaA.tipo === 'pet' && lojaAnomalia(jogB2).pets.includes(trocaAtual.ofertaA.id) && trocaAtual.ofertaB.id !== trocaAtual.ofertaA.id) ? 'Quem vai receber já tem esse pet.' :
+            (trocaAtual.ofertaB.tipo === 'pet' && lojaAnomalia(jogA).pets.includes(trocaAtual.ofertaB.id) && trocaAtual.ofertaA.id !== trocaAtual.ofertaB.id) ? 'Quem vai receber já tem esse pet.' :
+            // Pet<->pet com slots cheios PODE: o pet que sai libera o lugar.
+            (trocaAtual.ofertaA.tipo === 'pet' && trocaAtual.ofertaB.tipo !== 'pet' && lojaAnomalia(jogB2).pets.length >= limitePetsGuardados(jogB2)) ? `Quem vai receber o pet já tá com o slot cheio (${limitePetsGuardados(jogB2)} pets).` :
+            (trocaAtual.ofertaB.tipo === 'pet' && trocaAtual.ofertaA.tipo !== 'pet' && lojaAnomalia(jogA).pets.length >= limitePetsGuardados(jogA)) ? `Quem vai receber o pet já tá com o slot cheio (${limitePetsGuardados(jogA)} pets).` : null;
           trocasPendentes.delete(trocaAtual.chave);
           if (erroValidacao) { await responder(`🔄 Troca cancelada: ${erroValidacao} Ninguém perdeu nada.`, { mentions: [trocaAtual.a, trocaAtual.b] }); return; }
           aplicarOfertaTroca(jogA, jogB2, trocaAtual.ofertaA);
           aplicarOfertaTroca(jogB2, jogA, trocaAtual.ofertaB);
+          carimbarRpg(jogA, jogB2);
           salvarRpgAgora();
           await responder(`🔄 *TROCA FEITA!* 🔄\n@${trocaAtual.a.split('@')[0]} deu *${trocaAtual.ofertaA.rotulo}* e recebeu *${trocaAtual.ofertaB.rotulo}*\n@${trocaAtual.b.split('@')[0]} deu *${trocaAtual.ofertaB.rotulo}* e recebeu *${trocaAtual.ofertaA.rotulo}*\n🤝 Negócio fechado!`, { mentions: [trocaAtual.a, trocaAtual.b] });
           return;
@@ -17757,7 +17941,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // #mercado — ofertas de itens da anomalia.
       if (comando === 'mercado') {
         if (!mercadoAnomalia.length) { await responder('🏴‍☠️ *MERCADO NEGRO* 🏴‍☠️\n\nNinguém tá vendendo nada agora. Vende o seu com #vendermercado <nº> <preço> (nº da #lojaanomalia).'); return; }
-        const linhasM = ['🏴‍☠️ *MERCADO NEGRO* 🏴‍☠️', '', 'Compra com: #comprarmercado <nº>', ''];
+        const linhasM = ['🏴‍☠️ *MERCADO NEGRO* 🏴‍☠️', '', 'Compra com: #comprarmercado <nº> · Tira seu anúncio: #cancelarmercado <nº>', ''];
         mercadoAnomalia.forEach((of, i) => linhasM.push(`${i + 1}. ${of.nome} — *${of.preco.toLocaleString('pt-BR')} moedas*\n   Vendedor: @${of.vendedor.split('@')[0]}`));
         await responder(linhasM.join('\n'), { mentions: mercadoAnomalia.map((of) => of.vendedor) });
         return;
@@ -17765,9 +17949,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // #vendermercado <nº> <preço> — anuncia item no mercado.
       if (comando === 'vendermercado') {
         const numV = Number((args || [])[0]);
-        const precoV = Number((args || [])[1]);
+        const precoV = Number(String((args || [])[1] || '').replace(/\./g, ''));
         const itemV = listaLojaAnomaliaCompleta()[numV - 1];
-        if (!itemV || !precoV || precoV <= 0) { await responder('🏴‍☠️ Usa assim: #vendermercado <nº> <preço> — o nº é o da #lojaanomalia.'); return; }
+        if (!itemV || !Number.isInteger(precoV) || !Number.isFinite(precoV) || precoV <= 0 || precoV > Number.MAX_SAFE_INTEGER) { await responder('🏴‍☠️ Usa assim: #vendermercado <nº> <preço> — preço inteiro em moedas, sem fração. O nº é o da #lojaanomalia.'); return; }
         if (itemV.uso !== 'passivo') { await responder('🏴‍☠️ Só dá pra vender item permanente (pet, arma, amuleto ou exclusiva). Poção e consumível não.'); return; }
         // Item de slot não vende: vender a Casinha/Grimório depois de encher
         // os 20 pets/15 classes manteria tudo acima do limite e ainda
@@ -17780,9 +17964,45 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         lojaAnomalia(jogV)[listaV] = lojaAnomalia(jogV)[listaV].filter((x) => x !== itemV.id);
         if (itemV.cat === 'Pets') { const atV = petsAtivosAnomalia(jogV); const ixV = atV.indexOf(itemV.id); if (ixV >= 0) atV.splice(ixV, 1); if (Array.isArray(jogV.anomaliaShiny)) jogV.anomaliaShiny = jogV.anomaliaShiny.filter((x) => x !== itemV.id); }
         if (jogV.anomaliaCopias) delete jogV.anomaliaCopias[itemV.id];
-        mercadoAnomalia.push({ id: itemV.id, nome: itemV.nome, preco: precoV, vendedor: remetente, copia: copiaV, ts: Date.now() });
-        salvarMercadoAnomalia(); salvarRpg(CAMINHO_RPG, RPG);
-        await responder(`🏴‍☠️ *À venda!* ${itemV.nome} por *${precoV.toLocaleString('pt-BR')} moedas* no mercado. Quem quiser: #comprarmercado ${mercadoAnomalia.length}`);
+        const anuncioV = { id: itemV.id, nome: itemV.nome, preco: precoV, vendedor: remetente, copia: copiaV, ts: Date.now() };
+        mercadoAnomalia.push(anuncioV);
+        if (!salvarMercadoAnomalia()) {
+          // Rollback: anuncio nao salvou, item volta pra voce.
+          mercadoAnomalia.splice(mercadoAnomalia.indexOf(anuncioV), 1);
+          if (!lojaAnomalia(jogV)[listaV].includes(itemV.id)) lojaAnomalia(jogV)[listaV].push(itemV.id);
+          if (copiaV) { if (!jogV.anomaliaCopias) jogV.anomaliaCopias = {}; jogV.anomaliaCopias[itemV.id] = copiaV; }
+          salvarRpg(CAMINHO_RPG, RPG);
+          await responder('🏴‍☠️ Deu erro ao salvar o anúncio — nada foi anunciado e o item continua seu. Tenta de novo.');
+          return;
+        }
+        salvarRpg(CAMINHO_RPG, RPG);
+        await responder(`🏴‍☠️ *À venda!* ${itemV.nome} por *${precoV.toLocaleString('pt-BR')} moedas* no mercado. Quem quiser: #comprarmercado ${mercadoAnomalia.length} · Pra tirar: #cancelarmercado ${mercadoAnomalia.length}`);
+        return;
+      }
+      // #cancelarmercado <nº> — tira o proprio anuncio e devolve o item.
+      if (comando === 'cancelarmercado') {
+        const numC = Number((args || [])[0]);
+        const ofC = mercadoAnomalia[numC - 1];
+        if (!ofC) { await responder('🏴‍☠️ Usa assim: #cancelarmercado <nº> — vê os anúncios na #mercado.'); return; }
+        const jogC = jogadorRpg(RPG, remetente);
+        const ehMeuAnuncio = ofC.vendedor === remetente || (remetenteAlt && ofC.vendedor === remetenteAlt)
+          || chavePessoaRpg(ofC.vendedor, RPG[ofC.vendedor]) === chavePessoaRpg(remetente, jogC);
+        if (!ehMeuAnuncio) { await responder('🏴‍☠️ Esse anúncio não é seu — só o vendedor pode cancelar.'); return; }
+        const itemC = LOJA_ANOMALIA.find((x) => x.id === ofC.id);
+        if (!itemC) { await responder('🏴‍☠️ Esse item não existe mais.'); return; }
+        const listaC = itemC.cat === 'Pets' ? 'pets' : itemC.cat === 'Armas' ? 'armas' : itemC.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
+        if (lojaAnomalia(jogC)[listaC].includes(itemC.id)) { await responder(`🏴‍☠️ Você já tem outro *${itemC.nome}* — cancela depois de se desfazer dele, senão duplica.`); return; }
+        if (itemC.cat === 'Pets' && lojaAnomalia(jogC).pets.length >= limitePetsGuardados(jogC)) { await responder(`📦 Seu armazenamento de pets tá cheio (${limitePetsGuardados(jogC)}/${limitePetsGuardados(jogC)}) — libera um lugar antes de cancelar, senão o pet não tem onde voltar.`); return; }
+        mercadoAnomalia.splice(numC - 1, 1);
+        if (!salvarMercadoAnomalia()) {
+          mercadoAnomalia.splice(numC - 1, 0, ofC);
+          await responder('🏴‍☠️ Deu erro ao salvar o cancelamento — o anúncio continua no mercado. Tenta de novo.');
+          return;
+        }
+        lojaAnomalia(jogC)[listaC].push(itemC.id);
+        if (ofC.copia) { if (!jogC.anomaliaCopias || typeof jogC.anomaliaCopias !== 'object') jogC.anomaliaCopias = {}; jogC.anomaliaCopias[itemC.id] = ofC.copia; }
+        salvarRpg(CAMINHO_RPG, RPG);
+        await responder(`🏴‍☠️ Anúncio cancelado! *${itemC.nome}* voltou pra você.`);
         return;
       }
       // #comprarmercado <nº> — compra oferta do mercado.
@@ -17790,7 +18010,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const numK = Number((args || [])[0]);
         const of = mercadoAnomalia[numK - 1];
         if (!of) { await responder('🏴‍☠️ Usa assim: #comprarmercado <nº> — vê as ofertas na #mercado.'); return; }
-        if (of.vendedor === remetente) { await responder('🏴‍☠️ É o seu próprio anúncio. Pra tirar, me fala que eu tiro.'); return; }
+        if (!Number.isInteger(of.preco) || !Number.isFinite(of.preco) || of.preco <= 0) { await responder('🏴‍☠️ Esse anúncio tá com preço inválido e não pode ser comprado. O vendedor pode tirar com #cancelarmercado.'); return; }
+        if (of.vendedor === remetente || (remetenteAlt && of.vendedor === remetenteAlt)) { await responder(`🏴‍☠️ É o seu próprio anúncio. Pra tirar: #cancelarmercado ${numK}`); return; }
         const jogK = jogadorRpg(RPG, remetente);
         if ((jogK.moedas || 0) < of.preco) { await responder(`🏴‍☠️ Você precisa de *${of.preco.toLocaleString('pt-BR')} moedas* — você tem ${(jogK.moedas || 0).toLocaleString('pt-BR')}.`); return; }
         const itemK = LOJA_ANOMALIA.find((x) => x.id === of.id);
@@ -17798,17 +18019,35 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const listaK = itemK.cat === 'Pets' ? 'pets' : itemK.cat === 'Armas' ? 'armas' : itemK.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
         if (lojaAnomalia(jogK)[listaK].includes(itemK.id)) { await responder(`🏴‍☠️ Você já tem *${itemK.nome}*.`); return; }
         if (itemK.cat === 'Pets' && lojaAnomalia(jogK).pets.length >= limitePetsGuardados(jogK)) { await responder(`📦 Seu armazenamento de pets tá cheio (${limitePetsGuardados(jogK)}/${limitePetsGuardados(jogK)})! Vende um no #mercado pra liberar lugar.${limitePetsGuardados(jogK) < 20 ? '\n🏠 Ou compra a *Casinha Ampliada da Matilha* na #lojaanomalia e cabe 20!' : ''}`); return; }
+        const vendK = await jogadorTerceiroUnificado(sock, of.vendedor, remetente, remetenteAlt);
+        if (vendK === jogK) { await responder(`🏴‍☠️ É o seu próprio anúncio (número e LID são a mesma pessoa). Pra tirar: #cancelarmercado ${numK}`); return; }
+        const moedasAntesK = jogK.moedas || 0;
+        const moedasVendAntesK = vendK.moedas || 0;
+        let anuncioRemovidoK = false;
         try {
           jogK.moedas -= of.preco;
-          const vendK = jogadorRpg(RPG, of.vendedor);
           vendK.moedas = (vendK.moedas || 0) + of.preco;
           lojaAnomalia(jogK)[listaK].push(itemK.id);
           if (itemK.cat === 'Pets') { const atK = petsAtivosAnomalia(jogK); if (!atK.includes(itemK.id) && atK.length < 3) atK.push(itemK.id); }
           if (of.copia) { if (!jogK.anomaliaCopias || typeof jogK.anomaliaCopias !== 'object') jogK.anomaliaCopias = {}; jogK.anomaliaCopias[itemK.id] = of.copia; if (!Array.isArray(jogK.titulos)) jogK.titulos = []; if (of.copia === 1) { const titK = `🥇 Primeira Cópia — ${itemK.nome}`; if (!jogK.titulos.includes(titK)) jogK.titulos.push(titK); } }
           if (itemK.unico || itemK.limitado) transferirExclusivoAnomalia(itemK.id, of.vendedor, remetente);
           mercadoAnomalia.splice(numK - 1, 1);
-          salvarMercadoAnomalia(); salvarRpg(CAMINHO_RPG, RPG);
-        } catch {}
+          anuncioRemovidoK = true;
+          if (!salvarMercadoAnomalia()) throw new Error('falha ao salvar mercado');
+          carimbarRpg(jogK, vendK);
+          salvarRpg(CAMINHO_RPG, RPG);
+        } catch {
+          // Erro NAO responde sucesso: desfaz moedas/item/anuncio.
+          jogK.moedas = moedasAntesK;
+          vendK.moedas = moedasVendAntesK;
+          lojaAnomalia(jogK)[listaK] = lojaAnomalia(jogK)[listaK].filter((x) => x !== itemK.id);
+          if (itemK.cat === 'Pets') { const atK = petsAtivosAnomalia(jogK); const ixK = atK.indexOf(itemK.id); if (ixK >= 0) atK.splice(ixK, 1); }
+          if (anuncioRemovidoK && !mercadoAnomalia.includes(of)) mercadoAnomalia.splice(Math.min(numK - 1, mercadoAnomalia.length), 0, of);
+          salvarMercadoAnomalia();
+          salvarRpg(CAMINHO_RPG, RPG);
+          await responder('🏴‍☠️ Deu erro na compra — nada foi cobrado e o anúncio continua lá. Tenta de novo.');
+          return;
+        }
         await responder(`🏴‍☠️ *Comprado no mercado!* ${itemK.nome} agora é seu por *${of.preco.toLocaleString('pt-BR')} moedas*! 👻`);
         return;
       }
@@ -18574,9 +18813,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           const temClasseValida = jogR.classe && CLASSES_RPG[jogR.classe];
-          const precoRoleta = 25000;
-          if (temClasseValida && (jogR.moedas || 0) < precoRoleta) { await responder(`🪙 Faltam moedas! Rolar de novo custa *${precoRoleta.toLocaleString('pt-BR')} moedas* e você tem *${(jogR.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
-          if (temClasseValida) jogR.moedas -= precoRoleta;
+          // 1o role gratis e UMA vez so: fica marcado no registro mesmo
+          // se descartar/expirar a classe (senao sem classe = gratis infinito).
+          // Quem ja tem classe guardada ja rolou antes: nao ganha outro gratis.
+          const roleGratis = !temClasseValida && !jogR.roleGratisClasseUsado && !classesGuardadas(jogR).length;
+          const precoRoleta = roleGratis ? 0 : 25000;
+          if (precoRoleta && (jogR.moedas || 0) < precoRoleta) { await responder(`🪙 Faltam moedas! Rolar ${temClasseValida ? 'de novo' : 'outra vez (o grátis já foi usado)'} custa *${precoRoleta.toLocaleString('pt-BR')} moedas* e você tem *${(jogR.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
+          if (roleGratis) jogR.roleGratisClasseUsado = true;
+          if (precoRoleta) jogR.moedas -= precoRoleta;
           const idR = rolarClasseAmaldicoada(eventoNatalAtivo());
           const cR = CLASSES_RPG[idR];
           if (idR === jogR.classe) {
@@ -18621,12 +18865,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (alvoId === jog.classe) { await responder('Você já tá usando essa classe!'); return; }
           const idx = guardadas.indexOf(alvoId);
           const atualId = jog.classe;
+          // Mantem a % de HP/mana: trocar de classe nao e cura gratis.
+          const statsAntesT = estatisticasRpg(jog);
+          const pctHpT = statsAntesT.hpMax > 0 && Number.isFinite(jog.hpAtual) ? Math.min(1, Math.max(0, jog.hpAtual / statsAntesT.hpMax)) : 1;
+          const pctManaT = statsAntesT.manaMax > 0 && Number.isFinite(jog.manaAtual) ? Math.min(1, Math.max(0, jog.manaAtual / statsAntesT.manaMax)) : 1;
           if (atualId && CLASSES_RPG[atualId]) guardadas[idx] = atualId;
           else guardadas.splice(idx, 1);
           jog.classe = alvoId;
           const statsT = estatisticasRpg(jog);
-          jog.hpAtual = statsT.hpMax;
-          jog.manaAtual = statsT.manaMax;
+          jog.hpAtual = Math.max(1, Math.round(statsT.hpMax * pctHpT));
+          jog.manaAtual = Math.round(statsT.manaMax * pctManaT);
           jog.ultimoRegen = Date.now();
           salvarRpgAgora();
           const cT = CLASSES_RPG[alvoId];
@@ -18660,7 +18908,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const norm = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
           const idClasse = Object.keys(CLASSES_RPG).find((id) => norm(CLASSES_RPG[id].nome) === norm(nomeArg) || id === norm(nomeArg) || norm(CLASSES_RPG[id].nome).includes(norm(nomeArg)));
           if (!idClasse) { await responder('❓ Não achei essa classe. Ex.: #restaurarclasse @Momor Ceifador'); return; }
-          const outro = jogadorRpg(RPG, alvo);
+          const outro = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
           const guardadas = classesGuardadas(outro);
           if (outro.classe === idClasse || guardadas.includes(idClasse)) { await responder(`A pessoa já tem ${CLASSES_RPG[idClasse].emoji} *${CLASSES_RPG[idClasse].nome}* (em uso ou guardada).`); return; }
           if (guardadas.length >= limiteClassesGuardadas(outro)) { await responder(`📦 Armazenamento da pessoa tá cheio (${limiteClassesGuardadas(outro)}/${limiteClassesGuardadas(outro)})! Libera com #descartarclasse e tenta de novo.`); return; }
@@ -18680,9 +18928,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(textoProfissoesRpg());
             return;
           }
+          if (eu.profissao === id) { await responder(`${profissao.emoji} Você já é *${profissao.nome}*!`); return; }
+          // Trocar de profissao espera 24h (primeira escolha livre): sem
+          // isso dava pra trocar so pra pegar bonus de coleta na hora.
+          const esperaProfissao = eu.profissao ? 24 * 60 * 60 * 1000 - (Date.now() - (eu.ultimaTrocaProfissao || 0)) : 0;
+          if (esperaProfissao > 0) { await responder(`💼 Trocar de profissão espera 24h. Você pode trocar de novo em ${Math.ceil(esperaProfissao / 3600000)}h (continua *${PROFISSOES_RPG[eu.profissao]?.nome || eu.profissao}* até lá).`); return; }
           eu.profissao = id;
+          eu.ultimaTrocaProfissao = Date.now();
           salvarRpgAgora();
-          await responder(`${profissao.emoji} Profissão definida: *${profissao.nome}*! Bônus no !trabalhar.`);
+          const bonusColetaProf = id === 'pescador' ? ' e +50% de moedas no #pescar' : id === 'minerador' ? ' e +50% de moedas no #minerar' : '';
+          await responder(`${profissao.emoji} Profissão definida: *${profissao.nome}*! Bônus de ${Math.round((profissao.bonus - 1) * 100)}% no !trabalhar${bonusColetaProf}.`);
           return;
         }
         if (comando === 'daily' || comando === 'diario') {
@@ -18758,13 +19013,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'transferir') {
           const alvo = extrairAlvo(msg, partes);
-          const valor = valorArg(args.length - 1);
-          if (!alvo || alvo === remetente || !valor || valor > eu.moedas) {
-            await responder('🪙 Use: !transferir @pessoa <valor> (da sua carteira).');
+          let valor = valorArg(args.length - 1);
+          if (valor === 'tudo') valor = Math.floor(eu.moedas || 0);
+          if (!alvo || alvo === remetente || alvo === remetenteAlt || !valor || valor > eu.moedas) {
+            await responder('🪙 Use: !transferir @pessoa <valor|tudo> (da sua carteira).');
             return;
           }
+          const outroTransf = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
+          if (outroTransf === eu) { await responder('🪙 Você não pode transferir pra você mesmo (número e LID são a mesma pessoa).'); return; }
           eu.moedas -= valor;
-          jogadorRpg(RPG, alvo).moedas += valor;
+          outroTransf.moedas = (outroTransf.moedas || 0) + valor;
+          carimbarRpg(eu, outroTransf);
           salvarRpgAgora();
           await responder(`🪙 Você enviou ${formatarMoedas(valor)} para @${alvo.split('@')[0]}.`, { mentions: [alvo] });
           return;
@@ -18780,7 +19039,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`🦹 A polícia está de olho. Tente em ${Math.ceil(espera / 60000)} min.`);
             return;
           }
-          const vitima = jogadorRpg(RPG, alvo);
+          const vitima = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
+          if (vitima === eu) { await responder('🦹 Você não pode roubar você mesmo (número e LID são a mesma pessoa).'); return; }
           if ((vitima.antiRouboAte || 0) > Date.now()) {
             await responder(`🛡️ @${alvo.split('@')[0]} está com o anti-roubo ativado. Ninguém rouba essa carteira!`, { mentions: [alvo] });
             return;
@@ -18790,6 +19050,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const roubado = Math.max(1, Math.floor(vitima.moedas * (0.1 + Math.random() * 0.2)));
             vitima.moedas -= roubado;
             eu.moedas += roubado;
+            carimbarRpg(eu, vitima);
             salvarRpgAgora();
             await responder(`🦹 Você roubou ${formatarMoedas(roubado)} de @${alvo.split('@')[0]}!`, { mentions: [alvo] });
           } else {
@@ -19030,6 +19291,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           if (item.tipo === 'ferramenta') { await responder(`${item.emoji} ${item.nome} já está ativa: ${item.descricao}.`); return; }
           if (['fichavinganca','cachaca','passeassalto'].includes(id)) { await responder(`${item.emoji} ${item.nome}: ${item.descricao}.`); return; }
+          if (id === 'bunker') { await responder(`🧱 O Bunker não ativa pelo #usar — usa *${PREFIXO}bunker* que ele consome o item guardado e protege por 7 dias. Nada foi consumido.`); return; }
+          if (id === 'bombaatomica') { await responder(`☢️ A Bomba Atômica não detona pelo #usar — usa *${PREFIXO}usarbomba* pra detonar de verdade. Nada foi consumido.`); return; }
           eu.inventario[id] -= 1;
           const stats = regenerarRpg(eu);
           let efeito = '';
@@ -19182,23 +19445,40 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('🌟 Use: !transferirgold @pessoa <quantidade>');
             return;
           }
+          const outro = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
+          if (outro === eu) { await responder('🌟 Você não pode transferir pra você mesmo (número e LID são a mesma pessoa).'); return; }
           eu.gold -= quantidade;
-          const outro = jogadorRpg(RPG, alvo);
           outro.gold = (outro.gold || 0) + quantidade;
+          carimbarRpg(eu, outro);
           salvarRpgAgora();
           await responder(`🌟 Você enviou ${quantidade} Gold para @${alvo.split('@')[0]}.`, { mentions: [alvo] });
           return;
         }
         if (comando === 'rankgold') {
-          const vistosRank = new Set();
-          const todos = Object.entries(RPG)
-            .sort(([a], [b]) => (String(b).endsWith('@s.whatsapp.net') ? 1 : 0) - (String(a).endsWith('@s.whatsapp.net') ? 1 : 0))
-            .filter(([, j]) => { if (vistosRank.has(j)) return false; vistosRank.add(j); return true; })
-            .map(([jid, j]) => ({ jid, carteira: j.gold || 0, cofre: j.goldBanco || 0, gold: (j.gold || 0) + (j.goldBanco || 0) }))
+          // Dedupe por PESSOA (numero normalizado/par conhecido/resolvido
+          // via lidMapping), nao so por objeto: numero e LID da mesma
+          // pessoa contam uma vez, com o registro unificado.
+          const entradasRank = Object.entries(RPG)
+            .filter(([, j]) => ((j.gold || 0) + (j.goldBanco || 0)) > 0)
+            .sort((a, b) => ((b[1].gold || 0) + (b[1].goldBanco || 0)) - ((a[1].gold || 0) + (a[1].goldBanco || 0)))
+            .slice(0, 60);
+          const porPessoaRank = new Map();
+          for (const [jid] of entradasRank) {
+            const registro = await jogadorTerceiroUnificado(sock, jid, remetente, remetenteAlt).catch(() => RPG[jid]);
+            if (!registro) continue;
+            const chave = chavePessoaRpg(jid, registro);
+            const idsPessoa = [jid, ...(registro.idsEquivalentesRpg || [])];
+            const jidExibido = idsPessoa.find((id) => String(id).endsWith('@s.whatsapp.net')) || jid;
+            const item = { jid: jidExibido, carteira: registro.gold || 0, cofre: registro.goldBanco || 0, gold: (registro.gold || 0) + (registro.goldBanco || 0), chave };
+            const anterior = porPessoaRank.get(chave);
+            if (!anterior || item.gold > anterior.gold) porPessoaRank.set(chave, item);
+          }
+          const todos = [...porPessoaRank.values()]
             .filter((item) => item.gold > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10 && ![sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(item.jid, idBot)))
             .sort((a, b) => b.gold - a.gold);
           const lista = todos.slice(0, 10);
-          const minhaPosicao = todos.findIndex((item) => mesmoJid(item.jid, remetente) || (remetenteAlt && mesmoJid(item.jid, remetenteAlt))) + 1;
+          const minhaChaveRank = chavePessoaRpg(remetente, eu);
+          const minhaPosicao = todos.findIndex((item) => item.chave === minhaChaveRank || mesmoJid(item.jid, remetente) || (remetenteAlt && mesmoJid(item.jid, remetenteAlt))) + 1;
           const medalhas = ['👑', '🥈', '🥉'];
           await responder([
             '╭─「 🌟 *RANK GOLD DA SANTS* 🌟 」',
@@ -19283,7 +19563,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(textoGold, opcoesGold);
           }
         };
-        if (['statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','modogold','sorteiogold','zerarrankgold'].includes(comando)) {
+        if (['statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','sorteiogold','zerarrankgold'].includes(comando)) {
           if (CONFIG.modoGold === false && comando !== 'modogold') { await responderGold('🪙 O Modo Gold está desligado pelo dono.'); return; }
           const alvoGold = extrairAlvo(msg, partes);
           const valorGold = valorArg(args.length - 1);
@@ -19298,7 +19578,25 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else await responderGold('🏦 Saldo insuficiente.');
           } else if (comando === 'doargold' || comando === 'pix' || comando === 'emprestargold') {
             if (!alvoGold || alvoGold === remetente || alvoGold === remetenteAlt || !valorGold || valorGold === 'tudo' || (eu.gold || 0) < valorGold) await responderGold(`🪙 Use: ${PREFIXO}${comando} @pessoa <valor>`);
-            else { eu.gold -= valorGold; const outro = jogadorRpg(RPG, alvoGold); outro.gold = (outro.gold || 0) + valorGold; if (comando === 'emprestargold') { outro.dividaGold = (outro.dividaGold || 0) + valorGold; outro.dividaGoldPara = remetente; } salvarRpgAgora(); await responderGold(`🪙 ${comando === 'emprestargold' ? 'Emprestou' : 'Enviou'} ${formatarGold(valorGold)} para @${alvoGold.split('@')[0]}.`, { mentions: [alvoGold] }); }
+            else {
+              const outro = await jogadorTerceiroUnificado(sock, alvoGold, remetente, remetenteAlt);
+              if (outro === eu) await responderGold('🪙 Pra você mesmo não (número e LID são a mesma pessoa).');
+              else {
+                eu.gold -= valorGold;
+                outro.gold = (outro.gold || 0) + valorGold;
+                let avisoDivida = '';
+                if (comando === 'emprestargold') {
+                  const dividas = dividasGoldDe(outro);
+                  const jaDevia = Object.entries(dividas).filter(([c]) => c !== remetente && c !== remetenteAlt);
+                  dividas[remetente] = (dividas[remetente] || 0) + valorGold;
+                  sincronizarDividaGold(outro);
+                  if (jaDevia.length) avisoDivida = `\n⚠️ @${alvoGold.split('@')[0]} já devia pra ${jaDevia.map(([c, v]) => `@${c.split('@')[0]} (${formatarGold(v)})`).join(', ')} — a dívida antiga continua guardada.`;
+                }
+                carimbarRpg(eu, outro);
+                salvarRpgAgora();
+                await responderGold(`🪙 ${comando === 'emprestargold' ? 'Emprestou' : 'Enviou'} ${formatarGold(valorGold)} para @${alvoGold.split('@')[0]}.${avisoDivida}`, { mentions: [alvoGold, ...(comando === 'emprestargold' ? Object.keys(dividasGoldDe(outro)) : [])] });
+              }
+            }
           } else if (comando === 'minerar_gold' || comando === 'pescargold') {
             const campo = comando === 'minerar_gold' ? 'ultimoMinerarGold' : 'ultimoPescarGold';
             const espera = 8 * 60 * 60 * 1000 - (Date.now() - (eu[campo] || 0));
@@ -19330,9 +19628,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           } else if (comando === 'roletadasorte' || comando === 'vingancagold' || comando === 'enviarcachaca') {
             if (!alvoGold || alvoGold === remetente || alvoGold === remetenteAlt) await responderGold(`🎡 Use: ${PREFIXO}${comando} @pessoa`);
             else {
-              const outro = jogadorRpg(RPG, alvoGold);
-              if (comando === 'enviarcachaca') { if ((eu.inventario?.cachaca || 0) > 0) { eu.inventario.cachaca -= 1; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } else if ((eu.gold || 0) < 5000) await responderGold('🍺 Enviar cachaça custa 5.000 Gold.'); else { eu.gold -= 5000; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } }
+              const outro = await jogadorTerceiroUnificado(sock, alvoGold, remetente, remetenteAlt);
+              if (outro === eu) await responderGold('🎡 Com você mesmo não (número e LID são a mesma pessoa).');
+              else if (comando === 'enviarcachaca') { if ((eu.inventario?.cachaca || 0) > 0) { eu.inventario.cachaca -= 1; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } else if ((eu.gold || 0) < 5000) await responderGold('🍺 Enviar cachaça custa 5.000 Gold.'); else { eu.gold -= 5000; salvarRpgAgora(); await responderGold(`🍺 @${alvoGold.split('@')[0]} ficou embriagado pela cachaça da Sants! 🥴`, { mentions: [alvoGold] }); } }
               else if (!valorGold || valorGold === 'tudo' || (eu.gold || 0) < valorGold) await responderGold(`🎡 Use: ${PREFIXO}${comando} @pessoa <valor da aposta>`);
+              else if (comando === 'vingancagold' && (eu.inventario?.fichavinganca || 0) > 0 && valorGold > 30000) await responderGold(`⚔️ Com a Ficha Vingança a vitória é garantida, então a aposta tem teto de *30.000 Gold* (a ficha custa 30.000). Aposta menor e a ficha continua sua.`);
               else if ((outro.escudoGoldAte || 0) > Date.now()) await responderGold(`🛡️ @${alvoGold.split('@')[0]} está com Escudo Gold. Ninguém rouba esse Gold!`, { mentions: [alvoGold] });
               else if ((outro.gold || 0) < valorGold) await responderGold(`🌟 @${alvoGold.split('@')[0]} não tem ${formatarGold(valorGold)} pra cobrir a aposta.`, { mentions: [alvoGold] });
               else if (4 * 60 * 60 * 1000 - (Date.now() - (eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] || 0)) > 0) await responderGold(`⏳ Volte em ${Math.ceil((4 * 60 * 60 * 1000 - (Date.now() - (eu[comando === 'roletadasorte' ? 'ultimoRoletaGold' : 'ultimoVingancaGold'] || 0))) / 3600000)}h.`);
@@ -19341,17 +19641,41 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 const venceu = comando === 'vingancagold' && (eu.inventario?.fichavinganca || 0) > 0 ? (eu.inventario.fichavinganca -= 1, true) : Math.random() < 0.5;
                 if (venceu) { outro.gold -= valorGold; eu.gold = (eu.gold || 0) + valorGold; }
                 else { eu.gold -= valorGold; outro.gold = (outro.gold || 0) + valorGold; }
+                carimbarRpg(eu, outro);
                 salvarRpgAgora();
                 await responderGold(venceu ? `🎡 Você venceu e levou ${formatarGold(valorGold)} de @${alvoGold.split('@')[0]}! Saldo: ${formatarGold(eu.gold)}` : `🎡 @${alvoGold.split('@')[0]} venceu e levou sua aposta de ${formatarGold(valorGold)}! Saldo: ${formatarGold(eu.gold)}`, { mentions: [alvoGold] });
               }
             }
           } else if (comando === 'pagardivida') {
+            const dividas = dividasGoldDe(eu);
+            const credores = Object.entries(dividas);
             const divida = eu.dividaGold || 0;
-            const credor = alvoGold || eu.dividaGoldPara;
-            const pagamento = Math.min(divida, valorGold && valorGold !== 'tudo' ? valorGold : divida, eu.gold || 0);
-            if (!divida) await responderGold('🪙 Você não tem dívida de Gold.');
-            else if (!credor || credor === remetente || !pagamento) await responderGold(`🪙 Sua dívida é ${formatarGold(divida)}. Use: ${PREFIXO}pagardivida @pessoa <valor>`);
-            else { eu.gold -= pagamento; eu.dividaGold = divida - pagamento; const outro = jogadorRpg(RPG, credor); outro.gold = (outro.gold || 0) + pagamento; salvarRpgAgora(); await responderGold(`🪙 Pagou ${formatarGold(pagamento)} da dívida para @${credor.split('@')[0]}. Dívida restante: ${formatarGold(eu.dividaGold)}`, { mentions: [credor] }); }
+            if (!divida || !credores.length) await responderGold('🪙 Você não tem dívida de Gold.');
+            else if (!alvoGold && credores.length > 1) {
+              await responderGold(`🪙 Você deve pra mais de uma pessoa:\n${credores.map(([c, v]) => `• @${c.split('@')[0]} — ${formatarGold(v)}`).join('\n')}\nPaga pra quem? ${PREFIXO}pagardivida @pessoa <valor>`, { mentions: credores.map(([c]) => c) });
+            } else {
+              // Credor mirado pode estar gravado pelo numero ou pelo LID.
+              const entrada = alvoGold
+                ? credores.find(([c]) => c === alvoGold || mesmoJid(c, alvoGold))
+                : credores[0];
+              if (!entrada) await responderGold(`🪙 Você não deve pra @${alvoGold.split('@')[0]}. Suas dívidas:\n${credores.map(([c, v]) => `• @${c.split('@')[0]} — ${formatarGold(v)}`).join('\n')}`, { mentions: [alvoGold, ...credores.map(([c]) => c)] });
+              else {
+                const [credor, devido] = entrada;
+                const pagamento = Math.min(devido, valorGold && valorGold !== 'tudo' ? valorGold : devido, eu.gold || 0);
+                if (!pagamento) await responderGold(`🪙 Você deve ${formatarGold(devido)} pra @${credor.split('@')[0]}, mas tá sem Gold na carteira.`, { mentions: [credor] });
+                else {
+                  const outro = await jogadorTerceiroUnificado(sock, credor, remetente, remetenteAlt);
+                  eu.gold -= pagamento;
+                  if (devido - pagamento > 0) dividas[credor] = devido - pagamento;
+                  else delete dividas[credor];
+                  sincronizarDividaGold(eu);
+                  outro.gold = (outro.gold || 0) + pagamento;
+                  carimbarRpg(eu, outro);
+                  salvarRpgAgora();
+                  await responderGold(`🪙 Pagou ${formatarGold(pagamento)} da dívida para @${credor.split('@')[0]}. Dívida restante: ${formatarGold(eu.dividaGold)}${eu.dividaGold ? ` (credores: ${Object.entries(dividasGoldDe(eu)).map(([c, v]) => `@${c.split('@')[0]} ${formatarGold(v)}`).join(', ')})` : ' — quitou tudo! 🎉'}`, { mentions: [credor, ...Object.keys(dividasGoldDe(eu))] });
+                }
+              }
+            }
           } else if (comando === 'modogold') {
             if (!souDonoOuSub) await responderGold(`🪙 Modo Gold: ${CONFIG.modoGold === false ? 'desligado' : 'ligado'}.`);
             else { CONFIG.modoGold = CONFIG.modoGold === false; salvarConfig(); await responderGold(`🪙 Modo Gold ${CONFIG.modoGold ? 'ligado' : 'desligado'}.`); }
@@ -19386,14 +19710,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`🛡️ Seu Escudo Gold está ativo por mais ${Math.ceil(restante / 3600000)}h. Ninguém rouba seu Gold.`);
             return;
           }
-          if ((eu.gold || 0) < 7500) {
+          let usouItemEscudo = false;
+          if ((eu.inventario?.escudogold || 0) > 0) { eu.inventario.escudogold -= 1; usouItemEscudo = true; }
+          else if ((eu.gold || 0) >= 7500) eu.gold -= 7500;
+          else {
             await responder(`🛡️ O Escudo Gold custa 7.500 Gold por 24h. Você tem ${formatarGold(eu.gold || 0)} na carteira.`);
             return;
           }
-          eu.gold -= 7500;
           eu.escudoGoldAte = Date.now() + 24 * 60 * 60 * 1000;
           salvarRpgAgora();
-          await responder(`🛡️ Escudo Gold ativado por 24h! Seu Gold está protegido contra roubo.\nSaldo: ${formatarGold(eu.gold)}`);
+          await responder(`🛡️ Escudo Gold ativado por 24h! Seu Gold está protegido contra roubo e da Bomba Atômica.${usouItemEscudo ? ' (usou o escudo que você já tinha comprado — sem cobrar de novo)' : ''}\nSaldo: ${formatarGold(eu.gold)}`);
           return;
         }
 
@@ -19420,13 +19746,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if ((eu.inventario.bombaatomica || 0) <= 0) { await responder(`☢️ Você não tem Bomba Atômica. Compre com ${PREFIXO}comprarbomba (250.000 Gold).`); return; }
           const esperaBomba = 10 * 60 * 60 * 1000 - (Date.now() - (eu.ultimaBomba || 0));
           if (esperaBomba > 0) { await responder(`☢️ A Sants confiscou o botão por segurança. Use outra bomba em ${Math.ceil(esperaBomba / 3600000)}h.`); return; }
+          // Dedupe por PESSOA (numero normalizado/par conhecido), nao so
+          // por objeto: numero e LID da mesma vitima nao entram duas vezes.
+          const minhaChaveBomba = chavePessoaRpg(remetente, eu);
           const vistosBomba = new Set([eu]);
-          const candidatos = Object.entries(RPG)
-            .filter(([jid, j]) => jid !== remetente && jid !== remetenteAlt && !vistosBomba.has(j) && vistosBomba.add(j) && (j.gold || 0) >= 2000)
+          const chavesBomba = new Set([minhaChaveBomba]);
+          const preCandidatos = Object.entries(RPG)
+            .filter(([jid, j]) => jid !== remetente && jid !== remetenteAlt && (j.gold || 0) >= 2000)
             .sort((a, b) => (b[1].gold || 0) - (a[1].gold || 0))
-            .slice(0, 10)
-            .sort(() => Math.random() - 0.5)
-            .slice(0, 5);
+            .slice(0, 25);
+          const candidatos = [];
+          for (const [jid] of preCandidatos) {
+            // Unifica os equivalentes da vitima antes de debitar dela.
+            const registro = await jogadorTerceiroUnificado(sock, jid, remetente, remetenteAlt).catch(() => RPG[jid]);
+            if (!registro || registro === eu || vistosBomba.has(registro)) continue;
+            const chave = chavePessoaRpg(jid, registro);
+            if (chavesBomba.has(chave)) continue;
+            if ((registro.gold || 0) < 2000) continue;
+            vistosBomba.add(registro);
+            chavesBomba.add(chave);
+            candidatos.push([jid, registro]);
+            if (candidatos.length >= 10) break;
+          }
+          candidatos.sort(() => Math.random() - 0.5);
+          candidatos.splice(5);
           if (!candidatos.length) { await responder('☢️ Nenhum alvo com Gold suficiente agora. Sua bomba não foi usada.'); return; }
           eu.inventario.bombaatomica -= 1;
           eu.ultimaBomba = Date.now();
@@ -19435,13 +19778,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let totalBomba = 0;
           for (const [jid, vitima] of candidatos) {
             if ((vitima.bunkerAte || 0) > Date.now() || (vitima.escudoGoldAte || 0) > Date.now()) { resistiram.push(jid); continue; }
-            const roubado = Math.max(1, Math.floor((vitima.gold || 0) * 0.15));
+            // Teto por vitima: 15% da carteira, no maximo 50.000 Gold
+            // (5 vitimas = 250.000, o preco da bomba — sem cunhar fortuna).
+            const roubado = Math.max(1, Math.min(50000, Math.floor((vitima.gold || 0) * 0.15)));
             vitima.gold -= roubado;
             totalBomba += roubado;
             atingidos.push({ jid, roubado });
           }
           eu.gold = (eu.gold || 0) + totalBomba;
           eu.totalGoldGanho = (eu.totalGoldGanho || 0) + totalBomba;
+          carimbarRpg(eu, ...candidatos.map(([, v]) => v));
           salvarRpgAgora();
           await responder([
             '☢️ *BOMBA ATÔMICA — SUCESSO!* ☢️',
@@ -19468,7 +19814,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responderGold(`🦹 A Sants está vigiando. Tente roubar Gold de novo em ${Math.ceil(espera / 60000)} min.`);
             return;
           }
-          const vitima = jogadorRpg(RPG, alvo);
+          const vitima = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
+          if (vitima === eu) { await responderGold('🦹 Você não pode roubar você mesmo (número e LID são a mesma pessoa).'); return; }
           if ((vitima.escudoGoldAte || 0) > Date.now()) {
             await responderGold(`🛡️ @${alvo.split('@')[0]} está com Escudo Gold ativado. Ninguém rouba esse Gold!`, { mentions: [alvo] });
             return;
@@ -19485,6 +19832,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             vitima.gold -= roubado;
             eu.gold = (eu.gold || 0) + roubado;
             eu.pontosSemana = (eu.pontosSemana || 0) + 5;
+            carimbarRpg(eu, vitima);
             salvarRpgAgora();
             await responderGold(`🦹 Você roubou ${roubado} Gold de @${alvo.split('@')[0]}! 🌟\nSaldo: ${formatarGold(eu.gold)}`, { mentions: [alvo] });
           } else {
@@ -19607,7 +19955,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           if (acao === 'entrar') {
             if (!grupo) { await responder('👥 Nenhuma party aberta. Crie com !party criar'); return; }
-            if (grupo.membros.includes(remetente)) { await responder('👥 Você já está na party.'); return; }
+            if (grupo.membros.includes(remetente) || (remetenteAlt && grupo.membros.includes(remetenteAlt))) { await responder('👥 Você já está na party.'); return; }
             if (grupo.membros.length >= 5) { await responder('👥 A party já está cheia (5 pessoas).'); return; }
             grupo.membros.push(remetente);
             await responder(`👥 Você entrou na party! Agora são ${grupo.membros.length}/5.`, { mentions: grupo.membros });
@@ -19642,10 +19990,23 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (!grupo) { await responder('👥 Crie a party primeiro com !party criar'); return; }
           if (grupo.lider !== remetente) { await responder('👑 Só o líder da party inicia a dungeon.'); return; }
           if (grupo.membros.length < 2) { await responder('👥 Precisa de pelo menos 2 pessoas. Peça pra alguém usar !party entrar'); return; }
-          const membros = grupo.membros.map((jid) => ({ jid, jogador: jogadorRpg(RPG, jid), stats: null }));
+          const membros = [];
+          for (const jid of grupo.membros) {
+            membros.push({ jid, jogador: await jogadorTerceiroUnificado(sock, jid, remetente, remetenteAlt), stats: null });
+          }
           const semClasse = membros.filter((m) => !m.jogador.classe);
           if (semClasse.length) { await responder(`⚔️ ${semClasse.map((m) => `@${m.jid.split('@')[0]}`).join(' ')} precisa escolher classe com !classes`, { mentions: semClasse.map((m) => m.jid) }); return; }
-          for (const m of membros) m.stats = regenerarRpg(m.jogador);
+          // Mesmo cooldown da dungeon solo (2h), por membro: sem isso a
+          // party farmava dungeon sem espera nenhuma.
+          const emEsperaParty = membros
+            .map((m) => ({ m, espera: 2 * 60 * 60 * 1000 - (Date.now() - (m.jogador.ultimaDungeon || 0)) }))
+            .filter((x) => x.espera > 0);
+          if (emEsperaParty.length) {
+            await responder(`🏰 Dungeon em espera pra ${emEsperaParty.map((x) => `@${x.m.jid.split('@')[0]} (${Math.ceil(x.espera / 60000)} min)`).join(', ')} — o cooldown é de 2h por pessoa, igual à dungeon solo.`, { mentions: emEsperaParty.map((x) => x.m.jid) });
+            return;
+          }
+          for (const m of membros) { m.jogador.ultimaDungeon = Date.now(); m.stats = regenerarRpg(m.jogador); }
+          salvarRpgAgora();
           const linhas = [`🏰 *DUNGEON EM PARTY* (${membros.length} heróis)`, ''];
           let vivos = membros.filter((m) => m.jogador.hpAtual > 0);
           for (let andar = 1; andar <= 5 && vivos.length; andar++) {
@@ -19668,8 +20029,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (hpMonstro <= 0) {
               const moedas = Math.round((base.moedas + andar * 80) * 1.5);
               const xp = Math.round((base.xp + andar * 30) * 1.5);
-              for (const m of membros) { m.jogador.moedas += moedas; m.jogador.xp += xp; }
-              linhas.push(`🏰 Andar ${andar}: ${base.emoji} ${base.nome} derrotado! Cada um +${formatarMoedas(moedas)} e +${xp} XP${membros.some((m) => ataquePetsBatalha(m.jogador, 0.5).dano > 0) ? ' 🐾 (pets da party lutaram junto!)' : ''}`);
+              // Morto nao recebe premio do andar (nem dos seguintes).
+              vivos = membros.filter((m) => m.jogador.hpAtual > 0);
+              for (const m of vivos) { m.jogador.moedas += moedas; m.jogador.xp += xp; }
+              linhas.push(`🏰 Andar ${andar}: ${base.emoji} ${base.nome} derrotado! Quem tá de pé +${formatarMoedas(moedas)} e +${xp} XP${membros.some((m) => m.jogador.hpAtual <= 0) ? ' (quem caiu não recebe)' : ''}${membros.some((m) => ataquePetsBatalha(m.jogador, 0.5).dano > 0) ? ' 🐾 (pets da party lutaram junto!)' : ''}`);
             } else {
               linhas.push(`💀 Andar ${andar}: a party caiu pro ${base.emoji} ${base.nome}.`);
               break;
@@ -19678,8 +20041,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const completou = linhas.filter((l) => l.includes('derrotado')).length === 5;
           if (completou) {
             const gold = 1000 + Math.floor(Math.random() * 2001);
-            for (const m of membros) { m.jogador.gold = (m.jogador.gold || 0) + gold; m.jogador.totalGoldGanho = (m.jogador.totalGoldGanho || 0) + gold; m.jogador.dungeonsFeitas = (m.jogador.dungeonsFeitas || 0) + 1; }
-            linhas.push('', `🎁 *BAÚ DA PARTY ABERTO!* Cada herói ganhou ${formatarGold(gold)}!`);
+            const vivosBau = membros.filter((m) => m.jogador.hpAtual > 0);
+            for (const m of vivosBau) { m.jogador.gold = (m.jogador.gold || 0) + gold; m.jogador.totalGoldGanho = (m.jogador.totalGoldGanho || 0) + gold; m.jogador.dungeonsFeitas = (m.jogador.dungeonsFeitas || 0) + 1; }
+            linhas.push('', `🎁 *BAÚ DA PARTY ABERTO!* Cada herói de pé ganhou ${formatarGold(gold)}!`);
           }
           for (const m of membros) if (m.jogador.hpAtual <= 0) m.jogador.hpAtual = Math.floor(m.stats.hpMax / 2);
           linhas.push('', ...membros.map((m) => `⚔️ @${m.jid.split('@')[0]} — ❤️ ${Math.max(0, Math.floor(m.jogador.hpAtual))}/${m.stats.hpMax}`));
@@ -21524,6 +21888,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'boss') {
           if (!eu.classe) { await responder('⚔️ Escolha sua classe primeiro com !classes'); return; }
           if (!CONFIG.bossRpg || CONFIG.bossRpg.hp <= 0) {
+            // Respawn nao e imediato: 2h de espera depois de derrotar.
+            const esperaRespawnBoss = (CONFIG.bossRpgProximoEm || 0) - Date.now();
+            if (esperaRespawnBoss > 0) { await responder(`👹 O boss foi derrotado e o próximo só aparece em ${Math.ceil(esperaRespawnBoss / 60000)} min. Descansa, herói!`); return; }
             const chefes = [
               { nome: 'Dragão Ancestral', emoji: '🐲' }, { nome: 'Rei Demônio', emoji: '👿' },
               { nome: 'Titã de Pedra', emoji: '🗿' }, { nome: 'Rainha das Sombras', emoji: '👸' },
@@ -21543,24 +21910,41 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const petsBoss = ataquePetsBatalha(eu, 2);
           const dano = Math.max(1, Math.round(stats.ataque * 3 * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1))) + petsBoss.dano;
           CONFIG.bossRpg.hp -= dano;
-          CONFIG.bossRpg.danos[remetente] = (CONFIG.bossRpg.danos[remetente] || 0) + dano;
+          // Dano por PESSOA canonica (numero/LID = mesma entrada), nao
+          // pela chave crua — senao a mesma pessoa ocupava 2 lugares.
+          if (!CONFIG.bossRpg.danos || typeof CONFIG.bossRpg.danos !== 'object') CONFIG.bossRpg.danos = {};
+          const chaveBoss = chavePessoaRpg(remetente, eu);
+          const jidBoss = [remetente, remetenteAlt, ...(eu.idsEquivalentesRpg || [])].find((id) => id && String(id).endsWith('@s.whatsapp.net')) || remetente;
+          const danoAnteriorBoss = CONFIG.bossRpg.danos[chaveBoss];
+          CONFIG.bossRpg.danos[chaveBoss] = {
+            jid: jidBoss,
+            dano: ((typeof danoAnteriorBoss === 'number' ? danoAnteriorBoss : danoAnteriorBoss?.dano) || 0) + dano,
+          };
           if (CONFIG.bossRpg.hp > 0) {
             salvarConfig(); salvarRpgAgora();
             await responder(`⚔️ Você causou ${dano}${critico ? ' CRÍTICO!' : ''} no ${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome}!${petsBoss.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${petsBoss.texto} (total +${petsBoss.dano})` : ''}\n❤️ HP do boss: ${CONFIG.bossRpg.hp}/${CONFIG.bossRpg.hpMax}`);
             return;
           }
-          const ranking = Object.entries(CONFIG.bossRpg.danos).sort((a, b) => b[1] - a[1]);
+          // Aceita o formato antigo {jid: dano} e o novo {chave: {jid, dano}}.
+          const ranking = Object.entries(CONFIG.bossRpg.danos || {})
+            .map(([chave, v]) => (typeof v === 'number' ? { jid: chave, dano: v } : { jid: v?.jid || chave, dano: v?.dano || 0 }))
+            .filter((r) => r.jid && String(r.jid).includes('@'))
+            .sort((a, b) => b.dano - a.dano);
           const linhas = [`💀 *${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome} DERROTADO!*`, ''];
           const premios = [3000, 2000, 1000];
-          ranking.slice(0, 3).forEach(([jid, danoTotal], i) => {
-            const jogador = jogadorRpg(RPG, jid);
+          for (let i = 0; i < Math.min(3, ranking.length); i++) {
+            const { jid, dano: danoTotal } = ranking[i];
+            const jogador = await jogadorTerceiroUnificado(sock, jid, remetente, remetenteAlt);
             jogador.gold = (jogador.gold || 0) + premios[i];
-            jogador.xp += 200 - i * 50;
+            jogador.xp = (jogador.xp || 0) + 200 - i * 50;
+            carimbarRpg(jogador);
             linhas.push(`${i === 0 ? '👑' : `${i + 1}º`} @${jid.split('@')[0]} — ${danoTotal} de dano, +${formatarGold(premios[i])}`);
-          });
+          }
           CONFIG.bossRpg = null;
+          CONFIG.bossRpgProximoEm = Date.now() + 2 * 60 * 60 * 1000;
+          linhas.push('', '⏳ O próximo boss aparece daqui a 2h.');
           salvarConfig(); salvarRpgAgora();
-          await responder(linhas.join('\n'), { mentions: ranking.slice(0, 3).map(([jid]) => jid) });
+          await responder(linhas.join('\n'), { mentions: ranking.slice(0, 3).map((r) => r.jid) });
           return;
         }
         if (comando === 'rankdungeon') {
@@ -21769,15 +22153,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'presentear') {
-          const valor = valorArg(0);
+          let valor = valorArg(0);
+          if (valor === 'tudo') valor = Math.floor(eu.moedas || 0);
           if (!eu.relacionamento || !valor || valor > eu.moedas) {
-            await responder('🎁 Use: !presentear <moedas> (para seu par, da sua carteira).');
+            await responder('🎁 Use: !presentear <moedas|tudo> (para seu par, da sua carteira).');
             return;
           }
           const parceiro = eu.relacionamento.parceiro;
+          const outro = await jogadorTerceiroUnificado(sock, parceiro, remetente, remetenteAlt);
           eu.moedas -= valor;
-          const outro = jogadorRpg(RPG, parceiro);
-          outro.moedas += valor;
+          outro.moedas = (outro.moedas || 0) + valor;
+          carimbarRpg(eu, outro);
           eu.relacionamento.presentes = (Number(eu.relacionamento.presentes) || 0) + 1;
           eu.relacionamento.moedasPresenteadas = (Number(eu.relacionamento.moedasPresenteadas) || 0) + valor;
           if (outro.relacionamento?.parceiro === remetente) {
@@ -24288,7 +24674,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           vender: '🎣 Na Sants o peixe já vira moeda na hora da pescaria, sem precisar vender depois. 👻',
           embebedar: `🍺 Use ${PREFIXO}enviarcachaca @pessoa pra mandar cachaça pra alguém.`,
           assaltarbanco: `🏦 O passe de assalto fica na loja dourada: ${PREFIXO}comprargold passeassalto.`,
-          seguro: `🧱 Quem protege seu Gold da bomba é o ${PREFIXO}bunker; do roubo, o ${PREFIXO}escudogold.`,
+          seguro: `🧱 Quem protege seu Gold da bomba por 7 dias é o ${PREFIXO}bunker; o ${PREFIXO}escudogold protege de roubo e da bomba por 24h.`,
         };
         await responder(textosGold[comando]); return;
       }

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 // ---------------------------------------------------------------------------
 // RPG / economia
 // ---------------------------------------------------------------------------
-// Classes amaldiçoadas: só dá pra conseguir rolando (!rolarclasse). 1º rolê grátis, depois 5.000 moedas.
+// Classes amaldiçoadas: só dá pra conseguir rolando (!rolarclasse). 1º rolê grátis (uma vez só, mesmo descartando), depois 25.000 moedas.
 export const CLASSES_RPG = {
   vigia: { nome: 'Vigia Amaldiçoado', emoji: '👁️', hp: 120, mana: 60, ataque: 13, defesa: 8, critico: 10, habilidade: 'Olho Aberto', hab: { tipo: 'esquiva', valor: 10, desc: '10% de chance de desviar do golpe do chefe.' }, raridade: 'comum' },
   sobrevivente: { nome: 'Sobrevivente Marcado', emoji: '🩸', hp: 135, mana: 50, ataque: 12, defesa: 9, critico: 8, habilidade: 'Cicatriz Viva', hab: { tipo: 'regen', valor: 6, desc: 'Recupera 6 de HP por rodada na luta contra o chefe.' }, raridade: 'comum' },
@@ -53,7 +53,7 @@ export const CLASSES_RPG = {
   'hanako-nene': { nome: 'Nene Yashiro', emoji: '🌸', hp: 110, mana: 65, ataque: 12, defesa: 6, critico: 9, habilidade: 'Assistente do Hanako', hab: { tipo: 'regen', valor: 6, desc: 'Mesmo com medo, Nene não abandona ninguém: regenera 6 de HP por rodada.' }, raridade: 'comum' },
   'hanako-kou': { nome: 'Kou Minamoto', emoji: '⚡', hp: 130, mana: 95, ataque: 16, defesa: 8, critico: 14, habilidade: 'Bastão Exorcista Raiteijou', hab: { tipo: 'anulacursed', valor: 25, desc: 'O bastão de exorcista da família Minamoto dissipa maldições: 25% de chance de anular um cursed.' }, raridade: 'incomum' },
   'hanako-teru': { nome: 'Teru Minamoto', emoji: '👑', hp: 150, mana: 125, ataque: 21, defesa: 11, critico: 17, habilidade: 'Príncipe Exorcista da Academia', hab: { tipo: 'dano', valor: 19, desc: 'O exorcista mais forte da escola não hesita diante de aparições: +19% de dano contra chefes e nas ondas.', extra: { tipo: 'anulacursed', valor: 10 } }, raridade: 'epico' },
-  'hanako-hanako': { nome: 'Hanako, o Sétimo Mistério', emoji: '🚽', hp: 158, mana: 145, ataque: 22, defesa: 11, critico: 21, habilidade: 'Líder dos Sete Mistérios', hab: { tipo: 'lendaria', valor: 20, desc: 'Como líder dos Sete Mistérios da escola, Hanako atrai o sobrenatural: +20% de chance de anomalia lendária.', extra: { tipo: 'esquiva', valor: 10 } }, raridade: 'lendario' },
+  'hanako-hanako': { nome: 'Hanako, o Sétimo Mistério', emoji: '🚽', hp: 158, mana: 145, ataque: 22, defesa: 11, critico: 21, habilidade: 'Líder dos Sete Mistérios', hab: { tipo: 'lendaria', valor: 8, desc: 'Como líder dos Sete Mistérios da escola, Hanako atrai o sobrenatural: +8% de chance de anomalia lendária.', extra: { tipo: 'esquiva', valor: 10 } }, raridade: 'lendario' },
   // 🎌 Classes de Dandadan — só por rolagem, como as outras.
   'dandadan-jiji': { nome: 'Jiji — Jin Enjoji', emoji: '⚽', hp: 122, mana: 60, ataque: 13, defesa: 8, critico: 10, habilidade: 'Energia Positiva Infinita', hab: { tipo: 'regen', valor: 7, desc: 'O otimismo absurdo do Jiji contagia até o próprio corpo: regenera 7 de HP por rodada.' }, raridade: 'comum' },
   'dandadan-aira': { nome: 'Aira Shiratori', emoji: '🪽', hp: 126, mana: 95, ataque: 15, defesa: 8, critico: 14, habilidade: 'Aura da Acrobata Sedosa', hab: { tipo: 'esquiva', valor: 16, desc: 'Com a agilidade herdada da Acrobata Sedosa, Aira dança entre os golpes: 16% de chance de desviar de ataques.' }, raridade: 'incomum' },
@@ -97,7 +97,7 @@ export const CLASSES_RPG = {
   // 🎌 Classes de Berserk — só por rolagem, como as outras.
   'ber-casca': { nome: 'Casca', emoji: '🗡️', hp: 130, mana: 60, ataque: 17, defesa: 10, critico: 13, habilidade: 'Comandante do Bando do Falcão', hab: { tipo: 'esquiva', valor: 10, desc: 'A Casca dança entre as lâminas como quem comanda o campo inteiro: +10% de esquiva.', extra: { tipo: 'critico', valor: 6 } }, raridade: 'incomum' },
   'ber-schierke': { nome: 'Schierke', emoji: '🧙', hp: 122, mana: 130, ataque: 18, defesa: 8, critico: 14, habilidade: 'Magia dos Espíritos', hab: { tipo: 'reducao', valor: 14, desc: 'Os espíritos elementais da Schierke amortecem o golpe antes dele chegar: -14% de dano sofrido.', extra: { tipo: 'regen', valor: 6 } }, raridade: 'raro' },
-  'ber-griffith': { nome: 'Griffith (humano)', emoji: '🦅', hp: 140, mana: 110, ataque: 20, defesa: 11, critico: 18, habilidade: 'Sonho do Reino', hab: { tipo: 'lendaria', valor: 15, desc: 'A estrela do Griffith atrai o destino e as coisas raras do mundo: +15% de chance de anomalia lendária.', extra: { tipo: 'critico', valor: 8 } }, raridade: 'epico' },
+  'ber-griffith': { nome: 'Griffith (humano)', emoji: '🦅', hp: 140, mana: 110, ataque: 20, defesa: 11, critico: 18, habilidade: 'Sonho do Reino', hab: { tipo: 'lendaria', valor: 5, desc: 'A estrela do Griffith atrai o destino e as coisas raras do mundo: +5% de chance de anomalia lendária.', extra: { tipo: 'critico', valor: 8 } }, raridade: 'epico' },
   'ber-guts': { nome: 'Guts, o Espadachim Negro', emoji: '⚔️', hp: 158, mana: 70, ataque: 23, defesa: 11, critico: 20, habilidade: 'Fúria do Marcado', hab: { tipo: 'execucao', valor: 32, limiar: 30, desc: 'Quando o chefe está abaixo de 30% de HP, o Guts não negocia: +32% de dano pra terminar o serviço.', extra: { tipo: 'reducao', valor: 12 } }, raridade: 'lendario' },
   // 🎌 Classes de Claymore — só por rolagem, como as outras.
   'clay-raki': { nome: 'Raki, o Companheiro Leal', emoji: '🗡️', hp: 116, mana: 58, ataque: 12, defesa: 7, critico: 10, habilidade: 'Coragem Teimosa', hab: { tipo: 'regen', valor: 6, desc: 'Mesmo sem ser um Claymore, Raki se recusa a cair: regenera 6 de HP por rodada.' }, raridade: 'comum' },
@@ -120,15 +120,15 @@ export const CLASSES_RPG = {
   'another-izumi': { nome: 'Izumi Akazawa, a Chefe de Contramedidas', emoji: '📋', hp: 132, mana: 82, ataque: 17, defesa: 9, critico: 15, habilidade: 'Contramedidas da Turma', hab: { tipo: 'reducao', valor: 16, desc: 'Izumi organiza a turma para sobreviver ao ano amaldiçoado: -16% de dano sofrido.', extra: { tipo: 'esquiva', valor: 5 } }, raridade: 'raro' },
   'another-misaki-fujioka': { nome: 'Misaki Fujioka, a Outra', emoji: '🪆', hp: 144, mana: 102, ataque: 20, defesa: 9, critico: 18, habilidade: 'Presença que Não Deveria Existir', hab: { tipo: 'reflexao', valor: 22, desc: 'Quem encara a \'outra\' sente a maldição olhar de volta: devolve 22% do dano sofrido.', extra: { tipo: 'anulacursed', valor: 10 } }, raridade: 'epico' },
   // 🎌 Classes de Tensei Shitara Slime — só por rolagem, como as outras.
-  'slime-gobta': { nome: 'Gobta, o Hobgoblin', emoji: '🐺', hp: 115, mana: 70, ataque: 12, defesa: 7, critico: 10, habilidade: 'Sorte do Hobgoblin', hab: { tipo: 'esquiva', valor: 8, desc: 'Gobta tropeça, rola e some da frente do golpe rindo sem entender como escapou.' }, raridade: 'comum' },
-  'slime-shion': { nome: 'Shion, a Secretária Oni', emoji: '💜', hp: 128, mana: 80, ataque: 16, defesa: 9, critico: 13, habilidade: 'Cozinheira Mestra', hab: { tipo: 'dano', valor: 12, desc: 'A espada de Shion corta com a mesma violência com que ela tenta cozinhar: o chefe sente os dois.' }, raridade: 'incomum' },
-  'slime-benimaru': { nome: 'Benimaru, o Samurai Oni', emoji: '🔥', hp: 144, mana: 110, ataque: 21, defesa: 10, critico: 17, habilidade: 'Chama Negra', hab: { tipo: 'dano', valor: 18, desc: 'Benimaru envolve a katana em chamas negras que devoram até a sombra do chefe.', extra: { tipo: 'critico', valor: 8 } }, raridade: 'epico' },
-  'slime-rimuru-tempest': { nome: 'Rimuru Tempest, o Lorde Demônio', emoji: '🩵', hp: 162, mana: 160, ataque: 23, defesa: 12, critico: 20, habilidade: 'Predador e Raphael', hab: { tipo: 'anulacursed', valor: 85, desc: 'Raphael analisa a maldição em milissegundos e Rimuru a devora com o Predador antes que ela encoste.', extra: { tipo: 'enigma', valor: 18 } }, raridade: 'mitico' },
+  'slime-gobta': { nome: 'Gobta, o Hobgoblin', emoji: '🐺', hp: 115, mana: 70, ataque: 12, defesa: 7, critico: 10, habilidade: 'Sorte do Hobgoblin', hab: { tipo: 'esquiva', valor: 8, desc: '8% de chance de desviar do golpe do chefe: Gobta tropeça, rola e some da frente do golpe rindo sem entender como escapou.' }, raridade: 'comum' },
+  'slime-shion': { nome: 'Shion, a Secretária Oni', emoji: '💜', hp: 128, mana: 80, ataque: 16, defesa: 9, critico: 13, habilidade: 'Cozinheira Mestra', hab: { tipo: 'dano', valor: 12, desc: '+12% de dano contra chefes e nas ondas: a espada de Shion corta com a mesma violência com que ela tenta cozinhar.' }, raridade: 'incomum' },
+  'slime-benimaru': { nome: 'Benimaru, o Samurai Oni', emoji: '🔥', hp: 144, mana: 110, ataque: 21, defesa: 10, critico: 17, habilidade: 'Chama Negra', hab: { tipo: 'dano', valor: 18, desc: '+18% de dano contra chefes e nas ondas e +8% de crítico: Benimaru envolve a katana em chamas negras que devoram até a sombra do chefe.', extra: { tipo: 'critico', valor: 8 } }, raridade: 'epico' },
+  'slime-rimuru-tempest': { nome: 'Rimuru Tempest, o Lorde Demônio', emoji: '🩵', hp: 162, mana: 160, ataque: 23, defesa: 12, critico: 20, habilidade: 'Predador e Raphael', hab: { tipo: 'anulacursed', valor: 85, desc: '85% de chance de anular um efeito cursed e prêmio de enigma +18%: Raphael analisa a maldição em milissegundos e Rimuru a devora com o Predador antes que ela encoste.', extra: { tipo: 'enigma', valor: 18 } }, raridade: 'mitico' },
   // 🎌 Classes de Overlord — só por rolagem, como as outras.
-  'ovl-sebas-tian': { nome: 'Sebas Tian, o Mordomo', emoji: '🎩', hp: 126, mana: 75, ataque: 15, defesa: 10, critico: 12, habilidade: 'Punho do Mordomo', hab: { tipo: 'reducao', valor: 10, desc: 'Sebas desvia o golpe com a elegância de quem serve chá, sem derramar uma gota.' }, raridade: 'incomum' },
-  'ovl-cocytus': { nome: 'Cocytus, o Guardião do Gelo', emoji: '🦗', hp: 142, mana: 85, ataque: 19, defesa: 11, critico: 14, habilidade: 'Aura Congelante', hab: { tipo: 'reducao', valor: 14, desc: 'O frio absoluto de Cocytus congela o golpe do chefe no ar antes de te alcançar.', extra: { tipo: 'dano', valor: 8 } }, raridade: 'raro' },
-  'ovl-albedo': { nome: 'Albedo, a Supervisora', emoji: '🖤', hp: 150, mana: 115, ataque: 21, defesa: 12, critico: 16, habilidade: 'Armadura de Hermes Trismegisto', hab: { tipo: 'reflexao', valor: 16, desc: 'A armadura negra de Albedo devolve o golpe do chefe com o mesmo ódio que ela guarda por quem ameaça Nazarick.' }, raridade: 'epico' },
-  'ovl-ainz-ooal-gown': { nome: 'Ainz Ooal Gown, o Rei Feiticeiro', emoji: '💀', hp: 163, mana: 180, ataque: 23, defesa: 12, critico: 19, habilidade: 'Magia da Morte Suprema', hab: { tipo: 'dano', valor: 24, desc: 'Ainz ergue a mão esquelética, a magia de morte de Nazarick apaga um pedaço do chefe da existência e os mortos convocados restauram seu corpo.', extra: { tipo: 'regen', valor: 10 } }, raridade: 'mitico' },
+  'ovl-sebas-tian': { nome: 'Sebas Tian, o Mordomo', emoji: '🎩', hp: 126, mana: 75, ataque: 15, defesa: 10, critico: 12, habilidade: 'Punho do Mordomo', hab: { tipo: 'reducao', valor: 10, desc: 'Sofre 10% menos dano do chefe: Sebas desvia o golpe com a elegância de quem serve chá, sem derramar uma gota.' }, raridade: 'incomum' },
+  'ovl-cocytus': { nome: 'Cocytus, o Guardião do Gelo', emoji: '🦗', hp: 142, mana: 85, ataque: 19, defesa: 11, critico: 14, habilidade: 'Aura Congelante', hab: { tipo: 'reducao', valor: 14, desc: 'Sofre 14% menos dano do chefe e +8% de dano: o frio absoluto de Cocytus congela o golpe do chefe no ar antes de te alcançar.', extra: { tipo: 'dano', valor: 8 } }, raridade: 'raro' },
+  'ovl-albedo': { nome: 'Albedo, a Supervisora', emoji: '🖤', hp: 150, mana: 115, ataque: 21, defesa: 12, critico: 16, habilidade: 'Armadura de Hermes Trismegisto', hab: { tipo: 'reflexao', valor: 16, desc: 'Reflete 16% do dano recebido de volta no inimigo (chefe e ondas): a armadura negra de Albedo devolve o golpe do chefe com o mesmo ódio que ela guarda por quem ameaça Nazarick.' }, raridade: 'epico' },
+  'ovl-ainz-ooal-gown': { nome: 'Ainz Ooal Gown, o Rei Feiticeiro', emoji: '💀', hp: 163, mana: 180, ataque: 23, defesa: 12, critico: 19, habilidade: 'Magia da Morte Suprema', hab: { tipo: 'dano', valor: 24, desc: '+24% de dano contra chefes e nas ondas e regenera 10 de HP por rodada: Ainz ergue a mão esquelética e a magia de morte de Nazarick apaga um pedaço do chefe da existência.', extra: { tipo: 'regen', valor: 10 } }, raridade: 'mitico' },
   // 🎌 Classes de Nanatsu no Taizai — só por rolagem, como as outras.
   'nanatsu-elizabeth': { nome: 'Elizabeth Liones', emoji: '🕊️', hp: 112, mana: 110, ataque: 12, defesa: 7, critico: 9, habilidade: 'Cura da Deusa', hab: { tipo: 'regen', valor: 8, desc: 'A luz de Elizabeth fecha feridas sem deixar cicatriz: regenera 8 de HP por rodada.' }, raridade: 'comum' },
   'nanatsu-ban': { nome: 'Ban, o Pecado da Ganância', emoji: '🦊', hp: 140, mana: 80, ataque: 18, defesa: 9, critico: 15, habilidade: 'Imortalidade e Snatch', hab: { tipo: 'regen', valor: 10, desc: 'Ban rouba força do chefe e o corpo imortal se refaz: regenera 10 de HP por rodada e +8% de dano.', extra: { tipo: 'dano', valor: 8 } }, raridade: 'raro' },
@@ -208,12 +208,12 @@ export const LOJA_RPG = {
   pecaodourada: { nome: 'Poção Dourada', emoji: '🍯', precoGold: 7500, raridade: 'raro', descricao: 'restaura todo HP e mana', tipo: 'consumivel', curaTotal: true },
   caixagold: { nome: 'Caixa Misteriosa Gold', emoji: '🎁', precoGold: 12000, raridade: 'raro', descricao: 'prêmio aleatório de moedas, XP ou Gold', tipo: 'consumivel', caixaGold: true },
   coroadourada: { nome: 'Coroa Dourada Fantasma', emoji: '👑', precoGold: 90000, raridade: 'mitico', descricao: '+20 ataque, +18 defesa, +150 HP e +80 mana', tipo: 'acessorio', ataque: 20, defesa: 18, hp: 150, mana: 80 },
-  escudogold: { nome: 'Escudo Gold', emoji: '🛡️', precoGold: 7500, raridade: 'incomum', descricao: 'protege seu Gold de roubo por 24h', tipo: 'consumivel', escudoGold: true },
+  escudogold: { nome: 'Escudo Gold', emoji: '🛡️', precoGold: 7500, raridade: 'incomum', descricao: 'protege seu Gold de roubo e da Bomba Atômica por 24h', tipo: 'consumivel', escudoGold: true },
   bombaatomica: { nome: 'Bomba Atômica', emoji: '☢️', precoGold: 250000, raridade: 'mitico', descricao: 'rouba Gold de vários jogadores; use com !usarbomba', tipo: 'consumivel', bombaAtomica: true },
   picareta: { nome: 'Picareta', emoji: '⛏️', precoGold: 40000, raridade: 'raro', descricao: '+50% de moedas ao minerar', tipo: 'ferramenta' },
   varapesca: { nome: 'Vara de Pesca', emoji: '🎣', precoGold: 40000, raridade: 'raro', descricao: '+50% de moedas ao pescar e pescar Gold', tipo: 'ferramenta' },
-  fichavinganca: { nome: 'Ficha Vingança', emoji: '⚔️', precoGold: 30000, raridade: 'raro', descricao: 'vingança garantida no !vingancagold', tipo: 'consumivel' },
-  cachaca: { nome: 'Cachaça', emoji: '🍺', precoGold: 25000, raridade: 'comum', descricao: 'use com !enviarcachaca @pessoa sem pagar de novo', tipo: 'consumivel' },
+  fichavinganca: { nome: 'Ficha Vingança', emoji: '⚔️', precoGold: 30000, raridade: 'raro', descricao: 'vingança garantida no !vingancagold (aposta de até 30.000 Gold)', tipo: 'consumivel' },
+  cachaca: { nome: 'Cachaça', emoji: '🍺', precoGold: 5000, raridade: 'comum', descricao: 'use com !enviarcachaca @pessoa sem pagar de novo', tipo: 'consumivel' },
   passeassalto: { nome: 'Passe Assalto', emoji: '🏦', precoGold: 60000, raridade: 'epico', descricao: 'roubar Gold sem esperar o cooldown (máx. 2)', tipo: 'consumivel' },
   bunker: { nome: 'Bunker Gold', emoji: '🧱', precoGold: 20000, raridade: 'incomum', descricao: 'protege da Bomba Atômica por 7 dias; use com !bunker', tipo: 'consumivel', bunker: true },
   armdiamante: { nome: 'Armadura de Diamante', emoji: '💎', preco: 18000, raridade: 'incomum', descricao: '+13 de defesa e +60 de HP (Minecraft)', tipo: 'armadura', defesa: 13, hp: 60 },
@@ -579,7 +579,7 @@ export function textoClassesRpg(natal = false) {
     '🌀 *CLASSES AMALDIÇOADAS* 🌀',
     '',
     'Só dá pra conseguir rolando: *!rolarclasse*',
-    '🎲 Primeiro rolê é *GRÁTIS*! Depois: 5.000 moedas por rolê.',
+    '🎲 Primeiro rolê é *GRÁTIS* (uma vez só, mesmo se jogar fora)! Depois: 25.000 moedas por rolê.',
     'Chances: ⚪ Comum 40% · 🟢 Incomum 30% · 🔵 Raro 15% · 🟣 Épico 10% · 🟡 Lendário 4% · 🌌 Mítico 1%',
     '',
   ];
@@ -597,10 +597,12 @@ export function textoClassesRpg(natal = false) {
 }
 
 export function textoProfissoesRpg() {
+  const coleta = { pescador: ' e +50% de moedas no #pescar', minerador: ' e +50% de moedas no #minerar' };
   return [
     '💼 *Profissões do RPG*',
     ...Object.entries(PROFISSOES_RPG).map(([id, p]) =>
-      `${p.emoji} *${p.nome}* (!profissao ${id}) — bônus de ${Math.round((p.bonus - 1) * 100)}% no #trabalhar`),
+      `${p.emoji} *${p.nome}* (!profissao ${id}) — bônus de ${Math.round((p.bonus - 1) * 100)}% no #trabalhar${coleta[id] || ''}`),
+    '🔄 Trocar de profissão tem espera de 24h (a primeira escolha é livre).',
   ].join('\n');
 }
 
