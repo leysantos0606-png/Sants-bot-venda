@@ -3598,7 +3598,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = []) {
     const escalaDano = 1 + (ciclo - 1) * 0.30 + acima * 0.07;
     const hp = Math.round(boss.hp * escalaHp);
     return {
-      nome: boss.nome, chefe: true, titulo: boss.titulo, nivel: boss.nivel || 1,
+      nome: boss.nome, chefe: true, titulo: boss.titulo, nivel: boss.nivel || 1, amaldicoado: !!boss.amaldicoado, semFuga: !!boss.semFuga,
       hp, hpMax: hp, escudo: boss.escudo || 0,
       danoMin: Math.max(1, Math.round(boss.danoMin * escalaDano)),
       danoMax: Math.max(2, Math.round(boss.danoMax * escalaDano)),
@@ -3647,6 +3647,370 @@ function ataquePetsBatalha(jog, escala = 1) {
   };
 }
 function bonusPetsOndas(jog) { return ataquePetsBatalha(jog); }
+
+// ===== Habilidades dos chefes (#chefe e chefes das #ondas a cada 5) =====
+// Cada chefe tem habilidade pelo tema (chefe forte/sem fuga tem duas):
+// magia negra/maldicao/medo colocam efeito negativo no jogador, dreno rouba
+// vida, escudo se renova, furia bate mais forte com HP baixo, regeneracao
+// cura o chefe e espinhos devolve parte do dano. Sem protecao que cancele/
+// cure o efeito (Touma, Coroa/Lamina/Dragao, Sombra Eterna, SCP-173, Gato
+// Preto, Mascara do Andarilho, Bullet ou Amuleto de Sal), a luta fica bem
+// mais dificil; com protecao, o efeito e anulado na hora ou curado na
+// rodada seguinte pelos pets/classe/item.
+const HABILIDADES_CHEFE = {
+  'magia-negra': { nome: '🖤 Magia Negra', desc: 'amaldiçoa você: dano toda rodada por 3 rodadas' },
+  'maldicao': { nome: '💀 Maldição', desc: 'seu dano cai 40% e sua cura cai pela metade por 3 rodadas' },
+  'medo': { nome: '😱 Medo', desc: 'por 2 rodadas você pode travar de medo e perder o golpe (pets continuam atacando)' },
+  'dreno': { nome: '🧛 Vampirismo', desc: 'drena seu sangue: se cura com 75% do dano que te causa' },
+  'necromancia': { nome: '💀 Necromancia', desc: 'invoca mortos que lutam por ele e absorvem seu dano' },
+  'fogo': { nome: '🔥 Fogo', desc: 'te deixa queimando: dano toda rodada por 3 rodadas' },
+  'gelo': { nome: '❄️ Gelo', desc: 'te congela: seu dano cai 30% e você pode perder o golpe por 2 rodadas' },
+  'veneno': { nome: '☠️ Veneno', desc: 'envenena você e acumula: dano toda rodada, cada aplicação piora' },
+  'raio': { nome: '⚡ Raio', desc: 'choque que machuca na hora e pode te travar por 1 rodada' },
+  'escudo-trevas': { nome: '🌑 Escudo de Trevas', desc: 'renova um escudo que absorve seu dano' },
+  'furia': { nome: '🔥 Fúria', desc: 'com HP abaixo de 35%, o dano dele sobe 50%' },
+  'regeneracao': { nome: '💚 Regeneração', desc: 'recupera HP toda rodada' },
+  'espinhos': { nome: '🌵 Espinhos', desc: 'devolve 25% do dano que recebe em você' },
+};
+function habilidadesDoChefe(boss) {
+  const nome = String(boss?.nome || '').toLowerCase();
+  let principal = null;
+  if (/necromorfo|ceifador|samara|kayako|kirie|armitage|comuna|crawlers|rei dem[oô]nio/.test(nome)) principal = 'necromancia';
+  else if (/innocentius|choo-choo|jack torrance|marta/.test(nome)) principal = 'fogo';
+  else if (/wendigo|thin man|entidade da casa/.test(nome)) principal = 'gelo';
+  else if (/saigomo|marguerite|colmeia|eveline|mofo|xenomorfo|belzebu/.test(nome)) principal = 'veneno';
+  else if (/mugino|wau|sinal|birkin|kakine/.test(nome)) principal = 'raio';
+  else if (/bruxa|dem[oô]nio|lúcifer|lucifer|paimon|valak|bathsheba|ellen|sachiko|asmodeus|abaddon|malthus|pazuzu|bughuul|black phillip/.test(nome)) principal = 'magia-negra';
+  else if (/dimitrescu|vamp|sangue|fome|morcego ancião|morcego anciao/.test(nome)) principal = 'dreno';
+  else if (/presença|presenca|mr\. x|reaper|leviathan/.test(nome)) principal = 'escudo-trevas';
+  else if (/banban|mommy|catnap/.test(nome)) principal = 'regeneracao';
+  else if (/leshy|floresta|coil|choo|springtrap|pyramid/.test(nome)) principal = 'espinhos';
+  else if (/boneco|amanda|homem torto|kirie|mary|dealer|entidade — corrente|corrente do mal/.test(nome)) principal = 'maldicao';
+  else if (/babadook|figura|figure|thin man|sombra|escuridão|escuridao|entidade|ghost|samara|kayako|uboa|something|seek|olho|deus antigo|hiss|sinal/.test(nome)) principal = 'medo';
+  else if (/nemesis|jason|michael|chris|jack baker|scp-682|bracken|granny|vizinho|jeff|alfred|haru corrompido|carrasco/.test(nome)) principal = 'furia';
+  if (!principal) {
+    const todas = Object.keys(HABILIDADES_CHEFE);
+    let h = 0; for (const c of nome) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    principal = todas[h % todas.length];
+  }
+  const lista = [principal];
+  // Chefe amaldiçoado sempre ameaça com magia negra/maldição de verdade.
+  if (boss?.amaldicoado && principal !== 'magia-negra' && principal !== 'maldicao') lista.push('magia-negra');
+  // Chefe forte (nível 12+) ou sem fuga tem segunda habilidade.
+  if ((boss?.nivel || 1) >= 12 || boss?.semFuga) {
+    const candidatas = ['furia', 'regeneracao', 'medo', 'maldicao', 'necromancia', 'veneno', 'fogo', 'gelo'].filter((id) => !lista.includes(id));
+    let h = 0; for (const c of nome) h = (h * 17 + c.charCodeAt(0)) >>> 0;
+    if (candidatas.length) lista.push(candidatas[h % candidatas.length]);
+  }
+  return lista.slice(0, 2);
+}
+function habilidadeMonstroOnda(nome) {
+  const n = String(nome || '').toLowerCase();
+  if (/aranha|poça|poca/.test(n)) return 'veneno';
+  if (/vela/.test(n)) return 'fogo';
+  if (/névoa|nevoa/.test(n)) return 'gelo';
+  if (/morcego|sombra faminta/.test(n)) return 'dreno';
+  if (/vulto|cérebro|cerebro/.test(n)) return 'necromancia';
+  if (/tv|fenda/.test(n)) return 'raio';
+  if (/reflexo/.test(n)) return 'espinhos';
+  if (/boneca/.test(n)) return 'maldicao';
+  if (/cão|cao/.test(n)) return 'furia';
+  return 'medo';
+}
+function textoHabilidadesChefe(boss) {
+  return habilidadesDoChefe(boss).map((id) => `${HABILIDADES_CHEFE[id].nome} (${HABILIDADES_CHEFE[id].desc})`).join(' · ');
+}
+function novoEstadoHabChefe(boss) {
+  return { habilidades: habilidadesDoChefe(boss), turno: 0, efeitos: {}, furiaAvisada: false, minionsHp: 0, minionsQtd: 0, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false };
+}
+function estadoHabChefe(luta, boss) {
+  if (!luta.habChefe || !Array.isArray(luta.habChefe.habilidades)) luta.habChefe = novoEstadoHabChefe(boss);
+  if (!luta.habChefe.efeitos) luta.habChefe.efeitos = {};
+  return luta.habChefe;
+}
+function textoEfeitosAtivosChefe(estado) {
+  const partes = [];
+  const e = estado?.efeitos || {};
+  if (e.dot) partes.push(`🖤 Magia Negra (${e.dot.turnos} rodada(s), -${e.dot.dano} HP/rodada)`);
+  if (e.maldicao) partes.push(`💀 Maldição (${e.maldicao.turnos} rodada(s), dano -40%)`);
+  if (e.medo) partes.push(`😱 Medo (${e.medo.turnos} rodada(s))`);
+  if (e.queimadura) partes.push(`🔥 Queimando (${e.queimadura.turnos} rodada(s), -${e.queimadura.dano} HP/rodada)`);
+  if (e.congelado) partes.push(`❄️ Congelado (${e.congelado.turnos} rodada(s), dano -30%)`);
+  if (e.veneno) partes.push(`☠️ Veneno x${e.veneno.stacks} (${e.veneno.turnos} rodada(s), -${e.veneno.dano * e.veneno.stacks} HP/rodada)`);
+  if (e.choque) partes.push(`⚡ Chocado (${e.choque.turnos} rodada(s))`);
+  if ((estado?.minionsHp || 0) > 0) partes.push(`💀 Mortos invocados (${estado.minionsQtd}, ${estado.minionsHp} HP de escudo)`);
+  if ((estado?.escudoJogador || 0) > 0) partes.push(`🛡️ Escudo dos seus pets (${estado.escudoJogador})`);
+  return partes.length ? `\n☠️ *Efeitos em você:* ${partes.join(' · ')}` : '';
+}
+// Protecao que cancela/cura efeito negativo do chefe. Rola da mais forte pra
+// mais fraca; Amuleto de Sal (consumivel) so gasta se nada gratis proteger.
+function protecaoEfeitoChefe(jog, { consumirSal = true, efeito = null } = {}) {
+  try {
+    // Contra-efeitos por tema: agua/gelo apaga fogo, fogo derrete gelo,
+    // polvo/peixe curam veneno.
+    if (efeito === 'queimadura') {
+      if (jog.auraAtiva === 'gelo' && Math.random() < 0.8) return '❄️ Sua *Aura de Gelo* apagou as chamas!';
+      if (temPetAtivoAnomalia(jog, 'peixe-abissal') && Math.random() < Math.min(0.9, bonusPetAnomalia(jog, 'peixe-abissal', 0.7))) return '🐟 Seu *Peixe Abissal* jogou água do abismo e apagou o fogo!';
+      if (temPetAtivoAnomalia(jog, 'wendigo') && Math.random() < Math.min(0.85, bonusPetAnomalia(jog, 'wendigo', 0.6))) return '🐺 O frio do seu *Wendigo* apagou as chamas!';
+    }
+    if (efeito === 'congelado') {
+      if (jog.auraAtiva === 'chamas' && Math.random() < 0.8) return '🔥 Sua *Aura de Chamas* derreteu o gelo!';
+      if (jog.classe === 'stiyl' && Math.random() < 0.8) return '🔥 O *Innocentius* do Stiyl derreteu o gelo!';
+      if (temPetAtivoAnomalia(jog, 'freddy') && Math.random() < Math.min(0.8, bonusPetAnomalia(jog, 'freddy', 0.5))) return '🐻 Seu *Freddy* te abraçou e derreteu o gelo!';
+    }
+    if (efeito === 'veneno') {
+      if (temPetAtivoAnomalia(jog, 'polvo') && Math.random() < Math.min(0.9, bonusPetAnomalia(jog, 'polvo', 0.65))) return '🐙 Seu *Polvo do Abismo* sugou o veneno com os tentáculos!';
+      if (temPetAtivoAnomalia(jog, 'peixe-abissal') && Math.random() < Math.min(0.85, bonusPetAnomalia(jog, 'peixe-abissal', 0.5))) return '🐟 Seu *Peixe Abissal* lavou o veneno!';
+    }
+    const anulacursed = bonusHabilidadeClasse(jog, 'anulacursed');
+    if (anulacursed > 0 && Math.random() * 100 < anulacursed) return '✊ Seu *Imagine Breaker* tocou o efeito... e ele simplesmente deixou de existir!';
+    if (bonusOuroLendario(jog).anulaCursed) return '👑 Seu *Amuleto de Ouro Puro* brilhou e cancelou o efeito!';
+    const mit = bonusMiticosExclusivos(jog);
+    if (mit.anulaCursed > 0 && Math.random() < mit.anulaCursed) return `${mit.nomes.join(' + ')} destruiu o efeito antes dele te pegar!`;
+    if (temPetAtivoAnomalia(jog, 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jog, 'sombra-eterna', 0.75))) return '👤 Sua *Sombra Eterna* engoliu o efeito inteiro... e arrotou trevas!';
+    if (temPetAtivoAnomalia(jog, 'scp173') && Math.random() < Math.min(0.90, bonusPetAnomalia(jog, 'scp173', 0.6))) return '🗿 Seu *SCP-173* não se mexeu... e o efeito travou junto!';
+    if (temPetAtivoAnomalia(jog, 'gato') && Math.random() < Math.min(0.85, bonusPetAnomalia(jog, 'gato', 0.5))) return '🐈‍⬛ Seu *Gato Preto* miou e o efeito se desfez!';
+    if (temLojaAnomalia(jog, 'exclusivos', 'mascara-andarilho') && Math.random() < 0.5) return '🎭 Sua *Máscara do Andarilho* encarou o efeito... e ele desviou o olhar!';
+    if (temPetAtivoAnomalia(jog, 'bullet') && Math.random() < Math.min(0.60, bonusPetAnomalia(jog, 'bullet', 0.25))) return '🐶 Seu *Bullet* latiu antes do perigo e quebrou o efeito!';
+    if (consumirSal && (!efeito || ['dot', 'maldicao', 'medo', 'veneno'].includes(efeito)) && (lojaAnomalia(jog).consumiveis.sal || 0) > 0) {
+      lojaAnomalia(jog).consumiveis.sal--;
+      try { salvarRpgAgora(); } catch {}
+      return '🧂 Seu *Amuleto de Sal* quebrou e cancelou o efeito!';
+    }
+  } catch {}
+  return null;
+}
+// No comeco da rodada, pet/classe/item de protecao pode CURAR um efeito ja
+// ativo (um por rodada) antes dele machucar de novo.
+function curarEfeitoChefe(jog, estado) {
+  const ativos = Object.keys(estado?.efeitos || {});
+  if (!ativos.length) return '';
+  const removido = ativos[0];
+  const protecao = protecaoEfeitoChefe(jog, { efeito: removido });
+  if (!protecao) return '';
+  delete estado.efeitos[removido];
+  const nome = { dot: 'Magia Negra', maldicao: 'Maldição', medo: 'Medo', queimadura: 'Queimadura', congelado: 'Congelamento', veneno: 'Veneno', choque: 'Choque' }[removido] || removido;
+  return `\n💚 ${protecao.replace('cancelou o efeito', `curou a ${nome}`).replace('quebrou o efeito', `curou a ${nome}`)}`;
+}
+// Fim da rodada: magia negra machuca, duracoes caem. Efeito recem-aplicado
+// so comeca a valer na rodada seguinte (da chance da protecao curar antes).
+function tickEfeitosChefe(estado, hpJog) {
+  let texto = ''; let dano = 0;
+  for (const [id, ef] of Object.entries(estado?.efeitos || {})) {
+    if (ef.recem) { delete ef.recem; continue; }
+    if (hpJog > 0 && id === 'dot') { dano += ef.dano; texto += `\n🖤 A *Magia Negra* queimou por dentro: *-${ef.dano} HP*!`; }
+    if (hpJog > 0 && id === 'queimadura') { dano += ef.dano; texto += `\n🔥 Você tá *queimando*: *-${ef.dano} HP*!`; }
+    if (hpJog > 0 && id === 'veneno') { const dv = ef.dano * (ef.stacks || 1); dano += dv; texto += `\n☠️ O *veneno* correu nas veias (x${ef.stacks || 1}): *-${dv} HP*!`; }
+    ef.turnos--;
+    if (ef.turnos <= 0) { delete estado.efeitos[id]; texto += `\n✨ O efeito de ${{ dot: 'Magia Negra', maldicao: 'Maldição', medo: 'Medo', queimadura: 'Queimadura', congelado: 'Congelamento', veneno: 'Veneno', choque: 'Choque' }[id] || id} acabou.`; }
+  }
+  return { texto, dano };
+}
+// Habilidade ativa/passiva do chefe no fim da rodada dele. luta:
+// { hpBoss, hpBossMax, escudo, danoCausado } — devolve valores atualizados.
+function habilidadeChefeRodada(jog, boss, estado, luta) {
+  let texto = '';
+  let { hpBoss, escudo } = luta;
+  const hpBossMax = luta.hpBossMax || hpBoss;
+  estado.turno = (estado.turno || 0) + 1;
+  let danoJogador = 0;
+  const intensidade = luta.intensidade || 1; // monstro normal das ondas = versao leve
+  if (hpBoss <= 0) return { texto, hpBoss, escudo, danoJogador };
+  // Sangramento/acido que os pets colocaram no chefe.
+  if (estado.chefeDot && estado.chefeDot.turnos > 0) {
+    hpBoss -= estado.chefeDot.dano;
+    texto += `\n${estado.chefeDot.icone || '🩸'} ${estado.chefeDot.nome} machucou ${boss.nome}: *-${estado.chefeDot.dano} HP*!`;
+    estado.chefeDot.turnos--;
+    if (estado.chefeDot.turnos <= 0) estado.chefeDot = null;
+    if (hpBoss <= 0) return { texto, hpBoss, escudo, danoJogador };
+  }
+  // Mortos invocados atacam junto.
+  if ((estado.minionsHp || 0) > 0 && (estado.minionsQtd || 0) > 0) {
+    const danoMinions = Math.max(1, Math.round(estado.minionsQtd * (2 + (boss.nivel || 8) * 0.5) * intensidade));
+    danoJogador += danoMinions;
+    texto += `\n💀 Os *mortos invocados* te atacaram junto: *-${danoMinions} HP*!`;
+  }
+  // Passivas de cura do chefe.
+  if (estado.habilidades.includes('regeneracao')) {
+    const cura = Math.max(2, Math.round(hpBossMax * 0.04 * intensidade));
+    const antes = hpBoss; hpBoss = Math.min(hpBossMax, hpBoss + cura);
+    if (hpBoss > antes) texto += `\n💚 ${boss.nome} se regenerou: *+${hpBoss - antes} HP*!`;
+  }
+  if (estado.habilidades.includes('dreno') && (luta.danoCausado || 0) > 0) {
+    const cura = Math.round(luta.danoCausado * 0.75 * intensidade);
+    const antes = hpBoss; hpBoss = Math.min(hpBossMax, hpBoss + cura);
+    if (hpBoss > antes) texto += `\n🧛 ${boss.nome} drenou seu sangue (vampirismo) e se curou: *+${hpBoss - antes} HP*!`;
+  }
+  // Ativas: tenta aplicar nas rodadas impares (1, 3, 5...), 85% de chance.
+  if (estado.turno % 2 === 1 && Math.random() < 0.9 * intensidade + (intensidade < 1 ? 0.25 : 0)) {
+    for (const id of estado.habilidades) {
+      if (id === 'escudo-trevas') {
+        const ganho = Math.max(15, Math.round(hpBossMax * 0.15));
+        if ((escudo || 0) < ganho) { escudo = ganho; texto += `\n🌑 ${boss.nome} renovou o *Escudo de Trevas* (${escudo})!`; }
+      } else if (id === 'necromancia') {
+        if ((estado.minionsQtd || 0) < 4) {
+          const invocados = Math.min(2, 4 - (estado.minionsQtd || 0));
+          estado.minionsQtd = (estado.minionsQtd || 0) + invocados;
+          estado.minionsHp = (estado.minionsHp || 0) + Math.round(hpBossMax * 0.12 * intensidade) * invocados;
+          texto += `\n💀 *NECROMANCIA!* ${boss.nome} invocou *${invocados} morto(s)* pra lutar por ele! Eles absorvem seu dano e te atacam junto — pet de área (Dino, Leshy, Ceifador) limpa eles!`;
+        }
+      } else if (['magia-negra', 'maldicao', 'medo', 'fogo', 'gelo', 'veneno', 'raio'].includes(id)) {
+        const chave = { 'magia-negra': 'dot', fogo: 'queimadura', gelo: 'congelado', raio: 'choque' }[id] || id;
+        if (estado.efeitos[chave] && id !== 'veneno') continue; // ja ativo: nao empilha (veneno acumula)
+        const protecao = protecaoEfeitoChefe(jog, { efeito: chave });
+        if (protecao) { texto += `\n${HABILIDADES_CHEFE[id].nome} de ${boss.nome} tentou te pegar... ${protecao}`; continue; }
+        const hpMaxJog = luta.hpJogMax || 200;
+        if (id === 'magia-negra') {
+          const dano = Math.max(6, Math.round(hpMaxJog * (0.05 + (boss.nivel || 8) * 0.0025) * intensidade));
+          estado.efeitos.dot = { turnos: 3, dano, recem: true };
+          texto += `\n🖤 *MAGIA NEGRA!* ${boss.nome} te amaldiçoou: *-${dano} HP* toda rodada por 3 rodadas! Sem pet/classe/item que cure ou cancele, isso vai te derrubar...`;
+        } else if (id === 'fogo') {
+          const dano = Math.max(5, Math.round(hpMaxJog * 0.05 * intensidade));
+          estado.efeitos.queimadura = { turnos: 3, dano, recem: true };
+          texto += `\n🔥 *FOGO!* ${boss.nome} te tacou fogo: você tá *queimando* (-${dano} HP/rodada por 3 rodadas)! Peixe Abissal, Wendigo ou Aura de Gelo apagam!`;
+        } else if (id === 'gelo') {
+          estado.efeitos.congelado = { turnos: 2, recem: true };
+          texto += `\n❄️ *GELO!* Você foi *congelado*: dano -30% e pode perder o golpe por 2 rodadas! Aura de Chamas ou Stiyl derretem!`;
+        } else if (id === 'veneno') {
+          const atual = estado.efeitos.veneno;
+          const stacks = Math.min(3, (atual?.stacks || 0) + 1);
+          const dano = Math.max(3, Math.round(hpMaxJog * 0.025 * intensidade));
+          estado.efeitos.veneno = { turnos: 3, dano, stacks, recem: !atual };
+          texto += `\n☠️ *VENENO!* ${boss.nome} te envenenou (x${stacks}): *-${dano * stacks} HP* toda rodada! Polvo do Abismo cura veneno!`;
+        } else if (id === 'raio') {
+          const dano = Math.max(5, Math.round(hpMaxJog * 0.04 * intensidade));
+          danoJogador += dano;
+          estado.efeitos.choque = { turnos: 1, recem: true };
+          texto += `\n⚡ *RAIO!* O choque de ${boss.nome} te acertou: *-${dano} HP* e você pode travar na próxima rodada!`;
+        } else if (id === 'maldicao') {
+          estado.efeitos.maldicao = { turnos: 3, recem: true };
+          texto += `\n💀 *MALDIÇÃO!* Seu dano caiu *40%* e sua cura caiu pela metade por 3 rodadas!`;
+        } else {
+          estado.efeitos.medo = { turnos: 2, recem: true };
+          texto += `\n😱 *MEDO!* A presença de ${boss.nome} te travou: por 2 rodadas você pode perder o golpe de medo!`;
+        }
+      }
+    }
+  }
+  return { texto, hpBoss, escudo, danoJogador };
+}
+function multiplicadorFuriaChefe(estado, hpBoss, hpBossMax) {
+  return estado?.habilidades?.includes('furia') && hpBoss > 0 && hpBoss <= hpBossMax * 0.35 ? 1.5 : 1;
+}
+
+// ===== Habilidades de batalha dos pets (por tema do pet) =====
+// Alem de atacar junto e cancelar efeito (Gato/SCP-173/Sombra/Bullet), cada
+// pet em uso tem habilidade propria na luta: cura, escudo, esquiva, distrair
+// o chefe, dano elemental, sangramento/acido, execucao e area nos minions.
+// A mensagem mostra a habilidade agindo.
+const HABILIDADES_PET_BATALHA = {
+  'gato': { nome: '🐈‍⬛ Miado Anti-Maldição', desc: '50% de cancelar/curar efeito negativo do chefe' },
+  'morcego': { nome: '🦇 Sonar', desc: '20% de te fazer desviar do golpe do chefe' },
+  'haruzinho': { nome: '⛓️ Correntes do Guardião', desc: 'escudo que absorve dano e prende os mortos invocados' },
+  'pavao': { nome: '🦚 Cauda Hipnótica', desc: 'distrai o chefe: dano dele cai 30% na rodada' },
+  'dino': { nome: '🦕 Pisada Ancestral', desc: 'dano em área: quebra escudo e esmaga mortos invocados' },
+  'polvo': { nome: '🐙 Tentáculos Curandeiros', desc: 'cura você e suga veneno' },
+  'fantasminha': { nome: '👻 Toque Espectral', desc: 'cura você toda rodada que aparece' },
+  'lobo': { nome: '🐺 Mordida Sangrenta', desc: 'deixa o chefe sangrando toda rodada' },
+  'entidade-br': { nome: '🟨 Dano do Vazio', desc: 'dano que ignora o escudo do chefe' },
+  'scp173': { nome: '🗿 Não Pisca', desc: '60% de cancelar/curar efeito negativo do chefe' },
+  'scp096': { nome: '👁️ Fúria do 096', desc: 'dano enorme quando o chefe tá com HP baixo' },
+  'slender': { nome: '🎩 Presença do Slender', desc: 'o chefe pode travar de medo e perder o ataque' },
+  'seek': { nome: '🚪 Corrida do Seek', desc: '25% de te fazer desviar do golpe do chefe' },
+  'freddy': { nome: '🐻 Vigia da Noite', desc: 'escudo que absorve dano e derrete gelo' },
+  'huggy': { nome: '👹 Abraço Apertado', desc: 'cura você abraçando' },
+  'enderman': { nome: '⬛ Teleporte', desc: '20% de te teleportar pra longe do golpe do chefe' },
+  'pyramid': { nome: '🎭 Julgamento', desc: 'dano enorme quando o chefe tá com HP baixo' },
+  'herobrine': { nome: '🕷️ Raio do Herobrine', desc: 'raio elemental com dano extra' },
+  'sombra-eterna': { nome: '👤 Sombra Viva', desc: '75% de cancelar/curar efeito e absorve 25% do dano' },
+  'bullet': { nome: '🐶 Latido de Alerta', desc: 'cancela efeito e te faz desviar do golpe' },
+  'xeno': { nome: '👽 Ácido Xenomorfo', desc: 'ácido que derrete o chefe toda rodada e quebra escudo' },
+  'peixe-abissal': { nome: '🐟 Água do Abismo', desc: 'cura você, apaga queimadura e lava veneno' },
+  'leshy': { nome: '🃏 Raízes do Leshy', desc: 'raízes que prendem mortos invocados e machucam o chefe' },
+  'wendigo': { nome: '🐺 Frio do Wendigo', desc: 'dano de gelo que pode congelar o chefe e apaga fogo' },
+  'demonio-fome': { nome: '😈 Fome', desc: 'morde o chefe e te cura com o sangue dele' },
+  'ceifador': { nome: '💀 Ceifa', desc: 'ceifa mortos invocados e executa chefe com HP baixo' },
+  'olho-vazio': { nome: '👁️ Olhar do Vazio', desc: 'dano do vazio que ignora o escudo do chefe' },
+  'boneco': { nome: '🧟 Maldição Invertida', desc: 'amaldiçoa o chefe: dano dele cai 25% na rodada' },
+};
+function esquivaPetsBatalha(jog) {
+  const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15 };
+  try {
+    for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
+      if (chances[id] && Math.random() < Math.min(0.6, bonusPetAnomalia(jog, id, chances[id]))) {
+        const it = LOJA_ANOMALIA.find((x) => x.id === id);
+        return `\n${HABILIDADES_PET_BATALHA[id].nome}! Seu ${it?.nome || id} te tirou do golpe do chefe!`;
+      }
+    }
+  } catch {}
+  return '';
+}
+function absorverEscudoJogador(estado, dano) {
+  if (!estado || !(estado.escudoJogador > 0) || dano <= 0) return { dano, texto: '' };
+  const absorvido = Math.min(estado.escudoJogador, dano);
+  estado.escudoJogador -= absorvido;
+  return { dano: Math.max(0, dano - absorvido), texto: `\n🛡️ O escudo dos seus pets absorveu *${absorvido}* do golpe!${estado.escudoJogador > 0 ? ` (escudo: ${estado.escudoJogador})` : ''}` };
+}
+function absorverMinions(estado, dano) {
+  if (!estado || !(estado.minionsHp > 0) || dano <= 0) return { dano, texto: '' };
+  const absorvido = Math.min(estado.minionsHp, dano);
+  estado.minionsHp -= absorvido;
+  let texto = `\n💀 Os mortos invocados absorveram *${absorvido}* do seu dano!`;
+  if (estado.minionsHp <= 0) { estado.minionsQtd = 0; texto += ' Você limpou todos os mortos!'; }
+  return { dano: Math.max(0, dano - absorvido), texto };
+}
+// Habilidades dos pets na rodada. luta: { hpJog, hpJogMax, hpBoss, hpBossMax,
+// escudo, atacou } — devolve valores atualizados e texto com cada habilidade.
+function habilidadePetsRodada(jog, estado, luta) {
+  let texto = '';
+  let { hpJog, hpBoss, escudo } = luta;
+  const hpJogMax = luta.hpJogMax || 200;
+  const hpBossMax = luta.hpBossMax || hpBoss;
+  try {
+    for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
+      if (hpJog <= 0) break;
+      const hab = HABILIDADES_PET_BATALHA[id];
+      if (!hab) continue;
+      const escala = bonusPetAnomalia(jog, id, 1); // shiny/nivel
+      const rolar = (chance) => Math.random() < Math.min(0.85, chance * escala);
+      const danoExtra = (base) => Math.max(1, Math.round(base * escala));
+      if (id === 'fantasminha' && rolar(0.4)) { const c = Math.max(2, Math.round(hpJogMax * 0.03 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n👻 *Toque Espectral!* Seu Fantasminha te curou *+${c} HP*!`; }
+      else if (id === 'huggy' && rolar(0.35)) { const c = Math.max(2, Math.round(hpJogMax * 0.03 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n👹 *Abraço Apertado!* Seu Huggy Wuggy te abraçou e curou *+${c} HP*!`; }
+      else if (id === 'polvo' && rolar(0.4)) { const c = Math.max(2, Math.round(hpJogMax * 0.025 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🐙 *Tentáculos Curandeiros!* Seu Polvo do Abismo te curou *+${c} HP*!`; if (estado.efeitos.veneno) { delete estado.efeitos.veneno; texto += ' E sugou todo o veneno!'; } }
+      else if (id === 'peixe-abissal' && rolar(0.4)) { const c = Math.max(2, Math.round(hpJogMax * 0.025 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🐟 *Água do Abismo!* Seu Peixe Abissal te curou *+${c} HP*!`; if (estado.efeitos.queimadura) { delete estado.efeitos.queimadura; texto += ' E apagou a queimadura!'; } if (estado.efeitos.veneno) { delete estado.efeitos.veneno; texto += ' E lavou o veneno!'; } }
+      else if (id === 'haruzinho' && rolar(0.45)) { const e = Math.max(5, Math.round(hpJogMax * 0.08 * escala)); estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.25), (estado.escudoJogador || 0) + e); texto += `\n⛓️ *Correntes do Guardião!* Seu Haruzinho levantou um escudo de correntes (*+${e}* de absorção)!`; if ((estado.minionsHp || 0) > 0) { const d = danoExtra(20); estado.minionsHp = Math.max(0, estado.minionsHp - d); if (!estado.minionsHp) estado.minionsQtd = 0; texto += ` E prendeu os mortos invocados (-${d} HP deles)!`; } }
+      else if (id === 'freddy' && rolar(0.4)) { const e = Math.max(5, Math.round(hpJogMax * 0.06 * escala)); estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.25), (estado.escudoJogador || 0) + e); texto += `\n🐻 *Vigia da Noite!* Seu Freddy levantou um escudo (*+${e}* de absorção)!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'pavao' && rolar(0.35)) { estado.chefeFraco = 0.7; texto += `\n🦚 *Cauda Hipnótica!* Seu Pavão Real distraiu o chefe — dano dele cai 30% nesta rodada!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'boneco' && rolar(0.35)) { estado.chefeFraco = Math.min(estado.chefeFraco || 1, 0.75); texto += `\n🧟 *Maldição Invertida!* Seu Boneco Amaldiçoado amaldiçoou o chefe — dano dele cai 25% nesta rodada!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'slender' && rolar(0.25)) { estado.chefePerdeTurno = true; texto += `\n🎩 *Presença do Slender!* O chefe travou olhando pro seu Slender Man e vai perder o ataque!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'dino' && rolar(0.45)) { const d = danoExtra(16); let resto = d; if ((estado.minionsHp || 0) > 0) { const a = Math.min(estado.minionsHp, resto); estado.minionsHp -= a; resto -= a; if (!estado.minionsHp) estado.minionsQtd = 0; } if (resto > 0 && escudo > 0) { const a = Math.min(escudo, resto); escudo -= a; resto -= a; } hpBoss -= resto; texto += `\n🦕 *Pisada Ancestral!* Seu Dino Ancestral pisou em área: *${d}* de dano${estado.minionsHp >= 0 && d !== resto ? ' quebrando escudo/mortos' : ''} no chefe!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'leshy' && rolar(0.4)) { const d = danoExtra(14); if ((estado.minionsHp || 0) > 0) { estado.minionsHp = Math.max(0, estado.minionsHp - d); if (!estado.minionsHp) estado.minionsQtd = 0; texto += `\n🃏 *Raízes do Leshy!* Raízes prenderam os mortos invocados (-${d} HP deles)!`; } else { hpBoss -= d; texto += `\n🃏 *Raízes do Leshy!* Raízes apertaram o chefe: *-${d} HP*!`; } }
+      else if (luta.atacou && hpBoss > 0 && id === 'ceifador' && rolar(0.45)) { if ((estado.minionsHp || 0) > 0) { const d = danoExtra(30); estado.minionsHp = Math.max(0, estado.minionsHp - d); if (!estado.minionsHp) estado.minionsQtd = 0; texto += `\n💀 *Ceifa!* Seu Ceifador ceifou os mortos invocados (-${d} HP deles)!`; } else if (hpBoss <= hpBossMax * 0.35) { const d = danoExtra(28); hpBoss -= d; texto += `\n💀 *Ceifa!* Seu Ceifador executou o chefe enfraquecido: *-${d} HP*!`; } }
+      else if (luta.atacou && hpBoss > 0 && (id === 'pyramid' || id === 'scp096') && hpBoss <= hpBossMax * 0.35 && rolar(0.5)) { const d = danoExtra(26); hpBoss -= d; texto += `\n${id === 'pyramid' ? '🎭 *Julgamento!* Seu Pyramid Head julgou o chefe enfraquecido' : '👁️ *Fúria do 096!* Seu SCP-096 surtou no chefe enfraquecido'}: *-${d} HP*!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'lobo' && rolar(0.45)) { estado.chefeDot = { dano: danoExtra(8), turnos: 3, nome: 'O sangramento do seu Lobo Sombrio', icone: '🐺' }; texto += `\n🐺 *Mordida Sangrenta!* Seu Lobo Sombrio deixou o chefe sangrando (*-${estado.chefeDot.dano} HP*/rodada)!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'xeno' && rolar(0.45)) { estado.chefeDot = { dano: danoExtra(10), turnos: 3, nome: 'O ácido do seu Xenomorfo', icone: '👽' }; if (escudo > 0) escudo = Math.max(0, escudo - danoExtra(15)); texto += `\n👽 *Ácido Xenomorfo!* Ácido derretendo o chefe (*-${estado.chefeDot.dano} HP*/rodada) e o escudo dele!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'wendigo' && rolar(0.4)) { const d = danoExtra(16); hpBoss -= d; texto += `\n🐺 *Frio do Wendigo!* Dano de gelo no chefe: *-${d} HP*!`; if (Math.random() < 0.3) { estado.chefePerdeTurno = true; texto += ' E o chefe congelou — vai perder o ataque!'; } if (estado.efeitos.queimadura) { delete estado.efeitos.queimadura; texto += ' O frio apagou sua queimadura!'; } }
+      else if (luta.atacou && hpBoss > 0 && id === 'herobrine' && rolar(0.4)) { const d = danoExtra(20); hpBoss -= d; texto += `\n🕷️ *Raio do Herobrine!* Um raio caiu no chefe: *-${d} HP*!`; }
+      else if (luta.atacou && hpBoss > 0 && (id === 'olho-vazio' || id === 'entidade-br') && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; texto += `\n${id === 'olho-vazio' ? '👁️ *Olhar do Vazio!* Seu Olho do Vazio' : '🟨 *Dano do Vazio!* Sua Entidade dos Backrooms'} machucou o chefe ignorando o escudo: *-${d} HP*!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'demonio-fome' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; const c = Math.round(d * 0.75); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n😈 *Fome!* Seu Demônio da Fome mordeu o chefe (*-${d} HP*) e te curou com o sangue dele (*+${c} HP*)!`; }
+    }
+  } catch {}
+  return { texto, hpJog, hpBoss, escudo };
+}
+// Estado de batalha das ondas: efeitos no jogador persistem entre ondas
+// (veneno/queimadura nao somem so porque o monstro caiu), habilidades trocam
+// a cada inimigo. Monstro normal tem habilidade leve pelo tema.
+function estadoHabOndas(est) {
+  if (!est.habBatalha) est.habBatalha = { turno: 0, efeitos: {}, furiaAvisada: false, minionsHp: 0, minionsQtd: 0, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, inimigoNome: null, habilidades: [] };
+  const e = est.habBatalha;
+  if (e.inimigoNome !== est.inimigo.nome || e.ondaHab !== est.onda) {
+    e.inimigoNome = est.inimigo.nome; e.ondaHab = est.onda;
+    e.habilidades = est.inimigo.chefe ? habilidadesDoChefe(est.inimigo) : [habilidadeMonstroOnda(est.inimigo.nome)];
+    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false;
+  }
+  if (!e.efeitos) e.efeitos = {};
+  return e;
+}
 function textoEstadoOnda(est) {
   const ini = est.inimigo;
   return [
@@ -3655,6 +4019,7 @@ function textoEstadoOnda(est) {
     `${ini.nome} (nível ~${ini.nivel})`,
     `💀 HP dele: *${Math.max(0, ini.hp)}/${ini.hpMax}*${ini.escudo > 0 ? ` · 🌑 Escudo: *${ini.escudo}*` : ''} · 💥 Dano: *${ini.danoMin}-${ini.danoMax}*`,
     `❤️ Seu HP: *${Math.max(0, est.hpJog)}/${est.hpMax}* · ⚔️ Atk *${est.ataque}* · 🛡️ Def *${est.defesa}* · 🎯 Crit *${est.critico}%*`,
+    ini.chefe ? `👹 *Habilidade do chefe:* ${textoHabilidadesChefe(ini)}${textoEfeitosAtivosChefe(est.habBatalha)}` : `👾 *Habilidade:* ${HABILIDADES_CHEFE[habilidadeMonstroOnda(ini.nome)].nome} (${HABILIDADES_CHEFE[habilidadeMonstroOnda(ini.nome)].desc})${textoEfeitosAtivosChefe(est.habBatalha)}`,
     `🎒 Acumulado da corrida: 🪙 *${est.acumuladoMoedas.toLocaleString('pt-BR')} moedas*${est.acumuladoGold ? ` + 🌟 *${est.acumuladoGold} Gold*` : ''} · ⭐ XP já ganho: *${est.xpGanho}*`,
     '',
     ...(est.modo === 'escolha'
@@ -3690,6 +4055,9 @@ function executarTurnoOndas(jog, est, acao) {
   const stats = estatisticasRpg(jog);
   est.ataque = stats.ataque; est.defesa = stats.defesa; est.critico = stats.critico;
   let texto = '';
+  const estadoHabOd = estadoHabOndas(est);
+  texto += curarEfeitoChefe(jog, estadoHabOd).replace(/^\n/, '');
+  const multCuraOd = estadoHabOd?.efeitos?.maldicao ? 0.5 : 1;
   if (acao === '1') {
     let dano = Math.max(1, Math.round(stats.ataque * (0.85 + Math.random() * 0.35)));
     const crit = Math.random() * 100 < stats.critico;
@@ -3702,40 +4070,66 @@ function executarTurnoOndas(jog, est, acao) {
     dano += bonusEquipRpgAnomalia(jog).danoChefe;
     const habDano = bonusHabilidadeClasse(jog, 'dano');
     if (habDano > 0) dano += Math.round(dano * habDano / 100);
-    texto = `⚔️ Você atacou com *${dano}* de dano${crit ? ' 💥 *CRÍTICO!*' : ''}${pets.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${pets.texto} (total +${pets.dano})` : ''}${mitOd.nomes.length ? `\n${mitOd.nomes.join(' + ')} lutou junto: +${mitOd.danoOndas} de dano!` : ''}`;
-    if ((est.inimigo.escudo || 0) > 0) {
+    let notaEfeitoOd = '';
+    if (estadoHabOd.efeitos.medo && Math.random() < 0.4) { dano = pets.dano; notaEfeitoOd = '\n😱 Você travou de *MEDO* e perdeu o golpe! Só seus pets atacaram.'; }
+    else if (estadoHabOd.efeitos.choque && Math.random() < 0.5) { dano = pets.dano; notaEfeitoOd = '\n⚡ Você travou com o *choque* e perdeu o golpe! Só seus pets atacaram.'; }
+    else {
+      if (estadoHabOd.efeitos.maldicao) { dano = pets.dano + Math.max(1, Math.round((dano - pets.dano) * 0.6)); notaEfeitoOd += '\n💀 A *Maldição* enfraqueceu seu golpe (-40%)!'; }
+      if (estadoHabOd.efeitos.congelado) { dano = pets.dano + Math.max(1, Math.round((dano - pets.dano) * 0.7)); notaEfeitoOd += '\n❄️ *Congelado*: seu golpe saiu fraco (-30%)!'; }
+    }
+    texto += `${texto ? '\n' : ''}⚔️ Você atacou com *${dano}* de dano${crit && !notaEfeitoOd.includes('perdeu o golpe') ? ' 💥 *CRÍTICO!*' : ''}${pets.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${pets.texto} (total +${pets.dano})` : ''}${mitOd.nomes.length && !notaEfeitoOd.includes('perdeu o golpe') ? `\n${mitOd.nomes.join(' + ')} lutou junto: +${mitOd.danoOndas} de dano!` : ''}${notaEfeitoOd}`;
+    const absMinOd = absorverMinions(estadoHabOd, dano); dano = absMinOd.dano; texto += absMinOd.texto;
+    if ((est.inimigo.escudo || 0) > 0 && dano > 0) {
       const absorvido = Math.min(est.inimigo.escudo, dano);
       est.inimigo.escudo -= absorvido;
       est.inimigo.hp -= Math.max(0, dano - absorvido);
       texto += `\n🌑 O escudo de trevas absorveu *${absorvido}*! (escudo: ${est.inimigo.escudo})`;
     } else est.inimigo.hp -= dano;
+    if (estadoHabOd?.habilidades?.includes('espinhos') && est.inimigo.hp > 0 && dano > 0) {
+      const espinhosOd = Math.min(30, Math.max(1, Math.round(dano * 0.25)));
+      est.hpJog -= espinhosOd;
+      texto += `\n🌵 Os *Espinhos* de ${est.inimigo.nome} devolveram *${espinhosOd}* de dano em você!`;
+    }
     if (LOJA_RPG[jog.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && est.hpJog > 0) {
-      est.hpJog = Math.min(est.hpMax, est.hpJog + 8);
-      texto += `\n🩸 Sua espada roubou vida (+8 HP)!`;
+      const rouboOd = Math.max(1, Math.round(8 * multCuraOd));
+      est.hpJog = Math.min(est.hpMax, est.hpJog + rouboOd);
+      texto += `\n🩸 Sua espada roubou vida (+${rouboOd} HP)!`;
     }
     if (temLojaAnomalia(jog, 'exclusivos', 'lamina') && est.hpJog > 0) {
-      est.hpJog = Math.min(est.hpMax, est.hpJog + 12);
-      texto += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue da anomalia (+12 HP)!`;
+      const rouboLamOd = Math.max(1, Math.round(12 * multCuraOd));
+      est.hpJog = Math.min(est.hpMax, est.hpJog + rouboLamOd);
+      texto += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue da anomalia (+${rouboLamOd} HP)!`;
     }
   } else {
-    const cura = Math.max(5, Math.round(est.hpMax * 0.06));
+    const cura = Math.max(3, Math.round(est.hpMax * 0.06 * multCuraOd));
     est.hpJog = Math.min(est.hpMax, est.hpJog + cura);
-    texto = `🛡️ Você se defendeu e recuperou *${cura} HP*!`;
+    texto += `${texto ? '\n' : ''}🛡️ Você se defendeu e recuperou *${cura} HP*!${multCuraOd < 1 ? ' (💀 Maldição cortou sua cura pela metade)' : ''}`;
   }
-  if (est.inimigo.hp > 0) {
+  if (est.hpJog > 0) {
+    const habPetsOd = habilidadePetsRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1' });
+    est.hpJog = habPetsOd.hpJog; est.inimigo.hp = habPetsOd.hpBoss; est.inimigo.escudo = habPetsOd.escudo; texto += habPetsOd.texto;
+  }
+  let danoCausadoOd = 0;
+  if (est.inimigo.hp > 0 && est.hpJog > 0) {
     const habEsquiva = bonusHabilidadeClasse(jog, 'esquiva');
-    if (habEsquiva > 0 && Math.random() < habEsquiva / 100) {
+    const esquivaPetOd = esquivaPetsBatalha(jog);
+    if (estadoHabOd.chefePerdeTurno) { estadoHabOd.chefePerdeTurno = false; texto += `\n🎩 ${est.inimigo.nome} travou e *perdeu o ataque*!`; }
+    else if (habEsquiva > 0 && Math.random() < habEsquiva / 100) {
       texto += `\n💨 Você desviou do golpe de ${est.inimigo.nome}!`;
-    } else {
+    } else if (esquivaPetOd) { texto += esquivaPetOd; } else {
       let danoIni = est.inimigo.danoMin + Math.floor(Math.random() * (est.inimigo.danoMax - est.inimigo.danoMin + 1));
+      const multFuriaOd = multiplicadorFuriaChefe(estadoHabOd, est.inimigo.hp, est.inimigo.hpMax);
+      if (multFuriaOd > 1) { danoIni = Math.round(danoIni * multFuriaOd); if (!estadoHabOd.furiaAvisada) { estadoHabOd.furiaAvisada = true; texto += `\n🔥 *FÚRIA!* ${est.inimigo.nome} tá quase caindo e bateu *50% mais forte*!`; } }
       danoIni = Math.max(1, danoIni - Math.floor(stats.defesa * 0.35));
       const habReducao = bonusHabilidadeClasse(jog, 'reducao');
       if (habReducao > 0) danoIni = Math.max(1, Math.round(danoIni * (1 - habReducao / 100)));
       if (acao === '2') danoIni = Math.max(1, Math.floor(danoIni * 0.3));
+      if (estadoHabOd.chefeFraco) { danoIni = Math.max(1, Math.round(danoIni * estadoHabOd.chefeFraco)); estadoHabOd.chefeFraco = 0; }
       if (temPetAtivoAnomalia(jog, 'sombra-eterna')) { const absorvidoSombra = Math.floor(danoIni * 0.25); if (absorvidoSombra > 0) { danoIni = Math.max(1, danoIni - absorvidoSombra); texto += `\n👤 Sua *Sombra Eterna* absorveu *${absorvidoSombra}* do golpe!`; } }
       const mitAbsOd = bonusMiticosExclusivos(jog);
       if (mitAbsOd.absorcao > 0) { const absorvidoMit = Math.floor(danoIni * mitAbsOd.absorcao); if (absorvidoMit > 0) { danoIni = Math.max(1, danoIni - absorvidoMit); texto += `\n${mitAbsOd.nomes.join(' + ')} absorveu *${absorvidoMit}* do golpe!`; } }
-      est.hpJog -= danoIni;
+      const absEscOd = absorverEscudoJogador(estadoHabOd, danoIni); danoIni = absEscOd.dano; texto += absEscOd.texto;
+      est.hpJog -= danoIni; danoCausadoOd = danoIni;
       texto += `\n💥 ${est.inimigo.nome} revidou com *${danoIni}* de dano!`;
       const habReflexao = bonusHabilidadeClasse(jog, 'reflexao');
       if (habReflexao > 0 && danoIni > 0) {
@@ -3744,10 +4138,17 @@ function executarTurnoOndas(jog, est, acao) {
         texto += `\n⚫ *Reflexão de Vetores!* O golpe voltou pra ${est.inimigo.nome}: *-${refletido} HP*!`;
       }
     }
-    const habRegen = bonusHabilidadeClasse(jog, 'regen');
+    const habRegen = Math.round(bonusHabilidadeClasse(jog, 'regen') * multCuraOd);
     if (habRegen > 0 && est.hpJog > 0) {
       est.hpJog = Math.min(est.hpMax, est.hpJog + habRegen);
       texto += `\n💚 Sua habilidade regenerou *${habRegen} HP*!`;
+    }
+    if (est.inimigo.hp > 0 && est.hpJog > 0) {
+      const habOd = habilidadeChefeRodada(jog, est.inimigo, estadoHabOd, { hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, danoCausado: danoCausadoOd, hpJogMax: est.hpMax, intensidade: est.inimigo.chefe ? 1 : 0.45 });
+      est.inimigo.hp = habOd.hpBoss; est.inimigo.escudo = habOd.escudo; texto += habOd.texto;
+      if (habOd.danoJogador > 0) { const absHabOd = absorverEscudoJogador(estadoHabOd, habOd.danoJogador); texto += absHabOd.texto; est.hpJog -= absHabOd.dano; }
+      const tickOd = tickEfeitosChefe(estadoHabOd, est.hpJog);
+      est.hpJog -= tickOd.dano; texto += tickOd.texto;
     }
   }
   if (est.hpJog <= 0) return { texto, morreu: true, venceu: false };
@@ -8157,7 +8558,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       classe: /\bclasse|accelerator|krampus|rolar/.test(t),
       exclusivo: /exclusiv|coroa do rei|lamina da entidade|dragao sombrio|unico no mundo|item mais forte|mais forte do jogo/.test(t),
       ondas: /\bondas?\b/.test(t),
-      chefe: /\bchefe\b|\bboss\b|chefao/.test(t),
+      chefe: /\bchefe\b|\bboss\b|chefao|magia negra|necromancia|habilidade do chefe|habilidade do pet|efeito negativo|dreno|vampirismo|furia do chefe|congelado|envenenado|queimando/.test(t),
       enigma: /enigma/.test(t),
       labirinto: /labirinto|final bom|backrooms|escape|escapar/.test(t),
       lendaria: /lendaria|portal dourado/.test(t),
@@ -8257,10 +8658,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Sangue/Cósmica); melhor armadura/espada que tiver; exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha.`);
+      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Sangue/Cósmica); melhor armadura/espada que tiver; exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender), dano elemental (Wendigo gelo/Herobrine raio), sangramento/ácido (Lobo/Xenomorfo), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Gato 50%/SCP-173 60%/Sombra 75%/Bullet 25%). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida).');
+      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, SCP-173 60%, Gato Preto 50%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender), elemental (Wendigo/Herobrine), sangramento/ácido (Lobo/Xenomorfo), área nos mortos (Dino/Leshy/Ceifador), execução (Ceifador/Pyramid/SCP-096), vampirismo do Demônio da Fome. Accelerator reflete golpe, mas não cancela magia negra.');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo; classe Misaki (+30%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha somam fixo; aura Arco-Íris +1.000. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -13285,10 +13686,10 @@ async function iniciar() {
           chf.bossDanoMin = Math.round(chf.boss.danoMin * (1 + niveisAcimaCh * 0.10));
           chf.bossDanoMax = Math.round(chf.boss.danoMax * (1 + niveisAcimaCh * 0.10));
           chf.bonusPremioCh = niveisAcimaCh * 10; // % a mais de premio
-          chf.escolha = false; chf.hpBoss = chf.bossHpTotal; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = chf.boss.escudo || 0; chf.ts = Date.now();
+          chf.escolha = false; chf.hpBoss = chf.bossHpTotal; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = chf.boss.escudo || 0; chf.habChefe = novoEstadoHabChefe(chf.boss); chf.ts = Date.now();
           try { const jogE = jogadorRpg(RPG, remetente); jogE.anomaliaChefeDia = dataHojeAnomalia(); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           let habInicio = null; try { habInicio = textoHabilidadeClasse(jogadorRpg(RPG, remetente)); } catch {}
-          await sock.sendMessage(chatId, { text: `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*${chf.bonusPremioCh ? ` (ele sentiu seu poder e ficou mais forte! Prêmio +${chf.bonusPremioCh}%)` : ''}. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*${chf.bonusPremioCh ? ` (ele sentiu seu poder e ficou mais forte! Prêmio +${chf.bonusPremioCh}%)` : ''}. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n👹 *Habilidade dele:* ${textoHabilidadesChefe(chf.boss)}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (tCh === '2') {
@@ -13313,14 +13714,16 @@ async function iniciar() {
       }
       if (chf && !chf.escolha && /^[123]$/.test(tCh) && Date.now() - chf.ts < 30 * 60000) {
         const jogCh = jogadorRpg(RPG, remetente);
+        const estadoHabCh = estadoHabChefe(chf, chf.boss);
+        const multCuraCh = estadoHabCh.efeitos.maldicao ? 0.5 : 1;
         const mitCh = bonusMiticosExclusivos(jogCh);
         const bonusCh = mitCh.danoChefe + (temLojaAnomalia(jogCh, 'exclusivos', 'lanterna-negra') ? 15 : 0);
-        let danoCh = 0, textoCh = '';
-        if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh = `⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
-        else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh = chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`; }
-        else { textoCh = `🛡️ Você se defendeu!`; }
+        let danoCh = 0, petsDanoCh = 0, textoCh = curarEfeitoChefe(jogCh, estadoHabCh).replace(/^\n/, '');
+        if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh += `${textoCh ? '\n' : ''}⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
+        else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh += `${textoCh ? '\n' : ''}` + (chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`); }
+        else { textoCh += `${textoCh ? '\n' : ''}🛡️ Você se defendeu!`; }
         if (danoCh > 0 && mitCh.nomes.length) textoCh += ` ${mitCh.nomes.join(' + ')} bateu junto (+${mitCh.danoChefe})!`;
-        if (danoCh > 0) { const petsCh = ataquePetsBatalha(jogCh); if (petsCh.dano > 0) { danoCh += petsCh.dano; textoCh += `\n🐾 Seus pets atacaram o chefe junto: ${petsCh.texto} (total +${petsCh.dano})!`; } }
+        if (danoCh > 0) { const petsCh = ataquePetsBatalha(jogCh); if (petsCh.dano > 0) { petsDanoCh = petsCh.dano; danoCh += petsCh.dano; textoCh += `\n🐾 Seus pets atacaram o chefe junto: ${petsCh.texto} (total +${petsCh.dano})!`; } }
         if (danoCh > 0 && auraAtiva(jogCh)?.danoChefe) { danoCh += auraAtiva(jogCh).danoChefe; textoCh += ` ✨ Sua ${auraAtiva(jogCh).nome} queimou o chefe (+${auraAtiva(jogCh).danoChefe})!`; }
         if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
@@ -13330,6 +13733,13 @@ async function iniciar() {
         if (danoCh > 0 && habDanoCh > 0) { const addHabD = Math.round(danoCh * habDanoCh / 100); danoCh += addHabD; textoCh += ` ✨ Sua habilidade somou +${addHabD} de dano!`; }
         const habExecCh = efeitosHabilidadeClasse(jogCh).find((e) => e.tipo === 'execucao');
         if (danoCh > 0 && habExecCh && chf.hpBoss > 0 && chf.hpBoss / (chf.bossHpTotal || chf.boss.hp) <= (habExecCh.limiar || 25) / 100) { const addHabE = Math.round(danoCh * (habExecCh.valor || 50) / 100); danoCh += addHabE; textoCh += ` 💀 *${CLASSES_RPG[jogCh.classe]?.habilidade || 'Execução'}!* +${addHabE} de dano!`; }
+        if (danoCh > 0 && estadoHabCh.efeitos.medo && Math.random() < 0.4) { danoCh = petsDanoCh; textoCh += `\n😱 Você travou de *MEDO* e perdeu o golpe! Só seus pets atacaram.`; }
+        else if (danoCh > 0 && estadoHabCh.efeitos.choque && Math.random() < 0.5) { danoCh = petsDanoCh; textoCh += `\n⚡ Você travou com o *choque* e perdeu o golpe! Só seus pets atacaram.`; }
+        else if (danoCh > 0) {
+          if (estadoHabCh.efeitos.maldicao) { danoCh = petsDanoCh + Math.max(1, Math.round((danoCh - petsDanoCh) * 0.6)); textoCh += `\n💀 A *Maldição* enfraqueceu seu golpe (-40%)!`; }
+          if (estadoHabCh.efeitos.congelado) { danoCh = petsDanoCh + Math.max(1, Math.round((danoCh - petsDanoCh) * 0.7)); textoCh += `\n❄️ *Congelado*: seu golpe saiu fraco (-30%)!`; }
+        }
+        const absMinCh = absorverMinions(estadoHabCh, danoCh); danoCh = absMinCh.dano; textoCh += absMinCh.texto;
         if ((chf.escudo || 0) > 0 && danoCh > 0) {
           const danoEsc = danoCh * (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw') ? 2 : 1);
           const absorvido = Math.min(chf.escudo, danoEsc);
@@ -13337,21 +13747,33 @@ async function iniciar() {
           chf.hpBoss -= Math.max(0, danoCh - absorvido);
           textoCh += `\n🌑 O escudo de trevas absorveu *${absorvido}* de dano! (escudo: ${chf.escudo})`;
         } else chf.hpBoss -= danoCh;
+        if (estadoHabCh.habilidades.includes('espinhos') && chf.hpBoss > 0 && danoCh > 0) { const espinhosCh = Math.min(30, Math.max(1, Math.round(danoCh * 0.25))); chf.hpJog -= espinhosCh; textoCh += `\n🌵 Os *Espinhos* do chefe devolveram *${espinhosCh}* de dano em você!`; }
+        if (chf.hpJog > 0) {
+          const habPetsCh = habilidadePetsRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3' });
+          chf.hpJog = habPetsCh.hpJog; chf.hpBoss = habPetsCh.hpBoss; chf.escudo = habPetsCh.escudo; textoCh += habPetsCh.texto;
+        }
         let danoBoss = 0;
-        if (chf.hpBoss > 0) {
-          if (chf.boss.membros && tCh === '2' && Math.random() < 0.4) { textoCh += `\n🪚 Você cortou a perna dele — o chefe ficou atordoado e não revidou!`; }
+        if (chf.hpBoss > 0 && chf.hpJog > 0) {
+          const esquivaPetCh = esquivaPetsBatalha(jogCh);
+          if (estadoHabCh.chefePerdeTurno) { estadoHabCh.chefePerdeTurno = false; textoCh += `\n🎩 O chefe travou e *perdeu o ataque*!`; }
+          else if (chf.boss.membros && tCh === '2' && Math.random() < 0.4) { textoCh += `\n🪚 Você cortou a perna dele — o chefe ficou atordoado e não revidou!`; }
           else if (tCh === '2' && Math.random() < 0.5) { textoCh += `\n💨 Você foi rápido demais — o chefe errou o ataque!`; }
           else {
             const habEsquivaCh = bonusHabilidadeClasse(jogCh, 'esquiva');
             if (habEsquivaCh > 0 && Math.random() < habEsquivaCh / 100) { textoCh += `\n💨 Você desviou do golpe do chefe!`; }
+            else if (esquivaPetCh) { textoCh += esquivaPetCh; }
             else {
               danoBoss = (chf.bossDanoMin || chf.boss.danoMin) + Math.floor(Math.random() * ((chf.bossDanoMax || chf.boss.danoMax) - (chf.bossDanoMin || chf.boss.danoMin) + 1));
+              const multFuriaCh = multiplicadorFuriaChefe(estadoHabCh, chf.hpBoss, chf.bossHpTotal || chf.boss.hp);
+              if (multFuriaCh > 1) { danoBoss = Math.round(danoBoss * multFuriaCh); if (!estadoHabCh.furiaAvisada) { estadoHabCh.furiaAvisada = true; textoCh += `\n🔥 *FÚRIA!* O chefe tá quase caindo e bateu *50% mais forte*!`; } }
               if (bEqCh.reducaoChefe > 0) { danoBoss = Math.max(1, danoBoss - bEqCh.reducaoChefe); textoCh += ` 🛡️ Sua ${bEqCh.nomeArmadura} absorveu parte do golpe!`; }
               const habReducaoCh = bonusHabilidadeClasse(jogCh, 'reducao');
               if (habReducaoCh > 0) { danoBoss = Math.max(1, Math.round(danoBoss * (1 - habReducaoCh / 100))); textoCh += ` ✨ Sua habilidade reduziu o dano!`; }
               if (temPetAtivoAnomalia(jogCh, 'sombra-eterna')) { const absorvidoSombraCh = Math.floor(danoBoss * 0.25); if (absorvidoSombraCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoSombraCh); textoCh += ` 👤 Sua *Sombra Eterna* absorveu *${absorvidoSombraCh}* do golpe do chefe!`; } }
               if (mitCh.absorcao > 0) { const absorvidoMitCh = Math.floor(danoBoss * mitCh.absorcao); if (absorvidoMitCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoMitCh); textoCh += ` ${mitCh.nomes.join(' + ')} absorveu *${absorvidoMitCh}* do golpe do chefe!`; } }
-              if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 5); }
+              if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + Math.max(2, Math.round(5 * multCuraCh))); }
+              if (estadoHabCh.chefeFraco) { danoBoss = Math.max(1, Math.round(danoBoss * estadoHabCh.chefeFraco)); estadoHabCh.chefeFraco = 0; }
+              const absEscCh = absorverEscudoJogador(estadoHabCh, danoBoss); danoBoss = absEscCh.dano; textoCh += absEscCh.texto;
               chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`;
               const habReflexaoCh = bonusHabilidadeClasse(jogCh, 'reflexao');
               if (habReflexaoCh > 0 && danoBoss > 0) {
@@ -13363,14 +13785,19 @@ async function iniciar() {
           }
         }
         // Habilidade da classe: regeneração por rodada (só enquanto os dois estão de pé).
-        if (LOJA_RPG[jogCh.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 8); textoCh += `\n🩸 Sua ${LOJA_RPG[jogCh.equipamentos.arma].nome} roubou vida do chefe (+8 HP)!`; }
-        if (temLojaAnomalia(jogCh, 'exclusivos', 'lamina') && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + 15); textoCh += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue do chefe (+15 HP)!`; }
-        const habRegenCh = bonusHabilidadeClasse(jogCh, 'regen');
+        if (LOJA_RPG[jogCh.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboCh = Math.max(1, Math.round(8 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboCh); textoCh += `\n🩸 Sua ${LOJA_RPG[jogCh.equipamentos.arma].nome} roubou vida do chefe (+${rouboCh} HP)!`; }
+        if (temLojaAnomalia(jogCh, 'exclusivos', 'lamina') && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboLamCh = Math.max(1, Math.round(15 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboLamCh); textoCh += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue do chefe (+${rouboLamCh} HP)!`; }
+        const habRegenCh = Math.round(bonusHabilidadeClasse(jogCh, 'regen') * multCuraCh);
         if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
-        // Aura amaldicoada: 20% de chance por rodada de te tirar HP ou curar o chefe.
-        if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogCh, 'anulacursed') <= 0 && !(mitCh.anulaCursed > 0 && Math.random() < mitCh.anulaCursed) && !(temPetAtivoAnomalia(jogCh, 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogCh, 'sombra-eterna', 0.75))) && chf.hpBoss > 0 && chf.hpJog > 0 && Math.random() < 0.2) {
-          if (Math.random() < 0.5) { chf.hpJog -= 10; textoCh += `\n💀 A maldição do chefe te atingiu! Você perdeu *10 HP*!`; }
-          else { chf.hpBoss = Math.min(chf.bossHpTotal || chf.boss.hp, chf.hpBoss + 12); textoCh += `\n💀 O chefe se alimentou da maldição e recuperou *12 HP*!`; }
+        // Habilidade do chefe (magia negra/maldicao/medo/dreno/escudo/
+        // regeneracao) + tick dos efeitos ativos. Substitui a aura antiga
+        // de chefe amaldiçoado pra nao empilhar dois sistemas.
+        if (chf.hpBoss > 0 && chf.hpJog > 0) {
+          const habCh = habilidadeChefeRodada(jogCh, chf.boss, estadoHabCh, { hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, danoCausado: danoBoss, hpJogMax: chf.hpMax || 100 });
+          chf.hpBoss = habCh.hpBoss; chf.escudo = habCh.escudo; textoCh += habCh.texto;
+          if (habCh.danoJogador > 0) { const absHabCh = absorverEscudoJogador(estadoHabCh, habCh.danoJogador); textoCh += absHabCh.texto; chf.hpJog -= absHabCh.dano; }
+          const tickCh = tickEfeitosChefe(estadoHabCh, chf.hpJog);
+          chf.hpJog -= tickCh.dano; textoCh += tickCh.texto;
         }
         if (chf.hpBoss <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
@@ -13384,13 +13811,13 @@ async function iniciar() {
         if (chf.hpJog <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           let maldicaoDerrota = '';
-          if (chf.boss.amaldicoado && bonusHabilidadeClasse(jogadorRpg(RPG, remetente), 'anulacursed') <= 0 && !(bonusMiticosExclusivos(jogadorRpg(RPG, remetente)).anulaCursed > 0 && Math.random() < bonusMiticosExclusivos(jogadorRpg(RPG, remetente)).anulaCursed) && !(temPetAtivoAnomalia(jogadorRpg(RPG, remetente), 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogadorRpg(RPG, remetente), 'sombra-eterna', 0.75)))) {
+          if (chf.boss.amaldicoado && !protecaoEfeitoChefe(jogCh)) {
             try { const jD = jogadorRpg(RPG, remetente); jD.anomaliaLonga = { tipo: 'maldicao', ate: Date.now() + 3 * 24 * 60 * 60000 }; salvarRpg(CAMINHO_RPG, RPG); maldicaoDerrota = `\n\n🌑 *MALDIÇÃO!* O chefe amaldiçoado te marcou: por *3 dias* seus prêmios da anomalia caem 10%! Vê em #maldicao.`; } catch {}
           }
           await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU!* 💀\n\n${textoCh}\n\n${chf.boss.nome} te venceu dessa vez... Ele riu e sumiu na escuridão. Tenta de novo amanhã com #chefe 👻${maldicaoDerrota}` }, { quoted: msg }).catch(() => {});
           return;
         }
-        await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}/${chf.hpMax || 100}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}/${chf.hpMax || 100}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}${textoEfeitosAtivosChefe(estadoHabCh)}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
         return;
       } else if (chf && Date.now() - chf.ts >= 30 * 60000) apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
     }
@@ -15349,7 +15776,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let statsAn = null; try { statsAn = estatisticasRpg(jogAn); } catch {}
           const fracoAn = nivelAn < (bossAn.nivel || 1);
           guardarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, { boss: bossAn, escolha: true, ts: Date.now(), aleatorio: true });
-          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${bossAn.hp}* · 💥 Dano: *${bossAn.danoMin}-${bossAn.danoMax}* por golpe${bossAn.escudo ? ` · 🌑 Escudo de trevas: *${bossAn.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${bossAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${bossAn.premioGold} Gold* · 👑 Título: *${bossAn.titulo}*\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${bossAn.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`);
+          await responder(`🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${bossAn.hp}* · 💥 Dano: *${bossAn.danoMin}-${bossAn.danoMax}* por golpe${bossAn.escudo ? ` · 🌑 Escudo de trevas: *${bossAn.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${bossAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${bossAn.premioGold} Gold* · 👑 Título: *${bossAn.titulo}*\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(bossAn)}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${bossAn.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`);
           return;
         }
         const sorteioAn = Math.random();
@@ -16183,7 +16610,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const bEqB = bonusEquipRpgAnomalia(jogB);
         let habB = null; try { habB = textoHabilidadeClasse(jogB); } catch {}
         guardarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, { boss, escolha: true, ts: Date.now() });
-        await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${habB ? `\n${habB}` : ''}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`);
+        await responder(`👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${habB ? `\n${habB}` : ''}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(boss)}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`);
         return;
       }
       // #anomaliadupla — enigma em dupla.
@@ -22842,6 +23269,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '👹🖤 Agora cada CHEFE e MONSTRO tem suas próprias HABILIDADES pelo tema! Magia Negra, Necromancia (invoca mortos!), Fogo, Gelo, Veneno, Vampirismo, Raio, Maldição, Medo, Escudo, Fúria, Regeneração e Espinhos — no #chefe e nas #ondas. E cada PET também tem habilidade de batalha própria: cura, escudo, esquiva, distrair o chefe, dano elemental, área nos mortos invocados, execução e cancelar efeito — tudo aparecendo na mensagem da luta! Sem pet/classe/item que cancele ou cure o efeito do chefe, a chance de cair é alta 👻' },
           { data: '2026-12-14', texto: '🐾⚔️ Agora seus PETS LUTAM COM VOCÊ! Os 3 pets em uso atacam junto nas #ondas, no #chefe, no chefe mundial (#bater), na dungeon, no boss e no duelo — cada um com dano próprio por raridade, nível e shiny, aparecendo na mensagem da luta! Ativa os seus com #ativarpet' },
           { data: '2026-12-14', texto: '🧠 Agora eu ENTENDO do meu jogo! Pergunta pra mim no PV ou no grupo: "qual o melhor pet?", "qual pet devo comprar?", "qual a melhor armadura/espada/aura/classe?", "qual o melhor combo pras ondas?" — respondo com preço, efeito e recomendação pro seu saldo, sem inventar nada 👻🏮' },
           { data: '2026-12-14', texto: '♛🗡️🐉 Os exclusivos míticos foram REFORÇADOS pra valer o preço! *Coroa do Rei* (2,5 mi), *Lâmina da Entidade* (1,75 mi) e *Dragão Sombrio* (1,5 mi) agora são os itens mais fortes da Sants: enigmas/escapes/labirinto pagando dezenas de milhares, +lendária e drop, maldição anulada, entidade nunca rouba, chefe e ondas com dano/absorção enormes e prêmio do chefe maior. Vê na #lojaanomalia!' },
