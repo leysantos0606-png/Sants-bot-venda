@@ -10216,10 +10216,22 @@ function pessoasRpgIA() {
   }
   return [...new Set(grupos.values())].map((p) => {
     const st = p.jog.anomaliaStats || {};
+    const nome = rotuloPessoaJogoIA(p.ids);
+    // De quem é o registro — é isso que impede a IA de tomar o status
+    // do Haru/mestre/mãe/membro como se fosse dela (e vice-versa).
+    // Mestre/mãe ANTES do Haru: "Haruki" começa com "Haru" e o mestre
+    // não pode virar o irmão (nem cair fora do ranking como ele).
+    const tipo = nome.startsWith('Haruki') ? 'mestre'
+      : nome.startsWith('Momor') ? 'mae'
+        : ehRegistroNpcOculto(p.jog, 'sants') || p.ids.some((id) => ehSantsNpc(id)) || nome.startsWith('Sants (')
+          ? 'sants'
+          : ehRegistroNpcOculto(p.jog, 'haru') || p.ids.some((id) => ehIrmao(id)) || nome.startsWith('Haru (')
+            ? 'haru' : 'membro';
     return {
       ...p,
-      haruOculto: ehRegistroNpcOculto(p.jog, 'haru') || p.ids.some((id) => ehIrmao(id)),
-      nome: rotuloPessoaJogoIA(p.ids),
+      haruOculto: tipo === 'haru',
+      nome,
+      tipo,
       nivel: nivelRpg(p.jog.xp || 0),
       xp: p.jog.xp || 0,
       moedas: (p.jog.moedas || 0) + (p.jog.banco || 0),
@@ -10271,7 +10283,16 @@ function statusPessoaJogoIA(p) {
   const posicoes = p.pos_xp
     ? `posições nos rankings: nível ${p.pos_xp}º, moedas ${p.pos_moedas}º, Gold ${p.pos_gold}º, anomalia ${p.pos_anomalia}º`
     : '';
-  return `${p.nome}: nível ${p.nivel} (${fmtNumIA(p.xp)} XP, faltam ${fmtNumIA(Math.max(0, p.nivel * p.nivel * 100 - p.xp))} XP pro próximo nível), `
+  const donoStatus = p.tipo === 'sants'
+    ? 'DONO DO STATUS: você mesma, Sants (a própria bot) — este é o SEU status; "minha classe/meu nível/minhas moedas" só vale pra ESTE aqui'
+    : p.tipo === 'haru'
+      ? 'DONO DO STATUS: Haru, seu irmão — NÃO é você, Sants: classe/raça/nível/moedas/pets abaixo são DELE; fale "sua classe/do Haru/o nível dele", nunca "minha/meu"'
+      : p.tipo === 'mestre'
+        ? 'DONO DO STATUS: Haruki, o mestre — NÃO é você, Sants: classe/raça/nível/moedas/pets abaixo são DELE; fale "do mestre/dele", nunca "minha/meu"'
+        : p.tipo === 'mae'
+          ? 'DONO DO STATUS: Momor, sua mãe/subdona — NÃO é você, Sants: classe/raça/nível/moedas/pets abaixo são DELA; fale "da mãe/dela", nunca "minha/meu"'
+          : `DONO DO STATUS: ${p.nome}, membro do grupo — NÃO é você, Sants, nem o mestre, nem a mãe, nem o Haru: classe/raça/nível/moedas/pets abaixo são dessa pessoa; fale "dele/dela", nunca "minha/meu"`;
+  return `${donoStatus}. ${p.nome}: nível ${p.nivel} (${fmtNumIA(p.xp)} XP, faltam ${fmtNumIA(Math.max(0, p.nivel * p.nivel * 100 - p.xp))} XP pro próximo nível), `
     + `moedas ${fmtNumIA(jog.moedas)} na carteira + ${fmtNumIA(jog.banco)} no banco = ${fmtNumIA(p.moedas)} no total, `
     + `Gold ${fmtNumIA(jog.gold)} na carteira + ${fmtNumIA(jog.goldBanco)} no cofre = ${fmtNumIA(p.gold)} no total, `
     + `classe ${classe ? `${classe.emoji} ${classe.nome} (${RARIDADE_IA[classe.raridade] || classe.raridade}; habilidade ${classe.habilidade})` : 'nenhuma ainda'}, `
@@ -10400,7 +10421,14 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     const orcamento = orcamentoCitadoIA(t) || (jog ? (jog.moedas || 0) : null);
     // Jogadores reais (deduplicados) + rankings: é daqui que sai a
     // resposta de "quem tá em top 1", status e comparação — nunca da
-    // imaginação da IA, nunca favorecendo mestre/mãe.
+    // imaginação da IA, nunca favorecendo mestre/mãe. Avança a
+    // progressão silenciosa dela (e a do Haru, se é ele falando ou
+    // citado) pra o status lido ser o atual, igual no #statusrpg.
+    try {
+      progressarNpcOculto('sants');
+      if (ehIrmao(remetente) || ehIrmao(remetenteAlt) || /\bharu\b/.test(t)
+        || (outrosIds || []).some((id) => ehIrmao(id))) progressarNpcOculto('haru');
+    } catch {}
     const pessoas = pessoasRpgIA();
     const rankXp = rankingJogoIA(pessoas, 'xp', (a, b) => (b.xp - a.xp) || (b.moedas - a.moedas));
     const rankMoedas = rankingJogoIA(pessoas, 'moedas', (a, b) => (b.moedas - a.moedas) || (b.xp - a.xp));
@@ -10414,18 +10442,25 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     const outros = [];
     const adicionarOutro = (p) => { if (p && p !== eu && !outros.includes(p)) outros.push(p); };
     for (const id of (outrosIds || [])) adicionarOutro(pessoas.find((p) => p.ids.includes(id)));
-    if (/\bmomor\b|\bneneca\b|\bmae\b|\bmainha\b|subdona/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Momor')));
-    if (/\bharuki\b|\bmestre\b/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Haruki')));
-    if (/\bharu\b/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Haru')));
-    if (/\bsants\b/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Sants')));
+    if (/\bmomor\b|\bneneca\b|\bmae\b|\bmainha\b|subdona/.test(t)) adicionarOutro(pessoas.find((p) => p.tipo === 'mae'));
+    if (/\bharuki\b|\bmestre\b/.test(t)) adicionarOutro(pessoas.find((p) => p.tipo === 'mestre'));
+    if (/\bharu\b/.test(t)) adicionarOutro(pessoas.find((p) => p.tipo === 'haru'));
+    if (/\bsants\b/.test(t)) adicionarOutro(pessoas.find((p) => p.tipo === 'sants'));
     for (const p of pessoas) {
       const n = nomeLimpoJogoIA(p.nome.replace(/\(.*?\)/g, ''));
       if (n.length >= 3 && !['haruki', 'momor', 'haru'].includes(n) && new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t)) adicionarOutro(p);
     }
     if (eu) {
-      linhas.push(`QUEM PERGUNTA (dados reais dela agora): ${statusPessoaJogoIA(eu)} Troca de raça dela: ${custoTrocaRaca(eu.jog) ? 'a troca ALEATÓRIA custa 500.000 moedas (#trocarrera, sorteia outra raça sem cair na atual)' : 'a 1ª troca ALEATÓRIA ainda é GRÁTIS (#trocarrera, sorteia outra raça sem cair na atual)'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
+      linhas.push(`QUEM PERGUNTA AGORA é ${eu.nome}${eu.tipo === 'sants' ? '' : ' — essa pessoa NÃO é você, Sants; o status abaixo é DELA, não seu'} (dados reais de quem pergunta agora): ${statusPessoaJogoIA(eu)} Troca de raça de quem pergunta: ${custoTrocaRaca(eu.jog) ? 'a troca ALEATÓRIA custa 500.000 moedas (#trocarrera, sorteia outra raça sem cair na atual)' : 'a 1ª troca ALEATÓRIA ainda é GRÁTIS (#trocarrera, sorteia outra raça sem cair na atual)'}. Recomende pensando nisso: NÃO recomende comprar o que quem pergunta já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
     } else if (orcamento) {
       linhas.push(`Orçamento citado por quem pergunta: ${fmtMoedasIA(orcamento)}. Recomende o melhor que cabe nisso.`);
+    }
+    // O status DELA mesma, sempre ao lado do de quem pergunta/citado:
+    // é a âncora pra ela nunca dizer "minha classe/meu nível" de um
+    // status que é do Haru, do mestre, da mãe ou de um membro.
+    const euSants = pessoas.find((p) => p.tipo === 'sants') || null;
+    if (euSants && eu !== euSants) {
+      linhas.push(`SEU STATUS, SANTS (o único que é seu de verdade — compare com o de quem pergunta/citado sem misturar os donos): ${statusPessoaJogoIA(euSants)}`);
     }
     if (topicos.ranking || topicos.comparacao) {
       const linhaRank = (titulo, lista, fmt) => {
@@ -10439,8 +10474,9 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
         + `${linhaRank('Anomalia', rankAnomalia, (p) => `${fmtNumIA(p.stats.escapes)} escapes, ${fmtNumIA(p.stats.enigmas)} enigmas, ${fmtNumIA(p.stats.lendarias)} lendárias, ${fmtNumIA(p.stats.jogadas)} jogadas`)}`
         + `${eu ? `\nPosição de quem pergunta: nível ${eu.pos_xp}º, moedas ${eu.pos_moedas}º, Gold ${eu.pos_gold}º, anomalia ${eu.pos_anomalia}º.` : ''}`);
     }
-    if (outros.length && (topicos.status || topicos.comparacao || topicos.ranking)) {
-      linhas.push(`STATUS REAL DE OUTRO(S) JOGADOR(ES) CITADO(S):\n${outros.slice(0, 3).map((p) => `- ${statusPessoaJogoIA(p)}`).join('\n')}`);
+    if (outros.length && (topicos.status || topicos.comparacao || topicos.ranking
+      || topicos.classe || topicos.raca || topicos.pet || topicos.aura || topicos.anomalia || topicos.loja)) {
+      linhas.push(`STATUS REAL DE OUTRO(S) JOGADOR(ES) CITADO(S) — cada um com o dono nomeado; nenhum deles é você, Sants, salvo o que estiver rotulado como seu:\n${outros.slice(0, 3).map((p) => `- ${statusPessoaJogoIA(p)}`).join('\n')}`);
       if (topicos.comparacao && eu) {
         linhas.push(`COMPARAÇÃO (use SÓ os números acima): quem está na frente em nível/XP, moedas e Gold é fato dos dados; "mais forte" em luta é leitura de nível + HP/ataque/defesa/crítico + classe/raça/pets/equipamento — diga quem parece mais forte e por quê, sem inventar resultado de duelo que não aconteceu.`);
       }
@@ -10549,7 +10585,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
     // citado, chefes e comandos primeiro — o corte de tamanho só come
     // seção genérica do fim, nunca a resposta direta da pergunta.
-    const prioridade = ['QUEM PERGUNTA', 'RANKINGS REAIS', 'STATUS REAL', 'COMPARAÇÃO', 'ITENS CITADOS', 'CHEFES REAIS', 'COMANDOS REAIS'];
+    const prioridade = ['QUEM PERGUNTA', 'SEU STATUS', 'RANKINGS REAIS', 'STATUS REAL', 'COMPARAÇÃO', 'ITENS CITADOS', 'CHEFES REAIS', 'COMANDOS REAIS'];
     const pesoSecao = (s) => {
       const i = prioridade.findIndex((p) => s.startsWith(p));
       return i >= 0 ? i : (s.startsWith('Onde ver') ? 99 : 50);
@@ -12806,6 +12842,11 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       contextoJogo = `[Contexto de jogo: a pessoa está reagindo à ANOMALIA que você acabou de gerar pra ela no comando #anomalia (acontecimento de terror/enigma/labirinto de escolhas/efeito cursed). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja como a Sants que criou a anomalia: zoa, assusta de brincadeira, comenta o que aconteceu no jogo. NÃO pergunte o que o mestre ou o Haru fizeram, NÃO finja que não sabe do que ela tá falando.]\n`;
     } else if (/AKINATOR|Pergunta \d+|palpite/i.test(textoCitadaCtx) || jogosAkinator.has(chaveJogoCtx)) {
       contextoJogo = `[Contexto de jogo: a pessoa está no meio do jogo Akinator com você (você adivinhando o personagem dela). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja dentro do jogo, sem esquecer dele.]\n`;
+    } else if (/PERSONAGEM|Status de |#statusrpg|Classe:|Raça:/.test(textoCitadaCtx) && /HP |Level |Carteira |moedas/.test(textoCitadaCtx)) {
+      // Card de status citado: o dono é quem tá nomeado no card, não a
+      // Sants só porque foi ela que postou o quadro no grupo.
+      const donoCard = (textoCitadaCtx.match(/Status de ([^\n—-]+)/) || textoCitadaCtx.match(/👤\s*@?([^\n]+)/) || [])[1]?.trim();
+      contextoJogo = `[Contexto de jogo: a pessoa está reagindo a um CARD DE STATUS do RPG${donoCard ? ` de ${donoCard}` : ''}: "${String(textoCitadaCtx).slice(0, 500)}". Esse status é ${donoCard ? `de ${donoCard}` : 'da pessoa nomeada no card'} — classe, raça, nível, moedas e pets do card são dessa pessoa, NÃO seus, mesmo tendo sido você que postou o quadro. Só fale "minha classe/meu nível/minhas moedas" se o card for seu (nomeado Sants); se for do Haru, fale "sua classe/do Haru" e pode zoar ele pelos números DELE sem tomar pra si; se for do mestre, da mãe ou de um membro, fale "dele/dela".]\n`;
     } else if (citadaCtx.videoMessage || citadaCtx.imageMessage || citadaCtx.stickerMessage) {
       const participanteCitadaM = contextoDaMensagem(msg)?.participant;
       const citadaEhMinhaM = participanteCitadaM && [sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(participanteCitadaM, idBot));
