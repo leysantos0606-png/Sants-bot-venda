@@ -1472,18 +1472,29 @@ const COMANDOS_MENU_CLICAVEL = new Set(
 );
 async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
   const corpo = opcoes.corpo || '👻🏮 *SANTS BOT* 🏮👻\n\nToca no botão abaixo e escolhe o menu que você quer — sem precisar escrever nada! 👇';
+  // Lista interativa corta em 10 linhas no total (mesmo teto das
+  // arcanas/auras): são 13 menus, então pagina 9 + "Mais menus" pra
+  // última seção (Menu principal/Dono/Novidades) não sumir do botão.
+  const paginaMenus = opcoes.pagina === 2 ? 2 : 1;
+  const itensMenus = MENUS_CLICAVEIS.flatMap((s) => s.itens.map((i) => ({ ...i, secao: s.secao })));
+  const visiveisMenus = paginaMenus === 2 ? itensMenus.slice(9) : itensMenus.slice(0, 9);
+  const secoesMenus = [];
+  for (const i of visiveisMenus) {
+    let secao = secoesMenus.find((s) => s.title === i.secao);
+    if (!secao) { secao = { title: i.secao, rows: [] }; secoesMenus.push(secao); }
+    secao.rows.push({ title: i.titulo, description: i.descricao, id: `menuabrir:${i.comando}` });
+  }
+  secoesMenus.push({
+    title: 'Navegação',
+    rows: [paginaMenus === 2
+      ? { title: '⬅️ Voltar', description: 'Primeiros menus', id: 'menuabrir:menuvoltar' }
+      : { title: '➡️ Mais menus', description: 'Utilidades, menu principal, dono e novidades', id: 'menuabrir:menumais' }],
+  });
   const botoes = [{
     name: 'single_select',
     buttonParamsJson: JSON.stringify({
       title: opcoes.tituloBotao || '📋 Abrir menus',
-      sections: MENUS_CLICAVEIS.map((s) => ({
-        title: s.secao,
-        rows: s.itens.map((i) => ({
-          title: i.titulo,
-          description: i.descricao,
-          id: `menuabrir:${i.comando}`,
-        })),
-      })),
+      sections: secoesMenus,
     }),
   }];
   try {
@@ -17391,6 +17402,16 @@ async function iniciar() {
         }
       }
       const comandoMenu = idMenu.startsWith('menuabrir:') ? idMenu.split(':')[1] : null;
+      if (comandoMenu === 'menumais' || comandoMenu === 'menuvoltar') {
+        // Paginação da lista de menus (13 menus, teto de 10 linhas):
+        // "Mais menus"/"Voltar" só troca a página da lista.
+        await enviarListaMenus(sock, chatId, msg, {
+          corpo: '📋 Escolhe o menu que você quer 👇',
+          tituloBotao: comandoMenu === 'menumais' ? '📋 Mais menus' : '📋 Abrir menus',
+          pagina: comandoMenu === 'menumais' ? 2 : 1,
+        });
+        return;
+      }
       if (comandoMenu && COMANDOS_MENU_CLICAVEL.has(comandoMenu)) {
         console.log('Menu clicável:', comandoMenu);
         sock.ev.emit('messages.upsert', { messages: [{
