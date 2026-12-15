@@ -949,6 +949,8 @@ export const ARCANAS_RPG = {
   'espelho-quebrado': { nome: 'Arcana do Espelho Quebrado', emoji: '🪞', preco: 280000, raridade: 'lendario', desc: 'Reflete 12% do dano recebido de volta no inimigo', reflexao: 12 },
   'olho-executador': { nome: 'Arcana do Olho do Executador', emoji: '👁️', preco: 280000, raridade: 'lendario', desc: '+30% de dano em inimigo com 30% ou menos de HP e +4% de crítico', execucao: 30, limiar: 30, critico: 4 },
   'coroa-fortuna': { nome: 'Arcana da Coroa da Fortuna', emoji: '👑', preco: 300000, raridade: 'lendario', desc: '+1,5% de chance de anomalia lendária, enigmas +10% e +5% de final bom', lendaria: 1.5, enigma: 10, finalBom: 0.05 },
+  'purificacao': { nome: 'Arcana da Purificação', emoji: '✨', preco: 180000, raridade: 'epico', desc: 'No começo de cada rodada da luta, 60% de chance de remover 1 efeito negativo de você (veneno, queimadura, maldição, medo, congelamento...)', limpaEfeito: 60 },
+  'retorno-maldito': { nome: 'Arcana do Retorno Maldito', emoji: '🔁', preco: 300000, raridade: 'lendario', desc: '35% de chance de refletir efeito negativo de volta no inimigo — ele sofre o efeito no seu lugar', refleteEfeito: 35 },
 };
 // Arcanas equipadas válidas (sem duplicar, no máximo MAX_ARCANAS_EQUIPADAS).
 export function arcanasAtivasRpg(jogador) {
@@ -962,6 +964,8 @@ export function bonusArcana(jogador, tipo) {
   for (const id of arcanasAtivasRpg(jogador)) soma += ARCANAS_RPG[id][tipo] || 0;
   if (tipo === 'cortaCura') soma = Math.min(50, soma);
   if (tipo === 'curaPropria') soma = Math.min(50, soma);
+  if (tipo === 'limpaEfeito') soma = Math.min(80, soma);
+  if (tipo === 'refleteEfeito') soma = Math.min(50, soma);
   return soma;
 }
 export function textoArcanasEquipadas(jogador) {

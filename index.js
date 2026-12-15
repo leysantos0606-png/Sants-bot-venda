@@ -4966,6 +4966,13 @@ function curarEfeitoChefe(jog, estado) {
   const ativos = Object.keys(estado?.efeitos || {});
   if (!ativos.length) return '';
   const removido = ativos[0];
+  // Arcana da Purificação: remove 1 efeito negativo já ativo (60%/rodada).
+  const limpaArcana = bonusArcana(jog, 'limpaEfeito');
+  if (limpaArcana > 0 && Math.random() * 100 < limpaArcana) {
+    delete estado.efeitos[removido];
+    const nomeLimpo = { dot: 'Magia Negra', maldicao: 'Maldição', medo: 'Medo', queimadura: 'Queimadura', congelado: 'Congelamento', veneno: 'Veneno', choque: 'Choque' }[removido] || removido;
+    return `\n✨ Sua *Arcana da Purificação* brilhou e removeu seu efeito de *${nomeLimpo}*!`;
+  }
   const protecao = protecaoEfeitoChefe(jog, { efeito: removido });
   if (!protecao) return '';
   delete estado.efeitos[removido];
@@ -5038,6 +5045,24 @@ function habilidadeChefeRodada(jog, boss, estado, luta) {
       } else if (['magia-negra', 'maldicao', 'medo', 'fogo', 'gelo', 'veneno', 'raio'].includes(id)) {
         const chave = { 'magia-negra': 'dot', fogo: 'queimadura', gelo: 'congelado', raio: 'choque' }[id] || id;
         if (estado.efeitos[chave] && id !== 'veneno') continue; // ja ativo: nao empilha (veneno acumula)
+        // Arcana do Retorno Maldito: reflete o efeito negativo de volta —
+        // o chefe sofre o próprio efeito no lugar do jogador.
+        const refleteArcana = bonusArcana(jog, 'refleteEfeito');
+        if (refleteArcana > 0 && Math.random() * 100 < refleteArcana) {
+          const nomeRefletido = { dot: 'Magia Negra', maldicao: 'Maldição', medo: 'Medo', queimadura: 'Queimadura', congelado: 'Congelamento', veneno: 'Veneno', choque: 'Choque' }[chave] || chave;
+          if (['dot', 'queimadura', 'veneno'].includes(chave)) {
+            const danoRefletido = Math.max(5, Math.round(hpBossMax * 0.03 * intensidade));
+            estado.chefeDot = { dano: Math.max(estado.chefeDot?.dano || 0, danoRefletido), turnos: 3, nome: `O efeito de ${nomeRefletido} refletido`, icone: '🔁' };
+            texto += `\n🔁 *RETORNO MALDITO!* Sua arcana refletiu o efeito de *${nomeRefletido}* de volta: ${boss.nome} vai sofrer *-${estado.chefeDot.dano} HP* por rodada no seu lugar!`;
+          } else if (chave === 'maldicao' || chave === 'congelado') {
+            estado.chefeFraco = Math.min(estado.chefeFraco || 1, chave === 'maldicao' ? 0.6 : 0.7);
+            texto += `\n🔁 *RETORNO MALDITO!* Sua arcana refletiu o efeito de *${nomeRefletido}* de volta: o próximo golpe de ${boss.nome} sai enfraquecido!`;
+          } else {
+            estado.chefePerdeTurno = true;
+            texto += `\n🔁 *RETORNO MALDITO!* Sua arcana refletiu o efeito de *${nomeRefletido}* de volta: ${boss.nome} travou e vai perder o ataque!`;
+          }
+          continue;
+        }
         const protecao = protecaoEfeitoChefe(jog, { efeito: chave });
         if (protecao) { texto += `\n${HABILIDADES_CHEFE[id].nome} de ${boss.nome} tentou te pegar... ${protecao}`; continue; }
         const hpMaxJog = luta.hpJogMax || 200;
@@ -5792,6 +5817,16 @@ function linhaHpPvp(lut) {
 // Empurra as linhas da rodada em `linhas` (já com a moldura ┃).
 function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno = {}) {
   avancarPlunderPvp(atk, linhas);
+  // Arcana da Purificação: no começo do turno, 60% de remover 1 efeito
+  // negativo (atordoamento > enfraquecimento > sangramento/queimadura).
+  const limpaArcanaPvp = bonusArcana(atk.jog, 'limpaEfeito');
+  if (limpaArcanaPvp > 0 && (atk.perdeProximo || atk.fracoProximo || atk.dot) && Math.random() * 100 < limpaArcanaPvp) {
+    let nomeLimpoPvp = '';
+    if (atk.perdeProximo) { atk.perdeProximo = false; nomeLimpoPvp = 'atordoamento'; }
+    else if (atk.fracoProximo) { atk.fracoProximo = 0; nomeLimpoPvp = 'enfraquecimento'; }
+    else { nomeLimpoPvp = atk.dot.nome || 'efeito negativo'; atk.dot = null; }
+    linhas.push(`┃ ✨ A *Arcana da Purificação* de ${atk.rotulo} removeu o efeito de *${nomeLimpoPvp}*!`);
+  }
   // Sangramento da Carmilla cobra no começo do turno da vítima e a fonte
   // bebe o que escorreu (cura proporcional). Interno: sem reflexão/redução.
   if (atk.sangramentoClasse?.length && atk.hp > 0) {
@@ -5953,10 +5988,25 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   const habRaca = habilidadeRacaRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, danoCausado: esquivou ? 0 : dano, multCura: multCuraArcana(atk.jog, def.jog) });
   atk.hp = habRaca.hpJog; def.hp = habRaca.hpBoss;
   linhas.push(...linhasPvp(habRaca.texto, atk.canto));
-  // Enfraquecer/atordoar/sangramento impostos valem no turno do defensor.
-  if (atk.estado.chefeFraco) { def.fracoProximo = atk.estado.chefeFraco; atk.estado.chefeFraco = 0; }
-  if (atk.estado.chefePerdeTurno) { def.perdeProximo = true; atk.estado.chefePerdeTurno = false; }
-  if (atk.estado.chefeDot) { def.dot = atk.estado.chefeDot; atk.estado.chefeDot = null; }
+  // Enfraquecer/atordoar/sangramento impostos valem no turno do defensor —
+  // mas a Arcana do Retorno Maldito dele pode refletir o efeito de volta.
+  const refleteArcanaPvp = bonusArcana(def.jog, 'refleteEfeito');
+  const refletiuEfeitoPvp = () => refleteArcanaPvp > 0 && Math.random() * 100 < refleteArcanaPvp;
+  if (atk.estado.chefeFraco) {
+    if (refletiuEfeitoPvp()) { atk.fracoProximo = atk.estado.chefeFraco; linhas.push(`┃ 🔁 *RETORNO MALDITO!* A arcana de ${def.rotulo} refletiu o enfraquecimento de volta em ${atk.rotulo}!`); }
+    else def.fracoProximo = atk.estado.chefeFraco;
+    atk.estado.chefeFraco = 0;
+  }
+  if (atk.estado.chefePerdeTurno) {
+    if (refletiuEfeitoPvp()) { atk.perdeProximo = true; linhas.push(`┃ 🔁 *RETORNO MALDITO!* A arcana de ${def.rotulo} refletiu o atordoamento de volta: ${atk.rotulo} vai perder o próximo golpe!`); }
+    else def.perdeProximo = true;
+    atk.estado.chefePerdeTurno = false;
+  }
+  if (atk.estado.chefeDot) {
+    if (refletiuEfeitoPvp()) { atk.dot = atk.estado.chefeDot; linhas.push(`┃ 🔁 *RETORNO MALDITO!* A arcana de ${def.rotulo} refletiu o efeito negativo de volta em ${atk.rotulo}!`); }
+    else def.dot = atk.estado.chefeDot;
+    atk.estado.chefeDot = null;
+  }
   const habRegen = Math.round((bonusClasseLutadorPvp(atk, 'regen') + bonusRaca(atk.jog, 'regen') + bonusArcana(atk.jog, 'regen')) * multCuraArcana(atk.jog, def.jog));
   if (habRegen > 0 && atk.hp > 0) {
     atk.hp = Math.min(atk.hpMax, atk.hp + habRegen);
@@ -29074,6 +29124,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '✨🔁 *2 ARCANAS NOVAS* em *#arcanas*! *Arcana da Purificação* (épica, 180 mil): no começo de cada rodada da luta, *60% de chance de remover 1 efeito negativo* de você — veneno, queimadura, maldição, medo, congelamento, atordoamento... E a *Arcana do Retorno Maldito* (lendária, 300 mil): *35% de chance de refletir o efeito negativo de volta no inimigo* — o chefe sofre o próprio veneno/maldição/medo no seu lugar, e no PvP o enfraquecimento/atordoamento volta pra quem mandou! Valem no #chefe, nas #ondas e no PvP/arena 🃏' },
           { data: '2026-12-15', texto: '🃏✨ ARCANAS chegaram na anomalia! Cartas equipáveis de build (igual às variantes do Skullgirls, mas com efeitos próprios): compra com moedas em *#arcanas* e equipa até *3 de uma vez* com *#arcana <nome>* — valem no #chefe, nas #ondas e no PvP/arena! *Arcana da Ferida Aberta* corta a cura do inimigo em 50% (regeneração, dreno e rouba-vida dele valem metade!), *Coração Gigante* dá +12% de HP, *Fonte Viva* turbina sua cura, *Sede Eterna* rouba vida do golpe, *Casca Arcana* começa a luta com escudo, *Espelho Quebrado* reflete dano, *Olho do Executador* executa quem tá quase caindo e *Coroa da Fortuna* ajuda no farm de lendária. Monta sua build! 👻' },
           { data: '2026-12-15', texto: '🎮⚔️ MOBA chegou na anomalia — League of Legends, Dota 2 e Mobile Legends juntos! Classes novas no #rolarclasse: *Layla* atirando de longe, *Crystal Maiden* com a Aura Arcana, *Pudge* puxando no gancho, *Lee Sin* voando no chute, *Ahri* encantando e avançando três vezes, *Gusion* na chuva de adagas, *Yasuo* LENDÁRIO com a Parede de Vento, *Fanny* LENDÁRIA pendurada nos cabos e *Invoker, o Mago dos Dez Feitiços, MÍTICO* — Quas, Wex, Exort! Drops novos: Gancho do Pudge, Adagas do Gusion, *Orbes do Invoker*, Manto do Invocador e Sentinela de Visão — pet novo *Poro* na #lojaanomalia (enigmas +3.500 e biscoito que cura na batalha!), *Aura do Barão Nashor* em #auras e chefes *Barão Nashor* e *Roshan* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos de Summoner Rift e do Rio do Roshan e cursed novos 🐛' },
           { data: '2026-12-15', texto: '🖤💀 *FUKUA* entrou no #rolarclasse! O clone que o Brain Drain fez da Filia chegou *ÉPICA*: a Shamone no cabelo dela se desdobra em *clones de sombra e de alma* que lutam ao lado dela — *16% de esquiva* (o golpe acerta a cópia errada!) e *+8% de dano* com o clone batendo junto no #chefe, nas #ondas, no #pvp e na #arena. Ela sabe que é uma cópia — e faz questão de ser melhor que o original 👻' },
