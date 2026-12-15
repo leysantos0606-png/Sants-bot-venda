@@ -7923,9 +7923,9 @@ async function encerrarLeilao(jogo) {
   const loja = lojaAnomalia(registro);
   let entrega;
   if (item.cat === 'Pets') {
-    if (loja.pets.includes(item.id) || loja.pets.length >= 10) {
+    if (loja.pets.includes(item.id) || loja.pets.length >= limitePetsGuardados(registro)) {
       registro.moedas += pagoLeilao;
-      entrega = `Você já tinha esse pet (ou tá com 10), então a Sants te devolveu o lance: *${formatarMoedas(pagoLeilao)}*!`;
+      entrega = `Você já tinha esse pet (ou tá com o slot cheio: ${limitePetsGuardados(registro)}), então a Sants te devolveu o lance: *${formatarMoedas(pagoLeilao)}*!`;
     } else {
       loja.pets.push(item.id);
       if (!Array.isArray(registro.petsAtivos)) registro.petsAtivos = [];
@@ -8020,6 +8020,11 @@ function lojaAnomalia(jog) {
   return jog.anomaliaLoja;
 }
 function temLojaAnomalia(jog, lista, id) { return lojaAnomalia(jog)[lista].includes(id); }
+// Slot total de pets: 10 no total; com a Casinha Ampliada da Matilha, 20.
+// (Pets EM USO continuam 3 — o item é só armazenamento/coleção.)
+function limitePetsGuardados(jog) { try { return temLojaAnomalia(jog, 'amuletos', 'casinha-pets') ? 20 : 10; } catch { return 10; } }
+// Slot de classes guardadas: 5; com o Grimório de Classes Eternas, 15.
+function limiteClassesGuardadas(jog) { try { return temLojaAnomalia(jog, 'amuletos', 'grimorio-classes') ? 15 : 5; } catch { return 5; } }
 // Exclusivos miticos unicos/limitados (1,5-2,5 mi): os itens mais fortes do
 // jogo, acima da Sombra Eterna (750k). Bonus planos/dano somam se a pessoa
 // tiver mais de um; chances/absorcao/anulacao/drop usam o MAIOR (nao somam)
@@ -8066,11 +8071,12 @@ function textoMeusPets(jog) {
   linhas.push(`⚔️ *Em uso (${ativos.length}/3):*`);
   if (!ativos.length) linhas.push('  nenhum — ativa com #ativarpet <nº ou nome>');
   else ativos.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕 Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
-  linhas.push('', `📦 *Guardados (${todos.length}/10):*`);
+  linhas.push('', `📦 *Guardados (${todos.length}/${limitePetsGuardados(jog)} no total):*`);
   if (!guardados.length) linhas.push('  nenhum guardado.');
   else guardados.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕 Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
   linhas.push('', '✅ Ativar um guardado: #ativarpet <nº ou nome> · 💤 Desativar um em uso: #desativarpet <nº ou nome>');
   linhas.push('🛒 Comprar mais: #lojaanomalia (só o efeito dos 3 em uso vale!)');
+  if (limitePetsGuardados(jog) < 20) linhas.push('🏠 Quer caber 20 pets no total? Compra a *Casinha Ampliada da Matilha* na #lojaanomalia (500.000 moedas).');
   return linhas.join('\n');
 }
 // Imagem de verdade de cada pet: arte tematica gerada 1x e guardada em cache no disco.
@@ -8442,7 +8448,7 @@ function aplicarOfertaTroca(de, para, oferta) {
     }
   }
 }
-// Classes guardadas (até 5): normaliza em cima do jogador e devolve o array (mesma referência).
+// Classes guardadas (até 5, ou 15 com o Grimório de Classes Eternas): normaliza em cima do jogador e devolve o array (mesma referência).
 function classesGuardadas(jog) {
   if (!Array.isArray(jog.classesGuardadas)) jog.classesGuardadas = [];
   const vistos = new Set();
@@ -8455,12 +8461,13 @@ function textoMinhasClasses(jog) {
   const atual = jog.classe && CLASSES_RPG[jog.classe];
   linhas.push(atual ? `⚔️ *Em uso:* ${atual.emoji} ${atual.nome} 〔${textoRaridade(atual.raridade)}〕${atual.natal ? ' 🎄' : ''}` : '⚔️ *Em uso:* nenhuma — rola com #rolarclasse (1º grátis)');
   linhas.push('');
-  if (!guardadas.length) linhas.push('📦 Guardadas: nenhuma ainda. Quando rolar e ficar com uma classe nova, a atual vai pra cá (até 5).');
+  if (!guardadas.length) linhas.push(`📦 Guardadas: nenhuma ainda. Quando rolar e ficar com uma classe nova, a atual vai pra cá (até ${limiteClassesGuardadas(jog)}).`);
   else {
-    linhas.push(`📦 *Guardadas (${guardadas.length}/5):*`);
+    linhas.push(`📦 *Guardadas (${guardadas.length}/${limiteClassesGuardadas(jog)}):*`);
     guardadas.forEach((id, i) => { const c = CLASSES_RPG[id]; linhas.push(`${i + 1}. ${c.emoji} *${c.nome}* 〔${textoRaridade(c.raridade)}〕${c.natal ? ' 🎄' : ''}`); });
   }
   linhas.push('', '🔄 Trocar: #trocarclasse <nº ou nome> · 🗑️ Descartar: #descartarclasse <nº ou nome>');
+  if (limiteClassesGuardadas(jog) < 15) linhas.push('📚 Quer guardar 15 classes? Compra o *Grimório de Classes Eternas* na #lojaanomalia (500.000 moedas).');
   return linhas.join('\n');
 }
 const INSIGNIAS_ANOMALIA = [
@@ -8571,6 +8578,8 @@ const LOJA_ANOMALIA = [
   { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
   { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
+  { id: 'casinha-pets', cat: 'Amuletos', nome: '🏠 Casinha Ampliada da Matilha', preco: 500000, raridade: 'lendario', desc: 'SLOT DE PETS AMPLIADO: seu total de pets sobe de 10 pra 20 pra sempre! Coleciona a matilha inteira sem vender ninguém. (Em uso continuam 3 — só o efeito dos 3 em uso vale.)', uso: 'passivo' },
+  { id: 'grimorio-classes', cat: 'Amuletos', nome: '📚 Grimório de Classes Eternas', preco: 500000, raridade: 'lendario', desc: 'SLOT DE CLASSES AMPLIADO: suas classes guardadas sobem de 5 pra 15 pra sempre! Guarda as míticas e as de Natal sem jogar nenhuma fora. Vê em #minhasclasses.', uso: 'passivo' },
   { id: 'faca', cat: 'Armas', nome: '🔪 Faca Amaldiçoada', preco: 50000, raridade: 'comum', desc: '+15% de final bom no labirinto.', uso: 'passivo' },
   { id: 'machado', cat: 'Armas', nome: '🪓 Machado do Carrasco', preco: 100000, raridade: 'raro', desc: 'RARO: +20% de final bom no labirinto.', uso: 'passivo' },
   { id: 'espingarda', cat: 'Armas', nome: '🔫 Espingarda de Sal', preco: 175000, raridade: 'epico', desc: 'EXCLUSIVA (3+ escapes): a entidade nunca te rouba.', uso: 'passivo' },
@@ -8760,7 +8769,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     if (citados.length) linhas.push(`ITENS CITADOS NA PERGUNTA (dados reais):\n${[...new Set(citados)].slice(0, 4).join('\n')}`);
     if (topicos.pet || geral) {
       const pets = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets').sort((a, b) => b.preco - a.preco);
-      linhas.push(`PETS (os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total, SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível; os 3 em uso ATACAM JUNTO em toda batalha — #ondas, #chefe, chefe mundial (#bater), dungeon, boss e duelo PvP — com dano próprio por raridade/nível/shiny, mostrado na mensagem da luta):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}`);
+      linhas.push(`PETS (os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total (20 com a 🏠 Casinha Ampliada da Matilha, 500.000 moedas na #lojaanomalia), SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível; os 3 em uso ATACAM JUNTO em toda batalha — #ondas, #chefe, chefe mundial (#bater), dungeon, boss e duelo PvP — com dano próprio por raridade/nível/shiny, mostrado na mensagem da luta):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}`);
       if (orcamento) {
         const cabem = pets.filter((p) => p.preco <= orcamento && !petsQueTem.has(p.id));
         const proximo = [...pets].reverse().find((p) => p.preco > orcamento && !petsQueTem.has(p.id));
@@ -8778,7 +8787,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const classes = Object.values(CLASSES_RPG).filter((c) => !c.natal || (new Date().getMonth() === 11 && new Date().getDate() <= 25))
         .sort((a, b) => (rank[b.raridade] - rank[a.raridade]) || ((b.hp + b.ataque * 4 + b.defesa * 4 + b.critico * 2) - (a.hp + a.ataque * 4 + a.defesa * 4 + a.critico * 2)))
         .slice(0, 7);
-      linhas.push(`CLASSES (só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis se não tem classe, depois 25.000 moedas por rolê, sem escolher qual vem; dá pra guardar até 5 em #minhasclasses; classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}`);
+      linhas.push(`CLASSES (só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis se não tem classe, depois 25.000 moedas por rolê, sem escolher qual vem; dá pra guardar até 5 em #minhasclasses (15 com o 📚 Grimório de Classes Eternas, 500.000 moedas na #lojaanomalia); classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}`);
     }
     const secaoEquip = (tipo, titulo) => {
       const todos = Object.entries(LOJA_RPG).filter(([, i]) => i.tipo === tipo);
@@ -9378,7 +9387,7 @@ function rolarDropAnomalia(jog) {
       return texto;
     }
     const petsDrop = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets' && !loja.pets.includes(i.id));
-    if (petsDrop.length && loja.pets.length < 10) {
+    if (petsDrop.length && loja.pets.length < limitePetsGuardados(jog)) {
       const pet = sortearPorRaridade(petsDrop, (i) => i.raridade);
       loja.pets.push(pet.id);
       if (petsAtivosAnomalia(jog).length < 3) petsAtivosAnomalia(jog).push(pet.id);
@@ -9430,10 +9439,10 @@ function abrirPresenteNatal(jog) {
     texto = `🎒 *${nomeCons}* guardado! Ele usa sozinho na próxima anomalia.`;
   } else if (r < 97) {
     const faltam = PRESENTES_NATAL_PETS.filter((id) => !loja.pets.includes(id));
-    if (!faltam.length || loja.pets.length >= 10) {
+    if (!faltam.length || loja.pets.length >= limitePetsGuardados(jog)) {
       moedasPresente = 3000;
       jog.moedas = (jog.moedas || 0) + moedasPresente;
-      texto = `🪙 *+3.000 moedas!* (${!faltam.length ? 'você já tem todos os pets do Natal' : 'seu armazenamento de pets tá cheio — 10/10'})`;
+      texto = `🪙 *+3.000 moedas!* (${!faltam.length ? 'você já tem todos os pets do Natal' : `seu armazenamento de pets tá cheio — ${limitePetsGuardados(jog)}/${limitePetsGuardados(jog)}`})`;
     } else {
       const idPet = faltam[Math.floor(Math.random() * faltam.length)];
       const itemPet = LOJA_ANOMALIA.find((i) => i.id === idPet);
@@ -13946,8 +13955,8 @@ async function iniciar() {
             else guardadas.splice(idxGuardada, 1);
             jog.classe = rol.id;
           } else if (atualId && CLASSES_RPG[atualId]) {
-            if (guardadas.length >= 5) {
-              await sock.sendMessage(chatId, { text: `📦 *Armazenamento cheio (5/5)!* Não cabe sua classe atual (${CLASSES_RPG[atualId].emoji} ${CLASSES_RPG[atualId].nome}) pra você ficar com ${cN.emoji} ${cN.nome}.\n\nJoga uma guardada fora com #descartarclasse <nº> e responde *1* de novo — ou responde *2* pra jogar essa nova fora.` }, { quoted: msg }).catch(() => {});
+            if (guardadas.length >= limiteClassesGuardadas(jog)) {
+              await sock.sendMessage(chatId, { text: `📦 *Armazenamento cheio (${limiteClassesGuardadas(jog)}/${limiteClassesGuardadas(jog)})!* Não cabe sua classe atual (${CLASSES_RPG[atualId].emoji} ${CLASSES_RPG[atualId].nome}) pra você ficar com ${cN.emoji} ${cN.nome}.\n\nJoga uma guardada fora com #descartarclasse <nº> e responde *1* de novo — ou responde *2* pra jogar essa nova fora.${limiteClassesGuardadas(jog) < 15 ? '\n📚 Ou compra o *Grimório de Classes Eternas* na #lojaanomalia e guarda 15!' : ''}` }, { quoted: msg }).catch(() => {});
               return;
             }
             guardadas.push(atualId);
@@ -13961,7 +13970,7 @@ async function iniciar() {
           jog.manaAtual = statsR.manaMax;
           jog.ultimoRegen = Date.now();
           salvarRpgAgora();
-          await sock.sendMessage(chatId, { text: `✅ *VOCÊ FICOU COM ${cN.emoji} ${cN.nome.toUpperCase()}!*${cN.natal ? ' 🎄' : ''}\n\nHP ${cN.hp} | Mana ${cN.mana} | Ataque ${cN.ataque} | Defesa ${cN.defesa} | Crítico ${cN.critico}%\nHabilidade: ${cN.habilidade}${cN.hab?.desc ? ` — ${cN.hab.desc}` : ''}\n\n📦 Guardadas: ${classesGuardadas(jog).length}/5 — vê com #minhasclasses` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `✅ *VOCÊ FICOU COM ${cN.emoji} ${cN.nome.toUpperCase()}!*${cN.natal ? ' 🎄' : ''}\n\nHP ${cN.hp} | Mana ${cN.mana} | Ataque ${cN.ataque} | Defesa ${cN.defesa} | Crítico ${cN.critico}%\nHabilidade: ${cN.habilidade}${cN.hab?.desc ? ` — ${cN.hab.desc}` : ''}\n\n📦 Guardadas: ${classesGuardadas(jog).length}/${limiteClassesGuardadas(jog)} — vê com #minhasclasses` }, { quoted: msg }).catch(() => {});
           return;
         }
       }
@@ -16364,7 +16373,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             jogAn.moedas = (jogAn.moedas || 0) + moedasLendAn; jogAn.gold = (jogAn.gold || 0) + goldLendAn; if (mitAn.nomes.length) extraLendAn += `\n${mitAn.nomes.join(' + ')} cobrou tributo da lendária: +${mitAn.lendariaMoedas.toLocaleString('pt-BR')} moedas e +${mitAn.lendariaGold} Gold!`; stAn.lendarias++; jogAn.xp = (jogAn.xp || 0) + 300;
             if (lendAn.pet) {
               const lojaLend = lojaAnomalia(jogAn);
-              if (!lojaLend.pets.includes(lendAn.pet) && lojaLend.pets.length < 10) {
+              if (!lojaLend.pets.includes(lendAn.pet) && lojaLend.pets.length < limitePetsGuardados(jogAn)) {
                 lojaLend.pets.push(lendAn.pet);
                 const itPet = LOJA_ANOMALIA.find((x) => x.id === lendAn.pet);
                 extraLendAn = `\n🐾 Você ganhou o pet *${itPet ? itPet.nome : lendAn.pet}*!`;
@@ -16561,7 +16570,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const listaC = itemC.cat === 'Pets' ? 'pets' : itemC.cat === 'Armas' ? 'armas' : itemC.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
         if (itemC.uso === 'passivo' && lojaC[listaC].includes(itemC.id)) { await responder(`🛒 Você já tem ${itemC.nome}!`); return; }
         if ((jogC.moedas || 0) < itemC.preco) { await responder(`🪙 Faltam moedas! ${itemC.nome} custa *${itemC.preco.toLocaleString('pt-BR')}* e você tem *${(jogC.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
-        if (itemC.cat === 'Pets' && lojaC.pets.length >= 10) { await responder('📦 Seu armazenamento de pets tá cheio (10/10)! Vende um no #mercado pra liberar lugar.'); return; }
+        if (itemC.cat === 'Pets' && lojaC.pets.length >= limitePetsGuardados(jogC)) { await responder(`📦 Seu armazenamento de pets tá cheio (${limitePetsGuardados(jogC)}/${limitePetsGuardados(jogC)})! Vende um no #mercado pra liberar lugar.${limitePetsGuardados(jogC) < 20 ? '\n🏠 Ou compra a *Casinha Ampliada da Matilha* aqui na loja e cabe 20!' : ''}`); return; }
         jogC.moedas -= itemC.preco;
         if (itemC.uso === 'consumivel') lojaC.consumiveis[itemC.id] = (lojaC.consumiveis[itemC.id] || 0) + 1;
         else if (itemC.uso === 'passivo') lojaC[listaC].push(itemC.id);
@@ -16600,13 +16609,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (['coroa', 'manto', 'coroa-rei', 'lamina', 'dragao'].includes(itemC.id)) { if (!Array.isArray(jogC.titulos)) jogC.titulos = []; const titC = { coroa: '👑 Coroa da Anomalia', manto: '🟨 Manto da Entidade', 'coroa-rei': '👑 Rei Amaldiçoado', lamina: '🗡️ Portador da Lâmina', dragao: '🐉 Domador de Dragão' }[itemC.id]; if (titC && !jogC.titulos.includes(titC)) jogC.titulos.push(titC); }
         let msgPetC = '';
+        const msgSlotC = itemC.id === 'casinha-pets' ? '\n🏠 *SLOT AMPLIADO!* Agora cabem *20 pets* no total (em uso continuam 3). Vê em #meuspets!'
+          : itemC.id === 'grimorio-classes' ? '\n📚 *SLOT AMPLIADO!* Agora você guarda *15 classes* (era 5). Vê em #minhasclasses!' : '';
         if (itemC.cat === 'Pets') {
           const atC = petsAtivosAnomalia(jogC);
           if (!atC.includes(itemC.id) && atC.length < 3) atC.push(itemC.id);
           msgPetC = atC.includes(itemC.id) ? '\n🐾 Já tá em uso! O efeito vale a partir de agora.' : '\n📦 Guardado — você já tá usando 3 pets. Desativa um com #desativarpet e ativa esse com #ativarpet.';
         }
         salvarRpg(CAMINHO_RPG, RPG);
-        await responder(`🛒 *Comprado: ${itemC.nome}!*${veioShiny ? '\n✨✨ *PET SHINY!* ✨✨ Seu pet veio BRILHANTE igual Pokémon! Efeito 1.5x mais forte! Título: ✨ Shiny — ' + itemC.nome : ''}${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.cat === 'Pets' ? msgPetC : itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
+        await responder(`🛒 *Comprado: ${itemC.nome}!*${veioShiny ? '\n✨✨ *PET SHINY!* ✨✨ Seu pet veio BRILHANTE igual Pokémon! Efeito 1.5x mais forte! Título: ✨ Shiny — ' + itemC.nome : ''}${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.cat === 'Pets' ? msgPetC : msgSlotC ? msgSlotC : itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
         return;
       }
       // #shinys — lista os pets Shiny da pessoa.
@@ -17001,8 +17012,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const erroValidacao =
             !validarOfertaTroca(jogA, trocaAtual.ofertaA) ? `@${trocaAtual.a.split('@')[0]} não tem mais o que ofereceu.` :
             !validarOfertaTroca(jogB2, trocaAtual.ofertaB) ? `@${trocaAtual.b.split('@')[0]} não tem mais o que ofereceu.` :
-            (trocaAtual.ofertaA.tipo === 'pet' && lojaAnomalia(jogB2).pets.length >= 10 && !lojaAnomalia(jogB2).pets.includes(trocaAtual.ofertaA.id)) ? 'Quem vai receber o pet já tem 10 pets (teto).' :
-            (trocaAtual.ofertaB.tipo === 'pet' && lojaAnomalia(jogA).pets.length >= 10 && !lojaAnomalia(jogA).pets.includes(trocaAtual.ofertaB.id)) ? 'Quem vai receber o pet já tem 10 pets (teto).' :
+            (trocaAtual.ofertaA.tipo === 'pet' && lojaAnomalia(jogB2).pets.length >= limitePetsGuardados(jogB2) && !lojaAnomalia(jogB2).pets.includes(trocaAtual.ofertaA.id)) ? `Quem vai receber o pet já tá com o slot cheio (${limitePetsGuardados(jogB2)} pets).` :
+            (trocaAtual.ofertaB.tipo === 'pet' && lojaAnomalia(jogA).pets.length >= limitePetsGuardados(jogA) && !lojaAnomalia(jogA).pets.includes(trocaAtual.ofertaB.id)) ? `Quem vai receber o pet já tá com o slot cheio (${limitePetsGuardados(jogA)} pets).` :
             (trocaAtual.ofertaA.tipo === 'pet' && lojaAnomalia(jogB2).pets.includes(trocaAtual.ofertaA.id)) ? 'Quem vai receber já tem esse pet.' :
             (trocaAtual.ofertaB.tipo === 'pet' && lojaAnomalia(jogA).pets.includes(trocaAtual.ofertaB.id)) ? 'Quem vai receber já tem esse pet.' : null;
           trocasPendentes.delete(trocaAtual.chave);
@@ -17285,7 +17296,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (!itemK) { await responder('🏴‍☠️ Esse item não existe mais.'); return; }
         const listaK = itemK.cat === 'Pets' ? 'pets' : itemK.cat === 'Armas' ? 'armas' : itemK.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
         if (lojaAnomalia(jogK)[listaK].includes(itemK.id)) { await responder(`🏴‍☠️ Você já tem *${itemK.nome}*.`); return; }
-        if (itemK.cat === 'Pets' && lojaAnomalia(jogK).pets.length >= 10) { await responder('📦 Seu armazenamento de pets tá cheio (10/10)! Vende um no #mercado pra liberar lugar.'); return; }
+        if (itemK.cat === 'Pets' && lojaAnomalia(jogK).pets.length >= limitePetsGuardados(jogK)) { await responder(`📦 Seu armazenamento de pets tá cheio (${limitePetsGuardados(jogK)}/${limitePetsGuardados(jogK)})! Vende um no #mercado pra liberar lugar.${limitePetsGuardados(jogK) < 20 ? '\n🏠 Ou compra a *Casinha Ampliada da Matilha* na #lojaanomalia e cabe 20!' : ''}`); return; }
         try {
           jogK.moedas -= of.preco;
           const vendK = jogadorRpg(RPG, of.vendedor);
@@ -18136,7 +18147,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           guardadas.splice(idx, 1);
           salvarRpgAgora();
           const cD = CLASSES_RPG[alvoId];
-          await responder(`🗑️ Você jogou fora ${cD.emoji} *${cD.nome}*. Ela se foi... pra sempre. (Guardadas: ${guardadas.length}/5)`);
+          await responder(`🗑️ Você jogou fora ${cD.emoji} *${cD.nome}*. Ela se foi... pra sempre. (Guardadas: ${guardadas.length}/${limiteClassesGuardadas(jog)})`);
           return;
         }
         if (comando === 'restaurarclasse') {
@@ -18150,7 +18161,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const outro = jogadorRpg(RPG, alvo);
           const guardadas = classesGuardadas(outro);
           if (outro.classe === idClasse || guardadas.includes(idClasse)) { await responder(`A pessoa já tem ${CLASSES_RPG[idClasse].emoji} *${CLASSES_RPG[idClasse].nome}* (em uso ou guardada).`); return; }
-          if (guardadas.length >= 5) { await responder('📦 Armazenamento da pessoa tá cheio (5/5)! Libera com #descartarclasse e tenta de novo.'); return; }
+          if (guardadas.length >= limiteClassesGuardadas(outro)) { await responder(`📦 Armazenamento da pessoa tá cheio (${limiteClassesGuardadas(outro)}/${limiteClassesGuardadas(outro)})! Libera com #descartarclasse e tenta de novo.`); return; }
           guardadas.push(idClasse);
           salvarRpgAgora();
           await responder(`✅ ${CLASSES_RPG[idClasse].emoji} *${CLASSES_RPG[idClasse].nome}* restaurada e guardada pra @${alvo.split('@')[0]}! Ela troca com #trocarclasse.`, { mentions: [alvo] });
@@ -23908,6 +23919,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🏠📚 SLOT AMPLIADO na #lojaanomalia! *Casinha Ampliada da Matilha* (500.000 moedas): total de pets de 10 pra *20*! E *Grimório de Classes Eternas* (500.000 moedas): classes guardadas de 5 pra *15*! Pra sempre, sem vender pet nem jogar classe fora 👻' },
           { data: '2026-12-14', texto: '🌟 Gold valendo de verdade! Prêmios de Gold subiram: chefe 1.000–3.500, lendária 500–2.000, ondas pagando bem mais, missões e daily maiores — e o saldo agora conta certinho no número e no LID, com cofre no #gold' },
           { data: '2026-12-14', texto: '🎣⛏️ #pescar e #minerar REBALANCEADOS! Agora peixe e minério vêm por RARIDADE: comum, incomum, raro, épico, lendário, mítico e até ESPECIAL (Peixe Lanterna Dourada da Sants e Coração de Dragão de Ouro valendo até 315.000 moedas + Gold)! Prêmios bem maiores, proporcionais aos preços de hoje 👻' },
           { data: '2026-12-14', texto: '🏮 PET MÍTICO novo na #lojaanomalia: *Mini Sants* (650.000 moedas)! Uma mini eu com a lanterninha te seguindo: +25% de final bom, enigmas +8.000, escapes +12.000, +4% lendária, +12 XP por anomalia, drop 22%, anula maldição, espanta entidade e na batalha a luz da lanterninha cega o chefe, te cura e limpa efeito negativo 👻💜' },

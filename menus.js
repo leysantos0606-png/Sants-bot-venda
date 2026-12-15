@@ -135,7 +135,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Rolar sua classe (1º grátis, depois 25.000) — 1 ficar, 2 jogar fora',
       '┃',
       '┃ ⌁ !minhasclasses',
-      '┃   ↳ Suas classes guardadas (até 5)',
+      '┃   ↳ Suas classes guardadas (até 5, ou 15 com o Grimório de Classes Eternas)',
       '┃',
       '┃ ⌁ !trocarclasse <nº>',
       '┃   ↳ Trocar pra uma classe guardada (de graça)',
@@ -175,7 +175,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Comprar item da loja',
       '┃',
       '┃ ⌁ !meuspets / !ativarpet <nº> / !desativarpet <nº>',
-      '┃   ↳ Seus pets: até 3 em uso, até 10 guardados',
+      '┃   ↳ Seus pets: até 3 em uso, até 10 no total (20 com a Casinha Ampliada da Matilha)',
     ]),
     ...secaoMenu('📊 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒𝐎', [
       '┃ ⌁ !rankanomalia',
