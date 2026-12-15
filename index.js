@@ -3765,8 +3765,8 @@ function stEsc_nivel(nivelEsc) { return nivelEsc < 3 ? `\n🟨 Você desbloqueou
 const ENTIDADES_ANOMALIA = ['👁️ O Homem de Preto', '🖤 A Figura Alta', '👤 O Sussurrador', '🌑 A Dama de Preto'];
 // ---- Anomalia: diario, evento do dia, missao semanal, maldicao/bencao longa, chefe, dupla, mercado ----
 function diarioAnomalia(jog) {
-  if (!jog.anomaliaDiario || typeof jog.anomaliaDiario !== 'object') jog.anomaliaDiario = { eventos: [], enigmas: [], cursed: [], labirintos: [] };
-  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos']) {
+  if (!jog.anomaliaDiario || typeof jog.anomaliaDiario !== 'object') jog.anomaliaDiario = { eventos: [], enigmas: [], cursed: [], labirintos: [], lendarias: [] };
+  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos', 'lendarias']) {
     if (!Array.isArray(jog.anomaliaDiario[k])) jog.anomaliaDiario[k] = [];
     // Saneia: só inteiros, sem duplicata (índice de Natal é negativo, ver sorteio).
     jog.anomaliaDiario[k] = [...new Set(jog.anomaliaDiario[k].filter((i) => Number.isInteger(i)))];
@@ -3779,11 +3779,11 @@ function diarioAnomalia(jog) {
 // reinicia — nasce migrando do diário atual e só cresce.
 function permanenteAnomalia(jog) {
   if (!jog.anomaliaVistosPermanentes || typeof jog.anomaliaVistosPermanentes !== 'object') {
-    jog.anomaliaVistosPermanentes = { eventos: [], enigmas: [], cursed: [], labirintos: [] };
+    jog.anomaliaVistosPermanentes = { eventos: [], enigmas: [], cursed: [], labirintos: [], lendarias: [] };
   }
   const perm = jog.anomaliaVistosPermanentes;
   const d = diarioAnomalia(jog);
-  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos']) {
+  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos', 'lendarias']) {
     if (!Array.isArray(perm[k])) perm[k] = [];
     // Migração + saneamento: une o diário atual (quem já viu não perde).
     perm[k] = [...new Set([...perm[k], ...d[k]].filter((i) => Number.isInteger(i)))];
@@ -3803,7 +3803,7 @@ function mesclarDiarioAnomalia(jog, jogAlt) {
   if (!jog || !jogAlt || jog === jogAlt) return;
   const a = diarioAnomalia(jog); const b = diarioAnomalia(jogAlt);
   const pa = permanenteAnomalia(jog); const pb = permanenteAnomalia(jogAlt);
-  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos']) {
+  for (const k of ['eventos', 'enigmas', 'cursed', 'labirintos', 'lendarias']) {
     const uniao = [...new Set([...a[k], ...b[k]])];
     a[k] = uniao; b[k] = uniao;
     const uniaoPerm = [...new Set([...pa[k], ...pb[k], ...uniao])];
@@ -3834,6 +3834,9 @@ function progressoAnomalia(jog) {
     { id: 'cursed', emoji: '💀', nome: 'Efeitos cursed',
       vistos: contar(d.cursed, (i) => i >= 0 && i < EFEITOS_CURSED.length),
       total: EFEITOS_CURSED.length },
+    { id: 'lendarias', emoji: '🌟', nome: 'Anomalias lendárias',
+      vistos: contar(d.lendarias, (i) => i >= 0 && i < LENDARIAS_ANOMALIA.length),
+      total: LENDARIAS_ANOMALIA.length },
     { id: 'chefes', emoji: '👹', nome: 'Chefes derrotados',
       vistos: CHEFES_ANOMALIA.filter((c) => (jog.titulos || []).includes(c.titulo)).length,
       total: CHEFES_ANOMALIA.length },
@@ -4132,7 +4135,7 @@ const INIMIGOS_ONDAS = [
   '🦇 Morcego Anômalo', '🧠 Cérebro Ambulante', '🩸 Poça Viva', '🪞 Reflexo Errado',
   '📺 TV do Canal Morto', '🕯️ Vela que Anda', '🐺 Cão de Duas Cabeças', '🌀 Fenda Ambulante',
 ];
-function gerarInimigoOnda(onda, nivelJogador, chefesUsados = []) {
+function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
   const nivel = Math.max(1, nivelJogador || 1);
   if (onda % 5 === 0) {
     const ciclo = onda / 5;
@@ -4142,7 +4145,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = []) {
     let pool = base.filter((b) => Math.abs((b.nivel || 1) - nivel) <= 2);
     if (!pool.length) pool = base.filter((b) => Math.abs((b.nivel || 1) - nivel) <= 4);
     if (!pool.length) pool = base;
-    const boss = pool[Math.floor(Math.random() * pool.length)];
+    const boss = sortearChefeAnomalia(jog, pool);
     const acima = Math.max(0, nivel - (boss.nivel || 1));
     const escalaHp = 1 + (ciclo - 1) * 0.55 + acima * 0.12;
     const escalaDano = 1 + (ciclo - 1) * 0.30 + acima * 0.07;
@@ -5323,7 +5326,7 @@ function executarTurnoOndas(jog, est, acao) {
   est.hpJog = Math.min(est.hpMax, est.hpJog + curaOnda);
   salvarRpgAgora(); // XP, pet XP e recorde salvam NA HORA, onda a onda
   est.onda++;
-  est.inimigo = gerarInimigoOnda(est.onda, stats.nivel, est.chefesUsados);
+  est.inimigo = gerarInimigoOnda(est.onda, stats.nivel, est.chefesUsados, jog);
   if (est.inimigo.chefe) est.chefesUsados.push(est.inimigo.nome);
   salvarPendentes(); // acumulado da corrida persiste onda a onda (reinicio nao perde)
   return { texto, morreu: false, venceu: true, iniVencido: ini, curaOnda, subiuPets };
@@ -9953,10 +9956,8 @@ function sessaoNpcOculto(jog, quem) {
   for (let i = 0; i < jogadas; i++) {
     st.jogadas = (st.jogadas || 0) + 1;
     jog.xp = (jog.xp || 0) + 30;
-    sortearIndiceEventoAnomalia(jog);
-    // Acontecimento: ganha ou perde moedas.
-    if (chanceNpc(0.7)) jog.moedas = (jog.moedas || 0) + sorteioNpc(400, 2400);
-    else jog.moedas = Math.max(0, (jog.moedas || 0) - sorteioNpc(200, 1200));
+    // Uma categoria por jogada, igual player: antes registrava evento E
+    // outra categoria na mesma jogada e o visto do NPC inflava o dobro.
     const sorteio = Math.random();
     if (sorteio < 0.2) {
       // Enigma.
@@ -9978,9 +9979,15 @@ function sessaoNpcOculto(jog, quem) {
       sortearIndiceCategoriaAnomalia(jog, 'cursed', EFEITOS_CURSED.length);
       if (chanceNpc(0.5)) jog.moedas += sorteioNpc(500, 2500);
       else jog.moedas = Math.max(0, jog.moedas - sorteioNpc(300, 1500));
+    } else {
+      // Acontecimento: ganha ou perde moedas.
+      sortearIndiceEventoAnomalia(jog);
+      if (chanceNpc(0.7)) jog.moedas = (jog.moedas || 0) + sorteioNpc(400, 2400);
+      else jog.moedas = Math.max(0, (jog.moedas || 0) - sorteioNpc(200, 1200));
     }
     // Lendária (5% base, igual player).
     if (chanceNpc(0.05)) {
+      sortearIndiceCategoriaAnomalia(jog, 'lendarias', LENDARIAS_ANOMALIA.length);
       st.lendarias = (st.lendarias || 0) + 1;
       jog.xp += 300;
       jog.moedas += sorteioNpc(8000, 20000);
@@ -10032,7 +10039,7 @@ function sessaoNpcOculto(jog, quem) {
   if (jog.npcOculto.chefeDia !== hoje && chanceNpc(0.22)) {
     jog.npcOculto.chefeDia = hoje;
     const pool = CHEFES_ANOMALIA.filter((c) => (c.nivel || 1) <= nivel + 3);
-    const chefe = pool.length ? pool[Math.floor(Math.random() * pool.length)] : CHEFES_ANOMALIA[0];
+    const chefe = sortearChefeAnomalia(jog, pool);
     const stats = estatisticasRpg(jog);
     const chanceVitoria = Math.max(0.35, Math.min(0.88, 0.45 + nivel * 0.015 + stats.ataque / 400));
     if (chanceNpc(chanceVitoria)) {
@@ -11112,6 +11119,18 @@ function poolsComNatal(indiceNatal, totalNatal) {
   const pools = [{ inicio: 0, total: indiceNatal, codificar: (i) => i }];
   if (eventoNatalAtivo()) pools.push({ inicio: indiceNatal, total: totalNatal, codificar: (i) => -(i - indiceNatal + 1) });
   return pools;
+}
+// Chefe: prefere quem a pessoa ainda NAO derrotou (titulo nao ganho) —
+// repetir chefe ja vencido nao avanca o #progressoanomalia. So repete
+// quando o pool inteiro ja foi derrotado (ou o pool de nivel das ondas
+// so tem chefe ja vencido). Visto-mas-nao-derrotado pode voltar: e a
+// chance de finalmente derrubar e pegar o titulo.
+function sortearChefeAnomalia(jog, pool = CHEFES_ANOMALIA) {
+  const base = (pool && pool.length) ? pool : CHEFES_ANOMALIA;
+  const titulos = new Set((jog && jog.titulos) || []);
+  const naoDerrotados = base.filter((c) => !titulos.has(c.titulo));
+  const escolha = naoDerrotados.length ? naoDerrotados : base;
+  return escolha[Math.floor(Math.random() * escolha.length)];
 }
 function sortearIndiceLabirintoAnomalia(jog = null) {
   return sortearIndiceAnomalia(jog, 'labirintos', poolsComNatal(INDICE_NATAL_LAB, LABIRINTOS_NATAL.length), 0.5);
@@ -16657,7 +16676,7 @@ async function iniciar() {
         const normG = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (enG.respostas.some((r) => normG(tG).includes(normG(r)))) {
           enigmasGrupo.delete(chatId);
-          try { const jG = jogadorRpg(RPG, remetente); jG.moedas = (jG.moedas || 0) + 2000; jG.xp = (jG.xp || 0) + 100; const stG = statsAnomalia(jG); stG.enigmas++; verificarInsigniasAnomalia(jG); somarCotaAnomalia(jG, 2000); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          try { const jG = jogadorRpg(RPG, remetente); if (Number.isInteger(enG.idxEnigma)) registrarDiarioAnomalia(jG, 'enigmas', enG.idxEnigma); if (Number.isInteger(enG.idxEvento)) registrarDiarioAnomalia(jG, 'eventos', enG.idxEvento >= INDICE_NATAL_EV ? -(enG.idxEvento - INDICE_NATAL_EV + 1) : enG.idxEvento); jG.moedas = (jG.moedas || 0) + 2000; jG.xp = (jG.xp || 0) + 100; const stG = statsAnomalia(jG); stG.enigmas++; verificarInsigniasAnomalia(jG); somarCotaAnomalia(jG, 2000); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `🎉 *ENIGMA EM GRUPO DESCOBERTO!* @${remetente.split('@')[0]} acertou: era *${enG.respostas[0]}*!\n🪙 Ele(a) ganhou *2.000 moedas*! 👻🏮`, mentions: [remetente], quoted: msg }).catch(() => {});
           return;
         }
@@ -18455,7 +18474,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
-          const lendAn = LENDARIAS_ANOMALIA[Math.floor(Math.random() * LENDARIAS_ANOMALIA.length)];
+          const lendAn = LENDARIAS_ANOMALIA[sortearIndiceCategoriaAnomalia(jogAn, 'lendarias', LENDARIAS_ANOMALIA.length)];
           const goldLendAn = lendAn.gold + (temLojaAnomalia(jogAn, 'exclusivos', 'pedra') ? 500 : 0) + mitAn.lendariaGold + (temLojaAnomalia(jogAn, 'exclusivos', 'diamante-vazio') ? 1000 : 0) + ouroLendAn.goldLendaria;
           const moedasLendAn = lendAn.moedas + mitAn.lendariaMoedas;
           let extraLendAn = '';
@@ -18479,7 +18498,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         // Encontro aleatorio de chefe: 8% de chance no #anomalia (só se ainda não lutou o chefe do dia).
         if (Math.random() < 0.08 && jogAn.anomaliaChefeDia !== dataHojeAnomalia() && !chefesAnomalia.has(chaveEn)) {
-          const bossAn = CHEFES_ANOMALIA[Math.floor(Math.random() * CHEFES_ANOMALIA.length)];
+          const bossAn = sortearChefeAnomalia(jogAn);
           const nivelAn = nivelRpg(jogAn.xp);
           let statsAn = null; try { statsAn = estatisticasRpg(jogAn); } catch {}
           const fracoAn = nivelAn < (bossAn.nivel || 1);
@@ -18575,10 +18594,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'anomaliagrupo') {
         const jogG2 = jogadorRpg(RPG, remetente);
         if (remetenteAlt && remetenteAlt !== remetente) mesclarDiarioAnomalia(jogG2, jogadorRpg(RPG, remetenteAlt));
-        const enG2 = ENIGMAS_ANOMALIA[sortearIndiceCategoriaAnomalia(jogG2, 'enigmas', ENIGMAS_ANOMALIA.length)];
-        const evG = ANOMALIAS[sortearIndiceEventoAnomalia(jogG2)];
+        const idxEnG2 = sortearIndiceCategoriaAnomalia(jogG2, 'enigmas', ENIGMAS_ANOMALIA.length);
+        const enG2 = ENIGMAS_ANOMALIA[idxEnG2];
+        const idxEvG2 = sortearIndiceEventoAnomalia(jogG2);
+        const evG = ANOMALIAS[idxEvG2];
         try { salvarRpg(CAMINHO_RPG, RPG); } catch {}
-        enigmasGrupo.set(chatId, { ...enG2, ts: Date.now() });
+        // Indices guardados: quem acertar tambem viu (registra no diario
+        // dele, senao repetia como "novo" no #anomalia dele depois).
+        enigmasGrupo.set(chatId, { ...enG2, idxEnigma: idxEnG2, idxEvento: idxEvG2, ts: Date.now() });
         await responder(`🌀 *ANOMALIA EM GRUPO* 🌀\n\n${evG}\n\n👥 E tem enigma pra todo mundo:\n${enG2.texto}\n\n🏆 *Quem acertar primeiro ganha 2.000 moedas!* Responde aqui no grupo.`);
         return;
       }
@@ -19187,6 +19210,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'progressoanomalia' || comando === 'diarioanomalia' || comando === 'progresso') {
         const npcProg = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
         const alvoP = npcProg ? npcProg.alvo : (extrairAlvo(msg, partes) || remetente);
+        if (!npcProg) unificarConhecidosRpg(alvoP, remetente, remetenteAlt);
         const jogP = npcProg ? npcProg.jog : jogadorRpg(RPG, alvoP);
         if (alvoP === remetente && remetenteAlt && remetenteAlt !== remetente) mesclarDiarioAnomalia(jogP, jogadorRpg(RPG, remetenteAlt));
         await responder(textoProgressoAnomalia(jogP), { mentions: [alvoP] });
@@ -19338,10 +19362,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (remetenteAlt && remetenteAlt !== remetente) mesclarDiarioAnomalia(jogD1, jogadorRpg(RPG, remetenteAlt));
         const jogD2 = jogadorRpg(RPG, alvoD);
         // Enigma que nenhum dos dois viu; se não houver, o que quem chamou não viu.
-        const vistosD = new Set([...diarioAnomalia(jogD1).enigmas, ...diarioAnomalia(jogD2).enigmas]);
-        const livresD = ENIGMAS_ANOMALIA.map((_, i) => i).filter((i) => !vistosD.has(i));
-        const idxEnD = livresD.length
-          ? livresD[Math.floor(Math.random() * livresD.length)]
+        const vistosD1 = new Set(diarioAnomalia(jogD1).enigmas);
+        const vistosD2 = new Set(diarioAnomalia(jogD2).enigmas);
+        const todosD = ENIGMAS_ANOMALIA.map((_, i) => i);
+        // Novo pros dois > novo pra quem chamou > novo pro parceiro > ciclo novo.
+        const livresD = todosD.filter((i) => !vistosD1.has(i) && !vistosD2.has(i));
+        const livresChamouD = todosD.filter((i) => !vistosD1.has(i));
+        const livresParceiroD = todosD.filter((i) => !vistosD2.has(i));
+        const poolD = livresD.length ? livresD : (livresChamouD.length ? livresChamouD : livresParceiroD);
+        const idxEnD = poolD.length
+          ? poolD[Math.floor(Math.random() * poolD.length)]
           : sortearIndiceCategoriaAnomalia(jogD1, 'enigmas', ENIGMAS_ANOMALIA.length);
         registrarDiarioAnomalia(jogD1, 'enigmas', idxEnD);
         registrarDiarioAnomalia(jogD2, 'enigmas', idxEnD);
@@ -20196,6 +20226,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (['statusrpg', 'personagem'].includes(comando)) {
           const npcStatus = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
           const alvo = npcStatus ? npcStatus.alvo : (extrairAlvo(msg, partes) || remetente);
+          if (!npcStatus) unificarConhecidosRpg(alvo, remetente, remetenteAlt);
           const jogador = npcStatus ? npcStatus.jog : jogadorRpg(RPG, alvo);
           regenerarRpg(jogador);
           salvarRpgAgora();
@@ -26340,6 +26371,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🌀 Auditoria da anomalia: agora as *lendárias* também entram no #progressoanomalia e não repetem até você ver todas! E chefe aleatório/#ondas prefere chefe que você ainda não derrotou, pra coleção andar 👹' },
           { data: '2026-12-15', texto: '🍥 NARUTO SHIPPUDEN chegou na anomalia! Classes novas no #rolarclasse: Sakura, Kakashi, Sasuke, Itachi, Naruto (Jinchuuriki da Kurama) e *Madara Uchiha MÍTICO* (Susanoo Perfeito reflete o dano)! Armas drop novas: Kusanagi do Sasuke, Espada de Totsuka do Itachi e o Manto da Akatsuki — e chefes Orochimaru e Pain, o Deus que Destruiu Konoha, no #chefe e nas #ondas! Acontecimentos, enigmas, labirinto da Vila Oculta da Folha e cursed do Tsukuyomi também entraram 👁️' },
           { data: '2026-12-15', texto: '✋👻 Mestre ou mãe falou *chega* citando/marcando eu ou o Haru, a briga/discussão dos irmãos para NA HORA — resposta atrasada é cancelada e só quem foi citado/marcado confirma que parou!' },
           { data: '2026-12-15', texto: '⚔️🔥 #pvp ÉPICO e valendo *50.000 moedas* pro vencedor! Agora o duelo tem anúncio de entrada dos lutadores, frases de impacto nos críticos e golpes fortes, susto quando alguém fica por um fio e FINALIZAÇÃO épica no golpe final — narração variada, sem repetir! Prêmio com anti-farm: até *3 prêmios pagos por dia* por pessoa e só *1 por dia vencendo o mesmo oponente* (revanche vale XP e honra). Desafia: *#pvp @pessoa* 👻' },
