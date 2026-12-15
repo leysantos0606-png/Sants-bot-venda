@@ -2204,6 +2204,13 @@ const ANOMALIAS = [
   '🐺 Uma garota-loba farejou o ar, olhou direto pra você e rosnou baixinho: "cheiro de presa". Você recuou devagar, sem correr.',
   '🎹 Um piano tocou sozinho numa mansão vazia, nota por nota, perfeito demais pra ser humano. No fim, alguém aplaudiu de dentro da sombra.',
   '☠️ Símbolos de um culto antigo apareceram pintados na parede do beco. Um bilhete preso com uma adaga dizia: Diabolos desperta.',
+  // 🌑 Mais The Eminence in Shadow (expansão)
+  '👑 Uma princesa de cabelo prateado treinava esgrima sozinha no pátio da academia, xingando um aluno mediano que fingia não saber segurar a espada.',
+  '🎩 Um homem de máscara e cartola atravessou o banco central sorrindo — no dia seguinte, o banco inteiro quebrou e ninguém sabe como.',
+  '🦊 Na Cidade Sem Lei, uma raposa de quimono serviu saquê pra você e sussurrou os segredos de todas as facções, por um preço que ela não quis dizer.',
+  '🔬 Uma explosão sacudiu o laboratório subterrâneo e uma garota de jaleco saiu da fumaça anotando tudo, feliz da vida: "funcionou... quase".',
+  '🌹 Uma espadachim de máscara e capa passou pelos telhados caçando bandidos com estilo demais pra ser só uma vigilante.',
+  '🧛 Numa igreja abandonada, uma caçadora de vampiros afiava a foice e rezava por uma rainha que ela mesma jurou matar.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -2534,6 +2541,9 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🌑 De dia sou um estudante mediano e esquecível; de noite, comando uma organização secreta e solto o I Am Atomic. Quem sou eu? (The Eminence in Shadow)', respostas: ['cid', 'cid kagenou', 'shadow'], dica: 'Ele inventou o Culto de Diabolos de brincadeira... e o culto existia mesmo.' },
   { texto: '🌙 Qual organização secreta, liderada pela Alpha, caça o Culto de Diabolos das sombras? (The Eminence in Shadow)', respostas: ['shadow garden', 'o shadow garden'], dica: 'O nome junta sombra e jardim, em inglês.' },
   { texto: '💥 Como se chama o golpe supremo do Shadow, uma explosão de magia que apaga tudo ao redor? (The Eminence in Shadow)', respostas: ['i am atomic', 'atomic'], dica: 'Ele anuncia em inglês: "eu sou..." alguma coisa.' },
+  { texto: '🌙 Sou a primeira das Sete Sombras, uma elfa loira curada da possessão pelo próprio Shadow, e lidero a organização quando ele some. Quem sou eu? (The Eminence in Shadow)', respostas: ['alpha'], dica: 'É a primeira letra do alfabeto grego.' },
+  { texto: '🏙️ Qual companhia vende chocolate, café e invenções de outro mundo, e financia o Shadow Garden sem ninguém desconfiar? (The Eminence in Shadow)', respostas: ['mitsugoshi', 'companhia mitsugoshi'], dica: 'Começa com Mitsu... e a Gamma é a presidente.' },
+  { texto: '🐺 Qual das Sete Sombras é uma fera loba que caça pelo faro, obedece só ao Shadow e morde primeiro pra perguntar depois? (The Eminence in Shadow)', respostas: ['delta'], dica: 'É a quarta letra do alfabeto grego.' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3785,6 +3795,16 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'A lua ficou vermelha e os ghouls começaram a sair dos becos, famintos. Uma espadachim de cabelo prateado corta caminho entre eles sem olhar pra trás.', opcoes: ['⚔️ Lutar ao lado da espadachim', '🌕 Se esconder até a lua voltar ao normal'] },
     { texto: 'No topo da torre mais alta, uma rainha vampira despertou e o céu inteiro pesou. Abaixo, um vulto negro ergueu a espada e o ar começou a brilhar.', opcoes: ['💥 Ficar atrás do vulto e ver o Atomic', '🏃 Fugir da cidade antes da explosão'] },
   ] },
+  { titulo: '🏫 *A ACADEMIA MIDGAR* — The Eminence in Shadow', passos: [
+    { texto: 'Você entrou na Academia Midgar no dia do torneio Bushin: arquibancada lotada, princesas espadachins aquecendo e um aluno mediano cochilando no canto.', opcoes: ['⚔️ Assistir ao torneio da arquibancada', '😴 Sentar do lado do aluno mediano'] },
+    { texto: 'Um professor de sorriso torto trancou os portões e o ar ficou pesado: agentes do Culto se infiltraram no torneio. As alunas de traje negro sumiram dos corredores.', opcoes: ['👑 Ficar atrás da princesa Alexia', '🌑 Seguir as alunas de traje negro'] },
+    { texto: 'No pátio, um vulto de manto negro pousou diante do exército do Culto e ergueu a espada. A magia começou a girar em volta dele como um sol nascendo.', opcoes: ['💥 Ficar e ver o Atomic de perto', '🏃 Correr pros dormitórios'] },
+  ] },
+  { titulo: '☠️ *O SANTUÁRIO DE DIABOLOS* — The Eminence in Shadow', passos: [
+    { texto: 'Você desceu as escadas de um santuário escondido sob a capital: estátuas de heróis antigos, velas negras e o cheiro de magia velha no ar.', opcoes: ['🕯️ Acender as velas negras', '🗿 Ler as inscrições das estátuas'] },
+    { texto: 'Numa câmara selada, uma garota dorme dentro de um cristal gigante há séculos — a bruxa da calamidade, dizem os cultistas de joelhos.', opcoes: ['🌌 Chegar perto do cristal', '☠️ Espiar os cultistas de joelhos'] },
+    { texto: 'O cristal rachou. A magia da calamidade vazou pelo santuário e um vulto negro apareceu entre você e ela, espada erguida, sem dizer uma palavra.', opcoes: ['🌑 Ficar atrás do vulto negro', '🏃 Fugir pelas escadas'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -4187,6 +4207,10 @@ const EFEITOS_CURSED = [
   { nome: '🏙️ Tesouro da Mitsugoshi', texto: 'A Gamma pagou sua ajuda com Gold da companhia — sem recibo, sem rastro, do jeito que o Shadow Garden gosta.', tipo: 'ganha', acao: 'gold', valor: 2400 },
   { nome: '☠️ Caçada do Culto', texto: 'Agentes do Culto de Diabolos te cercaram num beco achando que você sabia demais. Você escapou, mas deixou as moedas pra trás.', tipo: 'perde', valor: 1800 },
   { nome: '😈 Possessão de Diabolos', texto: 'A maldição da possessão tentou tomar seu corpo: veias negras subiram pelo braço e a dor quase te derrubou antes de recuar.', tipo: 'perde', acao: 'dano', valor: 1 },
+  { nome: '🍫 Chocolate da Mitsugoshi', texto: 'Você provou o chocolate da Mitsugoshi, invenção de outro mundo. A energia bateu tão forte que até a anomalia te pagou mais.', tipo: 'ganha', valor: 2400 },
+  { nome: '🎩 Fios do John Smith', texto: 'Fios invisíveis de slime cortaram a bolsa de um banqueiro corrupto bem no seu caminho. O Gold caiu no seu bolso, sem rastro.', tipo: 'ganha', acao: 'gold', valor: 2400 },
+  { nome: '🧪 Elixir da Eta', texto: 'A inventora do Shadow Garden te deu um elixir experimental pra testar. Você sobreviveu — e saiu de lá com poções de brinde.', tipo: 'ganha', acao: 'pocao', valor: 2 },
+  { nome: '🦊 Nevasca da Yukime', texto: 'A raposa da Cidade Sem Lei cobrou o preço dos segredos que te contou: uma nevasca te cercou e as moedas congelaram no caminho.', tipo: 'perde', valor: 1500 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -4552,6 +4576,8 @@ const CHEFES_ANOMALIA = [
   // 🌑 The Eminence in Shadow (Shadow Garden)
   { nome: '🗡️ Zenon Griffey, o Espadachim do Culto', hp: 188, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '🌙 Quem Expôs o Culto', nivel: 11, amaldicoado: true },
   { nome: '🌌 Aurora, a Bruxa da Calamidade', hp: 230, danoMin: 16, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '💥 Quem Sobreviveu à Calamidade', nivel: 13, semFuga: true, amaldicoado: true },
+  { nome: '🧛 Elisabeth, a Rainha Vampira', hp: 205, danoMin: 15, danoMax: 30, premioMoedas: 23000, premioGold: 2900, titulo: '🌕 Quem Sobreviveu à Lua Vermelha', nivel: 12, amaldicoado: true },
+  { nome: '👑 Mordred, o Cavaleiro da Távola Redonda', hp: 228, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3300, titulo: '☠️ Quem Quebrou a Távola do Culto', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -4614,7 +4640,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
 // vezes). escala adapta o dano ao tamanho da batalha (chefe mundial/boss).
 function ataquePetsBatalha(jog, escala = 1) {
   const baseRaridade = { comum: 4, incomum: 6, raro: 8, epico: 11, lendario: 16, mitico: 20 };
-  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15 };
+  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17 };
   const detalhes = [];
   try {
     for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
@@ -4941,9 +4967,12 @@ const HABILIDADES_PET_BATALHA = {
   'gamabunta': { nome: '🐸 Óleo e Fogo', desc: 'salta e cospe óleo em chamas: dano em área que quebra escudo e mortos invocados' },
   'kurama': { nome: '🦊 Bomba Bijuu', desc: 'esfera de chakra concentrado: dano enorme em área que quebra escudo e mortos invocados' },
   'delta-loba': { nome: '🐺 Faro da Fera', desc: 'fareja a presa e rasga com as garras: sangramento no chefe; escapes +8.000' },
+  'nu-sombra': { nome: '🕵️‍♀️ Sombra da Espiã', desc: 'some nas sombras e te tira do golpe do chefe; enigmas +3.500' },
+  'yukime-raposa': { nome: '🦊 Nevasca da Yukime', desc: 'dano de gelo que pode congelar o chefe e apaga queimadura; +14% final bom' },
+  'victoria-cacadora': { nome: '🧛 Foice da Caçadora', desc: 'corta em área quebrando escudo e mortos invocados; escapes +9.000' },
 };
 function esquivaPetsBatalha(jog) {
-  const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15, ranga: 0.15, hawk: 0.10, pakkun: 0.15 };
+  const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15, ranga: 0.15, hawk: 0.10, pakkun: 0.15, 'nu-sombra': 0.15 };
   try {
     for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
       if (chances[id] && Math.random() < Math.min(0.6, bonusPetAnomalia(jog, id, chances[id]))) {
@@ -5013,6 +5042,8 @@ function habilidadePetsRodada(jog, estado, luta) {
       else if (luta.atacou && hpBoss > 0 && id === 'gamabunta' && rolar(0.45)) { const d = danoExtra(20); let restoG = d; if ((estado.minionsHp || 0) > 0) { const a = Math.min(estado.minionsHp, restoG); estado.minionsHp -= a; restoG -= a; if (!estado.minionsHp) estado.minionsQtd = 0; } if (restoG > 0 && escudo > 0) { const a = Math.min(escudo, restoG); escudo -= a; restoG -= a; } hpBoss -= restoG; texto += `\n🐸 *Óleo e Fogo!* Seu Gamabunta saltou e cuspiu óleo em chamas: *${d}* de dano quebrando escudo/mortos e o chefe!`; }
       else if (luta.atacou && hpBoss > 0 && id === 'kurama' && rolar(0.45)) { const d = danoExtra(24); let restoK = d; if ((estado.minionsHp || 0) > 0) { const a = Math.min(estado.minionsHp, restoK); estado.minionsHp -= a; restoK -= a; if (!estado.minionsHp) estado.minionsQtd = 0; } if (restoK > 0 && escudo > 0) { const a = Math.min(escudo, restoK); escudo -= a; restoK -= a; } hpBoss -= restoK; texto += `\n🦊 *Bomba Bijuu!* Sua Kurama concentrou o chakra numa esfera e detonou: *${d}* de dano quebrando escudo/mortos e o chefe!`; }
       else if (luta.atacou && hpBoss > 0 && id === 'delta-loba' && rolar(0.45)) { estado.chefeDot = { dano: danoExtra(11), turnos: 3, nome: 'As garras da sua Delta', icone: '🐺' }; texto += `\n🐺 *Faro da Fera!* Sua Delta farejou a presa e rasgou o chefe com as garras (*-${estado.chefeDot.dano} HP*/rodada de sangramento)!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'yukime-raposa' && rolar(0.45)) { const d = danoExtra(18); hpBoss -= d; texto += `\n🦊 *Nevasca da Yukime!* Sua Yukime soltou a nevasca no chefe: *-${d} HP*!`; if (Math.random() < 0.25) { estado.chefePerdeTurno = true; texto += ' E o chefe congelou — vai perder o ataque!'; } if (estado.efeitos.queimadura) { delete estado.efeitos.queimadura; texto += ' A neve apagou sua queimadura!'; } }
+      else if (luta.atacou && hpBoss > 0 && id === 'victoria-cacadora' && rolar(0.45)) { const d = danoExtra(22); let restoV = d; if ((estado.minionsHp || 0) > 0) { const a = Math.min(estado.minionsHp, restoV); estado.minionsHp -= a; restoV -= a; if (!estado.minionsHp) estado.minionsQtd = 0; } if (restoV > 0 && escudo > 0) { const a = Math.min(escudo, restoV); escudo -= a; restoV -= a; } hpBoss -= restoV; texto += `\n🧛 *Foice da Caçadora!* Sua Victoria girou a foice em área: *${d}* de dano quebrando escudo/mortos e o chefe!`; }
       else if (luta.atacou && hpBoss > 0 && id === 'mahoraga' && rolar(0.45)) { const d = danoExtra(22); hpBoss -= d; texto += `\n☸️ *Roda da Adaptação!* A roda do seu Mahoraga girou e ele se adaptou ao chefe: *-${d} HP*!`; const efMah = Object.keys(estado.efeitos || {})[0]; if (efMah) { delete estado.efeitos[efMah]; texto += ' E a adaptação limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'demonio-fome' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; const c = Math.round(d * 0.75); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n😈 *Fome!* Seu Demônio da Fome mordeu o chefe (*-${d} HP*) e te curou com o sangue dele (*+${c} HP*)!`; }
     }
@@ -10144,6 +10175,9 @@ const PROMPTS_PETS = {
   gamabunta: 'a giant red toad boss with a scar over one eye smoking a pipe and wearing a blue happi coat, anime dark fantasy digital painting, no human',
   kurama: 'a majestic nine-tailed fox with orange chakra flames and glowing red eyes, anime dark fantasy digital painting, no human',
   'delta-loba': 'a fierce cute wolf beastkin girl with wolf ears and tail in a black slime bodysuit crouching like a predator, anime dark fantasy digital painting',
+  'nu-sombra': 'a cute anime maid spy girl with brown hair in a black and white maid outfit holding a tray, sly smile, dark fantasy digital painting',
+  'yukime-raposa': 'a beautiful fox spirit woman with white fox ears and tail wearing an elegant kimono in falling snow, anime dark fantasy digital painting',
+  'victoria-cacadora': 'a fierce anime vampire huntress girl with long hair holding a large scythe in a dark gothic church, moonlight, dark fantasy digital painting',
 };
 async function imagemPet(id) {
   try {
@@ -10625,6 +10659,9 @@ const LOJA_ANOMALIA = [
   { id: 'gamabunta', cat: 'Pets', nome: '🐸 Gamabunta', preco: 240000, raridade: 'epico', desc: '🐾 PET ANIME (Naruto Shippuden): o chefe dos sapos do Monte Myoboku, invocado com sangue e respeito. +14% de final bom no labirinto, ataca chefe/ondas (+16) e na batalha salta cuspindo óleo em chamas em área, quebrando escudo e mortos invocados. Não chama ele de sapinho.', uso: 'passivo' },
   { id: 'kurama', cat: 'Pets', nome: '🦊 Kurama, a Raposa de Nove Caudas', preco: 450000, raridade: 'lendario', desc: '🐾 PET ANIME (Naruto Shippuden): a Bijuu de nove caudas, chakra vivo e orgulho maior ainda. Escapes +10.000 moedas, +2% de chance de anomalia lendária, ataca chefe/ondas (+19) e na batalha detona a Bomba Bijuu em área, quebrando escudo e mortos invocados. Ela não é bichinho de estimação — ela escolheu ficar.', uso: 'passivo' },
   { id: 'delta-loba', cat: 'Pets', nome: '🐺 Delta, a Loba do Shadow Garden', preco: 230000, raridade: 'epico', desc: '🐾 PET ANIME (The Eminence in Shadow): a fera das Sete Sombras, caça pelo faro e obedece só ao Shadow. Escapes +8.000 moedas, ataca chefe/ondas (+15) e na batalha o Faro da Fera rasga o chefe deixando sangramento. Ela morde primeiro e pergunta depois.', uso: 'passivo' },
+  { id: 'nu-sombra', cat: 'Pets', nome: '🕵️‍♀️ Nu, a Espiã da Mitsugoshi', preco: 140000, raridade: 'raro', desc: '🐾 PET ANIME (The Eminence in Shadow): a espiã que serve café de dia e coleta segredos de noite. Enigmas dão +3.500 moedas e na batalha ela te tira do golpe do chefe sumindo nas sombras. Ela já sabe o que você vai fazer antes de você.', uso: 'passivo' },
+  { id: 'yukime-raposa', cat: 'Pets', nome: '🦊 Yukime, a Raposa da Neve', preco: 235000, raridade: 'epico', desc: '🐾 PET ANIME (The Eminence in Shadow): a raposa de quimono que manda na Cidade Sem Lei com sorriso e nevasca. +14% de final bom no labirinto, ataca chefe/ondas (+15) e na batalha solta a Nevasca da Yukime: dano de gelo que pode congelar o chefe. Segredo com ela tem preço.', uso: 'passivo' },
+  { id: 'victoria-cacadora', cat: 'Pets', nome: '🧛 Victoria, a Caçadora de Vampiros', preco: 380000, raridade: 'lendario', desc: '🐾 PET ANIME (The Eminence in Shadow): a caçadora que jurou matar a própria rainha vampira. Escapes +9.000 moedas, ataca chefe/ondas (+17) e na batalha a Foice da Caçadora corta em área, quebrando escudo e mortos invocados. Fé nela é uma arma.', uso: 'passivo' },
   { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
   { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
@@ -12040,7 +12077,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: só 3 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito e extraem a sombra do chefe derrotado pra bônus e soldados mais fortes) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu quebrando escudo), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
+      linhas.push(`COMBO ONDAS (#ondas: só 3 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito e extraem a sombra do chefe derrotado pra bônus e soldados mais fortes) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
     }
     if (topicos.chefe || topicos.combo) {
       linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, mas não cancela magia negra.');
@@ -18241,6 +18278,7 @@ async function iniciar() {
             if (temPetAtivoAnomalia(j, 'baskerville')) premioEsc += Math.round(bonusPetAnomalia(j, 'baskerville', 10000));
             if (temPetAtivoAnomalia(j, 'kurama')) premioEsc += Math.round(bonusPetAnomalia(j, 'kurama', 10000));
             if (temPetAtivoAnomalia(j, 'delta-loba')) premioEsc += Math.round(bonusPetAnomalia(j, 'delta-loba', 8000));
+            if (temPetAtivoAnomalia(j, 'victoria-cacadora')) premioEsc += Math.round(bonusPetAnomalia(j, 'victoria-cacadora', 9000));
             premioEsc = Math.round(premioEsc * multLongaAnomalia(j));
             if (nivelEsc === 3 && temPetAtivoAnomalia(j, 'wendigo')) premioEsc += Math.round(bonusPetAnomalia(j, 'wendigo', 10000));
             if (temPetAtivoAnomalia(j, 'ceifador')) { premioEsc += Math.round(bonusPetAnomalia(j, 'ceifador', 10000)); if (Math.random() < 0.15 && !perseguicaoAnomalia.has(chaveEsc)) { const entCf = ENTIDADES_ANOMALIA[Math.floor(Math.random() * ENTIDADES_ANOMALIA.length)]; perseguicaoAnomalia.set(chaveEsc, { nome: entCf, ts: Date.now() }); notaCeifador = `\n💀 *${entCf} começou a te seguir...* seu Ceifador cobrou o pedágio!`; } }
@@ -18290,6 +18328,7 @@ async function iniciar() {
           if (temPetAtivoAnomalia(jogF, 'ranga')) chanceFinal += bonusPetAnomalia(jogF, 'ranga', 0.18);
           if (temPetAtivoAnomalia(jogF, 'puck')) chanceFinal += bonusPetAnomalia(jogF, 'puck', 0.12);
           if (temPetAtivoAnomalia(jogF, 'gamabunta')) chanceFinal += bonusPetAnomalia(jogF, 'gamabunta', 0.14);
+          if (temPetAtivoAnomalia(jogF, 'yukime-raposa')) chanceFinal += bonusPetAnomalia(jogF, 'yukime-raposa', 0.14);
           chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
           chanceFinal += bonusRaca(jogF, 'finalBom') / 100;
           chanceFinal = Math.min(0.95, chanceFinal);
@@ -18341,6 +18380,7 @@ async function iniciar() {
             if (temPetAtivoAnomalia(jogEn, 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 2500));
             if (temPetAtivoAnomalia(jogEn, 'mokke')) premio += Math.round(bonusPetAnomalia(jogEn, 'mokke', 2000));
             if (temPetAtivoAnomalia(jogEn, 'pakkun')) premio += Math.round(bonusPetAnomalia(jogEn, 'pakkun', 2500));
+            if (temPetAtivoAnomalia(jogEn, 'nu-sombra')) premio += Math.round(bonusPetAnomalia(jogEn, 'nu-sombra', 3500));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
             if (temPetAtivoAnomalia(jogEn, 'sombra-eterna')) { premio += Math.round(bonusPetAnomalia(jogEn, 'sombra-eterna', 10000)); notaMaldEn += `\n👤 Sua *Sombra Eterna* sussurrou a resposta: +10.000 moedas!`; }
@@ -28410,6 +28450,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🌑✨ THE EMINENCE IN SHADOW EXPANDIU! As Sete Sombras ficaram completas no #rolarclasse: *Nu, Claire, Eta, Alexia, Delta, Rose, Iris* e *John Smith, o Banqueiro das Sombras* LENDÁRIO! Armas drop novas: Espada da Princesa Alexia, Espada de Slime da Alpha, *Fios de Slime do John Smith* (rouba vida!), Uniforme da Academia Midgar e Pingente da Mitsugoshi! Pets novos na #lojaanomalia: *Nu, a Espiã* (enigmas +3.500 e some do golpe!), *Yukime, a Raposa da Neve* (Nevasca que congela o chefe!) e *Victoria, a Caçadora de Vampiros* LENDÁRIA (Foice em área!) — chefes novos *Elisabeth, a Rainha Vampira* e *Mordred, o Cavaleiro da Távola Redonda*, labirintos da Academia Midgar e do Santuário de Diabolos, acontecimentos, enigmas e cursed novos 🌙' },
           { data: '2026-12-15', texto: '🌑 THE EMINENCE IN SHADOW (Shadow Garden) chegou na anomalia! Classes novas no #rolarclasse: Epsilon, Beta, Zeta, Gamma, Alpha (a Primeira Sombra) e *Shadow, a Eminência da Sombra, MÍTICO* (I Am Atomic!)! Armas drop novas: Garras da Delta, Lâmina de Slime do Shadow e o Traje de Slime do Shadow Garden — pet novo *Delta, a Loba* na #lojaanomalia (Faro da Fera rasga o chefe!), *Aura da Eminência da Sombra* em #auras e chefes Zenon Griffey e Aurora, a Bruxa da Calamidade, no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos de Alexandria e da Cidade Sem Lei e cursed do Culto de Diabolos também entraram 🌙' },
           { data: '2026-12-15', texto: '🏟️⚔️ *TORNEIO PvP ARENA* chegou! *#arena* abre a sala pra até *10 pessoas*, quem criou inicia com *#arena iniciar* e o chaveamento é sorteado: confrontos *1v1* até a *FINAL*, quem vencer a final é o *CAMPEÃO* e leva *100.000 moedas* (prêmio 1x por dia por pessoa)! Luta *MANUAL* com botões — 💥 golpe forte, 🗡️ golpe rápido ou 🛡️ defender, alvo automático no oponente do confronto, build real de cada um (classe, raça, pets, aura e equipamento) 👻' },
           { data: '2026-12-15', texto: '🎁🎄 DROP NORMAL + NATAL EXTRA! O drop normal rola em TODA #anomalia (25% base, 32% com Mini Sants e 35% com Sombra Eterna em uso) e o presente de Natal (20%, só até 25/12) agora vem JUNTO como bônus — ele não substitui mais a anomalia nem o drop normal 👻' },
