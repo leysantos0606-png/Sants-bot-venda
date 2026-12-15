@@ -1268,15 +1268,16 @@ async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
   }
 }
 
-// Cobertura entre irmãos: ping interno no PV bot<->bot (não é conversa,
-// não ativa comando natural). Sem pong no prazo, avisa dono/subdona no PV.
-const coberturaIrmao = { pendenteDesde: 0, ultimoPing: 0, ultimoPong: 0, alertado: false, timer: null, aguardandoPong: [] };
+// Checagem do Haru SÓ sob demanda (pedido do Lucas, 2026-12-15): ping
+// interno no PV bot<->bot (não é conversa, não ativa comando natural)
+// apenas quando dono/subdona pede ("Haru tá online?" / #irmaoonline).
+// Nada de checagem automática periódica nem aviso espontâneo sobre ele.
+const coberturaIrmao = { pendenteDesde: 0, ultimoPing: 0, ultimoPong: 0, aguardandoPong: [] };
 const TIMEOUT_CHECAGEM_IRMAO_MS = 20000;
 const ultimaChecagemIrmaoPorChat = new Map();
 function registrarPongIrmao() {
   coberturaIrmao.ultimoPong = Date.now();
   coberturaIrmao.pendenteDesde = 0;
-  coberturaIrmao.alertado = false;
   const aguardando = coberturaIrmao.aguardandoPong.splice(0);
   for (const resolver of aguardando) resolver(true);
 }
@@ -1303,6 +1304,7 @@ async function checarIrmaoOnline(sock, timeoutMs = TIMEOUT_CHECAGEM_IRMAO_MS) {
     new Promise((r) => { const t = setTimeout(() => r(false), timeoutMs); if (t.unref) t.unref(); }),
   ]);
   coberturaIrmao.aguardandoPong = coberturaIrmao.aguardandoPong.filter((r) => r !== resolverPong);
+  if (coberturaIrmao.pendenteDesde === inicio) coberturaIrmao.pendenteDesde = 0;
   if (respondeu) return { estado: 'online', ms: Date.now() - inicio };
   return { estado: 'sem-resposta', segundos: Math.round(timeoutMs / 1000) };
 }
@@ -1315,41 +1317,6 @@ function pedidoIrmaoOnline(textoOriginal) {
   if (irmao && (estado || olhar)) return true;
   if (olhar && estado) return true;
   return false;
-}
-const ultimoAvisoPvCobertura = new Map();
-async function avisarPvDonoSubCobertura(sock, texto) {
-  const agora = Date.now();
-  if (agora - (CONFIG.ultimoAvisoHaruCaido || ultimoAvisoPvCobertura.get('haru-caido') || 0) < 6 * 60 * 60000) return;
-  ultimoAvisoPvCobertura.set('haru-caido', agora);
-  CONFIG.ultimoAvisoHaruCaido = agora; salvarConfig();
-  const destinos = [
-    ...(CONFIG.dono ? [{ jid: CONFIG.dono, tratamento: 'mestre' }] : []),
-    ...(CONFIG.donoExtras || []).filter((j) => String(j).endsWith('@s.whatsapp.net')).map((jid) => ({ jid, tratamento: 'mestre' })),
-    ...(CONFIG.subdonos || []).filter((j) => String(j).endsWith('@s.whatsapp.net')).map((jid) => ({ jid, tratamento: 'mãe' })),
-  ].filter((d, i, arr) => arr.findIndex((x) => x.jid === d.jid) === i);
-  for (const d of destinos) {
-    await sock.sendMessage(d.jid, {
-      text: `👁️ ${d.tratamento}, o Haru não respondeu meu sinal interno. Ele pode estar caído. Dá uma olhada nele, por favor. 👻`,
-    }).catch(() => {});
-  }
-}
-async function verificarCoberturaIrmao(sock) {
-  const destino = CONFIG.haru && String(CONFIG.haru).endsWith('@s.whatsapp.net') ? CONFIG.haru : null;
-  if (!destino || !sock) return;
-  const agora = Date.now();
-  if (coberturaIrmao.pendenteDesde && agora - coberturaIrmao.pendenteDesde > 3 * 60000) {
-    if (!coberturaIrmao.alertado) {
-      coberturaIrmao.alertado = true;
-      await avisarPvDonoSubCobertura(sock).catch(() => {});
-    }
-    coberturaIrmao.pendenteDesde = 0;
-    return;
-  }
-  if (!coberturaIrmao.pendenteDesde && agora - coberturaIrmao.ultimoPing > 10 * 60000) {
-    coberturaIrmao.ultimoPing = agora;
-    coberturaIrmao.pendenteDesde = agora;
-    try { await sock.sendMessage(destino, { text: `[SANTS-PING] ${agora}` }); } catch {}
-  }
 }
 
 
@@ -9826,27 +9793,6 @@ async function verificarAniversarioGrupo(sock, chatId) {
   await sock.sendMessage(chatId, { text: `🎂🏮 *ANIVERSÁRIO DO GRUPO* 🏮🎂\n\n👻 Hoje esse grupo faz *${marco[1]}* de vida!\n🕯️ Obrigada por ficarem comigo esse tempo todo, mortais. Que venham muitos meses mais! 🌸` }).catch(() => {});
 }
 
-function agendarCoberturaIrmao(sock) {
-  if (coberturaIrmao.timer) clearInterval(coberturaIrmao.timer);
-  coberturaIrmao.timer = setInterval(() => verificarCoberturaIrmao(sock).catch(() => {}), 2 * 60000);
-  if (coberturaIrmao.timer.unref) coberturaIrmao.timer.unref();
-  // A cada 6 horas ela checa o Haru de verdade e conta pro mestre.
-  if (coberturaIrmao.timer2h) clearInterval(coberturaIrmao.timer2h);
-  coberturaIrmao.timer2h = setInterval(async () => {
-    try {
-      if (!CONFIG.dono || CONFIG.botDesligado) return;
-      const r = await checarIrmaoOnline(sock);
-      const texto = r.estado === 'online'
-        ? `👁️ Mestre, chequei: o Haru tá online. Respondeu em ${r.ms}ms. 👻`
-        : r.estado === 'sem-registro'
-          ? '👁️ Mestre, não tenho o número do Haru registrado pra checar se ele tá online.'
-          : '👁️ Mestre, chequei e o Haru não respondeu meu sinal. Ele pode estar caído, dá uma olhada nele. 👻';
-      await sock.sendMessage(CONFIG.dono, { text: texto }).catch(() => {});
-    } catch {}
-  }, 6 * 60 * 60000);
-  if (coberturaIrmao.timer2h.unref) coberturaIrmao.timer2h.unref();
-}
-
 // ------------------------------------------------------------------
 // Trabalho conjunto Sants<->Haru: lista negra e advertências
 // compartilhadas por sinal interno no PV bot<->bot (mesmo padrão do
@@ -13682,7 +13628,6 @@ async function iniciar() {
       // Reativa as programações de fechar/abrir (!tempo-pg) salvas.
       agendarTempoPg(sock);
       agendarAvisosAluguel(sock);
-      agendarCoberturaIrmao(sock);
       agendarEventosRpg(sock);
       agendarLembretes(sock);
       preGerarImagensPets();
@@ -25366,6 +25311,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '👁️ Checagem do Haru agora é SÓ quando o mestre ou a mãe pede! Nada de aviso automático de 6 em 6 horas nem alerta sozinho — quer saber se ele tá online, pergunta "Haru tá online?" ou usa *#irmaoonline* que eu checo de verdade na hora 👻' },
           { data: '2026-12-15', texto: '⚔️ #pvp REFEITO! Agora o duelo é luta de verdade, rodada a rodada, com quadro bonito: classe, raça e suas habilidades, pets em uso atacando junto, aura, arma e armadura — tudo entra na luta igual no #chefe/#ondas! Quem começa é sorteado, vencedor leva +100 moedas e +20 XP. Desafia alguém: #pvp @pessoa 👻' },
           { data: '2026-12-15', texto: '🌊 #ondas agora é *3 corridas por dia* por pessoa! O contador aparece ao começar (*1/3, 2/3, 3/3*) e vira à meia-noite — usa bem as 3, principalmente a última 👻' },
           { data: '2026-12-14', texto: '🎲🔄 TROCA DE RAÇA ALEATÓRIA! Agora trocar também é na sorte: *#trocarrera* sorteia uma raça nova com as mesmas chances do nascimento — e nunca cai na mesma que você já tem! Não dá mais pra escolher a raça pelo nome. A *1ª troca continua GRÁTIS*, as próximas custam *500.000 moedas* e voltam pro estágio 1. Vê as chances de cada raça em #racas 👻' },
