@@ -5555,16 +5555,19 @@ function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro, opcoes = {}) {
   linhas.push('┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
   return { texto: linhas.join('\n'), resultado: vencedor === eu ? 'eu' : vencedor === outro ? 'outro' : 'empate', rodadas: rodada };
 }
-// ===== #arena — PvP Arena: até 10 pessoas, manual, último de pé =====
+// ===== #arena — Torneio PvP Arena: chaveamento 1v1 até a final =====
 // Pedido do Lucas (2026-12-15): sala pra até 10 pessoas, quem criou
-// inicia, luta MANUAL (cada um escolhe a ação no seu turno, com botões
-// interativos), último de pé ganha 100.000 moedas e o prêmio é 1x por
-// dia por pessoa (anti-farm: alt parado não cunha 100 mil repetido).
-// Build REAL de cada um (classe/raça/pets/aura/equipamento) reusando o
-// mesmo motor do duelo 1v1 (montarLutadorPvp + turnoPvp): HP da arena é
-// o HP máximo, não mexe no hpAtual de ninguém. Sem NPC completando a
-// sala: é pessoa contra pessoa. Turno com 90s — quem demora ataca um
-// alvo aleatório no automático pra luta não travar pra sempre.
+// inicia e o formato é TORNEIO — chaveamento com confrontos 1v1,
+// quem vencer a FINAL é o campeão e leva 100.000 moedas (prêmio 1x
+// por dia por pessoa, anti-farm). A luta continua MANUAL com botões
+// (golpe forte/rápido/defender), mas como todo confronto é 1v1 o alvo
+// é automático: ninguém precisa escolher em quem bater, nem com só
+// duas pessoas na sala (aí já é a final direto). Build REAL de cada
+// um (classe/raça/pets/aura/equipamento) reusando o motor do duelo
+// 1v1 (montarLutadorPvp + turnoPvp); HP e efeitos restauram a cada
+// confronto pra ninguém entrar na próxima luta já quebrado. Sem NPC
+// completando a sala. Turno com 90s — quem demora ataca o oponente
+// no automático pra luta não travar pra sempre.
 const PREMIO_ARENA_MOEDAS = 100000;
 const MAX_JOGADORES_ARENA = 10;
 const TEMPO_TURNO_ARENA_MS = 90000;
@@ -5579,34 +5582,136 @@ const ACOES_ARENA = {
 function premioArenaHoje(jog) {
   return jog.arenaPremioDia?.dia === dataHojeAnomalia() && (jog.arenaPremioDia.total || 0) >= 1;
 }
+function participantesConfrontoArena(jogo) {
+  const partida = jogo.confronto;
+  return partida ? [partida.a, partida.b].filter(Boolean) : [];
+}
+// Vivos do confronto atual (não do torneio inteiro): é quem ainda pode
+// agir/apanhar agora.
 function vivosArena(jogo) {
-  return jogo.lutadores.filter((l) => l.hp > 0);
+  return participantesConfrontoArena(jogo).filter((l) => l.hp > 0);
 }
 function lutadorDaVezArena(jogo) {
-  if (!jogo.lutadores.length) return null;
+  if (!jogo.lutadores.length || !jogo.ordem?.length) return null;
   return jogo.lutadores[jogo.ordem[jogo.turnoPos % jogo.ordem.length]] || null;
+}
+function oponenteArena(jogo, lut) {
+  return participantesConfrontoArena(jogo).find((l) => l !== lut) || null;
 }
 function mesmoLutadorArena(lut, remetente, remetenteAlt) {
   return (lut.ids || [lut.jid]).some((id) => mesmoJid(id, remetente) || (remetenteAlt && mesmoJid(id, remetenteAlt)));
 }
+function nomeFaseArena(qtdPartidas) {
+  if (qtdPartidas <= 1) return '🏆 FINAL';
+  if (qtdPartidas === 2) return '🥈 SEMIFINAIS';
+  if (qtdPartidas === 4) return '⚔️ QUARTAS DE FINAL';
+  return '🗡️ OITAVAS DE FINAL';
+}
+function rotuloPartidaArena(fase, indice) {
+  if (fase.partidas.length <= 1) return 'FINAL';
+  if (fase.partidas.length === 2) return `Semifinal ${indice + 1}`;
+  if (fase.partidas.length === 4) return `Quarta ${indice + 1}`;
+  return `Oitava ${indice + 1}`;
+}
+// Ordem clássica de seeds (1×16, 8×9, 4×13...) pra distribuir os byes
+// quando o número de lutadores não é potência de 2.
+function ordemSeedsArena(tamanho) {
+  if (tamanho <= 2) return [1, 2];
+  const anterior = ordemSeedsArena(tamanho / 2);
+  const ordem = [];
+  for (const seed of anterior) ordem.push(seed, tamanho + 1 - seed);
+  return ordem;
+}
+function criarChaveamentoArena(lutadores) {
+  let tamanho = 2;
+  while (tamanho < lutadores.length) tamanho *= 2;
+  // Sorteio das posições: quem criou a sala não ganha bye de presente.
+  const sorteados = embaralharJogos([...lutadores]);
+  const slots = ordemSeedsArena(tamanho).map((seed) => sorteados[seed - 1] || null);
+  const fases = [];
+  for (let qtd = tamanho / 2; qtd >= 1; qtd /= 2) {
+    fases.push({
+      nome: nomeFaseArena(qtd),
+      partidas: Array.from({ length: qtd }, () => ({
+        a: null, b: null, vencedor: null, perdedor: null,
+        concluida: false, bye: false, wo: false, decisao: false,
+      })),
+    });
+  }
+  fases[0].partidas.forEach((partida, i) => {
+    partida.a = slots[i * 2];
+    partida.b = slots[i * 2 + 1];
+    if (!partida.a || !partida.b) {
+      partida.vencedor = partida.a || partida.b;
+      partida.concluida = true;
+      partida.bye = true;
+    }
+  });
+  return fases;
+}
+// Vencedores de uma fase alimentam a próxima (pares vizinhos se cruzam).
+function preencherProximaFaseArena(jogo, faseIdx) {
+  const fase = jogo.fases[faseIdx];
+  const proxima = jogo.fases[faseIdx + 1];
+  if (!fase || !proxima) return;
+  proxima.partidas.forEach((partida, i) => {
+    partida.a = fase.partidas[i * 2]?.vencedor || null;
+    partida.b = fase.partidas[i * 2 + 1]?.vencedor || null;
+  });
+}
+function textoLadoChaveArena(lut, partida) {
+  if (!lut) return partida?.bye ? '🎟️ bye' : '⏳ aguardando vencedor';
+  return `${lut.canto} ${lut.rotulo}${lut.desistiu ? ' 🏳️' : ''}`;
+}
+function linhasChaveamentoArena(jogo) {
+  if (!jogo.fases?.length) return [];
+  const linhas = ['┃ 🏆 *CHAVEAMENTO DO TORNEIO*'];
+  jogo.fases.forEach((fase, faseIdx) => {
+    linhas.push(`┃ ${fase.nome}`);
+    fase.partidas.forEach((partida, i) => {
+      const atual = jogo.confronto === partida && !partida.concluida;
+      let desfecho = '';
+      if (partida.bye && partida.vencedor) desfecho = ' → 🎟️ avançou de bye';
+      else if (partida.vencedor) desfecho = ` → 🏆 ${partida.vencedor.rotulo}${partida.wo ? ' (W.O.)' : ''}`;
+      else if (partida.concluida) desfecho = ' → 🏳️ vaga vazia';
+      else if (atual) desfecho = ' ⚔️ *LUTANDO AGORA*';
+      linhas.push(`┃ ${rotuloPartidaArena(fase, i)}: ${textoLadoChaveArena(partida.a, partida)} × ${textoLadoChaveArena(partida.b, partida)}${desfecho}`);
+    });
+    if (faseIdx < jogo.fases.length - 1) linhas.push('┃');
+  });
+  return linhas;
+}
+function linhasConfrontoAtualArena(jogo) {
+  return participantesConfrontoArena(jogo).map((lut) => (lut.hp > 0
+    ? `┃ ${lut.canto} ${lut.rotulo} — ❤️ *${Math.max(0, Math.round(lut.hp))}/${lut.hpMax}* ${barraHpPvp(lut.hp, lut.hpMax)}`
+    : `┃ ${lut.canto} ${lut.rotulo} — 💀 *caiu*`));
+}
+// Placar completo (status da sala): chaveamento + HP do confronto atual.
 function linhasPlacarArena(jogo) {
-  return jogo.lutadores.map((lut, i) => (lut.hp > 0
-    ? `┃ ${i + 1}. ${lut.canto} ${lut.rotulo} — ❤️ *${Math.max(0, Math.round(lut.hp))}/${lut.hpMax}*${lut.eliminacoes ? ` · 💀 ${lut.eliminacoes} eliminação(ões)` : ''}`
-    : `┃ ${i + 1}. ${lut.canto} ${lut.rotulo} — 💀 *caiu*`));
+  const linhas = [...linhasChaveamentoArena(jogo)];
+  if (jogo.confronto && !jogo.confronto.concluida) {
+    const fase = jogo.fases[jogo.faseIdx];
+    linhas.push('┃', `┃ ⚔️ *${rotuloPartidaArena(fase, jogo.partidaIdx)} — RODADA ${jogo.rodada}*`, ...linhasConfrontoAtualArena(jogo));
+  }
+  return linhas;
 }
 function textoLobbyArena(jogo) {
   return [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
-    '┃ 🏟️ 𝐏𝐯𝐏 𝐀𝐑𝐄𝐍𝐀 🏮',
+    '┃ 🏟️ 𝐓𝐎𝐑𝐍𝐄𝐈𝐎 𝐏𝐯𝐏 𝐀𝐑𝐄𝐍𝐀 🏮',
     '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
     `┃ 👥 Lutadores (${jogo.jogadores.length}/${MAX_JOGADORES_ARENA}):`,
     ...jogo.jogadores.map((j, i) => `┃ ${i + 1}. ${CANTOS_ARENA[i]} @${String(j.id).split('@')[0]}${i === 0 ? ' 👑 (criou a sala)' : ''}`),
     '┃',
-    '┃ ⚔️ Luta MANUAL: no seu turno você escolhe',
-    '┃ 💥 golpe forte, 🗡️ golpe rápido ou 🛡️ defender,',
-    '┃ e depois quem vai apanhar. Build real de cada um:',
-    '┃ classe, raça, pets, aura e equipamento lutam junto!',
-    `┃ 🏆 Último de pé leva *${PREMIO_ARENA_MOEDAS.toLocaleString('pt-BR')} moedas*`,
+    '┃ 🏆 Formato TORNEIO: chaveamento sorteado,',
+    '┃ confrontos 1v1 até a FINAL — quem vencer',
+    '┃ a final é o CAMPEÃO!',
+    '┃ ⚔️ Luta MANUAL com botões: 💥 golpe forte,',
+    '┃ 🗡️ golpe rápido ou 🛡️ defender. O alvo é o',
+    '┃ oponente do confronto, sem precisar escolher.',
+    '┃ Build real de cada um: classe, raça, pets,',
+    '┃ aura e equipamento lutam junto!',
+    `┃ 👑 Campeão leva *${PREMIO_ARENA_MOEDAS.toLocaleString('pt-BR')} moedas*`,
     '┃ (prêmio 1x por dia por pessoa).',
     '┃',
     `┃ ✅ Entra tocando no botão ou com *${PREFIXO}arena entrar*`,
@@ -5616,10 +5721,10 @@ function textoLobbyArena(jogo) {
 }
 async function enviarLobbyArena(jogo, msg = null) {
   await enviarBotoesEscolha(jogo.sock, jogo.chatId, msg, textoLobbyArena(jogo), [
-    { rotulo: '✅ Entrar na arena', comando: 'arena entrar' },
+    { rotulo: '✅ Entrar no torneio', comando: 'arena entrar' },
     { rotulo: '▶️ Iniciar (criador)', comando: 'arena iniciar' },
     { rotulo: '❌ Cancelar sala', comando: 'arena cancelar' },
-  ], { mentions: jogo.jogadores.map((j) => j.id), tituloBotoes: '🏟️ *PvP Arena aberta!* Toca pra entrar 👇' });
+  ], { mentions: jogo.jogadores.map((j) => j.id), tituloBotoes: '🏟️ *Torneio PvP Arena aberto!* Toca pra entrar 👇' });
 }
 function opcoesAcaoArena() {
   return [
@@ -5628,22 +5733,12 @@ function opcoesAcaoArena() {
     { rotulo: '🛡️ Defender', comando: 'arena acao defender', descricao: 'Escudo + recupera HP' },
   ];
 }
-function opcoesAlvoArena(jogo, atk) {
-  return jogo.lutadores
-    .map((lut, i) => ({ lut, i }))
-    .filter(({ lut }) => lut !== atk && lut.hp > 0)
-    .map(({ lut, i }) => ({
-      rotulo: `${lut.canto} ${lut.nome}`,
-      comando: `arena alvo ${i + 1}`,
-      descricao: `❤️ ${Math.max(0, Math.round(lut.hp))}/${lut.hpMax} · ${lut.classe ? `${lut.classe.emoji} ${lut.classe.nome}` : 'sem classe'} · ${lut.raca.nomeEstagio}`,
-    }));
-}
 function limparTimerArena(jogo) {
   if (jogo.timer) clearTimeout(jogo.timer);
   jogo.timer = null;
 }
-// Arma o relógio do turno: 90s sem escolher = ataca alvo aleatório no
-// automático (anunciado), pra uma pessoa sumida não travar a arena.
+// Arma o relógio do turno: 90s sem escolher = ataca o oponente do
+// confronto no automático (anunciado), pra ninguém travar o torneio.
 function armarTimerTurnoArena(jogo) {
   limparTimerArena(jogo);
   const vez = lutadorDaVezArena(jogo);
@@ -5652,9 +5747,8 @@ function armarTimerTurnoArena(jogo) {
   jogo.timer = setTimeout(() => {
     if (arenaPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'lutando' || jogo.turnoSeq !== turnoMarcado) return;
     const atk = lutadorDaVezArena(jogo);
-    const alvos = vivosArena(jogo).filter((l) => l !== atk);
-    if (!atk || !alvos.length) return;
-    const alvo = alvos[Math.floor(Math.random() * alvos.length)];
+    const alvo = atk ? oponenteArena(jogo, atk) : null;
+    if (!atk || !alvo) return;
     executarAcaoArena(jogo, atk, 'atacar', alvo, { automatico: true }).catch((e) => console.error('Arena automática falhou:', e?.message || e));
   }, TEMPO_TURNO_ARENA_MS);
   if (jogo.timer.unref) jogo.timer.unref();
@@ -5662,11 +5756,111 @@ function armarTimerTurnoArena(jogo) {
 async function enviarVezArena(jogo, texto, msg = null) {
   const vez = lutadorDaVezArena(jogo);
   if (!vez) return;
+  const oponente = oponenteArena(jogo, vez);
   await enviarBotoesEscolha(jogo.sock, jogo.chatId, msg, texto, opcoesAcaoArena(), {
     mentions: jogo.lutadores.map((l) => l.jid),
     donos: vez.ids,
-    tituloBotoes: `🏟️ Vez de ${vez.rotulo} — escolhe a ação 👇`,
+    tituloBotoes: `🏟️ Vez de ${vez.rotulo}${oponente ? ` contra ${oponente.rotulo}` : ''} — escolhe a ação 👇`,
   });
+}
+function prepararLutadorConfrontoArena(lut) {
+  lut.hp = lut.hpMax;
+  lut.estado = { efeitos: {}, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false };
+  lut.dot = null;
+  lut.fracoProximo = 0;
+  lut.perdeProximo = false;
+  lut.jaQuaseMorte = false;
+  lut.danoConfrontoInicio = lut.danoTotal || 0;
+}
+// Fecha um confronto, registra o vencedor na chave e já chama o
+// próximo (ou encerra o torneio coroando o campeão da final).
+async function concluirConfrontoArena(jogo, linhas, vencedor, perdedor, opcoes = {}) {
+  const partida = jogo.confronto;
+  partida.vencedor = vencedor || null;
+  partida.perdedor = perdedor || null;
+  partida.concluida = true;
+  partida.wo = !!opcoes.wo;
+  partida.decisao = !!opcoes.decisao;
+  if (perdedor) perdedor.eliminado = true;
+  if (vencedor && !opcoes.wo) {
+    vencedor.vitoriasTorneio = (vencedor.vitoriasTorneio || 0) + 1;
+    if (perdedor && !opcoes.decisao) vencedor.eliminacoes = (vencedor.eliminacoes || 0) + 1;
+  }
+  preencherProximaFaseArena(jogo, jogo.faseIdx);
+  const fase = jogo.fases[jogo.faseIdx];
+  const ehFinal = jogo.faseIdx === jogo.fases.length - 1;
+  if (vencedor) {
+    linhas.push(ehFinal
+      ? `┃ 👑 *${vencedor.canto} ${vencedor.rotulo} VENCEU A FINAL!*`
+      : `┃ 🏆 *${vencedor.canto} ${vencedor.rotulo} venceu ${rotuloPartidaArena(fase, jogo.partidaIdx).toLowerCase()} e avançou!*${opcoes.wo ? ' (W.O.)' : ''}${opcoes.decisao ? ' (decisão pelo HP)' : ''}`);
+  } else {
+    linhas.push(`┃ 🏳️ ${rotuloPartidaArena(fase, jogo.partidaIdx)} ficou sem vencedor — a vaga na chave ficou vazia.`);
+  }
+  await iniciarProximoConfrontoArena(jogo, linhas);
+}
+// Acha o próximo confronto jogável da chave (pulando bye/W.O.), monta
+// o 1v1 com HP restaurado e manda os botões de ação. Se a final já
+// tem vencedor, encerra o torneio.
+async function iniciarProximoConfrontoArena(jogo, linhasBase = []) {
+  const linhas = [...linhasBase];
+  while (true) {
+    preencherProximaFaseArena(jogo, jogo.faseIdx);
+    const fase = jogo.fases[jogo.faseIdx];
+    const indice = fase.partidas.findIndex((p) => !p.concluida && p.a && p.b);
+    if (indice < 0) {
+      if (jogo.faseIdx >= jogo.fases.length - 1) {
+        const campeao = fase.partidas[0]?.vencedor || null;
+        jogo.campeaoWo = !!fase.partidas[0]?.wo;
+        await encerrarArena(jogo, linhas, campeao);
+        return;
+      }
+      jogo.faseIdx++;
+      jogo.partidaIdx = 0;
+      jogo.confronto = null;
+      continue;
+    }
+    jogo.partidaIdx = indice;
+    jogo.confronto = fase.partidas[indice];
+    const { a, b } = jogo.confronto;
+    // Desistência registrada antes do confronto vira W.O. na hora dele.
+    if (a.desistiu || b.desistiu) {
+      const vencedor = a.desistiu && b.desistiu ? null : (a.desistiu ? b : a);
+      const perdedor = vencedor ? (vencedor === a ? b : a) : null;
+      if (a.desistiu) a.eliminado = true;
+      if (b.desistiu) b.eliminado = true;
+      linhas.push(`┃ 🏳️ ${[a, b].filter((l) => l.desistiu).map((l) => `${l.canto} ${l.rotulo}`).join(' e ')} desistiu antes de ${rotuloPartidaArena(fase, indice).toLowerCase()}.`);
+      await concluirConfrontoArena(jogo, linhas, vencedor, perdedor, { wo: true });
+      return;
+    }
+    prepararLutadorConfrontoArena(a);
+    prepararLutadorConfrontoArena(b);
+    jogo.rodada = 1;
+    jogo.turnoPos = 0;
+    jogo.turnoSeq++;
+    jogo.acaoEscolhida = null;
+    jogo.narracao = criarNarracaoPvp();
+    jogo.ordem = embaralharJogos([jogo.lutadores.indexOf(a), jogo.lutadores.indexOf(b)]);
+    const vez = lutadorDaVezArena(jogo);
+    if (linhas.length) linhas.push('┣┄┄┅┄┅┄┅┄┅┄┄┫');
+    linhas.push(
+      `┃ ${fase.nome} — *${rotuloPartidaArena(fase, indice)}*`,
+      `┃ ${a.canto} ${a.rotulo}  ×  ${b.canto} ${b.rotulo}`,
+      '┃',
+      ...linhasChaveamentoArena(jogo),
+      '┃',
+      ...linhasCartaoLutadorPvp(a),
+      '┃',
+      ...linhasCartaoLutadorPvp(b),
+      '┃',
+      `┃ ⏱️ ${Math.round(TEMPO_TURNO_ARENA_MS / 1000)}s por turno — demorou, ataca no automático!`,
+      '┣┄┄┅┄┅┄┅┄┅┄┄┫',
+      `┃ 🔥 *RODADA 1* — vez de ${vez.canto} ${vez.rotulo}! Escolhe a ação 👇`,
+      '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
+    );
+    armarTimerTurnoArena(jogo);
+    await enviarVezArena(jogo, linhas.join('\n'));
+    return;
+  }
 }
 async function iniciarArena(jogo) {
   limparTimerArena(jogo);
@@ -5681,57 +5875,40 @@ async function iniciarArena(jogo) {
     lut.nome = j.nome;
     lut.ids = j.ids;
     lut.eliminacoes = 0;
+    lut.vitoriasTorneio = 0;
+    lut.eliminado = false;
+    lut.desistiu = false;
     return lut;
   });
-  jogo.ordem = embaralharJogos(jogo.lutadores.map((_, i) => i));
+  jogo.fases = criarChaveamentoArena(jogo.lutadores);
+  jogo.faseIdx = 0;
+  jogo.partidaIdx = 0;
+  jogo.confronto = null;
+  jogo.ordem = [];
   jogo.turnoPos = 0;
-  const vez = lutadorDaVezArena(jogo);
+  jogo.campeaoWo = false;
   const linhas = [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
-    '┃ 🏟️ 𝐏𝐯𝐏 𝐀𝐑𝐄𝐍𝐀 — 𝐂𝐎𝐌𝐄Ç𝐎𝐔! 🏮',
+    '┃ 🏟️ 𝐓𝐎𝐑𝐍𝐄𝐈𝐎 𝐏𝐯𝐏 𝐀𝐑𝐄𝐍𝐀 — 𝐂𝐎𝐌𝐄Ç𝐎𝐔! 🏮',
     '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
-    `┃ 👥 ${jogo.lutadores.length} lutadores · 🏆 último de pé leva *${PREMIO_ARENA_MOEDAS.toLocaleString('pt-BR')} moedas*`,
-    '┃',
+    `┃ 👥 ${jogo.lutadores.length} lutadores · 🏆 campeão da final leva *${PREMIO_ARENA_MOEDAS.toLocaleString('pt-BR')} moedas*`,
+    '┃ 🎲 Chaveamento sorteado — confrontos 1v1, alvo automático!',
   ];
-  jogo.lutadores.forEach((lut, i) => {
-    if (i) linhas.push('┃');
-    linhas.push(...linhasCartaoLutadorPvp(lut));
-  });
-  linhas.push(
-    '┃',
-    `┃ 🎲 Ordem dos turnos: ${jogo.ordem.map((i) => jogo.lutadores[i].rotulo).join(' → ')}`,
-    `┃ ⏱️ ${Math.round(TEMPO_TURNO_ARENA_MS / 1000)}s por turno — demorou, ataca no automático!`,
-    '┣┄┄┅┄┅┄┅┄┅┄┄┫',
-    `┃ 🔥 *RODADA 1* — vez de ${vez.canto} ${vez.rotulo}! Escolhe a ação 👇`,
-    '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
-  );
-  armarTimerTurnoArena(jogo);
-  await enviarVezArena(jogo, linhas.join('\n'));
+  await iniciarProximoConfrontoArena(jogo, linhas);
 }
-async function encerrarArena(jogo, linhasExtras = [], vencedorForcado = null) {
+async function encerrarArena(jogo, linhasExtras = [], campeao = null) {
   limparTimerArena(jogo);
   jogo.fase = 'fim';
   arenaPorGrupo.delete(jogo.chatId);
-  const vivos = vivosArena(jogo);
-  // Nocaute duplo no fim (ex.: derrubou o último e caiu na reflexão):
-  // quem derrubou o último adversário é o vencedor, mesmo caindo junto.
-  let vencedor = vencedorForcado || (vivos.length === 1 ? vivos[0] : null);
-  let notaDecisao = vencedorForcado ? '┃ 💀 Caiu junto no golpe final — mas derrubou o último adversário!' : '';
-  if (!vencedor && vivos.length > 1) {
-    // Teto de rodadas: decide pelo HP% (desempate: HP, dano total).
-    vencedor = [...vivos].sort((a, b) =>
-      (b.hp / b.hpMax - a.hp / a.hpMax) || (b.hp - a.hp) || (b.danoTotal - a.danoTotal))[0];
-    notaDecisao = `┃ ⏱️ Teto de ${MAX_RODADAS_ARENA} rodadas! Decisão pelo HP sobrando.`;
-  }
   const linhas = [...linhasExtras];
   if (linhas.length) linhas.push('┣┄┄┅┄┅┄┅┄┅┄┄┫');
-  if (!vencedor) {
+  if (!campeao) {
     linhas.push(
-      '┃ 💀 *TODO MUNDO CAIU!* A arena ficou vazia...',
+      '┃ 💀 *O TORNEIO FICOU SEM CAMPEÃO!*',
       '┃ Ninguém levou as 100 mil dessa vez 👻',
     );
   } else {
-    const jogV = vencedor.jog;
+    const jogV = campeao.jog;
     const jaLevouHoje = premioArenaHoje(jogV);
     if (!jaLevouHoje) {
       jogV.arenaPremioDia = { dia: dataHojeAnomalia(), total: 1 };
@@ -5740,67 +5917,104 @@ async function encerrarArena(jogo, linhasExtras = [], vencedorForcado = null) {
     jogV.xp = (jogV.xp || 0) + 50;
     jogV.arenaVitorias = (jogV.arenaVitorias || 0) + 1;
     for (const lut of jogo.lutadores) {
-      if (lut !== vencedor) lut.jog.xp = (lut.jog.xp || 0) + 10;
+      if (lut !== campeao) lut.jog.xp = (lut.jog.xp || 0) + 10;
       carimbarRpg(lut.jog);
     }
     salvarRpgAgora();
-    if (notaDecisao) linhas.push(notaDecisao);
     linhas.push(
-      `┃ 🏆 *${vencedor.canto} ${vencedor.rotulo} É O ÚLTIMO DE PÉ!* 🏆`,
-      `┃ ❤️ HP restante: *${Math.max(0, Math.round(vencedor.hp))}/${vencedor.hpMax}* · 💀 Eliminações: *${vencedor.eliminacoes}* · 🔥 Rodadas: *${jogo.rodada}*`,
+      `┃ 👑 *${campeao.canto} ${campeao.rotulo} É O CAMPEÃO DO TORNEIO!* 👑`,
+      jogo.campeaoWo
+        ? `┃ 🏆 Venceu a final por W.O. · ⚔️ Vitórias no torneio: *${campeao.vitoriasTorneio || 0}*`
+        : `┃ ❤️ HP restante na final: *${Math.max(0, Math.round(campeao.hp))}/${campeao.hpMax}* · ⚔️ Vitórias no torneio: *${campeao.vitoriasTorneio || 0}* · 💀 Eliminações: *${campeao.eliminacoes || 0}*`,
       jaLevouHoje
-        ? '┃ 🪙 Sem as 100 mil dessa vez: já levou o prêmio da arena hoje (1x por dia). ⭐ *+50 XP* pela vitória!'
-        : `┃ 🪙 ${vencedor.rotulo} levou *+${PREMIO_ARENA_MOEDAS.toLocaleString('pt-BR')} moedas* e ⭐ *+50 XP*! (prêmio da arena de hoje usado)`,
+        ? '┃ 🪙 Sem as 100 mil dessa vez: já levou o prêmio da arena hoje (1x por dia). ⭐ *+50 XP* pelo título!'
+        : `┃ 🪙 ${campeao.rotulo} levou *+${PREMIO_ARENA_MOEDAS.toLocaleString('pt-BR')} moedas* e ⭐ *+50 XP*! (prêmio da arena de hoje usado)`,
       '┃ ⭐ Quem lutou e caiu leva *+10 XP* de consolação.',
     );
   }
-  linhas.push('┃', `┃ 🏟️ Quer outra? *${PREFIXO}arena* abre a sala de novo!`, '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
+  linhas.push('┃', `┃ 🏟️ Quer outro torneio? *${PREFIXO}arena* abre a sala de novo!`, '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
   await jogo.sock.sendMessage(jogo.chatId, {
     text: comPrefixo(linhas.join('\n'), PREFIXO),
     mentions: jogo.lutadores.map((l) => l.jid),
   }).catch(() => {});
 }
-// Avança pro próximo vivo; devolve true se a arena acabou.
+// Avança o confronto atual: alterna a vez entre os dois; se alguém
+// caiu (ou bateu o teto de rodadas), fecha o confronto e chama o
+// próximo da chave. Devolve true se o confronto acabou.
 async function avancarTurnoArena(jogo, linhas, vencedorForcado = null) {
-  const vivos = vivosArena(jogo);
-  if (vivos.length <= 1 || jogo.rodada > MAX_RODADAS_ARENA) {
-    await encerrarArena(jogo, linhas, vencedorForcado);
+  const [a, b] = participantesConfrontoArena(jogo);
+  if (!a || !b) return true;
+  if (a.hp <= 0 || b.hp <= 0) {
+    // Nocaute duplo (derrubou o oponente e caiu na reflexão): quem
+    // desferiu o golpe final avança, mesmo caindo junto.
+    const vencedor = vencedorForcado || (a.hp > 0 ? a : b);
+    const perdedor = vencedor === a ? b : a;
+    if (a.hp <= 0 && b.hp <= 0) linhas.push(`┃ 💀 *NOCAUTE DUPLO!* ${vencedor.rotulo} caiu junto, mas derrubou o oponente no golpe final!`);
+    await concluirConfrontoArena(jogo, linhas, vencedor, perdedor);
     return true;
   }
-  let voltas = 0;
-  do {
-    jogo.turnoPos++;
-    if (jogo.turnoPos >= jogo.ordem.length) {
-      jogo.turnoPos = 0;
-      jogo.rodada++;
-      if (jogo.rodada > MAX_RODADAS_ARENA) {
-        await encerrarArena(jogo, linhas);
-        return true;
-      }
-      linhas.push(`┃ 🔥 *RODADA ${jogo.rodada}* — restam *${vivos.length}* de pé!`);
-    }
-    voltas++;
-  } while (lutadorDaVezArena(jogo).hp <= 0 && voltas <= jogo.ordem.length);
+  if (jogo.rodada > MAX_RODADAS_ARENA) {
+    const danoConfronto = (lut) => (lut.danoTotal || 0) - (lut.danoConfrontoInicio || 0);
+    const vencedor = [a, b].sort((x, y) =>
+      (y.hp / y.hpMax - x.hp / x.hpMax) || (y.hp - x.hp) || (danoConfronto(y) - danoConfronto(x)))[0];
+    linhas.push(`┃ ⏱️ Teto de ${MAX_RODADAS_ARENA} rodadas no confronto! Decisão pelo HP sobrando.`);
+    await concluirConfrontoArena(jogo, linhas, vencedor, vencedor === a ? b : a, { decisao: true });
+    return true;
+  }
+  jogo.turnoPos++;
+  if (jogo.turnoPos >= jogo.ordem.length) {
+    jogo.turnoPos = 0;
+    jogo.rodada++;
+    if (jogo.rodada > MAX_RODADAS_ARENA) return avancarTurnoArena(jogo, linhas, vencedorForcado);
+    linhas.push(`┃ 🔥 *RODADA ${jogo.rodada}* do confronto!`);
+  }
   jogo.turnoSeq++;
   jogo.acaoEscolhida = null;
   const vez = lutadorDaVezArena(jogo);
-  linhas.push('┃', ...linhasPlacarArena(jogo), '┃', `┃ 👉 Vez de ${vez.canto} ${vez.rotulo}! Escolhe a ação 👇`, '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
+  const oponente = oponenteArena(jogo, vez);
+  linhas.push('┃', ...linhasConfrontoAtualArena(jogo), '┃', `┃ 👉 Vez de ${vez.canto} ${vez.rotulo} contra ${oponente.rotulo}! Escolhe a ação 👇`, '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
   armarTimerTurnoArena(jogo);
   await enviarVezArena(jogo, linhas.join('\n'));
   return false;
 }
-// Executa a ação escolhida (defender ou atacar um alvo) e já chama o
-// próximo turno com botões. Retorna false se a ação não valeu.
+// Desistência no meio do torneio: se é o confronto atual, o oponente
+// avança por W.O. na hora; se ainda vai lutar, fica marcado e o W.O.
+// cai quando o confronto dele chegar na chave.
+async function desistirArena(jogo, lut) {
+  lut.desistiu = true;
+  lut.eliminado = true;
+  const linhas = [
+    '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
+    `┃ 🏳️ ${lut.canto} ${lut.rotulo} *desistiu do torneio*!`,
+  ];
+  if (participantesConfrontoArena(jogo).includes(lut)) {
+    limparTimerArena(jogo);
+    lut.hp = 0;
+    await concluirConfrontoArena(jogo, linhas, oponenteArena(jogo, lut), lut, { wo: true });
+    return;
+  }
+  linhas.push('┃ O oponente dele avança por W.O. quando o confronto chegar.', '┃', ...linhasChaveamentoArena(jogo), '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
+  await jogo.sock.sendMessage(jogo.chatId, {
+    text: comPrefixo(linhas.join('\n'), PREFIXO),
+    mentions: jogo.lutadores.map((l) => l.jid),
+  }).catch(() => {});
+}
+// Executa a ação escolhida (defender ou atacar o oponente do
+// confronto — alvo automático) e já chama o próximo turno/confronto
+// com botões. Retorna false se a ação não valeu.
 async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
   if (jogo.fase !== 'lutando' || jogo.processando) return false;
   if (lutadorDaVezArena(jogo) !== atk || atk.hp <= 0) return false;
-  if (acao !== 'defender' && (!alvo || alvo === atk || alvo.hp <= 0)) return false;
+  const oponente = oponenteArena(jogo, atk);
+  if (!oponente || oponente.hp <= 0) return false;
+  if (acao !== 'defender') alvo = oponente;
   jogo.processando = true;
   limparTimerArena(jogo);
   try {
+    const fase = jogo.fases[jogo.faseIdx];
     const linhas = [
       '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
-      `┃ 🏟️ 𝐀𝐑𝐄𝐍𝐀 — 𝐑𝐎𝐃𝐀𝐃𝐀 ${jogo.rodada}`,
+      `┃ 🏟️ ${rotuloPartidaArena(fase, jogo.partidaIdx).toUpperCase()} — 𝐑𝐎𝐃𝐀𝐃𝐀 ${jogo.rodada}`,
       '┣┄┄┅┄┅┄┅┄┅┄┄┫',
     ];
     if (opcoes.automatico) linhas.push(`┃ ⏱️ ${atk.rotulo} demorou e atacou no automático!`);
@@ -5831,18 +6045,12 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
       linhas.push(`┃ ${conf.emoji} ${atk.canto} ${atk.rotulo} partiu pro *${conf.rotulo}* em ${alvo.canto} ${alvo.rotulo}!`);
       turnoPvp(atk, alvo, linhas, jogo.narracao, conf);
     }
-    // Eliminações: alvo caiu (crédito de quem bateu), atacante caiu
-    // junto (reflexão/sangramento) também sai da arena.
-    for (const lut of jogo.lutadores) {
-      if (lut.hp <= 0 && !lut.eliminadoAnunciado) {
-        lut.eliminadoAnunciado = true;
-        if (lut === alvo && atk.hp > 0) atk.eliminacoes++;
-        linhas.push(`┃ 💀 *${lut.canto} ${lut.rotulo} CAIU!* Restam *${vivosArena(jogo).length}* de pé.`);
-      }
+    for (const lut of participantesConfrontoArena(jogo)) {
+      if (lut.hp <= 0) linhas.push(`┃ 💀 *${lut.canto} ${lut.rotulo} CAIU!*`);
     }
     jogo.acaoEscolhida = null;
-    const nocauteDuploFinal = alvo && alvo.hp <= 0 && atk.hp <= 0 && vivosArena(jogo).length === 0;
-    await avancarTurnoArena(jogo, linhas, nocauteDuploFinal ? atk : null);
+    const nocauteDuplo = alvo && alvo.hp <= 0 && atk.hp <= 0;
+    await avancarTurnoArena(jogo, linhas, nocauteDuplo ? atk : null);
     return true;
   } finally {
     jogo.processando = false;
@@ -11737,7 +11945,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       }
     }
     if (topicos.pvp) {
-      linhas.push(`PVP (DUELO ENTRE JOGADORES — NÃO É ANOMALIA): ${PREFIXO}pvp @pessoa (ou ${PREFIXO}duelo) é uma luta rodada a rodada contra OUTRO JOGADOR, com classe, raça e habilidades, pets em uso, aura, arma e armadura dos DOIS entrando na luta; quem começa é sorteado, teto de 20 rodadas decide pelo HP%. Vencedor leva ${fmtMoedasIA(PREMIO_PVP_MOEDAS)} (anti-farm: até ${LIMITE_PREMIO_PVP_DIA} prêmios pagos por dia e só 1 por dia vencendo o mesmo oponente) e +20 XP; perdedor +5 XP; empate +5 XP pros dois, sem moedas; quem desafiou espera 10 min pra desafiar de novo. E tem a ARENA: ${PREFIXO}arena abre sala pra até 10 pessoas, quem criou inicia com ${PREFIXO}arena iniciar, a luta é MANUAL (cada um escolhe golpe forte/rápido/defender e o alvo no seu turno, com botões) e o último de pé leva 100.000 moedas, prêmio 1x por dia por pessoa. PvP NÃO tem escape, labirinto, enigma, acontecimento nem chefe: nunca fale de "escapar de uma anomalia" nem misture PvP com anomalia/${PREFIXO}chefe/${PREFIXO}ondas. Se quem pergunta disse "ganhei"/"perdi", acredite e reaja ao resultado do duelo (comemore a vitória, console a derrota) sem negar, salvo se um card/histórico mostrar o contrário. Nível, classe, raça, estágio da raça e aura de qualquer jogador só os EXATOS dos status acima: aura ativa NÃO é classe (Aura do Monarca das Sombras é aura, não a classe de quem usa) e estágio da raça não se promove (Dragão Adulto é Dragão Adulto, não Dragão Ancião). Número que não está nos dados, você não cita.`);
+      linhas.push(`PVP (DUELO ENTRE JOGADORES — NÃO É ANOMALIA): ${PREFIXO}pvp @pessoa (ou ${PREFIXO}duelo) é uma luta rodada a rodada contra OUTRO JOGADOR, com classe, raça e habilidades, pets em uso, aura, arma e armadura dos DOIS entrando na luta; quem começa é sorteado, teto de 20 rodadas decide pelo HP%. Vencedor leva ${fmtMoedasIA(PREMIO_PVP_MOEDAS)} (anti-farm: até ${LIMITE_PREMIO_PVP_DIA} prêmios pagos por dia e só 1 por dia vencendo o mesmo oponente) e +20 XP; perdedor +5 XP; empate +5 XP pros dois, sem moedas; quem desafiou espera 10 min pra desafiar de novo. E tem o TORNEIO ARENA: ${PREFIXO}arena abre sala pra até 10 pessoas, quem criou inicia com ${PREFIXO}arena iniciar, o chaveamento é sorteado e os confrontos são 1v1 até a FINAL — quem vencer a final é o campeão e leva 100.000 moedas, prêmio 1x por dia por pessoa. A luta é MANUAL com botões (golpe forte/rápido/defender no seu turno) e o alvo é automático, é o oponente do confronto, sem precisar escolher em quem bater (com só duas pessoas já é a final direto). PvP NÃO tem escape, labirinto, enigma, acontecimento nem chefe: nunca fale de "escapar de uma anomalia" nem misture PvP com anomalia/${PREFIXO}chefe/${PREFIXO}ondas. Se quem pergunta disse "ganhei"/"perdi", acredite e reaja ao resultado do duelo (comemore a vitória, console a derrota) sem negar, salvo se um card/histórico mostrar o contrário. Nível, classe, raça, estágio da raça e aura de qualquer jogador só os EXATOS dos status acima: aura ativa NÃO é classe (Aura do Monarca das Sombras é aura, não a classe de quem usa) e estágio da raça não se promove (Dragão Adulto é Dragão Adulto, não Dragão Ancião). Número que não está nos dados, você não cita.`);
     }
     if (citados.length) linhas.push(`ITENS CITADOS NA PERGUNTA (dados reais):\n${[...new Set(citados)].slice(0, 4).join('\n')}`);
     if (topicos.pet || geral) {
@@ -24842,7 +25050,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'arena' || comando === 'pvparena'
           || ((comando === 'entrar' || comando === 'iniciar') && arenaPorGrupo.has(chatId))) {
-          if (!ehGrupoMsg) { await responder('🏟️ A PvP Arena é jogo de grupo, mortal! Abre a sala num grupo.'); return; }
+          if (!ehGrupoMsg) { await responder('🏟️ O Torneio PvP Arena é jogo de grupo, mortal! Abre a sala num grupo.'); return; }
           const semAcentoArena = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           let subArena = comando === 'entrar' ? 'entrar' : comando === 'iniciar' ? 'iniciar' : semAcentoArena(args[0]);
           if (subArena === 'acao') subArena = semAcentoArena(args[1]);
@@ -24863,7 +25071,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               novoJogoArena.timer = setTimeout(async () => {
                 if (arenaPorGrupo.get(chatId) === novoJogoArena && novoJogoArena.fase === 'lobby') {
                   arenaPorGrupo.delete(chatId);
-                  await sock.sendMessage(chatId, { text: '🏟️ A sala da PvP Arena expirou sem começar. Abre outra com #arena!' }).catch(() => {});
+                  await sock.sendMessage(chatId, { text: '🏟️ A sala do Torneio PvP Arena expirou sem começar. Abre outra com #arena!' }).catch(() => {});
                 }
               }, 10 * 60 * 1000);
               if (novoJogoArena.timer.unref) novoJogoArena.timer.unref();
@@ -24872,36 +25080,37 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             if (jogoArena.fase === 'lobby') { await enviarLobbyArena(jogoArena, msg); return; }
             const vezAtualArena = lutadorDaVezArena(jogoArena);
+            const oponenteAtualArena = vezAtualArena ? oponenteArena(jogoArena, vezAtualArena) : null;
             await responder([
-              `🏟️ *PvP ARENA — RODADA ${jogoArena.rodada}*`,
+              '🏟️ *TORNEIO PvP ARENA*',
               ...linhasPlacarArena(jogoArena).map((l) => l.replace(/^┃ /, '')),
-              vezAtualArena ? `👉 Vez de ${vezAtualArena.canto} ${vezAtualArena.rotulo} escolher a ação.` : '',
+              vezAtualArena ? `👉 Vez de ${vezAtualArena.canto} ${vezAtualArena.rotulo}${oponenteAtualArena ? ` contra ${oponenteAtualArena.rotulo}` : ''} escolher a ação.` : '',
             ].join('\n'), { mentions: jogoArena.lutadores.map((l) => l.jid) });
             return;
           }
           if (!jogoArena) { await responder('🏟️ Não tem arena aberta aqui. Abre a sala com *#arena*!'); return; }
           if (subArena === 'entrar') {
-            if (jogoArena.fase !== 'lobby') { await responder('🏟️ A arena já começou! Espera a próxima sala.'); return; }
-            if (jogoArena.jogadores.some((j) => mesmoJogadorAmong({ ...j, npc: false }, remetente, remetenteAlt))) { await responder('👻 Você já tá na arena, mortal!'); return; }
-            if (jogoArena.jogadores.length >= MAX_JOGADORES_ARENA) { await responder(`🏟️ Arena cheia (${MAX_JOGADORES_ARENA}/${MAX_JOGADORES_ARENA})!`); return; }
+            if (jogoArena.fase !== 'lobby') { await responder('🏟️ O torneio já começou! Espera a próxima sala.'); return; }
+            if (jogoArena.jogadores.some((j) => mesmoJogadorAmong({ ...j, npc: false }, remetente, remetenteAlt))) { await responder('👻 Você já tá no torneio, mortal!'); return; }
+            if (jogoArena.jogadores.length >= MAX_JOGADORES_ARENA) { await responder(`🏟️ Torneio cheio (${MAX_JOGADORES_ARENA}/${MAX_JOGADORES_ARENA})!`); return; }
             jogoArena.jogadores.push({ id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNomeArena });
             await enviarLobbyArena(jogoArena, msg);
             return;
           }
           if (subArena === 'iniciar') {
-            if (jogoArena.fase !== 'lobby') { await responder('🏟️ A arena já tá rolando!'); return; }
+            if (jogoArena.fase !== 'lobby') { await responder('🏟️ O torneio já tá rolando!'); return; }
             const criadorArena = jogoArena.jogadores[0];
-            if (!mesmoJogadorAmong({ ...criadorArena, npc: false }, remetente, remetenteAlt)) { await responder('👻 Só quem criou a sala inicia a arena!'); return; }
+            if (!mesmoJogadorAmong({ ...criadorArena, npc: false }, remetente, remetenteAlt)) { await responder('👻 Só quem criou a sala inicia o torneio!'); return; }
             if (jogoArena.jogadores.length < 2) { await responder('🏟️ Precisa de pelo menos *2 lutadores*! Chama o povo pra entrar com *#arena entrar*.'); return; }
             await iniciarArena(jogoArena);
             return;
           }
           if (subArena === 'cancelar') {
             const criadorArena = jogoArena.jogadores[0];
-            if (!mesmoJogadorAmong({ ...criadorArena, npc: false }, remetente, remetenteAlt) && !souDonoOuSub) { await responder('👻 Só quem criou a sala (ou o mestre/mãe) cancela a arena.'); return; }
+            if (!mesmoJogadorAmong({ ...criadorArena, npc: false }, remetente, remetenteAlt) && !souDonoOuSub) { await responder('👻 Só quem criou a sala (ou o mestre/mãe) cancela o torneio.'); return; }
             limparTimerArena(jogoArena);
             arenaPorGrupo.delete(chatId);
-            await responder('🏟️ Arena cancelada. As lanternas se apagaram... por enquanto 👻');
+            await responder('🏟️ Torneio cancelado. As lanternas se apagaram... por enquanto 👻');
             return;
           }
           if (subArena === 'sair') {
@@ -24918,73 +25127,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               await enviarLobbyArena(jogoArena, msg);
               return;
             }
-            const lutSai = jogoArena.lutadores.find((l) => l.hp > 0 && mesmoLutadorArena(l, remetente, remetenteAlt));
-            if (!lutSai) { await responder('👻 Você não tá lutando nessa arena (ou já caiu).'); return; }
-            const eraVezDele = lutadorDaVezArena(jogoArena) === lutSai;
-            lutSai.hp = 0;
-            lutSai.eliminadoAnunciado = true;
-            const linhasSai = [
-              '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
-              `┃ 🏳️ ${lutSai.canto} ${lutSai.rotulo} *desistiu* e saiu da arena! Restam *${vivosArena(jogoArena).length}* de pé.`,
-            ];
-            if (eraVezDele) {
-              limparTimerArena(jogoArena);
-              await avancarTurnoArena(jogoArena, linhasSai);
-            } else if (vivosArena(jogoArena).length <= 1) {
-              limparTimerArena(jogoArena);
-              await encerrarArena(jogoArena, linhasSai);
-            } else {
-              linhasSai.push('┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
-              await responder(linhasSai.join('\n'), { mentions: jogoArena.lutadores.map((l) => l.jid) });
-            }
+            const lutSai = jogoArena.lutadores.find((l) => !l.eliminado && !l.desistiu && mesmoLutadorArena(l, remetente, remetenteAlt));
+            if (!lutSai) { await responder('👻 Você não tá lutando nesse torneio (ou já caiu).'); return; }
+            if (jogoArena.processando) { await responder('🏟️ Espera o golpe atual terminar pra desistir, mortal!'); return; }
+            await desistirArena(jogoArena, lutSai);
             return;
           }
           if (['forte', 'rapido', 'atacar', 'defender', 'alvo'].includes(subArena)) {
-            if (jogoArena.fase !== 'lutando') { await responder('🏟️ A luta ainda não começou! Quem criou inicia com *#arena iniciar*.'); return; }
+            if (jogoArena.fase !== 'lutando') { await responder('🏟️ O torneio ainda não começou! Quem criou inicia com *#arena iniciar*.'); return; }
             const vezArena = lutadorDaVezArena(jogoArena);
             if (!vezArena || !mesmoLutadorArena(vezArena, remetente, remetenteAlt)) {
               await responder(`👻 Não é sua vez, mortal! Agora é a vez de ${vezArena ? `${vezArena.canto} ${vezArena.rotulo}` : 'ninguém'}.`, { mentions: vezArena ? [vezArena.jid] : [] });
               return;
             }
-            if (subArena === 'defender') {
-              await executarAcaoArena(jogoArena, vezArena, 'defender');
+            // Confronto 1v1: o alvo é o oponente, automático — não
+            // precisa (nem dá pra) escolher em quem bater.
+            if (subArena === 'alvo') {
+              const oponenteVez = oponenteArena(jogoArena, vezArena);
+              await responder(`🏟️ Não precisa escolher alvo, mortal! É 1v1: seu golpe vai direto em ${oponenteVez ? `${oponenteVez.canto} ${oponenteVez.rotulo}` : 'seu oponente'}. Toca em 💥 golpe forte, 🗡️ golpe rápido ou 🛡️ defender.`, { mentions: oponenteVez ? [oponenteVez.jid] : [] });
               return;
             }
-            // Alvo direto: #arena forte 2 / #arena forte @pessoa /
-            // botão de alvo depois de escolher a ação.
-            const argAlvoArena = subArena === 'alvo' ? args[1] : args[1];
-            let alvoArena = null;
-            if (/^\d{1,2}$/.test(String(argAlvoArena || ''))) {
-              alvoArena = jogoArena.lutadores[Number(argAlvoArena) - 1] || null;
-            } else {
-              const jidAlvoArena = extrairAlvo(msg, partes);
-              if (jidAlvoArena) alvoArena = jogoArena.lutadores.find((l) => mesmoLutadorArena(l, jidAlvoArena, null)) || null;
-            }
-            const acaoArena = subArena === 'alvo' ? jogoArena.acaoEscolhida : subArena;
-            if (subArena === 'alvo' && !acaoArena) { await responder('🏟️ Escolhe a ação primeiro: toca em golpe forte/rápido ou manda *#arena forte*.'); return; }
-            if (!alvoArena) {
-              jogoArena.acaoEscolhida = acaoArena;
-              armarTimerTurnoArena(jogoArena); // relógio novo pra escolher o alvo
-              const confAcao = ACOES_ARENA[acaoArena] || ACOES_ARENA.atacar;
-              await enviarBotoesEscolha(sock, chatId, msg, [
-                `🏟️ ${vezArena.canto} ${vezArena.rotulo}, ${confAcao.emoji} *${confAcao.rotulo}* em quem?`,
-                ...linhasPlacarArena(jogoArena).map((l) => l.replace(/^┃ /, '')),
-                '',
-                'Toca no alvo 👇 (ou manda *#arena alvo <número>*)',
-              ].join('\n'), opcoesAlvoArena(jogoArena, vezArena), {
-                mentions: jogoArena.lutadores.map((l) => l.jid),
-                donos: vezArena.ids,
-                tituloBotao: '🎯 Escolher alvo',
-                tituloBotoes: `🎯 ${vezArena.rotulo}, escolhe quem vai apanhar 👇`,
-              });
-              return;
-            }
-            if (alvoArena === vezArena) { await responder('👻 Bater em si mesmo não vale, mortal! Escolhe outro alvo.'); return; }
-            if (alvoArena.hp <= 0) { await responder(`💀 ${alvoArena.rotulo} já caiu! Escolhe alguém de pé.`); return; }
-            await executarAcaoArena(jogoArena, vezArena, acaoArena, alvoArena);
+            await executarAcaoArena(jogoArena, vezArena, subArena, oponenteArena(jogoArena, vezArena));
             return;
           }
-          await responder('🏟️ *PvP ARENA* — até 10 pessoas, luta manual, último de pé leva *100.000 moedas* (1x por dia)!\n*#arena* abre a sala · *#arena entrar* entra · quem criou manda *#arena iniciar*\nNo seu turno: *#arena forte* / *#arena rapido* / *#arena defender* (ou toca nos botões) e escolhe o alvo.');
+          await responder('🏟️ *TORNEIO PvP ARENA* — até 10 pessoas, chaveamento 1v1 até a final, campeão leva *100.000 moedas* (1x por dia)!\n*#arena* abre a sala · *#arena entrar* entra · quem criou manda *#arena iniciar*\nNo seu turno: *#arena forte* / *#arena rapido* / *#arena defender* (ou toca nos botões) — o alvo é o oponente do confronto, automático.');
           return;
         }
         if (comando === 'royale' || comando === 'corrida'
@@ -28208,7 +28374,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
-          { data: '2026-12-15', texto: '🏟️⚔️ *PvP ARENA* chegou! *#arena* abre a sala pra até *10 pessoas*, quem criou inicia com *#arena iniciar* e a luta é *MANUAL*: no seu turno você toca em 💥 golpe forte, 🗡️ golpe rápido ou 🛡️ defender e escolhe quem vai apanhar — build real de cada um (classe, raça, pets, aura e equipamento)! Último de pé leva *100.000 moedas* (prêmio 1x por dia por pessoa) 👻' },
+          { data: '2026-12-15', texto: '🏟️⚔️ *TORNEIO PvP ARENA* chegou! *#arena* abre a sala pra até *10 pessoas*, quem criou inicia com *#arena iniciar* e o chaveamento é sorteado: confrontos *1v1* até a *FINAL*, quem vencer a final é o *CAMPEÃO* e leva *100.000 moedas* (prêmio 1x por dia por pessoa)! Luta *MANUAL* com botões — 💥 golpe forte, 🗡️ golpe rápido ou 🛡️ defender, alvo automático no oponente do confronto, build real de cada um (classe, raça, pets, aura e equipamento) 👻' },
           { data: '2026-12-15', texto: '🎁🎄 DROP NORMAL + NATAL EXTRA! O drop normal rola em TODA #anomalia (25% base, 32% com Mini Sants e 35% com Sombra Eterna em uso) e o presente de Natal (20%, só até 25/12) agora vem JUNTO como bônus — ele não substitui mais a anomalia nem o drop normal 👻' },
           { data: '2026-12-15', texto: '🛒🎒 LOJAS E INVENTÁRIO CLICÁVEIS! #lojaanomalia/#loja, #lojagold e #auras agora abrem por categoria: toca na categoria, escolhe o item na página, vê preço/efeito e confirma a compra no botão — nada é cobrado antes de confirmar! #inventario/#equipamentos também: toca no equipamento pra equipar, no consumível pra confirmar o uso e no pet pra ativar/desativar. Catálogo completo continua em #lojaanomalia tudo e #lojagold tudo, e todos os comandos digitados seguem funcionando 👻' },
           { data: '2026-12-15', texto: '👆👻 BOTÕES INTERATIVOS! As escolhas da anomalia (labirinto, chefe e #ondas), #choices, turno de vigia, #rolarclasse, Akinator e jokenpô agora têm botões clicáveis — toca na opção em vez de digitar o número! Confirmações (#trocarrera, #trocar, lista negra) e a revanche do #pvp também ganharam botão. Digitar *1*, *2*, *3* continua funcionando igual 👻' },

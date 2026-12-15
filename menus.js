@@ -1619,7 +1619,7 @@ export function textoMenuJogos(dono, prefixo = '!') {
       '┃   ↳ 🦑 Round 6: Batatinha Frita, Ponte de Vidro e Bolinhas — pote de 5.000',
       '┃',
       '┃ ⌁ !arena',
-      '┃   ↳ 🏟️ PvP Arena: até 10 pessoas, luta manual com botões, último de pé leva 100.000 moedas (1x/dia)',
+      '┃   ↳ 🏟️ Torneio PvP Arena: até 10 pessoas, chaveamento 1v1 até a final, luta manual com botões, campeão leva 100.000 moedas (1x/dia)',
       '┃',
       '┃ ⌁ !royale',
       '┃   ↳ ⚔️ Battle Royale da Anomalia: último vivo vence',
