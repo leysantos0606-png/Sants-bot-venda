@@ -18599,7 +18599,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`🌟 Use: !${comando} @pessoa <quantidade>`);
             return;
           }
-          if (quantidade > 10000000) { await responder('🌟 Máximo de 10.000.000 Gold por vez no addgold/removegold.'); return; }
+
           const outro = jogadorRpg(RPG, alvo);
           if (comando === 'addgold') {
             outro.gold = (outro.gold || 0) + quantidade;
