@@ -10372,6 +10372,11 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       economia: /economia|ganhar (moedas|gold)|farmar|\bfarm\b|cambio|trocar gold|vender gold|comprar gold|daily|diaria|preco|quanto custa|vale a pena/.test(t),
       profissao: /profiss|pescador|minerador|cacador|ferreiro|alquimista/.test(t),
       comparacao: /quem (e|eh|ta|esta) mais|eu ou|versus|\bvs\b|compar|mais forte que|ganha de mim|ganho (dele|dela)/.test(t),
+      // PvP/duelo e reacao a resultado ("ganhei" sozinho, como a mae
+      // mandou): sem isto o bloco de dados reais nao entrava e a IA
+      // confundia PvP com anomalia inventando nivel/raca/classe.
+      pvp: /\bpvp\b|\bduelo\b|duelar|revanche|\barena\b|batalh\w* (contra|com)|lut\w* contra|ganhei (dele|dela|de voce|o pvp|o duelo|a luta|a batalha)|perdi (dele|dela|pra ele|pra ela|o pvp|o duelo|a luta|a batalha)|^(eu )?(ganhei|perdi|venci|derrotei)[.! ]*$|me (ganhou|derrotou|venceu)|ganhou de mim/.test(t)
+        || (/\b(ganhei|perdi|venci|derrotei)\b/.test(t) && /pvp|duelo|arena|vencedor|rodada/.test(histRecente)),
     };
     // Nome de item/classe/aura citado direto ("a sombra eterna é boa?").
     const citados = [];
@@ -10395,9 +10400,9 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     });
     const pergunta = /\?|qual|quais|quem|melhor|devo|vale|recomend|quanto|combo|build|como|onde|compensa|e (o|a|esse|essa|ele|ela)\b|com \d/.test(t);
     const algumTopico = Object.values(topicos).some(Boolean) || citados.length > 0 || chefesCitados.length > 0;
-    const topicoHistorico = /pet|armadura|espada|aura|classe|raca|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv|ranking|top|status/.test(histRecente);
+    const topicoHistorico = /pet|armadura|espada|aura|classe|raca|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv|ranking|top|status|pvp|duelo/.test(histRecente);
     const perguntaJogo = pergunta || /\b(boa|bom|forte|fraco|melhor|pior|vale|compensa|recomend|devo|qual|quem|quanto|como|onde|combo|build|top|ranking|status)\b/.test(t);
-    if (algumTopico && !perguntaJogo && !citados.length) return '';
+    if (algumTopico && !perguntaJogo && !citados.length && !topicos.pvp) return '';
     if (!algumTopico && !(pergunta && topicoHistorico && t.length <= 40)) return '';
     // Follow-up sem tópico próprio ("e com 100 mil?"): herda do histórico.
     if (!algumTopico && topicoHistorico) {
@@ -10408,7 +10413,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     }
     const especifico = topicos.pet || topicos.armadura || topicos.arma || topicos.aura || topicos.classe || topicos.raca
       || topicos.exclusivo || citados.length > 0 || chefesCitados.length > 0 || topicos.ondas || topicos.chefe || topicos.enigma || topicos.labirinto || topicos.lendaria
-      || topicos.ranking || topicos.status || topicos.comando || topicos.chances || topicos.economia || topicos.profissao || topicos.comparacao;
+      || topicos.ranking || topicos.status || topicos.comando || topicos.chances || topicos.economia || topicos.profissao || topicos.comparacao || topicos.pvp;
     // Pergunta ampla ("melhor combo", "o que compro?") leva todas as seções;
     // pergunta específica ("melhor pet") leva só a dela, sem truncar o resto.
     const amplo = !especifico;
@@ -10474,12 +10479,15 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
         + `${linhaRank('Anomalia', rankAnomalia, (p) => `${fmtNumIA(p.stats.escapes)} escapes, ${fmtNumIA(p.stats.enigmas)} enigmas, ${fmtNumIA(p.stats.lendarias)} lendárias, ${fmtNumIA(p.stats.jogadas)} jogadas`)}`
         + `${eu ? `\nPosição de quem pergunta: nível ${eu.pos_xp}º, moedas ${eu.pos_moedas}º, Gold ${eu.pos_gold}º, anomalia ${eu.pos_anomalia}º.` : ''}`);
     }
-    if (outros.length && (topicos.status || topicos.comparacao || topicos.ranking
+    if (outros.length && (topicos.status || topicos.comparacao || topicos.ranking || topicos.pvp
       || topicos.classe || topicos.raca || topicos.pet || topicos.aura || topicos.anomalia || topicos.loja)) {
       linhas.push(`STATUS REAL DE OUTRO(S) JOGADOR(ES) CITADO(S) — cada um com o dono nomeado; nenhum deles é você, Sants, salvo o que estiver rotulado como seu:\n${outros.slice(0, 3).map((p) => `- ${statusPessoaJogoIA(p)}`).join('\n')}`);
       if (topicos.comparacao && eu) {
         linhas.push(`COMPARAÇÃO (use SÓ os números acima): quem está na frente em nível/XP, moedas e Gold é fato dos dados; "mais forte" em luta é leitura de nível + HP/ataque/defesa/crítico + classe/raça/pets/equipamento — diga quem parece mais forte e por quê, sem inventar resultado de duelo que não aconteceu.`);
       }
+    }
+    if (topicos.pvp) {
+      linhas.push(`PVP (DUELO ENTRE JOGADORES — NÃO É ANOMALIA): ${PREFIXO}pvp @pessoa (ou ${PREFIXO}duelo) é uma luta rodada a rodada contra OUTRO JOGADOR, com classe, raça e habilidades, pets em uso, aura, arma e armadura dos DOIS entrando na luta; quem começa é sorteado, teto de 20 rodadas decide pelo HP%. Vencedor leva ${fmtMoedasIA(PREMIO_PVP_MOEDAS)} (anti-farm: até ${LIMITE_PREMIO_PVP_DIA} prêmios pagos por dia e só 1 por dia vencendo o mesmo oponente) e +20 XP; perdedor +5 XP; empate +5 XP pros dois, sem moedas; quem desafiou espera 10 min pra desafiar de novo. PvP NÃO tem escape, labirinto, enigma, acontecimento nem chefe: nunca fale de "escapar de uma anomalia" nem misture PvP com anomalia/${PREFIXO}chefe/${PREFIXO}ondas. Se quem pergunta disse "ganhei"/"perdi", acredite e reaja ao resultado do duelo (comemore a vitória, console a derrota) sem negar, salvo se um card/histórico mostrar o contrário. Nível, classe, raça, estágio da raça e aura de qualquer jogador só os EXATOS dos status acima: aura ativa NÃO é classe (Aura do Monarca das Sombras é aura, não a classe de quem usa) e estágio da raça não se promove (Dragão Adulto é Dragão Adulto, não Dragão Ancião). Número que não está nos dados, você não cita.`);
     }
     if (citados.length) linhas.push(`ITENS CITADOS NA PERGUNTA (dados reais):\n${[...new Set(citados)].slice(0, 4).join('\n')}`);
     if (topicos.pet || geral) {
@@ -10585,7 +10593,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
     // citado, chefes e comandos primeiro — o corte de tamanho só come
     // seção genérica do fim, nunca a resposta direta da pergunta.
-    const prioridade = ['QUEM PERGUNTA', 'SEU STATUS', 'RANKINGS REAIS', 'STATUS REAL', 'COMPARAÇÃO', 'ITENS CITADOS', 'CHEFES REAIS', 'COMANDOS REAIS'];
+    const prioridade = ['QUEM PERGUNTA', 'SEU STATUS', 'RANKINGS REAIS', 'STATUS REAL', 'COMPARAÇÃO', 'PVP (DUELO', 'ITENS CITADOS', 'CHEFES REAIS', 'COMANDOS REAIS'];
     const pesoSecao = (s) => {
       const i = prioridade.findIndex((p) => s.startsWith(p));
       return i >= 0 ? i : (s.startsWith('Onde ver') ? 99 : 50);
@@ -12842,6 +12850,10 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       contextoJogo = `[Contexto de jogo: a pessoa está reagindo à ANOMALIA que você acabou de gerar pra ela no comando #anomalia (acontecimento de terror/enigma/labirinto de escolhas/efeito cursed). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja como a Sants que criou a anomalia: zoa, assusta de brincadeira, comenta o que aconteceu no jogo. NÃO pergunte o que o mestre ou o Haru fizeram, NÃO finja que não sabe do que ela tá falando.]\n`;
     } else if (/AKINATOR|Pergunta \d+|palpite/i.test(textoCitadaCtx) || jogosAkinator.has(chaveJogoCtx)) {
       contextoJogo = `[Contexto de jogo: a pessoa está no meio do jogo Akinator com você (você adivinhando o personagem dela). A mensagem citada é: "${String(textoCitadaCtx).slice(0, 300)}". Reaja dentro do jogo, sem esquecer dele.]\n`;
+    } else if (/ENTRADA DOS LUTADORES|QUE COMECE O DUELO|VENCEU O DUELO|prêmio do PvP|premio do PvP/.test(textoCitadaCtx)) {
+      // Card de PvP citado: duelo entre jogadores, nao anomalia — o
+      // vencedor/perdedor e os dados de cada lutador sao os do card.
+      contextoJogo = `[Contexto de jogo: a pessoa está reagindo a um CARD DE PVP/DUELO do RPG: "${String(textoCitadaCtx).slice(0, 500)}". PvP é luta rodada a rodada entre DOIS JOGADORES — NÃO é anomalia, não tem escape/labirinto/enigma. O vencedor é quem o card diz que venceu; nível, classe, raça e aura de cada lutador são só os que estão no card/dados reais, sem inventar nem promover estágio de raça, e aura ativa não é classe. Reaja ao resultado do duelo, sem negar vitória/derrota que o card mostra.]\n`;
     } else if (/PERSONAGEM|Status de |#statusrpg|Classe:|Raça:/.test(textoCitadaCtx) && /HP |Level |Carteira |moedas/.test(textoCitadaCtx)) {
       // Card de status citado: o dono é quem tá nomeado no card, não a
       // Sants só porque foi ela que postou o quadro no grupo.
