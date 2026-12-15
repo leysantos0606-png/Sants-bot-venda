@@ -1798,6 +1798,11 @@ const ANOMALIAS = [
   '🖤 Uma mulher de asas negras e chifres te encara com um sorriso doce demais. "Você conhece o meu Ainz-sama?" Você nega rápido e sai de costas.',
   '🦗 O chão congela sob seus pés e um inseto gigante de armadura azul sussurra com honra: "Um guerreiro digno..." Ele se curva e desaparece na nevasca.',
   '🏰 Uma tumba colossal surge onde ontem só havia pasto. Nenhum aldeão ousa chegar perto: dizem que lá dentro, os mortos servem a um rei.',
+  // 🎌 Nanatsu no Taizai
+  '🐷 Um porquinho falante de chapéu de taverneiro passou correndo atrás de restos de comida, gritando que é o capitão da limpeza. A taverna nas costas de um porco gigante tremeu ao longe.',
+  '☀️ O sol ficou forte demais de repente e uma voz orgulhosa ecoou do céu: quem decidiu que você podia olhar pra ele? Sua sombra encolheu de medo.',
+  '🐉 Um garoto loiro de espada quebrada sorriu pra você no meio da rua e devolveu seu ataque antes de você perceber que tinha atacado. Full Counter.',
+  '🦊 Um homem de cabelo azul roubou sua carteira, suas moedas e até o cansaço das suas pernas — e devolveu tudo rindo, dizendo que hoje não.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -2116,6 +2121,10 @@ const ENIGMAS_ANOMALIA = [
   { texto: '💀 Fui um assalariado japonês viciado num jogo; quando os servidores fecharam, acordei preso no corpo de um esqueleto rei. Quem sou eu? (Overlord)', respostas: ['ainz', 'ainz ooal gown', 'momonga', 'suzuki satoru'], dica: 'Ele comanda a Grande Tumba de Nazarick.' },
   { texto: '🖤 Sou a supervisora dos guardiões de Nazarick, apaixonada pelo meu mestre a ponto de ter um travesseiro com o rosto dele. Quem sou eu? (Overlord)', respostas: ['albedo'], dica: 'Ela tem asas negras, chifres e usa armadura completa em batalha.' },
   { texto: '🩸 Sou a vampira guardiã dos três primeiros andares de Nazarick, de vestido vermelho e lança que bebe sangue. Quem sou eu? (Overlord)', respostas: ['shalltear', 'shalltear bloodfallen'], dica: 'Ela foi dominada por um item mundial e lutou contra o próprio mestre.' },
+  // 🎌 Nanatsu no Taizai
+  { texto: '🐉 Sou o capitão dos Sete Pecados Capitais, dono de uma taverna ambulante e meu pecado é a Ira. Quem sou eu? (Nanatsu no Taizai)', respostas: ['meliodas'], dica: 'Ele devolve qualquer ataque com o Full Counter e carrega uma espada quebrada.' },
+  { texto: '☀️ De dia sou o mais forte de todos e meu pecado é o Orgulho; de noite, viro um homem tímido e fraco. Quem sou eu? (Nanatsu no Taizai)', respostas: ['escanor'], dica: 'Ele pergunta: quem decidiu isso?' },
+  { texto: '🐷 Sou o porquinho falante que limpa os restos da taverna Chapéu de Javali e me acho o capitão da limpeza. Quem sou eu? (Nanatsu no Taizai)', respostas: ['hawk'], dica: 'Nome de gavião em inglês, mas é um porco.' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3337,6 +3346,11 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Uma arena subterrânea se abre diante de você. Nas arquibancadas, mortos-vivos silenciosos assistem. No centro, um trono vazio espera.', opcoes: ['👑 Sentar no trono e desafiar a tumba', '🚪 Procurar a saída pelos túneis laterais'] },
     { texto: 'No décimo andar, uma porta dourada guarda o salão do trono. Uma voz grave ecoa: "Ajoelhe-se... ou prove seu valor."', opcoes: ['🙇 Ajoelhar-se diante do Rei Feiticeiro', '⚔️ Erguer a arma e provar seu valor'] },
   ] },
+  { titulo: '🐷 *A TAVERNA CHAPÉU DE JAVALI* — Nanatsu no Taizai', passos: [
+    { texto: 'Você entrou numa taverna que se mexe: ela fica nas costas de um porco gigante. O taverneiro loiro serve uma comida com cara horrível e sorri: prova aí.', opcoes: ['🍽️ Provar a comida do capitão', '🍺 Pedir só a bebida'] },
+    { texto: 'Cavaleiros sagrados cercaram a taverna lá fora, gritando que os Sete Pecados estão presos. Um porquinho falante corre em círculos pedindo calma.', opcoes: ['⚔️ Sair pra lutar com os cavaleiros', '🐷 Esconder-se atrás do balcão com o Hawk'] },
+    { texto: 'O sol do meio-dia queimou o céu e um homem gigante de machado dourado desceu a colina. Os cavaleiros tremeram: ele chegou.', opcoes: ['☀️ Ficar atrás do Escanor', '🐉 Pedir pro Meliodas usar o Full Counter'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -3723,6 +3737,9 @@ const EFEITOS_CURSED = [
   { nome: '🩸 Caçada da Shalltear', texto: 'A vampira decide que seu sangue cheira bem demais. Você escapa por pouco, deixando moedas e dignidade para trás.', tipo: 'perde', valor: 1500 },
   { nome: '🏰 Tesouro da Tumba', texto: 'Você acha um cofre esquecido num andar abandonado de Nazarick, cheio de Gold antigo da guilda.', tipo: 'ganha', acao: 'gold', valor: 2400 },
   { nome: '🖤 Ciúmes da Albedo', texto: 'Albedo ouviu você falando do Ainz-sama com intimidade demais. O machado dela passa raspando.', tipo: 'perde', acao: 'dano', valor: 1 },
+  // 🎌 Nanatsu no Taizai
+  { nome: '☀️ Sunshine do Escanor', texto: 'O sol do meio-dia te escolheu por um minuto e a força do Orgulho correu nas suas veias.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '🍽️ Comida do Meliodas', texto: 'Você provou a comida do capitão. Sobreviveu, mas pagou caro no curandeiro — e na dignidade.', tipo: 'perde', valor: 1500 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -4037,6 +4054,9 @@ const CHEFES_ANOMALIA = [
   // 🎌 Overlord
   { nome: '🗡️ Clementine, a Sádica', hp: 155, danoMin: 12, danoMax: 26, premioMoedas: 14000, premioGold: 1700, titulo: '💀 Vingador de Carne', nivel: 8 },
   { nome: '😈 Jaldabaoth, o Imperador Demônio', hp: 232, danoMin: 17, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '🏰 Queimador de Reinos', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🎌 Nanatsu no Taizai
+  { nome: '🧪 Hendrickson, o Grão-Mestre Corrompido', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '⚔️ Quem Derrubou o Grão-Mestre', nivel: 11, amaldicoado: true },
+  { nome: '🌑 Estarossa, o Mandamento do Amor', hp: 232, danoMin: 16, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '💔 Coração que Não Odiou', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -4099,7 +4119,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = []) {
 // vezes). escala adapta o dano ao tamanho da batalha (chefe mundial/boss).
 function ataquePetsBatalha(jog, escala = 1) {
   const baseRaridade = { comum: 4, incomum: 6, raro: 8, epico: 11, lendario: 16, mitico: 20 };
-  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25 };
+  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18 };
   const detalhes = [];
   try {
     for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
@@ -4244,7 +4264,9 @@ function protecaoEfeitoChefe(jog, { consumirSal = true, efeito = null } = {}) {
     if (temPetAtivoAnomalia(jog, 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jog, 'sombra-eterna', 0.75))) return '👤 Sua *Sombra Eterna* engoliu o efeito inteiro... e arrotou trevas!';
     if (temPetAtivoAnomalia(jog, 'mini-sants') && Math.random() < Math.min(0.92, bonusPetAnomalia(jog, 'mini-sants', 0.65))) return '🏮 Sua *Mini Sants* levantou a lanterninha e a luz desfez o efeito!';
     if (temPetAtivoAnomalia(jog, 'scp173') && Math.random() < Math.min(0.90, bonusPetAnomalia(jog, 'scp173', 0.6))) return '🗿 Seu *SCP-173* não se mexeu... e o efeito travou junto!';
+    if (temPetAtivoAnomalia(jog, 'mahoraga') && Math.random() < Math.min(0.90, bonusPetAnomalia(jog, 'mahoraga', 0.55))) return '☸️ A roda do seu *Mahoraga* girou: ele se adaptou e o efeito deixou de funcionar!';
     if (temPetAtivoAnomalia(jog, 'gato') && Math.random() < Math.min(0.85, bonusPetAnomalia(jog, 'gato', 0.5))) return '🐈‍⬛ Seu *Gato Preto* miou e o efeito se desfez!';
+    if (temPetAtivoAnomalia(jog, 'covinhas') && Math.random() < Math.min(0.75, bonusPetAnomalia(jog, 'covinhas', 0.4))) return '👻 Seu *Covinhas* possuiu o efeito e jogou ele fora rindo!';
     if (temLojaAnomalia(jog, 'exclusivos', 'mascara-andarilho') && Math.random() < 0.5) return '🎭 Sua *Máscara do Andarilho* encarou o efeito... e ele desviou o olhar!';
     if (temPetAtivoAnomalia(jog, 'bullet') && Math.random() < Math.min(0.60, bonusPetAnomalia(jog, 'bullet', 0.25))) return '🐶 Seu *Bullet* latiu antes do perigo e quebrou o efeito!';
     if (consumirSal && (!efeito || ['dot', 'maldicao', 'medo', 'veneno', 'queimadura', 'congelado', 'choque'].includes(efeito)) && (lojaAnomalia(jog).consumiveis.sal || 0) > 0) {
@@ -4408,9 +4430,18 @@ const HABILIDADES_PET_BATALHA = {
   'ceifador': { nome: '💀 Ceifa', desc: 'ceifa mortos invocados e executa chefe com HP baixo' },
   'olho-vazio': { nome: '👁️ Olhar do Vazio', desc: 'dano do vazio que ignora o escudo do chefe' },
   'boneco': { nome: '🧟 Maldição Invertida', desc: 'amaldiçoa o chefe: dano dele cai 25% na rodada' },
+  'pochita': { nome: '🪚 Serra do Pochita', desc: 'serra o chefe deixando sangramento e te cura com o sangue' },
+  'hawk': { nome: '🐷 Capitão da Limpeza', desc: 'distrai o chefe reclamando: dano dele cai 25% na rodada' },
+  'ranga': { nome: '🐺 Tempestade Negra', desc: 'raio elemental que pode travar o chefe; 15% de te fazer desviar' },
+  'covinhas': { nome: '👻 Possessão Debochada', desc: 'possui o chefe por um instante: ele pode perder o ataque; 40% de cancelar efeito' },
+  'mokke': { nome: '🐰 Doce dos Mokke', desc: 'cura você com um docinho roubado' },
+  'puck': { nome: '🧚 Pó de Fada', desc: 'cura você e limpa um efeito negativo' },
+  'baskerville': { nome: '🐺 Cão do Inferno', desc: 'dano enorme em área: quebra escudo e esmaga mortos invocados' },
+  'hamsuke': { nome: '🐹 Escudo do Hamsuke', desc: 'escudo gigante de hamster que absorve dano' },
+  'mahoraga': { nome: '☸️ Roda da Adaptação', desc: 'adapta-se ao chefe: dano pesado, limpa efeito e 55% de cancelar efeito' },
 };
 function esquivaPetsBatalha(jog) {
-  const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15 };
+  const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15, ranga: 0.15, hawk: 0.10 };
   try {
     for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
       if (chances[id] && Math.random() < Math.min(0.6, bonusPetAnomalia(jog, id, chances[id]))) {
@@ -4469,6 +4500,15 @@ function habilidadePetsRodada(jog, estado, luta) {
       else if (luta.atacou && hpBoss > 0 && id === 'herobrine' && rolar(0.4)) { const d = danoExtra(20); hpBoss -= d; texto += `\n🕷️ *Raio do Herobrine!* Um raio caiu no chefe: *-${d} HP*!`; }
       else if (luta.atacou && hpBoss > 0 && (id === 'olho-vazio' || id === 'entidade-br') && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; texto += `\n${id === 'olho-vazio' ? '👁️ *Olhar do Vazio!* Seu Olho do Vazio' : '🟨 *Dano do Vazio!* Sua Entidade dos Backrooms'} machucou o chefe ignorando o escudo: *-${d} HP*!`; }
       else if (id === 'mini-sants' && rolar(0.45)) { const c = Math.max(3, Math.round(hpJogMax * 0.035 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); if (hpBoss > 0) estado.chefeFraco = Math.min(estado.chefeFraco || 1, 0.7); texto += `\n🏮 *Luz da Lanterninha!* Sua Mini Sants balançou a lanterninha: o chefe ficou cego (dano dele cai 30% nesta rodada) e a luz te curou *+${c} HP*!`; const efMini = Object.keys(estado.efeitos || {})[0]; if (efMini) { delete estado.efeitos[efMini]; texto += ` E a luz limpou seu efeito de *${{ dot: 'Magia Negra', maldicao: 'Maldição', medo: 'Medo', queimadura: 'Queimadura', congelado: 'Congelamento', veneno: 'Veneno', choque: 'Choque' }[efMini] || efMini}*!`; } }
+      else if (id === 'mokke' && rolar(0.4)) { const c = Math.max(2, Math.round(hpJogMax * 0.03 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🐰 *Doce dos Mokke!* Seu Mokke te deu um docinho roubado e curou *+${c} HP*!`; }
+      else if (id === 'puck' && rolar(0.4)) { const c = Math.max(2, Math.round(hpJogMax * 0.03 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🧚 *Pó de Fada!* Seu Puck jogou pó de fada e curou *+${c} HP*!`; const efPuck = Object.keys(estado.efeitos || {})[0]; if (efPuck) { delete estado.efeitos[efPuck]; texto += ' E o pó limpou seu efeito negativo!'; } }
+      else if (id === 'hamsuke' && rolar(0.4)) { const e = Math.max(5, Math.round(hpJogMax * 0.07 * escala)); estado.escudoJogador = Math.max(estado.escudoJogador || 0, Math.min(Math.round(hpJogMax * 0.25), (estado.escudoJogador || 0) + e)); texto += `\n🐹 *Escudo do Hamsuke!* Seu Hamsuke gigante se colocou na frente (*+${e}* de absorção)!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'hawk' && rolar(0.4)) { estado.chefeFraco = Math.min(estado.chefeFraco || 1, 0.75); texto += `\n🐷 *Capitão da Limpeza!* Seu Hawk reclamou tanto que o chefe se distraiu — dano dele cai 25% nesta rodada!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'covinhas' && rolar(0.3)) { estado.chefePerdeTurno = true; texto += `\n👻 *Possessão Debochada!* Seu Covinhas possuiu o chefe por um instante — ele vai perder o ataque!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'pochita' && rolar(0.45)) { estado.chefeDot = { dano: danoExtra(12), turnos: 3, nome: 'A serra do seu Pochita', icone: '🪚' }; const c = Math.max(2, Math.round(hpJogMax * 0.02 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🪚 *Serra do Pochita!* Seu Pochita serrou o chefe (*-${estado.chefeDot.dano} HP*/rodada de sangramento) e o sangue te curou *+${c} HP*!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'ranga' && rolar(0.45)) { const d = danoExtra(18); hpBoss -= d; texto += `\n🐺 *Tempestade Negra!* Seu Ranga soltou raios negros no chefe: *-${d} HP*!`; if (Math.random() < 0.25) { estado.chefePerdeTurno = true; texto += ' E o choque travou o chefe — ele vai perder o ataque!'; } }
+      else if (luta.atacou && hpBoss > 0 && id === 'baskerville' && rolar(0.45)) { const d = danoExtra(24); let restoB = d; if ((estado.minionsHp || 0) > 0) { const a = Math.min(estado.minionsHp, restoB); estado.minionsHp -= a; restoB -= a; if (!estado.minionsHp) estado.minionsQtd = 0; } if (restoB > 0 && escudo > 0) { const a = Math.min(escudo, restoB); escudo -= a; restoB -= a; } hpBoss -= restoB; texto += `\n🐺 *Cão do Inferno!* Seu Baskerville mordeu em área: *${d}* de dano quebrando escudo/mortos e o chefe!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'mahoraga' && rolar(0.45)) { const d = danoExtra(22); hpBoss -= d; texto += `\n☸️ *Roda da Adaptação!* A roda do seu Mahoraga girou e ele se adaptou ao chefe: *-${d} HP*!`; const efMah = Object.keys(estado.efeitos || {})[0]; if (efMah) { delete estado.efeitos[efMah]; texto += ' E a adaptação limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'demonio-fome' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; const c = Math.round(d * 0.75); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n😈 *Fome!* Seu Demônio da Fome mordeu o chefe (*-${d} HP*) e te curou com o sangue dele (*+${c} HP*)!`; }
     }
   } catch {}
@@ -8535,6 +8575,15 @@ const PROMPTS_PETS = {
   boneco: 'a creepy cursed doll sitting in dark room, horror digital painting',
   'mini-sants': 'a tiny chibi ghost girl with long teal hair and a cute dark dress holding a glowing paper lantern, floating with purple magical glow, dark spooky forest, anime dark fantasy digital painting, adorable pet companion',
   'sombra-eterna': 'a living shadow creature with glowing white eyes and long clawed arms rising from the ground, eternal darkness, dark fantasy horror digital painting, no human',
+  pochita: 'a cute small orange dog-like devil with a chainsaw blade on its head, adorable anime pet companion, dark fantasy digital painting, no human',
+  hawk: 'a cute pink talking piglet wearing a tiny tavern apron, funny anime pet companion, dark fantasy digital painting, no human',
+  ranga: 'a majestic black wolf with two horns and lightning sparks in its fur, anime dark fantasy digital painting, no human',
+  covinhas: 'a green floating evil spirit blob with a smug face and small arms, anime ghost pet, dark fantasy digital painting',
+  mokke: 'a cute pink rabbit-like supernatural creature with long ears holding candy, anime pet companion, dark fantasy digital painting, no human',
+  puck: 'a tiny cute fairy elf with wings and blue hair glowing with healing light, anime dark fantasy digital painting',
+  baskerville: 'a terrifying black hellhound dog with many red eyes and shadow smoke body, horror anime digital painting, no human',
+  hamsuke: 'a giant cute hamster with a long snake tail wearing a small cape, funny anime pet companion, dark fantasy digital painting, no human',
+  mahoraga: 'a towering white shikigami monster with a golden eight-spoked wheel above its head and wings on its eyes, dark anime horror digital painting',
 };
 async function imagemPet(id) {
   try {
@@ -9000,6 +9049,15 @@ const LOJA_ANOMALIA = [
   { id: 'ceifador', cat: 'Pets', nome: '💀 Ceifador Sombrio', preco: 250000, raridade: 'epico', desc: '☠️ PET AMALDIÇOADO: escapes +10.000 moedas, mas 15% de sair perseguido pela entidade. A morte cobra pedágio.', uso: 'passivo' },
   { id: 'olho-vazio', cat: 'Pets', nome: '👁️ Olho do Vazio', preco: 200000, raridade: 'epico', desc: '☠️ PET AMALDIÇOADO: +3% de anomalia lendária, mas efeito cursed negativo tira o DOBRO de moedas. O vazio olha de volta.', uso: 'passivo' },
   { id: 'boneco', cat: 'Pets', nome: '🧟 Boneco Amaldiçoado', preco: 175000, raridade: 'raro', desc: '☠️ PET AMALDIÇOADO: final bom do labirinto +5.000 moedas, mas 10% de perder 2.000 no prêmio. Ele sorri quando você perde.', uso: 'passivo' },
+  { id: 'pochita', cat: 'Pets', nome: '🪚 Pochita', preco: 225000, raridade: 'epico', desc: '🐾 PET ANIME (Chainsaw Man): o cachorrinho motosserra que virou coração. Escapes +7.500 moedas, ataca chefe/ondas (+14) e na batalha serra o chefe deixando sangramento e te curando. Ele só quer pão com geleia.', uso: 'passivo' },
+  { id: 'hawk', cat: 'Pets', nome: '🐷 Hawk', preco: 90000, raridade: 'incomum', desc: '🐾 PET ANIME (Nanatsu no Taizai): o porquinho capitão da limpeza da taverna. +1.000 moedas toda vez que você joga #anomalia (restos!) e na batalha distrai o chefe reclamando. Não chama ele de comida.', uso: 'passivo' },
+  { id: 'ranga', cat: 'Pets', nome: '🐺 Ranga', preco: 250000, raridade: 'epico', desc: '🐾 PET ANIME (Tensei Shitara Slime): o lobo da tempestade de Tempest. +18% de final bom no labirinto, ataca chefe/ondas (+15) e na batalha solta a Tempestade Negra. Leal até o fim.', uso: 'passivo' },
+  { id: 'covinhas', cat: 'Pets', nome: '👻 Covinhas', preco: 150000, raridade: 'raro', desc: '🐾 PET ANIME (Mob Psycho 100): o espírito verde debochado. 40% de anular maldição/efeito de chefe e na batalha possui o chefe por um instante. Ele jura que não vai possuir você. Jura.', uso: 'passivo' },
+  { id: 'mokke', cat: 'Pets', nome: '🐰 Mokke', preco: 60000, raridade: 'comum', desc: '🐾 PET ANIME (Hanako-kun): o coelhinho sobrenatural viciado em doces. Enigmas dão +2.000 moedas e na batalha te cura com um docinho. Não deixa ele sozinho com sua carteira.', uso: 'passivo' },
+  { id: 'puck', cat: 'Pets', nome: '🧚 Puck', preco: 150000, raridade: 'raro', desc: '🐾 PET ANIME (Berserk): o elfo companheiro do Espadachim Negro. +12% de final bom no labirinto e na batalha o pó de fada te cura e limpa efeito negativo.', uso: 'passivo' },
+  { id: 'baskerville', cat: 'Pets', nome: '🐺 Baskerville', preco: 350000, raridade: 'lendario', desc: '🐾 PET ANIME (Hellsing): o cão do inferno do Alucard. Escapes +10.000 moedas, ataca chefe/ondas (+17) e na batalha morde em área quebrando escudo e mortos invocados.', uso: 'passivo' },
+  { id: 'hamsuke', cat: 'Pets', nome: '🐹 Hamsuke', preco: 160000, raridade: 'raro', desc: '🐾 PET ANIME (Overlord): o hamster gigante de Nazarick. Escapes +6.000 moedas e na batalha levanta um escudo gigante de hamster pra te proteger. Fofo e mortal.', uso: 'passivo' },
+  { id: 'mahoraga', cat: 'Pets', nome: '☸️ Mahoraga', preco: 400000, raridade: 'lendario', desc: '🐾 PET ANIME (Jujutsu Kaisen): o shikigami que se adapta a tudo. 55% de anular maldição/efeito de chefe, ataca chefe/ondas (+18) e na batalha a Roda da Adaptação gira: dano pesado e limpa seu efeito negativo.', uso: 'passivo' },
   { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
   { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
@@ -9242,10 +9300,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito e extraem a sombra do chefe derrotado pra bônus e soldados mais fortes) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender), dano elemental (Wendigo gelo/Herobrine raio), sangramento/ácido (Lobo/Xenomorfo), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Gato 50%/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
+      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito e extraem a sombra do chefe derrotado pra bônus e soldados mais fortes) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender), dano elemental (Wendigo gelo/Herobrine raio), sangramento/ácido (Lobo/Xenomorfo), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55%/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Gato Preto 50%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine), sangramento/ácido (Lobo/Xenomorfo), área nos mortos (Dino/Leshy/Ceifador), execução (Ceifador/Pyramid/SCP-096), vampirismo do Demônio da Fome. Accelerator reflete golpe, mas não cancela magia negra.');
+      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine), sangramento/ácido (Lobo/Xenomorfo), área nos mortos (Dino/Leshy/Ceifador), execução (Ceifador/Pyramid/SCP-096), vampirismo do Demônio da Fome. Accelerator reflete golpe, mas não cancela magia negra.');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo, Mini Sants +8.000; classe Misaki (+30%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha somam fixo; aura Arco-Íris +1.000. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -9807,7 +9865,7 @@ function rolarDropAnomalia(jog) {
       const [idEsp, esp] = sortearPorRaridade(espadasDrop, ([, it]) => it.raridade);
       if (!jog.inventario) jog.inventario = {};
       jog.inventario[idEsp] = (jog.inventario[idEsp] || 0) + 1;
-      texto = `\n🎁 *DROP ÉPICO!* Uma espada de outro mundo caiu da anomalia: *${esp.emoji} ${esp.nome}*! Equipa com #equipar ${esp.nome.toLowerCase()} ⚔️`;
+      texto = `\n🎁 *DROP ÉPICO!* Um item de outro mundo caiu da anomalia: *${esp.emoji} ${esp.nome}*! Equipa com #equipar ${esp.nome.toLowerCase()} ⚔️`;
       salvarRpgAgora();
       return texto;
     }
@@ -14862,6 +14920,9 @@ async function iniciar() {
             if (temPetAtivoAnomalia(j, 'scp096')) premioEsc += Math.round(bonusPetAnomalia(j, 'scp096', 6000));
             if (temPetAtivoAnomalia(j, 'sombra-eterna')) premioEsc += Math.round(bonusPetAnomalia(j, 'sombra-eterna', 15000));
             if (temPetAtivoAnomalia(j, 'mini-sants')) premioEsc += Math.round(bonusPetAnomalia(j, 'mini-sants', 12000));
+            if (temPetAtivoAnomalia(j, 'pochita')) premioEsc += Math.round(bonusPetAnomalia(j, 'pochita', 7500));
+            if (temPetAtivoAnomalia(j, 'hamsuke')) premioEsc += Math.round(bonusPetAnomalia(j, 'hamsuke', 6000));
+            if (temPetAtivoAnomalia(j, 'baskerville')) premioEsc += Math.round(bonusPetAnomalia(j, 'baskerville', 10000));
             premioEsc = Math.round(premioEsc * multLongaAnomalia(j));
             if (nivelEsc === 3 && temPetAtivoAnomalia(j, 'wendigo')) premioEsc += Math.round(bonusPetAnomalia(j, 'wendigo', 10000));
             if (temPetAtivoAnomalia(j, 'ceifador')) { premioEsc += Math.round(bonusPetAnomalia(j, 'ceifador', 10000)); if (Math.random() < 0.15 && !perseguicaoAnomalia.has(chaveEsc)) { const entCf = ENTIDADES_ANOMALIA[Math.floor(Math.random() * ENTIDADES_ANOMALIA.length)]; perseguicaoAnomalia.set(chaveEsc, { nome: entCf, ts: Date.now() }); notaCeifador = `\n💀 *${entCf} começou a te seguir...* seu Ceifador cobrou o pedágio!`; } }
@@ -14908,6 +14969,8 @@ async function iniciar() {
           if (temPetAtivoAnomalia(jogF, 'pyramid')) chanceFinal += bonusPetAnomalia(jogF, 'pyramid', 0.25);
           if (temPetAtivoAnomalia(jogF, 'sombra-eterna')) chanceFinal += bonusPetAnomalia(jogF, 'sombra-eterna', 0.30);
           if (temPetAtivoAnomalia(jogF, 'mini-sants')) chanceFinal += bonusPetAnomalia(jogF, 'mini-sants', 0.25);
+          if (temPetAtivoAnomalia(jogF, 'ranga')) chanceFinal += bonusPetAnomalia(jogF, 'ranga', 0.18);
+          if (temPetAtivoAnomalia(jogF, 'puck')) chanceFinal += bonusPetAnomalia(jogF, 'puck', 0.12);
           chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
@@ -14956,6 +15019,7 @@ async function iniciar() {
             // LID pode achar o enigma de outra pessoa no grupo).
             const jogEn = jogadorRpg(RPG, en.donoEnigma || remetente);
             if (temPetAtivoAnomalia(jogEn, 'fantasminha')) premio += Math.round(bonusPetAnomalia(jogEn, 'fantasminha', 2500));
+            if (temPetAtivoAnomalia(jogEn, 'mokke')) premio += Math.round(bonusPetAnomalia(jogEn, 'mokke', 2000));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
             if (temPetAtivoAnomalia(jogEn, 'sombra-eterna')) { premio += Math.round(bonusPetAnomalia(jogEn, 'sombra-eterna', 10000)); notaMaldEn += `\n👤 Sua *Sombra Eterna* sussurrou a resposta: +10.000 moedas!`; }
@@ -16747,6 +16811,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const mitAn = bonusMiticosExclusivos(jogAn);
         if (mitAn.xpAnomalia > 0) { jogAn.xp = (jogAn.xp || 0) + mitAn.xpAnomalia; avisoEntidadeAn += `\n${mitAn.nomes.join(' + ')} dominou a anomalia: +${mitAn.xpAnomalia} XP!`; }
         if (temPetAtivoAnomalia(jogAn, 'peixe-abissal')) { jogAn.moedas = (jogAn.moedas || 0) + Math.round(bonusPetAnomalia(jogAn, 'peixe-abissal', 1500)); avisoEntidadeAn += '\n🐟 Seu *Peixe Abissal* pescou +1.500 moedas no escuro!'; }
+        if (temPetAtivoAnomalia(jogAn, 'hawk')) { jogAn.moedas = (jogAn.moedas || 0) + Math.round(bonusPetAnomalia(jogAn, 'hawk', 1000)); avisoEntidadeAn += '\n🐷 Seu *Hawk* limpou os restos da anomalia: +1.000 moedas!'; }
         const invAn = jogAn.anomaliaInvestigacao;
         if (invAn && Array.isArray(invAn.evidencias) && invAn.evidencias.length < 3) {
           const chanceEv = 0.25 + (temLojaAnomalia(jogAn, 'amuletos', 'emf') ? 0.15 : 0);
@@ -16877,6 +16942,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else if ((lojaAnomalia(jogEf0).consumiveis.sal || 0) > 0) { lojaAnomalia(jogEf0).consumiveis.sal--; anuladoEf = '\n🧿 Seu *Amuleto de Sal* quebrou e anulou a maldição!'; }
             else if (temPetAtivoAnomalia(jogEf0, 'gato') && Math.random() < bonusPetAnomalia(jogEf0, 'gato', 0.5)) anuladoEf = '\n🐈‍⬛ Seu *Gato Preto* miou e a maldição se desfez!';
             else if (temPetAtivoAnomalia(jogEf0, 'scp173') && Math.random() < bonusPetAnomalia(jogEf0, 'scp173', 0.6)) anuladoEf = '\n🗿 Seu *SCP-173* não se mexeu... e a maldição travou junto!';
+            else if (temPetAtivoAnomalia(jogEf0, 'mahoraga') && Math.random() < Math.min(0.90, bonusPetAnomalia(jogEf0, 'mahoraga', 0.55))) anuladoEf = '\n☸️ A roda do seu *Mahoraga* girou: ele se adaptou e a maldição deixou de funcionar!';
+            else if (temPetAtivoAnomalia(jogEf0, 'covinhas') && Math.random() < Math.min(0.75, bonusPetAnomalia(jogEf0, 'covinhas', 0.4))) anuladoEf = '\n👻 Seu *Covinhas* possuiu a maldição e jogou ela fora rindo!';
             else if (temLojaAnomalia(jogEf0, 'exclusivos', 'mascara-andarilho') && Math.random() < 0.5) anuladoEf = '\n🎭 Sua *Máscara do Andarilho* encarou a maldição... e ela desviou o olhar!';
           }
           if (anuladoEf) apagarPendenteAnomalia(maldicoesAtivas, chatId, remetente, remetenteAlt, chaveEn);
@@ -24354,6 +24421,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🐉 NANATSU NO TAIZAI chegou + PETS E ARMADURAS DE ANIME! Classes novas no #rolarclasse: Elizabeth, Ban, King, Escanor e Meliodas (MÍTICO — Full Counter reflete o dano!), armas drop Lostvayne e Chastiefol, chefes Hendrickson e Estarossa, acontecimentos/enigmas/labirinto/cursed da taverna Chapéu de Javali! E 9 PETS de anime novos na #lojaanomalia: Pochita, Hawk, Ranga, Covinhas, Mokke, Puck, Baskerville, Hamsuke e Mahoraga — cada um com efeito e habilidade de batalha própria! Armaduras/itens equipáveis de anime também caem de DROP na #anomalia: Manto do Alucard, Armadura de Albedo, Armadura de Escanor, Armadura do Monarca das Sombras, Uniforme Jujutsu e mais!' },
           { data: '2026-12-14', texto: '🎌 18 ANIMES NOVOS chegaram na anomalia de uma vez! Mob Psycho 100, Noragami, Hanako-kun, Dandadan, Chainsaw Man, Jujutsu Kaisen, Re:Zero, Made in Abyss, Tokyo Ghoul, Parasyte, Hellsing, Berserk, Claymore, Devilman Crybaby, The Promised Neverland, Another, Tensei Shitara Slime (Rimuru) e Overlord — 72 classes novas no #rolarclasse (míticas novas: Mob — Shigeo Kageyama, Satoru Gojo, Alucard, Akira Fudo, o Devilman, Rimuru Tempest, o Lorde Demônio, Ainz Ooal Gown, o Rei Feiticeiro), 36 armas drop-only, acontecimentos, enigmas, labirintos, efeitos cursed e 36 chefes novos no #chefe e nas #ondas!' },
           { data: '2026-12-14', texto: '🌀 *#progressoanomalia* novo! Vê quantos % das anomalias você já viu — acontecimentos, enigmas, labirintos, cursed e chefes, com barrinha de cada um. O % também aparece no #statusrpg!' },
           { data: '2026-12-14', texto: '🏠📚 SLOT AMPLIADO na #lojaanomalia! *Casinha Ampliada da Matilha* (250.000 moedas): total de pets de 10 pra *20*! E *Grimório de Classes Eternas* (250.000 moedas): classes guardadas de 5 pra *15*! Pra sempre, sem vender pet nem jogar classe fora 👻' },
