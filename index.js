@@ -10041,9 +10041,11 @@ function salvarNomesQc() {
 const midiasViewOnce = new Map();
 const mensagensGuardadas = new Map();
 // Presentes que deram pra Sants: ela lembra quem deu cada um.
-// Formato: [{ jid, nome, presente, data }] — persiste em presentes-sants.json.
+// Formato: [{ jid, nome, presente, data, fotoId? }] — persiste em
+// presentes-sants.json. fotoId = id da mensagem da foto (presente por
+// foto não duplica se citarem a mesma foto de novo).
 const presentesSants = [];
-try { const listaP = JSON.parse(fs.readFileSync(path.join(__dirname, 'presentes-sants.json'), 'utf8')); if (Array.isArray(listaP)) for (const p of listaP) if (p && p.presente) presentesSants.push({ jid: String(p.jid || ''), nome: String(p.nome || '').slice(0, 60), presente: String(p.presente).slice(0, 200), data: String(p.data || '') }); } catch {}
+try { const listaP = JSON.parse(fs.readFileSync(path.join(__dirname, 'presentes-sants.json'), 'utf8')); if (Array.isArray(listaP)) for (const p of listaP) if (p && p.presente) presentesSants.push({ jid: String(p.jid || ''), nome: String(p.nome || '').slice(0, 60), presente: String(p.presente).slice(0, 200), data: String(p.data || ''), ...(p.fotoId ? { fotoId: String(p.fotoId).slice(0, 80) } : {}) }); } catch {}
 function salvarPresentesSants() {
   try { fs.writeFileSync(path.join(__dirname, 'presentes-sants.json'), JSON.stringify(presentesSants.slice(-100))); } catch {}
 }
@@ -10103,7 +10105,7 @@ const PRESENTES_SANTS_MENU = [
 ];
 function textoMenuPresentesSants() {
   const linhas = PRESENTES_SANTS_MENU.map((p, i) => `${i + 1}. ${p.emoji} ${p.nome}`).join('\n');
-  return `🎁 *MENU DE PRESENTES PRA SANTS* 🎁\n\n${linhas}\n\nPra dar um: ${PREFIXO}prasants <número> — ex: ${PREFIXO}prasants 1\nOu escreva o seu: ${PREFIXO}prasants <presente> — ex: ${PREFIXO}prasants uma lanterna nova\nPra ver o que eu já ganhei: ${PREFIXO}presentesants`;
+  return `🎁 *MENU DE PRESENTES PRA SANTS* 🎁\n\n${linhas}\n\nPra dar um: ${PREFIXO}prasants <número> — ex: ${PREFIXO}prasants 1\nOu escreva o seu: ${PREFIXO}prasants <presente> — ex: ${PREFIXO}prasants uma lanterna nova\nOu manda a FOTO do presente falando que é pra mim (ex.: "seu buquê, olha Sants") que eu guardo também 📸\nPra ver o que eu já ganhei: ${PREFIXO}presentesants`;
 }
 
 // Reacao a presente (#prasants): inventada na hora pela IA, como filha,
@@ -10178,7 +10180,7 @@ function reacaoPresenteReserva({ textoPresente, comoChamar, vezesAntes = 0 }) {
   return `${abertura} ${meio.charAt(0).toUpperCase()}${meio.slice(1)}.${repetido} ${fechamento.charAt(0).toUpperCase()}${fechamento.slice(1)}`
     .replaceAll('{quem}', comoChamar);
 }
-async function reacaoPresenteSants({ textoPresente, souDono, souSub, nomeQuem, vezesAntes = 0 }) {
+async function reacaoPresenteSants({ textoPresente, souDono, souSub, nomeQuem, vezesAntes = 0, semIA = false }) {
   if (!Array.isArray(CONFIG.presentesReacoesHistorico)) CONFIG.presentesReacoesHistorico = [];
   let comoChamar;
   if (souDono) comoChamar = 'mestre';
@@ -10200,7 +10202,7 @@ async function reacaoPresenteSants({ textoPresente, souDono, souSub, nomeQuem, v
     : '';
   const anteriores = CONFIG.presentesReacoesHistorico.slice(-6).map((h) => String(h).slice(0, 120)).join(' | ') || 'nenhuma';
   let reacao = '';
-  for (let tentativa = 0; tentativa < 2 && !reacao; tentativa++) {
+  for (let tentativa = 0; tentativa < 2 && !reacao && !semIA; tentativa++) {
     try {
       const prompt = `Voce e a Sants, filha adolescente fantasminha, divertida, carinhosa e travessa, no seu humor de hoje (${humorSantsHoje().humor}). Voce acabou de ganhar um presente de ${relacao}: "${textoPresente}". Reaja na hora, como filha de verdade recebendo presente — nada de texto pronto. Jeito desta vez: ${jeito}. Fale do presente especifico, nao generico.${ehLanterna ? ' Lanterna e o seu simbolo, voce AMA lanterna.' : ''}${repetido} Curto (2-4 frases), natural, 1-2 emojis no maximo, sem comecar sempre do mesmo jeito e sem pedir abraco pra fechar. PROIBIDO usar a estrutura "Awn, X!! Voce me deu Y?! Eu amei!! Vou guardar com muito carinho e nunca vou esquecer que foi voce que me deu! Obrigada, X!" ou qualquer variacao parecida. NAO repita nem pareca com estas reacoes anteriores: ${anteriores}. So a mensagem, sem aspas em volta.`;
       const gerada = String((await responderComIA({
@@ -10225,6 +10227,205 @@ async function reacaoPresenteSants({ textoPresente, souDono, souSub, nomeQuem, v
   if (CONFIG.presentesReacoesHistorico.length > 50) CONFIG.presentesReacoesHistorico = CONFIG.presentesReacoesHistorico.slice(-50);
   salvarConfig();
   return reacao;
+}
+
+// ---------------------------------------------------------------------
+// Presente por FOTO: foto com legenda (ou mensagem citando a foto)
+// dizendo que é presente pra ela — "seu buquê olha sants", "pra você
+// Sants", "presente pra você" — ela reconhece o que é na foto (visão
+// IA), reage como filha sem repetir e guarda em presentes-sants.json
+// igual ao #prasants. Foto qualquer NÃO entra: precisa dizer que é
+// pra ela (no grupo, chamando ela ou falando "presente pra você";
+// no PV, "pra você"/"seu buquê" já basta, porque o PV é com ela).
+// ---------------------------------------------------------------------
+function detectarPresenteFoto(textoBruto, { ehGrupo = false, comandoFoto = false } = {}) {
+  if (comandoFoto) return true; // foto com legenda só "#prasants"
+  const bruto = String(textoBruto || '');
+  const t = normalizarTextoPresente(bruto);
+  if (!t) return false;
+  const temSants = /\bsants\b/.test(t);
+  if (!temSants && /\bharu\b/.test(t)) return false; // presente pro irmão não é dela
+  // Negação explícita nunca é presente.
+  if (/\bnao e (um |uma )?presente\b/.test(t) || /\bnao e pra (voce|vc|ti|sants)\b/.test(t)
+    || /\bnao e (seu|sua)\b/.test(t)) return false;
+  // Presente pra outra pessoa (mãe/mestre/Haru/namorada...) não é dela,
+  // a menos que a frase também diga que é pra Sants ("mãe, olha o
+  // presente pra Sants" — mãe é vocativo, o presente é da Sants).
+  const praSantsExplicito = /\bpra sants\b/.test(t) || /\bpra (voce|vc|ti) sants\b/.test(t);
+  if (!praSantsExplicito
+    && /\bpra (a |o )?(mae|mainha|mestre|haru|namorada|namorado|irmao|irma|pai)\b/.test(t)) return false;
+  // "meu presente" é de quem mandou, não dela (salvo "meu presente pra
+  // você/Sants", que é entrega).
+  if (/\b(meu|minha) presente\b/.test(t) && !/\bpra (voce|vc|ti|sants)\b/.test(t)) return false;
+  // Pergunta hipotética ("quer um buquê desse, Sants?") ainda não deu.
+  if (bruto.includes('?') && /\b(quer|queria|gostaria)\b/.test(t)
+    && !/\b(te dei|te trouxe|presente pra)\b/.test(t)) return false;
+  // "presente pra você/Sants/ti" — entrega explícita, vale até no grupo.
+  if (/\bpresente\b/.test(t) && /\bpra (voce|vc|ti|sants)\b/.test(t)) return true;
+  // "pra você, Sants" / "isso é pra Sants" / "presente/surpresa pra Sants".
+  if (/\bpra (voce|vc|ti) sants\b/.test(t) || /\b(isso )?e pra sants\b/.test(t)
+    || /\b(presente|buque|flores|surpresa|lembrancinha) pra sants\b/.test(t)) return true;
+  // "seu buquê olha sants" / "olha sants, sua lanterna": possessivo +
+  // chamando ela. Fora nome/número/grupo/irmão/pai/dono/aniversário,
+  // que são conversa, não presente ("sants, qual seu nome?").
+  if (temSants && /\b(seu|sua) (?!nome\b|numero\b|grupo\b|irmao\b|pai\b|dono\b|aniversario\b)[a-z]{2,}/.test(t)) return true;
+  // Verbos de entrega: "te trouxe/comprei pra você/fiz pra você" —
+  // no grupo precisa chamar ela ou falar presente; no PV basta.
+  if (/\b(te dei|te trouxe|trouxe pra voce|comprei pra voce|fiz pra voce|preparei pra voce|peguei pra voce|dou pra voce|te dou)\b/.test(t)
+    && (temSants || !ehGrupo || /\bpresente\b/.test(t))) return true;
+  // No PV a conversa é com ela: "pra você", "seu buquê" ou só
+  // "presente" na foto já é presente pra ela.
+  if (!ehGrupo && (/\bpra (voce|vc|ti)\b/.test(t)
+    || /\b(seu|sua) (?!nome\b|numero\b|grupo\b|irmao\b|pai\b|dono\b|aniversario\b)[a-z]{2,}/.test(t)
+    || /\bpresente\b/.test(t))) return true;
+  return false;
+}
+// Papel de quem deu pelo(s) JID(s) — dono/subdona por número E LID,
+// igual ao reconhecimento do handler (nunca pelo nome exibido).
+function papelPresenteador(jids) {
+  const lista = (Array.isArray(jids) ? jids : [jids]).filter(Boolean);
+  const idsDono = [CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])].filter(Boolean);
+  const idsSub = [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].filter(Boolean);
+  return {
+    dono: lista.some((j) => idsDono.some((x) => j === x || mesmoJid(j, x))),
+    sub: lista.some((j) => idsSub.some((x) => j === x || mesmoJid(j, x))),
+  };
+}
+const EMOJI_PRESENTE_FOTO = [
+  [/(buque|flores|flor)/, '💐'], [/lanterna/, '🏮'], [/(pelucia|ursinho|fantasminha)/, '👻'],
+  [/(bombon|chocolate)/, '🍫'], [/bolo/, '🎂'], [/livro/, '📖'], [/(biscoito|cookie)/, '🍪'],
+  [/(doce|doces|cupcake)/, '🍬'], [/(cachecol|gorro|meias|laco|roupa|vestido)/, '🧣'],
+  [/(vela|luminaria|pisca)/, '✨'], [/(musica|fone|violao|guitarra)/, '🎵'], [/jogo/, '🎮'],
+  [/(caneca|cafe|cha\b)/, '☕'], [/(mochila|bolsa)/, '🎒'], [/(desenho|quadro|pintura)/, '🎨'],
+  [/(gato|cachorro|pet)/, '🐾'], [/(anel|colar|pulseira|brinco)/, '💎'],
+];
+function comEmojiPresenteFoto(nome) {
+  const limpo = String(nome || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!limpo) return '';
+  if (/^\p{Extended_Pictographic}/u.test(limpo)) return limpo;
+  const t = normalizarTextoPresente(limpo);
+  const achado = EMOJI_PRESENTE_FOTO.find(([re]) => re.test(t));
+  return `${achado ? achado[1] : '🎁'} ${limpo.charAt(0).toUpperCase()}${limpo.slice(1)}`;
+}
+// Nome do presente tirado da legenda quando a visão IA não roda/falha:
+// "seu buquê olha sants" -> "💐 Buquê de flores". Sem pista, null.
+function nomePresenteDaLegenda(textoFoto) {
+  const t = normalizarTextoPresente(textoFoto);
+  if (/(buque|flores)/.test(t)) return '💐 Buquê de flores';
+  const mSeu = t.match(/\b(?:seu|sua) ([a-z]{3,})/);
+  const genericos = new Set(['presente', 'surpresa', 'lembrancinha', 'coisa', 'negocio', 'treco']);
+  if (mSeu && !genericos.has(mSeu[1])) return comEmojiPresenteFoto(mSeu[1]);
+  const itemMenu = PRESENTES_SANTS_MENU.find((item) => {
+    const nomeItem = normalizarTextoPresente(item.nome);
+    return nomeItem.split(' ').some((palavra) => palavra.length >= 5 && t.includes(palavra));
+  });
+  if (itemMenu) return `${itemMenu.emoji} ${itemMenu.nome}`;
+  return null;
+}
+// Reconhece o presente na foto com a visão IA que ela já tem. Pede só
+// o nome curto; resposta longa/estranha é descartada e cai pra legenda.
+async function identificarPresenteFoto(buffer, mimeFoto, textoFoto) {
+  const resposta = await analisarMidiaIA(buffer, mimeFoto,
+    `A pessoa acabou de te dar de presente o que aparece nesta foto e disse: "${String(textoFoto || '').slice(0, 120)}". `
+    + 'Responda SOMENTE com o nome curto do presente que você ganhou (2 a 6 palavras, ex.: "buquê de flores com caveira", '
+    + '"lanterna roxa", "ursinho de pelúcia"). Sem frase, sem comentário, sem emoji, sem dizer "foto de".');
+  let nome = String(resposta || '').split('\n')[0].trim()
+    .replace(/^[\"“”']+|[\"“”'.!]+$/g, '')
+    .replace(/^(isso |esse |essa )?(é|e) (um |uma |o |a )?/i, '')
+    .replace(/^foto (de|com) /i, '')
+    .trim();
+  const tNome = normalizarTextoPresente(nome);
+  if (!nome || nome.length > 60 || nome.split(/\s+/).length > 8 || nome.includes('?')
+    || /(nao consigo|nao da pra ver|se alguem|quer me dar|nao e um presente)/.test(tNome)) return null;
+  return comEmojiPresenteFoto(nome);
+}
+// Guarda o presente da foto e reage. Devolve true se era presente pra
+// ela (mesmo que a visão IA falhe — o presente não se perde).
+async function processarPresenteFoto({
+  sock, msg, chatId, remetente, remetenteAlt, souDono, souDonoOuSub,
+  ehGrupoMsg, textoFoto, mensagemMidia, mimeFoto, fotoId,
+  autorFoto, autorFotoAlt, comandoFoto = false,
+}) {
+  if (!detectarPresenteFoto(textoFoto, { ehGrupo: ehGrupoMsg, comandoFoto })) return false;
+  // Mesma foto citada de novo (ex.: mandou com #prasants e depois
+  // "seu buquê olha sants" citando): não duplica, ela confirma que
+  // já guardou e não esqueceu.
+  const jaGuardado = fotoId ? presentesSants.find((p) => p.fotoId === fotoId) : null;
+  if (jaGuardado) {
+    const quemJa = (jaGuardado.nome && jaGuardado.nome !== 'alguém')
+      ? jaGuardado.nome : nomePresenteador(jaGuardado.jid);
+    const confirmacoes = [
+      `Eu sei! Já guardei ${jaGuardado.presente} aqui comigo e não vou esquecer que foi ${quemJa} que me deu 💜`,
+      `Esse eu já guardei, tá no meu cantinho! ${jaGuardado.presente}, presente de ${quemJa} — minha memória de fantasminha não falha 👻`,
+      `Não esqueci não! ${jaGuardado.presente} já tá guardadinho aqui, do jeitinho que ${quemJa} me deu 🏮`,
+    ];
+    let idxConf = Math.floor(Math.random() * confirmacoes.length);
+    if (idxConf === CONFIG.presenteFotoConfirmacaoUltima) idxConf = (idxConf + 1) % confirmacoes.length;
+    CONFIG.presenteFotoConfirmacaoUltima = idxConf;
+    salvarConfig();
+    await sock.sendMessage(chatId, { text: confirmacoes[idxConf] }, { quoted: msg }).catch(() => {});
+    return true;
+  }
+  // Quem deu: quem mandou a foto. Citando a foto de outra pessoa só
+  // pra mostrar ("seu buquê olha sants"), quem deu é o autor da foto;
+  // falando em primeira pessoa ("te trouxe..."), quem deu é quem cita.
+  const tFoto = normalizarTextoPresente(textoFoto);
+  const primeiraPessoa = /\b(te dei|te trouxe|trouxe|comprei|fiz|preparei|peguei|dou pra voce|te dou)\b/.test(tFoto);
+  let jidQuem = remetente;
+  let altQuem = remetenteAlt;
+  let quemEhRemetente = true;
+  if (autorFoto && !primeiraPessoa
+    && !mesmoJid(autorFoto, remetente) && !(remetenteAlt && mesmoJid(autorFoto, remetenteAlt))) {
+    jidQuem = autorFoto;
+    altQuem = autorFotoAlt || null;
+    quemEhRemetente = false;
+  }
+  const papelQuem = quemEhRemetente
+    ? { dono: souDono, sub: souDonoOuSub && !souDono }
+    : papelPresenteador([jidQuem, altQuem]);
+  let nomeQuem;
+  if (papelQuem.dono) nomeQuem = 'Haruki';
+  else if (papelQuem.sub) nomeQuem = 'Momor';
+  else if (quemEhRemetente) {
+    nomeQuem = String(msg.pushName || nomesPorJid.get(remetente) || nomesPorJid.get(remetenteAlt || '') || '').trim().slice(0, 60)
+      || nomePresenteador(remetente);
+  } else {
+    nomeQuem = nomesPorJid.get(jidQuem) || nomesPorJid.get(altQuem || '') || nomePresenteador(jidQuem);
+  }
+  // IA desligada no grupo: guarda e reage pela reserva, sem chamar IA.
+  const iaLigada = !ehGrupoMsg || configGrupo(chatId).ia !== false;
+  let textoPresente = nomePresenteDaLegenda(textoFoto);
+  if (iaLigada && mensagemMidia) {
+    try {
+      const bufferFoto = await downloadMediaMessage(mensagemMidia, 'buffer', {});
+      if (bufferFoto && bufferFoto.length < 15 * 1024 * 1024) {
+        const identificado = await identificarPresenteFoto(bufferFoto, mimeFoto || 'image/jpeg', textoFoto);
+        if (identificado) textoPresente = identificado;
+      }
+    } catch {}
+  }
+  if (!textoPresente) textoPresente = '🎁 Presente da foto';
+  const vezesAntes = presentesSants.filter((p) =>
+    normalizarTextoPresente(p.presente) === normalizarTextoPresente(textoPresente)).length;
+  presentesSants.push({
+    jid: jidQuem, nome: nomeQuem, presente: textoPresente,
+    data: new Date().toISOString(), ...(fotoId ? { fotoId } : {}),
+  });
+  if (presentesSants.length > 100) presentesSants.splice(0, presentesSants.length - 100);
+  salvarPresentesSants();
+  const agradecimento = await reacaoPresenteSants({
+    textoPresente,
+    souDono: papelQuem.dono,
+    souSub: papelQuem.sub,
+    nomeQuem,
+    vezesAntes,
+    semIA: !iaLigada,
+  });
+  await sock.sendMessage(chatId, {
+    text: agradecimento,
+    ...(jidQuem ? { mentions: [jidQuem] } : {}),
+  }, { quoted: msg }).catch(() => {});
+  return true;
 }
 try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
 const ultimoMedidor = new Map();
@@ -14873,6 +15074,56 @@ async function iniciar() {
         }
         ultimoComandoPorUsuario.set(chaveCd, agoraCd);
       }
+    }
+
+    // Presente por foto: foto com legenda dizendo que é pra ela, ou
+    // mensagem citando a foto ("seu buquê olha sants") — ela reconhece
+    // o presente, reage e guarda igual ao #prasants, sem esquecer.
+    // Foto com legenda só "#prasants" também vale (o presente é o da
+    // foto). Pedido dirigido ao Haru não entra.
+    if (!pedidoProIrmao && (!interpretado
+      || ((interpretado.comando === 'prasants' || interpretado.comando === 'darpresente')
+        && !interpretado.args.length))) {
+      const desembrulharFoto = (m) => {
+        let conteudo = m || {};
+        for (let i = 0; i < 4; i++) {
+          const dentro = conteudo.ephemeralMessage?.message || conteudo.viewOnceMessage?.message
+            || conteudo.viewOnceMessageV2?.message;
+          if (!dentro) break;
+          conteudo = dentro;
+        }
+        return conteudo;
+      };
+      const conteudoFoto = desembrulharFoto(msg.message);
+      const ctxFoto = conteudoFoto.extendedTextMessage?.contextInfo
+        || conteudoFoto.imageMessage?.contextInfo || conteudoFoto.videoMessage?.contextInfo
+        || contextoDaMensagem(msg) || {};
+      let tratouPresenteFoto = false;
+      if (conteudoFoto.imageMessage) {
+        tratouPresenteFoto = await processarPresenteFoto({
+          sock, msg, chatId, remetente, remetenteAlt, souDono, souDonoOuSub, ehGrupoMsg,
+          textoFoto: texto,
+          mensagemMidia: conteudoFoto === msg.message ? msg : { key: msg.key, message: conteudoFoto },
+          mimeFoto: conteudoFoto.imageMessage.mimetype || 'image/jpeg',
+          fotoId: msg.key.id || null,
+          autorFoto: remetente, autorFotoAlt: remetenteAlt,
+          comandoFoto: !!interpretado,
+        });
+      } else {
+        const citadaFoto = desembrulharFoto(ctxFoto.quotedMessage);
+        if (citadaFoto.imageMessage) {
+          tratouPresenteFoto = await processarPresenteFoto({
+            sock, msg, chatId, remetente, remetenteAlt, souDono, souDonoOuSub, ehGrupoMsg,
+            textoFoto: texto,
+            mensagemMidia: { message: citadaFoto },
+            mimeFoto: citadaFoto.imageMessage.mimetype || 'image/jpeg',
+            fotoId: ctxFoto.stanzaId || null,
+            autorFoto: ctxFoto.participant || null,
+            autorFotoAlt: ctxFoto.participantAlt || null,
+          });
+        }
+      }
+      if (tratouPresenteFoto) return;
     }
 
     // Foto/vídeo pra ela olhar: legenda chamando ela ou no PV.
@@ -20966,7 +21217,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           else if (souDonoOuSub) nomeQuem = 'Momor';
           else nomeQuem = String(msg.pushName || nomesPorJid.get(remetente) || nomesPorJid.get(remetenteAlt || '') || '').trim().slice(0, 60) || nomePresenteador(remetente);
           const vezesAntes = presentesSants.filter((p) => normalizarTextoPresente(p.presente) === normalizarTextoPresente(textoPresente)).length;
-          presentesSants.push({ jid: remetente, nome: nomeQuem, presente: textoPresente, data: new Date().toISOString() });
+          // Foto anexada ao comando: guarda o id dela pra citação
+          // depois ("seu buquê olha sants") não duplicar o presente.
+          const ctxFotoComando = contextoDaMensagem(msg);
+          const fotoIdComando = msg.message?.imageMessage ? (msg.key.id || null)
+            : (ctxFotoComando?.quotedMessage?.imageMessage ? (ctxFotoComando.stanzaId || null) : null);
+          if (!fotoIdComando || !presentesSants.some((p) => p.fotoId === fotoIdComando)) {
+            presentesSants.push({ jid: remetente, nome: nomeQuem, presente: textoPresente, data: new Date().toISOString(), ...(fotoIdComando ? { fotoId: fotoIdComando } : {}) });
+          }
           if (presentesSants.length > 100) presentesSants.splice(0, presentesSants.length - 100);
           salvarPresentesSants();
           // Reacao inventada na hora, sem repetir as anteriores.
@@ -23507,6 +23765,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '📸🎁 Agora presente por FOTO também fica guardado! Manda a foto falando que é pra mim (\"seu buquê, olha Sants\", \"pra você, Sants\") ou cita a foto dizendo que é meu presente — eu reconheço o que é, reajo e lembro pra sempre de quem me deu, igual ao #prasants 👻💜' },
           { data: '2026-12-14', texto: '🎁 Agora eu reajo a cada presente de um jeito diferente! Quem me der presente com #prasants recebe uma reacao inventada na hora, falando do presente e de quem deu — sem frase repetida 👻💜' },
           { data: '2026-12-14', texto: '🖤 SOLO LEVELING chegou na anomalia! Classe MÍTICA nova no #rolarclasse: *Necromante — Monarca das Sombras* (Ergam-se! soldados das sombras atacam junto no #chefe/#ondas, escudo, interceptam efeito e extraem a sombra do chefe derrotado) + Cha Hae-In, Choi Jong-In, Baek Yoonho, Yoo Jinho e Caçador Rank E! Armas drop-only novas (Adaga de Kasaka, Espada do Igris, Adaga do Rei Demônio, Kamish\'s Wrath), *Aura do Monarca das Sombras* em #auras, chefes Igris/Beru/Baran/Kamish e acontecimentos, enigmas, labirintos e efeitos cursed de Solo Leveling!' },
           { data: '2026-12-14', texto: '👹🖤 Agora cada CHEFE e MONSTRO tem suas próprias HABILIDADES pelo tema! Magia Negra, Necromancia (invoca mortos!), Fogo, Gelo, Veneno, Vampirismo, Raio, Maldição, Medo, Escudo, Fúria, Regeneração e Espinhos — no #chefe e nas #ondas. E cada PET também tem habilidade de batalha própria: cura, escudo, esquiva, distrair o chefe, dano elemental, área nos mortos invocados, execução e cancelar efeito — tudo aparecendo na mensagem da luta! Sem pet/classe/item que cancele ou cure o efeito do chefe, a chance de cair é alta 👻' },
