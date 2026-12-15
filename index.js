@@ -1615,7 +1615,21 @@ async function enviarBotoesEscolha(sock, chatId, msg, texto, opcoes, extras = {}
     ? (extras.tituloBotoes || '👇 *Escolhe tocando num botão* — ou responde o número, do mesmo jeito 👻')
     : textoFinal;
   const rotuloCurto = (o) => [...String(o.rotulo || o.valor || o.comando)].slice(0, 24).join('');
-  const botoes = lista.length <= 3
+  // Lojas/inventário usam a mesma lista, mas com seção por categoria e
+  // descrição própria (preço, raridade, nível...). Sem esses campos, o
+  // comportamento das escolhas antigas continua exatamente igual.
+  const secoesLista = [];
+  for (const o of lista) {
+    const tituloSecao = String(o.secao || extras.tituloSecao || 'Suas opções').slice(0, 24);
+    let secao = secoesLista.find((s) => s.title === tituloSecao);
+    if (!secao) { secao = { title: tituloSecao, rows: [] }; secoesLista.push(secao); }
+    secao.rows.push({
+      title: rotuloCurto(o),
+      description: [...String(o.descricao || o.rotulo || '')].slice(0, 72).join(''),
+      id: idBotaoEscolha(o, donos),
+    });
+  }
+  const botoes = lista.length <= 3 && !extras.forcarLista
     ? lista.map((o) => ({
       name: 'quick_reply',
       buttonParamsJson: JSON.stringify({ display_text: rotuloCurto(o), id: idBotaoEscolha(o, donos) }),
@@ -1623,22 +1637,15 @@ async function enviarBotoesEscolha(sock, chatId, msg, texto, opcoes, extras = {}
     : [{
       name: 'single_select',
       buttonParamsJson: JSON.stringify({
-        title: '👇 Escolher',
-        sections: [{
-          title: 'Suas opções',
-          rows: lista.map((o) => ({
-            title: rotuloCurto(o),
-            description: String(o.rotulo || '').slice(0, 72),
-            id: idBotaoEscolha(o, donos),
-          })),
-        }],
+        title: String(extras.tituloBotao || '👇 Escolher').slice(0, 24),
+        sections: secoesLista,
       }),
     }];
   try {
     const conteudo = generateWAMessageFromContent(chatId, {
       viewOnceMessage: { message: { interactiveMessage: {
         body: { text: corpo },
-        footer: { text: 'Toca num botão ou responde o número 👻' },
+        footer: { text: extras.rodape || 'Toca num botão ou responde o número 👻' },
         ...(mentions && !textoLongo ? { contextInfo: { mentionedJid: mentions } } : {}),
         nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
       } } },
@@ -10134,6 +10141,469 @@ function linhasLojaAnomalia(jogLj) {
   });
   return linhas;
 }
+// ===== Lojas e inventário clicáveis (pedido do Lucas, 2026-12-15) =====
+// Reaproveita enviarBotoesEscolha/lista single_select: categoria -> página
+// de itens -> detalhe -> confirmar compra. O clique só reemite o comando
+// escrito (#compraranomalia, #comprargold, #aura, #equipar...), então os
+// handlers e validações de sempre continuam valendo e digitar o comando
+// continua funcionando. Botões são amarrados ao dono (número+LID) pra
+// outra pessoa não gastar/equipar no lugar de quem abriu a loja.
+const TAMANHO_PAGINA_CLICAVEL = 7;
+function normalizarArgClicavel(valor) {
+  return String(valor || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function paginaClicavel(itens, paginaBruta) {
+  const totalPaginas = Math.max(1, Math.ceil(itens.length / TAMANHO_PAGINA_CLICAVEL));
+  const pagina = Math.min(totalPaginas, Math.max(1, Math.floor(Number(paginaBruta) || 1)));
+  const inicio = (pagina - 1) * TAMANHO_PAGINA_CLICAVEL;
+  return { pagina, totalPaginas, inicio, visiveis: itens.slice(inicio, inicio + TAMANHO_PAGINA_CLICAVEL) };
+}
+function opcoesNavegacaoClicavel(comandoBase, pagina, totalPaginas, voltar = null) {
+  const opcoes = [];
+  if (pagina > 1) opcoes.push({ rotulo: '⬅️ Anterior', descricao: `Página ${pagina - 1} de ${totalPaginas}`, comando: `${comandoBase} ${pagina - 1}`, secao: 'Navegação' });
+  if (pagina < totalPaginas) opcoes.push({ rotulo: '➡️ Próxima', descricao: `Página ${pagina + 1} de ${totalPaginas}`, comando: `${comandoBase} ${pagina + 1}`, secao: 'Navegação' });
+  if (voltar) opcoes.push({ rotulo: voltar.rotulo, descricao: voltar.descricao || 'Voltar', comando: voltar.comando, secao: 'Navegação' });
+  return opcoes;
+}
+const CATEGORIAS_LOJA_CLICAVEL = [
+  { slug: 'pets', titulo: '🐾 Pets', filtro: (item) => item.origem === 'anomalia' && item.cat === 'Pets' },
+  { slug: 'armas', titulo: '⚔️ Armas', filtro: (item) => (item.origem === 'anomalia' && item.cat === 'Armas') || (item.origem === 'rpg' && item.tipo === 'arma') },
+  { slug: 'armaduras', titulo: '🛡️ Armaduras', filtro: (item) => item.origem === 'rpg' && item.tipo === 'armadura' },
+  { slug: 'acessorios', titulo: '✨ Acessórios', filtro: (item) => item.origem === 'rpg' && item.tipo === 'acessorio' },
+  { slug: 'amuletos', titulo: '🧿 Amuletos', filtro: (item) => item.origem === 'anomalia' && item.cat === 'Amuletos' },
+  { slug: 'pocoes', titulo: '🧪 Poções', filtro: (item) => (item.origem === 'anomalia' && item.cat === 'Poções') || (item.origem === 'rpg' && item.tipo === 'consumivel') },
+  { slug: 'raras', titulo: '🗝️ Raras', filtro: (item) => item.origem === 'anomalia' && item.cat === 'Raras' },
+  { slug: 'exclusivas', titulo: '👑 Exclusivas', filtro: (item) => item.origem === 'anomalia' && item.cat === 'Exclusivas' },
+];
+function itensLojaClicavel() {
+  return listaLojaAnomaliaCompleta().map((item, i) => ({ ...item, numero: i + 1 }));
+}
+function categoriaDoItemLojaClicavel(item) {
+  return CATEGORIAS_LOJA_CLICAVEL.find((cat) => cat.filtro(item)) || CATEGORIAS_LOJA_CLICAVEL[0];
+}
+function statusItemLojaClicavel(jog, item) {
+  const loja = lojaAnomalia(jog);
+  let texto = '';
+  let jaTem = false;
+  if (item.origem === 'rpg') {
+    const qtd = jog.inventario?.[item.rpgId] || 0;
+    const equipado = ['arma', 'armadura', 'acessorio'].includes(item.tipo) && jog.equipamentos?.[item.tipo] === item.rpgId;
+    jaTem = qtd > 0;
+    texto = equipado ? '✅ equipado' : qtd > 0 ? `✅ você tem x${qtd}` : '';
+  } else if (item.cat === 'Pets') {
+    jaTem = loja.pets.includes(item.id);
+    texto = temPetAtivoAnomalia(jog, item.id) ? '⚔️ em uso' : jaTem ? '✅ seu (guardado)' : '';
+  } else if (item.uso === 'passivo') {
+    const lista = item.cat === 'Armas' ? 'armas' : item.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
+    jaTem = loja[lista].includes(item.id);
+    texto = jaTem ? '✅ você já tem' : '';
+  } else if (item.uso === 'consumivel') {
+    const qtd = loja.consumiveis[item.id] || 0;
+    jaTem = qtd > 0;
+    texto = qtd > 0 ? `🎒 guardado x${qtd}` : '';
+  }
+  const requisito = item.origem === 'rpg'
+    ? (item.nivelMin && nivelRpg(jog.xp || 0) < item.nivelMin ? `precisa de nível ${item.nivelMin}` : null)
+    : requisitoLojaAnomalia(item, statsAnomalia(jog));
+  const semMoedas = (jog.moedas || 0) < item.preco;
+  const petsCheio = item.cat === 'Pets' && !jaTem && loja.pets.length >= limitePetsGuardados(jog);
+  const bloqueado = !!requisito || semMoedas || petsCheio || (item.origem === 'anomalia' && item.uso === 'passivo' && jaTem);
+  const motivo = requisito ? `🔒 ${requisito}`
+    : petsCheio ? `📦 pets cheio (${limitePetsGuardados(jog)}/${limitePetsGuardados(jog)})`
+      : semMoedas ? `🪙 faltam ${formatarMoedas(item.preco - (jog.moedas || 0))}`
+        : texto;
+  return { texto, motivo, jaTem, podeComprar: !bloqueado };
+}
+async function enviarLojaAnomaliaClicavel(sock, chatId, msg, jog, args = [], donos = []) {
+  const itens = itensLojaClicavel();
+  const arg0 = normalizarArgClicavel(args[0]);
+  const extrasBotoes = { donos, forcarLista: true, tituloBotao: '🛒 Abrir loja', rodape: 'Toca pra escolher · comandos digitados também funcionam 👻' };
+  const opcoesCategorias = () => [
+    ...CATEGORIAS_LOJA_CLICAVEL.map((cat) => {
+      const daCategoria = itens.filter(cat.filtro);
+      const menor = Math.min(...daCategoria.map((item) => item.preco));
+      return {
+        rotulo: cat.titulo,
+        descricao: `${daCategoria.length} itens · a partir de ${formatarMoedas(menor)}`,
+        comando: `lojaanomalia ${cat.slug} 1`,
+        secao: 'Categorias da loja',
+      };
+    }),
+    { rotulo: '📜 Catálogo completo', descricao: 'Todos os itens em texto, com descrição', comando: 'lojaanomalia tudo', secao: 'Categorias da loja' },
+  ];
+  const enviarCategorias = async (aviso = '') => enviarBotoesEscolha(sock, chatId, msg, [
+    aviso,
+    '🛒 *LOJA DA SANTS* 🏮',
+    `🪙 Suas moedas: *${formatarMoedas(jog.moedas || 0)}*`,
+    'Escolhe uma categoria tocando no botão. Depois toca no item pra ver os detalhes e confirmar a compra.',
+    '⌨️ Digitado também vale: *#lojaanomalia pets*, *#compraranomalia <número>* ou *#lojaanomalia tudo*.',
+  ].filter(Boolean).join('\n'), opcoesCategorias(), extrasBotoes);
+
+  if (!arg0 || arg0 === 'categorias') { await enviarCategorias(); return; }
+  if (arg0 === 'tudo') {
+    await enviarBotoesEscolha(sock, chatId, msg, linhasLojaAnomalia(jog).join('\n'), opcoesCategorias(), {
+      ...extrasBotoes,
+      tituloBotoes: '🛒 *Quer comprar tocando?* Escolhe a categoria 👇',
+    });
+    return;
+  }
+
+  const numeroItem = arg0 === 'item' ? Number(args[1]) : (/^\d+$/.test(arg0) ? Number(arg0) : null);
+  if (numeroItem !== null) {
+    const item = itens[numeroItem - 1];
+    if (!item) { await enviarCategorias('❓ Não achei esse número na loja.'); return; }
+    const cat = categoriaDoItemLojaClicavel(item);
+    const daCategoria = itens.filter(cat.filtro).sort((a, b) => a.preco - b.preco || a.numero - b.numero);
+    const paginaItem = Math.floor(Math.max(0, daCategoria.findIndex((it) => it.numero === item.numero)) / TAMANHO_PAGINA_CLICAVEL) + 1;
+    const status = statusItemLojaClicavel(jog, item);
+    const raridade = item.origem === 'rpg' ? textoRaridade(item.raridade) : raridadeAnomalia(item);
+    const dono = (item.unico || item.limitado) ? `\n${donoExclusivoAnomalia(item)}` : '';
+    const opcoes = [];
+    if (status.podeComprar) opcoes.push({ rotulo: '🛒 Comprar agora', descricao: `${item.nome} por ${formatarMoedas(item.preco)}`, comando: `compraranomalia ${item.numero}` });
+    opcoes.push(
+      { rotulo: `↩️ ${cat.titulo}`, descricao: 'Voltar pra categoria', comando: `lojaanomalia ${cat.slug} ${paginaItem}` },
+      { rotulo: '🛒 Categorias', descricao: 'Voltar pra loja', comando: 'lojaanomalia categorias' },
+    );
+    await enviarBotoesEscolha(sock, chatId, msg, [
+      `🛒 *${item.nome}*`,
+      `${cat.titulo} · 〔${raridade}〕 · item nº ${item.numero}`,
+      `🪙 Preço: *${formatarMoedas(item.preco)}* · você tem *${formatarMoedas(jog.moedas || 0)}*`,
+      '',
+      item.desc,
+      status.motivo ? `\n${status.motivo}` : '',
+      dono,
+      status.podeComprar ? '\nToca em *Comprar agora* pra confirmar. Nada é cobrado antes disso.' : '\nEsse item não dá pra comprar agora — volta pra categoria e escolhe outro 👻',
+    ].join('\n'), opcoes, { donos, rodape: 'Confirma tocando · ou digita #compraranomalia <número> 👻' });
+    return;
+  }
+
+  const cat = CATEGORIAS_LOJA_CLICAVEL.find((c) => c.slug === arg0);
+  if (!cat) { await enviarCategorias('❓ Não achei essa categoria.'); return; }
+  const daCategoria = itens.filter(cat.filtro).sort((a, b) => a.preco - b.preco || a.numero - b.numero);
+  const pag = paginaClicavel(daCategoria, args[1]);
+  const linhas = [
+    `🛒 *${cat.titulo}* — página ${pag.pagina}/${pag.totalPaginas}`,
+    `🪙 Suas moedas: *${formatarMoedas(jog.moedas || 0)}* · toca num item pra ver detalhes e comprar`,
+    '',
+    ...pag.visiveis.map((item) => {
+      const status = statusItemLojaClicavel(jog, item);
+      return `${item.numero}. ${item.nome} — *${formatarMoedas(item.preco)}*${status.motivo ? ` · ${status.motivo}` : ''}`;
+    }),
+  ];
+  const opcoes = [
+    ...pag.visiveis.map((item) => {
+      const status = statusItemLojaClicavel(jog, item);
+      const raridade = item.origem === 'rpg' ? textoRaridade(item.raridade) : raridadeAnomalia(item);
+      return {
+        rotulo: item.nome,
+        descricao: `${formatarMoedas(item.preco)} · ${raridade}${status.motivo ? ` · ${status.motivo}` : ''}`,
+        comando: `lojaanomalia item ${item.numero}`,
+        secao: cat.titulo,
+      };
+    }),
+    ...opcoesNavegacaoClicavel(`lojaanomalia ${cat.slug}`, pag.pagina, pag.totalPaginas, {
+      rotulo: '🛒 Categorias', descricao: 'Voltar pra loja', comando: 'lojaanomalia categorias',
+    }),
+  ];
+  await enviarBotoesEscolha(sock, chatId, msg, linhas.join('\n'), opcoes, extrasBotoes);
+}
+
+const CATEGORIAS_LOJA_GOLD_CLICAVEL = [
+  { slug: 'armas', titulo: '⚔️ Armas', tipo: 'arma' },
+  { slug: 'armaduras', titulo: '🛡️ Armaduras', tipo: 'armadura' },
+  { slug: 'acessorios', titulo: '✨ Acessórios', tipo: 'acessorio' },
+  { slug: 'consumiveis', titulo: '🧪 Consumíveis', tipo: 'consumivel' },
+  { slug: 'ferramentas', titulo: '⛏️ Ferramentas', tipo: 'ferramenta' },
+];
+function itensLojaGoldClicavel() {
+  return Object.entries(LOJA_RPG)
+    .filter(([, item]) => item.precoGold)
+    .map(([id, item]) => ({ id, ...item }))
+    .sort((a, b) => a.precoGold - b.precoGold || a.nome.localeCompare(b.nome));
+}
+function statusItemLojaGoldClicavel(jog, item) {
+  const qtd = jog.inventario?.[item.id] || 0;
+  const equipado = ['arma', 'armadura', 'acessorio'].includes(item.tipo) && jog.equipamentos?.[item.tipo] === item.id;
+  const jaTemUnico = ['arma', 'armadura', 'acessorio', 'ferramenta'].includes(item.tipo) && qtd > 0;
+  const texto = equipado ? '✅ equipado' : qtd > 0 ? `✅ você tem x${qtd}` : '';
+  const requisito = item.nivelMin && nivelRpg(jog.xp || 0) < item.nivelMin ? `precisa de nível ${item.nivelMin}` : null;
+  const semGold = (jog.gold || 0) < item.precoGold;
+  const passeCheio = item.id === 'passeassalto' && qtd >= 2;
+  const motivo = requisito ? `🔒 ${requisito}`
+    : passeCheio ? '🏦 máximo de 2 passes'
+      : semGold ? `🌟 faltam ${formatarGold(item.precoGold - (jog.gold || 0))} na carteira`
+        : texto;
+  return { texto, motivo, podeComprar: !requisito && !semGold && !passeCheio && !jaTemUnico };
+}
+async function enviarLojaGoldClicavel(sock, chatId, msg, jog, args = [], donos = [], aviso = '') {
+  const itens = itensLojaGoldClicavel();
+  const arg0 = normalizarArgClicavel(args[0]);
+  const extrasBotoes = { donos, forcarLista: true, tituloBotao: '🌟 Abrir Loja Gold', rodape: 'Toca pra escolher · comandos digitados também funcionam 👻' };
+  const opcoesCategorias = () => [
+    ...CATEGORIAS_LOJA_GOLD_CLICAVEL.map((cat) => {
+      const daCategoria = itens.filter((item) => item.tipo === cat.tipo);
+      return {
+        rotulo: cat.titulo,
+        descricao: `${daCategoria.length} itens · a partir de ${formatarGold(Math.min(...daCategoria.map((item) => item.precoGold)))}`,
+        comando: `lojagold ${cat.slug} 1`,
+        secao: 'Categorias da Loja Gold',
+      };
+    }),
+    { rotulo: '📜 Catálogo completo', descricao: 'Todos os itens em texto, com descrição', comando: 'lojagold tudo', secao: 'Categorias da Loja Gold' },
+  ];
+  const enviarCategorias = async (avisoCat = aviso) => enviarBotoesEscolha(sock, chatId, msg, [
+    avisoCat,
+    '🌟 *LOJA GOLD DA SANTS* 🏮',
+    `🌟 Carteira: *${formatarGold(jog.gold || 0)}*${jog.goldBanco ? ` · cofre: *${formatarGold(jog.goldBanco)}*` : ''}`,
+    'Escolhe uma categoria tocando no botão. Depois toca no item pra ver os detalhes e confirmar a compra.',
+    '⌨️ Digitado também vale: *#lojagold armas*, *#comprargold <id>* ou *#lojagold tudo*.',
+  ].filter(Boolean).join('\n'), opcoesCategorias(), extrasBotoes);
+
+  if (!arg0 || arg0 === 'categorias') { await enviarCategorias(); return; }
+  if (arg0 === 'tudo') {
+    await enviarBotoesEscolha(sock, chatId, msg, textoLojaGold(), opcoesCategorias(), {
+      ...extrasBotoes,
+      tituloBotoes: '🌟 *Quer comprar tocando?* Escolhe a categoria 👇',
+    });
+    return;
+  }
+  if (arg0 === 'item') {
+    const item = itens.find((it) => it.id === normalizarArgClicavel(args[1]));
+    if (!item) { await enviarCategorias('❓ Não achei esse item na Loja Gold.'); return; }
+    const cat = CATEGORIAS_LOJA_GOLD_CLICAVEL.find((c) => c.tipo === item.tipo) || CATEGORIAS_LOJA_GOLD_CLICAVEL[0];
+    const daCategoria = itens.filter((it) => it.tipo === cat.tipo);
+    const paginaItem = Math.floor(Math.max(0, daCategoria.findIndex((it) => it.id === item.id)) / TAMANHO_PAGINA_CLICAVEL) + 1;
+    const status = statusItemLojaGoldClicavel(jog, item);
+    const opcoes = [];
+    if (status.podeComprar) opcoes.push({ rotulo: '🌟 Comprar agora', descricao: `${item.nome} por ${formatarGold(item.precoGold)}`, comando: `comprargold ${item.id}` });
+    opcoes.push(
+      { rotulo: `↩️ ${cat.titulo}`, descricao: 'Voltar pra categoria', comando: `lojagold ${cat.slug} ${paginaItem}` },
+      { rotulo: '🌟 Categorias', descricao: 'Voltar pra Loja Gold', comando: 'lojagold categorias' },
+    );
+    await enviarBotoesEscolha(sock, chatId, msg, [
+      `🌟 *${item.emoji} ${item.nome}*`,
+      `${cat.titulo} · 〔${textoRaridade(item.raridade)}〕`,
+      `🌟 Preço: *${formatarGold(item.precoGold)}* · carteira: *${formatarGold(jog.gold || 0)}*${jog.goldBanco ? ` · cofre: *${formatarGold(jog.goldBanco)}*` : ''}`,
+      '',
+      item.descricao,
+      status.motivo ? `\n${status.motivo}` : '',
+      status.podeComprar ? '\nToca em *Comprar agora* pra confirmar. Nada é cobrado antes disso.' : '\nEsse item não dá pra comprar agora — volta pra categoria e escolhe outro 👻',
+    ].join('\n'), opcoes, { donos, rodape: 'Confirma tocando · ou digita #comprargold <id> 👻' });
+    return;
+  }
+  const cat = CATEGORIAS_LOJA_GOLD_CLICAVEL.find((c) => c.slug === arg0);
+  if (!cat) { await enviarCategorias('❓ Não achei essa categoria.'); return; }
+  const daCategoria = itens.filter((item) => item.tipo === cat.tipo);
+  const pag = paginaClicavel(daCategoria, args[1]);
+  const linhas = [
+    `🌟 *${cat.titulo}* — página ${pag.pagina}/${pag.totalPaginas}`,
+    `🌟 Carteira: *${formatarGold(jog.gold || 0)}* · toca num item pra ver detalhes e comprar`,
+    '',
+    ...pag.visiveis.map((item) => {
+      const status = statusItemLojaGoldClicavel(jog, item);
+      return `${item.emoji} ${item.nome} — *${formatarGold(item.precoGold)}*${status.motivo ? ` · ${status.motivo}` : ''}`;
+    }),
+  ];
+  const opcoes = [
+    ...pag.visiveis.map((item) => {
+      const status = statusItemLojaGoldClicavel(jog, item);
+      return {
+        rotulo: `${item.emoji} ${item.nome}`,
+        descricao: `${formatarGold(item.precoGold)} · ${textoRaridade(item.raridade)}${status.motivo ? ` · ${status.motivo}` : ''}`,
+        comando: `lojagold item ${item.id}`,
+        secao: cat.titulo,
+      };
+    }),
+    ...opcoesNavegacaoClicavel(`lojagold ${cat.slug}`, pag.pagina, pag.totalPaginas, {
+      rotulo: '🌟 Categorias', descricao: 'Voltar pra Loja Gold', comando: 'lojagold categorias',
+    }),
+  ];
+  await enviarBotoesEscolha(sock, chatId, msg, linhas.join('\n'), opcoes, extrasBotoes);
+}
+
+async function enviarAurasClicavel(sock, chatId, msg, jog, args = [], donos = []) {
+  if (!Array.isArray(jog.auras)) jog.auras = [];
+  const arg0 = normalizarArgClicavel(args[0]);
+  if (arg0 === 'item') {
+    const id = normalizarArgClicavel(args[1]);
+    const aura = AURAS[id];
+    if (!aura) { await enviarAurasClicavel(sock, chatId, msg, jog, [], donos); return; }
+    const tem = jog.auras.includes(id);
+    const ativa = jog.auraAtiva === id;
+    const podeComprar = tem || (jog.moedas || 0) >= aura.preco;
+    const opcoes = [];
+    if (ativa) opcoes.push({ rotulo: '🌑 Tirar aura', descricao: 'Desliga a aura equipada', comando: 'aura tirar' });
+    else if (podeComprar) opcoes.push({ rotulo: tem ? '✨ Equipar aura' : '🛒 Comprar e equipar', descricao: tem ? aura.nome : `${aura.nome} por ${formatarMoedas(aura.preco)}`, comando: `aura ${id}` });
+    opcoes.push({ rotulo: '↩️ Todas as auras', descricao: 'Voltar pra lista', comando: 'auras' });
+    await enviarBotoesEscolha(sock, chatId, msg, [
+      `✨ *${aura.nome}*`,
+      ativa ? '✅ Aura equipada agora' : tem ? '✅ Você já tem essa aura' : `🪙 Preço: *${formatarMoedas(aura.preco)}* · você tem *${formatarMoedas(jog.moedas || 0)}*`,
+      '',
+      aura.desc,
+      !tem && !podeComprar ? `\n🪙 Faltam *${formatarMoedas(aura.preco - (jog.moedas || 0))}* pra comprar.` : '',
+      !ativa && podeComprar ? '\nToca no botão pra confirmar. Nada é cobrado antes disso.' : '',
+    ].filter(Boolean).join('\n'), opcoes, { donos, rodape: 'Confirma tocando · ou digita #aura <nome> 👻' });
+    return;
+  }
+  const entradas = Object.entries(AURAS).sort(([, a], [, b]) => a.preco - b.preco);
+  const linhas = [
+    '✨ *AURAS* ✨',
+    `🪙 Suas moedas: *${formatarMoedas(jog.moedas || 0)}* · toca numa aura pra ver detalhes, comprar e equipar`,
+    '',
+    ...entradas.map(([id, aura]) => `${aura.nome} — ${jog.auraAtiva === id ? '✅ equipada' : jog.auras.includes(id) ? '✅ sua' : `*${formatarMoedas(aura.preco)}*`} · ${aura.desc}`),
+  ];
+  const opcoes = entradas.map(([id, aura]) => ({
+    rotulo: aura.nome,
+    descricao: jog.auraAtiva === id ? '✅ equipada agora' : jog.auras.includes(id) ? '✅ sua · tocar pra equipar' : `${formatarMoedas(aura.preco)} · ${aura.desc}`,
+    comando: `auras item ${id}`,
+    secao: 'Auras',
+  }));
+  await enviarBotoesEscolha(sock, chatId, msg, linhas.join('\n'), opcoes, {
+    donos, forcarLista: true, tituloBotao: '✨ Escolher aura', rodape: 'Toca pra escolher · #aura <nome> também funciona 👻',
+  });
+}
+
+function poderEquipClicavel(item) {
+  return (item.ataque || 0) * 2 + (item.defesa || 0) * 2 + (item.hp || 0) / 8 + (item.critico || 0) + (item.mana || 0) / 10;
+}
+function textoStatsEquipClicavel(item) {
+  const partes = [];
+  if (item.ataque) partes.push(`⚔️ ${item.ataque > 0 ? '+' : ''}${item.ataque} atk`);
+  if (item.defesa) partes.push(`🛡️ ${item.defesa > 0 ? '+' : ''}${item.defesa} def`);
+  if (item.hp) partes.push(`❤️ +${item.hp} HP`);
+  if (item.mana) partes.push(`🔵 +${item.mana} mana`);
+  if (item.critico) partes.push(`💥 +${item.critico}% crit`);
+  return partes.join(' · ') || item.descricao || '';
+}
+async function enviarInventarioClicavel(sock, chatId, msg, jog, args = [], donos = [], textoResumo = null) {
+  const inv = jog.inventario || {};
+  const possuidos = Object.entries(inv)
+    .filter(([id, qtd]) => qtd > 0 && LOJA_RPG[id])
+    .map(([id, qtd]) => ({ id, qtd, ...LOJA_RPG[id] }));
+  const equipaveis = possuidos
+    .filter((item) => ['arma', 'armadura', 'acessorio'].includes(item.tipo))
+    .sort((a, b) => (ORDEM_TIPOS_RPG[a.tipo] - ORDEM_TIPOS_RPG[b.tipo]) || poderEquipClicavel(b) - poderEquipClicavel(a) || a.nome.localeCompare(b.nome));
+  const consumiveis = possuidos
+    .filter((item) => !['arma', 'armadura', 'acessorio'].includes(item.tipo))
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+  const loja = lojaAnomalia(jog);
+  const ativos = petsAtivosAnomalia(jog);
+  const pets = loja.pets
+    .filter((id) => LOJA_ANOMALIA.some((item) => item.id === id && item.cat === 'Pets'))
+    .map((id) => ({ id, item: LOJA_ANOMALIA.find((item) => item.id === id), ativo: ativos.includes(id) }))
+    .sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.item.nome.localeCompare(b.item.nome));
+  const arg0 = normalizarArgClicavel(args[0]);
+  const extrasBotoes = { donos, forcarLista: true, tituloBotao: '🎒 Abrir inventário', rodape: 'Toca pra escolher · comandos digitados também funcionam 👻' };
+  const opcoesCategorias = () => [
+    { rotulo: '⚔️ Equipáveis', descricao: `${equipaveis.length} itens · tocar pra equipar`, comando: 'inventario equipaveis 1', secao: 'Seu inventário' },
+    { rotulo: '🧪 Consumíveis e outros', descricao: `${consumiveis.length} itens · tocar pra ver/usar`, comando: 'inventario consumiveis 1', secao: 'Seu inventário' },
+    { rotulo: '🐾 Pets', descricao: `${pets.length} pets · ${ativos.length}/3 em uso`, comando: 'inventario pets 1', secao: 'Seu inventário' },
+  ];
+  const enviarCategorias = async (aviso = '') => enviarBotoesEscolha(sock, chatId, msg, [
+    aviso,
+    textoResumo || [
+      '🎒 *SEU INVENTÁRIO*',
+      `⚔️ Equipáveis: *${equipaveis.length}* · 🧪 consumíveis/outros: *${consumiveis.length}* · 🐾 pets: *${pets.length}* (${ativos.length}/3 em uso)`,
+      'Escolhe uma categoria tocando no botão. Equipável equipa na hora do toque; consumível pede confirmação antes de usar.',
+      '⌨️ Digitado também vale: *#equipar <item>*, *#usar <item>*, *#ativarpet <nome>*.',
+    ].join('\n'),
+  ].filter(Boolean).join('\n\n'), opcoesCategorias(), {
+    ...extrasBotoes,
+    tituloBotoes: '🎒 *Quer mexer tocando?* Escolhe a categoria 👇',
+  });
+
+  if (!arg0 || arg0 === 'categorias') { await enviarCategorias(); return; }
+  if (arg0 === 'tudo') {
+    await enviarBotoesEscolha(sock, chatId, msg, textoResumo || '🎒 *SEU INVENTÁRIO*', opcoesCategorias(), {
+      ...extrasBotoes,
+      tituloBotoes: '🎒 *Quer mexer tocando?* Escolhe a categoria 👇',
+    });
+    return;
+  }
+  if (arg0 === 'item') {
+    const item = consumiveis.find((it) => it.id === normalizarArgClicavel(args[1]));
+    if (!item) { await enviarCategorias('❓ Não achei esse item nos seus consumíveis.'); return; }
+    const paginaItem = Math.floor(Math.max(0, consumiveis.findIndex((it) => it.id === item.id)) / TAMANHO_PAGINA_CLICAVEL) + 1;
+    const opcoes = [
+      { rotulo: '✨ Usar agora', descricao: `${item.nome} · você tem x${item.qtd}`, comando: `usar ${item.id}` },
+      { rotulo: '↩️ Consumíveis', descricao: 'Voltar pra categoria', comando: `inventario consumiveis ${paginaItem}` },
+      { rotulo: '🎒 Categorias', descricao: 'Voltar pro inventário', comando: 'inventario categorias' },
+    ];
+    await enviarBotoesEscolha(sock, chatId, msg, [
+      `🎒 *${item.emoji} ${item.nome}* x${item.qtd}`,
+      `〔${textoRaridade(item.raridade)}〕`,
+      '',
+      item.descricao,
+      '',
+      'Toca em *Usar agora* pra confirmar. Nada é consumido antes disso.',
+    ].join('\n'), opcoes, { donos, rodape: 'Confirma tocando · ou digita #usar <item> 👻' });
+    return;
+  }
+
+  const categorias = {
+    equipaveis: { titulo: '⚔️ Equipáveis', itens: equipaveis },
+    consumiveis: { titulo: '🧪 Consumíveis e outros', itens: consumiveis },
+    pets: { titulo: '🐾 Pets', itens: pets },
+  };
+  const cat = categorias[arg0];
+  if (!cat) { await enviarCategorias('❓ Não achei essa categoria do inventário.'); return; }
+  const pag = paginaClicavel(cat.itens, args[1]);
+  let linhas;
+  let opcoesItens;
+  if (arg0 === 'equipaveis') {
+    linhas = [
+      textoResumo,
+      `⚔️ *EQUIPÁVEIS* — página ${pag.pagina}/${pag.totalPaginas}`,
+      equipaveis.length ? 'Toca num item pra equipar na hora 👇' : 'Você ainda não tem arma, armadura ou acessório. Vê na #lojaanomalia ou na #lojagold 👻',
+      '',
+      ...pag.visiveis.map((item) => `${item.emoji} ${item.nome} x${item.qtd} — ${textoStatsEquipClicavel(item)}${jog.equipamentos?.[item.tipo] === item.id ? ' · ✅ equipado' : ''}${item.nivelMin && nivelRpg(jog.xp || 0) < item.nivelMin ? ` · 🔒 nível ${item.nivelMin}` : ''}`),
+    ].filter(Boolean);
+    opcoesItens = pag.visiveis.map((item) => ({
+      rotulo: `${item.emoji} ${item.nome}`,
+      descricao: `${jog.equipamentos?.[item.tipo] === item.id ? '✅ equipado · ' : ''}${item.nivelMin && nivelRpg(jog.xp || 0) < item.nivelMin ? `🔒 nível ${item.nivelMin} · ` : ''}${textoStatsEquipClicavel(item)}`,
+      comando: `equipar ${item.id}`,
+      secao: cat.titulo,
+    }));
+  } else if (arg0 === 'consumiveis') {
+    linhas = [
+      textoResumo,
+      `🧪 *CONSUMÍVEIS E OUTROS* — página ${pag.pagina}/${pag.totalPaginas}`,
+      consumiveis.length ? 'Toca num item pra ver detalhes e confirmar o uso 👇' : 'Nenhum consumível guardado agora 👻',
+      '',
+      ...pag.visiveis.map((item) => `${item.emoji} ${item.nome} x${item.qtd} — ${item.descricao}`),
+    ].filter(Boolean);
+    opcoesItens = pag.visiveis.map((item) => ({
+      rotulo: `${item.emoji} ${item.nome}`,
+      descricao: `x${item.qtd} · ${item.descricao}`,
+      comando: `inventario item ${item.id}`,
+      secao: cat.titulo,
+    }));
+  } else {
+    linhas = [
+      textoResumo,
+      `🐾 *PETS* — página ${pag.pagina}/${pag.totalPaginas} · ${ativos.length}/3 em uso`,
+      pets.length ? 'Toca num pet pra ativar ou desativar 👇' : 'Você ainda não tem pet. Vê na #lojaanomalia 👻',
+      '',
+      ...pag.visiveis.map(({ id, item, ativo }) => `${item.nome} — ${ativo ? '⚔️ em uso' : '📦 guardado'} · Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`),
+    ].filter(Boolean);
+    opcoesItens = pag.visiveis.map(({ id, item, ativo }) => ({
+      rotulo: item.nome,
+      descricao: `${ativo ? '⚔️ em uso · tocar pra desativar' : ativos.length >= 3 ? '📦 guardado · time cheio (3/3)' : '📦 guardado · tocar pra ativar'} · Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨' : ''}`,
+      comando: `${ativo ? 'desativarpet' : 'ativarpet'} ${id}`,
+      secao: cat.titulo,
+    }));
+  }
+  const opcoes = [
+    ...opcoesItens,
+    ...opcoesNavegacaoClicavel(`inventario ${arg0}`, pag.pagina, pag.totalPaginas, {
+      rotulo: '🎒 Categorias', descricao: 'Voltar pro inventário', comando: 'inventario categorias',
+    }),
+  ];
+  await enviarBotoesEscolha(sock, chatId, msg, linhas.join('\n'), opcoes, {
+    ...extrasBotoes,
+    tituloBotoes: '🎒 *Continua tocando* 👇',
+  });
+}
 function requisitoLojaAnomalia(item, st) {
   if (item.id === 'espingarda') return st.escapes >= 3 ? null : 'precisa de 3+ escapes';
   if (item.id === 'coroa') return st.escapes >= 5 ? null : 'precisa de 5+ escapes';
@@ -15627,7 +16097,7 @@ async function iniciar() {
 
     const chatId = msg.key.remoteJid; // conversa (grupo ou privado)
     // Clique num botão de escolha (anomalia/chefe/ondas/choices/vigia/
-    // rolagem/Akinator/jokenpô/confirmações/revanche PvP): reemite como
+    // rolagem/Akinator/jokenpô/confirmações/revanche PvP/lojas/inventário): reemite como
     // se a pessoa tivesse digitado a escolha — os handlers de 1/2/3,
     // sim/não e comandos cuidam do resto, igual ao clique do play/menu.
     {
@@ -15650,7 +16120,19 @@ async function iniciar() {
         } else {
           const comandoBotao = cliqueE.valor.replace(/~/g, ' ');
           // Só comandos que os botões dela criam — nada de comando livre.
-          if (/^(trocar (confirmar|cancelar)|trocarrera confirmar|ondas (sair|manual|auto))$/.test(comandoBotao)) {
+          // Lojas/inventário: navegação, compra confirmada no detalhe,
+          // equipar/usar e ativar/desativar pet, sempre com id/número
+          // fechado (o handler revalida saldo, nível, posse e requisito).
+          const comandoClicavelPermitido = /^(trocar (confirmar|cancelar)|trocarrera confirmar|ondas (sair|manual|auto))$/.test(comandoBotao)
+            || /^lojaanomalia( (categorias|tudo|item \d+|[a-z-]+( \d+)?))?$/.test(comandoBotao)
+            || /^compraranomalia \d+$/.test(comandoBotao)
+            || /^lojagold( (categorias|tudo|item [a-z0-9-]+|[a-z-]+( \d+)?))?$/.test(comandoBotao)
+            || /^comprargold [a-z0-9-]+$/.test(comandoBotao)
+            || /^auras( item [a-z0-9-]+)?$/.test(comandoBotao)
+            || /^aura [a-z0-9-]+$/.test(comandoBotao)
+            || /^inventario( (categorias|tudo|item [a-z0-9-]+|(equipaveis|consumiveis|pets)( \d+)?))?$/.test(comandoBotao)
+            || /^(equipar|usar|ativarpet|desativarpet) [a-z0-9-]+$/.test(comandoBotao);
+          if (comandoClicavelPermitido) {
             textoReemitido = `${PREFIXO}${comandoBotao}`;
           } else {
             const mPvp = comandoBotao.match(/^pvp (\d+@(s\.whatsapp\.net|lid))$/);
@@ -19357,9 +19839,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         ].join('\n'));
         return;
       }
-      // #lojaanomalia — loja com pets, armas, amuletos, poções, raras e exclusivas.
+      // #lojaanomalia — loja clicável por categoria/página/detalhe.
+      // #lojaanomalia tudo mantém o catálogo completo em texto.
       if (comando === 'lojaanomalia') {
-        await responder(linhasLojaAnomalia(jogadorRpg(RPG, remetente)).join('\n'));
+        await enviarLojaAnomaliaClicavel(sock, chatId, msg, jogadorRpg(RPG, remetente), args || [], [remetente, remetenteAlt]);
         return;
       }
       // #compraranomalia <número> — compra item da loja.
@@ -19383,7 +19866,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             regenerarRpg(jogC);
           }
           salvarRpg(CAMINHO_RPG, RPG);
-          await responder(`🛒 Você comprou ${itemR.emoji} ${itemR.nome} 〔${textoRaridade(itemR.raridade)}〕!${equipou} Veja com !inventario`);
+          await enviarBotoesEscolha(sock, chatId, msg, `🛒 Você comprou ${itemR.emoji} ${itemR.nome} 〔${textoRaridade(itemR.raridade)}〕!${equipou} Veja com !inventario`, [
+            { rotulo: '🎒 Inventário', descricao: 'Ver e equipar seus itens', comando: ['arma', 'armadura', 'acessorio'].includes(itemR.tipo) ? 'inventario equipaveis 1' : 'inventario consumiveis 1' },
+            { rotulo: '🛒 Voltar pra loja', descricao: 'Continuar comprando', comando: 'lojaanomalia categorias' },
+          ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
           return;
         }
         const stC = statsAnomalia(jogC);
@@ -19440,7 +19926,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           msgPetC = atC.includes(itemC.id) ? '\n🐾 Já tá em uso! O efeito vale a partir de agora.' : '\n📦 Guardado — você já tá usando 3 pets. Desativa um com #desativarpet e ativa esse com #ativarpet.';
         }
         salvarRpg(CAMINHO_RPG, RPG);
-        await responder(`🛒 *Comprado: ${itemC.nome}!*${veioShiny ? '\n✨✨ *PET SHINY!* ✨✨ Seu pet veio BRILHANTE igual Pokémon! Efeito 1.5x mais forte! Título: ✨ Shiny — ' + itemC.nome : ''}${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.cat === 'Pets' ? msgPetC : msgSlotC ? msgSlotC : itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`);
+        await enviarBotoesEscolha(sock, chatId, msg, `🛒 *Comprado: ${itemC.nome}!*${veioShiny ? '\n✨✨ *PET SHINY!* ✨✨ Seu pet veio BRILHANTE igual Pokémon! Efeito 1.5x mais forte! Título: ✨ Shiny — ' + itemC.nome : ''}${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.cat === 'Pets' ? msgPetC : msgSlotC ? msgSlotC : itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`, [
+          { rotulo: itemC.cat === 'Pets' ? '🐾 Meus pets' : '🎒 Inventário', descricao: itemC.cat === 'Pets' ? 'Ativar ou desativar pets' : 'Ver seus itens', comando: itemC.cat === 'Pets' ? 'inventario pets 1' : 'inventario categorias' },
+          { rotulo: '🛒 Voltar pra loja', descricao: 'Continuar comprando', comando: 'lojaanomalia categorias' },
+        ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
         return;
       }
       // #shinys — lista os pets Shiny da pessoa.
@@ -19455,9 +19944,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const jogA = jogadorRpg(RPG, remetente);
         if (!Array.isArray(jogA.auras)) jogA.auras = [];
         const argA = (args || []).join(' ').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        if (!argA) {
-          const linhasA = Object.entries(AURAS).map(([id, a]) => `${a.nome} — ${jogA.auras.includes(id) ? (jogA.auraAtiva === id ? '✅ equipada' : 'sua') : formatarMoedas(a.preco) + ' moedas'} · ${a.desc} · #aura ${id}`);
-          await responder(['✨ *AURAS* ✨', 'Brilho que te acompanha e dá efeito de verdade. Compra e equipa com #aura <nome>.', '', ...linhasA].join('\n'));
+        if (!argA || (comando === 'auras' && (argA === 'categorias' || argA.startsWith('item ')))) {
+          await enviarAurasClicavel(sock, chatId, msg, jogA, args || [], [remetente, remetenteAlt]);
           return;
         }
         if (argA === 'tirar' || argA === 'off' || argA === 'nenhuma') { jogA.auraAtiva = null; salvarRpgAgora(); await responder('✨ Aura desligada.'); return; }
@@ -19471,12 +19959,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         jogA.auraAtiva = idA;
         salvarRpgAgora();
-        await responder(`✨ *${auraA.nome}* equipada! ${auraA.desc}. Agora você brilha no escuro.`);
+        await enviarBotoesEscolha(sock, chatId, msg, `✨ *${auraA.nome}* equipada! ${auraA.desc}. Agora você brilha no escuro.`, [
+          { rotulo: '✨ Todas as auras', descricao: 'Trocar de aura', comando: 'auras' },
+          { rotulo: '🎒 Inventário', descricao: 'Ver e equipar seus itens', comando: 'inventario categorias' },
+        ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
         return;
       }
       // #meuspets / #ativarpet / #desativarpet — time de pets (até 3 em uso, até 10 guardados).
       if (comando === 'meuspets') {
-        await responder(textoMeusPets(jogadorRpg(RPG, remetente)));
+        const jogMeusPets = jogadorRpg(RPG, remetente);
+        await enviarInventarioClicavel(sock, chatId, msg, jogMeusPets, ['pets', (args || [])[0] || '1'], [remetente, remetenteAlt], textoMeusPets(jogMeusPets));
         return;
       }
       if (comando === 'pet' || comando === 'pets') {
@@ -19497,7 +19989,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const ativosP = petsAtivosAnomalia(jogP);
         const guardadosP = lojaP.pets.filter((id) => !ativosP.includes(id));
         const argP = (args || []).join(' ').trim();
-        if (!argP) { await responder(textoMeusPets(jogP)); return; }
+        if (!argP) { await enviarInventarioClicavel(sock, chatId, msg, jogP, ['pets', '1'], [remetente, remetenteAlt], textoMeusPets(jogP)); return; }
         const normP = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
         const listaP = comando === 'ativarpet' ? guardadosP : ativosP;
         if (!listaP.length) { await responder(comando === 'ativarpet' ? '🐾 Você não tem nenhum pet guardado. Compra na #lojaanomalia!' : '🐾 Você não tem nenhum pet em uso. Ativa com #ativarpet!'); return; }
@@ -21608,8 +22100,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'loja') {
-          // #loja é a mesma loja da anomalia (unificada): anomalia + equipamento RPG, tudo em moedas.
-          await responder(linhasLojaAnomalia(jogadorRpg(RPG, remetente)).join('\n'));
+          // #loja é a mesma loja da anomalia (unificada), agora clicável
+          // por categoria/página/detalhe; #loja tudo mostra o catálogo.
+          await enviarLojaAnomaliaClicavel(sock, chatId, msg, eu, args || [], [remetente, remetenteAlt]);
           return;
         }
         if (comando === 'comprar') {
@@ -21634,14 +22127,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             regenerarRpg(eu);
           }
           salvarRpgAgora();
-          await responder(`🛒 Você comprou ${item.emoji} ${item.nome} 〔${textoRaridade(item.raridade)}〕!${equipou} Veja com !inventario`);
+          await enviarBotoesEscolha(sock, chatId, msg, `🛒 Você comprou ${item.emoji} ${item.nome} 〔${textoRaridade(item.raridade)}〕!${equipou} Veja com !inventario`, [
+            { rotulo: '🎒 Inventário', descricao: 'Ver e equipar seus itens', comando: ['arma', 'armadura', 'acessorio'].includes(item.tipo) ? 'inventario equipaveis 1' : 'inventario consumiveis 1' },
+            { rotulo: '🛒 Voltar pra loja', descricao: 'Continuar comprando', comando: 'lojaanomalia categorias' },
+          ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
           return;
         }
         if (comando === 'inventario') {
           const inv = eu.inventario || {};
           const armas = Object.entries(inv).filter(([id]) => LOJA_RPG[id]?.tipo === 'arma').reduce((t, [, q]) => t + q, 0);
           const outros = Object.entries(inv).filter(([id, q]) => q > 0 && !['escudogold','picareta','fichavinganca','cachaca','varapesca','passeassalto','bombaatomica','bunker'].includes(id) && LOJA_RPG[id]?.tipo !== 'arma');
-          await responder([
+          const textoInventario = [
             '📦 *Seu inventário:*',
             `🛡️ Escudos: ${inv.escudogold || 0}`,
             `⛏️ Picaretas: ${inv.picareta || 0}`,
@@ -21653,16 +22149,22 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `☢️ Bomba Atômica: ${inv.bombaatomica || 0}`,
             `🧱 Bunker: ${(eu.bunkerAte || 0) > Date.now() ? 'Ativo' : (inv.bunker || 0) > 0 ? `${inv.bunker} guardado(s)` : 'Nenhum'}`,
             ...outros.map(([id, q]) => `• ${LOJA_RPG[id]?.emoji || '🎒'} ${LOJA_RPG[id]?.nome || id} x${q} 〔${textoRaridade(LOJA_RPG[id]?.raridade)}〕`),
-          ].join('\n'));
+          ].join('\n');
+          await enviarInventarioClicavel(sock, chatId, msg, eu, args || [], [remetente, remetenteAlt], textoInventario);
           return;
         }
         if (comando === 'equipamentos') {
           const nomeItem = (id) => LOJA_RPG[id] ? `${LOJA_RPG[id].emoji} ${LOJA_RPG[id].nome} 〔${textoRaridade(LOJA_RPG[id].raridade)}〕` : '—';
-          await responder(`⚔️ *Seus equipamentos*\n🗡️ Arma: ${nomeItem(eu.equipamentos.arma)}\n🛡️ Armadura: ${nomeItem(eu.equipamentos.armadura)}\n✨ Acessório: ${nomeItem(eu.equipamentos.acessorio)}\n\nEquipe com !equipar <item>`);
+          const textoEquipamentos = `⚔️ *Seus equipamentos*\n🗡️ Arma: ${nomeItem(eu.equipamentos.arma)}\n🛡️ Armadura: ${nomeItem(eu.equipamentos.armadura)}\n✨ Acessório: ${nomeItem(eu.equipamentos.acessorio)}\n\nToca num item abaixo pra trocar, ou equipe com !equipar <item>`;
+          await enviarInventarioClicavel(sock, chatId, msg, eu, ['equipaveis', (args || [])[0] || '1'], [remetente, remetenteAlt], textoEquipamentos);
           return;
         }
         if (comando === 'equipar') {
           const buscaEq = (args || []).join(' ').trim().toLowerCase();
+          if (!buscaEq) {
+            await enviarInventarioClicavel(sock, chatId, msg, eu, ['equipaveis', '1'], [remetente, remetenteAlt]);
+            return;
+          }
           const normEq = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
           let id = LOJA_RPG[buscaEq] ? buscaEq : Object.keys(LOJA_RPG).find((k) => normEq(LOJA_RPG[k].nome) === normEq(buscaEq));
           const item = id ? LOJA_RPG[id] : null;
@@ -21674,7 +22176,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           eu.equipamentos[item.tipo] = id;
           regenerarRpg(eu);
           salvarRpgAgora();
-          await responder(`⚔️ Você equipou ${item.emoji} ${item.nome}!`);
+          await enviarBotoesEscolha(sock, chatId, msg, `⚔️ Você equipou ${item.emoji} ${item.nome}!`, [
+            { rotulo: '⚔️ Equipamentos', descricao: 'Ver o que tá equipado e trocar', comando: 'inventario equipaveis 1' },
+            { rotulo: '🎒 Inventário', descricao: 'Voltar pras categorias', comando: 'inventario categorias' },
+          ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
           return;
         }
         if (comando === 'usar') {
@@ -21699,7 +22204,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             eu.equipamentos[item.tipo] = id;
             regenerarRpg(eu);
             salvarRpgAgora();
-            await responder(`⚔️ Você equipou ${item.emoji} ${item.nome}!`);
+            await enviarBotoesEscolha(sock, chatId, msg, `⚔️ Você equipou ${item.emoji} ${item.nome}!`, [
+            { rotulo: '⚔️ Equipamentos', descricao: 'Ver o que tá equipado e trocar', comando: 'inventario equipaveis 1' },
+            { rotulo: '🎒 Inventário', descricao: 'Voltar pras categorias', comando: 'inventario categorias' },
+          ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
             return;
           }
           if (item.tipo === 'ferramenta') { await responder(`${item.emoji} ${item.nome} já está ativa: ${item.descricao}.`); return; }
@@ -21793,14 +22301,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'lojagold') {
-          await responder(textoLojaGold());
+          await enviarLojaGoldClicavel(sock, chatId, msg, eu, args || [], [remetente, remetenteAlt]);
           return;
         }
         if (comando === 'comprargold') {
           const id = String(args[0] || '').toLowerCase();
           const item = LOJA_RPG[id];
           if (!item?.precoGold) {
-            await responder(textoLojaGold());
+            await enviarLojaGoldClicavel(sock, chatId, msg, eu, [], [remetente, remetenteAlt], id ? '❓ Não achei esse item na Loja Gold.' : '');
             return;
           }
           if (item?.nivelMin && nivelRpg(eu.xp) < item.nivelMin) { await responder(`🔒 ${item.nome} libera no nível ${item.nivelMin}. Você está no nível ${nivelRpg(eu.xp)}.`); return; }
@@ -21819,7 +22327,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             regenerarRpg(eu);
           }
           salvarRpgAgora();
-          await responder(`🌟 Você comprou ${item.emoji} ${item.nome} 〔${textoRaridade(item.raridade)}〕 por ${item.precoGold} Gold!${equipou}\nSaldo: ${formatarGold(eu.gold)}`);
+          await enviarBotoesEscolha(sock, chatId, msg, `🌟 Você comprou ${item.emoji} ${item.nome} 〔${textoRaridade(item.raridade)}〕 por ${item.precoGold} Gold!${equipou}\nSaldo: ${formatarGold(eu.gold)}`, [
+            { rotulo: '🎒 Inventário', descricao: 'Ver e equipar seus itens', comando: ['arma', 'armadura', 'acessorio'].includes(item.tipo) ? 'inventario equipaveis 1' : 'inventario consumiveis 1' },
+            { rotulo: '🌟 Voltar pra Loja Gold', descricao: 'Continuar comprando', comando: 'lojagold categorias' },
+          ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
           return;
         }
         if (comando === 'trocargold' || comando === 'vendergold') {
@@ -27232,6 +27743,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🛒🎒 LOJAS E INVENTÁRIO CLICÁVEIS! #lojaanomalia/#loja, #lojagold e #auras agora abrem por categoria: toca na categoria, escolhe o item na página, vê preço/efeito e confirma a compra no botão — nada é cobrado antes de confirmar! #inventario/#equipamentos também: toca no equipamento pra equipar, no consumível pra confirmar o uso e no pet pra ativar/desativar. Catálogo completo continua em #lojaanomalia tudo e #lojagold tudo, e todos os comandos digitados seguem funcionando 👻' },
           { data: '2026-12-15', texto: '👆👻 BOTÕES INTERATIVOS! As escolhas da anomalia (labirinto, chefe e #ondas), #choices, turno de vigia, #rolarclasse, Akinator e jokenpô agora têm botões clicáveis — toca na opção em vez de digitar o número! Confirmações (#trocarrera, #trocar, lista negra) e a revanche do #pvp também ganharam botão. Digitar *1*, *2*, *3* continua funcionando igual 👻' },
           { data: '2026-12-15', texto: '🎵 #play mais esperto e firme! Agora ele prioriza a versão com *mais visualizações* que bate com o nome que você escreveu, downloads têm fila (máx. 2 ao mesmo tempo, sem derrubar a Sants) e prazo total — nada de ficar baixando pra sempre em silêncio. E estabilidade: reconexão sem socket duplicado, saves que não perdem a última mudança e caches com teto de memória/disco 👻' },
           { data: '2026-12-15', texto: '🍥🐾 NARUTO SHIPPUDEN COMPLETO! Pets novos na #lojaanomalia: *Pakkun* (fareja golpe e genjutsu!), *Gamabunta* (Óleo e Fogo em área!) e *Kurama, a Raposa de Nove Caudas* LENDÁRIA (Bomba Bijuu!) — cada um com habilidade de batalha própria! Ambientes novos: labirintos da *Floresta da Morte* e do *Vale do Fim*, acontecimentos de Amegakure e do Monte Myoboku, cursed novos (Clone das Sombras, Chakra da Kurama, Caçada da Akatsuki e Mangekyou Sharingan) e a *Aura do Chakra da Kurama* em #auras 🦊' },
