@@ -1802,6 +1802,11 @@ const ANOMALIAS = [
   '☀️ O sol ficou forte demais de repente e uma voz orgulhosa ecoou do céu: quem decidiu que você podia olhar pra ele? Sua sombra encolheu de medo.',
   '🐉 Um garoto loiro de espada quebrada sorriu pra você no meio da rua e devolveu seu ataque antes de você perceber que tinha atacado. Full Counter.',
   '🦊 Um homem de cabelo azul roubou sua carteira, suas moedas e até o cansaço das suas pernas — e devolveu tudo rindo, dizendo que hoje não.',
+  // 🍥 Naruto Shippuden
+  '🍥 Um garoto loiro de bandana passou correndo pelos telhados gritando que vai ser Hokage — e atrás dele vinham cem clones dele mesmo, todos gritando junto.',
+  '👁️ Um olho vermelho com três vírgulas girando te encarou no escuro. Você piscou... e acordou três dias depois, sem saber o que aconteceu.',
+  '☁️ Dois vultos de manto preto com nuvens vermelhas atravessaram a rua em silêncio. Até os cachorros pararam de latir até eles sumirem.',
+  '🦊 No meio da noite, um rugido de raposa ecoou e nove caudas de chakra laranja riscaram o céu. Alguém, em algum lugar, perdeu o controle.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -2124,6 +2129,10 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🐉 Sou o capitão dos Sete Pecados Capitais, dono de uma taverna ambulante e meu pecado é a Ira. Quem sou eu? (Nanatsu no Taizai)', respostas: ['meliodas'], dica: 'Ele devolve qualquer ataque com o Full Counter e carrega uma espada quebrada.' },
   { texto: '☀️ De dia sou o mais forte de todos e meu pecado é o Orgulho; de noite, viro um homem tímido e fraco. Quem sou eu? (Nanatsu no Taizai)', respostas: ['escanor'], dica: 'Ele pergunta: quem decidiu isso?' },
   { texto: '🐷 Sou o porquinho falante que limpa os restos da taverna Chapéu de Javali e me acho o capitão da limpeza. Quem sou eu? (Nanatsu no Taizai)', respostas: ['hawk'], dica: 'Nome de gavião em inglês, mas é um porco.' },
+  // 🍥 Naruto Shippuden
+  { texto: '🍥 Carrego dentro de mim a Raposa de Nove Caudas e mesmo assim jurei virar Hokage pra todo mundo me reconhecer. Quem sou eu? (Naruto Shippuden)', respostas: ['naruto', 'naruto uzumaki'], dica: 'Ele ama ramen do Ichiraku e grita dattebayo.' },
+  { texto: '☁️ Qual organização de ninjas renegados usa manto preto com nuvens vermelhas e caça os Jinchuuriki? (Naruto Shippuden)', respostas: ['akatsuki', 'a akatsuki'], dica: 'Começa com A e o líder se chama Pain.' },
+  { texto: '👁️ Como se chama o olho vermelho herdado pelo clã Uchiha, que copia técnicas e prevê movimentos? (Naruto Shippuden)', respostas: ['sharingan'], dica: 'Começa com S e tem três vírgulas girando.' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3350,6 +3359,11 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Cavaleiros sagrados cercaram a taverna lá fora, gritando que os Sete Pecados estão presos. Um porquinho falante corre em círculos pedindo calma.', opcoes: ['⚔️ Sair pra lutar com os cavaleiros', '🐷 Esconder-se atrás do balcão com o Hawk'] },
     { texto: 'O sol do meio-dia queimou o céu e um homem gigante de machado dourado desceu a colina. Os cavaleiros tremeram: ele chegou.', opcoes: ['☀️ Ficar atrás do Escanor', '🐉 Pedir pro Meliodas usar o Full Counter'] },
   ] },
+  { titulo: '🍥 *A VILA OCULTA DA FOLHA* — Naruto Shippuden', passos: [
+    { texto: 'Você chegou aos portões de Konoha ao amanhecer. À esquerda, o cheiro de ramen do Ichiraku; à direita, a Floresta da Morte sussurra com bichos grandes demais.', opcoes: ['🍜 Comer um ramen no Ichiraku', '🌲 Entrar na Floresta da Morte'] },
+    { texto: 'Um ninja mascarado te observa do telhado com um olho vermelho girando. Na montanha, os rostos dos Hokages parecem olhar de volta pra você.', opcoes: ['👁️ Encarar o olho vermelho', '🏔️ Subir até os rostos dos Hokages'] },
+    { texto: 'O céu escurece: vultos de manto com nuvens vermelhas cercam a vila e uma voz ecoa — "conheça a dor". Um garoto loiro surge num clarão laranja ao seu lado.', opcoes: ['🍥 Lutar ao lado do Naruto', '☁️ Fugir dos mantos da Akatsuki'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -3739,6 +3753,9 @@ const EFEITOS_CURSED = [
   // 🎌 Nanatsu no Taizai
   { nome: '☀️ Sunshine do Escanor', texto: 'O sol do meio-dia te escolheu por um minuto e a força do Orgulho correu nas suas veias.', tipo: 'ganha', acao: 'xp', valor: 450 },
   { nome: '🍽️ Comida do Meliodas', texto: 'Você provou a comida do capitão. Sobreviveu, mas pagou caro no curandeiro — e na dignidade.', tipo: 'perde', valor: 1500 },
+  // 🍥 Naruto Shippuden
+  { nome: '🍜 Ramen do Ichiraku', texto: 'Um tigelaço de ramen do velho Teuchi, o melhor de Konoha. Você sai de lá renovado e pronto pra virar Hokage.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '👁️ Genjutsu do Tsukuyomi', texto: 'Você olhou nos olhos do Itachi. Foram 72 horas de tortura dentro da ilusão — no mundo real, só um segundo. O corpo não esquece.', tipo: 'perde', acao: 'dano', valor: 1 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -4095,6 +4112,9 @@ const CHEFES_ANOMALIA = [
   // 🎌 Nanatsu no Taizai
   { nome: '🧪 Hendrickson, o Grão-Mestre Corrompido', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '⚔️ Quem Derrubou o Grão-Mestre', nivel: 11, amaldicoado: true },
   { nome: '🌑 Estarossa, o Mandamento do Amor', hp: 232, danoMin: 16, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '💔 Coração que Não Odiou', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🍥 Naruto Shippuden
+  { nome: '🐍 Orochimaru, a Serpente Sannin', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '🐍 Quem Escapou da Serpente', nivel: 11, amaldicoado: true },
+  { nome: '🌀 Pain, o Deus que Destruiu Konoha', hp: 232, danoMin: 16, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '🌀 Quem Sobreviveu ao Shinra Tensei', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -26320,6 +26340,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🍥 NARUTO SHIPPUDEN chegou na anomalia! Classes novas no #rolarclasse: Sakura, Kakashi, Sasuke, Itachi, Naruto (Jinchuuriki da Kurama) e *Madara Uchiha MÍTICO* (Susanoo Perfeito reflete o dano)! Armas drop novas: Kusanagi do Sasuke, Espada de Totsuka do Itachi e o Manto da Akatsuki — e chefes Orochimaru e Pain, o Deus que Destruiu Konoha, no #chefe e nas #ondas! Acontecimentos, enigmas, labirinto da Vila Oculta da Folha e cursed do Tsukuyomi também entraram 👁️' },
           { data: '2026-12-15', texto: '✋👻 Mestre ou mãe falou *chega* citando/marcando eu ou o Haru, a briga/discussão dos irmãos para NA HORA — resposta atrasada é cancelada e só quem foi citado/marcado confirma que parou!' },
           { data: '2026-12-15', texto: '⚔️🔥 #pvp ÉPICO e valendo *50.000 moedas* pro vencedor! Agora o duelo tem anúncio de entrada dos lutadores, frases de impacto nos críticos e golpes fortes, susto quando alguém fica por um fio e FINALIZAÇÃO épica no golpe final — narração variada, sem repetir! Prêmio com anti-farm: até *3 prêmios pagos por dia* por pessoa e só *1 por dia vencendo o mesmo oponente* (revanche vale XP e honra). Desafia: *#pvp @pessoa* 👻' },
           { data: '2026-12-15', texto: '👁️ Checagem do Haru agora é SÓ quando o mestre ou a mãe pede! Nada de aviso automático de 6 em 6 horas nem alerta sozinho — quer saber se ele tá online, pergunta "Haru tá online?" ou usa *#irmaoonline* que eu checo de verdade na hora 👻' },
