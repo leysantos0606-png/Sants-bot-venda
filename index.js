@@ -142,6 +142,7 @@ import {
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
   tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
   efeitosHabilidadeClasse, bonusHabilidadeClasse, textoHabilidadeClasse,
+  RACAS_RPG, ESTAGIOS_RACA, racaDoJogador, bonusRaca, encontrarRaca, textoRacasRpg, textoBonusRaca,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -4284,6 +4285,8 @@ function protecaoEfeitoChefe(jog, { consumirSal = true, efeito = null } = {}) {
     if (jog.classe === 'necromante' && Math.random() < 0.45) return '🖤 Um *soldado das sombras* se jogou na frente e interceptou o efeito pelo Monarca!';
     const anulacursed = bonusHabilidadeClasse(jog, 'anulacursed');
     if (anulacursed > 0 && Math.random() * 100 < anulacursed) return '✊ Seu *Imagine Breaker* tocou o efeito... e ele simplesmente deixou de existir!';
+    const anulaRaca = bonusRaca(jog, 'anulacursed');
+    if (anulaRaca > 0 && Math.random() * 100 < anulaRaca) { const rj = racaDoJogador(jog); return `${rj.raca.emoji} Seu sangue de *${rj.nomeEstagio}* devorou o efeito antes dele te pegar!`; }
     if (bonusOuroLendario(jog).anulaCursed) return '👑 Seu *Amuleto de Ouro Puro* brilhou e cancelou o efeito!';
     const mit = bonusMiticosExclusivos(jog);
     if (mit.anulaCursed > 0 && Math.random() < mit.anulaCursed) return `${mit.nomes.join(' + ')} destruiu o efeito antes dele te pegar!`;
@@ -4652,7 +4655,7 @@ function executarTurnoOndas(jog, est, acao) {
     if (mitOd.danoOndas > 0) dano += mitOd.danoOndas;
     if (auraAtiva(jog)?.danoChefe) dano += auraAtiva(jog).danoChefe;
     dano += bonusEquipRpgAnomalia(jog).danoChefe;
-    const habDano = bonusHabilidadeClasse(jog, 'dano');
+    const habDano = bonusHabilidadeClasse(jog, 'dano') + bonusRaca(jog, 'dano');
     if (habDano > 0) dano += Math.round(dano * habDano / 100);
     let notaEfeitoOd = '';
     if (estadoHabOd.efeitos.medo && Math.random() < 0.4) { dano = pets.dano; notaEfeitoOd = '\n😱 Você travou de *MEDO* e perdeu o golpe! Só seus pets atacaram.'; }
@@ -4697,7 +4700,7 @@ function executarTurnoOndas(jog, est, acao) {
   }
   let danoCausadoOd = 0;
   if (est.inimigo.hp > 0 && est.hpJog > 0) {
-    const habEsquiva = bonusHabilidadeClasse(jog, 'esquiva');
+    const habEsquiva = Math.min(75, bonusHabilidadeClasse(jog, 'esquiva') + bonusRaca(jog, 'esquiva'));
     const esquivaPetOd = esquivaPetsBatalha(jog);
     if (estadoHabOd.chefePerdeTurno) { estadoHabOd.chefePerdeTurno = false; texto += `\n🎩 ${est.inimigo.nome} travou e *perdeu o ataque*!`; }
     else if (habEsquiva > 0 && Math.random() < habEsquiva / 100) {
@@ -4707,7 +4710,7 @@ function executarTurnoOndas(jog, est, acao) {
       const multFuriaOd = multiplicadorFuriaChefe(estadoHabOd, est.inimigo.hp, est.inimigo.hpMax);
       if (multFuriaOd > 1) { danoIni = Math.round(danoIni * multFuriaOd); if (!estadoHabOd.furiaAvisada) { estadoHabOd.furiaAvisada = true; texto += `\n🔥 *FÚRIA!* ${est.inimigo.nome} tá quase caindo e bateu *50% mais forte*!`; } }
       danoIni = Math.max(1, danoIni - Math.floor(stats.defesa * 0.35));
-      const habReducao = bonusHabilidadeClasse(jog, 'reducao');
+      const habReducao = Math.min(70, bonusHabilidadeClasse(jog, 'reducao') + bonusRaca(jog, 'reducao'));
       if (habReducao > 0) danoIni = Math.max(1, Math.round(danoIni * (1 - habReducao / 100)));
       if (acao === '2') danoIni = Math.max(1, Math.floor(danoIni * 0.3));
       if (estadoHabOd.chefeFraco) { danoIni = Math.max(1, Math.round(danoIni * estadoHabOd.chefeFraco)); estadoHabOd.chefeFraco = 0; }
@@ -4724,7 +4727,7 @@ function executarTurnoOndas(jog, est, acao) {
         texto += `\n⚫ *Reflexão de Vetores!* O golpe voltou pra ${est.inimigo.nome}: *-${refletido} HP*!`;
       }
     }
-    const habRegen = Math.round(bonusHabilidadeClasse(jog, 'regen') * multCuraOd);
+    const habRegen = Math.round((bonusHabilidadeClasse(jog, 'regen') + bonusRaca(jog, 'regen')) * multCuraOd);
     if (habRegen > 0 && est.hpJog > 0) {
       est.hpJog = Math.min(est.hpMax, est.hpJog + habRegen);
       texto += `\n💚 Sua habilidade regenerou *${habRegen} HP*!`;
@@ -8730,6 +8733,7 @@ async function cardStatusRpg(jog, nomeJogador) {
   const semEmoji = (x) => String(x || '').replace(/(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)/gu, '').replace(/\s+/g, ' ').trim();
   const stats = estatisticasRpg(jog);
   const classe = jog.classe && CLASSES_RPG[jog.classe];
+  const racaCard = racaDoJogador(jog);
   const aura = auraAtiva(jog);
   const arma = jog.equipamentos?.arma && LOJA_RPG[jog.equipamentos.arma];
   const cores = { comum: '#9ca3af', incomum: '#22c55e', raro: '#3b82f6', epico: '#a855f7', lendario: '#f59e0b', mitico: '#ec4899' };
@@ -8746,7 +8750,7 @@ async function cardStatusRpg(jog, nomeJogador) {
     return `<g transform="translate(${x} 250)"><circle cx="65" cy="65" r="60" fill="#1f2937" stroke="${cor}" stroke-width="4"/>${img ? `<clipPath id="st-${id}"><circle cx="65" cy="65" r="56"/></clipPath><image href="data:image/jpeg;base64,${img.toString('base64')}" x="9" y="9" width="112" height="112" clip-path="url(#st-${id})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="65" y="86" text-anchor="middle" font-size="56" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc((nomeLimpo[0] || 'P').toUpperCase())}</text>`}<text x="65" y="152" text-anchor="middle" font-size="19" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 15))}</text><text x="65" y="176" text-anchor="middle" font-size="17" fill="${cor}" font-family="sans-serif">Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' SHINY' : ''}</text></g>`;
   }).join('');
   const linha = (y, rotulo, valor, cor = '#ffffff') => `<text x="320" y="${y}" font-size="26" fill="#9ca3af" font-family="sans-serif">${rotulo}</text><text x="490" y="${y}" font-size="28" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(valor)}</text>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="88" text-anchor="middle" font-size="42" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="6">STATUS</text><circle cx="175" cy="300" r="105" fill="#111827" stroke="${corClasse}" stroke-width="6"/><text x="175" y="268" text-anchor="middle" font-size="26" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">NIVEL</text><text x="175" y="348" text-anchor="middle" font-size="84" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${stats.nivel}</text><text x="175" y="465" text-anchor="middle" font-size="34" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 18))}</text><text x="175" y="508" text-anchor="middle" font-size="24" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${esc(classe ? semEmoji(classe.nome) : 'sem classe')}</text><text x="175" y="540" text-anchor="middle" font-size="20" fill="#9ca3af" font-family="sans-serif">${esc(classe ? semEmoji(textoRaridade(classe.raridade)).toUpperCase() : '#rolarclasse')}</text>${linha(235, 'HP / Mana', `${stats.hpMax} / ${stats.manaMax}`)}${linha(290, 'Ataque', String(stats.ataque))}${linha(345, 'Defesa', String(stats.defesa))}${linha(400, 'Critico', `${stats.critico}%`)}${linha(470, 'Aura', aura ? semEmoji(aura.nome).slice(0, 22) : 'nenhuma')}${linha(525, 'Espada', arma ? semEmoji(arma.nome).slice(0, 22) : 'nenhuma')}${linha(595, 'Moedas', (jog.moedas || 0).toLocaleString('pt-BR'), '#fde68a')}${linha(650, 'Gold', (jog.gold || 0).toLocaleString('pt-BR'), '#fbbf24')}<text x="955" y="215" text-anchor="middle" font-size="24" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">PETS EM USO</text>${petsSvg}<text x="955" y="540" text-anchor="middle" font-size="21" fill="#6b7280" font-family="sans-serif">#pet pra ver de perto</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="88" text-anchor="middle" font-size="42" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="6">STATUS</text><circle cx="175" cy="300" r="105" fill="#111827" stroke="${corClasse}" stroke-width="6"/><text x="175" y="268" text-anchor="middle" font-size="26" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">NIVEL</text><text x="175" y="348" text-anchor="middle" font-size="84" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${stats.nivel}</text><text x="175" y="465" text-anchor="middle" font-size="34" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 18))}</text><text x="175" y="508" text-anchor="middle" font-size="24" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${esc(classe ? semEmoji(classe.nome) : 'sem classe')}</text><text x="175" y="540" text-anchor="middle" font-size="20" fill="#9ca3af" font-family="sans-serif">${esc(classe ? semEmoji(textoRaridade(classe.raridade)).toUpperCase() : '#rolarclasse')}</text><text x="175" y="578" text-anchor="middle" font-size="22" font-weight="bold" fill="#e9d5ff" font-family="sans-serif">${esc(racaCard ? semEmoji(racaCard.nomeEstagio).slice(0, 24) : 'sem raca')}</text><text x="175" y="606" text-anchor="middle" font-size="18" fill="#9ca3af" font-family="sans-serif">${esc(racaCard ? `RACA ESTAGIO ${racaCard.estagio}/4` : '#racas')}</text>${linha(235, 'HP / Mana', `${stats.hpMax} / ${stats.manaMax}`)}${linha(290, 'Ataque', String(stats.ataque))}${linha(345, 'Defesa', String(stats.defesa))}${linha(400, 'Critico', `${stats.critico}%`)}${linha(470, 'Aura', aura ? semEmoji(aura.nome).slice(0, 22) : 'nenhuma')}${linha(525, 'Espada', arma ? semEmoji(arma.nome).slice(0, 22) : 'nenhuma')}${linha(595, 'Moedas', (jog.moedas || 0).toLocaleString('pt-BR'), '#fde68a')}${linha(650, 'Gold', (jog.gold || 0).toLocaleString('pt-BR'), '#fbbf24')}<text x="955" y="215" text-anchor="middle" font-size="24" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">PETS EM USO</text>${petsSvg}<text x="955" y="540" text-anchor="middle" font-size="21" fill="#6b7280" font-family="sans-serif">#pet pra ver de perto</text></svg>`;
   return svgParaPng(svg, 'status');
 }
 
@@ -9228,6 +9232,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       arma: /espada|\barma\b|katana|lamina(?! da entidade)/.test(t),
       aura: /\bauras?\b/.test(t),
       classe: /\bclasse|accelerator|krampus|necromante|monarca das sombras|rolar/.test(t),
+      raca: /\bracas?\b|demonio|vampiro|lobisomem|elfo|ghoul|slime|oni|kitsune|anjo caido|dragao|\borc\b|heroi lendario|chefe de guerra|evoluir|evolucao|lorde demonio|rei demonio/.test(t),
       exclusivo: /exclusiv|coroa do rei|lamina da entidade|dragao sombrio|unico no mundo|item mais forte|mais forte do jogo/.test(t),
       ondas: /\bondas?\b/.test(t),
       chefe: /\bchefe\b|\bboss\b|chefao|magia negra|necromancia|habilidade do chefe|habilidade do pet|efeito negativo|dreno|vampirismo|furia do chefe|congelado|envenenado|queimando/.test(t),
@@ -9249,9 +9254,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     for (const entrada of Object.entries(LOJA_RPG)) checarCitados(entrada[1].nome, linhaEquipIA(entrada));
     for (const [id, a] of Object.entries(AURAS)) checarCitados(a.nome, `- ${a.nome} (${fmtMoedasIA(a.preco)}, em #auras/#aura): ${a.desc}`);
     for (const c of Object.values(CLASSES_RPG)) checarCitados(c.nome, `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}, classe só por #rolarclasse): HP ${c.hp}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`);
+    for (const r of Object.values(RACAS_RPG)) checarCitados(r.nome, `- ${r.emoji} Raça ${r.nome} (${RARIDADE_IA[r.raridade]}, #raca ${r.nome.toLowerCase()}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}`);
     const pergunta = /\?|qual|melhor|devo|vale|recomend|quanto|combo|build|como|onde|compensa|e (o|a|esse|essa|ele|ela)\b|com \d/.test(t);
     const algumTopico = Object.values(topicos).some(Boolean) || citados.length > 0;
-    const topicoHistorico = /pet|armadura|espada|aura|classe|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv/.test(histRecente);
+    const topicoHistorico = /pet|armadura|espada|aura|classe|raca|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv/.test(histRecente);
     const perguntaJogo = pergunta || /\b(boa|bom|forte|fraco|melhor|pior|vale|compensa|recomend|devo|qual|quanto|como|onde|combo|build)\b/.test(t);
     if (algumTopico && !perguntaJogo && !citados.length) return '';
     if (!algumTopico && !(pergunta && topicoHistorico && t.length <= 40)) return '';
@@ -9259,10 +9265,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     if (!algumTopico && topicoHistorico) {
       topicos.pet = /pet/.test(histRecente); topicos.armadura = /armadura/.test(histRecente);
       topicos.arma = /espada/.test(histRecente); topicos.aura = /aura/.test(histRecente);
-      topicos.classe = /classe/.test(histRecente); topicos.ondas = /ondas/.test(histRecente);
+      topicos.classe = /classe/.test(histRecente); topicos.raca = /raca/.test(histRecente); topicos.ondas = /ondas/.test(histRecente);
       topicos.loja = true; topicos.combo = /combo|melhor/.test(histRecente);
     }
-    const especifico = topicos.pet || topicos.armadura || topicos.arma || topicos.aura || topicos.classe
+    const especifico = topicos.pet || topicos.armadura || topicos.arma || topicos.aura || topicos.classe || topicos.raca
       || topicos.exclusivo || citados.length > 0 || topicos.ondas || topicos.chefe || topicos.enigma || topicos.labirinto || topicos.lendaria;
     // Pergunta ampla ("melhor combo", "o que compro?") leva todas as seções;
     // pergunta específica ("melhor pet") leva só a dela, sem truncar o resto.
@@ -9279,7 +9285,8 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const eq = jog.equipamentos || {};
       const nomeEq = (id) => (id && LOJA_RPG[id] ? LOJA_RPG[id].nome : 'nenhum');
       const ativos = (jog.anomaliaLoja?.petsAtivos || []).map((id) => LOJA_ANOMALIA.find((i) => i.id === id)?.nome).filter(Boolean);
-      linhas.push(`QUEM PERGUNTA (dados reais dela agora): saldo ${fmtMoedasIA(jog.moedas)} e ${(jog.gold || 0).toLocaleString('pt-BR')} Gold, nível ${nivelRpg(jog.xp || 0)}, classe ${classeAtual ? `${classeAtual.emoji} ${classeAtual.nome}` : 'nenhuma ainda'}, pets em uso: ${ativos.join(', ') || 'nenhum'} (tem ${petsQueTem.size} no total), arma ${nomeEq(eq.arma)}, armadura ${nomeEq(eq.armadura)}, acessório ${nomeEq(eq.acessorio)}, aura ${jog.auraAtiva && AURAS[jog.auraAtiva] ? AURAS[jog.auraAtiva].nome : 'nenhuma'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
+      const racaAtualIA = racaDoJogador(jog);
+      linhas.push(`QUEM PERGUNTA (dados reais dela agora): saldo ${fmtMoedasIA(jog.moedas)} e ${(jog.gold || 0).toLocaleString('pt-BR')} Gold, nível ${nivelRpg(jog.xp || 0)}, classe ${classeAtual ? `${classeAtual.emoji} ${classeAtual.nome}` : 'nenhuma ainda'}, raça ${racaAtualIA ? `${racaAtualIA.raca.emoji} ${racaAtualIA.nomeEstagio} (estágio ${racaAtualIA.estagio}/4)` : 'nenhuma ainda (1ª escolha grátis em #racas)'}, pets em uso: ${ativos.join(', ') || 'nenhum'} (tem ${petsQueTem.size} no total), arma ${nomeEq(eq.arma)}, armadura ${nomeEq(eq.armadura)}, acessório ${nomeEq(eq.acessorio)}, aura ${jog.auraAtiva && AURAS[jog.auraAtiva] ? AURAS[jog.auraAtiva].nome : 'nenhuma'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
     } else if (orcamento) {
       linhas.push(`Orçamento citado por quem pergunta: ${fmtMoedasIA(orcamento)}. Recomende o melhor que cabe nisso.`);
     }
@@ -9298,6 +9305,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     if (topicos.exclusivo || geral) {
       const exc = LOJA_ANOMALIA.filter((i) => i.unico).sort((a, b) => b.preco - a.preco);
       linhas.push(`EXCLUSIVOS MÍTICOS ÚNICOS (os itens mais fortes do jogo, acima de qualquer pet; na #lojaanomalia):\n${exc.map((it) => `${linhaItemLojaIA(it)} [${donoExclusivoAnomalia(it).replace(/@\d+/g, 'alguém')}]`).join('\n')}`);
+    }
+    if (topicos.raca || geral) {
+      const racasIA = Object.values(RACAS_RPG).sort((a, b) => b.precoTroca - a.precoTroca);
+      linhas.push(`RAÇAS (a pessoa ESCOLHE a raça em #racas/#raca <nome> — 1ª escolha GRÁTIS, trocar paga o preço da nova e volta pro estágio 1; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus; teto é REI DEMÔNIO e equivalentes, acima do Lorde; bônus valem em stats, dano/redução/esquiva/regen no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}, trocar: ${fmtMoedasIA(r.precoTroca)}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}`).join('\n')}`);
     }
     if (topicos.classe || topicos.ondas || topicos.chefe || geral) {
       const rank = { mitico: 5, lendario: 4, epico: 3, raro: 2, incomum: 1, comum: 0 };
@@ -9352,7 +9363,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const faixaColetaIA = (tabela) => tabela.map((f) => `${f.raridade} ${String(f.peso).replace('.', ',')}% (${f.moedas[0].toLocaleString('pt-BR')}–${f.moedas[1].toLocaleString('pt-BR')} moedas, ${f.xp} XP, Gold ${Math.round(f.goldChance * 100)}% de ${f.gold[0].toLocaleString('pt-BR')}–${f.gold[1].toLocaleString('pt-BR')})`).join('; ');
       linhas.push(`PESCAR/MINERAR (#pescar a cada 30 min, #minerar a cada 45 min; valores BASE, sem bônus): #pescar — ${faixaColetaIA(TABELA_PESCA)}. #minerar — ${faixaColetaIA(TABELA_MINERACAO)}. Profissão pescador dá +50% de moedas no #pescar e minerador +50% no #minerar (trocar de profissão espera 24h); vara/picareta +50% cada; fim de semana +50% nas moedas.`);
     }
-    linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #classes/#rolarclasse, #menuanomalia (moedas) e #menugold (Gold).');
+    linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     while (linhas.length > 2 && linhas.join('\n\n').length > 7500) linhas.splice(linhas.length - 2, 1);
     return linhas.join('\n\n').slice(0, 8000);
   } catch (e) {
@@ -14968,7 +14979,7 @@ async function iniciar() {
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
         // Habilidade da classe: +dano e execução (chefe com pouco HP toma mais dano).
-        const habDanoCh = bonusHabilidadeClasse(jogCh, 'dano');
+        const habDanoCh = bonusHabilidadeClasse(jogCh, 'dano') + bonusRaca(jogCh, 'dano');
         if (danoCh > 0 && habDanoCh > 0) { const addHabD = Math.round(danoCh * habDanoCh / 100); danoCh += addHabD; textoCh += ` ✨ Sua habilidade somou +${addHabD} de dano!`; }
         const habExecCh = efeitosHabilidadeClasse(jogCh).find((e) => e.tipo === 'execucao');
         if (danoCh > 0 && habExecCh && chf.hpBoss > 0 && chf.hpBoss / (chf.bossHpTotal || chf.boss.hp) <= (habExecCh.limiar || 25) / 100) { const addHabE = Math.round(danoCh * (habExecCh.valor || 50) / 100); danoCh += addHabE; textoCh += ` 💀 *${CLASSES_RPG[jogCh.classe]?.habilidade || 'Execução'}!* +${addHabE} de dano!`; }
@@ -15000,7 +15011,7 @@ async function iniciar() {
           else if (chf.boss.membros && tCh === '2' && Math.random() < 0.4) { textoCh += `\n🪚 Você cortou a perna dele — o chefe ficou atordoado e não revidou!`; }
           else if (tCh === '2' && Math.random() < 0.5) { textoCh += `\n💨 Você foi rápido demais — o chefe errou o ataque!`; }
           else {
-            const habEsquivaCh = bonusHabilidadeClasse(jogCh, 'esquiva');
+            const habEsquivaCh = Math.min(75, bonusHabilidadeClasse(jogCh, 'esquiva') + bonusRaca(jogCh, 'esquiva'));
             if (habEsquivaCh > 0 && Math.random() < habEsquivaCh / 100) { textoCh += `\n💨 Você desviou do golpe do chefe!`; }
             else if (esquivaPetCh) { textoCh += esquivaPetCh; }
             else {
@@ -15008,7 +15019,7 @@ async function iniciar() {
               const multFuriaCh = multiplicadorFuriaChefe(estadoHabCh, chf.hpBoss, chf.bossHpTotal || chf.boss.hp);
               if (multFuriaCh > 1) { danoBoss = Math.round(danoBoss * multFuriaCh); if (!estadoHabCh.furiaAvisada) { estadoHabCh.furiaAvisada = true; textoCh += `\n🔥 *FÚRIA!* O chefe tá quase caindo e bateu *50% mais forte*!`; } }
               if (bEqCh.reducaoChefe > 0) { danoBoss = Math.max(1, danoBoss - bEqCh.reducaoChefe); textoCh += ` 🛡️ Sua ${bEqCh.nomeArmadura} absorveu parte do golpe!`; }
-              const habReducaoCh = bonusHabilidadeClasse(jogCh, 'reducao');
+              const habReducaoCh = Math.min(70, bonusHabilidadeClasse(jogCh, 'reducao') + bonusRaca(jogCh, 'reducao'));
               if (habReducaoCh > 0) { danoBoss = Math.max(1, Math.round(danoBoss * (1 - habReducaoCh / 100))); textoCh += ` ✨ Sua habilidade reduziu o dano!`; }
               if (temPetAtivoAnomalia(jogCh, 'sombra-eterna')) { const absorvidoSombraCh = Math.floor(danoBoss * 0.25); if (absorvidoSombraCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoSombraCh); textoCh += ` 👤 Sua *Sombra Eterna* absorveu *${absorvidoSombraCh}* do golpe do chefe!`; } }
               if (mitCh.absorcao > 0) { const absorvidoMitCh = Math.floor(danoBoss * mitCh.absorcao); if (absorvidoMitCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoMitCh); textoCh += ` ${mitCh.nomes.join(' + ')} absorveu *${absorvidoMitCh}* do golpe do chefe!`; } }
@@ -15028,7 +15039,7 @@ async function iniciar() {
         // Habilidade da classe: regeneração por rodada (só enquanto os dois estão de pé).
         if (LOJA_RPG[jogCh.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboCh = Math.max(1, Math.round(8 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboCh); textoCh += `\n🩸 Sua ${LOJA_RPG[jogCh.equipamentos.arma].nome} roubou vida do chefe (+${rouboCh} HP)!`; }
         if (temLojaAnomalia(jogCh, 'exclusivos', 'lamina') && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboLamCh = Math.max(1, Math.round(15 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboLamCh); textoCh += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue do chefe (+${rouboLamCh} HP)!`; }
-        const habRegenCh = Math.round(bonusHabilidadeClasse(jogCh, 'regen') * multCuraCh);
+        const habRegenCh = Math.round((bonusHabilidadeClasse(jogCh, 'regen') + bonusRaca(jogCh, 'regen')) * multCuraCh);
         if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
         // Habilidade do chefe (magia negra/maldicao/medo/dreno/escudo/
         // regeneracao) + tick dos efeitos ativos. Substitui a aura antiga
@@ -15154,6 +15165,7 @@ async function iniciar() {
           if (temPetAtivoAnomalia(jogF, 'ranga')) chanceFinal += bonusPetAnomalia(jogF, 'ranga', 0.18);
           if (temPetAtivoAnomalia(jogF, 'puck')) chanceFinal += bonusPetAnomalia(jogF, 'puck', 0.12);
           chanceFinal += bonusEquipRpgAnomalia(jogF).finalBom;
+          chanceFinal += bonusRaca(jogF, 'finalBom') / 100;
           chanceFinal = Math.min(0.95, chanceFinal);
         } catch {}
         if (Math.random() < chanceFinal) {
@@ -15209,6 +15221,8 @@ async function iniciar() {
             if (auraAtiva(jogEn)?.enigma) premio += auraAtiva(jogEn).enigma;
             const habEnigma = bonusHabilidadeClasse(jogEn, 'enigma');
             if (habEnigma > 0) { const extraHabEn = Math.round(premio * habEnigma / 100); premio += extraHabEn; notaMaldEn += `\n⭐ Sua habilidade de classe leu a resposta antes: +${extraHabEn.toLocaleString('pt-BR')} moedas (+${habEnigma}% no enigma)!`; }
+            const habEnigmaRaca = bonusRaca(jogEn, 'enigma');
+            if (habEnigmaRaca > 0) { const extraRacaEn = Math.round(premio * habEnigmaRaca / 100); premio += extraRacaEn; const rjEn = racaDoJogador(jogEn); notaMaldEn += `\n${rjEn.raca.emoji} Seu sangue de *${rjEn.nomeEstagio}* farejou a resposta: +${extraRacaEn.toLocaleString('pt-BR')} moedas (+${habEnigmaRaca}% no enigma)!`; }
             if (temLojaAnomalia(jogEn, 'exclusivos', 'abobora')) premio += 1500;
             const mitEn = bonusMiticosExclusivos(jogEn);
             if (temLojaAnomalia(jogEn, 'exclusivos', 'cristal')) premio += 300;
@@ -17051,7 +17065,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         const ouroLendAn = bonusOuroLendario(jogAn);
-        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + (temPetAtivoAnomalia(jogAn, 'sombra-eterna') ? bonusPetAnomalia(jogAn, 'sombra-eterna', 0.05) : 0) + (temPetAtivoAnomalia(jogAn, 'mini-sants') ? bonusPetAnomalia(jogAn, 'mini-sants', 0.04) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0) + (auraAtiva(jogAn)?.lendaria || 0) + mitAn.lendariaChance);
+        let chanceLendAn = Math.min(0.99, ((lojaAn.consumiveis.passe || 0) > 0 ? 1 : ((lojaAn.consumiveis.olho || 0) > 0 ? 0.25 : 0.05)) + (temPetAtivoAnomalia(jogAn, 'herobrine') ? bonusPetAnomalia(jogAn, 'herobrine', 0.04) : 0) + (temPetAtivoAnomalia(jogAn, 'olho-vazio') ? bonusPetAnomalia(jogAn, 'olho-vazio', 0.03) : 0) + (temPetAtivoAnomalia(jogAn, 'sombra-eterna') ? bonusPetAnomalia(jogAn, 'sombra-eterna', 0.05) : 0) + (temPetAtivoAnomalia(jogAn, 'mini-sants') ? bonusPetAnomalia(jogAn, 'mini-sants', 0.04) : 0) + bonusHabilidadeClasse(jogAn, 'lendaria') / 100 + bonusRaca(jogAn, 'lendaria') / 100 + ouroLendAn.lendaria / 100 + (temLojaAnomalia(jogAn, 'exclusivos', 'olho-juizo') ? 0.05 : 0) + (auraAtiva(jogAn)?.lendaria || 0) + mitAn.lendariaChance);
         if (Math.random() < chanceLendAn) {
           if ((lojaAn.consumiveis.passe || 0) > 0) lojaAn.consumiveis.passe--;
           else if ((lojaAn.consumiveis.olho || 0) > 0) lojaAn.consumiveis.olho--;
@@ -17117,6 +17131,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const jogEf0 = jogadorRpg(RPG, remetente);
           if (ef.tipo === 'perde') {
             if (bonusHabilidadeClasse(jogEf0, 'anulacursed') > 0 && Math.random() * 100 < bonusHabilidadeClasse(jogEf0, 'anulacursed')) { anuladoEf = '\n✊ Seu *Imagine Breaker* tocou a maldição... e ela simplesmente deixou de existir!'; apagarPendenteAnomalia(maldicoesAtivas, chatId, remetente, remetenteAlt, chaveEn); }
+            else if (bonusRaca(jogEf0, 'anulacursed') > 0 && Math.random() * 100 < bonusRaca(jogEf0, 'anulacursed')) { const rjEf = racaDoJogador(jogEf0); anuladoEf = `\n${rjEf.raca.emoji} Seu sangue de *${rjEf.nomeEstagio}* devorou a maldição antes dela te tocar!`; }
             else if (bonusOuroLendario(jogEf0).anulaCursed) { anuladoEf = '\n👑 Seu *Amuleto de Ouro Puro* brilhou e anulou a maldição!'; }
             else if (bonusMiticosExclusivos(jogEf0).anulaCursed > 0 && Math.random() < bonusMiticosExclusivos(jogEf0).anulaCursed) anuladoEf = `\n${bonusMiticosExclusivos(jogEf0).nomes.join(' + ')} destruiu a maldição antes dela te tocar!`;
             else if (temPetAtivoAnomalia(jogEf0, 'sombra-eterna') && Math.random() < Math.min(0.95, bonusPetAnomalia(jogEf0, 'sombra-eterna', 0.75))) anuladoEf = '\n👤 Sua *Sombra Eterna* engoliu a maldição inteira... e arrotou trevas!';
@@ -18733,7 +18748,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','evoluirraca','evoluirraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','diariosants','girias','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -18789,7 +18804,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const nomeStatus = alvo === remetente ? String(msg.pushName || 'jogador') : `@${alvo.split('@')[0]}`;
           const imgStatus = await cardStatusRpg(jogador, nomeStatus).catch(() => null);
           if (imgStatus) {
-            await sock.sendMessage(chatId, { image: imgStatus, caption: `🏮 *Status de ${nomeStatus}* — classe, aura, espada e pets em uso.\n📜 Missões de hoje: #missoes · 🐾 Pets: #pet`, mentions: [alvo] }, { quoted: msg });
+            await sock.sendMessage(chatId, { image: imgStatus, caption: `🏮 *Status de ${nomeStatus}* — classe, raça, aura, espada e pets em uso.\n📜 Missões de hoje: #missoes · 🐾 Pets: #pet`, mentions: [alvo] }, { quoted: msg });
             await responder(textoStatus, { mentions: [alvo, jogador.relacionamento?.parceiro].filter(Boolean) });
           } else {
             await responder(textoStatus, { mentions: [alvo, jogador.relacionamento?.parceiro].filter(Boolean) });
@@ -18915,6 +18930,67 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           guardadas.push(idClasse);
           salvarRpgAgora();
           await responder(`✅ ${CLASSES_RPG[idClasse].emoji} *${CLASSES_RPG[idClasse].nome}* restaurada e guardada pra @${alvo.split('@')[0]}! Ela troca com #trocarclasse.`, { mentions: [alvo] });
+          return;
+        }
+        if (['racas', 'raças', 'minharaca', 'minharaça'].includes(comando)) {
+          await responder(textoRacasRpg(jogadorRpg(RPG, remetente)));
+          return;
+        }
+        if (['raca', 'raça'].includes(comando)) {
+          const jog = jogadorRpg(RPG, remetente);
+          const argBruto = (args || []).join(' ').trim();
+          const confirmar = /\bconfirmar\b/i.test(argBruto);
+          const arg = argBruto.replace(/\bconfirmar\b/i, '').trim();
+          if (!arg) { await responder(textoRacasRpg(jog)); return; }
+          const idRaca = encontrarRaca(arg);
+          if (!idRaca) { await responder(`❓ Não achei essa raça. As raças são: ${Object.values(RACAS_RPG).map((r) => `${r.emoji} ${r.nome}`).join(' · ')}\nVê tudo com #racas.`); return; }
+          const novaRaca = RACAS_RPG[idRaca];
+          const atualRaca = racaDoJogador(jog);
+          if (atualRaca?.id === idRaca) { await responder(`${novaRaca.emoji} Você já é *${atualRaca.nomeEstagio}* (estágio ${atualRaca.estagio}/4)! ${atualRaca.estagio < 4 ? 'Evolui com #evoluirraca.' : 'Estágio máximo — é o teto da raça.'}`); return; }
+          // Trocar de raça: paga o preço da nova, volta pro estágio 1 e perde
+          // a evolução antiga — por isso pede confirmação antes de cobrar.
+          if (atualRaca && !confirmar) {
+            await responder(`🔄 Trocar de ${atualRaca.raca.emoji} *${atualRaca.nomeEstagio}* (estágio ${atualRaca.estagio}/4) pra ${novaRaca.emoji} *${novaRaca.nome}* custa *${novaRaca.precoTroca.toLocaleString('pt-BR')} moedas*, você volta pro *estágio 1* e a evolução antiga se perde pra sempre.\n\nSe tem certeza: *#raca ${idRaca} confirmar*`);
+            return;
+          }
+          const custoTroca = atualRaca ? novaRaca.precoTroca : 0;
+          if (custoTroca && (jog.moedas || 0) < custoTroca) { await responder(`🪙 Faltam moedas! Trocar pra ${novaRaca.emoji} *${novaRaca.nome}* custa *${custoTroca.toLocaleString('pt-BR')} moedas* e você tem *${(jog.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
+          const statsAntesR = estatisticasRpg(jog);
+          const pctHpR = statsAntesR.hpMax > 0 && Number.isFinite(jog.hpAtual) ? Math.min(1, Math.max(0, jog.hpAtual / statsAntesR.hpMax)) : 1;
+          const pctManaR = statsAntesR.manaMax > 0 && Number.isFinite(jog.manaAtual) ? Math.min(1, Math.max(0, jog.manaAtual / statsAntesR.manaMax)) : 1;
+          if (custoTroca) jog.moedas -= custoTroca;
+          jog.raca = idRaca;
+          jog.racaEstagio = 1;
+          const statsR = estatisticasRpg(jog);
+          jog.hpAtual = Math.max(1, Math.round(statsR.hpMax * pctHpR));
+          jog.manaAtual = Math.round(statsR.manaMax * pctManaR);
+          jog.ultimoRegen = Date.now();
+          salvarRpgAgora();
+          await responder(`${novaRaca.emoji} *${atualRaca ? 'VOCÊ TROCOU DE RAÇA' : 'RAÇA ESCOLHIDA'}!* Agora você é *${novaRaca.estagios[0]}* (estágio 1/4)${custoTroca ? ` — pagou ${custoTroca.toLocaleString('pt-BR')} moedas` : ' — primeira escolha grátis'}!\n${novaRaca.desc}\n🧬 Bônus: ${textoBonusRaca(novaRaca, 1)}\n🔺 Evolução: ${novaRaca.estagios.join(' → ')}\nEstágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — evolui com *#evoluirraca*. Sua raça aparece no *#statusrpg*!`);
+          return;
+        }
+        if (['evoluirraca', 'evoluirraça'].includes(comando)) {
+          const jog = jogadorRpg(RPG, remetente);
+          const atualRaca = racaDoJogador(jog);
+          if (!atualRaca) { await responder('🧬 Você ainda não tem raça pra evoluir! Escolhe a sua (1ª grátis) com #racas.'); return; }
+          if (atualRaca.estagio >= 4) { await responder(`👑 ${atualRaca.raca.emoji} Você já é *${atualRaca.nomeEstagio}* — estágio MÁXIMO (4/4), o teto da raça.`); return; }
+          const prox = ESTAGIOS_RACA[atualRaca.estagio];
+          const nivelJog = nivelRpg(jog.xp || 0);
+          const nomeProx = atualRaca.raca.estagios[atualRaca.estagio];
+          if (nivelJog < prox.nivel) { await responder(`🔺 Pra evoluir pra *${nomeProx}* precisa de *nível ${prox.nivel}* — você tá no nível ${nivelJog}. Joga #anomalia, #chefe e #ondas pra subir!`); return; }
+          if ((jog.moedas || 0) < prox.custo) { await responder(`🪙 Pra evoluir pra *${nomeProx}* custa *${prox.custo.toLocaleString('pt-BR')} moedas* e você tem *${(jog.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
+          const statsAntesE = estatisticasRpg(jog);
+          const pctHpE = statsAntesE.hpMax > 0 && Number.isFinite(jog.hpAtual) ? Math.min(1, Math.max(0, jog.hpAtual / statsAntesE.hpMax)) : 1;
+          const pctManaE = statsAntesE.manaMax > 0 && Number.isFinite(jog.manaAtual) ? Math.min(1, Math.max(0, jog.manaAtual / statsAntesE.manaMax)) : 1;
+          jog.moedas -= prox.custo;
+          jog.racaEstagio = atualRaca.estagio + 1;
+          const statsE = estatisticasRpg(jog);
+          jog.hpAtual = Math.max(1, Math.round(statsE.hpMax * pctHpE));
+          jog.manaAtual = Math.round(statsE.manaMax * pctManaE);
+          jog.ultimoRegen = Date.now();
+          salvarRpgAgora();
+          const novaForma = racaDoJogador(jog);
+          await responder(`🔺✨ *EVOLUÇÃO DE RAÇA!* ✨🔺\n\n${atualRaca.raca.emoji} *${atualRaca.nomeEstagio}* → *${novaForma.nomeEstagio}* (estágio ${novaForma.estagio}/4)!\nPagou ${prox.custo.toLocaleString('pt-BR')} moedas. Bônus novos: ${textoBonusRaca(novaForma.raca, novaForma.mult)}${novaForma.estagio < 4 ? `\n⏭️ Próxima: *${novaForma.raca.estagios[novaForma.estagio]}* — nível ${ESTAGIOS_RACA[novaForma.estagio].nivel} + ${ESTAGIOS_RACA[novaForma.estagio].custo.toLocaleString('pt-BR')} moedas.` : '\n👑 ESTÁGIO MÁXIMO! É o teto da raça.'}`);
           return;
         }
         if (comando === 'profissoes') {
@@ -24807,6 +24883,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🧬 RAÇAS chegaram no RPG! Agora você ESCOLHE quem você é: Humano, Elfo, Lobisomem, Fantasma, Orc, Ghoul, Vampiro, Kitsune, Slime, Oni, Demônio, Anjo Caído ou Dragão — 1ª escolha GRÁTIS em #racas! E a raça EVOLUI em 4 estágios com #evoluirraca (nível 10/20/35 + moedas): Demônio → Arquidemônio → Lorde Demônio → REI DEMÔNIO 👑 Cada raça tem bônus de verdade que cresce a cada estágio (stats, dano, regen, esquiva, enigma, lendária, final bom) e aparece no #statusrpg!' },
           { data: '2026-12-14', texto: '🐉 NANATSU NO TAIZAI chegou + PETS E ARMADURAS DE ANIME! Classes novas no #rolarclasse: Elizabeth, Ban, King, Escanor e Meliodas (MÍTICO — Full Counter reflete o dano!), armas drop Lostvayne e Chastiefol, chefes Hendrickson e Estarossa, acontecimentos/enigmas/labirinto/cursed da taverna Chapéu de Javali! E 9 PETS de anime novos na #lojaanomalia: Pochita, Hawk, Ranga, Covinhas, Mokke, Puck, Baskerville, Hamsuke e Mahoraga — cada um com efeito e habilidade de batalha própria! Armaduras/itens equipáveis de anime também caem de DROP na #anomalia: Manto do Alucard, Armadura de Albedo, Armadura de Escanor, Armadura do Monarca das Sombras, Uniforme Jujutsu e mais!' },
           { data: '2026-12-14', texto: '🎌 18 ANIMES NOVOS chegaram na anomalia de uma vez! Mob Psycho 100, Noragami, Hanako-kun, Dandadan, Chainsaw Man, Jujutsu Kaisen, Re:Zero, Made in Abyss, Tokyo Ghoul, Parasyte, Hellsing, Berserk, Claymore, Devilman Crybaby, The Promised Neverland, Another, Tensei Shitara Slime (Rimuru) e Overlord — 72 classes novas no #rolarclasse (míticas novas: Mob — Shigeo Kageyama, Satoru Gojo, Alucard, Akira Fudo, o Devilman, Rimuru Tempest, o Lorde Demônio, Ainz Ooal Gown, o Rei Feiticeiro), 36 armas drop-only, acontecimentos, enigmas, labirintos, efeitos cursed e 36 chefes novos no #chefe e nas #ondas!' },
           { data: '2026-12-14', texto: '🌀 *#progressoanomalia* novo! Vê quantos % das anomalias você já viu — acontecimentos, enigmas, labirintos, cursed e chefes, com barrinha de cada um. O % também aparece no #statusrpg!' },
