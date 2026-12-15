@@ -2232,6 +2232,13 @@ const ANOMALIAS = [
   '🗑️ Uma agente de uniforme sussurrou uma palavra — Memories — e você esqueceu o que tava fazendo naquela rua. Esqueceu até o rosto dela.',
   '🧱 Um homem tomou um tiro no peito, olhou pro buraco na camisa e continuou andando. O corpo dele já tinha se adaptado. Nada para o Diego por muito tempo.',
   '🧤 Sua carteira sumiu do bolso e apareceu na mão esquerda de um ladrão do outro lado da rua, que piscou pra você: Roubo Perfeito não pede licença.',
+  // 💀 Skullgirls Mobile (New Meridian)
+  '🎀 Uma garota de uniforme escolar passou por você e o cabelo dela se mexeu sozinho — tinha uma boca cheia de dentes escondida nos fios, sorrindo.',
+  '👑 Uma princesa de guarda-chuva fumegante desceu do comboio cercada de soldados de elite. O guarda-chuva dela chorava napalm vivo.',
+  '💉 Uma enfermeira de máscara e tapa-olho apareceu atrás de você sem fazer barulho, seringa na mão: "relaxa, é só um exame".',
+  '🎪 No picadeiro, uma acrobata levantou um elefante com os braços musculosos que saíam do chapéu dela. A plateia foi à loucura.',
+  '⛪ Uma freira sorriu pra você na porta da catedral — e por um segundo a pele dela rachou, mostrando bocas demais por dentro.',
+  '💀 Esqueletos marcharam pela rua atrás de uma garotinha de vestido de empregada. Ela só queria vingança. O Coração de Caveira concedeu.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -2580,6 +2587,11 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🔭 Sou um garoto apático procurando um sentido pra viver, e meu Tributo é um fuzil autônomo que dispara sozinho pra me proteger. Quem sou eu? (Sense Life)', respostas: ['noah'], dica: 'O parceiro fugitivo dele se chama Kaleb.' },
   { texto: '🌀 Qual fugitivo tem a cabeça a prêmio e um Tributo chamado Transmissão, que projeta o que ele sente pra dentro da cabeça dos outros? (Sense Life)', respostas: ['kaleb'], dica: 'Ele ri na cara do perigo e a recompensa dele é milionária.' },
   { texto: '🧱 O Tributo de quem se adapta a qualquer obstáculo — tiro vira resistência, distância vira velocidade — pelo desejo do irmão Cris? (Sense Life)', respostas: ['diego', 'diego santinely'], dica: 'A Resiliência dele é Irrefreável.' },
+  // 💀 Skullgirls Mobile (New Meridian)
+  { texto: '💀 Em Skullgirls, qual artefato concede um desejo a uma mulher de coração impuro — e a transforma na próxima Skullgirl?', respostas: ['coracao de caveira', 'coração de caveira', 'o coracao de caveira', 'skull heart'], dica: 'Em inglês: Skull Heart.' },
+  { texto: '🎀 Qual garota perdeu a memória e tem um parasita vivo chamado Samson morando no cabelo dela? (Skullgirls)', respostas: ['filia', 'filia medici'], dica: 'O sobrenome dela é o da máfia de New Meridian: Medici.' },
+  { texto: '👑 Quem é a princesa do Reino de Canopy que luta com o guarda-chuva Krieg, que cospe napalm vivo? (Skullgirls)', respostas: ['parasoul', 'parasoul renoir'], dica: 'A irmãzinha dela se chama Umbrella.' },
+  { texto: '💉 Qual enfermeira ninja do Laboratório Zero é a última sobrevivente do esquadrão dela e luta com seringas e serras? (Skullgirls)', respostas: ['valentine'], dica: 'O nome dela é o dia dos namorados em inglês.' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3871,6 +3883,16 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Um homem enorme atravessou o tiroteio andando, tomou tiros sem cair e quebrou uma parede de concreto com a mão. O corpo dele se adapta a tudo que enfrenta.', opcoes: ['🧱 Encarar o homem que se adapta', '🧤 Procurar o ladrão que rouba sem tocar'] },
     { texto: 'No fim da rua, o fugitivo parou de rir pela primeira vez: o homem adaptado veio cobrar uma dívida antiga, e nem a Transmissão segura ele por muito tempo.', opcoes: ['🌀 Ajudar o fugitivo a fugir', '🧱 Ficar e ver a guerra de Tributos'] },
   ] },
+  { titulo: '⛪ *A CATEDRAL DA TRINDADE* — Skullgirls', passos: [
+    { texto: 'Você entrou na Catedral da Trindade, em New Meridian: vitrais gigantes, velas acesas e uma freira sorrindo no altar. O sorriso dela tem dentes demais.', opcoes: ['⛪ Falar com a freira', '🕯️ Explorar os vitrais'] },
+    { texto: 'Debaixo da catedral, esqueletos se levantaram das catacumbas e marcharam em formação. Uma garotinha de vestido de empregada flutuava sobre eles, olhos brilhando.', opcoes: ['💀 Encarar a garotinha', '🏃 Fugir pelas catacumbas'] },
+    { texto: 'A freira se desfez em carne e bocas — era a Double, serva da Trindade. Ela oferece um desejo em troca da sua alma. O Coração de Caveira pulsa no altar.', opcoes: ['💀 Recusar o desejo', '⛪ Lutar contra a Double'] },
+  ] },
+  { titulo: '🧪 *O LABORATÓRIO ZERO* — Skullgirls', passos: [
+    { texto: 'Você acordou numa maca do Laboratório Zero: frascos verdes, uma enfermeira ninja afiando uma serra e o cheiro de formol no ar.', opcoes: ['💉 Falar com a enfermeira', '🧪 Espiar os frascos verdes'] },
+    { texto: 'No corredor, uma garota com uma lâmina giratória cravada nas costas gritava de dor enquanto cientistas anotavam tudo atrás do vidro.', opcoes: ['⚙️ Libertar a garota da lâmina', '👁️ Se esconder dos cientistas'] },
+    { texto: 'O alarme tocou: a Skullgirl invadiu o laboratório com um exército de esqueletos, cobrando cada experimento feito ali. A enfermeira sorriu e pegou as seringas.', opcoes: ['💀 Lutar ao lado da Skullgirl', '💉 Fugir com a enfermeira'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -4295,6 +4317,12 @@ const EFEITOS_CURSED = [
   { nome: '🎮 Game Over', texto: 'Você morreu por um segundo, atravessou uma dimensão inversa e voltou regenerado, sabendo coisas que não devia.', tipo: 'ganha', acao: 'xp', valor: 450 },
   { nome: '🌀 Transmissão do Kaleb', texto: 'A rua dobrou, o chão virou parede e você pagou o táxi pra uma alucinação. O Kaleb riu de longe.', tipo: 'perde', valor: 1500 },
   { nome: '🗑️ Dívida da Delete', texto: 'Alguém sussurrou Memories e você esqueceu onde guardou as moedas — e por que seu corpo inteiro dói.', tipo: 'perde', acao: 'dano', valor: 1 },
+  // 💀 Skullgirls Mobile (New Meridian)
+  { nome: '💀 Desejo ao Coração de Caveira', texto: 'Você desejou riqueza ao Coração de Caveira. Ele concedeu — moedas caíram do céu. O preço vem depois. Sempre vem.', tipo: 'ganha', valor: 2400 },
+  { nome: '🎪 Show da Cerebella', texto: 'Você subiu no picadeiro com a Cerebella e o chapéu Vice-Versa te girou no ar. A plateia jogou Gold no palco.', tipo: 'ganha', acao: 'gold', valor: 2400 },
+  { nome: '💉 Soro do Laboratório Zero', texto: 'A Valentine injetou um soro experimental em você. Doeu como o inferno — e você acordou sabendo coisas que não devia.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '🎀 Mordida do Samson', texto: 'O cabelo da Filia mordeu sua carteira — e um pedaço de você junto. O Samson riu com a boca escondida nos fios.', tipo: 'perde', valor: 1500 },
+  { nome: '⛪ Bênção da Double', texto: 'A freira te abençoou com um sorriso de bocas demais. Seu corpo inteiro doeu por dias, como se algo tentasse sair de dentro.', tipo: 'perde', acao: 'dano', valor: 1 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -4671,6 +4699,9 @@ const CHEFES_ANOMALIA = [
   // 🇧🇷 Sense Life (mangá brasileiro do Glitch Tellend)
   { nome: '🧤 Reaver, o Ladrão Perfeito', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '🧤 Quem Segurou o Roubo Perfeito', nivel: 11, amaldicoado: true },
   { nome: '💰 Salazar, o Homem da Recompensa', hp: 228, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3300, titulo: '💰 Quem Quebrou a Recompensa', nivel: 13, semFuga: true, amaldicoado: true },
+  // 💀 Skullgirls Mobile (New Meridian)
+  { nome: '🩸 Eliza, a Diva Sangrenta', hp: 205, danoMin: 15, danoMax: 30, premioMoedas: 23000, premioGold: 2900, titulo: '🎤 Quem Sobreviveu ao Show da Eliza', nivel: 12, amaldicoado: true },
+  { nome: '💀 Marie Korbel, a Skullgirl', hp: 230, danoMin: 16, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '💀 Quem Recusou o Desejo', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -4733,7 +4764,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
 // vezes). escala adapta o dano ao tamanho da batalha (chefe mundial/boss).
 function ataquePetsBatalha(jog, escala = 1) {
   const baseRaridade = { comum: 4, incomum: 6, raro: 8, epico: 11, lendario: 16, mitico: 20 };
-  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17, mimic: 14, 'charlotte-ayumi': 13, 'sense-umbra': 14 };
+  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17, mimic: 14, 'charlotte-ayumi': 13, 'sense-umbra': 14, 'skull-leviathan': 14 };
   const detalhes = [];
   try {
     for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
@@ -5067,6 +5098,7 @@ const HABILIDADES_PET_BATALHA = {
   'mimic': { nome: '🧰 Mordida do Mimic', desc: 'crava os dentes no chefe e pode travar o ataque dele; enigmas +4.000' },
   'charlotte-ayumi': { nome: '🍕 Molho de Pizza da Ayumi', desc: 'cura você com omurice de molho de pizza; enigmas +3.500' },
   'sense-umbra': { nome: '👁️ Olhos do Outro', desc: 'enxerga o ponto fraco do chefe e limpa seu efeito negativo; enigmas +3.500' },
+  'skull-leviathan': { nome: '🐉 Chamas do Leviathan', desc: 'cospe chamas azuis no chefe e limpa seu efeito negativo; enigmas +3.500' },
 };
 function esquivaPetsBatalha(jog) {
   const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15, ranga: 0.15, hawk: 0.10, pakkun: 0.15, 'nu-sombra': 0.15 };
@@ -5144,6 +5176,7 @@ function habilidadePetsRodada(jog, estado, luta) {
       else if (luta.atacou && hpBoss > 0 && id === 'mimic' && rolar(0.45)) { const d = danoExtra(17); hpBoss -= d; texto += `\n🧰 *Mordida do Mimic!* Seu Mimic abriu a tampa cheia de dentes e cravou no chefe: *-${d} HP*!`; if (Math.random() < 0.25) { estado.chefePerdeTurno = true; texto += ' E ele não soltou — o chefe vai perder o ataque tentando se livrar!'; } }
       else if (id === 'charlotte-ayumi' && rolar(0.45)) { const c = Math.max(3, Math.round(hpJogMax * 0.04 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🍕 *Molho de Pizza da Ayumi!* Sua Ayumi te serviu omurice com o molho secreto e curou *+${c} HP*!`; const efAyu = Object.keys(estado.efeitos || {})[0]; if (efAyu) { delete estado.efeitos[efAyu]; texto += ' E o carinho dela limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'sense-umbra' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; texto += `\n👁️ *Olhos do Outro!* Sua Umbra enxergou a luta pelos olhos do chefe e achou o ponto fraco: *-${d} HP*!`; const efUmb = Object.keys(estado.efeitos || {})[0]; if (efUmb) { delete estado.efeitos[efUmb]; texto += ' E ela te mostrou a saída do efeito negativo — limpo!'; } }
+      else if (luta.atacou && hpBoss > 0 && id === 'skull-leviathan' && rolar(0.45)) { const d = danoExtra(15); hpBoss -= d; texto += `\n🐉 *Chamas do Leviathan!* Seu Leviathan saiu da cabeça da Squigly cuspindo chamas azuis no chefe: *-${d} HP*!`; const efLev = Object.keys(estado.efeitos || {})[0]; if (efLev) { delete estado.efeitos[efLev]; texto += ' E as chamas queimaram seu efeito negativo — limpo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'mahoraga' && rolar(0.45)) { const d = danoExtra(22); hpBoss -= d; texto += `\n☸️ *Roda da Adaptação!* A roda do seu Mahoraga girou e ele se adaptou ao chefe: *-${d} HP*!`; const efMah = Object.keys(estado.efeitos || {})[0]; if (efMah) { delete estado.efeitos[efMah]; texto += ' E a adaptação limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'demonio-fome' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; const c = Math.round(d * 0.75); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n😈 *Fome!* Seu Demônio da Fome mordeu o chefe (*-${d} HP*) e te curou com o sangue dele (*+${c} HP*)!`; }
     }
@@ -10561,6 +10594,7 @@ const PROMPTS_PETS = {
   'victoria-cacadora': 'a fierce anime vampire huntress girl with long hair holding a large scythe in a dark gothic church, moonlight, dark fantasy digital painting',
   'mimic': 'a cute treasure chest mimic monster with big teeth and a long tongue, wooden chest with gold trim and tiny legs, anime dark fantasy digital painting, no human',
   'charlotte-ayumi': 'a cute cheerful anime girl with long brown hair in a school uniform holding a plate of omurice with pizza sauce, warm smile, dark fantasy digital painting',
+  'skull-leviathan': 'a small cute blue dragon parasite with a long serpentine body and tiny wings breathing blue flames, art deco fighting game style, dark fantasy digital painting, no human',
   'sense-umbra': 'a mysterious tactical anime operative woman with dark hair and glowing eyes watching from the shadows of a Brazilian city street at night, urban manga style, dark fantasy digital painting',
 };
 async function imagemPet(id) {
@@ -10995,6 +11029,7 @@ const AURAS = {
   'chakra-kurama': { nome: '🦊 Aura do Chakra da Kurama', preco: 250000, desc: '+18 de dano no chefe/ondas, +6% de final bom e enigmas +600 — nove caudas de chakra laranja queimando atrás de você (Naruto Shippuden)', finalBom: 0.06, danoChefe: 18, enigma: 600 },
   'eminencia-sombra': { nome: '🌑 Aura da Eminência da Sombra', preco: 275000, desc: '+20 de dano no chefe/ondas, +8% de final bom e enigmas +400 — um manto de trevas viva atrás de você, igual ao Shadow (The Eminence in Shadow)', finalBom: 0.08, danoChefe: 20, enigma: 400 },
   'mil-anos': { nome: '🌿 Aura dos Mil Anos', preco: 260000, desc: '+12 de dano no chefe/ondas, +8% de final bom e enigmas +900 — uma mana tão antiga e suprimida que parece fraca... até ela parar de se esconder, igual à Frieren (Frieren)', finalBom: 0.08, danoChefe: 12, enigma: 900 },
+  'coracao-caveira': { nome: '💀 Aura do Coração de Caveira', preco: 265000, desc: '+16 de dano no chefe/ondas, +8% de final bom e enigmas +600 — um coração de caveira pulsando atrás de você, sussurrando desejos (Skullgirls Mobile)', finalBom: 0.08, danoChefe: 16, enigma: 600 },
   'monarca-sombras': { nome: '🖤 Aura do Monarca das Sombras', preco: 400000, desc: '+25 de dano no chefe/ondas, +12% de final bom, enigmas +1.200 e +2% de lendária — sua sombra se levanta atrás de você (soldados do Necromante batem 30% mais forte com ela)', finalBom: 0.12, danoChefe: 25, enigma: 1200, lendaria: 0.02 },
 };
 function auraAtiva(jog) { return (jog && jog.auraAtiva && AURAS[jog.auraAtiva]) ? AURAS[jog.auraAtiva] : null; }
@@ -11050,6 +11085,7 @@ const LOJA_ANOMALIA = [
   { id: 'mimic', cat: 'Pets', nome: '🧰 Mimic, o Baú Faminto', preco: 220000, raridade: 'epico', desc: '🐾 PET ANIME (Frieren): o baú com dentes que vive mordendo a cabeça da Frieren. Enigmas dão +4.000 moedas (ele guarda grimórios lá dentro), ataca chefe/ondas (+14) e na batalha a Mordida do Mimic crava os dentes no chefe e pode travar o ataque dele. Não abre ele sem olhar duas vezes.', uso: 'passivo' },
   { id: 'charlotte-ayumi', cat: 'Pets', nome: '🍕 Ayumi Otosaka', preco: 210000, raridade: 'epico', desc: '🐾 PET ANIME (Charlotte): a irmãzinha que coloca molho de pizza em tudo. Enigmas dão +3.500 moedas, ataca chefe/ondas (+13) e na batalha o Molho de Pizza da Ayumi te cura e limpa efeito negativo. Ela só quer que você volte pra casa.', uso: 'passivo' },
   { id: 'sense-umbra', cat: 'Pets', nome: '👁️ Umbra, os Olhos do Outro', preco: 225000, raridade: 'epico', desc: '🐾 PET DE MANGÁ BRASILEIRO (Sense Life): a combatente tática da CIF que enxerga a luta pelos olhos dos outros. Enigmas dão +3.500 moedas, ataca chefe/ondas (+14) e na batalha os Olhos do Outro acham o ponto fraco do chefe e limpam seu efeito negativo. Ela já viu seu próximo movimento.', uso: 'passivo' },
+  { id: 'skull-leviathan', cat: 'Pets', nome: '🐉 Leviathan, o Parasita da Squigly', preco: 220000, raridade: 'epico', desc: '🐾 PET DE JOGO (Skullgirls Mobile): o dragãozinho parasita que vive na cabeça da Squigly e cospe chamas azuis. Enigmas dão +3.500 moedas, ataca chefe/ondas (+14) e na batalha as Chamas do Leviathan queimam o chefe e limpam seu efeito negativo. Ele é educado. A Squigly nem tanto.', uso: 'passivo' },
   { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
   { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
@@ -18800,6 +18836,7 @@ async function iniciar() {
             if (temPetAtivoAnomalia(jogEn, 'mimic')) premio += Math.round(bonusPetAnomalia(jogEn, 'mimic', 4000));
             if (temPetAtivoAnomalia(jogEn, 'charlotte-ayumi')) premio += Math.round(bonusPetAnomalia(jogEn, 'charlotte-ayumi', 3500));
             if (temPetAtivoAnomalia(jogEn, 'sense-umbra')) premio += Math.round(bonusPetAnomalia(jogEn, 'sense-umbra', 3500));
+            if (temPetAtivoAnomalia(jogEn, 'skull-leviathan')) premio += Math.round(bonusPetAnomalia(jogEn, 'skull-leviathan', 3500));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
             if (temPetAtivoAnomalia(jogEn, 'sombra-eterna')) { premio += Math.round(bonusPetAnomalia(jogEn, 'sombra-eterna', 10000)); notaMaldEn += `\n👤 Sua *Sombra Eterna* sussurrou a resposta: +10.000 moedas!`; }
@@ -28869,6 +28906,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '💀🎀 SKULLGIRLS MOBILE chegou na anomalia — New Meridian inteira! Classes novas no #rolarclasse: Umbrella (o guarda-chuva Hungern morde!), *Filia* com o Samson morando no cabelo, Cerebella do chapéu Vice-Versa, *Parasoul* com o Krieg que cospe napalm, *Valentine* enfermeira ninja que se costura na luta, *Double* LENDÁRIA se dobrando em bocas demais, *Painwheel* LENDÁRIA com a lâmina nas costas e *Marie Korbel, a Skullgirl, MÍTICA* — o Coração de Caveira concedeu o desejo dela! Drops novos: Cabelo Parasita do Samson, Seringa da Valentine, *Coração de Caveira*, Uniforme dos Egrets e Chapéu Vice-Versa — pet novo *Leviathan* na #lojaanomalia (enigmas +3.500 e chamas azuis no chefe!), *Aura do Coração de Caveira* em #auras e chefes *Eliza, a Diva Sangrenta* e *Marie, a Skullgirl* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos da Catedral da Trindade e do Laboratório Zero e cursed novos ⛪' },
           { data: '2026-12-15', texto: '🦇🩸 CLASSE MÍTICA NOVA no #rolarclasse: *Carmilla, a Rainha Carmesim*! O *Banquete de Sangue* dela rasga a veia do inimigo a cada golpe que acerta: *sangramento de 22% do seu ATAQUE por rodada, por 3 rodadas, acumulando até 3 vezes* — quanto maior seu ataque, mais ele sangra! E ela *bebe o que escorre*: regenera *60% de todo o dano de sangramento* que o inimigo sofre. Sangramento é interno: ignora escudo, redução e até a *Reflexão de Vetores do Accelerator* — é a classe feita pra bater de frente com ele! Ainda se desfaz em névoa de sangue com *10% de esquiva*. Vale no #chefe, nas #ondas, no #pvp e na #arena 👻' },
           { data: '2026-12-15', texto: '👁️💫 *PLUNDER DE VERDADE!* O *Ceifador Caolho* agora rouba habilidade igual ao anime: ao acertar um golpe, *30% de chance* de possuir o inimigo por *5 segundos* e *ROUBAR uma habilidade dele por 3 rodadas*! No #pvp/#arena ele copia um efeito da classe do oponente (metade da força, com teto) e o oponente fica *SEM* esse efeito — dá pra roubar até a Reflexão do Accelerator! No #chefe/#ondas ele rouba uma habilidade do chefe: o chefe fica sem ela e o Ceifador usa o poder roubado contra ele (fogo queima o chefe, vampirismo drena pra ele, escudo de trevas vira escudo dele, necromancia vira os mortos de lado!). A PASSIVA *Colheita Final* continua: inimigo com 25% ou menos de HP toma *+50% de dano* 👻' },
           { data: '2026-12-15', texto: '⚫🩸 *Accelerator* ganhou mais uma PASSIVA referente ao anime: *Fluxo Vetorial Interno*! Ele controla os vetores do próprio sangue e do oxigênio no corpo, mantendo a circulação perfeita mesmo ferido — *regenera 5 HP por rodada* no chefe, nas #ondas, no #pvp e na #arena, somando com a Reflexão de 50%, sofrer 35% menos, +5% de dano e o Campo Vetorial Automático 👻' },
