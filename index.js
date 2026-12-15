@@ -1945,6 +1945,7 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🐐 O bode perguntou: "Sobre mim lançavam os pecados do povo e me soltavam no deserto pra levá-los embora. Quem sou?"', respostas: ['azazel', 'bode expiatorio', 'bode expiatório', 'bode'], dica: 'O bode expiatório...' },
   { texto: '🗣️ As vozes perguntaram juntas: "Não somos um, somos muitos, e moramos num só corpo. Nosso nome é quantidade. Quem somos?"', respostas: ['legiao', 'legião'], dica: 'Somos muitos...' },
   { texto: '😴 O sono perguntou: "Sou o demônio da preguiça, e quem me serve dorme pra sempre sem nunca descansar. Quem sou?"', respostas: ['belphegor', 'belfegor', 'preguica', 'preguiça'], dica: 'Preguiça eterna...' },
+  { texto: '👑 O duque perguntou: "Sou um duque do inferno com asas de dragão e uma serpente na mão, e conto o passado e o futuro de quem me invoca. Quem sou?"', respostas: ['astaroth', 'duque do inferno'], dica: 'Duque do inferno...' },
   { texto: '🖤 A janela azul perguntou: "Era o caçador mais fraco da humanidade, rank E, e virei o Monarca das Sombras. Quem sou?" (Solo Leveling)', respostas: ['sung jinwoo', 'jinwoo', 'sung jin-woo'], dica: 'Ele manda os mortos se erguerem...' },
   { texto: '⚔️ O cavaleiro vermelho perguntou: "Guardo o trono vazio, luto de armadura carmesim e meu mestre me fez erguer da morte. Quem sou?" (Solo Leveling)', respostas: ['igris'], dica: 'O cavaleiro de sangue...' },
   { texto: '🐜 A formiga perguntou: "Nasci pra devorar e evoluir, comi um caçador rank S e aprendi a falar. Quem sou?" (Solo Leveling)', respostas: ['beru'], dica: 'O rei das formigas...' },
@@ -1953,7 +1954,6 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🖤 A sombra perguntou: "Não sou magia nem milagre: sou a palavra que o Monarca diz e os mortos obedecem. O que sou?" (Solo Leveling)', respostas: ['ergam-se', 'ergam se', 'arise'], dica: 'Uma palavra só...' },
   { texto: '🚪 O portal perguntou: "Apareço do nada, ligo o mundo a uma dungeon e se ninguém fechar, os monstros saem. O que sou?" (Solo Leveling)', respostas: ['portal', 'gate', 'portao', 'portão'], dica: 'Caçadores entram por mim...' },
   { texto: '🌸 A caçadora perguntou: "Sinto o cheiro da mana dos outros, danço com a espada e sou a rank S mais forte da Coreia. Quem sou?" (Solo Leveling)', respostas: ['cha hae-in', 'cha haein', 'hae-in', 'haein'], dica: 'Ela dança lutando...' },
-  { texto: '👑 O duque perguntou: "Sou um duque do inferno com asas de dragão e uma serpente na mão, e conto o passado e o futuro de quem me invoca. Quem sou?"', respostas: ['astaroth', 'duque do inferno'], dica: 'Duque do inferno...' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3708,7 +3708,7 @@ const HABILIDADES_CHEFE = {
   'magia-negra': { nome: '🖤 Magia Negra', desc: 'amaldiçoa você: dano toda rodada por 3 rodadas' },
   'maldicao': { nome: '💀 Maldição', desc: 'seu dano cai 40% e sua cura cai pela metade por 3 rodadas' },
   'medo': { nome: '😱 Medo', desc: 'por 2 rodadas você pode travar de medo e perder o golpe (pets continuam atacando)' },
-  'dreno': { nome: '🧛 Vampirismo', desc: 'drena seu sangue: se cura com 75% do dano que te causa' },
+  'dreno': { nome: '🧛 Vampirismo', desc: 'drena seu sangue: se cura com 45% do dano que te causa' },
   'necromancia': { nome: '💀 Necromancia', desc: 'invoca mortos que lutam por ele e absorvem seu dano' },
   'fogo': { nome: '🔥 Fogo', desc: 'te deixa queimando: dano toda rodada por 3 rodadas' },
   'gelo': { nome: '❄️ Gelo', desc: 'te congela: seu dano cai 30% e você pode perder o golpe por 2 rodadas' },
@@ -3722,7 +3722,8 @@ const HABILIDADES_CHEFE = {
 function habilidadesDoChefe(boss) {
   const nome = String(boss?.nome || '').toLowerCase();
   let principal = null;
-  if (/necromorfo|ceifador|samara|kayako|kirie|armitage|comuna|crawlers|rei dem[oô]nio/.test(nome)) principal = 'necromancia';
+  if (/\bbaran\b/.test(nome)) principal = 'raio';
+  else if (/necromorfo|ceifador|samara|kayako|kirie|armitage|comuna|crawlers|rei dem[oô]nio/.test(nome)) principal = 'necromancia';
   else if (/innocentius|choo-choo|jack torrance|marta|kamish/.test(nome)) principal = 'fogo';
   else if (/wendigo|thin man|entidade da casa/.test(nome)) principal = 'gelo';
   else if (/saigomo|marguerite|colmeia|eveline|mofo|xenomorfo|belzebu|beru/.test(nome)) principal = 'veneno';
@@ -3820,7 +3821,7 @@ function protecaoEfeitoChefe(jog, { consumirSal = true, efeito = null } = {}) {
     if (temPetAtivoAnomalia(jog, 'gato') && Math.random() < Math.min(0.85, bonusPetAnomalia(jog, 'gato', 0.5))) return '🐈‍⬛ Seu *Gato Preto* miou e o efeito se desfez!';
     if (temLojaAnomalia(jog, 'exclusivos', 'mascara-andarilho') && Math.random() < 0.5) return '🎭 Sua *Máscara do Andarilho* encarou o efeito... e ele desviou o olhar!';
     if (temPetAtivoAnomalia(jog, 'bullet') && Math.random() < Math.min(0.60, bonusPetAnomalia(jog, 'bullet', 0.25))) return '🐶 Seu *Bullet* latiu antes do perigo e quebrou o efeito!';
-    if (consumirSal && (!efeito || ['dot', 'maldicao', 'medo', 'veneno'].includes(efeito)) && (lojaAnomalia(jog).consumiveis.sal || 0) > 0) {
+    if (consumirSal && (!efeito || ['dot', 'maldicao', 'medo', 'veneno', 'queimadura', 'congelado', 'choque'].includes(efeito)) && (lojaAnomalia(jog).consumiveis.sal || 0) > 0) {
       lojaAnomalia(jog).consumiveis.sal--;
       try { salvarRpgAgora(); } catch {}
       return '🧂 Seu *Amuleto de Sal* quebrou e cancelou o efeito!';
@@ -3880,12 +3881,12 @@ function habilidadeChefeRodada(jog, boss, estado, luta) {
   }
   // Passivas de cura do chefe.
   if (estado.habilidades.includes('regeneracao')) {
-    const cura = Math.max(2, Math.round(hpBossMax * 0.04 * intensidade));
+    const cura = Math.max(2, Math.round(hpBossMax * 0.025 * intensidade));
     const antes = hpBoss; hpBoss = Math.min(hpBossMax, hpBoss + cura);
     if (hpBoss > antes) texto += `\n💚 ${boss.nome} se regenerou: *+${hpBoss - antes} HP*!`;
   }
   if (estado.habilidades.includes('dreno') && (luta.danoCausado || 0) > 0) {
-    const cura = Math.round(luta.danoCausado * 0.75 * intensidade);
+    const cura = Math.round(luta.danoCausado * 0.45 * intensidade);
     const antes = hpBoss; hpBoss = Math.min(hpBossMax, hpBoss + cura);
     if (hpBoss > antes) texto += `\n🧛 ${boss.nome} drenou seu sangue (vampirismo) e se curou: *+${hpBoss - antes} HP*!`;
   }
@@ -3893,7 +3894,7 @@ function habilidadeChefeRodada(jog, boss, estado, luta) {
   if (estado.turno % 2 === 1 && Math.random() < 0.9 * intensidade + (intensidade < 1 ? 0.25 : 0)) {
     for (const id of estado.habilidades) {
       if (id === 'escudo-trevas') {
-        const ganho = Math.max(15, Math.round(hpBossMax * 0.15));
+        const ganho = Math.max(12, Math.round(hpBossMax * 0.12));
         if ((escudo || 0) < ganho) { escudo = ganho; texto += `\n🌑 ${boss.nome} renovou o *Escudo de Trevas* (${escudo})!`; }
       } else if (id === 'necromancia') {
         if ((estado.minionsQtd || 0) < 4) {
@@ -4026,8 +4027,8 @@ function habilidadePetsRodada(jog, estado, luta) {
       else if (id === 'huggy' && rolar(0.35)) { const c = Math.max(2, Math.round(hpJogMax * 0.03 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n👹 *Abraço Apertado!* Seu Huggy Wuggy te abraçou e curou *+${c} HP*!`; }
       else if (id === 'polvo' && rolar(0.4)) { const c = Math.max(2, Math.round(hpJogMax * 0.025 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🐙 *Tentáculos Curandeiros!* Seu Polvo do Abismo te curou *+${c} HP*!`; if (estado.efeitos.veneno) { delete estado.efeitos.veneno; texto += ' E sugou todo o veneno!'; } }
       else if (id === 'peixe-abissal' && rolar(0.4)) { const c = Math.max(2, Math.round(hpJogMax * 0.025 * escala)); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n🐟 *Água do Abismo!* Seu Peixe Abissal te curou *+${c} HP*!`; if (estado.efeitos.queimadura) { delete estado.efeitos.queimadura; texto += ' E apagou a queimadura!'; } if (estado.efeitos.veneno) { delete estado.efeitos.veneno; texto += ' E lavou o veneno!'; } }
-      else if (id === 'haruzinho' && rolar(0.45)) { const e = Math.max(5, Math.round(hpJogMax * 0.08 * escala)); estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.25), (estado.escudoJogador || 0) + e); texto += `\n⛓️ *Correntes do Guardião!* Seu Haruzinho levantou um escudo de correntes (*+${e}* de absorção)!`; if ((estado.minionsHp || 0) > 0) { const d = danoExtra(20); estado.minionsHp = Math.max(0, estado.minionsHp - d); if (!estado.minionsHp) estado.minionsQtd = 0; texto += ` E prendeu os mortos invocados (-${d} HP deles)!`; } }
-      else if (id === 'freddy' && rolar(0.4)) { const e = Math.max(5, Math.round(hpJogMax * 0.06 * escala)); estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.25), (estado.escudoJogador || 0) + e); texto += `\n🐻 *Vigia da Noite!* Seu Freddy levantou um escudo (*+${e}* de absorção)!`; }
+      else if (id === 'haruzinho' && rolar(0.45)) { const e = Math.max(5, Math.round(hpJogMax * 0.08 * escala)); estado.escudoJogador = Math.max(estado.escudoJogador || 0, Math.min(Math.round(hpJogMax * 0.25), (estado.escudoJogador || 0) + e)); texto += `\n⛓️ *Correntes do Guardião!* Seu Haruzinho levantou um escudo de correntes (*+${e}* de absorção)!`; if ((estado.minionsHp || 0) > 0) { const d = danoExtra(20); estado.minionsHp = Math.max(0, estado.minionsHp - d); if (!estado.minionsHp) estado.minionsQtd = 0; texto += ` E prendeu os mortos invocados (-${d} HP deles)!`; } }
+      else if (id === 'freddy' && rolar(0.4)) { const e = Math.max(5, Math.round(hpJogMax * 0.06 * escala)); estado.escudoJogador = Math.max(estado.escudoJogador || 0, Math.min(Math.round(hpJogMax * 0.25), (estado.escudoJogador || 0) + e)); texto += `\n🐻 *Vigia da Noite!* Seu Freddy levantou um escudo (*+${e}* de absorção)!`; }
       else if (luta.atacou && hpBoss > 0 && id === 'pavao' && rolar(0.35)) { estado.chefeFraco = 0.7; texto += `\n🦚 *Cauda Hipnótica!* Seu Pavão Real distraiu o chefe — dano dele cai 30% nesta rodada!`; }
       else if (luta.atacou && hpBoss > 0 && id === 'boneco' && rolar(0.35)) { estado.chefeFraco = Math.min(estado.chefeFraco || 1, 0.75); texto += `\n🧟 *Maldição Invertida!* Seu Boneco Amaldiçoado amaldiçoou o chefe — dano dele cai 25% nesta rodada!`; }
       else if (luta.atacou && hpBoss > 0 && id === 'slender' && rolar(0.25)) { estado.chefePerdeTurno = true; texto += `\n🎩 *Presença do Slender!* O chefe travou olhando pro seu Slender Man e vai perder o ataque!`; }
@@ -4063,9 +4064,9 @@ function soldadosSombrasRodada(jog, estado, luta) {
   }
   if (luta.atacou && hpBoss > 0) {
     const base = bonusHabilidadeClasse(jog, 'sombras') || 18;
-    const extraidas = Math.min(20, jog.sombrasExtraidas || 0);
+    const extraidas = Math.min(20, Math.max(0, Number(jog.sombrasExtraidas) || 0));
     let dano = base + Math.min(12, nivelRpg(jog.xp || 0)) + Math.floor(extraidas / 2);
-    if (jog.auraAtiva === 'monarca-sombras') dano = Math.round(dano * 1.3);
+    if (jog.auraAtiva === 'monarca-sombras') dano = Math.round(dano * 1.2);
     const absMin = absorverMinions(estado, dano); dano = absMin.dano; texto += absMin.texto;
     if (dano > 0 && (escudo || 0) > 0) { const a = Math.min(escudo, dano); escudo -= a; dano -= a; }
     hpBoss -= dano;
@@ -4079,12 +4080,12 @@ function soldadosSombrasRodada(jog, estado, luta) {
 }
 // Extracao de sombra: Necromante que derrota chefe extrai a sombra dele —
 // bonus de moedas/XP na hora e contador permanente (soldados mais fortes).
-function extrairSombraChefe(jog, nomeBoss, nivelBoss) {
+function extrairSombraChefe(jog, nomeBoss, nivelBoss, nasOndas = false) {
   if (jog?.classe !== 'necromante') return { texto: '', moedas: 0, xp: 0 };
-  jog.sombrasExtraidas = (jog.sombrasExtraidas || 0) + 1;
-  const moedas = 1000 + Math.max(1, nivelBoss || 8) * 250;
+  jog.sombrasExtraidas = (Math.max(0, Number(jog.sombrasExtraidas) || 0)) + 1;
+  const moedas = nasOndas ? 250 + Math.max(1, nivelBoss || 8) * 50 : 1000 + Math.max(1, nivelBoss || 8) * 250;
   const xp = 50;
-  return { texto: `\n🖤 *EXTRAÇÃO DE SOMBRA!* Você estendeu a mão sobre ${nomeBoss} e sussurrou: *Ergam-se!* A sombra dele se levantou e se ajoelhou pra você (sombras extraídas: *${jog.sombrasExtraidas}*) — bônus *+${moedas.toLocaleString('pt-BR')} moedas* e *+${xp} XP*, e seus soldados ficaram mais fortes!`, moedas, xp };
+  return { texto: `\n🖤 *EXTRAÇÃO DE SOMBRA!* Você estendeu a mão sobre ${nomeBoss} e sussurrou: *Ergam-se!* A sombra dele se levantou e se ajoelhou pra você (sombras extraídas: *${jog.sombrasExtraidas}*) — bônus *+${moedas.toLocaleString('pt-BR')} moedas* e *+${xp} XP*, ${jog.sombrasExtraidas <= 20 ? 'e seus soldados ficaram mais fortes!' : 'seus soldados já estão no auge!'}`, moedas, xp };
 }
 // Estado de batalha das ondas: efeitos no jogador persistem entre ondas
 // (veneno/queimadura nao somem so porque o monstro caiu), habilidades trocam
@@ -4095,7 +4096,7 @@ function estadoHabOndas(est) {
   if (e.inimigoNome !== est.inimigo.nome || e.ondaHab !== est.onda) {
     e.inimigoNome = est.inimigo.nome; e.ondaHab = est.onda;
     e.habilidades = est.inimigo.chefe ? habilidadesDoChefe(est.inimigo) : [habilidadeMonstroOnda(est.inimigo.nome)];
-    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false;
+    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false; e.sombrasInvocadas = false;
   }
   if (!e.efeitos) e.efeitos = {};
   return e;
@@ -4258,7 +4259,7 @@ function executarTurnoOndas(jog, est, acao) {
     if (!Array.isArray(jog.titulos)) jog.titulos = [];
     if (ini.titulo && !jog.titulos.includes(ini.titulo)) jog.titulos.push(ini.titulo);
     progressoMissaoDiaria(jog, 'chefe', 1);
-    const extracaoOd = extrairSombraChefe(jog, ini.nome, ini.nivel);
+    const extracaoOd = extrairSombraChefe(jog, ini.nome, ini.nivel, true);
     if (extracaoOd.moedas) { est.acumuladoMoedas += extracaoOd.moedas; est.xpGanho += extracaoOd.xp; jog.xp = (jog.xp || 0) + extracaoOd.xp; texto += extracaoOd.texto; }
   }
   const curaOnda = Math.round(est.hpMax * (ini.chefe ? 0.15 : 0.05));
@@ -8634,7 +8635,7 @@ function orcamentoCitadoIA(textoNorm) {
   const m = textoNorm.match(/(\d+(?:[.,]\d+)?)\s*(milhoes|milhao|mi|mil|k)\b/)
     || textoNorm.match(/\b(\d{1,3}(?:\.\d{3})+|\d{5,})\b/);
   if (!m) return null;
-  let v = parseFloat(String(m[1]).replace(/\./g, '').replace(',', '.'));
+  let v = parseFloat(m[2] ? String(m[1]).replace(',', '.') : String(m[1]).replace(/\./g, '').replace(',', '.'));
   if (!Number.isFinite(v) || v <= 0) return null;
   const mult = { milhoes: 1e6, milhao: 1e6, mi: 1e6, mil: 1e3, k: 1e3 }[m[2]] || 1;
   // "500.000" já veio com ponto de milhar removido acima; "1,5 milhão" vira 1.5*1e6.
@@ -8649,14 +8650,14 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       armadura: /armadura/.test(t),
       arma: /espada|\barma\b|katana|lamina(?! da entidade)/.test(t),
       aura: /\bauras?\b/.test(t),
-      classe: /\bclasse|accelerator|krampus|rolar/.test(t),
+      classe: /\bclasse|accelerator|krampus|necromante|monarca das sombras|rolar/.test(t),
       exclusivo: /exclusiv|coroa do rei|lamina da entidade|dragao sombrio|unico no mundo|item mais forte|mais forte do jogo/.test(t),
       ondas: /\bondas?\b/.test(t),
       chefe: /\bchefe\b|\bboss\b|chefao|magia negra|necromancia|habilidade do chefe|habilidade do pet|efeito negativo|dreno|vampirismo|furia do chefe|congelado|envenenado|queimando/.test(t),
       enigma: /enigma/.test(t),
       labirinto: /labirinto|final bom|backrooms|escape|escapar/.test(t),
       lendaria: /lendaria|portal dourado/.test(t),
-      loja: /loja|comprar|preco|quanto custa|vale a pena|devo (comprar|pegar)|recomend|equipamento|item/.test(t),
+      loja: /loja|comprar|compro|preco|quanto custa|vale a pena|devo (comprar|pegar)|recomend|equipamento|acessorio|amuleto|pocao/.test(t),
       combo: /combo|build|melhor (jeito|forma|combinacao)|como (ganho|ganha|vence|venço|vencer|passa|passar|consigo|pego|pegar|farmo|farmar|junto|juntar)/.test(t),
       anomalia: /anomalia|moedas|gold|xp|nivel|subir de nivel|farm/.test(t),
     };
@@ -8673,7 +8674,9 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     const pergunta = /\?|qual|melhor|devo|vale|recomend|quanto|combo|build|como|onde|compensa|e (o|a|esse|essa|ele|ela)\b|com \d/.test(t);
     const algumTopico = Object.values(topicos).some(Boolean) || citados.length > 0;
     const topicoHistorico = /pet|armadura|espada|aura|classe|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv/.test(histRecente);
-    if (!algumTopico && !(pergunta && topicoHistorico)) return '';
+    const perguntaJogo = pergunta || /\b(boa|bom|forte|fraco|melhor|pior|vale|compensa|recomend|devo|qual|quanto|como|onde|combo|build)\b/.test(t);
+    if (algumTopico && !perguntaJogo && !citados.length) return '';
+    if (!algumTopico && !(pergunta && topicoHistorico && t.length <= 40)) return '';
     // Follow-up sem tópico próprio ("e com 100 mil?"): herda do histórico.
     if (!algumTopico && topicoHistorico) {
       topicos.pet = /pet/.test(histRecente); topicos.armadura = /armadura/.test(histRecente);
@@ -8686,7 +8689,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     // Pergunta ampla ("melhor combo", "o que compro?") leva todas as seções;
     // pergunta específica ("melhor pet") leva só a dela, sem truncar o resto.
     const amplo = !especifico;
-    const geral = topicos.combo || amplo;
+    const geral = amplo;
     const linhas = [];
     // Quem pergunta: saldo/pets/classe/equipamento reais (sem criar registro).
     const registros = [RPG[remetente], remetenteAlt ? RPG[remetenteAlt] : null].filter(Boolean);
@@ -8720,7 +8723,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     }
     if (topicos.classe || topicos.ondas || topicos.chefe || geral) {
       const rank = { mitico: 5, lendario: 4, epico: 3, raro: 2, incomum: 1, comum: 0 };
-      const classes = Object.values(CLASSES_RPG)
+      const classes = Object.values(CLASSES_RPG).filter((c) => !c.natal || (new Date().getMonth() === 11 && new Date().getDate() <= 25))
         .sort((a, b) => (rank[b.raridade] - rank[a.raridade]) || ((b.hp + b.ataque * 4 + b.defesa * 4 + b.critico * 2) - (a.hp + a.ataque * 4 + a.defesa * 4 + a.critico * 2)))
         .slice(0, 7);
       linhas.push(`CLASSES (só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis se não tem classe, depois 25.000 moedas por rolê, sem escolher qual vem; dá pra guardar até 5 em #minhasclasses; classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}`);
@@ -8737,12 +8740,13 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       if (drop.length) partes.push(`Melhores de DROP (não vendem, caem na #anomalia):\n${drop.slice(0, 2).map(linhaEquipIA).join('\n')}`);
       if (gold.length) partes.push(`Melhores de Gold (#lojagold):\n${gold.slice(0, 2).map(linhaEquipIA).join('\n')}`);
       if (orcamento && loja.length) {
-        const cabe = loja.find(([, i]) => i.preco <= orcamento);
+        const cabe = loja.find(([, i]) => i.preco <= orcamento && (!i.nivelMin || !jog || nivelRpg(jog.xp || 0) >= i.nivelMin));
         if (cabe) partes.push(`Com ${fmtMoedasIA(orcamento)}, a melhor opção de loja que cabe é: ${linhaEquipIA(cabe)}`);
       }
       return partes.join('\n');
     };
     if (topicos.armadura || amplo) linhas.push(secaoEquip('armadura', 'ARMADURAS'));
+    if (/acessorio|amuleto/.test(t)) linhas.push(secaoEquip('acessorio', 'ACESSÓRIOS'));
     if (topicos.arma || amplo) linhas.push(secaoEquip('arma', 'ESPADAS/ARMAS'));
     if (topicos.aura || geral) {
       const auras = Object.values(AURAS).sort((a, b) => b.preco - a.preco);
@@ -8767,7 +8771,8 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       linhas.push('CHANCE DE LENDÁRIA: Coroa do Rei +10%, classe A Própria Anomalia +8%, Sombra Eterna +5%, Herobrine +4%, Olho do Vazio +3%; Passe do Portal Dourado garante a próxima lendária; Olho da Sorte/Poção de Sorte deixam a próxima anomalia com 25% de ser lendária.');
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #classes/#rolarclasse, #menuanomalia (moedas) e #menugold (Gold).');
-    return linhas.join('\n\n').slice(0, 9000);
+    while (linhas.length > 2 && linhas.join('\n\n').length > 7500) linhas.splice(linhas.length - 2, 1);
+    return linhas.join('\n\n').slice(0, 8000);
   } catch (e) {
     console.error('conhecimentoJogoSants:', e.message);
     return '';
@@ -9329,7 +9334,7 @@ function rolarDropAnomalia(jog) {
       texto = `\n🎁 *DROP ÉPICO!* *5.000 moedas* caíram do céu da anomalia!`;
     }
   } else {
-    const aurasDrop = Object.keys(AURAS).filter((id) => !(jog.auras || []).includes(id));
+    const aurasDrop = Object.keys(AURAS).filter((id) => id !== 'monarca-sombras' && !(jog.auras || []).includes(id));
     if (aurasDrop.length) {
       if (!Array.isArray(jog.auras)) jog.auras = [];
       const idAura = aurasDrop[Math.floor(Math.random() * aurasDrop.length)];
@@ -10193,7 +10198,7 @@ async function reacaoPresenteSants({ textoPresente, souDono, souSub, nomeQuem, v
   const repetido = vezesAntes
     ? ` Atencao: voce JA ganhou esse mesmo presente ${vezesAntes} vez(es) antes — reaja como quem ta montando uma colecao, sem fingir que e a primeira vez.`
     : '';
-  const anteriores = CONFIG.presentesReacoesHistorico.slice(-20).join(' | ') || 'nenhuma';
+  const anteriores = CONFIG.presentesReacoesHistorico.slice(-6).map((h) => String(h).slice(0, 120)).join(' | ') || 'nenhuma';
   let reacao = '';
   for (let tentativa = 0; tentativa < 2 && !reacao; tentativa++) {
     try {
@@ -10210,7 +10215,9 @@ async function reacaoPresenteSants({ textoPresente, souDono, souSub, nomeQuem, v
         const normH = normalizarTextoPresente(h);
         return normH === normGerada || normH.slice(0, 60) === normGerada.slice(0, 60);
       });
-      if (gerada.length >= 20 && !parecida) reacao = gerada;
+      const proibida = (!souDono && !souSub && /\b(mãe|mainha|mãezinha|mestre)\b/i.test(gerada))
+        || /me abraça|me dar um abraço|quero um abraço|vem cá me abraçar/i.test(gerada);
+      if (gerada.length >= 20 && !parecida && !proibida) reacao = gerada;
     } catch {}
   }
   if (!reacao) reacao = reacaoPresenteReserva({ textoPresente, comoChamar, vezesAntes });
@@ -10567,7 +10574,7 @@ function textoGiriasGrupo(chatId) {
   if (!girias.length) return '';
   return `\n[ Girias/palavras que ESTE grupo usa muito e voce aprendeu observando: ${girias.join(', ')}. Use uma ou outra naturalmente de vez em quando, igual membro do grupo, sem forcar.]`;
 }
-async function conversarComIA({ sock, msg, chatId, remetente, textoUsuario, nome, papel, ehGrupoMsg, responderAudio = false }) {
+async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = null, textoUsuario, nome, papel, ehGrupoMsg, responderAudio = false }) {
   const chave = ehGrupoMsg ? chatId : `${chatId}:${remetente}`;
   const agora = Date.now();
   // Dono/subdona são reconhecidos pelo número: mesmo trocando o nome
@@ -13938,7 +13945,7 @@ async function iniciar() {
         if (danoCh > 0 && mitCh.nomes.length) textoCh += ` ${mitCh.nomes.join(' + ')} bateu junto (+${mitCh.danoChefe})!`;
         if (danoCh > 0) { const petsCh = ataquePetsBatalha(jogCh); if (petsCh.dano > 0) { petsDanoCh = petsCh.dano; danoCh += petsCh.dano; textoCh += `\n🐾 Seus pets atacaram o chefe junto: ${petsCh.texto} (total +${petsCh.dano})!`; } }
         if (danoCh > 0 && auraAtiva(jogCh)?.danoChefe) { danoCh += auraAtiva(jogCh).danoChefe; textoCh += ` ✨ Sua ${auraAtiva(jogCh).nome} queimou o chefe (+${auraAtiva(jogCh).danoChefe})!`; }
-        if (temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
+        if (danoCh > 0 && temLojaAnomalia(jogCh, 'armas', 'lanterna-aw')) { danoCh += 10; textoCh += ` 🔦 Sua lanterna queimou a escuridão (+10)!`; }
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
         // Habilidade da classe: +dano e execução (chefe com pouco HP toma mais dano).
@@ -14033,6 +14040,7 @@ async function iniciar() {
           await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU!* 💀\n\n${textoCh}\n\n${chf.boss.nome} te venceu dessa vez... Ele riu e sumiu na escuridão. Tenta de novo amanhã com #chefe 👻${maldicaoDerrota}` }, { quoted: msg }).catch(() => {});
           return;
         }
+        chf.ts = Date.now(); salvarPendentes();
         await sock.sendMessage(chatId, { text: `👹 *${chf.boss.nome}*\n\n${textoCh}\n\n❤️ Seu HP: *${Math.max(0, chf.hpJog)}/${chf.hpMax || 100}* · 💀 HP do chefe: *${Math.max(0, chf.hpBoss)}*${(chf.escudo || 0) > 0 ? ` · 🌑 Escudo: *${chf.escudo}*` : ''}${textoEfeitosAtivosChefe(estadoHabCh)}\n\nResponde *1* (golpe forte), *2* (golpe rápido${chf.boss.membros ? ' / mira na perna' : ''}) ou *3* (defender)!` }, { quoted: msg }).catch(() => {});
         return;
       } else if (chf && Date.now() - chf.ts >= 30 * 60000) apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
@@ -15013,7 +15021,7 @@ async function iniciar() {
             return;
           }
           await conversarComIA({
-            sock, msg, chatId, remetente,
+            sock, msg, chatId, remetente, remetenteAlt,
             textoUsuario: `[A pessoa mandou um áudio dizendo: ${transcricao.slice(0, 1200)}]`,
             nome: String(msg.pushName || '').trim().slice(0, 40),
             papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : souIrmao ? 'irmao' : 'membro',
@@ -15335,6 +15343,7 @@ async function iniciar() {
           msg,
           chatId,
           remetente,
+          remetenteAlt,
           textoUsuario: textoParaIA,
           nome: String(msg.pushName || '').trim().slice(0, 40),
           papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : souIrmao ? 'irmao' : 'membro',
@@ -16819,7 +16828,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const chaveB = `${chatId}:${remetente}`;
         const chaveBAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
         if (chefesAnomalia.has(chaveB) || (chaveBAlt && chefesAnomalia.has(chaveBAlt))) { const stB = chefesAnomalia.get(chaveB) || chefesAnomalia.get(chaveBAlt); await responder(stB?.escolha ? '👹 Você já tá escolhendo! Responde *1* pra ir pra cima ou *2* pra fugir.' : '👹 Você já tá lutando! Responde 1, 2 ou 3 — ou escreve fugir pra correr!'); return; }
-        const boss = CHEFES_ANOMALIA[Math.floor(new Date().getDate()) % CHEFES_ANOMALIA.length];
+        const boss = CHEFES_ANOMALIA[[...dataHojeAnomalia()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % CHEFES_ANOMALIA.length];
         const nivelB = nivelRpg(jogB.xp);
         let statsB = null; try { statsB = estatisticasRpg(jogB); } catch {}
         const fracoB = nivelB < (boss.nivel || 1);
@@ -16982,6 +16991,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           msg,
           chatId,
           remetente,
+          remetenteAlt,
           textoUsuario: pergunta,
           nome: String(msg.pushName || '').trim().slice(0, 40),
           papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : souIrmao ? 'irmao' : 'membro',
@@ -18033,6 +18043,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'comprar') {
           const id = (args[0] || '').toLowerCase();
           const item = LOJA_RPG[id];
+          if (item?.dropOnly) { await responder(`🎁 ${item.nome} só cai de DROP na #anomalia — não vende na loja!`); return; }
           if (item?.precoGold) {
             await responder(`🌟 ${item.nome} é da Loja Gold. Use !comprargold ${id} (${item.precoGold} Gold).`);
             return;
@@ -18079,8 +18090,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'equipar') {
-          const id = String(args[0] || '').toLowerCase();
-          const item = LOJA_RPG[id];
+          const buscaEq = (args || []).join(' ').trim().toLowerCase();
+          const normEq = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+          let id = LOJA_RPG[buscaEq] ? buscaEq : Object.keys(LOJA_RPG).find((k) => normEq(LOJA_RPG[k].nome) === normEq(buscaEq));
+          const item = id ? LOJA_RPG[id] : null;
+          if (item?.nivelMin && nivelRpg(eu.xp) < item.nivelMin) { await responder(`🔒 ${item.nome} libera no nível ${item.nivelMin}. Você está no nível ${nivelRpg(eu.xp)}.`); return; }
           if (!item || !(eu.inventario[id] > 0) || !['arma', 'armadura', 'acessorio'].includes(item.tipo)) {
             await responder('⚔️ Use !equipar <item> com uma arma, armadura ou acessório do seu inventário.');
             return;
@@ -18109,6 +18123,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const item = LOJA_RPG[id];
           if (['arma', 'armadura', 'acessorio'].includes(item.tipo)) {
+            if (item.nivelMin && nivelRpg(eu.xp) < item.nivelMin) { await responder(`🔒 ${item.nome} libera no nível ${item.nivelMin}. Você está no nível ${nivelRpg(eu.xp)}.`); return; }
             eu.equipamentos[item.tipo] = id;
             regenerarRpg(eu);
             salvarRpgAgora();
@@ -20680,6 +20695,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               linhas.push(`💀 Andar ${andar}: ${base.emoji} ${base.nome} te derrubou! A Sants te reviveu com metade do HP.`);
               break;
             }
+            if (hpMonstro > 0) {
+              linhas.push(`⏳ Andar ${andar}: ${base.emoji} ${base.nome} aguentou tudo e você teve que recuar...`);
+              break;
+            }
             andares = andar;
             const moedasAndar = Math.round(base.moedas * escala);
             moedasGanhas += moedasAndar;
@@ -20934,7 +20953,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           const numPresente = Number(brutoPresente);
-          let textoPresente = brutoPresente.slice(0, 200);
+          let textoPresente = brutoPresente.replace(/[\r\n]+/g, ' ').slice(0, 80);
           if (Number.isInteger(numPresente) && numPresente >= 1 && numPresente <= PRESENTES_SANTS_MENU.length) {
             const itemMenu = PRESENTES_SANTS_MENU[numPresente - 1];
             textoPresente = `${itemMenu.emoji} ${itemMenu.nome}`;
@@ -23619,7 +23638,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const buffer = await downloadMediaMessage({ key: msg.key, message: citada }, 'buffer', {});
           const transcricao = await transcreverAudioIA(buffer, audioCit.mimetype || 'audio/ogg');
           if (!transcricao) { await responder('🎵 Não consegui ouvir esse áudio.'); return; }
-          await conversarComIA({ sock, msg, chatId, remetente, ehGrupoMsg,
+          await conversarComIA({ sock, msg, chatId, remetente, remetenteAlt, ehGrupoMsg,
             textoUsuario: `Identifique a música por este trecho ouvido: "${transcricao}". Responda só o nome da música e o artista, se souber. Se não souber, diga que não reconheceu.` });
         } catch { await responder('🎵 Não consegui reconhecer essa música.'); }
         return;
