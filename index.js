@@ -5238,6 +5238,157 @@ function defesaRacaAoReceber(jog, dano) {
   return vazio;
 }
 
+// ===== Ceifador Caolho — Plunder de verdade (Charlotte) =====
+// Igual ao anime: ao acertar um golpe, o Yuu possui o inimigo por 5
+// segundos e ROUBA uma habilidade dele por 3 rodadas. No PvP/arena copia
+// um efeito de combate da classe do oponente (metade da força, com teto
+// pra não virar o Accelerator) e o oponente fica SEM esse efeito enquanto
+// durar. No chefe/ondas rouba uma habilidade do chefe: ele fica sem ela
+// e o Ceifador usa o poder roubado contra ele a cada rodada. Um poder
+// roubado por vez + recarga de 2 rodadas depois que acaba. A PASSIVA
+// Colheita Final (execução) continua intacta nos três motores.
+const PLUNDER_RODADAS = 3;
+const PLUNDER_TIPOS_PVP = {
+  dano: { rotulo: '+% de dano', teto: 12 },
+  esquiva: { rotulo: '% de esquiva', teto: 15 },
+  reducao: { rotulo: '% menos dano sofrido', teto: 20 },
+  reflexao: { rotulo: '% de reflexão de dano', teto: 25 },
+  regen: { rotulo: ' HP de regeneração por rodada', teto: 6 },
+  critico: { rotulo: '% de chance de crítico', teto: 8 },
+};
+function chancePlunder(jog) { return bonusHabilidadeClasse(jog, 'plunder'); }
+// Bônus de classe do lutador já contando o Plunder: soma o efeito roubado
+// e apaga o efeito que roubaram dele (a vítima fica sem, igual ao anime).
+function bonusClasseLutadorPvp(lut, tipo) {
+  let valor = bonusHabilidadeClasse(lut.jog, tipo);
+  if (lut.supressaoPlunder?.tipo === tipo && lut.supressaoPlunder.fonte?.rouboPlunder?.tipo === tipo) valor = 0;
+  if (lut.rouboPlunder?.tipo === tipo) valor += lut.rouboPlunder.valor;
+  return valor;
+}
+// Começo do turno do dono do roubo: conta as rodadas (a rodada em que
+// roubou não conta), expira e entra em recarga.
+function avancarPlunderPvp(lut, linhas) {
+  if (lut.rouboPlunder) {
+    if (lut.rouboPlunder.novo) lut.rouboPlunder.novo = false;
+    else {
+      lut.rouboPlunder.rodadas--;
+      if (lut.rouboPlunder.rodadas <= 0) {
+        linhas.push(`┃ 👁️ O poder roubado de ${lut.rouboPlunder.nomeClasse} acabou — ${lut.rouboPlunder.rotuloVitima} recuperou a habilidade.`);
+        lut.rouboPlunder = null;
+        lut.plunderRecarga = 2;
+      }
+    }
+  } else if ((lut.plunderRecarga || 0) > 0) lut.plunderRecarga--;
+}
+// Tentativa de roubo depois de acertar o golpe no PvP/arena.
+function tentarPlunderPvp(atk, def, linhas) {
+  const chance = chancePlunder(atk.jog);
+  if (!chance || atk.rouboPlunder || (atk.plunderRecarga || 0) > 0) return;
+  if (atk.hp <= 0 || def.hp <= 0) return;
+  const roubaveis = Object.keys(PLUNDER_TIPOS_PVP)
+    .map((tipo) => ({ tipo, valor: bonusHabilidadeClasse(def.jog, tipo) }))
+    .filter((e) => e.valor > 0);
+  if (!roubaveis.length) return;
+  if (Math.random() * 100 >= chance) return;
+  const escolhido = roubaveis[Math.floor(Math.random() * roubaveis.length)];
+  const conf = PLUNDER_TIPOS_PVP[escolhido.tipo];
+  const valor = Math.max(1, Math.min(conf.teto, Math.ceil(escolhido.valor / 2)));
+  const nomeClasse = def.classe ? `${def.classe.emoji} ${def.classe.nome}` : 'oponente';
+  atk.rouboPlunder = { tipo: escolhido.tipo, valor, rodadas: PLUNDER_RODADAS, novo: true, nomeClasse, rotuloVitima: def.rotulo };
+  def.supressaoPlunder = { tipo: escolhido.tipo, fonte: atk };
+  linhas.push(`┃ 👁️ *PLUNDER!* ${atk.rotulo} possuiu ${def.rotulo} por 5 segundos e ROUBOU o poder de ${nomeClasse}: *${valor}${conf.rotulo}* por ${PLUNDER_RODADAS} rodadas — e ${def.rotulo} ficou SEM esse efeito!`);
+}
+// --- Plunder contra chefe/monstro (chefe e ondas) ---
+// Usa o poder roubado contra o dono original. Devolve dano no chefe,
+// cura pro jogador e texto; escudo/fraco/perde-turno/dot vão direto no
+// estado da luta (mesmos campos que os pets já usam).
+function usarPoderRoubadoChefe(estado, { nomeBoss, hpBossMax, hpJogMax }) {
+  const roubo = estado?.plunder;
+  if (!roubo) return { texto: '', danoBoss: 0, curaJog: 0 };
+  const id = roubo.habilidade;
+  const nome = HABILIDADES_CHEFE[id]?.nome || id;
+  let texto = ''; let danoBoss = 0; let curaJog = 0;
+  const pctBoss = (p, teto) => Math.min(teto, Math.max(4, Math.round((hpBossMax || 200) * p)));
+  const pctJog = (p) => Math.max(4, Math.round((hpJogMax || 200) * p));
+  if (id === 'magia-negra' || id === 'fogo' || id === 'veneno') {
+    const dano = pctJog(0.05);
+    estado.chefeDot = { nome: `${nome} roubada`, icone: nome.split(' ')[0], dano, turnos: 3 };
+    texto = `\n👁️ Você devolveu *${nome}* roubada em ${nomeBoss}: ele vai queimar por dentro (*-${dano} HP*/rodada)!`;
+  } else if (id === 'gelo') {
+    estado.chefeFraco = 0.7;
+    texto = `\n👁️ Você congelou ${nomeBoss} com o *${nome}* roubado: o próximo golpe dele sai *30% mais fraco*!`;
+  } else if (id === 'maldicao') {
+    estado.chefeFraco = 0.6;
+    texto = `\n👁️ A *${nome}* roubada caiu sobre ${nomeBoss}: o próximo golpe dele sai *40% mais fraco*!`;
+  } else if (id === 'medo') {
+    if (Math.random() < 0.4) { estado.chefePerdeTurno = true; texto = `\n👁️ O *${nome}* roubado travou ${nomeBoss}: ele *perdeu o ataque*!`; }
+    else texto = `\n👁️ Você encarou ${nomeBoss} com o *${nome}* roubado... ele tremeu, mas não travou.`;
+  } else if (id === 'raio') {
+    danoBoss = pctBoss(0.05, 70);
+    if (Math.random() < 0.3) estado.chefePerdeTurno = true;
+    texto = `\n👁️ *${nome}* roubado! O choque que era de ${nomeBoss} acertou ele: *-${danoBoss} HP*${estado.chefePerdeTurno ? ' e ele travou!' : '!'}`;
+  } else if (id === 'dreno') {
+    danoBoss = pctBoss(0.04, 60); curaJog = danoBoss;
+    texto = `\n👁️ *${nome}* roubado: você drenou o sangue de ${nomeBoss} (*-${danoBoss} HP* nele, *+${curaJog} HP* em você)!`;
+  } else if (id === 'regeneracao') {
+    curaJog = pctJog(0.06);
+    texto = `\n👁️ A *${nome}* roubada fechou suas feridas: *+${curaJog} HP*!`;
+  } else if (id === 'escudo-trevas') {
+    const ganho = pctJog(0.12);
+    estado.escudoJogador = Math.min(Math.round((hpJogMax || 200) * 0.3), (estado.escudoJogador || 0) + ganho);
+    texto = `\n👁️ O *${nome}* roubado agora te protege: escudo de *+${ganho}* de absorção!`;
+  } else if (id === 'furia') {
+    danoBoss = pctBoss(0.05, 70);
+    texto = `\n👁️ A *${nome}* roubada explodiu em você: golpe furioso de *-${danoBoss} HP* em ${nomeBoss}!`;
+  } else if (id === 'espinhos') {
+    texto = `\n👁️ Os *${nome}* roubados cresceram em você: quem te bater vai sangrar junto!`;
+  } else if (id === 'necromancia') {
+    danoBoss = pctBoss(0.05, 70);
+    texto = `\n👁️ Os mortos da *${nome}* roubada agora lutam por você e atacaram ${nomeBoss}: *-${danoBoss} HP*!`;
+  }
+  return { texto, danoBoss, curaJog };
+}
+// Começo da rodada do jogador: usa o poder roubado e conta a duração;
+// quando acaba, a habilidade volta pro chefe.
+function avancarPlunderChefe(estado, ctx) {
+  if (!estado?.plunder) return { texto: '', danoBoss: 0, curaJog: 0 };
+  if (estado.plunder.novo) { estado.plunder.novo = false; return { texto: '', danoBoss: 0, curaJog: 0 }; }
+  const uso = usarPoderRoubadoChefe(estado, ctx);
+  estado.plunder.rodadas--;
+  if (estado.plunder.rodadas <= 0) {
+    const id = estado.plunder.habilidade;
+    if (!estado.habilidades.includes(id)) estado.habilidades.push(id);
+    uso.texto += `\n👁️ O poder roubado acabou — ${ctx.nomeBoss} recuperou *${HABILIDADES_CHEFE[id]?.nome || id}*.`;
+    estado.plunder = null;
+    estado.plunderRecarga = 2;
+  }
+  return uso;
+}
+// Tentativa de roubo depois de acertar o golpe no chefe/monstro.
+function tentarPlunderChefe(jog, estado, ctx) {
+  const chance = chancePlunder(jog);
+  if (!chance || !estado || estado.plunder) return { texto: '', danoBoss: 0, curaJog: 0 };
+  if ((estado.plunderRecarga || 0) > 0) { estado.plunderRecarga--; return { texto: '', danoBoss: 0, curaJog: 0 }; }
+  const roubaveis = (estado.habilidades || []).filter((id) => HABILIDADES_CHEFE[id]);
+  if (!roubaveis.length) return { texto: '', danoBoss: 0, curaJog: 0 };
+  if (Math.random() * 100 >= chance) return { texto: '', danoBoss: 0, curaJog: 0 };
+  const id = roubaveis[Math.floor(Math.random() * roubaveis.length)];
+  estado.habilidades = estado.habilidades.filter((h) => h !== id);
+  estado.plunder = { habilidade: id, rodadas: PLUNDER_RODADAS, novo: true };
+  let texto = `\n👁️ *PLUNDER!* Você possuiu ${ctx.nomeBoss} por 5 segundos e ROUBOU *${HABILIDADES_CHEFE[id].nome}* dele por ${PLUNDER_RODADAS} rodadas — ele ficou SEM essa habilidade e agora ela é sua!`;
+  if (id === 'necromancia' && ((estado.minionsHp || 0) > 0 || (estado.minionsQtd || 0) > 0)) {
+    texto += `\n💀 Os mortos invocados viraram de lado: agora lutam por você!`;
+    estado.minionsHp = 0; estado.minionsQtd = 0;
+  }
+  const uso = usarPoderRoubadoChefe(estado, ctx);
+  return { texto: texto + uso.texto, danoBoss: uso.danoBoss, curaJog: uso.curaJog };
+}
+// Espinhos roubados: devolve parte do dano que o chefe causou.
+function espinhosRoubados(estado, danoRecebido) {
+  if (estado?.plunder?.habilidade !== 'espinhos' || !(danoRecebido > 0)) return 0;
+  return Math.min(30, Math.max(1, Math.round(danoRecebido * 0.25)));
+}
+
 // ===== Necromante — Monarca das Sombras (Solo Leveling) =====
 // Soldados das sombras atacam junto toda rodada (#chefe e #ondas) e, ao
 // invocar, levantam escudo que absorve dano (escudoJogador existente).
@@ -5506,6 +5657,7 @@ function linhaHpPvp(lut) {
 // Um ataque completo de atk em def, com todos os sistemas de batalha.
 // Empurra as linhas da rodada em `linhas` (já com a moldura ┃).
 function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno = {}) {
+  avancarPlunderPvp(atk, linhas);
   // Sangramento/queimadura que o defensor deixou no atacante machuca antes.
   if (atk.dot && atk.hp > 0) {
     atk.hp -= atk.dot.dano;
@@ -5525,14 +5677,14 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     dano = pets.dano; // golpe principal perdido/errado, pets continuam atacando
   } else {
     dano = Math.max(1, Math.round(atk.stats.ataque * (0.85 + Math.random() * 0.35)));
-    crit = Math.random() * 100 < atk.stats.critico + (opcoesTurno.critExtra || 0);
+    crit = Math.random() * 100 < atk.stats.critico + (opcoesTurno.critExtra || 0) + (atk.rouboPlunder?.tipo === 'critico' ? atk.rouboPlunder.valor : 0) - (atk.supressaoPlunder?.tipo === 'critico' && atk.supressaoPlunder.fonte?.rouboPlunder?.tipo === 'critico' ? bonusHabilidadeClasse(atk.jog, 'critico') : 0);
     if (crit) dano = Math.round(dano * 1.8);
     if (opcoesTurno.mult) dano = Math.max(1, Math.round(dano * opcoesTurno.mult));
     dano += pets.dano;
     dano += bonusMiticosExclusivos(atk.jog).danoOndas;
     if (atk.aura?.danoChefe) dano += atk.aura.danoChefe;
     dano += bonusEquipRpgAnomalia(atk.jog).danoChefe;
-    const habDano = bonusHabilidadeClasse(atk.jog, 'dano') + bonusRaca(atk.jog, 'dano');
+    const habDano = bonusClasseLutadorPvp(atk, 'dano') + bonusRaca(atk.jog, 'dano');
     if (habDano > 0) dano += Math.round(dano * habDano / 100);
     const habExec = efeitosHabilidadeClasse(atk.jog).find((e) => e.tipo === 'execucao');
     if (habExec && def.hp > 0 && def.hp / def.hpMax <= (habExec.limiar || 25) / 100) {
@@ -5545,7 +5697,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   // Esquiva do defensor (classe + raça, teto igual ao das ondas) e dos pets.
   let esquivou = false; let textoEsquiva = '';
   if (dano > 0) {
-    const habEsquiva = Math.min(75, bonusHabilidadeClasse(def.jog, 'esquiva') + bonusRaca(def.jog, 'esquiva'));
+    const habEsquiva = Math.min(75, bonusClasseLutadorPvp(def, 'esquiva') + bonusRaca(def.jog, 'esquiva'));
     if (habEsquiva > 0 && Math.random() < habEsquiva / 100) {
       esquivou = true;
       textoEsquiva = `┃ 💨 ${def.rotulo} desviou do golpe de ${atk.rotulo}!`;
@@ -5558,7 +5710,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   const notasDefesa = [];
   if (dano > 0 && !esquivou) {
     danoFinal = Math.max(1, dano - Math.floor(def.stats.defesa * 0.35));
-    const habReducao = Math.min(70, bonusHabilidadeClasse(def.jog, 'reducao') + bonusRaca(def.jog, 'reducao'));
+    const habReducao = Math.min(70, bonusClasseLutadorPvp(def, 'reducao') + bonusRaca(def.jog, 'reducao'));
     if (habReducao > 0) danoFinal = Math.max(1, Math.round(danoFinal * (1 - habReducao / 100)));
     if (temPetAtivoAnomalia(def.jog, 'sombra-eterna')) {
       const absorvido = Math.floor(danoFinal * 0.25);
@@ -5580,7 +5732,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     atk.maiorGolpe = Math.max(atk.maiorGolpe, danoFinal);
     if (defRaca.cura > 0) def.hp = Math.min(def.hpMax, def.hp + defRaca.cura);
     if (defRaca.refletido > 0) atk.hp -= defRaca.refletido;
-    const habReflexao = bonusHabilidadeClasse(def.jog, 'reflexao');
+    const habReflexao = bonusClasseLutadorPvp(def, 'reflexao');
     if (habReflexao > 0 && danoFinal > 0) {
       const refletido = Math.max(1, Math.round(danoFinal * habReflexao / 100));
       atk.hp -= refletido;
@@ -5601,6 +5753,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   else linhas.push(`┃ ${atk.canto} ${atk.rotulo} golpeou ${def.rotulo}: *-${danoFinal} HP*${crit ? ' 💥 *CRÍTICO!*' : ''}${notaExecucao}`);
   if (pets.dano > 0 && !esquivou && !perdeuGolpe && !errouAcao) linhas.push(`┃ 🐾 Pets de ${atk.rotulo} atacaram junto: ${pets.texto} (total +${pets.dano})`);
   linhas.push(...notasDefesa);
+  if (!esquivou && !perdeuGolpe && !errouAcao && danoFinal > 0) tentarPlunderPvp(atk, def, linhas);
   // Impacto épico: só em crítico forte ou golpe que arranca um pedaço
   // grande do HP (crítico é comum com build de crítico — sem o teto de
   // frases a narração viraria spam e repetição).
@@ -5631,7 +5784,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   if (atk.estado.chefeFraco) { def.fracoProximo = atk.estado.chefeFraco; atk.estado.chefeFraco = 0; }
   if (atk.estado.chefePerdeTurno) { def.perdeProximo = true; atk.estado.chefePerdeTurno = false; }
   if (atk.estado.chefeDot) { def.dot = atk.estado.chefeDot; atk.estado.chefeDot = null; }
-  const habRegen = Math.round(bonusHabilidadeClasse(atk.jog, 'regen') + bonusRaca(atk.jog, 'regen'));
+  const habRegen = Math.round(bonusClasseLutadorPvp(atk, 'regen') + bonusRaca(atk.jog, 'regen'));
   if (habRegen > 0 && atk.hp > 0) {
     atk.hp = Math.min(atk.hpMax, atk.hp + habRegen);
     linhas.push(`┃ 💚 ${atk.rotulo} regenerou *+${habRegen} HP*!`);
@@ -6205,7 +6358,8 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
         atk.estado.escudoJogador = (atk.estado.escudoJogador || 0) + escudo;
         atk.hp = Math.min(atk.hpMax, atk.hp + cura);
         linhas.push(`┃ 🛡️ ${atk.canto} ${atk.rotulo} *defendeu*: escudo de *${escudo}* e recuperou *+${cura} HP*!`);
-        const habRegen = Math.round(bonusHabilidadeClasse(atk.jog, 'regen') + bonusRaca(atk.jog, 'regen'));
+        avancarPlunderPvp(atk, linhas);
+        const habRegen = Math.round(bonusClasseLutadorPvp(atk, 'regen') + bonusRaca(atk.jog, 'regen'));
         if (habRegen > 0) {
           atk.hp = Math.min(atk.hpMax, atk.hp + habRegen);
           linhas.push(`┃ 💚 ${atk.rotulo} regenerou *+${habRegen} HP*!`);
@@ -6236,7 +6390,7 @@ function estadoHabOndas(est) {
   if (e.inimigoNome !== est.inimigo.nome || e.ondaHab !== est.onda) {
     e.inimigoNome = est.inimigo.nome; e.ondaHab = est.onda;
     e.habilidades = est.inimigo.chefe ? habilidadesDoChefe(est.inimigo) : [habilidadeMonstroOnda(est.inimigo.nome)];
-    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false; e.sombrasInvocadas = false;
+    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false; e.sombrasInvocadas = false; e.plunder = null; e.plunderRecarga = 0;
   }
   if (!e.efeitos) e.efeitos = {};
   return e;
@@ -6287,6 +6441,8 @@ function executarTurnoOndas(jog, est, acao) {
   let texto = '';
   const estadoHabOd = estadoHabOndas(est);
   texto += curarEfeitoChefe(jog, estadoHabOd).replace(/^\n/, '');
+  const plunderInicioOd = avancarPlunderChefe(estadoHabOd, { nomeBoss: est.inimigo.nome, hpBossMax: est.inimigo.hpMax, hpJogMax: est.hpMax });
+  if (plunderInicioOd.texto) { texto += `${texto ? '\n' : ''}${plunderInicioOd.texto.replace(/^\n/, '')}`; est.inimigo.hp -= plunderInicioOd.danoBoss; if (plunderInicioOd.curaJog > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + plunderInicioOd.curaJog); }
   const multCuraOd = estadoHabOd?.efeitos?.maldicao ? 0.5 : 1;
   let danoCausadoRacaOd = 0;
   if (acao === '1') {
@@ -6310,6 +6466,10 @@ function executarTurnoOndas(jog, est, acao) {
     }
     texto += `${texto ? '\n' : ''}⚔️ Você atacou com *${dano}* de dano${crit && !notaEfeitoOd.includes('perdeu o golpe') ? ' 💥 *CRÍTICO!*' : ''}${pets.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${pets.texto} (total +${pets.dano})` : ''}${mitOd.nomes.length && !notaEfeitoOd.includes('perdeu o golpe') ? `\n${mitOd.nomes.join(' + ')} lutou junto: +${mitOd.danoOndas} de dano!` : ''}${notaEfeitoOd}`;
     danoCausadoRacaOd = dano;
+    if (dano > pets.dano && est.inimigo.hp > 0) {
+      const plunderOd = tentarPlunderChefe(jog, estadoHabOd, { nomeBoss: est.inimigo.nome, hpBossMax: est.inimigo.hpMax, hpJogMax: est.hpMax });
+      if (plunderOd.texto) { texto += plunderOd.texto; est.inimigo.hp -= plunderOd.danoBoss; if (plunderOd.curaJog > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + plunderOd.curaJog); }
+    }
     const absMinOd = absorverMinions(estadoHabOd, dano); dano = absMinOd.dano; texto += absMinOd.texto;
     if ((est.inimigo.escudo || 0) > 0 && dano > 0) {
       const absorvido = Math.min(est.inimigo.escudo, dano);
@@ -6376,6 +6536,8 @@ function executarTurnoOndas(jog, est, acao) {
         est.inimigo.hp -= refletido;
         texto += `\n⚫ *Reflexão de Vetores!* O golpe voltou pra ${est.inimigo.nome}: *-${refletido} HP*!`;
       }
+      const espinhosOd2 = espinhosRoubados(estadoHabOd, danoIni);
+      if (espinhosOd2 > 0) { est.inimigo.hp -= espinhosOd2; texto += `\n🌵 Os *Espinhos roubados* sangraram ${est.inimigo.nome}: *-${espinhosOd2} HP*!`; }
     }
     const habRegen = Math.round((bonusHabilidadeClasse(jog, 'regen') + bonusRaca(jog, 'regen')) * multCuraOd);
     if (habRegen > 0 && est.hpJog > 0) {
@@ -12197,7 +12359,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       linhas.push(`COMBO ONDAS (#ondas: só 3 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano, sofre 35% menos, Controle Vetorial Ofensivo +5% de dano e passivas Campo Vetorial Automático com 25% de anular efeito negativo/cursed e Fluxo Vetorial Interno regenerando 5 HP por rodada), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito, extraem a sombra do chefe derrotado pra bônus e soldados mais fortes, e o Domínio do Monarca dá 25% de chance dos soldados causarem +50% de dano na rodada) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, a PASSIVA Campo Vetorial Automático tem 25% de anular efeito negativo/cursed sozinha (mas não é garantia igual Touma/Rimuru) e a PASSIVA Fluxo Vetorial Interno regenera 5 HP por rodada controlando o sangue e o oxigênio do corpo.`);
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador Caolho (Yuu de Charlotte, mítico) pra executar chefe com HP baixo com a Colheita Final); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
+      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo, Mini Sants +8.000; classe Misaki (+30%), Frieren (+20%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha/Mimic/Umbra somam fixo; aura Arco-Íris +1.000 ou Aura dos Mil Anos +900. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -18240,6 +18402,8 @@ async function iniciar() {
         const mitCh = bonusMiticosExclusivos(jogCh);
         const bonusCh = mitCh.danoChefe + (temLojaAnomalia(jogCh, 'exclusivos', 'lanterna-negra') ? 15 : 0);
         let danoCh = 0, petsDanoCh = 0, textoCh = curarEfeitoChefe(jogCh, estadoHabCh).replace(/^\n/, '');
+        const plunderInicioCh = avancarPlunderChefe(estadoHabCh, { nomeBoss: chf.boss.nome, hpBossMax: chf.bossHpTotal || chf.boss.hp, hpJogMax: chf.hpMax || 100 });
+        if (plunderInicioCh.texto) { textoCh += `${textoCh ? '\n' : ''}${plunderInicioCh.texto.replace(/^\n/, '')}`; chf.hpBoss -= plunderInicioCh.danoBoss; if (plunderInicioCh.curaJog > 0) chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + plunderInicioCh.curaJog); }
         if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh += `${textoCh ? '\n' : ''}⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
         else if (tCh === '2') { danoCh = 10 + Math.floor(Math.random() * 7) + bonusCh; textoCh += `${textoCh ? '\n' : ''}` + (chf.boss.membros ? `🪚 *Você mirou na perna dele!* Acertou *${danoCh}* de dano!` : `🗡️ *Golpe rápido!* Você acertou *${danoCh}* de dano!`); }
         else { textoCh += `${textoCh ? '\n' : ''}🛡️ Você se defendeu!`; }
@@ -18259,6 +18423,10 @@ async function iniciar() {
         else if (danoCh > 0) {
           if (estadoHabCh.efeitos.maldicao) { danoCh = petsDanoCh + Math.max(1, Math.round((danoCh - petsDanoCh) * 0.6)); textoCh += `\n💀 A *Maldição* enfraqueceu seu golpe (-40%)!`; }
           if (estadoHabCh.efeitos.congelado) { danoCh = petsDanoCh + Math.max(1, Math.round((danoCh - petsDanoCh) * 0.7)); textoCh += `\n❄️ *Congelado*: seu golpe saiu fraco (-30%)!`; }
+        }
+        if (danoCh > petsDanoCh && chf.hpBoss > 0) {
+          const plunderCh = tentarPlunderChefe(jogCh, estadoHabCh, { nomeBoss: chf.boss.nome, hpBossMax: chf.bossHpTotal || chf.boss.hp, hpJogMax: chf.hpMax || 100 });
+          if (plunderCh.texto) { textoCh += plunderCh.texto; chf.hpBoss -= plunderCh.danoBoss; if (plunderCh.curaJog > 0) chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + plunderCh.curaJog); }
         }
         const absMinCh = absorverMinions(estadoHabCh, danoCh); danoCh = absMinCh.dano; textoCh += absMinCh.texto;
         if ((chf.escudo || 0) > 0 && danoCh > 0) {
@@ -18310,6 +18478,8 @@ async function iniciar() {
                 chf.hpBoss -= refletidoCh;
                 textoCh += `\n⚫ *Reflexão de Vetores!* O golpe do chefe voltou pra ele: *-${refletidoCh} HP*!`;
               }
+              const espinhosCh2 = espinhosRoubados(estadoHabCh, danoBoss);
+              if (espinhosCh2 > 0) { chf.hpBoss -= espinhosCh2; textoCh += `\n🌵 Os *Espinhos roubados* sangraram o chefe: *-${espinhosCh2} HP*!`; }
             }
           }
         }
@@ -28570,8 +28740,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '👁️💫 *PLUNDER DE VERDADE!* O *Ceifador Caolho* agora rouba habilidade igual ao anime: ao acertar um golpe, *30% de chance* de possuir o inimigo por *5 segundos* e *ROUBAR uma habilidade dele por 3 rodadas*! No #pvp/#arena ele copia um efeito da classe do oponente (metade da força, com teto) e o oponente fica *SEM* esse efeito — dá pra roubar até a Reflexão do Accelerator! No #chefe/#ondas ele rouba uma habilidade do chefe: o chefe fica sem ela e o Ceifador usa o poder roubado contra ele (fogo queima o chefe, vampirismo drena pra ele, escudo de trevas vira escudo dele, necromancia vira os mortos de lado!). A PASSIVA *Colheita Final* continua: inimigo com 25% ou menos de HP toma *+50% de dano* 👻' },
           { data: '2026-12-15', texto: '⚫🩸 *Accelerator* ganhou mais uma PASSIVA referente ao anime: *Fluxo Vetorial Interno*! Ele controla os vetores do próprio sangue e do oxigênio no corpo, mantendo a circulação perfeita mesmo ferido — *regenera 5 HP por rodada* no chefe, nas #ondas, no #pvp e na #arena, somando com a Reflexão de 50%, sofrer 35% menos, +5% de dano e o Campo Vetorial Automático 👻' },
-          { data: '2026-12-15', texto: '👁️💫 REWORK: o *Ceifador* virou o *CEIFADOR CAOLHO* — é o Yuu Otosaka de Charlotte depois de roubar os poderes do mundo inteiro e perder o olho direito! Agora ele é *MÍTICO* (HP 162, ataque 23) com o *Plunder* fundido na classe: +8% de dano, 30% de anular maldição/efeito do chefe e 8% de esquiva — e a PASSIVA *Colheita Final* continua: inimigo com 25% ou menos de HP toma *+50% de dano*! Quem já tinha o Ceifador (ou o Yuu) mantém a classe, ela só evoluiu — sem duplicar e sem perder nada 👻' },
+          { data: '2026-12-15', texto: '👁️💫 REWORK: o *Ceifador* virou o *CEIFADOR CAOLHO* — é o Yuu Otosaka de Charlotte depois de roubar os poderes do mundo inteiro e perder o olho direito! Agora ele é *MÍTICO* (HP 162, ataque 23) com o *Plunder* roubando habilidade do inimigo de verdade por 3 rodadas — e a PASSIVA *Colheita Final* continua: inimigo com 25% ou menos de HP toma *+50% de dano*! Quem já tinha o Ceifador (ou o Yuu) mantém a classe, ela só evoluiu — sem duplicar e sem perder nada 👻' },
           { data: '2026-12-15', texto: '🇧🇷✨ SENSE LIFE chegou na anomalia — mangá brasileiro do Glitch Tellend! Os *Tributos* entraram no #rolarclasse: Uller, Lohan, Delete (a Dívida Memories!), *Kaleb* com a Transmissão que dobra a rua, Reaver do Roubo Perfeito, *Noah* LENDÁRIO com o Fuzil Protetor autônomo, *Mortuus* LENDÁRIA que volta da morte com o Game Over e *Diego Santinely MÍTICO* — Resiliência Irrefreável: o corpo se adapta a qualquer obstáculo! Drops novos: Foice do Lohan, Soco-Inglês do Kaleb, *Fuzil Autônomo do Noah*, Uniforme de Inquisidor da CIF e Olhos do Outro da Umbra — pet novo *Umbra* na #lojaanomalia (enigmas +3.500 e ponto fraco do chefe!) e chefes *Reaver* e *Salazar, o Homem da Recompensa* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos da Base da CIF e da Guerra de Tributos e cursed novos 👁️' },
           { data: '2026-12-15', texto: '💫✨ CHARLOTTE chegou na anomalia! Classes novas no #rolarclasse: Yusarin, Misa Pirocinética, Joujirou Veloz, Nao Tomori Invisível, Shunsuke Viajante do Tempo LENDÁRIO — e o protagonista Yuu é o *Ceifador Caolho MÍTICO* (a antiga classe Ceifador virou ele: Plunder + Colheita Final!) Drops novos: Câmera da Nao, *Poderes Roubados do Yuu*, Uniforme da Hoshinoumi e Óculos do Shunsuke — pet novo *Ayumi Otosaka* na #lojaanomalia (enigmas +3.500 e cura de molho de pizza!) e chefes *Cientista Chefe do Laboratório* e *O Caçador de Poderes* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos da Academia Hoshinoumi e do Laboratório e cursed novos 📷' },
           { data: '2026-12-15', texto: '🌿✨ FRIEREN chegou na anomalia! Classes novas no #rolarclasse: Kanne, Lawine, Stark (o Guerreiro Medroso), Fern (Zoltraak Rápido!), Flamme LENDÁRIA e *Frieren, a Maga de Mil Anos, MÍTICA* — análise de mil anos: anula maldição, enigma turbinado e Zoltraak aprimorado! Armas drop novas: Machado do Stark, Cajado da Fern, *Cajado da Frieren*, Traje de Maga Élfica e Brincos Vermelhos — pet novo *Mimic, o Baú Faminto* na #lojaanomalia (enigmas +4.000 e mordida que trava o chefe!), *Aura dos Mil Anos* em #auras e chefes *Qual, o Ancião da Corrupção* e *Aura, a Guillotine* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos do Exame de Mago e do Campo de Flores do Himmel e cursed novos 🌸' },
