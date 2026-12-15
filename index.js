@@ -1695,6 +1695,19 @@ const ANOMALIAS = [
   '🩸 Você cortou o dedo sem querer e a gota de sangue caiu no chão formando um sigilo perfeito. Alguma coisa, em algum lugar, acabou de ser chamada pelo nome.',
   '👑 Um trono de ossos e ouro apareceu no meio da rua deserta, com uma placa: vago. Quem senta, reina. Quem reina, paga.',
   '🌑 A sombra de um homem com chifres e asas passou pela parede do seu quarto — mas a janela tá fechada e não tem ninguém lá fora.',
+  // 🖤 Solo Leveling
+  '🖤 Uma janela azul flutuou na sua frente: [MISSÃO DIÁRIA] 100 flexões, 100 abdominais, 10km de corrida. Penalidade por recusar: desconhecida. Ela tá contando o tempo.',
+  '🚪 Um portal de rank desconhecido se abriu no meio da rua e os caçadores da associação isolaram a área. De dentro, algo respira — e tá ficando maior.',
+  '⚔️ Um cavaleiro de armadura vermelha ajoelhou na sua frente no escuro, espada fincada no chão. Ele não quer lutar. Ele quer um mestre.',
+  '🐜 Você ouviu asas batendo em enxame e uma voz fina repetindo uma palavra só, cada vez mais perto: rei... rei... rei...',
+  '🗡️ Uma adaga feita de presa de serpente caiu do portal direto na sua mão. A lâmina tá quente e cheira a veneno.',
+  '👑 No topo de um castelo de demônios, um rei de chifres sentou no trono e apontou pra você. O raio caiu do céu limpo, do lado do seu pé.',
+  '🐉 Um rugido de dragão fez os vidros da cidade inteira tremerem. Os caçadores rank S olharam pro céu e ficaram em silêncio.',
+  '🌑 Sua sombra se mexeu sozinha, se levantou do chão e ficou de pé do seu lado, esperando ordens. Ela tem seus olhos, mas brilhando roxo.',
+  '📈 Uma tela invisível apitou no seu ouvido: [Você subiu de nível!] Seu corpo ficou leve, o cansaço sumiu e o mundo pareceu um pouco mais lento.',
+  '🏰 Você entrou num portal vermelho e a saída fechou atrás de você. Do outro lado, um exército de sombras marchava em silêncio absoluto.',
+  '🖤 Uma voz grave ecoou do escuro, de milhares de gargantas ao mesmo tempo: meu monarca... e todas as sombras do quarto se ajoelharam.',
+  '⚡ O ar cheirou a ozônio e uma adaga carregada de raios cravou na parede do seu lado, ainda estalando. Alguém tá caçando demônios por aqui.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -1932,6 +1945,14 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🐐 O bode perguntou: "Sobre mim lançavam os pecados do povo e me soltavam no deserto pra levá-los embora. Quem sou?"', respostas: ['azazel', 'bode expiatorio', 'bode expiatório', 'bode'], dica: 'O bode expiatório...' },
   { texto: '🗣️ As vozes perguntaram juntas: "Não somos um, somos muitos, e moramos num só corpo. Nosso nome é quantidade. Quem somos?"', respostas: ['legiao', 'legião'], dica: 'Somos muitos...' },
   { texto: '😴 O sono perguntou: "Sou o demônio da preguiça, e quem me serve dorme pra sempre sem nunca descansar. Quem sou?"', respostas: ['belphegor', 'belfegor', 'preguica', 'preguiça'], dica: 'Preguiça eterna...' },
+  { texto: '🖤 A janela azul perguntou: "Era o caçador mais fraco da humanidade, rank E, e virei o Monarca das Sombras. Quem sou?" (Solo Leveling)', respostas: ['sung jinwoo', 'jinwoo', 'sung jin-woo'], dica: 'Ele manda os mortos se erguerem...' },
+  { texto: '⚔️ O cavaleiro vermelho perguntou: "Guardo o trono vazio, luto de armadura carmesim e meu mestre me fez erguer da morte. Quem sou?" (Solo Leveling)', respostas: ['igris'], dica: 'O cavaleiro de sangue...' },
+  { texto: '🐜 A formiga perguntou: "Nasci pra devorar e evoluir, comi um caçador rank S e aprendi a falar. Quem sou?" (Solo Leveling)', respostas: ['beru'], dica: 'O rei das formigas...' },
+  { texto: '👑 O rei de chifres perguntou: "Sou o Rei Demônio do castelo, minha adaga carrega raios e meu exército é de demônios. Quem sou?" (Solo Leveling)', respostas: ['baran'], dica: 'Rei Demônio...' },
+  { texto: '🐉 O dragão perguntou: "Fui o desastre que matou caçadores rank S e minha presa virou as adagas mais fortes do mundo. Quem sou?" (Solo Leveling)', respostas: ['kamish'], dica: 'A presa dele virou arma...' },
+  { texto: '🖤 A sombra perguntou: "Não sou magia nem milagre: sou a palavra que o Monarca diz e os mortos obedecem. O que sou?" (Solo Leveling)', respostas: ['ergam-se', 'ergam se', 'arise'], dica: 'Uma palavra só...' },
+  { texto: '🚪 O portal perguntou: "Apareço do nada, ligo o mundo a uma dungeon e se ninguém fechar, os monstros saem. O que sou?" (Solo Leveling)', respostas: ['portal', 'gate', 'portao', 'portão'], dica: 'Caçadores entram por mim...' },
+  { texto: '🌸 A caçadora perguntou: "Sinto o cheiro da mana dos outros, danço com a espada e sou a rank S mais forte da Coreia. Quem sou?" (Solo Leveling)', respostas: ['cha hae-in', 'cha haein', 'hae-in', 'haein'], dica: 'Ela dança lutando...' },
   { texto: '👑 O duque perguntou: "Sou um duque do inferno com asas de dragão e uma serpente na mão, e conto o passado e o futuro de quem me invoca. Quem sou?"', respostas: ['astaroth', 'duque do inferno'], dica: 'Duque do inferno...' },
 ];
 const enigmasPendentes = new Map();
@@ -3049,6 +3070,21 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'No altar, um livro de capa de pele humana aberto numa página com o seu nome. A missa negra começa à meia-noite e falta um sacrifício — o livro já escolheu quem.', opcoes: ['📖 Arrancar a página com seu nome', '🔥 Tacar fogo no livro'] },
     { texto: 'A catedral inteira tremeu e uma figura de asas negras desceu do teto, pousando no altar. Ela não veio te matar, ela veio te coroar — e a coroa tá quente demais pra ser de ouro.', opcoes: ['👑 Aceitar a coroa', '✝️ Erguer um crucifixo do chão'] },
   ] },
+  { titulo: '🚪 *O PORTAL VERMELHO* — Solo Leveling', passos: [
+    { texto: 'Você entrou num portal rank C com um grupo de caçadores... e o portal ficou VERMELHO atrás de vocês. A saída sumiu. Do outro lado: uma floresta de neve e pegadas gigantes na neve.', opcoes: ['❄️ Seguir as pegadas', '🏕️ Montar acampamento'] },
+    { texto: 'Um urso de gelo do tamanho de um ônibus saiu da floresta. O líder do grupo, rank B, tá tremendo. Uma janela azul piscou só pra você: [Missão de emergência].', opcoes: ['⚔️ Lutar com o urso', '🏃 Correr pra caverna'] },
+    { texto: 'Na caverna, um elfo de gelo de olhos brilhantes te encara do trono de pedra. Ele sorri: os fracos morrem, os fortes servem. Atrás dele, o portal de saída finalmente apareceu.', opcoes: ['👑 Encarar o elfo', '🚪 Correr pro portal'] },
+  ] },
+  { titulo: '🏰 *O CASTELO DEMONÍACO* — Solo Leveling', passos: [
+    { texto: 'Um castelo flutuando sobre uma cidade em chamas, cheio de demônios de armadura. No portão, uma placa: só entra quem tem a chave. Sua sombra se mexeu sozinha, apontando pra dentro.', opcoes: ['🖤 Seguir sua sombra', '⚔️ Entrar lutando'] },
+    { texto: 'Nos corredores, demônios nobres jantam em silêncio e param pra te olhar. No fim do salão, uma escada sobe pro trono — e um raio caiu do teto fechado, do lado do seu pé.', opcoes: ['⬆️ Subir pro trono', '🗡️ Pegar uma adaga da mesa'] },
+    { texto: 'Baran, o Rei Demônio, levantou do trono com a adaga de raios na mão. Ele não fala. Ele só aponta pra você — e o exército inteiro de demônios se levanta junto.', opcoes: ['👑 Desafiar o Rei Demônio', '🌑 Mandar as sombras erguerem'] },
+  ] },
+  { titulo: '🐜 *A ILHA DAS FORMIGAS* — Solo Leveling', passos: [
+    { texto: 'Você desembarcou numa ilha onde formigas do tamanho de cachorros devoraram tudo. O silêncio é total — nem pássaro canta. Pegadas de seis patas vão pra dentro da montanha.', opcoes: ['🐜 Seguir as pegadas', '🚁 Voltar pro helicóptero'] },
+    { texto: 'Dentro da montanha, um formigueiro gigante pulsa como um coração. Formigas soldado passam por você carregando ossos de caçadores. No fundo, algo enorme se mexe: a rainha.', opcoes: ['👑 Ir até a rainha', '🔥 Tacar fogo no ninho'] },
+    { texto: 'A rainha morreu... e o filho dela nasceu falando. Beru, a formiga negra de olhos roxos, parou na sua frente e perguntou, com voz de criança e fome de monstro: onde está o rei?', opcoes: ['🖤 Responder: sou eu', '⚔️ Lutar com o Beru'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -3370,6 +3406,13 @@ const EFEITOS_CURSED = [
   { nome: '😴 Sono de Belphegor', texto: 'Você dormiu três dias seguidos sem sonhar nada. Acordou com a carteira mais leve e uma preguiça que não é sua.', tipo: 'perde', valor: 1500 },
   { nome: '🗣️ Voz da Legião', texto: 'Mil vozes falaram pela sua boca ao mesmo tempo e gastaram suas moedas em coisas que você não lembra de ter comprado.', tipo: 'perde', valor: 2400 },
   { nome: '🌑 Beijo de Lilith', texto: 'Ela sussurrou segredos da noite no seu ouvido e deixou uma moeda antiga debaixo do seu travesseiro. Conhecimento proibido vale ouro.', tipo: 'ganha', acao: 'xp', valor: 500 },
+  // 🖤 Solo Leveling
+  { nome: '📋 Penalidade do Sistema', texto: 'Você não fez a missão diária. A janela azul piscou em vermelho e te jogou na zona de penalidade por 4 horas com as centopeias gigantes. Saiu vivo, mas pagou caro.', tipo: 'perde', valor: 1800 },
+  { nome: '🐍 Veneno de Kasaka', texto: 'A presa da serpente Kasaka te arranhou. O veneno paralisa e queima por dentro — você ficou horas sem conseguir se mexer direito.', tipo: 'perde', acao: 'dano', valor: 1 },
+  { nome: '👑 Maldição do Monarca', texto: 'O Monarca das Sombras te olhou por um segundo. Sua própria sombra ficou pesada demais pra carregar e suas moedas escorreram pra escuridão.', tipo: 'perde', valor: 2100 },
+  { nome: '📈 Level Up!', texto: 'Uma janela azul flutuou na sua frente: [Você subiu de nível!] O cansaço sumiu, o corpo ficou leve e a experiência entrou de uma vez.', tipo: 'ganha', acao: 'xp', valor: 500 },
+  { nome: '🖤 Ergam-se!', texto: 'Você sussurrou a palavra e as sombras dos monstros caídos se levantaram pra te servir. Uma delas trouxe moedas do outro lado.', tipo: 'ganha', valor: 1400 },
+  { nome: '🚪 Portal de Rank S', texto: 'Um portal rank S se abriu bem em cima de você e cuspiu tesouro de dungeon antes de fechar. Gold de caçador rank S não é pouca coisa.', tipo: 'ganha', acao: 'gold', valor: 400 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -3565,6 +3608,10 @@ const CHEFES_ANOMALIA = [
   { nome: '🪰 Belzebu, o Senhor das Moscas', hp: 205, danoMin: 16, danoMax: 31, premioMoedas: 21000, premioGold: 260, titulo: '🪰 Sobrevivente do Enxame', nivel: 12, amaldicoado: true },
   { nome: '🕳️ Abaddon, o Anjo do Abismo', hp: 215, danoMin: 16, danoMax: 32, premioMoedas: 23000, premioGold: 290, titulo: '🕳️ Sobrevivente do Abismo', nivel: 12, semFuga: true, amaldicoado: true },
   { nome: '👑 Lúcifer, o Portador da Luz', hp: 235, danoMin: 17, danoMax: 34, premioMoedas: 26000, premioGold: 340, titulo: '👑 Quem Encarou Lúcifer', nivel: 13, semFuga: true, amaldicoado: true },
+  { nome: '⚔️ Igris, o Cavaleiro de Sangue', hp: 185, danoMin: 14, danoMax: 28, premioMoedas: 19000, premioGold: 230, titulo: '⚔️ Quem Venceu Igris', nivel: 10 },
+  { nome: '🐜 Beru, o Rei das Formigas', hp: 210, danoMin: 16, danoMax: 32, premioMoedas: 23000, premioGold: 300, titulo: '🐜 Sobrevivente de Beru', nivel: 12, semFuga: true },
+  { nome: '👑 Baran, o Rei Demônio', hp: 220, danoMin: 16, danoMax: 33, premioMoedas: 24000, premioGold: 310, titulo: '👑 Quem Derrubou Baran', nivel: 12, amaldicoado: true },
+  { nome: '🐉 Kamish, o Dragão do Desastre', hp: 240, danoMin: 17, danoMax: 35, premioMoedas: 27000, premioGold: 350, titulo: '🐉 Quem Encarou Kamish', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -3676,13 +3723,13 @@ function habilidadesDoChefe(boss) {
   const nome = String(boss?.nome || '').toLowerCase();
   let principal = null;
   if (/necromorfo|ceifador|samara|kayako|kirie|armitage|comuna|crawlers|rei dem[oô]nio/.test(nome)) principal = 'necromancia';
-  else if (/innocentius|choo-choo|jack torrance|marta/.test(nome)) principal = 'fogo';
+  else if (/innocentius|choo-choo|jack torrance|marta|kamish/.test(nome)) principal = 'fogo';
   else if (/wendigo|thin man|entidade da casa/.test(nome)) principal = 'gelo';
-  else if (/saigomo|marguerite|colmeia|eveline|mofo|xenomorfo|belzebu/.test(nome)) principal = 'veneno';
-  else if (/mugino|wau|sinal|birkin|kakine/.test(nome)) principal = 'raio';
+  else if (/saigomo|marguerite|colmeia|eveline|mofo|xenomorfo|belzebu|beru/.test(nome)) principal = 'veneno';
+  else if (/mugino|wau|sinal|birkin|kakine|baran/.test(nome)) principal = 'raio';
   else if (/bruxa|dem[oô]nio|lúcifer|lucifer|paimon|valak|bathsheba|ellen|sachiko|asmodeus|abaddon|malthus|pazuzu|bughuul|black phillip/.test(nome)) principal = 'magia-negra';
   else if (/dimitrescu|vamp|sangue|fome|morcego ancião|morcego anciao/.test(nome)) principal = 'dreno';
-  else if (/presença|presenca|mr\. x|reaper|leviathan/.test(nome)) principal = 'escudo-trevas';
+  else if (/presença|presenca|mr\. x|reaper|leviathan|igris/.test(nome)) principal = 'escudo-trevas';
   else if (/banban|mommy|catnap/.test(nome)) principal = 'regeneracao';
   else if (/leshy|floresta|coil|choo|springtrap|pyramid/.test(nome)) principal = 'espinhos';
   else if (/boneco|amanda|homem torto|kirie|mary|dealer|entidade — corrente|corrente do mal/.test(nome)) principal = 'maldicao';
@@ -3762,6 +3809,7 @@ function protecaoEfeitoChefe(jog, { consumirSal = true, efeito = null } = {}) {
       if (temPetAtivoAnomalia(jog, 'polvo') && Math.random() < Math.min(0.9, bonusPetAnomalia(jog, 'polvo', 0.65))) return '🐙 Seu *Polvo do Abismo* sugou o veneno com os tentáculos!';
       if (temPetAtivoAnomalia(jog, 'peixe-abissal') && Math.random() < Math.min(0.85, bonusPetAnomalia(jog, 'peixe-abissal', 0.5))) return '🐟 Seu *Peixe Abissal* lavou o veneno!';
     }
+    if (jog.classe === 'necromante' && Math.random() < 0.45) return '🖤 Um *soldado das sombras* se jogou na frente e interceptou o efeito pelo Monarca!';
     const anulacursed = bonusHabilidadeClasse(jog, 'anulacursed');
     if (anulacursed > 0 && Math.random() * 100 < anulacursed) return '✊ Seu *Imagine Breaker* tocou o efeito... e ele simplesmente deixou de existir!';
     if (bonusOuroLendario(jog).anulaCursed) return '👑 Seu *Amuleto de Ouro Puro* brilhou e cancelou o efeito!';
@@ -3997,6 +4045,47 @@ function habilidadePetsRodada(jog, estado, luta) {
   } catch {}
   return { texto, hpJog, hpBoss, escudo };
 }
+// ===== Necromante — Monarca das Sombras (Solo Leveling) =====
+// Soldados das sombras atacam junto toda rodada (#chefe e #ondas) e, ao
+// invocar, levantam escudo que absorve dano (escudoJogador existente).
+// Dano escala com nivel do jogador e sombras ja extraidas (teto); Aura do
+// Monarca das Sombras deixa os soldados 30% mais fortes.
+function soldadosSombrasRodada(jog, estado, luta) {
+  let texto = '';
+  let { hpBoss, escudo } = luta;
+  if (jog?.classe !== 'necromante') return { texto, hpBoss, escudo };
+  const hpJogMax = luta.hpJogMax || 200;
+  if (!estado.sombrasInvocadas) {
+    estado.sombrasInvocadas = true;
+    const ganho = Math.max(10, Math.round(hpJogMax * 0.12));
+    estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.3), (estado.escudoJogador || 0) + ganho);
+    texto += `\n🖤 *ERGAM-SE!* Os soldados das sombras se levantaram ao seu redor e formaram um escudo (*+${ganho}* de absorção)!`;
+  }
+  if (luta.atacou && hpBoss > 0) {
+    const base = bonusHabilidadeClasse(jog, 'sombras') || 18;
+    const extraidas = Math.min(20, jog.sombrasExtraidas || 0);
+    let dano = base + Math.min(12, nivelRpg(jog.xp || 0)) + Math.floor(extraidas / 2);
+    if (jog.auraAtiva === 'monarca-sombras') dano = Math.round(dano * 1.3);
+    const absMin = absorverMinions(estado, dano); dano = absMin.dano; texto += absMin.texto;
+    if (dano > 0 && (escudo || 0) > 0) { const a = Math.min(escudo, dano); escudo -= a; dano -= a; }
+    hpBoss -= dano;
+    texto += `\n🌑 Seus *soldados das sombras* atacaram junto: *-${dano} HP* no inimigo!`;
+  } else if (!luta.atacou) {
+    const ganho = Math.max(5, Math.round(hpJogMax * 0.05));
+    estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.3), (estado.escudoJogador || 0) + ganho);
+    texto += `\n🌑 Os *soldados das sombras* fecharam o cerco pra te proteger (*+${ganho}* de escudo)!`;
+  }
+  return { texto, hpBoss, escudo };
+}
+// Extracao de sombra: Necromante que derrota chefe extrai a sombra dele —
+// bonus de moedas/XP na hora e contador permanente (soldados mais fortes).
+function extrairSombraChefe(jog, nomeBoss, nivelBoss) {
+  if (jog?.classe !== 'necromante') return { texto: '', moedas: 0, xp: 0 };
+  jog.sombrasExtraidas = (jog.sombrasExtraidas || 0) + 1;
+  const moedas = 1000 + Math.max(1, nivelBoss || 8) * 250;
+  const xp = 50;
+  return { texto: `\n🖤 *EXTRAÇÃO DE SOMBRA!* Você estendeu a mão sobre ${nomeBoss} e sussurrou: *Ergam-se!* A sombra dele se levantou e se ajoelhou pra você (sombras extraídas: *${jog.sombrasExtraidas}*) — bônus *+${moedas.toLocaleString('pt-BR')} moedas* e *+${xp} XP*, e seus soldados ficaram mais fortes!`, moedas, xp };
+}
 // Estado de batalha das ondas: efeitos no jogador persistem entre ondas
 // (veneno/queimadura nao somem so porque o monstro caiu), habilidades trocam
 // a cada inimigo. Monstro normal tem habilidade leve pelo tema.
@@ -4108,6 +4197,8 @@ function executarTurnoOndas(jog, est, acao) {
   if (est.hpJog > 0) {
     const habPetsOd = habilidadePetsRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1' });
     est.hpJog = habPetsOd.hpJog; est.inimigo.hp = habPetsOd.hpBoss; est.inimigo.escudo = habPetsOd.escudo; texto += habPetsOd.texto;
+    const sombrasOd = soldadosSombrasRodada(jog, estadoHabOd, { hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, escudo: est.inimigo.escudo || 0, atacou: acao === '1' });
+    est.inimigo.hp = sombrasOd.hpBoss; est.inimigo.escudo = sombrasOd.escudo; texto += sombrasOd.texto;
   }
   let danoCausadoOd = 0;
   if (est.inimigo.hp > 0 && est.hpJog > 0) {
@@ -4167,6 +4258,8 @@ function executarTurnoOndas(jog, est, acao) {
     if (!Array.isArray(jog.titulos)) jog.titulos = [];
     if (ini.titulo && !jog.titulos.includes(ini.titulo)) jog.titulos.push(ini.titulo);
     progressoMissaoDiaria(jog, 'chefe', 1);
+    const extracaoOd = extrairSombraChefe(jog, ini.nome, ini.nivel);
+    if (extracaoOd.moedas) { est.acumuladoMoedas += extracaoOd.moedas; est.xpGanho += extracaoOd.xp; jog.xp = (jog.xp || 0) + extracaoOd.xp; texto += extracaoOd.texto; }
   }
   const curaOnda = Math.round(est.hpMax * (ini.chefe ? 0.15 : 0.05));
   est.hpJog = Math.min(est.hpMax, est.hpJog + curaOnda);
@@ -8388,6 +8481,7 @@ const AURAS = {
   lanterna: { nome: '🏮 Aura da Lanterna da Sants', preco: 150000, desc: '+2% de chance de lendária e +8% de final bom', lendaria: 0.02, finalBom: 0.08 },
   sangue: { nome: '🩸 Aura de Sangue', preco: 200000, desc: '+20 de dano no chefe', danoChefe: 20 },
   cosmica: { nome: '🌌 Aura Cósmica', preco: 300000, desc: '+10% de final bom, +15 de dano no chefe, enigmas +800 e +1% de lendária', finalBom: 0.10, danoChefe: 15, enigma: 800, lendaria: 0.01 },
+  'monarca-sombras': { nome: '🖤 Aura do Monarca das Sombras', preco: 400000, desc: '+25 de dano no chefe/ondas, +12% de final bom, enigmas +1.200 e +2% de lendária — sua sombra se levanta atrás de você (soldados do Necromante batem 30% mais forte com ela)', finalBom: 0.12, danoChefe: 25, enigma: 1200, lendaria: 0.02 },
 };
 function auraAtiva(jog) { return (jog && jog.auraAtiva && AURAS[jog.auraAtiva]) ? AURAS[jog.auraAtiva] : null; }
 const LOJA_ANOMALIA = [
@@ -8658,10 +8752,10 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Sangue/Cósmica); melhor armadura/espada que tiver; exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender), dano elemental (Wendigo gelo/Herobrine raio), sangramento/ácido (Lobo/Xenomorfo), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Gato 50%/SCP-173 60%/Sombra 75%/Bullet 25%). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
+      linhas.push(`COMBO ONDAS (#ondas: inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano e sofre 30% menos), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito e extraem a sombra do chefe derrotado pra bônus e soldados mais fortes) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair o chefe (Pavão/Boneco/Slender), dano elemental (Wendigo gelo/Herobrine raio), sangramento/ácido (Lobo/Xenomorfo), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho), execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Gato 50%/SCP-173 60%/Sombra 75%/Bullet 25%). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, mas NÃO cancela magia negra/maldição/medo.`);
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, SCP-173 60%, Gato Preto 50%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender), elemental (Wendigo/Herobrine), sangramento/ácido (Lobo/Xenomorfo), área nos mortos (Dino/Leshy/Ceifador), execução (Ceifador/Pyramid/SCP-096), vampirismo do Demônio da Fome. Accelerator reflete golpe, mas não cancela magia negra.');
+      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Dino Ancestral +18, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, SCP-173 60%, Gato Preto 50%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe), escudo (Haruzinho/Freddy), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender), elemental (Wendigo/Herobrine), sangramento/ácido (Lobo/Xenomorfo), área nos mortos (Dino/Leshy/Ceifador), execução (Ceifador/Pyramid/SCP-096), vampirismo do Demônio da Fome. Accelerator reflete golpe, mas não cancela magia negra.');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo; classe Misaki (+30%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha somam fixo; aura Arco-Íris +1.000. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -13751,6 +13845,8 @@ async function iniciar() {
         if (chf.hpJog > 0) {
           const habPetsCh = habilidadePetsRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3' });
           chf.hpJog = habPetsCh.hpJog; chf.hpBoss = habPetsCh.hpBoss; chf.escudo = habPetsCh.escudo; textoCh += habPetsCh.texto;
+          const sombrasCh = soldadosSombrasRodada(jogCh, estadoHabCh, { hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, escudo: chf.escudo || 0, atacou: tCh !== '3' });
+          chf.hpBoss = sombrasCh.hpBoss; chf.escudo = sombrasCh.escudo; textoCh += sombrasCh.texto;
         }
         let danoBoss = 0;
         if (chf.hpBoss > 0 && chf.hpJog > 0) {
@@ -13804,8 +13900,9 @@ async function iniciar() {
           const mitPremioCh = bonusMiticosExclusivos(jogadorRpg(RPG, remetente));
           const moedasChefeCh = Math.round(chf.boss.premioMoedas * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct)) + (chf.boss.amaldicoado ? Math.round(chf.boss.premioMoedas * 0.5) : 0);
           const goldChefeCh = Math.round(chf.boss.premioGold * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct)) + (chf.boss.amaldicoado ? 50 : 0);
-          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + moedasChefeCh; jV.gold = (jV.gold || 0) + goldChefeCh; jV.xp = (jV.xp || 0) + 400; if (chf.boss.amaldicoado) { if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, 50); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${moedasChefeCh.toLocaleString('pt-BR')} moedas*\n🌟 *${goldChefeCh} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}${mitPremioCh.chefePremioPct > 0 ? `\n${mitPremioCh.nomes.join(' + ')} exigiu tributo do chefe: prêmio +${Math.round(mitPremioCh.chefePremioPct * 100)}%!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}` }, { quoted: msg }).catch(() => {});
+          const extracaoCh = extrairSombraChefe(jogCh, chf.boss.nome, chf.boss.nivel);
+          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + moedasChefeCh + extracaoCh.moedas; jV.gold = (jV.gold || 0) + goldChefeCh; jV.xp = (jV.xp || 0) + 400 + extracaoCh.xp; if (chf.boss.amaldicoado) { if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, 50); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${moedasChefeCh.toLocaleString('pt-BR')} moedas*\n🌟 *${goldChefeCh} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}${mitPremioCh.chefePremioPct > 0 ? `\n${mitPremioCh.nomes.join(' + ')} exigiu tributo do chefe: prêmio +${Math.round(mitPremioCh.chefePremioPct * 100)}%!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +50 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}${extracaoCh.texto}` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (chf.hpJog <= 0) {
@@ -23269,6 +23366,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '🖤 SOLO LEVELING chegou na anomalia! Classe MÍTICA nova no #rolarclasse: *Necromante — Monarca das Sombras* (Ergam-se! soldados das sombras atacam junto no #chefe/#ondas, escudo, interceptam efeito e extraem a sombra do chefe derrotado) + Cha Hae-In, Choi Jong-In, Baek Yoonho, Yoo Jinho e Caçador Rank E! Armas drop-only novas (Adaga de Kasaka, Espada do Igris, Adaga do Rei Demônio, Kamish\'s Wrath), *Aura do Monarca das Sombras* em #auras, chefes Igris/Beru/Baran/Kamish e acontecimentos, enigmas, labirintos e efeitos cursed de Solo Leveling!' },
           { data: '2026-12-14', texto: '👹🖤 Agora cada CHEFE e MONSTRO tem suas próprias HABILIDADES pelo tema! Magia Negra, Necromancia (invoca mortos!), Fogo, Gelo, Veneno, Vampirismo, Raio, Maldição, Medo, Escudo, Fúria, Regeneração e Espinhos — no #chefe e nas #ondas. E cada PET também tem habilidade de batalha própria: cura, escudo, esquiva, distrair o chefe, dano elemental, área nos mortos invocados, execução e cancelar efeito — tudo aparecendo na mensagem da luta! Sem pet/classe/item que cancele ou cure o efeito do chefe, a chance de cair é alta 👻' },
           { data: '2026-12-14', texto: '🐾⚔️ Agora seus PETS LUTAM COM VOCÊ! Os 3 pets em uso atacam junto nas #ondas, no #chefe, no chefe mundial (#bater), na dungeon, no boss e no duelo — cada um com dano próprio por raridade, nível e shiny, aparecendo na mensagem da luta! Ativa os seus com #ativarpet' },
           { data: '2026-12-14', texto: '🧠 Agora eu ENTENDO do meu jogo! Pergunta pra mim no PV ou no grupo: "qual o melhor pet?", "qual pet devo comprar?", "qual a melhor armadura/espada/aura/classe?", "qual o melhor combo pras ondas?" — respondo com preço, efeito e recomendação pro seu saldo, sem inventar nada 👻🏮' },
