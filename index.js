@@ -1496,7 +1496,7 @@ async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
         );
         if (midia?.imageMessage) {
           header = {
-            title: '👻🏮 SANTS BOT 🏮👻',
+            title: '🏮 SANTS BOT 🏮',
             subtitle: 'Escolhe um menu',
             hasMediaAttachment: true,
             imageMessage: midia.imageMessage,
@@ -1504,10 +1504,16 @@ async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
         }
       } catch (e) { console.error('Foto do menu clicável falhou:', e?.message || e); }
     }
+    // Com foto, o título do header já mostra "SANTS BOT": tira a mesma
+    // linha do começo do corpo pra não duplicar o cabeçalho no #menu.
+    // Sem foto/header, o corpo mantém o título como antes.
+    const corpoFinal = header
+      ? corpo.replace(/^[^\n]*SANTS BOT[^\n]*\n+/, '')
+      : corpo;
     const conteudo = generateWAMessageFromContent(chatId, {
       viewOnceMessage: { message: { interactiveMessage: {
         ...(header ? { header } : {}),
-        body: { text: corpo },
+        body: { text: corpoFinal },
         footer: { text: 'SANTS BOT 👻' },
         ...(opcoes.mentions?.length ? { contextInfo: { mentionedJid: opcoes.mentions } } : {}),
         nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
