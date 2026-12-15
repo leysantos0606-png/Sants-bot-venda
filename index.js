@@ -12321,6 +12321,34 @@ function extrairAlvo(msg, partes) {
   return null;
 }
 
+// A mesma pessoa pode ter registro no RPG pelo número E pelo LID
+// (migração de número cria os dois). Mexer só num deles faz o comando
+// "funcionar" e o saldo continuar igual na outra chave — por isso
+// add/remover/zerar Gold aplica em todas as chaves equivalentes que
+// já existem: o par número<->LID resolvido, o par do próprio
+// remetente (mirar em si mesmo pelo número) e o par dono<->donoLid.
+async function idsEquivalentesGold(sock, alvo, remetente, remetenteAlt) {
+  const ids = new Set([alvo]);
+  const adicionarPar = (a, b) => {
+    if (a && b && (ids.has(a) || ids.has(b))) { ids.add(a); ids.add(b); }
+  };
+  adicionarPar(remetente, remetenteAlt);
+  adicionarPar(CONFIG.dono, CONFIG.donoLid);
+  try {
+    if (String(alvo).endsWith('@lid')) {
+      const pn = await pnDeJid(sock, alvo).catch(() => null);
+      if (pn) ids.add(pn);
+    } else if (String(alvo).endsWith('@s.whatsapp.net')) {
+      const lid = await sock.signalRepository?.lidMapping?.getLIDForPN?.(alvo).catch(() => null);
+      if (lid) ids.add(String(lid));
+    }
+  } catch {}
+  // Segunda passada: o par resolvido pode revelar o par do config.
+  adicionarPar(remetente, remetenteAlt);
+  adicionarPar(CONFIG.dono, CONFIG.donoLid);
+  return [...ids].filter((id) => id === alvo || RPG[id]);
+}
+
 // ---------------------------------------------------------------------------
 // Conexão
 // ---------------------------------------------------------------------------
@@ -18580,10 +18608,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (!souDonoOuSub) { await responder('👑 Só o dono e a subdona zeram o Gold dos outros.'); return; }
           const alvo = extrairAlvo(msg, partes);
           if (!alvo) { await responder('🧹 Use: !zerargold @pessoa'); return; }
-          const outro = jogadorRpg(RPG, alvo);
-          const tinha = (outro.gold || 0) + (outro.goldBanco || 0);
-          outro.gold = 0;
-          outro.goldBanco = 0;
+          // Zera em todas as chaves da pessoa (número e LID): zerar só
+          // uma deixava o saldo vivo na outra.
+          const ids = await idsEquivalentesGold(sock, alvo, remetente, remetenteAlt);
+          let tinha = 0;
+          for (const id of ids) {
+            const registro = jogadorRpg(RPG, id);
+            tinha = Math.max(tinha, (registro.gold || 0) + (registro.goldBanco || 0));
+            registro.gold = 0;
+            registro.goldBanco = 0;
+          }
           salvarRpgAgora();
           await responder(`🧹 Gold de @${alvo.split('@')[0]} zerado! Carteira e cofre (tinha ${formatarGold(tinha)}).`, { mentions: [alvo] });
           return;
@@ -18600,15 +18634,28 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
 
-          const outro = jogadorRpg(RPG, alvo);
-          if (comando === 'addgold') {
-            outro.gold = (outro.gold || 0) + quantidade;
-            outro.totalGoldGanho = (outro.totalGoldGanho || 0) + quantidade;
-          } else {
-            outro.gold = Math.max(0, (outro.gold || 0) - quantidade);
+          // Aplica em todas as chaves da pessoa (número e LID) pra não
+          // mexer num registro e o saldo continuar igual no outro.
+          // Remover tira da carteira primeiro e, se faltar, do cofre.
+          const ids = await idsEquivalentesGold(sock, alvo, remetente, remetenteAlt);
+          let outro = null;
+          for (const id of ids) {
+            const registro = jogadorRpg(RPG, id);
+            if (id === alvo) outro = registro;
+            if (comando === 'addgold') {
+              registro.gold = (registro.gold || 0) + quantidade;
+              registro.totalGoldGanho = (registro.totalGoldGanho || 0) + quantidade;
+            } else {
+              let restante = quantidade;
+              const daCarteira = Math.min(registro.gold || 0, restante);
+              registro.gold = (registro.gold || 0) - daCarteira;
+              restante -= daCarteira;
+              if (restante > 0) registro.goldBanco = Math.max(0, (registro.goldBanco || 0) - restante);
+            }
           }
           salvarRpgAgora();
-          await responder(`🌟 ${comando === 'addgold' ? 'Adicionado' : 'Removido'} ${quantidade} Gold ${comando === 'addgold' ? 'para' : 'de'} @${alvo.split('@')[0]}. Saldo: ${formatarGold(outro.gold)}`, { mentions: [alvo] });
+          const cofre = outro.goldBanco || 0;
+          await responder(`🌟 ${comando === 'addgold' ? 'Adicionado' : 'Removido'} ${quantidade} Gold ${comando === 'addgold' ? 'para' : 'de'} @${alvo.split('@')[0]}. Saldo: ${formatarGold(outro.gold)}${cofre ? ` (cofre: ${formatarGold(cofre)})` : ''}`, { mentions: [alvo] });
           return;
         }
 
