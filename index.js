@@ -10938,8 +10938,8 @@ function donoExclusivoAnomalia(item) {
 // objeto), então status/PvP/corrida leem classe/raça/pets/aura de verdade.
 // Na estreia (primeira vez que o NPC é criado), qualquer registro antigo
 // deles é ZERADO: começam igual player novo. Depois disso nunca reseta.
-const NPC_OCULTO_BLOCO_MS = 3 * 60 * 60 * 1000; // 1 bloco de jogo a cada ~3h
-const NPC_OCULTO_TETO_BLOCOS = 24; // catch-up máximo: 3 dias fora do ar
+const NPC_OCULTO_BLOCO_MS = 60 * 60 * 1000; // 1 bloco de jogo a cada ~1h
+const NPC_OCULTO_TETO_BLOCOS = 72; // catch-up máximo: 3 dias fora do ar
 let timerNpcOculto = null;
 function idsNpcOculto(quem) {
   if (quem === 'haru') return [CONFIG.haru, CONFIG.haruLid].filter(Boolean);
@@ -10973,6 +10973,7 @@ function jogadorNpcOculto(quem, criar = true) {
   const ids = idsNpcOculto(quem);
   if (!ids.length) return null;
   const canonico = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0];
+  let estreiaNpc = false;
   let jog = ids.map((id) => RPG[id]).find((j) => ehRegistroNpcOculto(j, quem)) || null;
   if (!jog) {
     // Numero/LID trocou (Haru/Sants reconectou com outro): o registro
@@ -10992,7 +10993,9 @@ function jogadorNpcOculto(quem, criar = true) {
     // nascimento — sem anúncio pendente, ninguém vê.
     for (const id of ids) delete RPG[id];
     jog = jogadorRpg(RPG, canonico);
-    jog.npcOculto = { quem, criadoEm: Date.now(), ultimoTick: Date.now(), sessoes: 0, chefeDia: null };
+    // ultimoTick nasce recuado: o 1º bloco fecha em ~10 min, pra estreia
+    // não ficar horas no nível 1/100 moedas esperando o relógio.
+    jog.npcOculto = { quem, criadoEm: Date.now(), ultimoTick: Date.now() - NPC_OCULTO_BLOCO_MS + 10 * 60 * 1000, sessoes: 0, chefeDia: null };
     jog.profissao = quem === 'haru' ? 'cacador' : 'alquimista';
     // 1º rolê de classe grátis, igual todo player novo.
     jog.classe = rolarClasseAmaldicoada(eventoNatalAtivo());
@@ -11001,10 +11004,14 @@ function jogadorNpcOculto(quem, criar = true) {
     jog.hpAtual = stats0.hpMax;
     jog.manaAtual = stats0.manaMax;
     jog.ultimoRegen = Date.now();
+    estreiaNpc = true;
   }
   for (const id of ids) RPG[id] = jog;
   jog.idsEquivalentesRpg = [...new Set([...(jog.idsEquivalentesRpg || []), ...ids])];
   jog.racaNascimentoPendente = false; // escondido: nunca anuncia nascimento
+  // Estreia salva na hora: restart/#atualizar logo depois não recria o
+  // registro nem zera o relógio da progressão.
+  if (estreiaNpc) { try { carimbarRpg(jog); salvarRpgAgora(); } catch {} }
   return jog;
 }
 const sorteioNpc = (min, max) => Math.floor(min + Math.random() * (max - min + 1));
@@ -11261,24 +11268,33 @@ function sessaoNpcOculto(jog, quem) {
   jog.manaAtual = Math.round(statsFim.manaMax * (0.8 + Math.random() * 0.2));
   jog.ultimoRegen = Date.now();
 }
-// Avança a progressão pelo tempo decorrido (blocos de ~3h, 60% de chance
-// de sessão por bloco — dorme, vigia, vive). Silencioso sempre.
+// Avança a progressão pelo tempo decorrido (blocos de ~1h, 65% de chance
+// de sessão por bloco — dorme, vigia, vive; a 1ª sessão é garantida pra
+// estreia sair do nível 1). Silencioso sempre. O resto do bloco é
+// preservado no ultimoTick: antes ele era descartado a cada avanço e o
+// relógio efetivo passava de 3h por bloco.
 function progressarNpcOculto(quem, agora = Date.now()) {
   try {
     const jog = jogadorNpcOculto(quem);
     if (!jog) return null;
-    const decorrido = agora - (jog.npcOculto.ultimoTick || agora);
-    let blocos = Math.floor(decorrido / NPC_OCULTO_BLOCO_MS);
-    if (blocos <= 0) return jog;
-    blocos = Math.min(blocos, NPC_OCULTO_TETO_BLOCOS);
+    if (!jog.npcOculto.ultimoTick) jog.npcOculto.ultimoTick = agora;
+    const decorrido = agora - jog.npcOculto.ultimoTick;
+    const blocosBrutos = Math.floor(decorrido / NPC_OCULTO_BLOCO_MS);
+    if (blocosBrutos <= 0) return jog;
+    const blocos = Math.min(blocosBrutos, NPC_OCULTO_TETO_BLOCOS);
     for (let i = 0; i < blocos; i++) {
-      if (chanceNpc(0.6)) sessaoNpcOculto(jog, quem);
+      if ((jog.npcOculto.sessoes || 0) === 0 || chanceNpc(0.65)) sessaoNpcOculto(jog, quem);
     }
-    jog.npcOculto.ultimoTick = agora;
+    jog.npcOculto.ultimoTick = blocosBrutos > NPC_OCULTO_TETO_BLOCOS
+      ? agora
+      : jog.npcOculto.ultimoTick + blocos * NPC_OCULTO_BLOCO_MS;
     carimbarRpg(jog);
     salvarRpgAgora();
     return jog;
-  } catch { return null; }
+  } catch (erro) {
+    console.error(`Progressão NPC oculto (${quem}) falhou:`, erro.message);
+    return null;
+  }
 }
 function progressarNpcsOcultos() {
   progressarNpcOculto('haru');
@@ -11288,7 +11304,7 @@ function agendarNpcsOcultos(sock) {
   aprenderIdsSants(sock);
   progressarNpcsOcultos();
   if (timerNpcOculto) clearInterval(timerNpcOculto);
-  timerNpcOculto = setInterval(() => { try { progressarNpcsOcultos(); } catch {} }, 30 * 60 * 1000);
+  timerNpcOculto = setInterval(() => { try { progressarNpcsOcultos(); } catch {} }, 15 * 60 * 1000);
   timerNpcOculto.unref?.();
 }
 // Pet real do NPC pra corrida: o primeiro em uso, com velocidade pela
