@@ -1718,7 +1718,7 @@ export function textoMenuJogos(dono, prefixo = '!') {
       '┃ ⌁ !velha / !forca / !adivinhar / !jokenpo',
       '┃   ↳ Jogos rápidos contra a Sants',
       '┃ ⌁ !adedonha / !quiz / !pvp @pessoa',
-      '┃   ↳ Adedonha, quiz de anime e duelo',
+      '┃   ↳ Adedonha, quiz de anime e duelo PvP rodada a rodada',
     ]),
     ...secaoMenu('🎨 𝐒𝐊𝐈𝐍𝐒 𝐃𝐎𝐒 𝐉𝐎𝐆𝐎𝐒', [
       '┃ 🎨 Todo jogo tem skin própria pra comprar e equipar:',

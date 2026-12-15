@@ -4702,6 +4702,236 @@ function extrairSombraChefe(jog, nomeBoss, nivelBoss, nasOndas = false) {
   const xp = 50;
   return { texto: `\n🖤 *EXTRAÇÃO DE SOMBRA!* Você estendeu a mão sobre ${nomeBoss} e sussurrou: *Ergam-se!* A sombra dele se levantou e se ajoelhou pra você (sombras extraídas: *${jog.sombrasExtraidas}*) — bônus *+${moedas.toLocaleString('pt-BR')} moedas* e *+${xp} XP*, ${jog.sombrasExtraidas <= 20 ? 'e seus soldados ficaram mais fortes!' : 'seus soldados já estão no auge!'}`, moedas, xp };
 }
+// ===== #pvp / #duelo — duelo de verdade, rodada a rodada =====
+// Antes era só uma conta de força (sqrt do XP + vitórias + pets pela metade
+// + sorte): classe, raça, aura e equipamento NÃO entravam e o resultado
+// saía numa mensagem feia de 3 linhas. Agora o duelo usa os MESMOS motores
+// do #chefe/#ondas: stats reais (classe + nível + equipamento + raça),
+// dano com crítico, pets em uso atacando junto (dano cheio) e com
+// habilidade própria, habilidade temática da raça por estágio, soldados do
+// Necromante, aura de dano, exclusivos míticos, esquiva/redução/reflexão/
+// regen/execução da classe, defesa da raça (atravessar/absorver/devolver),
+// escudo dos pets, enfraquecer/atordoar/sangramento e rouba-vida da arma.
+// HP do duelo é o HP máximo dos dois (não mexe no hpAtual de ninguém).
+// Prêmio e cooldown iguais aos de antes: vencedor +100 moedas/+20 XP,
+// perdedor +5 XP, quem desafia espera 10 min pra desafiar de novo.
+function barraHpPvp(hp, hpMax) {
+  const pct = Math.max(0, Math.min(1, hp / Math.max(1, hpMax)));
+  const cheios = hp <= 0 ? 0 : Math.max(1, Math.min(10, Math.round(pct * 10)));
+  return '❤️'.repeat(cheios) + '🤍'.repeat(10 - cheios);
+}
+// Textos dos motores de batalha falam "chefe" — no duelo é o oponente.
+function linhasPvp(texto, canto = '') {
+  return String(texto || '')
+    .replace(/\bchefe\b/g, 'oponente')
+    .replace(/\bChefe\b/g, 'Oponente')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => `┃ ${canto ? `${canto} ` : ''}${l}`);
+}
+function montarLutadorPvp(jog, jid, canto) {
+  const stats = estatisticasRpg(jog);
+  return {
+    jog, jid, canto,
+    rotulo: `@${String(jid).split('@')[0]}`,
+    stats,
+    classe: CLASSES_RPG[jog.classe] || null,
+    raca: racaDoJogador(jog),
+    aura: auraAtiva(jog),
+    hp: stats.hpMax, hpMax: stats.hpMax,
+    estado: { efeitos: {}, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false },
+    dot: null, fracoProximo: 0, perdeProximo: false,
+    danoTotal: 0, maiorGolpe: 0,
+  };
+}
+function linhasCartaoLutadorPvp(lut) {
+  const eq = lut.jog.equipamentos || {};
+  const arma = LOJA_RPG[eq.arma]; const armadura = LOJA_RPG[eq.armadura];
+  const pets = ataquePetsBatalha(lut.jog);
+  const linhas = [
+    `┃ ${lut.canto} ${lut.rotulo} — ⭐ Nível ${lut.stats.nivel}`,
+    `┃ ${lut.classe ? `${lut.classe.emoji} ${lut.classe.nome}` : '❔ Sem classe'} · ${lut.raca.raca.emoji} ${lut.raca.nomeEstagio} (estágio ${lut.raca.estagio}/4)`,
+  ];
+  if (lut.classe?.hab) linhas.push(`┃ ✨ ${lut.classe.habilidade}`);
+  if (lut.aura) linhas.push(`┃ ${lut.aura.nome}${lut.aura.danoChefe ? ` (+${lut.aura.danoChefe} de dano por rodada)` : ''}`);
+  if (arma || armadura) linhas.push(`┃ ${arma ? `🗡️ ${arma.nome}` : '🗡️ Sem arma'} · ${armadura ? `🛡️ ${armadura.nome}` : '🛡️ Sem armadura'}`);
+  linhas.push(pets.dano > 0 ? `┃ 🐾 Pets em uso: ${pets.texto}` : '┃ 🐾 Sem pets em uso');
+  linhas.push(`┃ ❤️ HP ${lut.hpMax} · ⚔️ Ataque ${lut.stats.ataque} · 🛡️ Defesa ${lut.stats.defesa} · 💥 Crítico ${lut.stats.critico}%`);
+  return linhas;
+}
+function linhaHpPvp(lut) {
+  return `┃ ${lut.canto} ${lut.rotulo} — ❤️ *${Math.max(0, Math.round(lut.hp))}/${lut.hpMax}* ${barraHpPvp(lut.hp, lut.hpMax)}`;
+}
+// Um ataque completo de atk em def, com todos os sistemas de batalha.
+// Empurra as linhas da rodada em `linhas` (já com a moldura ┃).
+function turnoPvp(atk, def, linhas) {
+  // Sangramento/queimadura que o defensor deixou no atacante machuca antes.
+  if (atk.dot && atk.hp > 0) {
+    atk.hp -= atk.dot.dano;
+    linhas.push(...linhasPvp(`${atk.dot.icone || '🩸'} ${atk.dot.nome} machucou ${atk.rotulo}: *-${atk.dot.dano} HP*!`, def.canto));
+    atk.dot.turnos--;
+    if (atk.dot.turnos <= 0) atk.dot = null;
+    if (atk.hp <= 0) return;
+  }
+  const perdeuGolpe = !!atk.perdeProximo; atk.perdeProximo = false;
+  const fraco = atk.fracoProximo || 0; atk.fracoProximo = 0;
+  const pets = ataquePetsBatalha(atk.jog);
+  let dano = 0; let crit = false; let notaExecucao = '';
+  if (perdeuGolpe) {
+    dano = pets.dano; // golpe principal perdido, pets continuam atacando
+  } else {
+    dano = Math.max(1, Math.round(atk.stats.ataque * (0.85 + Math.random() * 0.35)));
+    crit = Math.random() * 100 < atk.stats.critico;
+    if (crit) dano = Math.round(dano * 1.8);
+    dano += pets.dano;
+    dano += bonusMiticosExclusivos(atk.jog).danoOndas;
+    if (atk.aura?.danoChefe) dano += atk.aura.danoChefe;
+    dano += bonusEquipRpgAnomalia(atk.jog).danoChefe;
+    const habDano = bonusHabilidadeClasse(atk.jog, 'dano') + bonusRaca(atk.jog, 'dano');
+    if (habDano > 0) dano += Math.round(dano * habDano / 100);
+    const habExec = efeitosHabilidadeClasse(atk.jog).find((e) => e.tipo === 'execucao');
+    if (habExec && def.hp > 0 && def.hp / def.hpMax <= (habExec.limiar || 25) / 100) {
+      const add = Math.round(dano * (habExec.valor || 50) / 100);
+      dano += add;
+      notaExecucao = ` 💀 *${atk.classe?.habilidade || 'Execução'}!* +${add} de dano!`;
+    }
+    if (fraco) dano = Math.max(1, Math.round(dano * fraco));
+  }
+  // Esquiva do defensor (classe + raça, teto igual ao das ondas) e dos pets.
+  let esquivou = false; let textoEsquiva = '';
+  if (dano > 0) {
+    const habEsquiva = Math.min(75, bonusHabilidadeClasse(def.jog, 'esquiva') + bonusRaca(def.jog, 'esquiva'));
+    if (habEsquiva > 0 && Math.random() < habEsquiva / 100) {
+      esquivou = true;
+      textoEsquiva = `┃ 💨 ${def.rotulo} desviou do golpe de ${atk.rotulo}!`;
+    } else {
+      const esquivaPet = esquivaPetsBatalha(def.jog);
+      if (esquivaPet) { esquivou = true; textoEsquiva = [`┃ 💨 ${def.rotulo} desviou do golpe de ${atk.rotulo}!`, ...linhasPvp(esquivaPet, def.canto)].join('\n'); }
+    }
+  }
+  let danoFinal = 0;
+  const notasDefesa = [];
+  if (dano > 0 && !esquivou) {
+    danoFinal = Math.max(1, dano - Math.floor(def.stats.defesa * 0.35));
+    const habReducao = Math.min(70, bonusHabilidadeClasse(def.jog, 'reducao') + bonusRaca(def.jog, 'reducao'));
+    if (habReducao > 0) danoFinal = Math.max(1, Math.round(danoFinal * (1 - habReducao / 100)));
+    if (temPetAtivoAnomalia(def.jog, 'sombra-eterna')) {
+      const absorvido = Math.floor(danoFinal * 0.25);
+      if (absorvido > 0) { danoFinal = Math.max(1, danoFinal - absorvido); notasDefesa.push(`┃ 👤 A *Sombra Eterna* de ${def.rotulo} absorveu *${absorvido}* do golpe!`); }
+    }
+    const mitDef = bonusMiticosExclusivos(def.jog);
+    if (mitDef.absorcao > 0) {
+      const absorvido = Math.floor(danoFinal * mitDef.absorcao);
+      if (absorvido > 0) { danoFinal = Math.max(1, danoFinal - absorvido); notasDefesa.push(`┃ ${mitDef.nomes.join(' + ')} absorveu *${absorvido}* do golpe!`); }
+    }
+    const defRaca = defesaRacaAoReceber(def.jog, danoFinal);
+    danoFinal = defRaca.dano;
+    notasDefesa.push(...linhasPvp(defRaca.texto, def.canto));
+    const absEscudo = absorverEscudoJogador(def.estado, danoFinal);
+    danoFinal = absEscudo.dano;
+    notasDefesa.push(...linhasPvp(absEscudo.texto, def.canto));
+    def.hp -= danoFinal;
+    atk.danoTotal += danoFinal;
+    atk.maiorGolpe = Math.max(atk.maiorGolpe, danoFinal);
+    if (defRaca.cura > 0) def.hp = Math.min(def.hpMax, def.hp + defRaca.cura);
+    if (defRaca.refletido > 0) atk.hp -= defRaca.refletido;
+    const habReflexao = bonusHabilidadeClasse(def.jog, 'reflexao');
+    if (habReflexao > 0 && danoFinal > 0) {
+      const refletido = Math.max(1, Math.round(danoFinal * habReflexao / 100));
+      atk.hp -= refletido;
+      notasDefesa.push(`┃ ⚫ *${def.classe?.habilidade || 'Reflexão'}!* O golpe voltou pra ${atk.rotulo}: *-${refletido} HP*!`);
+    }
+    if (LOJA_RPG[atk.jog.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && atk.hp > 0) {
+      atk.hp = Math.min(atk.hpMax, atk.hp + 8);
+      notasDefesa.push(`┃ 🩸 A espada de ${atk.rotulo} roubou vida (+8 HP)!`);
+    }
+    if (temLojaAnomalia(atk.jog, 'exclusivos', 'lamina') && atk.hp > 0) {
+      atk.hp = Math.min(atk.hpMax, atk.hp + 12);
+      notasDefesa.push(`┃ 🗡️ A *Lâmina da Entidade* de ${atk.rotulo} bebeu sangue (+12 HP)!`);
+    }
+  }
+  if (esquivou) linhas.push(textoEsquiva);
+  else if (perdeuGolpe) linhas.push(`┃ ${atk.canto} ${atk.rotulo} travou e *perdeu o golpe*!${pets.dano > 0 ? ` Só os pets atacaram: *-${danoFinal} HP* em ${def.rotulo}.` : ''}`);
+  else linhas.push(`┃ ${atk.canto} ${atk.rotulo} golpeou ${def.rotulo}: *-${danoFinal} HP*${crit ? ' 💥 *CRÍTICO!*' : ''}${notaExecucao}`);
+  if (pets.dano > 0 && !esquivou && !perdeuGolpe) linhas.push(`┃ 🐾 Pets de ${atk.rotulo} atacaram junto: ${pets.texto} (total +${pets.dano})`);
+  linhas.push(...notasDefesa);
+  if (atk.hp <= 0 || def.hp <= 0) return;
+  // Habilidades dos pets, soldados do Necromante e habilidade da raça.
+  const habPets = habilidadePetsRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou });
+  atk.hp = habPets.hpJog; def.hp = habPets.hpBoss;
+  linhas.push(...linhasPvp(habPets.texto, atk.canto));
+  if (atk.hp <= 0 || def.hp <= 0) return;
+  const sombras = soldadosSombrasRodada(atk.jog, atk.estado, { hpJogMax: atk.hpMax, hpBoss: def.hp, escudo: 0, atacou: !esquivou });
+  def.hp = sombras.hpBoss;
+  linhas.push(...linhasPvp(sombras.texto, atk.canto));
+  if (atk.hp <= 0 || def.hp <= 0) return;
+  const habRaca = habilidadeRacaRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, danoCausado: esquivou ? 0 : dano });
+  atk.hp = habRaca.hpJog; def.hp = habRaca.hpBoss;
+  linhas.push(...linhasPvp(habRaca.texto, atk.canto));
+  // Enfraquecer/atordoar/sangramento impostos valem no turno do defensor.
+  if (atk.estado.chefeFraco) { def.fracoProximo = atk.estado.chefeFraco; atk.estado.chefeFraco = 0; }
+  if (atk.estado.chefePerdeTurno) { def.perdeProximo = true; atk.estado.chefePerdeTurno = false; }
+  if (atk.estado.chefeDot) { def.dot = atk.estado.chefeDot; atk.estado.chefeDot = null; }
+  const habRegen = Math.round(bonusHabilidadeClasse(atk.jog, 'regen') + bonusRaca(atk.jog, 'regen'));
+  if (habRegen > 0 && atk.hp > 0) {
+    atk.hp = Math.min(atk.hpMax, atk.hp + habRegen);
+    linhas.push(`┃ 💚 ${atk.rotulo} regenerou *+${habRegen} HP*!`);
+  }
+}
+// Duelo completo: devolve o texto bonito e quem venceu ('eu' | 'outro' |
+// 'empate'). Quem começa é sorteado; teto de 20 rodadas decide pelo HP%.
+function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro) {
+  const eu = montarLutadorPvp(jogEu, jidEu, '🔵');
+  const outro = montarLutadorPvp(jogOutro, jidOutro, '🔴');
+  const primeiro = Math.random() < 0.5 ? eu : outro;
+  const segundo = primeiro === eu ? outro : eu;
+  const linhas = [
+    '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
+    '┃ ⚔️ 𝐃𝐔𝐄𝐋𝐎 𝐏𝐯𝐏 🏮',
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    `┃ 🔵 ${eu.rotulo}  ×  🔴 ${outro.rotulo}`,
+    '┃',
+    ...linhasCartaoLutadorPvp(eu),
+    '┃',
+    ...linhasCartaoLutadorPvp(outro),
+    '┃',
+    `┃ 🎲 ${primeiro.rotulo} começa o duelo!`,
+  ];
+  let rodada = 0;
+  while (rodada < 20 && eu.hp > 0 && outro.hp > 0) {
+    rodada++;
+    linhas.push('┣┄┄┅┄┅┄┅┄┅┄┄┫', `┃ 🔥 *RODADA ${rodada}*`);
+    turnoPvp(primeiro, segundo, linhas);
+    if (eu.hp > 0 && outro.hp > 0) turnoPvp(segundo, primeiro, linhas);
+    linhas.push('┃', linhaHpPvp(eu), linhaHpPvp(outro));
+  }
+  let vencedor = null;
+  if (eu.hp > 0 && outro.hp <= 0) vencedor = eu;
+  else if (outro.hp > 0 && eu.hp <= 0) vencedor = outro;
+  else if (eu.hp > 0 && outro.hp > 0) {
+    const pctEu = eu.hp / eu.hpMax; const pctOutro = outro.hp / outro.hpMax;
+    if (pctEu !== pctOutro) vencedor = pctEu > pctOutro ? eu : outro;
+  }
+  linhas.push('┣┄┄┅┄┅┄┅┄┅┄┄┫');
+  if (vencedor) {
+    const perdedor = vencedor === eu ? outro : eu;
+    linhas.push(
+      `┃ 🏆 *${vencedor.rotulo} VENCEU O DUELO!* 🏆`,
+      `┃ ❤️ HP restante: *${Math.max(0, Math.round(vencedor.hp))}/${vencedor.hpMax}* · 🔥 Rodadas: *${rodada}* · 💥 Maior golpe: *${vencedor.maiorGolpe}*`,
+      `┃ 🪙 ${vencedor.rotulo} levou *+100 moedas* e ⭐ *+20 XP*!`,
+      `┃ ⭐ ${perdedor.rotulo} lutou bem: *+5 XP*. Revanche em 10 min 👻`,
+    );
+  } else {
+    linhas.push(
+      '┃ 🤝 *EMPATE!* Os dois caíram juntos!',
+      `┃ 🔥 Rodadas: *${rodada}* · 💥 Maiores golpes: ${eu.rotulo} *${eu.maiorGolpe}* · ${outro.rotulo} *${outro.maiorGolpe}*`,
+      '┃ ⭐ Os dois levam *+5 XP*. Revanche em 10 min 👻',
+    );
+  }
+  linhas.push('┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
+  return { texto: linhas.join('\n'), resultado: vencedor === eu ? 'eu' : vencedor === outro ? 'outro' : 'empate', rodadas: rodada };
+}
 // Estado de batalha das ondas: efeitos no jogador persistem entre ondas
 // (veneno/queimadura nao somem so porque o monstro caiu), habilidades trocam
 // a cada inimigo. Monstro normal tem habilidade leve pelo tema.
@@ -25136,6 +25366,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '⚔️ #pvp REFEITO! Agora o duelo é luta de verdade, rodada a rodada, com quadro bonito: classe, raça e suas habilidades, pets em uso atacando junto, aura, arma e armadura — tudo entra na luta igual no #chefe/#ondas! Quem começa é sorteado, vencedor leva +100 moedas e +20 XP. Desafia alguém: #pvp @pessoa 👻' },
           { data: '2026-12-15', texto: '🌊 #ondas agora é *3 corridas por dia* por pessoa! O contador aparece ao começar (*1/3, 2/3, 3/3*) e vira à meia-noite — usa bem as 3, principalmente a última 👻' },
           { data: '2026-12-14', texto: '🎲🔄 TROCA DE RAÇA ALEATÓRIA! Agora trocar também é na sorte: *#trocarrera* sorteia uma raça nova com as mesmas chances do nascimento — e nunca cai na mesma que você já tem! Não dá mais pra escolher a raça pelo nome. A *1ª troca continua GRÁTIS*, as próximas custam *500.000 moedas* e voltam pro estágio 1. Vê as chances de cada raça em #racas 👻' },
           { data: '2026-12-14', texto: '🎲🧬 ESTREIA OFICIAL DAS RAÇAS! Agora jogador novo NASCE com a raça SORTEADA entre TODAS (Humano 40%, incomuns 8% cada, raras 5%, épicas 3%, lendárias 1,5% e Dragão mítico só 1% 🐉) — e quem já existia no Humano padrão sem ter escolhido recebeu a sua nesta atualização, com anúncio na primeira aparição! Quem já escolheu, trocou ou evoluiu manteve a raça. Não curtiu a sorteada? A *1ª troca continua GRÁTIS* em #trocarrera — sorteia outra raça, nunca a mesma (depois 500.000) 👻' },
@@ -25290,19 +25521,28 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
       if (comando === 'pvp' || comando === 'duelo') {
         const alvo = extrairAlvo(msg, partes);
-        if (!alvo || alvo === remetente) { await responder('⚔️ Use: #pvp @pessoa'); return; }
-        const eu = jogadorRpg(RPG, remetente); const outro = jogadorRpg(RPG, alvo);
-        if (Date.now() - (eu.ultimoPvp || 0) < 10 * 60 * 1000) { await responder('⚔️ Espera um pouco pra duelar de novo.'); return; }
+        if (!alvo) { await responder('⚔️ Use: #pvp @pessoa — duelo rodada a rodada com classe, raça, pets e aura lutando junto!'); return; }
+        const eu = jogadorRpg(RPG, remetente);
+        const outro = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
+        if (outro === eu || chavePessoaRpg(remetente, eu) === chavePessoaRpg(alvo, outro)) { await responder('⚔️ Duelo consigo mesmo não vale, mortal 👻 Marca outra pessoa!'); return; }
+        const esperaPvp = 10 * 60 * 1000 - (Date.now() - (eu.ultimoPvp || 0));
+        if (esperaPvp > 0) { await responder(`⚔️ Espera *${Math.ceil(esperaPvp / 60000)} min* pra desafiar de novo.`); return; }
         eu.ultimoPvp = Date.now();
-        const forca = (j) => Math.sqrt(Math.max(0, j.xp)) + (j.vitorias || 0) * 2 + ataquePetsBatalha(j, 0.5).dano + Math.random() * 30;
-        const venci = forca(eu) >= forca(outro);
-        const vencedor = venci ? eu : outro; const perdedor = venci ? outro : eu;
-        vencedor.moedas += 100; vencedor.xp += 20; vencedor.vitorias = (vencedor.vitorias || 0) + 1;
-        perdedor.xp += 5; perdedor.derrotas = (perdedor.derrotas || 0) + 1;
+        const duelo = simularDueloPvp(eu, remetente, outro, alvo);
+        if (duelo.resultado === 'empate') {
+          eu.xp = (eu.xp || 0) + 5; outro.xp = (outro.xp || 0) + 5;
+        } else {
+          const vencedor = duelo.resultado === 'eu' ? eu : outro;
+          const perdedor = duelo.resultado === 'eu' ? outro : eu;
+          vencedor.moedas = (vencedor.moedas || 0) + 100;
+          vencedor.xp = (vencedor.xp || 0) + 20;
+          vencedor.vitorias = (vencedor.vitorias || 0) + 1;
+          perdedor.xp = (perdedor.xp || 0) + 5;
+          perdedor.derrotas = (perdedor.derrotas || 0) + 1;
+        }
+        carimbarRpg(eu, outro);
         salvarRpgAgora();
-        const petsEuPvp = ataquePetsBatalha(eu, 0.5); const petsOutroPvp = ataquePetsBatalha(outro, 0.5);
-        await responder(`⚔️ *Duelo PvP*\n\n@${remetente.split('@')[0]} x @${alvo.split('@')[0]}${petsEuPvp.dano > 0 ? `\n🐾 Seus pets lutaram junto: ${petsEuPvp.texto}` : ''}${petsOutroPvp.dano > 0 ? `\n🐾 Pets do oponente: ${petsOutroPvp.texto}` : ''}\n\n🏆 Vencedor: @${(venci ? remetente : alvo).split('@')[0]} (+100 moedas, +20 XP)`,
-          { mentions: alvo === 'sants' ? [remetente] : [remetente, alvo] });
+        await responder(duelo.texto, { mentions: [remetente, alvo] });
         return;
       }
       if (['criarcla', 'entrarcla', 'saircla', 'cla', 'rankcla'].includes(comando)) {
