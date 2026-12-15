@@ -1169,6 +1169,92 @@ function textoBaixandoPlay(formato) {
     ? '🎬 Baixando o vídeo...\n🌑🌑🌑🌑🌑 0% 👻'
     : '🎵 Baixando o áudio... 🎧\n🌑🌑🌑🌑🌑 0% 👻';
 }
+// Busca do play (card e download conferido) com os mesmos fallbacks
+// que o download já tinha e a busca não: --js-runtimes e outro
+// cliente do YouTube quando bloqueia (403/sign in/PO token). Sem
+// isso, a busca voltava vazia/bloqueada, o card saía sem canal/link
+// e o clique caía em "não achei essa música" mesmo ela existindo.
+async function buscarCandidatosPlay(fonte, comExtras = false) {
+  const print = comExtras
+    ? '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s\t%(thumbnail)s\t%(view_count)s'
+    : '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s';
+  const variantes = String(fonte).startsWith('scsearch')
+    ? [[]]
+    : [
+      ['--js-runtimes', 'node'],
+      ['--js-runtimes', 'node', '--extractor-args', 'youtube:player_client=android_vr,mweb,ios'],
+      [],
+    ];
+  let ultimoErro = null;
+  for (const extra of variantes) {
+    const inicio = Date.now();
+    try {
+      const { stdout } = await execFileAsync('yt-dlp', [
+        '--flat-playlist', '--no-warnings', '--ignore-errors', '--socket-timeout', '8',
+        ...extra, '--print', print, fonte,
+      ], { timeout: 30000 });
+      const candidatos = stdout.trim().split('\n').filter(Boolean).map((l) => l.split('\t'))
+        .filter((p) => p[1] && /^https?:\/\//i.test(p[1]))
+        .map(([titulo, url, duracao, canal, thumb, views]) => ({
+          titulo, url, duracao: Number(duracao), canal: canal === 'NA' ? '' : canal,
+          thumb: thumb && thumb !== 'NA' ? thumb : null,
+          views: Number(views) || 0,
+        }));
+      if (candidatos.length) return candidatos;
+      ultimoErro = new Error('busca sem resultados');
+    } catch (e) {
+      ultimoErro = e;
+      const detalhe = String(e.stderr || e.message || e).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180);
+      console.error('Play busca falhou:', fonte.slice(0, 60), '-', detalhe);
+      // Timeout longo não repete igual nas outras variantes.
+      if (Date.now() - inicio > 25000) break;
+    }
+  }
+  if (ultimoErro) throw ultimoErro;
+  return [];
+}
+// Ranking com fallback: o estrito exige TODAS as palavras da busca
+// (incl. "de"/"mc") no título+canal; título oficial com grafia
+// diferente rejeitava tudo. Fallback: sem stopwords, depois só o
+// núcleo do título (artista no fim ou no começo cai fora da
+// exigência, mas quem tem o artista no canal/título vem primeiro).
+// Tags alteradas (react/remix/cover...) continuam barradas pelo
+// rankearCandidatos em todos os passos.
+function rankearComFallbackPlay(busca, candidatos) {
+  const estrito = rankearCandidatos(busca, candidatos);
+  if (estrito.length) return estrito;
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const tokensDe = (s) => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
+  const stop = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'feat', 'ft']);
+  const significativas = tokensDe(busca).filter((p) => p.length > 1 && !stop.has(p));
+  if (significativas.length < 2) return [];
+  const semStop = rankearCandidatos(significativas.join(' '), candidatos);
+  if (semStop.length) return semStop;
+  // Junta os núcleos (artista no fim/início, corte 1-2): corte menor
+  // pode excluir o certo (exige "mc" e o canal é só "Ryan SP").
+  const uniao = new Map();
+  for (const direcao of ['fim', 'inicio']) {
+    for (let corte = 1; corte <= 2 && significativas.length - corte >= 2; corte++) {
+      const nucleo = direcao === 'fim' ? significativas.slice(0, -corte) : significativas.slice(corte);
+      for (const c of rankearCandidatos(nucleo.join(' '), candidatos)) {
+        if (!nucleo.every((p) => tokensDe(c.titulo).includes(p))) continue;
+        if (!uniao.has(c.url) || (c.pontos || 0) > (uniao.get(c.url).pontos || 0)) uniao.set(c.url, c);
+      }
+    }
+  }
+  if (!uniao.size) return [];
+  // Quem tem o artista (pontas da busca) no título/canal vem primeiro;
+  // "mc" sozinho vale pouco, nome próprio vale cheio.
+  const pontas = [...new Set([...significativas.slice(-2), ...significativas.slice(0, 2)])];
+  const scoreArtista = (c) => {
+    const conjunto = new Set(tokensDe(`${c.titulo} ${c.canal}`));
+    return pontas.reduce((s, p) => s + (conjunto.has(p) ? (p === 'mc' ? 0.5 : 1) : 0), 0);
+  };
+  const achados = [...uniao.values()]
+    .sort((x, y) => scoreArtista(y) - scoreArtista(x) || (y.pontos || 0) - (x.pontos || 0));
+  console.error('Play ranking fallback:', busca, '| escolheu:', achados[0].titulo, '|', achados[0].canal);
+  return achados;
+}
 // Desembrulha os formatos que escondem a mensagem de verdade
 // (efêmera, view-once, deviceSent etc.), igual aos outros handlers.
 function desembrulharMensagem(mensagem) {
@@ -15329,7 +15415,11 @@ async function iniciar() {
         pendenteB = { ...pendenteB, processando: Date.now() };
         playPendente.set(chatId, pendenteB);
         CONFIG.playPendente = CONFIG.playPendente || {};
-        CONFIG.playPendente[chatId] = { busca: pendenteB.busca, quando: pendenteB.quando, token: pendenteB.token || null };
+        CONFIG.playPendente[chatId] = {
+          busca: pendenteB.busca, titulo: pendenteB.titulo || null,
+          buscaOriginal: pendenteB.buscaOriginal || null,
+          quando: pendenteB.quando, token: pendenteB.token || null,
+        };
         salvarConfig();
         // Feedback imediato: a pessoa vê o "baixando" na hora do
         // clique, e o handler do #play edita ESSA mensagem com a
@@ -20057,25 +20147,20 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let infoPlay = null;
           try {
             const ehLinkPlay = /^https?:\/\//i.test(busca);
-            const { stdout } = await execFileAsync('yt-dlp', [
-              '--flat-playlist', '--no-warnings', '--socket-timeout', '8',
-              '--print', '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s\t%(thumbnail)s\t%(view_count)s',
-              ehLinkPlay ? busca : `ytsearch10:${busca}`,
-            ], { timeout: 45000 });
-            const candidatosPlay = stdout.trim().split('\n').map((l) => l.split('\t'))
-              .filter((p) => p[1] && /^https?:\/\//i.test(p[1]))
-              .map(([titulo, url, duracao, canal, thumb, views]) => ({
-                titulo, url, duracao: Number(duracao), canal: canal === 'NA' ? '' : canal,
-                thumb: thumb && thumb !== 'NA' ? thumb : null,
-                views: Number(views) || 0,
-              }));
-            const ranqueadosPlay = ehLinkPlay ? candidatosPlay : rankearCandidatos(busca, candidatosPlay);
+            const candidatosPlay = await buscarCandidatosPlay(ehLinkPlay ? busca : `ytsearch20:${busca}`, true);
+            const ranqueadosPlay = ehLinkPlay ? candidatosPlay : rankearComFallbackPlay(busca, candidatosPlay);
             if (ranqueadosPlay.length) infoPlay = ranqueadosPlay[0];
+            else console.error('Play busca sem candidato certo:', busca, '| top:', candidatosPlay.slice(0, 3).map((c) => c.titulo).join(' // '));
           } catch (eBuscaPlay) {
             console.error('Play busca falhou:', String(eBuscaPlay.stderr || eBuscaPlay.message || eBuscaPlay).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180));
           }
           const tokenPlay = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-          playPendente.set(chatId, { busca: infoPlay?.url || busca, quando: Date.now(), token: tokenPlay });
+          // Guarda título/busca original junto do link: se o download
+          // do link falhar, o clique ainda consegue buscar pelo nome.
+          playPendente.set(chatId, {
+            busca: infoPlay?.url || busca, titulo: infoPlay?.titulo || busca,
+            buscaOriginal: busca, quando: Date.now(), token: tokenPlay,
+          });
           CONFIG.playPendente = CONFIG.playPendente || {};
           CONFIG.playPendente[chatId] = playPendente.get(chatId); salvarConfig();
           await enviarBotoesPlay(sock, chatId, msg, busca, infoPlay, tokenPlay);
@@ -20085,6 +20170,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🎵 Use: play <nome da música ou link do YouTube>\nExemplo: play Imagine Dragons Believer');
           return;
         }
+        // Título/busca original do card, pra fallback se o link falhar.
+        const pendentePlay = playPendente.get(chatId) || CONFIG.playPendente?.[chatId] || null;
+        const tituloPendentePlay = pendentePlay?.buscaOriginal || pendentePlay?.titulo || null;
         if (formatoPlay) {
           // Download começando de verdade: agora sim consome o
           // pendente (o clique só marcou "processando").
@@ -20256,18 +20344,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // Lista os resultados, confere título + canal e baixa o link escolhido
           // (até 3 candidatos). Sem resultado certo, vai para a próxima fonte
           // em vez de mandar música parecida errada.
-          const baixarBuscaConferida = async (prefixo, termo, ehSC) => {
-            const { stdout } = await execFileAsync('yt-dlp', [
-              '--flat-playlist', '--no-warnings', '--socket-timeout', '8',
-              '--print', '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s', `${prefixo}10:${termo}`,
-            ], { timeout: 45000 });
-            const candidatos = stdout.trim().split('\n').map((l) => l.split('\t'))
-              .filter((p) => p[1] && /^https?:\/\//i.test(p[1]))
-              .map(([titulo, url, duracao, canal]) => ({
-                titulo, url, duracao: Number(duracao), canal: canal === 'NA' ? '' : canal,
-              }));
-            const ranqueados = rankearCandidatos(busca, candidatos);
-            if (!ranqueados.length) throw new Error('nenhum resultado com o título certo');
+          const baixarBuscaConferida = async (prefixo, termo, ehSC, conferencia = busca) => {
+            const candidatos = await buscarCandidatosPlay(`${prefixo}20:${termo}`);
+            const ranqueados = rankearComFallbackPlay(conferencia, candidatos);
+            if (!ranqueados.length) {
+              console.error('Play sem candidato certo:', conferencia, '| top:', candidatos.slice(0, 3).map((c) => `${c.titulo} (${c.canal})`).join(' // '));
+              throw new Error('nenhum resultado com o título certo');
+            }
             let ultimo = null;
             for (const cand of ranqueados.slice(0, 3)) {
               try {
@@ -20283,8 +20366,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             throw ultimo;
           };
           // YouTube primeiro (versão oficial), depois SoundCloud.
+          // Link que falha (indisponível/formato/bloqueio) não é beco
+          // sem saída: cai pra busca pelo título/busca original do card.
           const tentativas = ehLink
-            ? [['link', busca]]
+            ? [
+              ['link', busca],
+              ...(tituloPendentePlay && !/^https?:\/\//i.test(tituloPendentePlay)
+                ? [
+                  ['ytsearch', tituloPendentePlay],
+                  ['ytsearch', `${tituloPendentePlay} audio oficial`],
+                  ['scsearch', tituloPendentePlay],
+                ]
+                : []),
+            ]
             : [
               ['ytsearch', busca],
               ['ytsearch', buscaOriginal],
@@ -20297,12 +20391,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             try {
               if (fonte === 'audius') await baixarAudius();
               else if (fonte === 'link') await baixarMusica(termo, false);
-              else await baixarBuscaConferida(fonte, termo, fonte === 'scsearch');
+              else await baixarBuscaConferida(fonte, termo, fonte === 'scsearch', ehLink ? tituloPendentePlay : busca);
               ultimoErro = null;
               break;
             } catch (e) {
               ultimoErro = e;
-              console.error('Play falhou em', fonte, '-', String(e.message).split('\n')[0], '- tentando outra fonte');
+              const causa = String(e.stderr || e.message || '').split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180);
+              console.error('Play falhou em', fonte, '-', causa, '- tentando outra fonte');
               limparTemp();
             }
           }
@@ -20410,7 +20505,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           console.error('Erro no play:', detalhePlay || e.message);
           if (/timeout/i.test(String(e.message || ''))) {
             await responder('⚠️ O download demorou demais e eu cancelei pra não travar. Tenta de novo que costuma ir 👻');
-          } else if (/403|forbidden|sign in|login|cookies|po token|not a bot|confirm you/i.test(detalhePlay)) {
+          } else if (/403|forbidden|sign in|login|cookies|po token|not a bot|confirm you|unavailable|private|age|format.*not available|no video formats|não gerou arquivo/i.test(detalhePlay)) {
             await responder('⚠️ O YouTube bloqueou esse download agora. Tenta de novo daqui a pouco ou manda outra versão/link 👻');
           } else {
             await responder('⚠️ Não achei essa música com o título certo. Tente incluir o nome do artista ou mande o link do YouTube.');
