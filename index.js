@@ -6237,6 +6237,11 @@ async function rodarCorrida(jogo) {
       if (!premio.esgotado) jog.pontosSemana = (jog.pontosSemana || 0) + 3;
       notaCorrida = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *1.500 moedas* + 60 XP';
       salvarRpgAgora();
+    } else if (vencedor.dono.haru || vencedor.dono.sants) {
+      // Haru/Sants vencendo: prêmio cai no registro deles em silêncio
+      // (sem pontosSemana, sem anúncio além do resultado da corrida).
+      const jogNpc = jogadorNpcOculto(vencedor.dono.haru ? 'haru' : 'sants');
+      if (jogNpc) { aplicarPremioJogoDia(jogNpc, 'corrida', 1500, 60, 5); salvarRpgAgora(); }
     }
     await jogo.sock.sendMessage(jogo.chatId, {
       text: `🏁 *FIM DA CORRIDA!*\n\n${linhas.join('\n')}\n\n🏆 *${vencedor.petNome}* de ${nomeJogadorAmong(vencedor.dono)} venceu!${notaCorrida}`,
@@ -9702,6 +9707,422 @@ function donoExclusivoAnomalia(item) {
 
 
 
+// ===== Haru e Sants jogadores NPC escondidos (pedido do Lucas, 15/12/2026) =====
+// Os dois jogam o RPG igual player normal, começando DO ZERO, mas sem
+// ninguém ver: a progressão roda em silêncio (timer + catch-up pelo tempo
+// decorrido, teto de 3 dias) e NUNCA manda mensagem/anúncio no grupo.
+// O Haru só aparece quando analisam ele (#statusrpg), no PvP contra ele e
+// na corrida de pets com ele (#addharu) — ele NÃO entra nos ranks.
+// A Sants só aparece no #statusrpg dela, nos ranks, no PvP e na corrida
+// de pets com ela (#addsants). Nada de #novidades/menu anunciando.
+// O registro é o registro REAL de cada um no RPG (número+LID, mesmo
+// objeto), então status/PvP/corrida leem classe/raça/pets/aura de verdade.
+// Na estreia (primeira vez que o NPC é criado), qualquer registro antigo
+// deles é ZERADO: começam igual player novo. Depois disso nunca reseta.
+const NPC_OCULTO_BLOCO_MS = 3 * 60 * 60 * 1000; // 1 bloco de jogo a cada ~3h
+const NPC_OCULTO_TETO_BLOCOS = 24; // catch-up máximo: 3 dias fora do ar
+let timerNpcOculto = null;
+function idsNpcOculto(quem) {
+  if (quem === 'haru') return [CONFIG.haru, CONFIG.haruLid].filter(Boolean);
+  return [CONFIG.santsJid, CONFIG.santsLid].filter(Boolean);
+}
+function ehSantsNpc(jid) {
+  return !!jid && idsNpcOculto('sants').some((id) => mesmoJid(jid, id));
+}
+function ehRegistroNpcOculto(jog, quem) {
+  return !!(jog && jog.npcOculto && (!quem || jog.npcOculto.quem === quem));
+}
+// Aprende o número/LID da própria Sants ao conectar (sock.user) e grava
+// no config: é a identidade do registro dela no RPG.
+function aprenderIdsSants(sock) {
+  try {
+    const norm = (jid, servidor) => {
+      if (!jid) return null;
+      const usuario = String(jid).split('@')[0].split(':')[0].replace(/\D/g, '');
+      return usuario ? `${usuario}@${servidor}` : null;
+    };
+    const pn = norm(sock?.user?.id, 's.whatsapp.net');
+    const lid = norm(sock?.user?.lid, 'lid');
+    let mudou = false;
+    if (pn && CONFIG.santsJid !== pn) { CONFIG.santsJid = pn; mudou = true; }
+    if (lid && CONFIG.santsLid !== lid) { CONFIG.santsLid = lid; mudou = true; }
+    if (mudou) salvarConfig();
+  } catch {}
+  return idsNpcOculto('sants');
+}
+function jogadorNpcOculto(quem, criar = true) {
+  const ids = idsNpcOculto(quem);
+  if (!ids.length) return null;
+  const canonico = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0];
+  let jog = ids.map((id) => RPG[id]).find((j) => ehRegistroNpcOculto(j, quem)) || null;
+  if (!jog) {
+    if (!criar) return null;
+    // Estreia: começa do zero igual player novo (apaga registro antigo
+    // que ele/ela possa ter de jogos soltos) e sorteia a raça de
+    // nascimento — sem anúncio pendente, ninguém vê.
+    for (const id of ids) delete RPG[id];
+    jog = jogadorRpg(RPG, canonico);
+    jog.npcOculto = { quem, criadoEm: Date.now(), ultimoTick: Date.now(), sessoes: 0, chefeDia: null };
+    jog.profissao = quem === 'haru' ? 'cacador' : 'alquimista';
+    // 1º rolê de classe grátis, igual todo player novo.
+    jog.classe = rolarClasseAmaldicoada(eventoNatalAtivo());
+    jog.roleGratisClasseUsado = true;
+    const stats0 = estatisticasRpg(jog);
+    jog.hpAtual = stats0.hpMax;
+    jog.manaAtual = stats0.manaMax;
+    jog.ultimoRegen = Date.now();
+  }
+  for (const id of ids) RPG[id] = jog;
+  jog.idsEquivalentesRpg = [...new Set([...(jog.idsEquivalentesRpg || []), ...ids])];
+  jog.racaNascimentoPendente = false; // escondido: nunca anuncia nascimento
+  return jog;
+}
+const sorteioNpc = (min, max) => Math.floor(min + Math.random() * (max - min + 1));
+const chanceNpc = (p) => Math.random() < p;
+function poderEquipNpc(it) {
+  if (!it) return -Infinity;
+  return (it.ataque || 0) * 2 + (it.defesa || 0) * 2 + (it.hp || 0) / 8 + (it.critico || 0) + (it.mana || 0) / 10;
+}
+// Compras do NPC igual player que sabe jogar: classe melhor, equipamento,
+// pet temático, aura dele/dela, evoluir raça — sempre deixando reserva,
+// sem comprar exclusivo único/limitado (não rouba cópia de ninguém).
+function gastarNpcOculto(jog, quem) {
+  const nivel = nivelRpg(jog.xp || 0);
+  const loja = lojaAnomalia(jog);
+  const ordemRar = { comum: 0, incomum: 1, raro: 2, epico: 3, lendario: 4, mitico: 5 };
+  // Rolar classe de novo quando a atual é fraca e sobra moeda.
+  const rarAtual = ordemRar[CLASSES_RPG[jog.classe]?.raridade] ?? -1;
+  if (rarAtual <= 1 && (jog.moedas || 0) > 160000 && chanceNpc(0.35)) {
+    jog.moedas -= 25000;
+    const nova = rolarClasseAmaldicoada(eventoNatalAtivo());
+    if ((ordemRar[CLASSES_RPG[nova]?.raridade] ?? -1) > rarAtual) {
+      const guardadas = classesGuardadas(jog);
+      if (jog.classe && guardadas.length < limiteClassesGuardadas(jog)) guardadas.push(jog.classe);
+      jog.classe = nova;
+    } else if (nova !== jog.classe) {
+      const guardadas = classesGuardadas(jog);
+      if (guardadas.length < limiteClassesGuardadas(jog) && !guardadas.includes(nova)) guardadas.push(nova);
+    }
+  }
+  // Evoluir a raça quando nível e moeda alcançam.
+  const estagio = Math.max(1, Math.min(4, Math.floor(jog.racaEstagio || 1)));
+  if (estagio < 4) {
+    const prox = ESTAGIOS_RACA[estagio];
+    if (prox && nivel >= prox.nivel && (jog.moedas || 0) > prox.custo + 60000) {
+      jog.moedas -= prox.custo;
+      jog.racaEstagio = estagio + 1;
+    }
+  }
+  // Equipamento de moedas: melhor que o atual, cabendo em metade do saldo.
+  for (const slot of ['arma', 'armadura', 'acessorio']) {
+    const atual = LOJA_RPG[jog.equipamentos?.[slot]];
+    const candidatos = Object.entries(LOJA_RPG)
+      .filter(([, it]) => it.tipo === slot && it.preco && !it.precoGold && !it.dropOnly
+        && (it.nivelMin || 0) <= nivel && it.preco <= (jog.moedas || 0) * 0.5
+        && poderEquipNpc(it) > poderEquipNpc(atual))
+      .sort((a, b) => poderEquipNpc(b[1]) - poderEquipNpc(a[1]));
+    if (candidatos.length) {
+      const [id, it] = candidatos[0];
+      jog.moedas -= it.preco;
+      if (!jog.inventario) jog.inventario = {};
+      jog.inventario[id] = (jog.inventario[id] || 0) + 1;
+      jog.equipamentos[slot] = id;
+    }
+  }
+  // Equipamento Gold quando o cofre enche (sink do Gold, igual player).
+  if ((jog.gold || 0) > 70000) {
+    for (const slot of ['arma', 'armadura', 'acessorio']) {
+      const atual = LOJA_RPG[jog.equipamentos?.[slot]];
+      const candidatos = Object.entries(LOJA_RPG)
+        .filter(([, it]) => it.tipo === slot && it.precoGold && (it.nivelMin || 0) <= nivel
+          && it.precoGold <= (jog.gold || 0) * 0.6 && poderEquipNpc(it) > poderEquipNpc(atual))
+        .sort((a, b) => poderEquipNpc(b[1]) - poderEquipNpc(a[1]));
+      if (candidatos.length) {
+        const [id, it] = candidatos[0];
+        jog.gold -= it.precoGold;
+        if (!jog.inventario) jog.inventario = {};
+        jog.inventario[id] = (jog.inventario[id] || 0) + 1;
+        jog.equipamentos[slot] = id;
+      }
+    }
+  }
+  // Pet temático: Haru quer o Haruzinho e os sombrios; Sants quer a Mini
+  // Sants e os fofos da lanterna. Um por sessão, cabendo no saldo.
+  const preferenciaPets = quem === 'haru'
+    ? ['haruzinho', 'morcego', 'gato', 'covinhas', 'scp173', 'xeno', 'dino', 'ranga', 'mahoraga', 'baskerville', 'sombra-eterna', 'mini-sants']
+    : ['mini-sants', 'fantasminha', 'mokke', 'puck', 'gato', 'polvo', 'pavao', 'ranga', 'pochita', 'mahoraga', 'sombra-eterna', 'haruzinho'];
+  if (loja.pets.length < limitePetsGuardados(jog)) {
+    const alvo = preferenciaPets
+      .map((id) => LOJA_ANOMALIA.find((i) => i.id === id && i.cat === 'Pets'))
+      .find((it) => it && !loja.pets.includes(it.id) && it.preco <= (jog.moedas || 0) * 0.65);
+    if (alvo && (loja.pets.length < 3 || (jog.moedas || 0) > 260000)) {
+      jog.moedas -= alvo.preco;
+      loja.pets.push(alvo.id);
+      if (chanceNpc(0.05)) {
+        if (!Array.isArray(jog.anomaliaShiny)) jog.anomaliaShiny = [];
+        if (!jog.anomaliaShiny.includes(alvo.id)) jog.anomaliaShiny.push(alvo.id);
+      }
+    }
+  }
+  // Em uso: os 3 pets mais caros que tem (os mais fortes).
+  loja.petsAtivos = [...loja.pets]
+    .sort((a, b) => (LOJA_ANOMALIA.find((i) => i.id === b)?.preco || 0) - (LOJA_ANOMALIA.find((i) => i.id === a)?.preco || 0))
+    .slice(0, 3);
+  // Aura: a dele/dela primeiro; depois a do Monarca quando ficar rico.
+  if (!Array.isArray(jog.auras)) jog.auras = [];
+  const auraTematica = quem === 'haru' ? 'trevas' : 'lanterna';
+  if (!jog.auras.includes(auraTematica) && (jog.moedas || 0) > AURAS[auraTematica].preco + 80000) {
+    jog.moedas -= AURAS[auraTematica].preco;
+    jog.auras.push(auraTematica);
+    jog.auraAtiva = auraTematica;
+  } else if (!jog.auras.includes('monarca-sombras') && (jog.moedas || 0) > 900000) {
+    jog.moedas -= AURAS['monarca-sombras'].preco;
+    jog.auras.push('monarca-sombras');
+    jog.auraAtiva = 'monarca-sombras';
+  } else if (!jog.auraAtiva && jog.auras.length) {
+    jog.auraAtiva = jog.auras[jog.auras.length - 1];
+  }
+  // Excesso vai pro banco (igual player guardando).
+  if ((jog.moedas || 0) > 450000) {
+    const guardar = Math.floor((jog.moedas - 350000) / 2);
+    jog.moedas -= guardar;
+    jog.banco = (jog.banco || 0) + guardar;
+  }
+}
+// Uma sessão silenciosa de jogo: daily, anomalias (com diário de vistos
+// de verdade), trabalhar, ondas, chefe do dia, pescar/minerar e compras.
+// Sem pontosSemana (não aparece em premiação/anúncio semanal) e sem
+// nenhuma mensagem: é só o registro andando, igual player normal.
+function sessaoNpcOculto(jog, quem) {
+  const st = statsAnomalia(jog);
+  const nivel = nivelRpg(jog.xp || 0);
+  jog.npcOculto.sessoes = (jog.npcOculto.sessoes || 0) + 1;
+  // Daily + daily Gold (nem sempre lembra de resgatar).
+  if (Date.now() - (jog.ultimoDaily || 0) >= 24 * 60 * 60 * 1000 && chanceNpc(0.85)) {
+    const ontem = jog.ultimoDaily && Date.now() - jog.ultimoDaily < 48 * 60 * 60 * 1000;
+    jog.dailyStreak = ontem ? (jog.dailyStreak || 0) + 1 : 1;
+    jog.moedas = (jog.moedas || 0) + 300 + sorteioNpc(0, 300) + Math.min(300, (jog.dailyStreak - 1) * 50);
+    jog.xp = (jog.xp || 0) + 30;
+    jog.ultimoDaily = Date.now();
+  }
+  if (Date.now() - (jog.ultimoDailyGold || 0) >= 24 * 60 * 60 * 1000 && chanceNpc(0.7)) {
+    const ontem = jog.ultimoDailyGold && Date.now() - jog.ultimoDailyGold < 48 * 60 * 60 * 1000;
+    jog.goldStreak = ontem ? (jog.goldStreak || 0) + 1 : 1;
+    const premio = (5 + sorteioNpc(0, 10) + Math.min(10, (jog.goldStreak - 1) * 2)) * 300;
+    jog.gold = (jog.gold || 0) + premio;
+    jog.totalGoldGanho = (jog.totalGoldGanho || 0) + premio;
+    jog.ultimoDailyGold = Date.now();
+  }
+  // Anomalias da sessão.
+  const jogadas = sorteioNpc(2, 4);
+  for (let i = 0; i < jogadas; i++) {
+    st.jogadas = (st.jogadas || 0) + 1;
+    jog.xp = (jog.xp || 0) + 30;
+    sortearIndiceEventoAnomalia(jog);
+    // Acontecimento: ganha ou perde moedas.
+    if (chanceNpc(0.7)) jog.moedas = (jog.moedas || 0) + sorteioNpc(400, 2400);
+    else jog.moedas = Math.max(0, (jog.moedas || 0) - sorteioNpc(200, 1200));
+    const sorteio = Math.random();
+    if (sorteio < 0.2) {
+      // Enigma.
+      sortearIndiceCategoriaAnomalia(jog, 'enigmas', ENIGMAS_ANOMALIA.length);
+      if (chanceNpc(0.6)) {
+        st.enigmas = (st.enigmas || 0) + 1;
+        jog.xp += 80;
+        jog.moedas += sorteioNpc(2500, 10000);
+      }
+    } else if (sorteio < 0.35) {
+      // Labirinto.
+      sortearIndiceLabirintoAnomalia(jog);
+      jog.xp += 120;
+      if (chanceNpc(0.55)) {
+        jog.moedas += sorteioNpc(3000, 9000);
+        if (chanceNpc(0.35)) st.escapes = (st.escapes || 0) + 1;
+      }
+    } else if (sorteio < 0.5) {
+      sortearIndiceCategoriaAnomalia(jog, 'cursed', EFEITOS_CURSED.length);
+      if (chanceNpc(0.5)) jog.moedas += sorteioNpc(500, 2500);
+      else jog.moedas = Math.max(0, jog.moedas - sorteioNpc(300, 1500));
+    }
+    // Lendária (5% base, igual player).
+    if (chanceNpc(0.05)) {
+      st.lendarias = (st.lendarias || 0) + 1;
+      jog.xp += 300;
+      jog.moedas += sorteioNpc(8000, 20000);
+      const goldLend = sorteioNpc(800, 1600);
+      jog.gold = (jog.gold || 0) + goldLend;
+      jog.totalGoldGanho = (jog.totalGoldGanho || 0) + goldLend;
+    }
+    // Drop de equipamento (fração dos 25% de drop da anomalia).
+    if (chanceNpc(0.08)) {
+      const pool = Object.entries(LOJA_RPG)
+        .filter(([, it]) => it.dropOnly && ['arma', 'armadura', 'acessorio'].includes(it.tipo) && (it.nivelMin || 0) <= nivel + 2);
+      if (pool.length) {
+        const [idDrop, itemDrop] = sortearPorRaridade(pool, ([, it]) => it.raridade);
+        if (!jog.inventario) jog.inventario = {};
+        if (!(jog.inventario[idDrop] > 0)) {
+          jog.inventario[idDrop] = 1;
+          const atual = LOJA_RPG[jog.equipamentos?.[itemDrop.tipo]];
+          if (poderEquipNpc(itemDrop) > poderEquipNpc(atual)) jog.equipamentos[itemDrop.tipo] = idDrop;
+        }
+      }
+    }
+  }
+  ganharXpPetsAtivos(jog, jogadas * 6);
+  // Trabalhar: turnos de vigia dentro do limite de 10/dia.
+  const hoje = dataHojeAnomalia();
+  if (!jog.trabalhosDia || jog.trabalhosDia.dia !== hoje) jog.trabalhosDia = { dia: hoje, usados: 0 };
+  const turnos = Math.min(sorteioNpc(0, 2), 10 - jog.trabalhosDia.usados);
+  for (let i = 0; i < turnos; i++) {
+    jog.trabalhosDia.usados++;
+    jog.moedas += sorteioNpc(400, 1000);
+    st.vigias = (st.vigias || 0) + sorteioNpc(3, 8);
+  }
+  if (turnos > 0) jog.ultimoTrabalho = Date.now();
+  // Ondas: nem todo dia, 1 corrida, dentro do limite de 3/dia.
+  if (chanceNpc(0.16) && ondasDia(jog).usados < LIMITE_ONDAS_DIA) {
+    ondasDia(jog).usados++;
+    const ondas = Math.max(4, Math.min(28, Math.round(nivel * 0.8 + sorteioNpc(2, 12))));
+    jog.xp += Math.round(ondas * (70 + nivel * 3));
+    jog.moedas += ondas * sorteioNpc(750, 1100);
+    const goldOndas = ondas * sorteioNpc(40, 80);
+    jog.gold = (jog.gold || 0) + goldOndas;
+    jog.totalGoldGanho = (jog.totalGoldGanho || 0) + goldOndas;
+    jog.ondasRecorde = Math.max(jog.ondasRecorde || 0, ondas);
+    jog.ondasCorridas = (jog.ondasCorridas || 0) + 1;
+    jog.ondasChefoes = (jog.ondasChefoes || 0) + Math.floor(ondas / 5);
+    ganharXpPetsAtivos(jog, ondas * 8);
+  }
+  // Chefe do dia: tenta em alguns dias, nem sempre vence.
+  if (jog.npcOculto.chefeDia !== hoje && chanceNpc(0.22)) {
+    jog.npcOculto.chefeDia = hoje;
+    const pool = CHEFES_ANOMALIA.filter((c) => (c.nivel || 1) <= nivel + 3);
+    const chefe = pool.length ? pool[Math.floor(Math.random() * pool.length)] : CHEFES_ANOMALIA[0];
+    const stats = estatisticasRpg(jog);
+    const chanceVitoria = Math.max(0.35, Math.min(0.88, 0.45 + nivel * 0.015 + stats.ataque / 400));
+    if (chanceNpc(chanceVitoria)) {
+      jog.anomaliaChefeVitorias = (jog.anomaliaChefeVitorias || 0) + 1;
+      if (!Array.isArray(jog.titulos)) jog.titulos = [];
+      if (chefe.titulo && !jog.titulos.includes(chefe.titulo)) jog.titulos.push(chefe.titulo);
+      jog.xp += 400;
+      jog.moedas += chefe.premioMoedas || 8000;
+      jog.gold = (jog.gold || 0) + (chefe.premioGold || 1000);
+      jog.totalGoldGanho = (jog.totalGoldGanho || 0) + (chefe.premioGold || 1000);
+      ganharXpPetsAtivos(jog, 50);
+    } else {
+      jog.xp += 50;
+    }
+  }
+  // Pescar ou minerar de vez em quando.
+  if (chanceNpc(0.3)) {
+    jog.moedas += sorteioNpc(600, 5000);
+    jog.xp += sorteioNpc(10, 40);
+    if (chanceNpc(0.5)) { jog.ultimoPescar = Date.now(); jog.peixesPegos = (jog.peixesPegos || 0) + 1; }
+    else jog.ultimoMinerar = Date.now();
+  }
+  verificarInsigniasAnomalia(jog);
+  gastarNpcOculto(jog, quem);
+  const statsFim = regenerarRpg(jog);
+  jog.hpAtual = Math.max(1, Math.round(statsFim.hpMax * (0.82 + Math.random() * 0.18)));
+  jog.manaAtual = Math.round(statsFim.manaMax * (0.8 + Math.random() * 0.2));
+  jog.ultimoRegen = Date.now();
+}
+// Avança a progressão pelo tempo decorrido (blocos de ~3h, 60% de chance
+// de sessão por bloco — dorme, vigia, vive). Silencioso sempre.
+function progressarNpcOculto(quem, agora = Date.now()) {
+  try {
+    const jog = jogadorNpcOculto(quem);
+    if (!jog) return null;
+    const decorrido = agora - (jog.npcOculto.ultimoTick || agora);
+    let blocos = Math.floor(decorrido / NPC_OCULTO_BLOCO_MS);
+    if (blocos <= 0) return jog;
+    blocos = Math.min(blocos, NPC_OCULTO_TETO_BLOCOS);
+    for (let i = 0; i < blocos; i++) {
+      if (chanceNpc(0.6)) sessaoNpcOculto(jog, quem);
+    }
+    jog.npcOculto.ultimoTick = agora;
+    carimbarRpg(jog);
+    salvarRpgAgora();
+    return jog;
+  } catch { return null; }
+}
+function progressarNpcsOcultos() {
+  progressarNpcOculto('haru');
+  progressarNpcOculto('sants');
+}
+function agendarNpcsOcultos(sock) {
+  aprenderIdsSants(sock);
+  progressarNpcsOcultos();
+  if (timerNpcOculto) clearInterval(timerNpcOculto);
+  timerNpcOculto = setInterval(() => { try { progressarNpcsOcultos(); } catch {} }, 30 * 60 * 1000);
+  timerNpcOculto.unref?.();
+}
+// Pet real do NPC pra corrida: o primeiro em uso, com velocidade pela
+// mesma fórmula do player (preço + shiny + nível do pet).
+function corredorNpcOculto(quem) {
+  const jog = progressarNpcOculto(quem) || jogadorNpcOculto(quem);
+  const ids = idsNpcOculto(quem);
+  const canonico = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0] || `npc:${quem}`;
+  const dono = { id: canonico, ids, nome: quem === 'haru' ? 'Haru' : 'Sants', npc: true, haru: quem === 'haru', sants: quem === 'sants', vivo: true };
+  const petId = jog ? (petsAtivosAnomalia(jog)[0] || (lojaAnomalia(jog).pets || [])[0]) : null;
+  const pet = petId ? LOJA_ANOMALIA.find((i) => i.id === petId) : null;
+  if (!pet) {
+    // Ainda sem pet próprio (começou do zero): entra com o mascote de
+    // sempre, igual era antes — quando comprar o dele/dela, usa o real.
+    return {
+      dono,
+      petNome: quem === 'haru' ? '🦇 Morcego do Haru' : '🏮 Mini Sants',
+      velocidade: 24 + Math.random() * 6,
+      progresso: 0,
+    };
+  }
+  const shiny = (jog.anomaliaShiny || []).includes(petId);
+  return {
+    dono,
+    petNome: `${shiny ? '✨' : ''}${pet.nome}`,
+    velocidade: 18 + Math.min(12, (pet.preco || 0) / 25000) + (shiny ? 4 : 0) + Math.min(5, nivelPet(jog, petId) - 1) + Math.random() * 6,
+    progresso: 0,
+  };
+}
+
+// Resolve alvo que é o Haru ou a Sants (menção ou palavra "haru"/"sants"):
+// avança a progressão silenciosa e devolve o registro real dele/dela.
+function resolverAlvoNpcOculto(alvo, partes, sock) {
+  try { if (sock) aprenderIdsSants(sock); } catch {}
+  const palavra = String((partes || [])[1] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let quem = null;
+  if (alvo && ehIrmao(alvo)) quem = 'haru';
+  else if (alvo && ehSantsNpc(alvo)) quem = 'sants';
+  else if (palavra === 'haru') quem = 'haru';
+  else if (palavra === 'sants') quem = 'sants';
+  if (!quem) return null;
+  const jog = progressarNpcOculto(quem) || jogadorNpcOculto(quem);
+  if (!jog) return null;
+  const ids = idsNpcOculto(quem);
+  const canonico = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0];
+  return { quem, alvo: canonico, jog, nome: quem === 'haru' ? 'Haru' : 'Sants' };
+}
+
+// Entradas de rank: uma por pessoa (número/LID não duplicam), Haru FORA
+// (ele joga escondido, só aparece em status/PvP/corrida) e Sants DENTRO
+// (pedido do Lucas: ela aparece nos ranks). Avança a Sants antes de ler.
+function entradasRankNpc(sock) {
+  try { if (sock) aprenderIdsSants(sock); } catch {}
+  progressarNpcOculto('sants');
+  const porPessoa = new Map();
+  for (const [jid, jog] of Object.entries(RPG || {})) {
+    if (!jog || typeof jog !== 'object') continue;
+    if (ehIrmao(jid) || ehRegistroNpcOculto(jog, 'haru')) continue;
+    const chave = chavePessoaRpg(jid, jog);
+    const atual = porPessoa.get(chave);
+    const pn = String(jid).endsWith('@s.whatsapp.net');
+    if (!atual || (pn && !String(atual.jid).endsWith('@s.whatsapp.net'))) {
+      porPessoa.set(chave, { jid, jog, chave });
+    }
+  }
+  return [...porPessoa.values()];
+}
+
 // ---------------------------------------------------------------------------
 // Conhecimento do jogo pra IA: quando perguntam "qual o melhor pet?",
 // "qual pet devo comprar?", "melhor combo pras ondas?", "qual a melhor
@@ -9760,6 +10181,7 @@ function rotuloPessoaJogoIA(ids) {
     if (lista.some((id) => ehDono(id) || id === CONFIG.donoLid)) return 'Haruki (mestre)';
     if (lista.some((id) => ehSubdono(id) || (CONFIG.subdonosLid || []).includes(id))) return 'Momor (mãe/subdona)';
     if (lista.some((id) => ehIrmao(id))) return 'Haru (irmão)';
+    if (lista.some((id) => ehSantsNpc(id))) return 'Sants (a própria bot)';
     for (const id of lista) {
       const n = nomesPorJid.get(id);
       if (n) return String(n).slice(0, 40);
@@ -9796,6 +10218,7 @@ function pessoasRpgIA() {
     const st = p.jog.anomaliaStats || {};
     return {
       ...p,
+      haruOculto: ehRegistroNpcOculto(p.jog, 'haru') || p.ids.some((id) => ehIrmao(id)),
       nome: rotuloPessoaJogoIA(p.ids),
       nivel: nivelRpg(p.jog.xp || 0),
       xp: p.jog.xp || 0,
@@ -9810,7 +10233,9 @@ function pessoasRpgIA() {
 }
 // Ordena, grava a posição de TODOS (pos_<metrica>) e devolve a lista.
 function rankingJogoIA(pessoas, metrica, comparador) {
-  const ordenado = [...pessoas].sort(comparador);
+  // Haru joga escondido: fora dos rankings (só status/PvP/corrida).
+  // A Sants entra nos rankings, igual no #ranklevel/#rankricos/#rankgold.
+  const ordenado = pessoas.filter((p) => !p.haruOculto).sort(comparador);
   ordenado.forEach((p, i) => { p[`pos_${metrica}`] = i + 1; });
   return ordenado;
 }
@@ -9992,6 +10417,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     if (/\bmomor\b|\bneneca\b|\bmae\b|\bmainha\b|subdona/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Momor')));
     if (/\bharuki\b|\bmestre\b/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Haruki')));
     if (/\bharu\b/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Haru')));
+    if (/\bsants\b/.test(t)) adicionarOutro(pessoas.find((p) => p.nome.startsWith('Sants')));
     for (const p of pessoas) {
       const n = nomeLimpoJogoIA(p.nome.replace(/\(.*?\)/g, ''));
       if (n.length >= 3 && !['haruki', 'momor', 'haru'].includes(n) && new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t)) adicionarOutro(p);
@@ -10850,6 +11276,7 @@ function fazerBackupAutomatico() {
 }
 let timerEventosRpg = null;
 function agendarEventosRpg(sock) {
+  agendarNpcsOcultos(sock);
   if (timerEventosRpg) clearInterval(timerEventosRpg);
   verificarPremiacaoSemanal(sock).catch(() => {});
   fazerBackupAutomatico();
@@ -13841,6 +14268,8 @@ function idsEquivalentesConhecidos(alvo, remetente = null, remetenteAlt = null) 
     if (lista.some((id) => ids.has(id))) for (const id of lista) ids.add(id);
   };
   adicionarGrupo([remetente, remetenteAlt]);
+  adicionarGrupo([CONFIG.haru, CONFIG.haruLid]);
+  adicionarGrupo([CONFIG.santsJid, CONFIG.santsLid]);
   adicionarGrupo([CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])]);
   if ((CONFIG.subdonos || []).length <= 1) adicionarGrupo([...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])]);
   else adicionarGrupo((CONFIG.subdonos || []).filter((id) => ids.has(id)));
@@ -13936,6 +14365,8 @@ function chavePessoaRpg(jid, registro = null) {
   const ids = [jid, ...((registro || RPG[jid])?.idsEquivalentesRpg || [])].filter(Boolean);
   const pn = ids.find((id) => String(id).endsWith('@s.whatsapp.net'));
   if (pn) return `pn:${String(pn).split('@')[0].replace(/\D/g, '')}`;
+  if (ids.some((id) => ehIrmao(id))) return 'pessoa:haru';
+  if (ids.some((id) => ehSantsNpc(id))) return 'pessoa:sants';
   const donoIds = [CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])].filter(Boolean);
   if (ids.some((id) => donoIds.includes(id))) return 'pessoa:dono';
   if ((CONFIG.subdonos || []).length <= 1) {
@@ -18037,9 +18468,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
       // #rankanomalia — quem escapou/sobreviveu mais.
       if (comando === 'rankanomalia') {
-        const todos = Object.entries(RPG)
-          .map(([jid, j]) => ({ jid, st: j.anomaliaStats || { jogadas: 0, escapes: 0, enigmas: 0, lendarias: 0, nivelBR: 0 } }))
-          .filter((item) => (item.st.jogadas || 0) > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10 && ![sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(item.jid, idBot)))
+        const todos = entradasRankNpc(sock)
+          .map(({ jid, jog: j }) => ({ jid, st: j.anomaliaStats || { jogadas: 0, escapes: 0, enigmas: 0, lendarias: 0, nivelBR: 0 } }))
+          .filter((item) => (item.st.jogadas || 0) > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10)
           .sort((a, b) => (b.st.escapes - a.st.escapes) || (b.st.enigmas - a.st.enigmas) || (b.st.jogadas - a.st.jogadas));
         const lista = todos.slice(0, 10);
         const minhaPos = todos.findIndex((item) => mesmoJid(item.jid, remetente)) + 1;
@@ -18638,8 +19069,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
       // #progressoanomalia / #diarioanomalia — quantos % da coleção já viu.
       if (comando === 'progressoanomalia' || comando === 'diarioanomalia' || comando === 'progresso') {
-        const alvoP = extrairAlvo(msg, partes) || remetente;
-        const jogP = jogadorRpg(RPG, alvoP);
+        const npcProg = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
+        const alvoP = npcProg ? npcProg.alvo : (extrairAlvo(msg, partes) || remetente);
+        const jogP = npcProg ? npcProg.jog : jogadorRpg(RPG, alvoP);
         if (alvoP === remetente && remetenteAlt && remetenteAlt !== remetente) mesclarDiarioAnomalia(jogP, jogadorRpg(RPG, remetenteAlt));
         await responder(textoProgressoAnomalia(jogP), { mentions: [alvoP] });
         return;
@@ -19603,7 +20035,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','fazenda',
+        'prasants','darpresente','presentesants','menupresentes','amongus','entrar','iniciar','votar','addharu','addsants','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','fazenda',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -19640,18 +20072,20 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
         // ----- RPG / economia -----
         if (['carteira','saldo','perfilrpg'].includes(comando)) {
-          const alvo = extrairAlvo(msg, partes) || remetente;
-          await responder(textoCarteira(jogadorRpg(RPG, alvo), alvo), { mentions: [alvo] });
+          const npcCarteira = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
+          const alvo = npcCarteira ? npcCarteira.alvo : (extrairAlvo(msg, partes) || remetente);
+          await responder(textoCarteira(npcCarteira ? npcCarteira.jog : jogadorRpg(RPG, alvo), alvo), { mentions: [alvo] });
           return;
         }
         if (['statusrpg', 'personagem'].includes(comando)) {
-          const alvo = extrairAlvo(msg, partes) || remetente;
-          const jogador = jogadorRpg(RPG, alvo);
+          const npcStatus = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
+          const alvo = npcStatus ? npcStatus.alvo : (extrairAlvo(msg, partes) || remetente);
+          const jogador = npcStatus ? npcStatus.jog : jogadorRpg(RPG, alvo);
           regenerarRpg(jogador);
           salvarRpgAgora();
           const progStatus = progressoAnomalia(jogador);
           const textoStatus = textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : '') + `\n🌀 Anomalias vistas: *${fmtPctAnomalia(progStatus.pct)}* (${progStatus.vistos}/${progStatus.total}) — detalhe no #progressoanomalia`;
-          const nomeStatus = alvo === remetente ? String(msg.pushName || 'jogador') : `@${alvo.split('@')[0]}`;
+          const nomeStatus = npcStatus ? npcStatus.nome : (alvo === remetente ? String(msg.pushName || 'jogador') : `@${alvo.split('@')[0]}`);
           const imgStatus = await cardStatusRpg(jogador, nomeStatus).catch(() => null);
           if (imgStatus) {
             await sock.sendMessage(chatId, { image: imgStatus, caption: `🏮 *Status de ${nomeStatus}* — classe, raça, aura, espada e pets em uso.\n📜 Missões de hoje: #missoes · 🐾 Pets: #pet`, mentions: [alvo] }, { quoted: msg });
@@ -20146,8 +20580,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'rankricos') {
-          const lista = Object.entries(RPG)
-            .map(([jid, j]) => ({ jid, total: (j.moedas || 0) + (j.banco || 0) }))
+          const lista = entradasRankNpc(sock)
+            .map(({ jid, jog: j }) => ({ jid, total: (j.moedas || 0) + (j.banco || 0) }))
             .sort((a, b) => b.total - a.total)
             .slice(0, 10);
           await responder(
@@ -20157,8 +20591,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'ranklevel') {
-          const lista = Object.entries(RPG)
-            .map(([jid, j]) => ({ jid, xp: j.xp || 0, nivel: nivelRpg(j.xp || 0), vitorias: j.vitorias || 0, classe: CLASSES_RPG[j.classe]?.emoji || '👻' }))
+          const lista = entradasRankNpc(sock)
+            .map(({ jid, jog: j }) => ({ jid, xp: j.xp || 0, nivel: nivelRpg(j.xp || 0), vitorias: j.vitorias || 0, classe: CLASSES_RPG[j.classe]?.emoji || '👻' }))
             .sort((a, b) => b.xp - a.xp)
             .slice(0, 10);
           await responder(
@@ -20431,8 +20865,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // Dedupe por PESSOA (numero normalizado/par conhecido/resolvido
           // via lidMapping), nao so por objeto: numero e LID da mesma
           // pessoa contam uma vez, com o registro unificado.
+          aprenderIdsSants(sock);
+          progressarNpcOculto('sants');
           const entradasRank = Object.entries(RPG)
-            .filter(([, j]) => ((j.gold || 0) + (j.goldBanco || 0)) > 0)
+            .filter(([jidRank, j]) => ((j.gold || 0) + (j.goldBanco || 0)) > 0 && !ehIrmao(jidRank) && !ehRegistroNpcOculto(j, 'haru'))
             .sort((a, b) => ((b[1].gold || 0) + (b[1].goldBanco || 0)) - ((a[1].gold || 0) + (a[1].goldBanco || 0)))
             .slice(0, 60);
           const porPessoaRank = new Map();
@@ -20447,7 +20883,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (!anterior || item.gold > anterior.gold) porPessoaRank.set(chave, item);
           }
           const todos = [...porPessoaRank.values()]
-            .filter((item) => item.gold > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10 && ![sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(item.jid, idBot)))
+            .filter((item) => item.gold > 0 && item.jid.split('@')[0].replace(/\D/g, '').length >= 10 && !ehIrmao(item.jid))
             .sort((a, b) => b.gold - a.gold);
           const lista = todos.slice(0, 10);
           const minhaChaveRank = chavePessoaRpg(remetente, eu);
@@ -22739,7 +23175,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(`🐾 *${meuPet.petNome}* de ${meuNome} entrou na pista! (${jogo.corredores.length} corredores)`);
           return;
         }
-        if (comando === 'amongus' || comando === 'entrar' || comando === 'iniciar' || comando === 'votar' || comando === 'addharu') {
+        if (comando === 'amongus' || comando === 'entrar' || comando === 'iniciar' || comando === 'votar' || comando === 'addharu' || comando === 'addsants') {
           if (!ehGrupoMsg) { await responder('🚀 Among Us é jogo de grupo, mortal!'); return; }
           let jogo = amongUsPorGrupo.get(chatId);
           if (comando === 'amongus' && (String(args[0] || '').toLowerCase() === 'skins' || String(args[0] || '').toLowerCase() === 'skin')) {
@@ -22796,17 +23232,25 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               if (!CONFIG.haru) { await responder('👻 Ainda não conheço o número do Haru aqui (#setharu).'); return true; }
               if (jogoCorrida.corredores.some((c) => c.dono.haru)) { await responder('🌑 O Haru já tá na pista!'); return true; }
               if (jogoCorrida.corredores.length >= 6) { await responder('🐾 Pista cheia (6 corredores)!'); return true; }
-              jogoCorrida.corredores.push({
-                dono: { ...baseHaru(), vivo: true },
-                petNome: '🦇 Morcego do Haru',
-                velocidade: 24 + Math.random() * 6,
-                progresso: 0,
-              });
-              await responder(`🌑 *Haru entrou na Corrida de Pets* com o 🦇 Morcego dele! (${jogoCorrida.corredores.length} corredores)`);
+              const corredorHaru = corredorNpcOculto('haru');
+              jogoCorrida.corredores.push(corredorHaru);
+              await responder(`🌑 *Haru entrou na Corrida de Pets* com ${corredorHaru.petNome}! (${jogoCorrida.corredores.length} corredores)`);
               return true;
             }
             return false;
           };
+          if (comando === 'addsants') {
+            // Sants na corrida de pets com o pet real dela (#corrida + #addsants).
+            const jogoCorridaS = corridaPorGrupo.get(chatId);
+            if (!jogoCorridaS || jogoCorridaS.fase !== 'lobby') { await responder('🐾 Abre a *#corrida* primeiro e usa *#addsants* pra eu entrar com meu pet!'); return; }
+            if (jogoCorridaS.corredores.some((c) => c.dono.sants)) { await responder('🏮 Eu já tô na pista, mortal!'); return; }
+            if (jogoCorridaS.corredores.length >= 6) { await responder('🐾 Pista cheia (6 corredores)!'); return; }
+            aprenderIdsSants(sock);
+            const corredorSants = corredorNpcOculto('sants');
+            jogoCorridaS.corredores.push(corredorSants);
+            await responder(`🏮 *Sants entrou na Corrida de Pets* com ${corredorSants.petNome}! (${jogoCorridaS.corredores.length} corredores)`);
+            return;
+          }
           if (comando === 'addharu' && !jogo) {
             if (await tentarAddHaruLobby()) return;
             await responder('🌑 Não tem sala de jogo aberta aqui pra colocar o Haru. Abre um jogo primeiro (#amongus, #uno, #round6...) e usa *#addharu*!');
@@ -25936,10 +26380,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
       if (comando === 'pvp' || comando === 'duelo') {
-        const alvo = extrairAlvo(msg, partes);
+        const npcPvp = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
+        const alvo = npcPvp ? npcPvp.alvo : extrairAlvo(msg, partes);
         if (!alvo) { await responder('⚔️ Use: #pvp @pessoa — duelo rodada a rodada com classe, raça, pets e aura lutando junto!'); return; }
         const eu = jogadorRpg(RPG, remetente);
-        const outro = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
+        const outro = npcPvp ? npcPvp.jog : await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
         if (outro === eu || chavePessoaRpg(remetente, eu) === chavePessoaRpg(alvo, outro)) { await responder('⚔️ Duelo consigo mesmo não vale, mortal 👻 Marca outra pessoa!'); return; }
         const esperaPvp = 10 * 60 * 1000 - (Date.now() - (eu.ultimoPvp || 0));
         if (esperaPvp > 0) { await responder(`⚔️ Espera *${Math.ceil(esperaPvp / 60000)} min* pra desafiar de novo.`); return; }
