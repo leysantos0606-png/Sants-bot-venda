@@ -154,7 +154,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Arma, armadura e acessório — vale na anomalia!',
       '┃',
       '┃ ⌁ !arcanas / !arcana <nome>',
-      '┃   ↳ 🃏 Cartas de build: equipa até 3 — corta cura do inimigo, mais vida, escudo, rouba-vida... vale no chefe, nas ondas e no PvP!',
+      '┃   ↳ 🃏 Cartas de build: equipa até 3 — corta cura do inimigo, mais vida, escudo, rouba-vida e as ☠️ CURSED (efeito negativo em você, mais forte no inimigo)... vale no chefe, nas ondas e no PvP!',
       '┃',
       '┃ ⌁ !inventario / !usar <item>',
       '┃   ↳ Seus itens e poções',

@@ -951,6 +951,15 @@ export const ARCANAS_RPG = {
   'coroa-fortuna': { nome: 'Arcana da Coroa da Fortuna', emoji: '👑', preco: 300000, raridade: 'lendario', desc: '+1,5% de chance de anomalia lendária, enigmas +10% e +5% de final bom', lendaria: 1.5, enigma: 10, finalBom: 0.05 },
   'purificacao': { nome: 'Arcana da Purificação', emoji: '✨', preco: 180000, raridade: 'epico', desc: 'No começo de cada rodada da luta, 60% de chance de remover 1 efeito negativo de você (veneno, queimadura, maldição, medo, congelamento...)', limpaEfeito: 60 },
   'retorno-maldito': { nome: 'Arcana do Retorno Maldito', emoji: '🔁', preco: 300000, raridade: 'lendario', desc: '35% de chance de refletir efeito negativo de volta no inimigo — ele sofre o efeito no seu lugar', refleteEfeito: 35 },
+  // ARCANAS CURSED: a maldição morde você primeiro — efeito negativo em
+  // quem equipa, em troca de um efeito MAIS FORTE no inimigo. Os valores
+  // negativos entram nas mesmas chaves do motor (hpPct/reducao/curaPropria/
+  // critico), então a desvantagem vale de verdade no chefe/ondas/PvP/arena.
+  'pacto-carmesim': { nome: 'Arcana Amaldiçoada do Pacto Carmesim', emoji: '🫀', preco: 260000, raridade: 'lendario', cursed: true, desc: '☠️ CURSED: você perde 12% do HP máximo, mas seu dano no inimigo sobe +18%', hpPct: -12, dano: 18 },
+  'espinhos-abismo': { nome: 'Arcana Amaldiçoada dos Espinhos do Abismo', emoji: '🌵', preco: 280000, raridade: 'lendario', cursed: true, desc: '☠️ CURSED: você sofre +10% de dano, mas reflete 18% de todo golpe de volta no inimigo', reducao: -10, reflexao: 18 },
+  'fome-vazio': { nome: 'Arcana Amaldiçoada da Fome do Vazio', emoji: '🕳️', preco: 260000, raridade: 'lendario', cursed: true, desc: '☠️ CURSED: sua cura vale 40% menos, mas inimigo com 35% ou menos de HP toma +40% de dano seu', curaPropria: -40, execucao: 40, limiar: 35 },
+  'sede-cega': { nome: 'Arcana Amaldiçoada da Sede Cega', emoji: '🦇', preco: 260000, raridade: 'lendario', cursed: true, desc: '☠️ CURSED: você perde 10% de crítico, mas rouba vida do inimigo: cura 10% do dano que você causa', critico: -10, roubaVida: 10 },
+  'chaga-aberta': { nome: 'Arcana Amaldiçoada da Chaga Aberta', emoji: '🩹', preco: 250000, raridade: 'lendario', cursed: true, desc: '☠️ CURSED: você sofre +8% de dano, mas a cura do inimigo é cortada em 50% e seu dano sobe +8%', reducao: -8, cortaCura: 50, dano: 8 },
 };
 // Arcanas equipadas válidas (sem duplicar, no máximo MAX_ARCANAS_EQUIPADAS).
 export function arcanasAtivasRpg(jogador) {
@@ -963,7 +972,8 @@ export function bonusArcana(jogador, tipo) {
   let soma = 0;
   for (const id of arcanasAtivasRpg(jogador)) soma += ARCANAS_RPG[id][tipo] || 0;
   if (tipo === 'cortaCura') soma = Math.min(50, soma);
-  if (tipo === 'curaPropria') soma = Math.min(50, soma);
+  if (tipo === 'curaPropria') soma = Math.max(-75, Math.min(50, soma));
+  if (tipo === 'reducao') soma = Math.max(-25, soma); // cursed empilhada tem teto de castigo
   if (tipo === 'limpaEfeito') soma = Math.min(80, soma);
   if (tipo === 'refleteEfeito') soma = Math.min(50, soma);
   return soma;
@@ -1215,7 +1225,7 @@ export function estatisticasRpg(jogador) {
   }
   // Arcanas equipadas: vida/ataque/defesa/crítico direto nos stats.
   const arcHpPct = bonusArcana(jogador, 'hpPct');
-  if (arcHpPct > 0) stats.hpMax = Math.round(stats.hpMax * (1 + arcHpPct / 100));
+  if (arcHpPct !== 0) stats.hpMax = Math.round(stats.hpMax * (1 + arcHpPct / 100)); // cursed tira HP de verdade
   stats.ataque += bonusArcana(jogador, 'ataque');
   stats.defesa += bonusArcana(jogador, 'defesa');
   stats.critico += bonusArcana(jogador, 'critico');
