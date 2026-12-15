@@ -205,6 +205,106 @@ export const RACAS_RPG = {
   'anjo-caido': { nome: 'Anjo Caído', emoji: '🪽', raridade: 'lendario', precoTroca: 350000, desc: 'Caiu do céu e trouxe a luz junto: a lendária e o final bom o reconhecem.', stats: { hp: 15, mana: 30, ataque: 2, defesa: 2, critico: 3 }, bonus: { lendaria: 1.5, finalBom: 6, dano: 5 }, estagios: ['Anjo Caído', 'Serafim Caído', 'Arcanjo Caído', 'Rei dos Caídos'] },
   dragao: { nome: 'Dragão', emoji: '🐉', raridade: 'mitico', precoTroca: 500000, desc: 'Escama, garra e séculos de vida: o corpo mais duro e a pancada mais pesada.', stats: { hp: 30, mana: 10, ataque: 3, defesa: 3, critico: 2 }, bonus: { dano: 6, reducao: 8, finalBom: 4 }, estagios: ['Dragão Jovem', 'Dragão Adulto', 'Lorde Dragão', 'Rei Dragão'] },
 };
+
+// Habilidades temáticas da raça: cada estágio DESBLOQUEIA uma habilidade nova
+// (cumulativas — no estágio 4 a pessoa tem as 4), além dos bônus que já
+// multiplicam a cada evolução. Efeito real no #chefe e nas #ondas (motor em
+// habilidadeRacaRodada/defesaRacaAoReceber no index.js):
+// golpe/furia/execucao = dano extra (% do dano causado); dreno = cura % do
+// dano causado; dot = dano por rodada no inimigo; enfraquecer = dano do
+// inimigo cai nesta rodada; atordoar = inimigo perde o ataque; escudo/cura =
+// % do HP máximo; atravessar = nega o golpe recebido; absorver = reduz o
+// golpe recebido e cura metade do absorvido; reflexo = devolve % do golpe.
+// chance em % por rodada (furia/execucao/dreno são condicionais, sem sorteio).
+export const HABILIDADES_RACAS_RPG = {
+  humano: [
+    { nome: 'Determinação', emoji: '💪', tipo: 'furia', chance: 100, valor: 15, limiar: 50, desc: 'com HP abaixo de 50%, seu dano sobe +15%' },
+    { nome: 'Golpe Preciso', emoji: '🎯', tipo: 'golpe', chance: 30, valor: 25, desc: '30% de chance de acertar o ponto fraco: +25% de dano' },
+    { nome: 'Segundo Fôlego', emoji: '🌬️', tipo: 'cura', chance: 25, valor: 6, desc: '25% de chance de recuperar o fôlego: cura 6% do HP máximo' },
+    { nome: 'Golpe Final do Herói Lendário', emoji: '⚔️', tipo: 'execucao', chance: 100, valor: 60, limiar: 35, desc: 'inimigo com HP abaixo de 35% toma +60% de dano do herói' },
+  ],
+  elfo: [
+    { nome: 'Flecha Guiada', emoji: '🏹', tipo: 'golpe', chance: 35, valor: 25, desc: '35% de chance da flecha guiada acertar: +25% de dano' },
+    { nome: 'Passo da Floresta', emoji: '🍃', tipo: 'atravessar', chance: 12, valor: 100, desc: '12% de chance de sumir entre as árvores e negar o golpe recebido' },
+    { nome: 'Magia da Floresta Sombria', emoji: '🌲', tipo: 'enfraquecer', chance: 35, valor: 30, desc: '35% de chance das raízes segurarem o inimigo: dano dele cai 30% na rodada' },
+    { nome: 'Chuva de Flechas do Rei Elfo', emoji: '👑', tipo: 'golpe', chance: 45, valor: 55, desc: '45% de chance de chuva de flechas reais: +55% de dano' },
+  ],
+  lobisomem: [
+    { nome: 'Garras da Lua', emoji: '🐺', tipo: 'golpe', chance: 35, valor: 25, desc: '35% de chance de rasgar com as garras: +25% de dano' },
+    { nome: 'Fúria da Lua Cheia', emoji: '🌕', tipo: 'furia', chance: 100, valor: 25, limiar: 60, desc: 'com HP abaixo de 60%, a fúria sobe seu dano em +25%' },
+    { nome: 'Uivo do Alfa', emoji: '🌙', tipo: 'enfraquecer', chance: 35, valor: 30, desc: '35% de chance do uivo intimidar o inimigo: dano dele cai 30% na rodada' },
+    { nome: 'Caçada do Rei Lobisomem', emoji: '👑', tipo: 'golpe', chance: 45, valor: 60, desc: '45% de chance da caçada real: +60% de dano' },
+  ],
+  fantasma: [
+    { nome: 'Toque Espectral', emoji: '👻', tipo: 'golpe', chance: 30, valor: 25, desc: '30% de chance do toque espectral gelar a alma: +25% de dano' },
+    { nome: 'Atravessar', emoji: '🌫️', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance do golpe atravessar seu corpo espectral sem machucar' },
+    { nome: 'Possessão', emoji: '😱', tipo: 'atordoar', chance: 25, valor: 100, desc: '25% de chance de possuir o inimigo por um instante: ele perde o ataque' },
+    { nome: 'Grito do Rei Fantasma', emoji: '👑', tipo: 'golpe', chance: 40, valor: 55, desc: '40% de chance do grito real: +55% de dano e o inimigo enfraquece', extra: { nome: 'Eco do Grito', emoji: '🌫️', tipo: 'enfraquecer', chance: 100, valor: 30, desc: 'dano do inimigo cai 30% na rodada' } },
+  ],
+  orc: [
+    { nome: 'Pancada Brutal', emoji: '🪓', tipo: 'golpe', chance: 35, valor: 25, desc: '35% de chance de pancada brutal: +25% de dano' },
+    { nome: 'Pele de Couro Grosso', emoji: '🛡️', tipo: 'absorver', chance: 30, valor: 40, desc: '30% de chance da pele grossa absorver 40% do golpe recebido (e curar metade do absorvido)' },
+    { nome: 'Grito de Guerra', emoji: '📣', tipo: 'enfraquecer', chance: 35, valor: 30, desc: '35% de chance do grito de guerra intimidar: dano do inimigo cai 30% na rodada' },
+    { nome: 'Fúria do Chefe de Guerra', emoji: '👑', tipo: 'furia', chance: 100, valor: 40, limiar: 60, desc: 'com HP abaixo de 60%, a fúria do chefe de guerra sobe seu dano em +40%' },
+  ],
+  ghoul: [
+    { nome: 'Kagune', emoji: '🦑', tipo: 'golpe', chance: 35, valor: 25, desc: '35% de chance do kagune atacar junto: +25% de dano' },
+    { nome: 'Fome Regeneradora', emoji: '🩸', tipo: 'dreno', chance: 100, valor: 12, desc: 'sua fome drena o inimigo: cura 12% do dano que você causa' },
+    { nome: 'Frenesi Kakuja', emoji: '😈', tipo: 'furia', chance: 100, valor: 30, limiar: 60, desc: 'com HP abaixo de 60%, o frenesi kakuja sobe seu dano em +30%' },
+    { nome: 'Banquete do Rei de Um Olho', emoji: '👑', tipo: 'dreno', chance: 100, valor: 25, desc: 'o banquete real drena forte: cura mais 25% do dano que você causa' },
+  ],
+  vampiro: [
+    { nome: 'Mordida', emoji: '🧛', tipo: 'dreno', chance: 100, valor: 15, desc: 'você morde e drena o sangue: cura 15% do dano que você causa' },
+    { nome: 'Névoa de Sangue', emoji: '🌫️', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance de virar névoa e o golpe recebido passar direto' },
+    { nome: 'Dominação', emoji: '👁️', tipo: 'enfraquecer', chance: 40, valor: 35, desc: '40% de chance de dominar a mente do inimigo: dano dele cai 35% na rodada' },
+    { nome: 'Drenar do Rei Vampiro', emoji: '👑', tipo: 'dreno', chance: 100, valor: 30, desc: 'o drenar real: cura mais 30% do dano que você causa e rasga junto', extra: { nome: 'Garras Reais', emoji: '🩸', tipo: 'golpe', chance: 40, valor: 40, desc: '40% de chance de +40% de dano' } },
+  ],
+  kitsune: [
+    { nome: 'Fogo Fátuo', emoji: '🔥', tipo: 'dot', chance: 35, valor: 8, desc: '35% de chance de deixar o inimigo queimando: -8 HP por rodada por 3 rodadas' },
+    { nome: 'Ilusão', emoji: '🦊', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance do golpe acertar só a sua ilusão' },
+    { nome: 'Chamas da Raposa', emoji: '🦊', tipo: 'golpe', chance: 35, valor: 35, desc: '35% de chance das chamas da raposa: +35% de dano' },
+    { nome: 'Fogo das Nove Caudas', emoji: '👑', tipo: 'dot', chance: 50, valor: 18, desc: '50% de chance do fogo das nove caudas: -18 HP por rodada por 3 rodadas e o inimigo enfraquece', extra: { nome: 'Calor das Caudas', emoji: '🔥', tipo: 'enfraquecer', chance: 100, valor: 30, desc: 'dano do inimigo cai 30% na rodada' } },
+  ],
+  slime: [
+    { nome: 'Absorver', emoji: '🩵', tipo: 'absorver', chance: 35, valor: 50, desc: '35% de chance do corpo de slime absorver 50% do golpe recebido (e curar metade do absorvido)' },
+    { nome: 'Corpo Gelatinoso', emoji: '🫧', tipo: 'escudo', chance: 35, valor: 8, desc: '35% de chance do corpo gelatinoso virar escudo: +8% do HP máximo de absorção' },
+    { nome: 'Predador', emoji: '👄', tipo: 'dreno', chance: 100, valor: 20, desc: 'você devora parte do inimigo: cura 20% do dano que você causa' },
+    { nome: 'Devorar do Rei Demônio Slime', emoji: '👑', tipo: 'absorver', chance: 45, valor: 70, desc: '45% de chance de devorar o golpe recebido: absorve 70% dele (e cura metade do absorvido)' },
+  ],
+  oni: [
+    { nome: 'Clava de Ferro', emoji: '👹', tipo: 'golpe', chance: 35, valor: 30, desc: '35% de chance da clava de ferro esmagar: +30% de dano' },
+    { nome: 'Pele de Oni', emoji: '🛡️', tipo: 'absorver', chance: 30, valor: 40, desc: '30% de chance da pele de oni absorver 40% do golpe recebido (e curar metade do absorvido)' },
+    { nome: 'Rugido Oni', emoji: '📣', tipo: 'atordoar', chance: 25, valor: 100, desc: '25% de chance do rugido travar o inimigo: ele perde o ataque' },
+    { nome: 'Fúria do Rei Oni', emoji: '👑', tipo: 'furia', chance: 100, valor: 45, limiar: 60, desc: 'com HP abaixo de 60%, a fúria do rei oni sobe seu dano em +45%' },
+  ],
+  demonio: [
+    { nome: 'Chamas Infernais', emoji: '🔥', tipo: 'dot', chance: 35, valor: 9, desc: '35% de chance das chamas infernais queimarem: -9 HP por rodada por 3 rodadas' },
+    { nome: 'Pacto Sombrio', emoji: '📜', tipo: 'reflexo', chance: 30, valor: 35, desc: '30% de chance do pacto devolver 35% do golpe recebido no inimigo' },
+    { nome: 'Asas do Lorde', emoji: '🦇', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance das asas do lorde te tirarem do golpe recebido' },
+    { nome: 'Ira do Rei Demônio', emoji: '👑', tipo: 'golpe', chance: 45, valor: 65, desc: '45% de chance da ira real: +65% de dano e chamas infernais mais fortes', extra: { nome: 'Chamas do Rei', emoji: '🔥', tipo: 'dot', chance: 100, valor: 16, desc: '-16 HP por rodada por 3 rodadas' } },
+  ],
+  'anjo-caido': [
+    { nome: 'Luz Caída', emoji: '✨', tipo: 'golpe', chance: 30, valor: 25, desc: '30% de chance da luz caída queimar: +25% de dano' },
+    { nome: 'Asas Negras', emoji: '🪽', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance das asas negras te tirarem do golpe recebido' },
+    { nome: 'Julgamento', emoji: '⚖️', tipo: 'enfraquecer', chance: 40, valor: 35, desc: '40% de chance do julgamento pesar no inimigo: dano dele cai 35% na rodada' },
+    { nome: 'Queda do Rei dos Caídos', emoji: '👑', tipo: 'golpe', chance: 45, valor: 60, desc: '45% de chance da queda real: +60% de dano e a luz te cura', extra: { nome: 'Luz que Cura', emoji: '💚', tipo: 'cura', chance: 100, valor: 6, desc: 'cura 6% do HP máximo' } },
+  ],
+  dragao: [
+    { nome: 'Garras de Dragão', emoji: '🐉', tipo: 'golpe', chance: 35, valor: 30, desc: '35% de chance das garras rasgarem: +30% de dano' },
+    { nome: 'Escamas Ancestrais', emoji: '🛡️', tipo: 'absorver', chance: 35, valor: 50, desc: '35% de chance das escamas absorverem 50% do golpe recebido (e curar metade do absorvido)' },
+    { nome: 'Sopro de Fogo', emoji: '🔥', tipo: 'dot', chance: 40, valor: 12, desc: '40% de chance do sopro deixar queimando: -12 HP por rodada por 3 rodadas' },
+    { nome: 'Sopro do Rei Dragão', emoji: '👑', tipo: 'golpe', chance: 50, valor: 70, desc: '50% de chance do sopro real: +70% de dano e queimadura forte', extra: { nome: 'Chamas do Rei Dragão', emoji: '🔥', tipo: 'dot', chance: 100, valor: 20, desc: '-20 HP por rodada por 3 rodadas' } },
+  ],
+};
+export function habilidadesRaca(racaOuId, estagio = 4) {
+  const id = typeof racaOuId === 'string' ? racaOuId : Object.keys(RACAS_RPG).find((k) => RACAS_RPG[k] === racaOuId);
+  const lista = HABILIDADES_RACAS_RPG[id] || [];
+  return lista.slice(0, Math.max(0, Math.min(4, Math.floor(estagio || 0))));
+}
+export function textoHabilidadesRaca(racaOuId, estagio = 4) {
+  return habilidadesRaca(racaOuId, estagio).map((h, i) => `${i + 1}️⃣ ${h.emoji} *${h.nome}* — ${h.desc}`).join('\n');
+}
+
 const ALIASES_RACA = { lobo: 'lobisomem', raposa: 'kitsune', espirito: 'fantasma', anjo: 'anjo-caido', caido: 'anjo-caido' };
 function normRaca(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
 export function encontrarRaca(arg) {
@@ -232,7 +332,7 @@ export function racaDoJogador(jogador) {
   const stats = {}, bonus = {};
   for (const [k, v] of Object.entries(raca.stats || {})) stats[k] = Math.round(v * mult);
   for (const [k, v] of Object.entries(raca.bonus || {})) bonus[k] = Math.round(v * mult * 10) / 10;
-  return { id, raca, estagio, mult, nomeEstagio: raca.estagios[estagio - 1], stats, bonus };
+  return { id, raca, estagio, mult, nomeEstagio: raca.estagios[estagio - 1], stats, bonus, habilidades: habilidadesRaca(id, estagio) };
 }
 export function bonusRaca(jogador, tipo) {
   try { return racaDoJogador(jogador)?.bonus?.[tipo] || 0; } catch { return 0; }
@@ -259,21 +359,22 @@ export function textoRacasRpg(jogador) {
     '🧬 *RAÇAS DO RPG* 🧬',
     '',
     atual
-      ? `Você é ${atual.raca.emoji} *${atual.nomeEstagio}* (estágio ${atual.estagio}/4 da raça ${atual.raca.nome})\nBônus agora: ${textoBonusRaca(atual.raca, atual.mult)}`
+      ? `Você é ${atual.raca.emoji} *${atual.nomeEstagio}* (estágio ${atual.estagio}/4 da raça ${atual.raca.nome})\nBônus agora: ${textoBonusRaca(atual.raca, atual.mult)}\n✨ *Suas habilidades da raça* (cumulativas, valem no #chefe/#ondas):\n${textoHabilidadesRaca(atual.id, atual.estagio)}`
       : 'Você ainda não tem raça! A *primeira escolha é GRÁTIS*: #raca <nome> (ex.: #raca demonio)',
     '',
-    '🔺 *Evolução:* estágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — cada estágio multiplica TODOS os bônus. Evolui com *#evoluirraca*. O teto é REI DEMÔNIO e equivalentes — acima disso, ninguém.',
+    '🔺 *Evolução:* estágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — cada estágio multiplica TODOS os bônus E desbloqueia uma *habilidade temática nova* da raça (cumulativas: no estágio 4 são 4 habilidades lutando com você no #chefe/#ondas). Evolui com *#evoluirraca*. O teto é REI DEMÔNIO e equivalentes — acima disso, ninguém.',
     '🔄 *Trocar de raça* paga o preço da nova e volta pro estágio 1 (a evolução antiga se perde).',
     '',
   ];
   if (atual && atual.estagio < 4) {
     const prox = ESTAGIOS_RACA[atual.estagio];
-    linhas.push(`⏭️ Próxima evolução: *${atual.raca.estagios[atual.estagio]}* — nível ${prox.nivel} + ${prox.custo.toLocaleString('pt-BR')} moedas${nivel >= prox.nivel && (jogador.moedas || 0) >= prox.custo ? ' — *você já pode!* #evoluirraca' : ` (você: nível ${nivel}, ${(jogador.moedas || 0).toLocaleString('pt-BR')} moedas)`}`, '');
+    const habProx = habilidadesRaca(atual.id, atual.estagio + 1)[atual.estagio];
+    linhas.push(`⏭️ Próxima evolução: *${atual.raca.estagios[atual.estagio]}* — nível ${prox.nivel} + ${prox.custo.toLocaleString('pt-BR')} moedas${nivel >= prox.nivel && (jogador.moedas || 0) >= prox.custo ? ' — *você já pode!* #evoluirraca' : ` (você: nível ${nivel}, ${(jogador.moedas || 0).toLocaleString('pt-BR')} moedas)`}${habProx ? `\n   🔓 Desbloqueia: ${habProx.emoji} *${habProx.nome}* — ${habProx.desc}` : ''}`, '');
   } else if (atual) {
     linhas.push('👑 Você tá no estágio MÁXIMO da sua raça — é o teto dela.', '');
   }
   for (const [id, r] of Object.entries(RACAS_RPG)) {
-    linhas.push(`${r.emoji} *${r.nome}* 〔${textoRaridade(r.raridade)}〕${atual?.id === id ? ' ✅ sua raça' : ''} — ${r.desc}\n   ${r.estagios.join(' → ')}\n   Estágio 1: ${textoBonusRaca(r, 1)}\n   Estágio 4 (${r.estagios[3]}): ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}${atual && atual.id !== id ? `\n   🔄 Trocar pra ela: ${r.precoTroca.toLocaleString('pt-BR')} moedas (#raca ${id})` : ''}`);
+    linhas.push(`${r.emoji} *${r.nome}* 〔${textoRaridade(r.raridade)}〕${atual?.id === id ? ' ✅ sua raça' : ''} — ${r.desc}\n   ${r.estagios.join(' → ')}\n   Estágio 1: ${textoBonusRaca(r, 1)}\n   Estágio 4 (${r.estagios[3]}): ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}\n   ✨ Habilidades por estágio (cumulativas):\n   ${textoHabilidadesRaca(id, 4).replace(/\n/g, '\n   ')}${atual && atual.id !== id ? `\n   🔄 Trocar pra ela: ${r.precoTroca.toLocaleString('pt-BR')} moedas (#raca ${id})` : ''}`);
   }
   linhas.push('', 'Escolher/trocar: *#raca <nome>* · Evoluir: *#evoluirraca* · Sua raça aparece no *#statusrpg* 👻');
   return linhas.join('\n');
@@ -674,7 +775,7 @@ export function textoPersonagemRpg(jogador, jid) {
     `┃ ${classe ? `${classe.emoji} Classe: ${classe.nome}` : '❔ Classe: use !classes'}`,
     ...(classe?.hab ? [`┃ ✨ Habilidade: ${classe.habilidade} — ${classe.hab.desc}`] : []),
     `┃ ${racaJog ? `${racaJog.raca.emoji} Raça: ${racaJog.nomeEstagio} (estágio ${racaJog.estagio}/4)` : '🧬 Raça: escolha com !racas (1ª grátis!)'}`,
-    ...(racaJog ? [`┃ 🧬 Bônus da raça: ${textoBonusRaca(racaJog.raca, racaJog.mult)}`] : []),
+    ...(racaJog ? [`┃ 🧬 Bônus da raça: ${textoBonusRaca(racaJog.raca, racaJog.mult)}`, ...racaJog.habilidades.map((h, i) => `┃ ✨ Habilidade da raça ${i + 1}: ${h.emoji} ${h.nome} — ${h.desc}`)] : []),
     `┃ ${profissao ? `${profissao.emoji} Profissão: ${profissao.nome}` : '💼 Profissão: use !profissoes'}`,
     `┃ ⭐ Level ${stats.nivel} — ${jogador.xp || 0} XP`,
     `┃ 🌀 ANOMALIA — ${(stAn.jogadas || 0)} jogadas · 🟨 ${(stAn.escapes || 0)} escapes · 🧠 ${(stAn.enigmas || 0)} enigmas · 🌟 ${(stAn.lendarias || 0)} lendárias`,

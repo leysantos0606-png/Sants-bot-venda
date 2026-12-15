@@ -142,7 +142,7 @@ import {
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
   tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
   efeitosHabilidadeClasse, bonusHabilidadeClasse, textoHabilidadeClasse,
-  RACAS_RPG, ESTAGIOS_RACA, racaDoJogador, bonusRaca, encontrarRaca, textoRacasRpg, textoBonusRaca,
+  RACAS_RPG, ESTAGIOS_RACA, racaDoJogador, bonusRaca, encontrarRaca, textoRacasRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -4543,6 +4543,95 @@ function habilidadePetsRodada(jog, estado, luta) {
   } catch {}
   return { texto, hpJog, hpBoss, escudo };
 }
+
+// ===== Habilidades temáticas da raça (por estágio de evolução) =====
+// Cada estágio desbloqueia uma habilidade da raça (cumulativas, ver
+// HABILIDADES_RACAS_RPG no extras.js): vampiro drena, lobisomem entra em
+// fúria, dragão solta sopro, demônio queima com chamas infernais, fantasma
+// atravessa, slime absorve... Rodam no #chefe e nas #ondas junto das
+// habilidades dos pets, com texto na mensagem da luta.
+const TIPOS_DEFESA_RACA = ['atravessar', 'absorver', 'reflexo'];
+function habilidadeRacaRodada(jog, estado, luta) {
+  let texto = '';
+  let { hpJog, hpBoss, escudo } = luta;
+  const hpJogMax = luta.hpJogMax || 200;
+  const danoCausado = Math.max(0, luta.danoCausado || 0);
+  const multCura = luta.multCura || 1;
+  try {
+    const rj = racaDoJogador(jog);
+    if (!rj || !luta.atacou || hpJog <= 0) return { texto, hpJog, hpBoss, escudo };
+    const aplicarDano = (d) => {
+      let resto = d;
+      if ((estado.minionsHp || 0) > 0 && resto > 0) { const a = Math.min(estado.minionsHp, resto); estado.minionsHp -= a; resto -= a; if (!estado.minionsHp) estado.minionsQtd = 0; }
+      if (resto > 0 && escudo > 0) { const a = Math.min(escudo, resto); escudo -= a; resto -= a; }
+      hpBoss -= resto;
+      return resto;
+    };
+    const aplicar = (h) => {
+      if (TIPOS_DEFESA_RACA.includes(h.tipo)) return; // defesa rola ao receber o golpe
+      if (h.tipo === 'furia' && hpJog > hpJogMax * (h.limiar || 50) / 100) return;
+      if (h.tipo === 'execucao' && hpBoss > (luta.hpBossMax || hpBoss) * (h.limiar || 35) / 100) return;
+      if (['golpe', 'furia', 'execucao', 'dreno'].includes(h.tipo) && (hpBoss <= 0 || danoCausado <= 0)) return;
+      if (Math.random() * 100 >= (h.chance ?? 100)) return;
+      if (['golpe', 'furia', 'execucao'].includes(h.tipo)) {
+        const d = Math.max(1, Math.round(danoCausado * h.valor / 100));
+        const resto = aplicarDano(d);
+        texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio}: +${d} de dano${resto < d ? ' quebrando escudo/mortos' : ''} no inimigo!`;
+      } else if (h.tipo === 'dreno') {
+        const c = Math.min(Math.round(hpJogMax * 0.15), Math.max(1, Math.round(danoCausado * h.valor / 100 * multCura)));
+        hpJog = Math.min(hpJogMax, hpJog + c);
+        texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} drenou o inimigo e curou *+${c} HP*!`;
+      } else if (h.tipo === 'dot' && hpBoss > 0) {
+        const atual = estado.chefeDot;
+        estado.chefeDot = { dano: Math.max(atual?.dano || 0, h.valor), turnos: 3, nome: `${h.nome} de ${rj.nomeEstagio}`, icone: h.emoji };
+        texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} deixou o inimigo queimando (*-${estado.chefeDot.dano} HP*/rodada)!`;
+      } else if (h.tipo === 'enfraquecer' && hpBoss > 0) {
+        estado.chefeFraco = Math.min(estado.chefeFraco || 1, 1 - h.valor / 100);
+        texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} enfraqueceu o inimigo — dano dele cai ${h.valor}% nesta rodada!`;
+      } else if (h.tipo === 'atordoar' && hpBoss > 0) {
+        estado.chefePerdeTurno = true;
+        texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} travou o inimigo — ele vai perder o ataque!`;
+      } else if (h.tipo === 'escudo') {
+        const e = Math.max(5, Math.round(hpJogMax * h.valor / 100));
+        estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.3), (estado.escudoJogador || 0) + e);
+        texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} levantou um escudo (*+${e}* de absorção)!`;
+      } else if (h.tipo === 'cura') {
+        const c = Math.max(3, Math.round(hpJogMax * h.valor / 100 * multCura));
+        hpJog = Math.min(hpJogMax, hpJog + c);
+        texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} se recuperou: *+${c} HP*!`;
+      } else return;
+      if (h.extra) aplicar(h.extra);
+    };
+    for (const h of rj.habilidades) { if (hpJog <= 0) break; aplicar(h); }
+  } catch {}
+  return { texto, hpJog, hpBoss, escudo };
+}
+// Habilidade defensiva da raça ao RECEBER o golpe (uma por golpe, a do
+// estágio mais alto rola primeiro): fantasma atravessa, slime absorve,
+// demônio devolve pelo pacto... Devolve dano final, cura e dano refletido.
+function defesaRacaAoReceber(jog, dano) {
+  const vazio = { dano, cura: 0, refletido: 0, texto: '' };
+  try {
+    const rj = racaDoJogador(jog);
+    if (!rj || dano <= 0) return vazio;
+    for (const h of [...rj.habilidades].reverse()) {
+      if (!TIPOS_DEFESA_RACA.includes(h.tipo)) continue;
+      if (Math.random() * 100 >= (h.chance ?? 100)) continue;
+      if (h.tipo === 'atravessar') return { dano: 0, cura: 0, refletido: 0, texto: `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} escapou do golpe inteiro!` };
+      if (h.tipo === 'absorver') {
+        const absorvido = Math.round(dano * h.valor / 100);
+        const cura = Math.round(absorvido / 2);
+        return { dano: Math.max(0, dano - absorvido), cura, refletido: 0, texto: `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} absorveu *${absorvido}* do golpe e curou *+${cura} HP*!` };
+      }
+      if (h.tipo === 'reflexo') {
+        const refletido = Math.max(1, Math.round(dano * h.valor / 100));
+        return { dano, cura: 0, refletido, texto: `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} devolveu *${refletido}* de dano no inimigo!` };
+      }
+    }
+  } catch {}
+  return vazio;
+}
+
 // ===== Necromante — Monarca das Sombras (Solo Leveling) =====
 // Soldados das sombras atacam junto toda rodada (#chefe e #ondas) e, ao
 // invocar, levantam escudo que absorve dano (escudoJogador existente).
@@ -4645,6 +4734,7 @@ function executarTurnoOndas(jog, est, acao) {
   const estadoHabOd = estadoHabOndas(est);
   texto += curarEfeitoChefe(jog, estadoHabOd).replace(/^\n/, '');
   const multCuraOd = estadoHabOd?.efeitos?.maldicao ? 0.5 : 1;
+  let danoCausadoRacaOd = 0;
   if (acao === '1') {
     let dano = Math.max(1, Math.round(stats.ataque * (0.85 + Math.random() * 0.35)));
     const crit = Math.random() * 100 < stats.critico;
@@ -4665,6 +4755,7 @@ function executarTurnoOndas(jog, est, acao) {
       if (estadoHabOd.efeitos.congelado) { dano = pets.dano + Math.max(1, Math.round((dano - pets.dano) * 0.7)); notaEfeitoOd += '\n❄️ *Congelado*: seu golpe saiu fraco (-30%)!'; }
     }
     texto += `${texto ? '\n' : ''}⚔️ Você atacou com *${dano}* de dano${crit && !notaEfeitoOd.includes('perdeu o golpe') ? ' 💥 *CRÍTICO!*' : ''}${pets.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${pets.texto} (total +${pets.dano})` : ''}${mitOd.nomes.length && !notaEfeitoOd.includes('perdeu o golpe') ? `\n${mitOd.nomes.join(' + ')} lutou junto: +${mitOd.danoOndas} de dano!` : ''}${notaEfeitoOd}`;
+    danoCausadoRacaOd = dano;
     const absMinOd = absorverMinions(estadoHabOd, dano); dano = absMinOd.dano; texto += absMinOd.texto;
     if ((est.inimigo.escudo || 0) > 0 && dano > 0) {
       const absorvido = Math.min(est.inimigo.escudo, dano);
@@ -4697,6 +4788,8 @@ function executarTurnoOndas(jog, est, acao) {
     est.hpJog = habPetsOd.hpJog; est.inimigo.hp = habPetsOd.hpBoss; est.inimigo.escudo = habPetsOd.escudo; texto += habPetsOd.texto;
     const sombrasOd = soldadosSombrasRodada(jog, estadoHabOd, { hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, escudo: est.inimigo.escudo || 0, atacou: acao === '1' });
     est.inimigo.hp = sombrasOd.hpBoss; est.inimigo.escudo = sombrasOd.escudo; texto += sombrasOd.texto;
+    const habRacaOd = habilidadeRacaRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1', danoCausado: danoCausadoRacaOd, multCura: multCuraOd });
+    est.hpJog = habRacaOd.hpJog; est.inimigo.hp = habRacaOd.hpBoss; est.inimigo.escudo = habRacaOd.escudo; texto += habRacaOd.texto;
   }
   let danoCausadoOd = 0;
   if (est.inimigo.hp > 0 && est.hpJog > 0) {
@@ -4717,8 +4810,11 @@ function executarTurnoOndas(jog, est, acao) {
       if (temPetAtivoAnomalia(jog, 'sombra-eterna')) { const absorvidoSombra = Math.floor(danoIni * 0.25); if (absorvidoSombra > 0) { danoIni = Math.max(1, danoIni - absorvidoSombra); texto += `\n👤 Sua *Sombra Eterna* absorveu *${absorvidoSombra}* do golpe!`; } }
       const mitAbsOd = bonusMiticosExclusivos(jog);
       if (mitAbsOd.absorcao > 0) { const absorvidoMit = Math.floor(danoIni * mitAbsOd.absorcao); if (absorvidoMit > 0) { danoIni = Math.max(1, danoIni - absorvidoMit); texto += `\n${mitAbsOd.nomes.join(' + ')} absorveu *${absorvidoMit}* do golpe!`; } }
+      const defRacaOd = defesaRacaAoReceber(jog, danoIni); danoIni = defRacaOd.dano; texto += defRacaOd.texto;
       const absEscOd = absorverEscudoJogador(estadoHabOd, danoIni); danoIni = absEscOd.dano; texto += absEscOd.texto;
       est.hpJog -= danoIni; danoCausadoOd = danoIni;
+      if (defRacaOd.cura > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + defRacaOd.cura);
+      if (defRacaOd.refletido > 0) est.inimigo.hp -= defRacaOd.refletido;
       texto += `\n💥 ${est.inimigo.nome} revidou com *${danoIni}* de dano!`;
       const habReflexao = bonusHabilidadeClasse(jog, 'reflexao');
       if (habReflexao > 0 && danoIni > 0) {
@@ -9254,7 +9350,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     for (const entrada of Object.entries(LOJA_RPG)) checarCitados(entrada[1].nome, linhaEquipIA(entrada));
     for (const [id, a] of Object.entries(AURAS)) checarCitados(a.nome, `- ${a.nome} (${fmtMoedasIA(a.preco)}, em #auras/#aura): ${a.desc}`);
     for (const c of Object.values(CLASSES_RPG)) checarCitados(c.nome, `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}, classe só por #rolarclasse): HP ${c.hp}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`);
-    for (const r of Object.values(RACAS_RPG)) checarCitados(r.nome, `- ${r.emoji} Raça ${r.nome} (${RARIDADE_IA[r.raridade]}, #raca ${r.nome.toLowerCase()}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}`);
+    for (const r of Object.values(RACAS_RPG)) checarCitados(r.nome, `- ${r.emoji} Raça ${r.nome} (${RARIDADE_IA[r.raridade]}, #raca ${r.nome.toLowerCase()}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades por estágio (cumulativas): ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`);
     const pergunta = /\?|qual|melhor|devo|vale|recomend|quanto|combo|build|como|onde|compensa|e (o|a|esse|essa|ele|ela)\b|com \d/.test(t);
     const algumTopico = Object.values(topicos).some(Boolean) || citados.length > 0;
     const topicoHistorico = /pet|armadura|espada|aura|classe|raca|ondas|chefe|enigma|labirinto|anomalia|loja|exclusiv/.test(histRecente);
@@ -9286,7 +9382,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const nomeEq = (id) => (id && LOJA_RPG[id] ? LOJA_RPG[id].nome : 'nenhum');
       const ativos = (jog.anomaliaLoja?.petsAtivos || []).map((id) => LOJA_ANOMALIA.find((i) => i.id === id)?.nome).filter(Boolean);
       const racaAtualIA = racaDoJogador(jog);
-      linhas.push(`QUEM PERGUNTA (dados reais dela agora): saldo ${fmtMoedasIA(jog.moedas)} e ${(jog.gold || 0).toLocaleString('pt-BR')} Gold, nível ${nivelRpg(jog.xp || 0)}, classe ${classeAtual ? `${classeAtual.emoji} ${classeAtual.nome}` : 'nenhuma ainda'}, raça ${racaAtualIA ? `${racaAtualIA.raca.emoji} ${racaAtualIA.nomeEstagio} (estágio ${racaAtualIA.estagio}/4)` : 'nenhuma ainda (1ª escolha grátis em #racas)'}, pets em uso: ${ativos.join(', ') || 'nenhum'} (tem ${petsQueTem.size} no total), arma ${nomeEq(eq.arma)}, armadura ${nomeEq(eq.armadura)}, acessório ${nomeEq(eq.acessorio)}, aura ${jog.auraAtiva && AURAS[jog.auraAtiva] ? AURAS[jog.auraAtiva].nome : 'nenhuma'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
+      linhas.push(`QUEM PERGUNTA (dados reais dela agora): saldo ${fmtMoedasIA(jog.moedas)} e ${(jog.gold || 0).toLocaleString('pt-BR')} Gold, nível ${nivelRpg(jog.xp || 0)}, classe ${classeAtual ? `${classeAtual.emoji} ${classeAtual.nome}` : 'nenhuma ainda'}, raça ${racaAtualIA ? `${racaAtualIA.raca.emoji} ${racaAtualIA.nomeEstagio} (estágio ${racaAtualIA.estagio}/4, habilidades: ${racaAtualIA.habilidades.map((h) => h.nome).join(', ')})` : 'nenhuma ainda (1ª escolha grátis em #racas)'}, pets em uso: ${ativos.join(', ') || 'nenhum'} (tem ${petsQueTem.size} no total), arma ${nomeEq(eq.arma)}, armadura ${nomeEq(eq.armadura)}, acessório ${nomeEq(eq.acessorio)}, aura ${jog.auraAtiva && AURAS[jog.auraAtiva] ? AURAS[jog.auraAtiva].nome : 'nenhuma'}. Recomende pensando nisso: NÃO recomende comprar o que ela já tem, e se o orçamento/saldo não alcança o melhor, diga o melhor que cabe e quanto falta pro próximo.`);
     } else if (orcamento) {
       linhas.push(`Orçamento citado por quem pergunta: ${fmtMoedasIA(orcamento)}. Recomende o melhor que cabe nisso.`);
     }
@@ -9308,7 +9404,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     }
     if (topicos.raca || geral) {
       const racasIA = Object.values(RACAS_RPG).sort((a, b) => b.precoTroca - a.precoTroca);
-      linhas.push(`RAÇAS (a pessoa ESCOLHE a raça em #racas/#raca <nome> — 1ª escolha GRÁTIS, trocar paga o preço da nova e volta pro estágio 1; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus; teto é REI DEMÔNIO e equivalentes, acima do Lorde; bônus valem em stats, dano/redução/esquiva/regen no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}, trocar: ${fmtMoedasIA(r.precoTroca)}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}`).join('\n')}`);
+      linhas.push(`RAÇAS (a pessoa ESCOLHE a raça em #racas/#raca <nome> — 1ª escolha GRÁTIS, trocar paga o preço da nova e volta pro estágio 1; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus E desbloqueia uma habilidade temática nova da raça, cumulativa (no estágio 4 são 4: ex. vampiro drena sangue, lobisomem fúria da lua cheia, dragão sopro de fogo, demônio chamas infernais, fantasma atravessa o golpe, slime absorve); teto é REI DEMÔNIO e equivalentes, acima do Lorde; bônus e habilidades valem no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}, trocar: ${fmtMoedasIA(r.precoTroca)}): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades: ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`).join('\n')}`);
     }
     if (topicos.classe || topicos.ondas || topicos.chefe || geral) {
       const rank = { mitico: 5, lendario: 4, epico: 3, raro: 2, incomum: 1, comum: 0 };
@@ -15003,6 +15099,8 @@ async function iniciar() {
           chf.hpJog = habPetsCh.hpJog; chf.hpBoss = habPetsCh.hpBoss; chf.escudo = habPetsCh.escudo; textoCh += habPetsCh.texto;
           const sombrasCh = soldadosSombrasRodada(jogCh, estadoHabCh, { hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, escudo: chf.escudo || 0, atacou: tCh !== '3' });
           chf.hpBoss = sombrasCh.hpBoss; chf.escudo = sombrasCh.escudo; textoCh += sombrasCh.texto;
+          const habRacaCh = habilidadeRacaRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3', danoCausado: danoCh, multCura: multCuraCh });
+          chf.hpJog = habRacaCh.hpJog; chf.hpBoss = habRacaCh.hpBoss; chf.escudo = habRacaCh.escudo; textoCh += habRacaCh.texto;
         }
         let danoBoss = 0;
         if (chf.hpBoss > 0 && chf.hpJog > 0) {
@@ -15025,8 +15123,12 @@ async function iniciar() {
               if (mitCh.absorcao > 0) { const absorvidoMitCh = Math.floor(danoBoss * mitCh.absorcao); if (absorvidoMitCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoMitCh); textoCh += ` ${mitCh.nomes.join(' + ')} absorveu *${absorvidoMitCh}* do golpe do chefe!`; } }
               if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + Math.max(2, Math.round(5 * multCuraCh))); }
               if (estadoHabCh.chefeFraco) { danoBoss = Math.max(1, Math.round(danoBoss * estadoHabCh.chefeFraco)); estadoHabCh.chefeFraco = 0; }
+              const defRacaCh = defesaRacaAoReceber(jogCh, danoBoss); danoBoss = defRacaCh.dano; textoCh += defRacaCh.texto;
               const absEscCh = absorverEscudoJogador(estadoHabCh, danoBoss); danoBoss = absEscCh.dano; textoCh += absEscCh.texto;
-              chf.hpJog -= danoBoss; textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`;
+              chf.hpJog -= danoBoss;
+              if (defRacaCh.cura > 0) chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + defRacaCh.cura);
+              if (defRacaCh.refletido > 0) chf.hpBoss -= defRacaCh.refletido;
+              textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`;
               const habReflexaoCh = bonusHabilidadeClasse(jogCh, 'reflexao');
               if (habReflexaoCh > 0 && danoBoss > 0) {
                 const refletidoCh = Math.max(1, Math.round(danoBoss * habReflexaoCh / 100));
@@ -18966,7 +19068,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           jog.manaAtual = Math.round(statsR.manaMax * pctManaR);
           jog.ultimoRegen = Date.now();
           salvarRpgAgora();
-          await responder(`${novaRaca.emoji} *${atualRaca ? 'VOCÊ TROCOU DE RAÇA' : 'RAÇA ESCOLHIDA'}!* Agora você é *${novaRaca.estagios[0]}* (estágio 1/4)${custoTroca ? ` — pagou ${custoTroca.toLocaleString('pt-BR')} moedas` : ' — primeira escolha grátis'}!\n${novaRaca.desc}\n🧬 Bônus: ${textoBonusRaca(novaRaca, 1)}\n🔺 Evolução: ${novaRaca.estagios.join(' → ')}\nEstágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — evolui com *#evoluirraca*. Sua raça aparece no *#statusrpg*!`);
+          await responder(`${novaRaca.emoji} *${atualRaca ? 'VOCÊ TROCOU DE RAÇA' : 'RAÇA ESCOLHIDA'}!* Agora você é *${novaRaca.estagios[0]}* (estágio 1/4)${custoTroca ? ` — pagou ${custoTroca.toLocaleString('pt-BR')} moedas` : ' — primeira escolha grátis'}!\n${novaRaca.desc}\n🧬 Bônus: ${textoBonusRaca(novaRaca, 1)}\n✨ Habilidade desbloqueada: ${habilidadesRaca(idRaca, 1)[0].emoji} *${habilidadesRaca(idRaca, 1)[0].nome}* — ${habilidadesRaca(idRaca, 1)[0].desc}\n🔓 Evoluindo você desbloqueia: ${habilidadesRaca(idRaca, 4).slice(1).map((h) => `${h.emoji} ${h.nome}`).join(' · ')} (cumulativas!)\n🔺 Evolução: ${novaRaca.estagios.join(' → ')}\nEstágio 2 no nível 10 (50.000) · estágio 3 no nível 20 (200.000) · estágio 4 no nível 35 (750.000) — evolui com *#evoluirraca*. Sua raça aparece no *#statusrpg*!`);
           return;
         }
         if (['evoluirraca', 'evoluirraça'].includes(comando)) {
@@ -18990,7 +19092,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           jog.ultimoRegen = Date.now();
           salvarRpgAgora();
           const novaForma = racaDoJogador(jog);
-          await responder(`🔺✨ *EVOLUÇÃO DE RAÇA!* ✨🔺\n\n${atualRaca.raca.emoji} *${atualRaca.nomeEstagio}* → *${novaForma.nomeEstagio}* (estágio ${novaForma.estagio}/4)!\nPagou ${prox.custo.toLocaleString('pt-BR')} moedas. Bônus novos: ${textoBonusRaca(novaForma.raca, novaForma.mult)}${novaForma.estagio < 4 ? `\n⏭️ Próxima: *${novaForma.raca.estagios[novaForma.estagio]}* — nível ${ESTAGIOS_RACA[novaForma.estagio].nivel} + ${ESTAGIOS_RACA[novaForma.estagio].custo.toLocaleString('pt-BR')} moedas.` : '\n👑 ESTÁGIO MÁXIMO! É o teto da raça.'}`);
+          await responder(`🔺✨ *EVOLUÇÃO DE RAÇA!* ✨🔺\n\n${atualRaca.raca.emoji} *${atualRaca.nomeEstagio}* → *${novaForma.nomeEstagio}* (estágio ${novaForma.estagio}/4)!\nPagou ${prox.custo.toLocaleString('pt-BR')} moedas. Bônus novos: ${textoBonusRaca(novaForma.raca, novaForma.mult)}\n🔓 *Habilidade nova desbloqueada:* ${novaForma.habilidades[novaForma.estagio - 1].emoji} *${novaForma.habilidades[novaForma.estagio - 1].nome}* — ${novaForma.habilidades[novaForma.estagio - 1].desc} (agora são ${novaForma.estagio} habilidades da raça lutando com você!)${novaForma.estagio < 4 ? `\n⏭️ Próxima: *${novaForma.raca.estagios[novaForma.estagio]}* — nível ${ESTAGIOS_RACA[novaForma.estagio].nivel} + ${ESTAGIOS_RACA[novaForma.estagio].custo.toLocaleString('pt-BR')} moedas.` : '\n👑 ESTÁGIO MÁXIMO! É o teto da raça.'}`);
           return;
         }
         if (comando === 'profissoes') {
@@ -24883,6 +24985,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-14', texto: '✨🧬 HABILIDADES DE RAÇA! Quanto maior sua hierarquia na raça, mais forte você fica E ganha habilidade temática nova a cada estágio (cumulativas — no estágio 4 são 4 lutando com você no #chefe/#ondas): vampiro drena sangue 🧛, lobisomem entra em Fúria da Lua Cheia 🌕, dragão solta Sopro de Fogo 🐉, demônio queima com Chamas Infernais 🔥, fantasma ATRAVESSA o golpe 👻, slime absorve o dano 🩵, kitsune ilusão, oni rugido que trava o chefe... Vê as suas em #racas e no #statusrpg, evolui com #evoluirraca!' },
           { data: '2026-12-14', texto: '🧬 RAÇAS chegaram no RPG! Agora você ESCOLHE quem você é: Humano, Elfo, Lobisomem, Fantasma, Orc, Ghoul, Vampiro, Kitsune, Slime, Oni, Demônio, Anjo Caído ou Dragão — 1ª escolha GRÁTIS em #racas! E a raça EVOLUI em 4 estágios com #evoluirraca (nível 10/20/35 + moedas): Demônio → Arquidemônio → Lorde Demônio → REI DEMÔNIO 👑 Cada raça tem bônus de verdade que cresce a cada estágio (stats, dano, regen, esquiva, enigma, lendária, final bom) e aparece no #statusrpg!' },
           { data: '2026-12-14', texto: '🐉 NANATSU NO TAIZAI chegou + PETS E ARMADURAS DE ANIME! Classes novas no #rolarclasse: Elizabeth, Ban, King, Escanor e Meliodas (MÍTICO — Full Counter reflete o dano!), armas drop Lostvayne e Chastiefol, chefes Hendrickson e Estarossa, acontecimentos/enigmas/labirinto/cursed da taverna Chapéu de Javali! E 9 PETS de anime novos na #lojaanomalia: Pochita, Hawk, Ranga, Covinhas, Mokke, Puck, Baskerville, Hamsuke e Mahoraga — cada um com efeito e habilidade de batalha própria! Armaduras/itens equipáveis de anime também caem de DROP na #anomalia: Manto do Alucard, Armadura de Albedo, Armadura de Escanor, Armadura do Monarca das Sombras, Uniforme Jujutsu e mais!' },
           { data: '2026-12-14', texto: '🎌 18 ANIMES NOVOS chegaram na anomalia de uma vez! Mob Psycho 100, Noragami, Hanako-kun, Dandadan, Chainsaw Man, Jujutsu Kaisen, Re:Zero, Made in Abyss, Tokyo Ghoul, Parasyte, Hellsing, Berserk, Claymore, Devilman Crybaby, The Promised Neverland, Another, Tensei Shitara Slime (Rimuru) e Overlord — 72 classes novas no #rolarclasse (míticas novas: Mob — Shigeo Kageyama, Satoru Gojo, Alucard, Akira Fudo, o Devilman, Rimuru Tempest, o Lorde Demônio, Ainz Ooal Gown, o Rei Feiticeiro), 36 armas drop-only, acontecimentos, enigmas, labirintos, efeitos cursed e 36 chefes novos no #chefe e nas #ondas!' },
