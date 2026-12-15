@@ -191,6 +191,11 @@ export const CLASSES_RPG = {
   'sense-noah': { nome: 'Noah, o Inquisidor', emoji: '🔭', hp: 156, mana: 105, ataque: 22, defesa: 11, critico: 18, habilidade: 'Fuzil Protetor', hab: { tipo: 'dano', valor: 16, desc: 'O Tributo do Noah é um fuzil autônomo que acorda quando a vida dele tá em risco e dispara sozinho pra protegê-lo: +16% de dano contra chefes e nas ondas e sofre 10% menos dano. Ele procura um sentido pra viver — o fuzil garante que ele continue procurando.', extra: { tipo: 'reducao', valor: 10 } }, raridade: 'lendario' },
   'sense-mortuus': { nome: 'Mortuus, a Game Over', emoji: '🎮', hp: 154, mana: 120, ataque: 21, defesa: 11, critico: 17, habilidade: 'Game Over', hab: { tipo: 'regen', valor: 8, desc: 'Quando a Mortuus morre, a consciência dela atravessa uma dimensão inversa e volta pro corpo regenerado: regenera 8 de HP por rodada e 25% de chance de anular efeito cursed e efeito negativo do chefe. Matar ela é só o começo do problema.', extra: { tipo: 'anulacursed', valor: 25 } }, raridade: 'lendario' },
   'sense-diego': { nome: 'Diego Santinely, a Resiliência Irrefreável', emoji: '🧱', hp: 163, mana: 110, ataque: 23, defesa: 12, critico: 19, habilidade: 'Resiliência Irrefreável', hab: { tipo: 'reducao', valor: 20, desc: 'O Tributo do Diego nasceu do desejo do irmão Cris: que ele passasse por cima de qualquer obstáculo. E ele passa — o corpo se adapta ao que enfrenta: sofre 20% menos dano, causa +14% de dano contra chefes e nas ondas e 20% de chance de anular efeito cursed e efeito negativo do chefe. Tiro vira resistência, distância vira velocidade. Nada para o Diego por muito tempo.', extra: [{ tipo: 'dano', valor: 14 }, { tipo: 'anulacursed', valor: 20 }] }, raridade: 'mitico' },
+  // 🦇 Carmilla — classe MÍTICA original da anomalia (vampiro/sangue):
+  // sangramento que escala com o ATAQUE e cura proporcional ao que sangra.
+  // É o counter desenhado pro Accelerator (sangramento interno ignora
+  // reflexão/redução/escudo), mas fica abaixo dele em stats e no duelo.
+  carmilla: { nome: 'Carmilla, a Rainha Carmesim', emoji: '🦇', hp: 162, mana: 130, ataque: 23, defesa: 12, critico: 19, habilidade: 'Banquete de Sangue', hab: { tipo: 'sangramento', valor: 22, desc: 'A primeira vampira não morde pra matar de uma vez — ela abre a veia e deixa o banquete escorrer. Cada golpe próprio que acerta rasga o inimigo e deixa um SANGRAMENTO de 22% do seu ATAQUE por rodada, por 3 rodadas, acumulando até 3 vezes: quanto maior seu ataque (nível, arma, raça), mais ele sangra. E ela BEBE o que escorre: regenera 60% de todo o dano de sangramento que o inimigo sofre. Sangramento é interno — ignora escudo, redução e até a Reflexão de Vetores do Accelerator, que não tem vetor pra devolver no sangue que já tá vazando por dentro (teto de 8,5% do seu HP máximo de sangramento por rodada). O corpo dela ainda se desfaz em névoa de sangue: 10% de chance de desviar de qualquer ataque. Vale no chefe, nas ondas, no PvP e na arena.', extra: [{ tipo: 'esquiva', valor: 10 }] }, raridade: 'mitico' },
   // 🎄 Classes de Natal — só rolam durante o evento (até 25/12). Quem rolou, fica com ela.
   'boneco-neve': { nome: 'Boneco de Neve Amaldiçoado', emoji: '⛄', hp: 125, mana: 55, ataque: 13, defesa: 9, critico: 9, habilidade: 'Coração de Carvão', hab: { tipo: 'reducao', valor: 10, desc: 'Sofre 10% menos dano do chefe.' }, raridade: 'comum', natal: true },
   rena: { nome: 'Rena Sombria', emoji: '🦌', hp: 115, mana: 75, ataque: 16, defesa: 7, critico: 13, habilidade: 'Voo da Meia-Noite', hab: { tipo: 'esquiva', valor: 15, desc: '15% de chance de desviar do golpe do chefe.' }, raridade: 'incomum', natal: true },
@@ -209,7 +214,12 @@ export const CLASSES_RPG = {
 // critico (+valor% de chance de crítico), dominio-sombras (Necromante: valor% de
 // chance dos soldados causarem +50% de dano na rodada — Domínio do Monarca),
 // plunder (Ceifador Caolho: valor% de chance, ao acertar golpe, de roubar uma
-// habilidade do inimigo por 3 rodadas — motor em index.js).
+// habilidade do inimigo por 3 rodadas — motor em index.js),
+// sangramento (Carmilla: cada golpe próprio que acerta deixa um acúmulo de
+// valor% do ATAQUE de dano por rodada por 3 rodadas, até 3 acúmulos, e ela
+// regenera 60% do dano de sangramento sofrido pelo inimigo — motor em
+// index.js; ignora escudo/redução/reflexão, teto de 8,5% do HP máximo dela
+// por rodada).
 // Ids antigos de classe que viraram outra classe (migração sem perder
 // progressão): o Yuu de Charlotte virou o Ceifador Caolho (id 'ceifador').
 export const ALIAS_CLASSE_RPG = { 'charlotte-yuu': 'ceifador' };
