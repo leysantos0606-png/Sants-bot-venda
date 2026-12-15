@@ -17303,7 +17303,7 @@ async function iniciar() {
             || /^comprargold [a-z0-9-]+$/.test(comandoBotao)
             || /^auras( item [a-z0-9-]+)?$/.test(comandoBotao)
             || /^aura [a-z0-9-]+$/.test(comandoBotao)
-            || /^arcanas?$/.test(comandoBotao)
+            || /^arcanas( \d+)?$/.test(comandoBotao)
             || /^arcana [a-z0-9-]+$/.test(comandoBotao)
             || /^inventario( (categorias|tudo|item [a-z0-9-]+|(equipaveis|consumiveis|pets)( \d+)?))?$/.test(comandoBotao)
             || /^(equipar|usar|ativarpet|desativarpet) [a-z0-9-]+$/.test(comandoBotao)
@@ -21195,23 +21195,33 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const normArc = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const argArc = normArc((args || []).join(' ').trim());
         const entradasArc = Object.entries(ARCANAS_RPG).sort(([, a], [, b]) => a.preco - b.preco);
-        if (!argArc) {
+        // Lista interativa do WhatsApp corta em 10 linhas (enviarBotoesEscolha
+        // faz slice(0, 10)): com 19 arcanas, mandar tudo de uma vez escondia
+        // as 9 últimas (as mais caras, incl. cursed). Paginar igual às lojas:
+        // 7 por página + Anterior/Próxima = no máximo 9 linhas por lista.
+        if (!argArc || /^\d+$/.test(argArc)) {
           const equipadasArc = arcanasAtivasRpg(jogArc);
+          const pagArc = paginaClicavel(entradasArc, argArc || 1);
           const textoArc = [
-            '🃏 *ARCANAS* 🃏',
+            `🃏 *ARCANAS* 🃏 — página ${pagArc.pagina}/${pagArc.totalPaginas} (${entradasArc.length} no total)`,
             `Cartas de build: equipa até *${MAX_ARCANAS_EQUIPADAS}* de uma vez — valem no #chefe, nas #ondas e no PvP/arena! As ☠️ *CURSED* te dão um efeito negativo em troca de um efeito mais forte no inimigo!`,
             `Equipadas (${equipadasArc.length}/${MAX_ARCANAS_EQUIPADAS}): ${equipadasArc.length ? textoArcanasEquipadas(jogArc) : 'nenhuma ainda'}`,
             `🪙 Seu saldo: *${formatarMoedas(jogArc.moedas || 0)}*`,
             '',
-            ...entradasArc.map(([id, a]) => `${a.emoji} *${a.nome}* 〔${textoRaridade(a.raridade)}〕 — ${equipadasArc.includes(id) ? '✅ equipada' : jogArc.arcanas.includes(id) ? '✅ sua' : `*${formatarMoedas(a.preco)}*`} · ${a.desc}`),
+            ...pagArc.visiveis.map(([id, a]) => `${a.emoji} *${a.nome}* 〔${textoRaridade(a.raridade)}〕 — ${equipadasArc.includes(id) ? '✅ equipada' : jogArc.arcanas.includes(id) ? '✅ sua' : `*${formatarMoedas(a.preco)}*`} · ${a.desc}`),
             '',
-            'Toca numa pra comprar/equipar (tocar de novo desequipa) ou escreve *#arcana <nome>* 👻',
+            `Toca numa pra comprar/equipar (tocar de novo desequipa), usa *Anterior/Próxima* pra ver as outras páginas ou escreve *#arcana <nome>* / *#arcanas <página>* 👻`,
           ].join('\n');
-          await enviarBotoesEscolha(sock, chatId, msg, textoArc, entradasArc.map(([id, a]) => ({
-            rotulo: `${a.emoji} ${a.nome.replace('Arcana d', 'd')}`,
-            descricao: equipadasArc.includes(id) ? '✅ equipada · tocar desequipa' : jogArc.arcanas.includes(id) ? '✅ sua · tocar equipa' : `${formatarMoedas(a.preco)} · ${a.desc}`,
-            comando: `arcana ${id}`,
-          })), { donos: [remetente, remetenteAlt], rodape: '🃏 Arcanas da anomalia', tituloBotao: '🃏 Ver arcanas' });
+          const opcoesArc = [
+            ...pagArc.visiveis.map(([id, a]) => ({
+              rotulo: `${a.emoji} ${a.nome.replace(/^Arcana (Amaldiçoada )?(da|do|dos|das) /, '')}`,
+              descricao: equipadasArc.includes(id) ? '✅ equipada · tocar desequipa' : jogArc.arcanas.includes(id) ? '✅ sua · tocar equipa' : `${formatarMoedas(a.preco)} · ${a.desc}`,
+              comando: `arcana ${id}`,
+              secao: a.cursed ? '☠️ Arcanas Cursed' : '🃏 Arcanas',
+            })),
+            ...opcoesNavegacaoClicavel('arcanas', pagArc.pagina, pagArc.totalPaginas),
+          ];
+          await enviarBotoesEscolha(sock, chatId, msg, textoArc, opcoesArc, { donos: [remetente, remetenteAlt], forcarLista: true, rodape: '🃏 Arcanas da anomalia', tituloBotao: '🃏 Ver arcanas' });
           return;
         }
         const tirarArc = argArc.startsWith('tirar ') || argArc.startsWith('desequipar ');
