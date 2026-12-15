@@ -12676,7 +12676,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       linhas.push('COMBO LABIRINTO/FINAL BOM: Lâmina da Entidade +50% de final bom, Sombra Eterna +30%, Mini Sants +25%, Pyramid Head +25%, Entidade dos Backrooms +20%; aura das Trevas do Haru/Cósmica; Machado do Carrasco +20%. Escape dos Backrooms paga mais com Coroa do Rei (+40.000), Sombra Eterna (+15.000) e Mini Sants (+12.000).');
     }
     if (topicos.lendaria || topicos.combo) {
-      linhas.push('CHANCE DE LENDÁRIA: Coroa do Rei +10%, classe A Própria Anomalia +8%, Sombra Eterna +5%, Mini Sants +4%, Herobrine +4%, Olho do Vazio +3%; Passe do Portal Dourado garante a próxima lendária; Olho da Sorte/Poção de Sorte deixam a próxima anomalia com 25% de ser lendária.');
+      linhas.push('CHANCE DE LENDÁRIA: Coroa do Rei +10%, classe A Própria Anomalia +8%, Sombra Eterna +5%, Mini Sants +4%, Herobrine +4%, Olho do Vazio +3%; Passe do Portal Dourado garante a próxima lendária; Olho da Sorte/Poção de Sorte deixam a próxima anomalia com 25% de ser lendária. E a anomalia lendária tem 20% de chance (1 em 5) de dropar junto uma espada/equipamento drop-only que a pessoa ainda não tem, sorteado ponderado por raridade.');
     }
     if (topicos.coleta) {
       const faixaColetaIA = (tabela) => tabela.map((f) => `${f.raridade} ${String(f.peso).replace('.', ',')}% (${f.moedas[0].toLocaleString('pt-BR')}–${f.moedas[1].toLocaleString('pt-BR')} moedas, ${f.xp} XP, Gold ${Math.round(f.goldChance * 100)}% de ${f.gold[0].toLocaleString('pt-BR')}–${f.gold[1].toLocaleString('pt-BR')})`).join('; ');
@@ -12697,7 +12697,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     if (topicos.chances || topicos.economia || geral) {
       const precosLoja = LOJA_ANOMALIA.map((i) => i.preco).filter(Boolean);
       linhas.push(`ECONOMIA E CHANCES REAIS (valores base, sem bônus de pet/classe/item; nunca invente outro número):\n`
-        + `- ${PREFIXO}anomalia: sem cooldown, +30 XP base ao jogar. Lendária base 5% (bônus de pet/classe/item somam; Olho da Sorte/Poção de Sorte deixam a próxima com 25%, Passe do Portal Dourado garante). Encontro aleatório de chefe 8% (se ainda não lutou o chefe do dia). Passadas essas checagens, o sorteio é labirinto 25%, enigma 30%, cursed 25%, acontecimento 20% (percentuais condicionais, não absolutos). Acontecimento comum paga 150–400 moedas base. Enigma certo paga 2.500–10.000 moedas base. Drop: 25% base por anomalia (32% com Mini Sants em uso, 35% com Sombra Eterna); dentro do drop: 35% bolsa de moedas, 20% Gold, 15% consumível, 12% Poção de XP, 10% amuleto/arma da loja que ela não tem, 5% item drop-only ou pet, 3% aura.\n`
+        + `- ${PREFIXO}anomalia: sem cooldown, +30 XP base ao jogar. Lendária base 5% (bônus de pet/classe/item somam; Olho da Sorte/Poção de Sorte deixam a próxima com 25%, Passe do Portal Dourado garante). Encontro aleatório de chefe 8% (se ainda não lutou o chefe do dia). Passadas essas checagens, o sorteio é labirinto 25%, enigma 30%, cursed 25%, acontecimento 20% (percentuais condicionais, não absolutos). Acontecimento comum paga 150–400 moedas base. Enigma certo paga 2.500–10.000 moedas base. Drop: 25% base por anomalia (32% com Mini Sants em uso, 35% com Sombra Eterna); dentro do drop: 35% bolsa de moedas, 20% Gold, 15% consumível, 12% Poção de XP, 10% amuleto/arma da loja que ela não tem, 5% item drop-only ou pet (metade dessa faixa é equipamento drop-only, ou seja ~0,63% por anomalia no base), 3% aura. Além disso, a anomalia LENDÁRIA tem 20% de chance de dropar uma espada/equipamento drop-only que a pessoa ainda não tem.\n`
         + `- Classes no ${PREFIXO}rolarclasse: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1% (1º rolê grátis uma única vez, depois 25.000 moedas; ${Object.keys(CLASSES_RPG).length} classes no total, lista em ${PREFIXO}classes). Raça ao nascer: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão 1%; troca de raça é sorteada (${PREFIXO}trocarrera), 1ª grátis, depois 500.000 moedas. Pet shiny: 5% ao comprar (15% com Shiny Charm), efeito x1,5.\n`
         + `- Ganhar moedas/Gold: ${PREFIXO}daily 300–600 moedas base + bônus de sequência até +300 e +30 XP (fim de semana multiplica); ${PREFIXO}dailygold paga Gold com base multiplicada por 300, sequência e bônus de fim de semana; ${PREFIXO}trabalhar 10 turnos/dia, 5–10 ondas por turno; ${PREFIXO}pescar a cada 30 min, ${PREFIXO}minerar a cada 45 min; ${PREFIXO}ondas 3 corridas/dia; ${PREFIXO}chefe 1x/dia; chefe mundial 1x/semana/grupo. Câmbio: comprar Gold custa 10 moedas por Gold, vender Gold rende 8 moedas por Gold. Moedas NÃO são Gold: ${PREFIXO}menuanomalia é moedas, ${PREFIXO}menugold é Gold.\n`
         + `- Preços: ${PREFIXO}lojaanomalia tem ${LOJA_ANOMALIA.length} itens de ${fmtMoedasIA(Math.min(...precosLoja))} a ${fmtMoedasIA(Math.max(...precosLoja))} (pets, amuletos, armas, poções, raras e exclusivos); auras de ${fmtMoedasIA(Math.min(...Object.values(AURAS).map((a) => a.preco)))} a ${fmtMoedasIA(Math.max(...Object.values(AURAS).map((a) => a.preco)))} em ${PREFIXO}auras; equipamento drop-only NÃO vende em loja, só cai de drop na anomalia.`);
@@ -13220,6 +13220,27 @@ function sortearPorRaridade(itens, raridadeDe) {
   let r = Math.random() * pesos.reduce((a, b) => a + b, 0);
   for (let i = 0; i < itens.length; i++) { r -= pesos[i]; if (r <= 0) return itens[i]; }
   return itens[itens.length - 1];
+}
+// Drop de equipamento na anomalia LENDÁRIA (pedido do Lucas, 2026-12-15):
+// 20% de chance (1 em 5 lendárias) de cair uma espada/equipamento
+// drop-only que o jogador ainda não tem, sorteado ponderado por raridade
+// igual ao drop normal. Balanceamento: lendária base é 5%, então é +1%
+// por #anomalia no base (o drop normal de equipamento é ~0,63%); farmar
+// com Passe (200 mil, lendária garantida) sairia ~1 mi por espada e com
+// Olho da Sorte (40 mil, 25% de lendária) ~800 mil — não vira farm.
+const CHANCE_DROP_EQUIP_LENDARIA = 0.20;
+function rolarDropEquipamentoLendaria(jog) {
+  if (Math.random() >= CHANCE_DROP_EQUIP_LENDARIA) return '';
+  if (!jog.inventario) jog.inventario = {};
+  const pool = Object.entries(LOJA_RPG).filter(([id, it]) => it.dropOnly && !(jog.inventario[id] > 0));
+  if (!pool.length) {
+    jog.moedas = (jog.moedas || 0) + 10000;
+    return '\n⚔️ A lendária tentou te dar um equipamento, mas você já tem TODOS — virou *10.000 moedas*!';
+  }
+  const [idEquip, equip] = sortearPorRaridade(pool, ([, it]) => it.raridade);
+  jog.inventario[idEquip] = (jog.inventario[idEquip] || 0) + 1;
+  const rotuloRaridade = { raro: 'RARO', epico: 'ÉPICO', lendario: 'LENDÁRIO', mitico: 'MÍTICO' }[equip.raridade] || 'RARO';
+  return `\n⚔️ *DROP DA LENDÁRIA!* Junto do ouro caiu um equipamento ${rotuloRaridade} de outro mundo: *${equip.emoji} ${equip.nome}*! Equipa com #equipar ${equip.nome.toLowerCase()} ⚔️`;
 }
 // DROPS aleatorios no #anomalia: 25% de chance de cair algo extra junto
 // (era 15% — com 93 itens no pool, item quase nunca caia: a faixa de
@@ -20915,6 +20936,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               } else { jogAn.moedas = (jogAn.moedas || 0) + 3000; extraLendAn = lojaLend.pets.includes(lendAn.pet) ? '\n🐾 Você já tinha esse pet — ganhou *3.000 moedas* no lugar!' : `\n🐾 Seu armazenamento de pets tá cheio (${limitePetsGuardados(jogAn)}/${limitePetsGuardados(jogAn)}) — ganhou *3.000 moedas* no lugar do pet!`; }
             }
             if (lendAn.item) { jogAn.inventario[lendAn.item] = (jogAn.inventario[lendAn.item] || 0) + (lendAn.itemQtd || 1); const itLend = LOJA_RPG[lendAn.item]; extraLendAn += `\n🎁 Você ganhou *${lendAn.itemQtd || 1}x ${itLend ? itLend.nome : lendAn.item}*!`; }
+            // 20% de dropar espada/equipamento drop-only junto da lendária.
+            extraLendAn += rolarDropEquipamentoLendaria(jogAn);
             const novasL = verificarInsigniasAnomalia(jogAn); somarCotaAnomalia(jogAn, moedasLendAn); salvarRpg(CAMINHO_RPG, RPG); if (novasL.length) avisoEntidadeAn += `\n🏅 *Nova insígnia:* ${novasL.join(', ')}`;
           } catch {}
           await responder(`🌀 *ANOMALIA DETECTADA* 🌀\n\n🌟 *${lendAn.titulo}* 🌟\n\n${lendAn.texto}\n\n🪙 Você ganhou *${moedasLendAn.toLocaleString('pt-BR')} moedas*!\n🌟 Você ganhou *${goldLendAn} Gold*!${extraLendAn}${avisoEntidadeAn}\n\n👻 Só 5% das anomalias são lendárias. Você é um sortudo amaldiçoado.`);
@@ -29154,6 +29177,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🌟⚔️ *ESPADA NA LENDÁRIA!* Agora a *anomalia lendária* tem *20% de chance (1 em 5)* de dropar junto uma *espada/equipamento drop-only* que você ainda não tem — sorteado ponderado por raridade, igual ao drop normal (raro cai mais, mítico é quase milagre). Achou o Portal Dourado? Pode sair de lá armado 👻' },
           { data: '2026-12-15', texto: '☠️🃏 *ARCANAS CURSED* chegaram em *#arcanas*! Cartas amaldiçoadas: *efeito negativo em você, efeito mais forte no inimigo*! *Pacto Carmesim* (260 mil): -12% do seu HP máximo, mas +18% de dano. *Espinhos do Abismo* (280 mil): você sofre +10% de dano, mas reflete 18% de todo golpe. *Fome do Vazio* (260 mil): sua cura vale 40% menos, mas inimigo com 35% ou menos de HP toma +40% de dano seu. *Sede Cega* (260 mil): -10% de crítico, mas rouba 10% de vida do dano. *Chaga Aberta* (250 mil): você sofre +8% de dano, mas a cura do inimigo é cortada em 50% e seu dano sobe +8%. Todas lendárias, valem no #chefe, nas #ondas e no PvP/arena — monta a build se tiver coragem 👻' },
           { data: '2026-12-15', texto: '✨🔁 *2 ARCANAS NOVAS* em *#arcanas*! *Arcana da Purificação* (épica, 180 mil): no começo de cada rodada da luta, *60% de chance de remover 1 efeito negativo* de você — veneno, queimadura, maldição, medo, congelamento, atordoamento... E a *Arcana do Retorno Maldito* (lendária, 300 mil): *35% de chance de refletir o efeito negativo de volta no inimigo* — o chefe sofre o próprio veneno/maldição/medo no seu lugar, e no PvP o enfraquecimento/atordoamento volta pra quem mandou! Valem no #chefe, nas #ondas e no PvP/arena 🃏' },
           { data: '2026-12-15', texto: '🃏✨ ARCANAS chegaram na anomalia! Cartas equipáveis de build (igual às variantes do Skullgirls, mas com efeitos próprios): compra com moedas em *#arcanas* e equipa até *3 de uma vez* com *#arcana <nome>* — valem no #chefe, nas #ondas e no PvP/arena! *Arcana da Ferida Aberta* corta a cura do inimigo em 50% (regeneração, dreno e rouba-vida dele valem metade!), *Coração Gigante* dá +12% de HP, *Fonte Viva* turbina sua cura, *Sede Eterna* rouba vida do golpe, *Casca Arcana* começa a luta com escudo, *Espelho Quebrado* reflete dano, *Olho do Executador* executa quem tá quase caindo e *Coroa da Fortuna* ajuda no farm de lendária. Monta sua build! 👻' },
