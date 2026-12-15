@@ -2211,6 +2211,13 @@ const ANOMALIAS = [
   '🔬 Uma explosão sacudiu o laboratório subterrâneo e uma garota de jaleco saiu da fumaça anotando tudo, feliz da vida: "funcionou... quase".',
   '🌹 Uma espadachim de máscara e capa passou pelos telhados caçando bandidos com estilo demais pra ser só uma vigilante.',
   '🧛 Numa igreja abandonada, uma caçadora de vampiros afiava a foice e rezava por uma rainha que ela mesma jurou matar.',
+  // 🌿 Frieren (Sousou no Frieren)
+  '🌿 Uma elfa de cabelo prateado dormia encostada numa árvore com um grimório aberto no colo. Ao lado, um baú com dentes tentava morder a cabeça dela.',
+  '🦋 Uma garota de cabelo roxo acordou a elfa puxando o cobertor, com cara de mãe brava: "Frieren-sama, já passou do meio-dia".',
+  '🪓 Um guerreiro gigante tremia segurando o machado diante de um dragão — e mesmo tremendo, não recuou um passo sequer.',
+  '🌸 Um campo de flores azuis se abriu no meio do nada, plantado por alguém que já se foi há muito tempo. O vento cheirava a despedida e a reencontro.',
+  '🗿 Uma estátua de herói sorria pra cidade que ele salvou há oitenta anos. Uma elfa parou diante dela e ficou olhando em silêncio por uma hora.',
+  '🍺 Um padre velho ria alto numa taverna, cercado de canecas vazias, contando de quando derrotou o Rei Demônio com os amigos.',
 ];
 
 // 🎄 Eventos de Natal (só aparecem durante o evento, até 25/12).
@@ -2544,6 +2551,11 @@ const ENIGMAS_ANOMALIA = [
   { texto: '🌙 Sou a primeira das Sete Sombras, uma elfa loira curada da possessão pelo próprio Shadow, e lidero a organização quando ele some. Quem sou eu? (The Eminence in Shadow)', respostas: ['alpha'], dica: 'É a primeira letra do alfabeto grego.' },
   { texto: '🏙️ Qual companhia vende chocolate, café e invenções de outro mundo, e financia o Shadow Garden sem ninguém desconfiar? (The Eminence in Shadow)', respostas: ['mitsugoshi', 'companhia mitsugoshi'], dica: 'Começa com Mitsu... e a Gamma é a presidente.' },
   { texto: '🐺 Qual das Sete Sombras é uma fera loba que caça pelo faro, obedece só ao Shadow e morde primeiro pra perguntar depois? (The Eminence in Shadow)', respostas: ['delta'], dica: 'É a quarta letra do alfabeto grego.' },
+  // 🌿 Frieren (Sousou no Frieren)
+  { texto: '🌿 Sou uma elfa maga de mais de mil anos, derrotei o Rei Demônio com o grupo do herói e só percebi o quanto ele importava depois que ele se foi. Quem sou eu? (Frieren)', respostas: ['frieren'], dica: 'Ela coleciona magias inúteis e dorme até tarde.' },
+  { texto: '✨ Qual magia de matar demônios, criada pelo Qual e depois aprimorada pelos humanos, virou a magia ofensiva comum de todo mago? (Frieren)', respostas: ['zoltraak'], dica: 'Começa com Z e a Fern conjura rapidíssimo.' },
+  { texto: '🧰 Qual baú de tesouro com dentes vive mordendo a cabeça da Frieren quando ela tenta abrir? (Frieren)', respostas: ['mimic', 'mímico', 'mimico', 'o mimic'], dica: 'É o monstro disfarçado de baú dos RPGs.' },
+  { texto: '🦋 Quem é a aprendiz humana da Frieren, que conjura Zoltraak mais rápido que qualquer mago vivo e acorda a mestra todo dia? (Frieren)', respostas: ['fern'], dica: 'O nome dela é uma planta, em inglês.' },
 ];
 const enigmasPendentes = new Map();
 
@@ -3805,6 +3817,16 @@ const ESCOLHAS_ANOMALIA = [
     { texto: 'Numa câmara selada, uma garota dorme dentro de um cristal gigante há séculos — a bruxa da calamidade, dizem os cultistas de joelhos.', opcoes: ['🌌 Chegar perto do cristal', '☠️ Espiar os cultistas de joelhos'] },
     { texto: 'O cristal rachou. A magia da calamidade vazou pelo santuário e um vulto negro apareceu entre você e ela, espada erguida, sem dizer uma palavra.', opcoes: ['🌑 Ficar atrás do vulto negro', '🏃 Fugir pelas escadas'] },
   ] },
+  { titulo: '🏰 *O EXAME DE MAGO DE PRIMEIRA CLASSE* — Frieren', passos: [
+    { texto: 'Você entrou nas ruínas do exame da Associação Continental de Magia: corredores de pedra, armadilhas antigas e outros magos disputando a mesma vaga. Uma elfa de cabelo prateado examina um baú suspeito no canto.', opcoes: ['🧰 Abrir o baú suspeito', '🌿 Seguir a elfa de cabelo prateado'] },
+    { texto: 'Um clone perfeito de você surgiu no corredor, com a mesma mana e os mesmos feitiços. Atrás dele, uma garota de cabelo roxo já está conjurando sem parar.', opcoes: ['✨ Encarar seu clone de frente', '🦋 Lutar ao lado da garota de cabelo roxo'] },
+    { texto: 'Na câmara final, a maga mais antiga do mundo te observa sem piscar, pesando sua mana como quem pesa uma moeda. A porta da aprovação tá logo atrás dela.', opcoes: ['🌿 Mostrar sua mana de verdade', '🚪 Tentar passar sem ser notado'] },
+  ] },
+  { titulo: '🌸 *O CAMPO DE FLORES DO HIMMEL* — Frieren', passos: [
+    { texto: 'Você chegou a uma vila fria do norte procurando a flor azul da terra natal do herói. Um velho jardineiro aponta pra colina onde as flores nunca vingaram.', opcoes: ['🌸 Subir a colina das flores', '🗿 Visitar a estátua do herói'] },
+    { texto: 'Na colina, uma elfa ajoelhada testava magias de flores uma atrás da outra, paciente como quem tem mil anos. O céu ameaçava neve.', opcoes: ['🌿 Ajudar a elfa a testar as magias', '❄️ Procurar abrigo da neve'] },
+    { texto: 'Ao amanhecer, a colina inteira amanheceu azul: flores até onde a vista alcança, iguais às da terra natal dele. A elfa sorriu um sorriso de quem finalmente entendeu.', opcoes: ['🌸 Colher uma flor azul', '🌿 Ficar olhando o campo com ela'] },
+  ] },
 ];
 
 // 🎄 Labirintos de Natal (só aparecem durante o evento, até 25/12).
@@ -4211,6 +4233,12 @@ const EFEITOS_CURSED = [
   { nome: '🎩 Fios do John Smith', texto: 'Fios invisíveis de slime cortaram a bolsa de um banqueiro corrupto bem no seu caminho. O Gold caiu no seu bolso, sem rastro.', tipo: 'ganha', acao: 'gold', valor: 2400 },
   { nome: '🧪 Elixir da Eta', texto: 'A inventora do Shadow Garden te deu um elixir experimental pra testar. Você sobreviveu — e saiu de lá com poções de brinde.', tipo: 'ganha', acao: 'pocao', valor: 2 },
   { nome: '🦊 Nevasca da Yukime', texto: 'A raposa da Cidade Sem Lei cobrou o preço dos segredos que te contou: uma nevasca te cercou e as moedas congelaram no caminho.', tipo: 'perde', valor: 1500 },
+  // 🌿 Frieren (Sousou no Frieren)
+  { nome: '📖 Grimório de Magia Inútil', texto: 'Você achou um grimório com a magia de fazer um campo de flores. Inútil pra batalha — mas um colecionador pagou uma fortuna por ele.', tipo: 'ganha', valor: 2400 },
+  { nome: '✨ Zoltraak Aprimorado', texto: 'Você estudou o feitiço por uma tarde inteira, do jeito que a Frieren faria. A magia residual ficou correndo nas suas veias.', tipo: 'ganha', acao: 'xp', valor: 450 },
+  { nome: '🕊️ Bênção da Deusa', texto: 'Um padre velho e risonho te abençoou na estrada e ainda enfiou poções na sua mochila "pra viagem".', tipo: 'ganha', acao: 'pocao', valor: 2 },
+  { nome: '☠️ Maldição do Qual', texto: 'A magia de matar do Ancião da Corrupção te alcançou de raspão: o corpo inteiro pesou como pedra antes de você se livrar dela.', tipo: 'perde', acao: 'dano', valor: 1 },
+  { nome: '🧰 Mordida do Mimic', texto: 'Era um baú de tesouro perfeito, brilhando no escuro. Era um Mimic. Ele mordeu sua cabeça e fugiu com suas moedas.', tipo: 'perde', valor: 1800 },
 ];
 const maldicoesAtivas = new Map();
 const enigmasGrupo = new Map();
@@ -4578,6 +4606,9 @@ const CHEFES_ANOMALIA = [
   { nome: '🌌 Aurora, a Bruxa da Calamidade', hp: 230, danoMin: 16, danoMax: 33, premioMoedas: 26000, premioGold: 3400, titulo: '💥 Quem Sobreviveu à Calamidade', nivel: 13, semFuga: true, amaldicoado: true },
   { nome: '🧛 Elisabeth, a Rainha Vampira', hp: 205, danoMin: 15, danoMax: 30, premioMoedas: 23000, premioGold: 2900, titulo: '🌕 Quem Sobreviveu à Lua Vermelha', nivel: 12, amaldicoado: true },
   { nome: '👑 Mordred, o Cavaleiro da Távola Redonda', hp: 228, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3300, titulo: '☠️ Quem Quebrou a Távola do Culto', nivel: 13, semFuga: true, amaldicoado: true },
+  // 🌿 Frieren (Sousou no Frieren)
+  { nome: '☠️ Qual, o Ancião da Corrupção', hp: 190, danoMin: 14, danoMax: 29, premioMoedas: 20000, premioGold: 2500, titulo: '✨ Quem Sobreviveu ao Zoltraak', nivel: 11, amaldicoado: true },
+  { nome: '⚖️ Aura, a Guillotine', hp: 228, danoMin: 16, danoMax: 32, premioMoedas: 25500, premioGold: 3300, titulo: '⚖️ Quem Pesou Mais que a Aura', nivel: 13, semFuga: true, amaldicoado: true },
 ];
 const chefesAnomalia = new Map();
 
@@ -4640,7 +4671,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
 // vezes). escala adapta o dano ao tamanho da batalha (chefe mundial/boss).
 function ataquePetsBatalha(jog, escala = 1) {
   const baseRaridade = { comum: 4, incomum: 6, raro: 8, epico: 11, lendario: 16, mitico: 20 };
-  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17 };
+  const especial = { xeno: 10, haruzinho: 12, dino: 18, 'mini-sants': 22, 'sombra-eterna': 25, pochita: 14, ranga: 15, baskerville: 17, mahoraga: 18, gamabunta: 16, kurama: 19, 'delta-loba': 15, 'yukime-raposa': 15, 'victoria-cacadora': 17, mimic: 14 };
   const detalhes = [];
   try {
     for (const id of petsAtivosAnomalia(jog).slice(0, 3)) {
@@ -4970,6 +5001,7 @@ const HABILIDADES_PET_BATALHA = {
   'nu-sombra': { nome: '🕵️‍♀️ Sombra da Espiã', desc: 'some nas sombras e te tira do golpe do chefe; enigmas +3.500' },
   'yukime-raposa': { nome: '🦊 Nevasca da Yukime', desc: 'dano de gelo que pode congelar o chefe e apaga queimadura; +14% final bom' },
   'victoria-cacadora': { nome: '🧛 Foice da Caçadora', desc: 'corta em área quebrando escudo e mortos invocados; escapes +9.000' },
+  'mimic': { nome: '🧰 Mordida do Mimic', desc: 'crava os dentes no chefe e pode travar o ataque dele; enigmas +4.000' },
 };
 function esquivaPetsBatalha(jog) {
   const chances = { morcego: 0.20, seek: 0.25, enderman: 0.20, bullet: 0.15, ranga: 0.15, hawk: 0.10, pakkun: 0.15, 'nu-sombra': 0.15 };
@@ -5044,6 +5076,7 @@ function habilidadePetsRodada(jog, estado, luta) {
       else if (luta.atacou && hpBoss > 0 && id === 'delta-loba' && rolar(0.45)) { estado.chefeDot = { dano: danoExtra(11), turnos: 3, nome: 'As garras da sua Delta', icone: '🐺' }; texto += `\n🐺 *Faro da Fera!* Sua Delta farejou a presa e rasgou o chefe com as garras (*-${estado.chefeDot.dano} HP*/rodada de sangramento)!`; }
       else if (luta.atacou && hpBoss > 0 && id === 'yukime-raposa' && rolar(0.45)) { const d = danoExtra(18); hpBoss -= d; texto += `\n🦊 *Nevasca da Yukime!* Sua Yukime soltou a nevasca no chefe: *-${d} HP*!`; if (Math.random() < 0.25) { estado.chefePerdeTurno = true; texto += ' E o chefe congelou — vai perder o ataque!'; } if (estado.efeitos.queimadura) { delete estado.efeitos.queimadura; texto += ' A neve apagou sua queimadura!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'victoria-cacadora' && rolar(0.45)) { const d = danoExtra(22); let restoV = d; if ((estado.minionsHp || 0) > 0) { const a = Math.min(estado.minionsHp, restoV); estado.minionsHp -= a; restoV -= a; if (!estado.minionsHp) estado.minionsQtd = 0; } if (restoV > 0 && escudo > 0) { const a = Math.min(escudo, restoV); escudo -= a; restoV -= a; } hpBoss -= restoV; texto += `\n🧛 *Foice da Caçadora!* Sua Victoria girou a foice em área: *${d}* de dano quebrando escudo/mortos e o chefe!`; }
+      else if (luta.atacou && hpBoss > 0 && id === 'mimic' && rolar(0.45)) { const d = danoExtra(17); hpBoss -= d; texto += `\n🧰 *Mordida do Mimic!* Seu Mimic abriu a tampa cheia de dentes e cravou no chefe: *-${d} HP*!`; if (Math.random() < 0.25) { estado.chefePerdeTurno = true; texto += ' E ele não soltou — o chefe vai perder o ataque tentando se livrar!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'mahoraga' && rolar(0.45)) { const d = danoExtra(22); hpBoss -= d; texto += `\n☸️ *Roda da Adaptação!* A roda do seu Mahoraga girou e ele se adaptou ao chefe: *-${d} HP*!`; const efMah = Object.keys(estado.efeitos || {})[0]; if (efMah) { delete estado.efeitos[efMah]; texto += ' E a adaptação limpou seu efeito negativo!'; } }
       else if (luta.atacou && hpBoss > 0 && id === 'demonio-fome' && rolar(0.45)) { const d = danoExtra(16); hpBoss -= d; const c = Math.round(d * 0.75); hpJog = Math.min(hpJogMax, hpJog + c); texto += `\n😈 *Fome!* Seu Demônio da Fome mordeu o chefe (*-${d} HP*) e te curou com o sangue dele (*+${c} HP*)!`; }
     }
@@ -10187,6 +10220,7 @@ const PROMPTS_PETS = {
   'nu-sombra': 'a cute anime maid spy girl with brown hair in a black and white maid outfit holding a tray, sly smile, dark fantasy digital painting',
   'yukime-raposa': 'a beautiful fox spirit woman with white fox ears and tail wearing an elegant kimono in falling snow, anime dark fantasy digital painting',
   'victoria-cacadora': 'a fierce anime vampire huntress girl with long hair holding a large scythe in a dark gothic church, moonlight, dark fantasy digital painting',
+  'mimic': 'a cute treasure chest mimic monster with big teeth and a long tongue, wooden chest with gold trim and tiny legs, anime dark fantasy digital painting, no human',
 };
 async function imagemPet(id) {
   try {
@@ -10619,6 +10653,7 @@ const AURAS = {
   cosmica: { nome: '🌌 Aura Cósmica', preco: 300000, desc: '+10% de final bom, +15 de dano no chefe, enigmas +800 e +1% de lendária', finalBom: 0.10, danoChefe: 15, enigma: 800, lendaria: 0.01 },
   'chakra-kurama': { nome: '🦊 Aura do Chakra da Kurama', preco: 250000, desc: '+18 de dano no chefe/ondas, +6% de final bom e enigmas +600 — nove caudas de chakra laranja queimando atrás de você (Naruto Shippuden)', finalBom: 0.06, danoChefe: 18, enigma: 600 },
   'eminencia-sombra': { nome: '🌑 Aura da Eminência da Sombra', preco: 275000, desc: '+20 de dano no chefe/ondas, +8% de final bom e enigmas +400 — um manto de trevas viva atrás de você, igual ao Shadow (The Eminence in Shadow)', finalBom: 0.08, danoChefe: 20, enigma: 400 },
+  'mil-anos': { nome: '🌿 Aura dos Mil Anos', preco: 260000, desc: '+12 de dano no chefe/ondas, +8% de final bom e enigmas +900 — uma mana tão antiga e suprimida que parece fraca... até ela parar de se esconder, igual à Frieren (Frieren)', finalBom: 0.08, danoChefe: 12, enigma: 900 },
   'monarca-sombras': { nome: '🖤 Aura do Monarca das Sombras', preco: 400000, desc: '+25 de dano no chefe/ondas, +12% de final bom, enigmas +1.200 e +2% de lendária — sua sombra se levanta atrás de você (soldados do Necromante batem 30% mais forte com ela)', finalBom: 0.12, danoChefe: 25, enigma: 1200, lendaria: 0.02 },
 };
 function auraAtiva(jog) { return (jog && jog.auraAtiva && AURAS[jog.auraAtiva]) ? AURAS[jog.auraAtiva] : null; }
@@ -10671,6 +10706,7 @@ const LOJA_ANOMALIA = [
   { id: 'nu-sombra', cat: 'Pets', nome: '🕵️‍♀️ Nu, a Espiã da Mitsugoshi', preco: 140000, raridade: 'raro', desc: '🐾 PET ANIME (The Eminence in Shadow): a espiã que serve café de dia e coleta segredos de noite. Enigmas dão +3.500 moedas e na batalha ela te tira do golpe do chefe sumindo nas sombras. Ela já sabe o que você vai fazer antes de você.', uso: 'passivo' },
   { id: 'yukime-raposa', cat: 'Pets', nome: '🦊 Yukime, a Raposa da Neve', preco: 235000, raridade: 'epico', desc: '🐾 PET ANIME (The Eminence in Shadow): a raposa de quimono que manda na Cidade Sem Lei com sorriso e nevasca. +14% de final bom no labirinto, ataca chefe/ondas (+15) e na batalha solta a Nevasca da Yukime: dano de gelo que pode congelar o chefe. Segredo com ela tem preço.', uso: 'passivo' },
   { id: 'victoria-cacadora', cat: 'Pets', nome: '🧛 Victoria, a Caçadora de Vampiros', preco: 380000, raridade: 'lendario', desc: '🐾 PET ANIME (The Eminence in Shadow): a caçadora que jurou matar a própria rainha vampira. Escapes +9.000 moedas, ataca chefe/ondas (+17) e na batalha a Foice da Caçadora corta em área, quebrando escudo e mortos invocados. Fé nela é uma arma.', uso: 'passivo' },
+  { id: 'mimic', cat: 'Pets', nome: '🧰 Mimic, o Baú Faminto', preco: 220000, raridade: 'epico', desc: '🐾 PET ANIME (Frieren): o baú com dentes que vive mordendo a cabeça da Frieren. Enigmas dão +4.000 moedas (ele guarda grimórios lá dentro), ataca chefe/ondas (+14) e na batalha a Mordida do Mimic crava os dentes no chefe e pode travar o ataque dele. Não abre ele sem olhar duas vezes.', uso: 'passivo' },
   { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
   { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
@@ -12092,7 +12128,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Ceifador pra executar chefe com HP baixo); os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe e a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance.');
     }
     if (topicos.enigma || topicos.combo) {
-      linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo, Mini Sants +8.000; classe Misaki (+30%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha somam fixo; aura Arco-Íris +1.000. Amuleto da Lua dá 4 tentativas em vez de 3.');
+      linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo, Mini Sants +8.000; classe Misaki (+30%), Frieren (+20%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha/Mimic somam fixo; aura Arco-Íris +1.000 ou Aura dos Mil Anos +900. Amuleto da Lua dá 4 tentativas em vez de 3.');
     }
     if (topicos.labirinto || topicos.combo) {
       linhas.push('COMBO LABIRINTO/FINAL BOM: Lâmina da Entidade +50% de final bom, Sombra Eterna +30%, Mini Sants +25%, Pyramid Head +25%, Entidade dos Backrooms +20%; aura das Trevas do Haru/Cósmica; Machado do Carrasco +20%. Escape dos Backrooms paga mais com Coroa do Rei (+40.000), Sombra Eterna (+15.000) e Mini Sants (+12.000).');
@@ -18390,6 +18426,7 @@ async function iniciar() {
             if (temPetAtivoAnomalia(jogEn, 'mokke')) premio += Math.round(bonusPetAnomalia(jogEn, 'mokke', 2000));
             if (temPetAtivoAnomalia(jogEn, 'pakkun')) premio += Math.round(bonusPetAnomalia(jogEn, 'pakkun', 2500));
             if (temPetAtivoAnomalia(jogEn, 'nu-sombra')) premio += Math.round(bonusPetAnomalia(jogEn, 'nu-sombra', 3500));
+            if (temPetAtivoAnomalia(jogEn, 'mimic')) premio += Math.round(bonusPetAnomalia(jogEn, 'mimic', 4000));
             if (temPetAtivoAnomalia(jogEn, 'pavao')) premio += Math.round(bonusPetAnomalia(jogEn, 'pavao', 4000));
             if (temPetAtivoAnomalia(jogEn, 'polvo')) premio += Math.round(bonusPetAnomalia(jogEn, 'polvo', 2500));
             if (temPetAtivoAnomalia(jogEn, 'sombra-eterna')) { premio += Math.round(bonusPetAnomalia(jogEn, 'sombra-eterna', 10000)); notaMaldEn += `\n👤 Sua *Sombra Eterna* sussurrou a resposta: +10.000 moedas!`; }
@@ -28459,6 +28496,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '🌿✨ FRIEREN chegou na anomalia! Classes novas no #rolarclasse: Kanne, Lawine, Stark (o Guerreiro Medroso), Fern (Zoltraak Rápido!), Flamme LENDÁRIA e *Frieren, a Maga de Mil Anos, MÍTICA* — análise de mil anos: anula maldição, enigma turbinado e Zoltraak aprimorado! Armas drop novas: Machado do Stark, Cajado da Fern, *Cajado da Frieren*, Traje de Maga Élfica e Brincos Vermelhos — pet novo *Mimic, o Baú Faminto* na #lojaanomalia (enigmas +4.000 e mordida que trava o chefe!), *Aura dos Mil Anos* em #auras e chefes *Qual, o Ancião da Corrupção* e *Aura, a Guillotine* no #chefe e nas #ondas! Acontecimentos, enigmas, labirintos do Exame de Mago e do Campo de Flores do Himmel e cursed novos 🌸' },
           { data: '2026-12-15', texto: '⚖️🔥 *BUFFS DE BALANCEAMENTO!* Três classes que estavam fracas pra raridade ficaram mais fortes: *Guardião da Chama* (raro) ataque *14 → 18*; *Mugino Shizuri* (épica) HP *130 → 142*, defesa *7 → 8* e *+5% de crítico* com a precisão do Meltdowner; e o *Rei Amaldiçoado* (lendário) agora, além de sofrer *25%* menos dano, *reflete 15%* do dano recebido e causa *+8% de dano* — a coroa cobra de quem toca no rei 👑' },
           { data: '2026-12-15', texto: '💀 *Ceifador* ganhou poder novo! Além da *Colheita Final* (inimigo com 25% ou menos de HP toma *+50% de dano*), ele agora tem a *Foice da Alma*: cada golpe mira o fio que prende a alma ao corpo, *+8% de chance de crítico*! E a PASSIVA *Manto da Morte*: quem já é a própria morte não teme maldição — *20% de chance de anular* efeito negativo do chefe e efeito cursed antes de encostar nele 👻' },
           { data: '2026-12-15', texto: '👑⚫ *Monarca das Sombras* e *Accelerator* ganharam poder novo! O Necromante agora tem o *Domínio do Monarca*: 25% de chance por rodada do marechal das sombras golpear junto e os soldados causarem *+50% de dano* naquela rodada! E o Accelerator ganhou a PASSIVA *Campo Vetorial Automático*: o cálculo roda sozinho — *25% de chance de anular* efeito negativo do chefe e efeito cursed antes de encostar nele 👻' },
