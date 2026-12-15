@@ -8076,7 +8076,7 @@ function textoMeusPets(jog) {
   else guardados.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕 Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
   linhas.push('', '✅ Ativar um guardado: #ativarpet <nº ou nome> · 💤 Desativar um em uso: #desativarpet <nº ou nome>');
   linhas.push('🛒 Comprar mais: #lojaanomalia (só o efeito dos 3 em uso vale!)');
-  if (limitePetsGuardados(jog) < 20) linhas.push('🏠 Quer caber 20 pets no total? Compra a *Casinha Ampliada da Matilha* na #lojaanomalia (500.000 moedas).');
+  if (limitePetsGuardados(jog) < 20) linhas.push('🏠 Quer caber 20 pets no total? Compra a *Casinha Ampliada da Matilha* na #lojaanomalia (250.000 moedas).');
   return linhas.join('\n');
 }
 // Imagem de verdade de cada pet: arte tematica gerada 1x e guardada em cache no disco.
@@ -8467,7 +8467,7 @@ function textoMinhasClasses(jog) {
     guardadas.forEach((id, i) => { const c = CLASSES_RPG[id]; linhas.push(`${i + 1}. ${c.emoji} *${c.nome}* 〔${textoRaridade(c.raridade)}〕${c.natal ? ' 🎄' : ''}`); });
   }
   linhas.push('', '🔄 Trocar: #trocarclasse <nº ou nome> · 🗑️ Descartar: #descartarclasse <nº ou nome>');
-  if (limiteClassesGuardadas(jog) < 15) linhas.push('📚 Quer guardar 15 classes? Compra o *Grimório de Classes Eternas* na #lojaanomalia (500.000 moedas).');
+  if (limiteClassesGuardadas(jog) < 15) linhas.push('📚 Quer guardar 15 classes? Compra o *Grimório de Classes Eternas* na #lojaanomalia (250.000 moedas).');
   return linhas.join('\n');
 }
 const INSIGNIAS_ANOMALIA = [
@@ -8578,8 +8578,8 @@ const LOJA_ANOMALIA = [
   { id: 'lanterna-aw', cat: 'Armas', nome: '🔦 Lanterna de Alan Wake', preco: 125000, raridade: 'raro', desc: 'Arma de luz (Alan Wake): +10 de dano no chefe e dano dobrado no escudo da Presença Sombria.', uso: 'passivo' },
   { id: 'emf', cat: 'Amuletos', nome: '📻 Leitor EMF', preco: 100000, raridade: 'raro', desc: 'Amuleto (Phasmophobia): +15% de chance de achar evidência na investigação.', uso: 'passivo' },
   { id: 'shiny-charm', cat: 'Amuletos', nome: '🌟 Shiny Charm', preco: 150000, raridade: 'epico', desc: 'Amuleto (Pokémon): chance de pet Shiny sobe de 5% para 15% pra sempre.', uso: 'passivo' },
-  { id: 'casinha-pets', cat: 'Amuletos', nome: '🏠 Casinha Ampliada da Matilha', preco: 500000, raridade: 'lendario', desc: 'SLOT DE PETS AMPLIADO: seu total de pets sobe de 10 pra 20 pra sempre! Coleciona a matilha inteira sem vender ninguém. (Em uso continuam 3 — só o efeito dos 3 em uso vale.)', uso: 'passivo' },
-  { id: 'grimorio-classes', cat: 'Amuletos', nome: '📚 Grimório de Classes Eternas', preco: 500000, raridade: 'lendario', desc: 'SLOT DE CLASSES AMPLIADO: suas classes guardadas sobem de 5 pra 15 pra sempre! Guarda as míticas e as de Natal sem jogar nenhuma fora. Vê em #minhasclasses.', uso: 'passivo' },
+  { id: 'casinha-pets', cat: 'Amuletos', nome: '🏠 Casinha Ampliada da Matilha', preco: 250000, raridade: 'lendario', desc: 'SLOT DE PETS AMPLIADO: seu total de pets sobe de 10 pra 20 pra sempre! Coleciona a matilha inteira sem vender ninguém. (Em uso continuam 3 — só o efeito dos 3 em uso vale.)', uso: 'passivo' },
+  { id: 'grimorio-classes', cat: 'Amuletos', nome: '📚 Grimório de Classes Eternas', preco: 250000, raridade: 'lendario', desc: 'SLOT DE CLASSES AMPLIADO: suas classes guardadas sobem de 5 pra 15 pra sempre! Guarda as míticas e as de Natal sem jogar nenhuma fora. Vê em #minhasclasses.', uso: 'passivo' },
   { id: 'faca', cat: 'Armas', nome: '🔪 Faca Amaldiçoada', preco: 50000, raridade: 'comum', desc: '+15% de final bom no labirinto.', uso: 'passivo' },
   { id: 'machado', cat: 'Armas', nome: '🪓 Machado do Carrasco', preco: 100000, raridade: 'raro', desc: 'RARO: +20% de final bom no labirinto.', uso: 'passivo' },
   { id: 'espingarda', cat: 'Armas', nome: '🔫 Espingarda de Sal', preco: 175000, raridade: 'epico', desc: 'EXCLUSIVA (3+ escapes): a entidade nunca te rouba.', uso: 'passivo' },
@@ -8769,7 +8769,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
     if (citados.length) linhas.push(`ITENS CITADOS NA PERGUNTA (dados reais):\n${[...new Set(citados)].slice(0, 4).join('\n')}`);
     if (topicos.pet || geral) {
       const pets = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets').sort((a, b) => b.preco - a.preco);
-      linhas.push(`PETS (os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total (20 com a 🏠 Casinha Ampliada da Matilha, 500.000 moedas na #lojaanomalia), SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível; os 3 em uso ATACAM JUNTO em toda batalha — #ondas, #chefe, chefe mundial (#bater), dungeon, boss e duelo PvP — com dano próprio por raridade/nível/shiny, mostrado na mensagem da luta):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}`);
+      linhas.push(`PETS (os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total (20 com a 🏠 Casinha Ampliada da Matilha, 250.000 moedas na #lojaanomalia), SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível; os 3 em uso ATACAM JUNTO em toda batalha — #ondas, #chefe, chefe mundial (#bater), dungeon, boss e duelo PvP — com dano próprio por raridade/nível/shiny, mostrado na mensagem da luta):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}`);
       if (orcamento) {
         const cabem = pets.filter((p) => p.preco <= orcamento && !petsQueTem.has(p.id));
         const proximo = [...pets].reverse().find((p) => p.preco > orcamento && !petsQueTem.has(p.id));
@@ -8787,7 +8787,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt)
       const classes = Object.values(CLASSES_RPG).filter((c) => !c.natal || (new Date().getMonth() === 11 && new Date().getDate() <= 25))
         .sort((a, b) => (rank[b.raridade] - rank[a.raridade]) || ((b.hp + b.ataque * 4 + b.defesa * 4 + b.critico * 2) - (a.hp + a.ataque * 4 + a.defesa * 4 + a.critico * 2)))
         .slice(0, 7);
-      linhas.push(`CLASSES (só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis se não tem classe, depois 25.000 moedas por rolê, sem escolher qual vem; dá pra guardar até 5 em #minhasclasses (15 com o 📚 Grimório de Classes Eternas, 500.000 moedas na #lojaanomalia); classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}`);
+      linhas.push(`CLASSES (só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis se não tem classe, depois 25.000 moedas por rolê, sem escolher qual vem; dá pra guardar até 5 em #minhasclasses (15 com o 📚 Grimório de Classes Eternas, 250.000 moedas na #lojaanomalia); classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}`);
     }
     const secaoEquip = (tipo, titulo) => {
       const todos = Object.entries(LOJA_RPG).filter(([, i]) => i.tipo === tipo);
@@ -23919,7 +23919,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
-          { data: '2026-12-14', texto: '🏠📚 SLOT AMPLIADO na #lojaanomalia! *Casinha Ampliada da Matilha* (500.000 moedas): total de pets de 10 pra *20*! E *Grimório de Classes Eternas* (500.000 moedas): classes guardadas de 5 pra *15*! Pra sempre, sem vender pet nem jogar classe fora 👻' },
+          { data: '2026-12-14', texto: '🏠📚 SLOT AMPLIADO na #lojaanomalia! *Casinha Ampliada da Matilha* (250.000 moedas): total de pets de 10 pra *20*! E *Grimório de Classes Eternas* (250.000 moedas): classes guardadas de 5 pra *15*! Pra sempre, sem vender pet nem jogar classe fora 👻' },
           { data: '2026-12-14', texto: '🌟 Gold valendo de verdade! Prêmios de Gold subiram: chefe 1.000–3.500, lendária 500–2.000, ondas pagando bem mais, missões e daily maiores — e o saldo agora conta certinho no número e no LID, com cofre no #gold' },
           { data: '2026-12-14', texto: '🎣⛏️ #pescar e #minerar REBALANCEADOS! Agora peixe e minério vêm por RARIDADE: comum, incomum, raro, épico, lendário, mítico e até ESPECIAL (Peixe Lanterna Dourada da Sants e Coração de Dragão de Ouro valendo até 315.000 moedas + Gold)! Prêmios bem maiores, proporcionais aos preços de hoje 👻' },
           { data: '2026-12-14', texto: '🏮 PET MÍTICO novo na #lojaanomalia: *Mini Sants* (650.000 moedas)! Uma mini eu com a lanterninha te seguindo: +25% de final bom, enigmas +8.000, escapes +12.000, +4% lendária, +12 XP por anomalia, drop 22%, anula maldição, espanta entidade e na batalha a luz da lanterninha cega o chefe, te cura e limpa efeito negativo 👻💜' },
