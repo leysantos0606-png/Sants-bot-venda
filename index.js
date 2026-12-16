@@ -15736,6 +15736,11 @@ const ultimoAvisoCooldown = new Map();
 // Conversa com IA: últimas mensagens por pessoa/conversa, só em memória.
 // Não salva conversa em arquivo; ao reiniciar, a Sants esquece o assunto.
 const historicoIA = new Map();
+// Memória curta do grupo: últimas falas de todo mundo (mesmo as que não
+// chamaram a Sants), só em memória e por poucas horas. Sem isso ela só
+// lembrava das trocas em que respondeu e perdia o fio do que o povo
+// estava falando entre uma resposta e outra (Lucas, 2026-12-16).
+const memoriaCurtaGrupo = new Map();
 const nomesRecentes = new Map();
 const nomesPorJid = new Map();
 // Nomes aprendidos das mensagens (pushName) persistidos: sem isso o
@@ -16615,6 +16620,96 @@ function ehPerguntaParaSants(textoUsuario = '') {
   ];
   return padroes.some((re) => re.test(t));
 }
+// Registra uma fala recente do grupo na memória curta. Comando não entra
+// (é ruído de sistema, não assunto); mídia sem legenda entra como marcador
+// pra sequência fazer sentido ("mandou figurinha" -> "os dois").
+function registrarMemoriaCurtaGrupo(chatId, msg, remetente, nome, texto) {
+  try {
+    if (!chatId || !String(chatId).endsWith('@g.us')) return;
+    let fala = String(texto || '').replace(/\s+/g, ' ').trim();
+    if (fala.startsWith(PREFIXO) || /^\[(HARU|SANTS)-/.test(fala)) return;
+    if (!fala) {
+      const m = msg?.message || {};
+      fala = m.stickerMessage ? '[mandou uma figurinha]'
+        : m.audioMessage ? '[mandou um áudio]'
+        : m.imageMessage ? '[mandou uma foto]'
+        : m.videoMessage ? '[mandou um vídeo]'
+        : '';
+      if (!fala) return;
+    }
+    const agora = Date.now();
+    const lista = (memoriaCurtaGrupo.get(chatId) || [])
+      .filter((e) => agora - e.quando < 3 * 60 * 60 * 1000 && e.id !== msg?.key?.id);
+    lista.push({
+      id: msg?.key?.id || `${agora}-${Math.random()}`,
+      quando: agora,
+      quem: String(nome || nomesPorJid.get(remetente) || 'alguém').slice(0, 40),
+      texto: fala.slice(0, 300),
+    });
+    memoriaCurtaGrupo.set(chatId, lista.slice(-30));
+    if (memoriaCurtaGrupo.size > 100) {
+      const maisAntiga = [...memoriaCurtaGrupo.entries()]
+        .sort((a, b) => (a[1].at(-1)?.quando || 0) - (b[1].at(-1)?.quando || 0))[0]?.[0];
+      if (maisAntiga && maisAntiga !== chatId) memoriaCurtaGrupo.delete(maisAntiga);
+    }
+  } catch {}
+}
+// Resposta curta que só faz sentido pelo fio ("os dois", "esse", "sim",
+// "ain sabia", "o primeiro"): sem amarrar no antecedente, a IA perguntava
+// "os dois o quê?" mesmo tendo acabado de dar as duas opções (print do
+// Lucas, 2026-12-16).
+function respostaCurtaDependente(textoUsuario = '') {
+  const limpo = String(textoUsuario || '')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[.!?…]+$/, '');
+  if (!limpo || limpo.split(' ').length > 6) return false;
+  return /^(os dois|as duas|ambos|ambas|tudo isso|isso|esse|essa|esses|essas|ele|ela|eles|elas|sim|nao|e|foi|era|tambem|o primeiro|a primeira|o segundo|a segunda|primeiro|segundo|ain sabia|eu sabia|sabia|serio|aham|pois e|exatamente|isso ai|esse ai|essa ai|o outro|a outra|nenhum|nenhuma|qualquer um|tanto faz|kkkk+|haha+|rsrs+)$/.test(limpo)
+    || /\b(os dois|as duas|ambos|ambas|esse ai|essa ai|isso ai)\b/.test(limpo);
+}
+// Fio da conversa montado e colado DEPOIS da mensagem atual: últimas
+// trocas com ela + falas recentes do grupo que ela só ouviu, em ordem,
+// com quem falou. É a memória curta que resolve pronome e resposta
+// elíptica sem ela fingir que não sabe do que estão falando.
+function textoFioConversa({ historico = [], chatId = '', msgAtualId = null, textoUsuario = '' } = {}) {
+  const normFio = (s) => String(s || '').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const eventos = [];
+  (historico || []).slice(-12).forEach((m, i) => {
+    const conteudo = String(m?.content || '').replace(/\s+/g, ' ').trim();
+    if (!conteudo) return;
+    eventos.push({
+      quando: Number(m.quando) || 0,
+      ordem: i,
+      linha: m.role === 'assistant' ? `Sants: ${conteudo.slice(0, 260)}` : conteudo.slice(0, 260),
+      busca: normFio(conteudo),
+    });
+  });
+  const agora = Date.now();
+  const ambiente = (memoriaCurtaGrupo.get(chatId) || [])
+    .filter((e) => agora - e.quando < 3 * 60 * 60 * 1000 && e.id !== msgAtualId);
+  ambiente.forEach((e, i) => {
+    const busca = normFio(e.texto);
+    // Fala que já virou troca com ela está no histórico; não duplica.
+    const duplicada = busca.length >= 3 && eventos.some((ev) => ev.busca.includes(busca)
+      && (!ev.quando || Math.abs(ev.quando - e.quando) < 10 * 60 * 1000));
+    if (duplicada) return;
+    eventos.push({
+      quando: e.quando,
+      ordem: 100 + i,
+      linha: `${e.quem}: ${e.texto.slice(0, 260)}`,
+      busca,
+    });
+  });
+  if (!eventos.length) return '';
+  eventos.sort((a, b) => (a.quando - b.quando) || (a.ordem - b.ordem));
+  const linhas = eventos.slice(-14).map((e) => `- ${e.linha}`).join('\n');
+  const curta = respostaCurtaDependente(textoUsuario);
+  return `\n[FIO DA CONVERSA — memória curta, em ordem (inclui falas do grupo que você só ouviu, sem responder):\n${linhas}\nA mensagem atual CONTINUA esse fio, salvo se a pessoa mudar de assunto de forma clara. Resolva pronome e resposta curta pelo antecedente mais recente: "isso/esse/ele/ela/os dois/sim/não/o primeiro/ain sabia" apontam pra pergunta, opção ou assunto imediatamente anterior — inclusive pra pergunta que VOCÊ acabou de fazer. Se você perguntou "X ou Y?" e responderam "os dois", a pessoa quis dizer que AS DUAS opções valem: aceite e reaja a isso, sem perguntar "os dois o quê?", sem repetir a pergunta e sem fingir que não sabe do que estão falando. Só peça esclarecimento se realmente não houver antecedente no fio.${curta ? ' ATENÇÃO: a mensagem atual é uma resposta curta dependente do fio — a sua resposta tem que mostrar, logo de cara e naturalmente, que você entendeu a que ela se refere.' : ''}]`;
+}
 function textoVidaSants(textoUsuario = '', historico = []) {
   const { vida, fase, energia, fome, jaFez, aindaVai } = estadoVidaSants();
   if (!assuntoEhVidaSants(textoUsuario, historico, vida)) {
@@ -17394,7 +17489,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       ? '\n[PERGUNTA DIRETA PRA VOCE — RESPONDA, SEM MURO E SEM NADA A VER: a sua PRIMEIRA frase ja responde o que foi perguntado, escolhendo UMA opcao/nome ou dizendo sim/nao/sua opiniao de verdade. PROIBIDO "os dois", "depende", "nao sei escolher", "tanto faz", "nao posso opinar", devolver a pergunta, mudar de assunto ou falar do seu dia/rotina/cansaco/objetivo (a pergunta nao e sobre isso). Comparacao/escolha ("entre eu e seu pai, quem e mais inocente?") = escolha UM, com um motivo curtinho e brincalhao, sem ofender ninguem e sem empate. Depois da resposta, no maximo uma frase curta de brincadeira/explicacao, sem desfazer a escolha. Varias perguntas = responda todas, na ordem, curtinho. So nao escolha se for fato que voce realmente nao sabe (diga direto que nao sabe, sem inventar nem enrolar) ou se a pergunta for impossivel de entender mesmo com o contexto.]'
       : '';
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}${ordemPergunta}`,
+      texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}${ordemPergunta}${textoFioConversa({ historico, chatId, msgAtualId: msg?.key?.id || null, textoUsuario })}`,
       historico,
       nome,
       papel,
@@ -17443,8 +17538,8 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       atualizadoEm: Date.now(),
       mensagens: [
         ...historico,
-        { role: 'user', content: ehGrupoMsg ? `${nome || 'alguém'}: ${textoUsuario}` : textoUsuario },
-        { role: 'assistant', content: resposta.texto },
+        { role: 'user', content: ehGrupoMsg ? `${nome || 'alguém'}: ${textoUsuario}` : textoUsuario, quando: agora },
+        { role: 'assistant', content: resposta.texto, quando: Date.now() },
       ].slice(-30),
     });
     if (historicoIA.size > 200) {
@@ -19963,6 +20058,7 @@ async function iniciar() {
     // quem não é dono/subdona — comandos e conversa com IA.
     if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub) return;
     const texto = extrairTexto(msg);
+    if (ehGrupoMsg) registrarMemoriaCurtaGrupo(chatId, msg, remetente, String(msg.pushName || '').trim(), texto);
     if (ehGrupoMsg && texto && !texto.startsWith(PREFIXO)) aprenderGiriasGrupo(chatId, remetente, texto);
     if (!ehGrupoMsg && (ehSubdono(remetente) || (remetenteAlt && ehSubdono(remetenteAlt))) && maeEstaBrava(texto)) {
       // Primeira vez: a frase do mestre. Depois: sempre nova, gerada na hora, sem ciclo.
@@ -32128,6 +32224,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🧵💬 A Sants ganhou *MEMÓRIA CURTA DO FIO DA CONVERSA*! Ela agora guarda as últimas falas do grupo — inclusive as que ela só ouviu, sem responder — e amarra resposta curtinha no antecedente: se ela perguntar *"você é a mais inocente ou eu não ia ter coragem de xingar o mestre?"* e responderem *"os dois"*, ela entende que são *as duas coisas*, sem perguntar *"os dois o quê?"* nem fingir que não sabe do que estão falando 👻' },
           { data: '2026-12-16', texto: '🎯💬 *PERGUNTOU PRA SANTS, ELA RESPONDE DIRETO!* Nada de ficar em cima do muro nem responder nada a ver: pergunta de escolha/comparação (*"entre eu e seu pai, quem é mais inocente?"*) ela *escolhe um* e responde na primeira frase, com o jeitinho dela — sem *"os dois"*, sem *"depende"* e sem desviar pro dia dela 👻' },
           { data: '2026-12-16', texto: '👂💬 A Sants aprendeu a *entender o que o povo tá falando* antes de responder! Ela prestava tanta atenção no dia dela que respondia qualquer frase relatando a própria rotina — a mãe dizia que *ela* tava cansada e a Sants falava do cansaço *dela*. Agora ela entende quem fez o quê, de quem é o sentimento da frase e o que a gíria quer dizer, e responde *no assunto da pessoa*: o dia dela só entra quando perguntarem dela 👻' },
           { data: '2026-12-16', texto: '💌🤫 A Sants parou de anunciar a cartinha já entregue! Ela cumpria o objetivo do dia (escrever a coisinha fofa pra mãe no PV) e ficava falando dele toda hora no grupo — *"já mandei o recadinho, vai olhar seu PV"* — mesmo depois da mãe já ter visto. Agora objetivo cumprido é assunto encerrado: ela só responde se perguntarem direto pela cartinha, sem repetir a entrega nem mandar ninguém olhar PV 👻' },
