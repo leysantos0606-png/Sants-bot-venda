@@ -141,6 +141,8 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃',
       '┃ ⌁ !minhasclasses',
       '┃   ↳ Suas classes guardadas (até 5, ou 15 com o Grimório de Classes Eternas)',
+      '┃ ⌁ !esquadrao',
+      '┃   ↳ 🖤 Necromante: bosses derrotados entram pro seu esquadrão — coleção permanente, até 3 ativos lutando com você (!esquadrao ativar <nº/nome>)',
       '┃',
       '┃ ⌁ !trocarclasse <nº>',
       '┃   ↳ Trocar pra uma classe guardada (de graça)',

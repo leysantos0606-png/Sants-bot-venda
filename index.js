@@ -4882,7 +4882,7 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
     const escalaDano = escChefe.dano + (ciclo - 1) * 0.20;
     const hp = Math.round(boss.hp * escalaHp);
     return {
-      nome: boss.nome, chefe: true, titulo: boss.titulo, nivel: Math.max(boss.nivel || 1, nivel), amaldicoado: !!boss.amaldicoado, semFuga: !!boss.semFuga,
+      nome: boss.nome, chefe: true, titulo: boss.titulo, nivel: Math.max(boss.nivel || 1, nivel), nivelBase: boss.nivel || 1, amaldicoado: !!boss.amaldicoado, semFuga: !!boss.semFuga,
       hp, hpMax: hp, escudo: Math.round((boss.escudo || 0) * escalaHp),
       danoMin: Math.max(1, Math.round(boss.danoMin * escalaDano)),
       danoMax: Math.max(2, Math.round(boss.danoMax * escalaDano)),
@@ -5980,28 +5980,271 @@ function espinhosRoubados(estado, danoRecebido) {
 }
 
 // ===== Necromante — Monarca das Sombras (Solo Leveling) =====
-// Soldados das sombras atacam junto toda rodada (#chefe e #ondas) e, ao
-// invocar, levantam escudo que absorve dano (escudoJogador existente).
-// Dano escala com nivel do jogador e sombras ja extraidas (teto); Aura do
-// Monarca das Sombras deixa os soldados 30% mais fortes.
+// Soldados das sombras atacam junto toda rodada e, ao invocar, levantam
+// escudo. Boss derrotado entra DE VERDADE pro ESQUADRÃO DAS SOMBRAS:
+// coleção permanente (sem duplicar o mesmo boss), até 3 ativos lutando
+// junto com dano próprio de retorno decrescente e chance de usar a
+// habilidade temática que o boss tinha em vida. Derrotar de novo absorve
+// essência (teto 3) e fortalece aquela sombra. O bônus genérico antigo
+// por extrações foi reduzido pra não empilhar duas progressões cheias:
+// quem carrega o crescimento agora são os bosses capturados.
+const MAX_SOMBRAS_ATIVAS = 3;
+const MAX_ESSENCIAS_SOMBRA = 3;
+function normalizarNomeSombra(nome) {
+  return String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+}
+function nomeCurtoSombra(nome) {
+  const limpo = String(nome || '').split(',')[0].trim();
+  return limpo.length > 30 ? `${limpo.slice(0, 29)}…` : limpo;
+}
+function poderBaseSombraBoss(boss) {
+  const nivelBase = Math.max(5, Math.min(13, Math.floor(Number(boss?.nivelBase ?? boss?.nivel) || 10)));
+  let poder = 3 + Math.floor((nivelBase - 4) / 2);
+  if (boss?.amaldicoado) poder += 1;
+  if (boss?.semFuga) poder += 1;
+  if (boss?.chefeFinal) poder += 1;
+  if (boss?.origem === 'chefe-mundial') poder += 1;
+  return Math.max(3, Math.min(9, poder));
+}
+function sanitizarColecaoSombras(lista) {
+  const porNome = new Map();
+  for (const bruta of (Array.isArray(lista) ? lista : [])) {
+    if (!bruta || typeof bruta !== 'object' || typeof bruta.nome !== 'string' || !bruta.nome.trim()) continue;
+    const entrada = {
+      nome: bruta.nome.trim().slice(0, 90),
+      nivel: Math.max(1, Math.min(20, Math.floor(Number(bruta.nivel) || 1))),
+      poder: Math.max(1, Math.min(10, Math.floor(Number(bruta.poder) || 1))),
+      habilidade: HABILIDADES_CHEFE[bruta.habilidade] ? bruta.habilidade : null,
+      essencias: Math.max(0, Math.min(MAX_ESSENCIAS_SOMBRA, Math.floor(Number(bruta.essencias) || 0))),
+      origem: typeof bruta.origem === 'string' ? bruta.origem.slice(0, 40) : null,
+      capturadoEm: Math.max(0, Math.floor(Number(bruta.capturadoEm) || 0)),
+      atualizadoEm: Math.max(0, Math.floor(Number(bruta.atualizadoEm) || 0)),
+    };
+    const chave = normalizarNomeSombra(entrada.nome);
+    const antiga = porNome.get(chave);
+    if (!antiga) { porNome.set(chave, entrada); continue; }
+    const maisForte = entrada.poder > antiga.poder || (entrada.poder === antiga.poder && entrada.atualizadoEm > antiga.atualizadoEm) ? entrada : antiga;
+    porNome.set(chave, {
+      ...maisForte,
+      nivel: Math.max(antiga.nivel, entrada.nivel),
+      poder: Math.max(antiga.poder, entrada.poder),
+      essencias: Math.max(antiga.essencias, entrada.essencias),
+      capturadoEm: [antiga.capturadoEm, entrada.capturadoEm].filter(Boolean).sort((a, b) => a - b)[0] || 0,
+      atualizadoEm: Math.max(antiga.atualizadoEm, entrada.atualizadoEm),
+    });
+  }
+  return [...porNome.values()]
+    .sort((a, b) => (b.poder - a.poder) || (b.essencias - a.essencias) || (a.capturadoEm - b.capturadoEm))
+    .slice(0, 220);
+}
+function esquadraoSombras(jog) {
+  if (!jog || typeof jog !== 'object') return [];
+  jog.sombrasExtraidas = Math.max(0, Math.floor(Number(jog.sombrasExtraidas) || 0));
+  jog.esquadraoSombras = sanitizarColecaoSombras(jog.esquadraoSombras);
+  // Migração: quem já extraía sombras antes do esquadrão existir não perde
+  // a progressão — os bosses dos títulos que ele tem, até o total de
+  // extrações antigas, já entram capturados (os mais fortes primeiro).
+  if (jog.classe === 'necromante' && !jog.esquadraoSombras.length && jog.sombrasExtraidas > 0) {
+    const titulos = new Set(Array.isArray(jog.titulos) ? jog.titulos : []);
+    jog.esquadraoSombras = sanitizarColecaoSombras(
+      CHEFES_ANOMALIA.filter((boss) => titulos.has(boss.titulo))
+        .sort((a, b) => poderBaseSombraBoss(b) - poderBaseSombraBoss(a))
+        .slice(0, jog.sombrasExtraidas)
+        .map((boss) => ({
+          nome: boss.nome,
+          nivel: boss.nivel || 1,
+          poder: poderBaseSombraBoss(boss),
+          habilidade: habilidadesDoChefe(boss)[0] || null,
+          essencias: 0,
+          origem: 'extracao-antiga',
+          capturadoEm: 0,
+          atualizadoEm: 0,
+        })),
+    );
+  }
+  const nomes = new Set(jog.esquadraoSombras.map((s) => s.nome));
+  jog.sombrasAtivas = [...new Set((Array.isArray(jog.sombrasAtivas) ? jog.sombrasAtivas : []).filter((nome) => nomes.has(nome)))].slice(0, MAX_SOMBRAS_ATIVAS);
+  if (!jog.sombrasAtivasDefinidas && jog.esquadraoSombras.length) {
+    jog.sombrasAtivas = jog.esquadraoSombras.slice(0, MAX_SOMBRAS_ATIVAS).map((s) => s.nome);
+    jog.sombrasAtivasDefinidas = true;
+  }
+  return jog.esquadraoSombras;
+}
+function sombrasAtivasEsquadrao(jog) {
+  const colecao = esquadraoSombras(jog);
+  const porNome = new Map(colecao.map((s) => [s.nome, s]));
+  return (jog.sombrasAtivas || []).map((nome) => porNome.get(nome)).filter(Boolean).slice(0, MAX_SOMBRAS_ATIVAS);
+}
+// Dano do esquadrão por rodada: retorno decrescente (100%/60%/35%) e teto
+// duro — 3 bosses lendários não viram 3 pets míticos empilhados.
+function danoEsquadraoSombras(jog, nivelJogador = null) {
+  const ativas = [...sombrasAtivasEsquadrao(jog)].sort((a, b) => b.poder - a.poder);
+  if (!ativas.length) return 0;
+  const nivel = Math.max(1, Math.floor(nivelJogador ?? nivelRpg(jog.xp || 0)));
+  const escalaNivel = 0.55 + Math.min(30, nivel) * 0.015;
+  const pesos = [1, 0.6, 0.35];
+  const bruto = ativas.reduce((soma, sombra, i) => soma + sombra.poder * 0.45 * pesos[i], 0) * escalaNivel;
+  return Math.min(9, Math.max(1, Math.round(bruto)));
+}
+function capturarSombraBoss(jog, boss, origem = null) {
+  if (!jog || jog.classe !== 'necromante' || !boss?.nome) return null;
+  const colecao = esquadraoSombras(jog);
+  const agora = Date.now();
+  const poderBase = poderBaseSombraBoss({ ...boss, origem: origem || boss.origem });
+  const habilidade = HABILIDADES_CHEFE[boss.habilidade] ? boss.habilidade : (habilidadesDoChefe(boss)[0] || null);
+  let entrada = colecao.find((s) => normalizarNomeSombra(s.nome) === normalizarNomeSombra(boss.nome));
+  const nova = !entrada;
+  let essenciaNova = false;
+  if (nova) {
+    entrada = {
+      nome: String(boss.nome).trim().slice(0, 90),
+      nivel: Math.max(1, Math.min(20, Math.floor(Number(boss.nivelBase ?? boss.nivel) || 10))),
+      poder: poderBase,
+      habilidade,
+      essencias: 0,
+      origem: origem || boss.origem || null,
+      capturadoEm: agora,
+      atualizadoEm: agora,
+    };
+    colecao.push(entrada);
+  } else {
+    if (entrada.essencias < MAX_ESSENCIAS_SOMBRA) { entrada.essencias++; essenciaNova = true; }
+    entrada.nivel = Math.max(entrada.nivel, Math.max(1, Math.min(20, Math.floor(Number(boss.nivelBase ?? boss.nivel) || entrada.nivel))));
+    entrada.poder = Math.min(10, Math.max(entrada.poder, poderBase + entrada.essencias));
+    if (habilidade) entrada.habilidade = habilidade;
+    if (origem) entrada.origem = origem;
+    entrada.atualizadoEm = agora;
+  }
+  jog.esquadraoSombras = sanitizarColecaoSombras(colecao);
+  entrada = jog.esquadraoSombras.find((s) => normalizarNomeSombra(s.nome) === normalizarNomeSombra(boss.nome));
+  let entrouAtiva = false;
+  if (entrada && !(jog.sombrasAtivas || []).includes(entrada.nome) && (jog.sombrasAtivas || []).length < MAX_SOMBRAS_ATIVAS) {
+    jog.sombrasAtivas.push(entrada.nome);
+    entrouAtiva = true;
+  }
+  jog.sombrasAtivasDefinidas = true;
+  return { entrada, nova, essenciaNova, entrouAtiva, ativa: !!entrada && jog.sombrasAtivas.includes(entrada.nome) };
+}
+function mesclarEsquadraoSombras(principal, outro, outroMaisRecente = false, principalMaisRecente = false) {
+  const colecao = sanitizarColecaoSombras([
+    ...(Array.isArray(principal?.esquadraoSombras) ? principal.esquadraoSombras : []),
+    ...(Array.isArray(outro?.esquadraoSombras) ? outro.esquadraoSombras : []),
+  ]);
+  principal.esquadraoSombras = colecao;
+  principal.sombrasExtraidas = Math.max(
+    Math.max(0, Math.floor(Number(principal.sombrasExtraidas) || 0)),
+    Math.max(0, Math.floor(Number(outro?.sombrasExtraidas) || 0)),
+  );
+  const nomes = new Set(colecao.map((s) => s.nome));
+  const ativasPrincipal = [...new Set((Array.isArray(principal.sombrasAtivas) ? principal.sombrasAtivas : []).filter((n) => nomes.has(n)))].slice(0, MAX_SOMBRAS_ATIVAS);
+  const ativasOutro = [...new Set((Array.isArray(outro?.sombrasAtivas) ? outro.sombrasAtivas : []).filter((n) => nomes.has(n)))].slice(0, MAX_SOMBRAS_ATIVAS);
+  if (outroMaisRecente && outro?.sombrasAtivasDefinidas) principal.sombrasAtivas = ativasOutro;
+  else if (principalMaisRecente && principal.sombrasAtivasDefinidas) principal.sombrasAtivas = ativasPrincipal;
+  else {
+    const uniao = [...new Set([...ativasPrincipal, ...ativasOutro])];
+    principal.sombrasAtivas = colecao.filter((s) => uniao.includes(s.nome)).slice(0, MAX_SOMBRAS_ATIVAS).map((s) => s.nome);
+  }
+  principal.sombrasAtivasDefinidas = !!(principal.sombrasAtivasDefinidas || outro?.sombrasAtivasDefinidas || principal.sombrasAtivas.length);
+}
+function textoEsquadraoSombras(jog, pagina = 1) {
+  const colecao = esquadraoSombras(jog);
+  const ativas = sombrasAtivasEsquadrao(jog);
+  const linhas = [
+    '🖤 *ESQUADRÃO DAS SOMBRAS* 🖤',
+    `👑 Monarca: ${jog.classe === 'necromante' ? 'Necromante — Ergam-se!' : 'você não tá de Necromante agora (a coleção fica guardada)'}`,
+    `🌑 Bosses capturados: *${colecao.length}* · Extrações: *${jog.sombrasExtraidas || 0}* · Ativos: *${ativas.length}/${MAX_SOMBRAS_ATIVAS}*`,
+    '',
+    '*⚔️ Lutando ao seu lado:*',
+  ];
+  if (!ativas.length) linhas.push('  nenhum — derrota um boss de Necromante ou ativa um com #esquadrao ativar <nº/nome>');
+  for (const sombra of ativas) {
+    linhas.push(`  ✅ ${sombra.nome} — poder *${sombra.poder}/10*${sombra.essencias ? ` · essência x${sombra.essencias}` : ''}${sombra.habilidade ? ` · ${HABILIDADES_CHEFE[sombra.habilidade].nome}` : ''}`);
+  }
+  if (ativas.length) linhas.push(`  💥 Dano do esquadrão: *+${danoEsquadraoSombras(jog)}/rodada* (retorno decrescente, teto +9; habilidade temática tem 22% de proc)`);
+  const porPagina = 20;
+  const totalPaginas = Math.max(1, Math.ceil(colecao.length / porPagina));
+  const pag = Math.max(1, Math.min(totalPaginas, Math.floor(Number(pagina) || 1)));
+  linhas.push('', `*📜 Coleção (página ${pag}/${totalPaginas}, mais fortes primeiro):*`);
+  if (!colecao.length) linhas.push('  vazia — derrota um boss no #chefe, nas #ondas, na #masmorra ou na #dupla de Necromante!');
+  colecao.slice((pag - 1) * porPagina, pag * porPagina).forEach((sombra, i) => {
+    const numero = (pag - 1) * porPagina + i + 1;
+    linhas.push(`${numero}. ${ativas.some((a) => a.nome === sombra.nome) ? '✅' : '🌑'} ${sombra.nome} — poder ${sombra.poder}/10${sombra.essencias ? ` · essência x${sombra.essencias}` : ''}${sombra.habilidade ? ` · ${HABILIDADES_CHEFE[sombra.habilidade].nome}` : ''}`);
+  });
+  linhas.push('', '⚔️ Ativar/trocar: *#esquadrao ativar <nº ou nome>* (se tiver 3 ativos, substitui o mais fraco)');
+  linhas.push('💤 Guardar: *#esquadrao desativar <nº ou nome>*');
+  if (totalPaginas > 1) linhas.push(`📄 Outra página: *#esquadrao ${pag < totalPaginas ? pag + 1 : 1}*`);
+  return linhas.join('\n');
+}
+function encontrarSombraEsquadrao(jog, arg) {
+  const colecao = esquadraoSombras(jog);
+  const texto = String(arg || '').trim();
+  if (!texto) return null;
+  const numero = Number(texto);
+  if (Number.isInteger(numero) && numero >= 1 && numero <= colecao.length) return colecao[numero - 1];
+  const alvo = normalizarNomeSombra(texto);
+  return colecao.find((s) => normalizarNomeSombra(s.nome) === alvo)
+    || colecao.find((s) => normalizarNomeSombra(s.nome).includes(alvo))
+    || null;
+}
+// Habilidade temática da sombra ativa: 22% de UMA delas agir na rodada,
+// com efeito pequeno e teto — identidade do boss, não um segundo boss.
+function habilidadeEsquadraoRodada(jog, estado, luta, hpBossAtual) {
+  const ativas = sombrasAtivasEsquadrao(jog).filter((s) => s.habilidade);
+  if (!ativas.length || hpBossAtual <= 0 || Math.random() >= 0.22) return { texto: '', hpBoss: hpBossAtual };
+  const totalPoder = ativas.reduce((soma, s) => soma + s.poder, 0);
+  let sorteio = Math.random() * totalPoder;
+  const sombra = ativas.find((s) => (sorteio -= s.poder) <= 0) || ativas[ativas.length - 1];
+  const hab = HABILIDADES_CHEFE[sombra.habilidade];
+  const nome = nomeCurtoSombra(sombra.nome);
+  const hpJogMax = luta.hpJogMax || 200;
+  const levantarEscudo = (ganho) => {
+    estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.3), (estado.escudoJogador || 0) + ganho);
+    return ganho;
+  };
+  if (['fogo', 'raio', 'magia-negra', 'veneno'].includes(sombra.habilidade)) {
+    const dano = 3 + Math.ceil(sombra.poder / 2);
+    return { texto: `\n${hab.nome.split(' ')[0]} *${nome}* usou ${hab.nome} pelo Monarca: *-${dano} HP* ignorando escudo e mortos invocados!`, hpBoss: hpBossAtual - dano };
+  }
+  if (sombra.habilidade === 'furia') {
+    const hpBossMax = luta.hpBossMax || hpBossAtual;
+    const dano = hpBossAtual <= hpBossMax * 0.35 ? 5 + Math.ceil(sombra.poder / 2) : 2;
+    return { texto: `\n🔥 *${nome}* entrou em ${hab.nome} pelo Monarca: *-${dano} HP*${hpBossAtual <= hpBossMax * 0.35 ? ' (inimigo quase caindo!)' : ''}!`, hpBoss: hpBossAtual - dano };
+  }
+  if (['medo', 'maldicao', 'gelo'].includes(sombra.habilidade)) {
+    estado.chefeFraco = Math.min(estado.chefeFraco || 1, 0.85);
+    return { texto: `\n${hab.nome.split(' ')[0]} *${nome}* usou ${hab.nome} pelo Monarca: o próximo golpe do inimigo sai *15% mais fraco*!`, hpBoss: hpBossAtual };
+  }
+  if (sombra.habilidade === 'espinhos') {
+    const ganho = levantarEscudo(4 + Math.ceil(sombra.poder / 2));
+    return { texto: `\n🌵 *${nome}* levantou os ${hab.nome} ao redor do Monarca (*+${ganho}* de escudo)!`, hpBoss: hpBossAtual };
+  }
+  const ganho = levantarEscudo((sombra.habilidade === 'escudo-trevas' || sombra.habilidade === 'necromancia' ? 6 : 4) + sombra.poder);
+  return { texto: `\n${hab.nome.split(' ')[0]} *${nome}* usou ${hab.nome} pelo Monarca e protegeu você (*+${ganho}* de escudo)!`, hpBoss: hpBossAtual };
+}
 function soldadosSombrasRodada(jog, estado, luta) {
   let texto = '';
   let { hpBoss, escudo } = luta;
   if (jog?.classe !== 'necromante' || estado?.manaAtiva === false) return { texto, hpBoss, escudo };
   const hpJogMax = luta.hpJogMax || 200;
+  const ativas = sombrasAtivasEsquadrao(jog);
+  const nomesAtivas = ativas.map((s) => nomeCurtoSombra(s.nome)).join(' · ');
   if (!estado.sombrasInvocadas) {
     estado.sombrasInvocadas = true;
-    const ganho = Math.max(10, Math.round(hpJogMax * 0.12));
+    const ganho = Math.max(10, Math.round(hpJogMax * (0.12 + ativas.length * 0.01)));
     estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.3), (estado.escudoJogador || 0) + ganho);
-    texto += `\n🖤 *ERGAM-SE!* Os soldados das sombras se levantaram ao seu redor e formaram um escudo (*+${ganho}* de absorção)!`;
+    texto += `\n🖤 *ERGAM-SE!* Os soldados das sombras se levantaram ao seu redor${ativas.length ? ` — e o esquadrão respondeu: *${nomesAtivas}*` : ''} — formando um escudo (*+${ganho}* de absorção)!`;
   }
   if (luta.atacou && hpBoss > 0) {
     const base = bonusHabilidadeClasse(jog, 'sombras') || 18;
     const extraidas = Math.min(20, Math.max(0, Number(jog.sombrasExtraidas) || 0));
-    let dano = base + Math.min(12, nivelRpg(jog.xp || 0)) + Math.floor(extraidas / 2);
-    if (jog.auraAtiva === 'monarca-sombras') dano = Math.round(dano * 1.2);
-    // Domínio do Monarca: 25% de chance do marechal das sombras golpear junto
-    // (+50% no dano dos soldados naquela rodada).
+    const nivelJog = nivelRpg(jog.xp || 0);
+    let danoSoldados = base + Math.min(12, nivelJog) + Math.floor(extraidas / 4);
+    let danoEsquadrao = danoEsquadraoSombras(jog, nivelJog);
+    if (jog.auraAtiva === 'monarca-sombras') {
+      danoSoldados = Math.round(danoSoldados * 1.2);
+      danoEsquadrao = Math.round(danoEsquadrao * 1.2);
+    }
+    let dano = danoSoldados + danoEsquadrao;
     const dominio = bonusHabilidadeClasse(jog, 'dominio-sombras');
     let textoDominio = '';
     if (dominio > 0 && Math.random() * 100 < dominio) {
@@ -6009,25 +6252,55 @@ function soldadosSombrasRodada(jog, estado, luta) {
       dano += extraDominio;
       textoDominio = `\n👑 *DOMÍNIO DO MONARCA!* O marechal das sombras avançou sob a sua autoridade e desferiu o golpe junto: *+${extraDominio} de dano*!`;
     }
+    const danoTotal = dano;
     const absMin = absorverMinions(estado, dano); dano = absMin.dano; texto += absMin.texto;
     if (dano > 0 && (escudo || 0) > 0) { const a = Math.min(escudo, dano); escudo -= a; dano -= a; }
     hpBoss -= dano;
-    texto += `\n🌑 Seus *soldados das sombras* atacaram junto: *-${dano} HP* no inimigo!${textoDominio}`;
+    texto += ativas.length
+      ? `\n🌑 *Soldados + esquadrão (${nomesAtivas})* atacaram junto: golpe de *${danoTotal}* (soldados ${danoSoldados} + bosses ${danoEsquadrao}${danoTotal > danoSoldados + danoEsquadrao ? ' + Domínio' : ''}), entrou *-${dano} HP*!${textoDominio}`
+      : `\n🌑 Seus *soldados das sombras* atacaram junto: *-${dano} HP* no inimigo!${textoDominio}`;
+    const assinatura = habilidadeEsquadraoRodada(jog, estado, luta, hpBoss);
+    hpBoss = assinatura.hpBoss;
+    texto += assinatura.texto;
   } else if (!luta.atacou) {
-    const ganho = Math.max(5, Math.round(hpJogMax * 0.05));
+    const ganho = Math.max(5, Math.round(hpJogMax * 0.05)) + ativas.length * 3;
     estado.escudoJogador = Math.min(Math.round(hpJogMax * 0.3), (estado.escudoJogador || 0) + ganho);
-    texto += `\n🌑 Os *soldados das sombras* fecharam o cerco pra te proteger (*+${ganho}* de escudo)!`;
+    texto += `\n🌑 Os *soldados das sombras*${ativas.length ? ` e o esquadrão (*${nomesAtivas}*)` : ''} fecharam o cerco pra te proteger (*+${ganho}* de escudo)!`;
   }
   return { texto, hpBoss, escudo };
 }
-// Extracao de sombra: Necromante que derrota chefe extrai a sombra dele —
-// bonus de moedas/XP na hora e contador permanente (soldados mais fortes).
-function extrairSombraChefe(jog, nomeBoss, nivelBoss, nasOndas = false) {
-  if (jog?.classe !== 'necromante') return { texto: '', moedas: 0, xp: 0 };
-  jog.sombrasExtraidas = (Math.max(0, Number(jog.sombrasExtraidas) || 0)) + 1;
-  const moedas = nasOndas ? 250 + Math.max(1, nivelBoss || 8) * 50 : 1000 + Math.max(1, nivelBoss || 8) * 250;
-  const xp = 50;
-  return { texto: `\n🖤 *EXTRAÇÃO DE SOMBRA!* Você estendeu a mão sobre ${nomeBoss} e sussurrou: *Ergam-se!* A sombra dele se levantou e se ajoelhou pra você (sombras extraídas: *${jog.sombrasExtraidas}*) — bônus *+${moedas.toLocaleString('pt-BR')} moedas* e *+${xp} XP*, ${jog.sombrasExtraidas <= 20 ? 'e seus soldados ficaram mais fortes!' : 'seus soldados já estão no auge!'}`, moedas, xp };
+// Extração de sombra: boss derrotado entra pro esquadrão (ou rende
+// essência se já estava lá). Bônus de moedas/XP só nos modos que já pagavam
+// extração (#chefe/#ondas/#masmorra/#dupla); chefe mundial/#boss capturam
+// sem cunhar bônus extra por cima do prêmio do grupo.
+function extrairSombraChefe(jog, bossOuNome, nivelBoss = null, opcoes = false) {
+  if (jog?.classe !== 'necromante') return { texto: '', textoCurto: '', moedas: 0, xp: 0, captura: null };
+  const opts = typeof opcoes === 'boolean' ? { nasOndas: opcoes } : (opcoes || {});
+  const boss = typeof bossOuNome === 'string'
+    ? { nome: bossOuNome, nivel: nivelBoss || 10, nivelBase: nivelBoss || 10 }
+    : { ...(bossOuNome || {}), nome: bossOuNome?.nome || 'Boss sem nome' };
+  jog.sombrasExtraidas = (Math.max(0, Math.floor(Number(jog.sombrasExtraidas) || 0))) + 1;
+  const captura = capturarSombraBoss(jog, boss, opts.origem || boss.origem || null);
+  const nivelPremio = Math.max(1, Number(nivelBoss ?? boss.nivelBase ?? boss.nivel) || 8);
+  const moedas = opts.semBonus ? 0 : (opts.nasOndas ? 250 + nivelPremio * 50 : 1000 + nivelPremio * 250);
+  const xp = opts.semBonus ? 0 : 50;
+  const entrada = captura?.entrada;
+  const detalheCaptura = !entrada ? ''
+    : captura.nova
+      ? ` *${entrada.nome}* entrou pro seu *ESQUADRÃO DAS SOMBRAS* (poder *${entrada.poder}/10*${entrada.habilidade ? ` · ${HABILIDADES_CHEFE[entrada.habilidade].nome}` : ''})${captura.ativa ? ' e já tá lutando ao seu lado!' : ' — guardado na coleção, ativa com #esquadrao!'}`
+      : captura.essenciaNova
+        ? ` *${entrada.nome}* já era seu: a essência foi absorvida (essência x${entrada.essencias}, poder *${entrada.poder}/10*)!`
+        : ` *${entrada.nome}* já era seu e já tá no auge (essência x${entrada.essencias}, poder *${entrada.poder}/10*)!`;
+  const textoCurto = entrada
+    ? `🖤 *${nomeCurtoSombra(entrada.nome)}* ${captura.nova ? 'entrou pro esquadrão' : captura.essenciaNova ? `absorveu essência (x${entrada.essencias})` : 'já era seu e tá no auge'} (poder ${entrada.poder}/10${captura.ativa ? ', ativo' : ', guardado'})`
+    : '';
+  return {
+    texto: `\n🖤 *EXTRAÇÃO DE SOMBRA!* Você estendeu a mão sobre ${boss.nome} e sussurrou: *Ergam-se!* A sombra dele se levantou e se ajoelhou pra você (extrações: *${jog.sombrasExtraidas}*) —${detalheCaptura}${moedas || xp ? ` Bônus *+${moedas.toLocaleString('pt-BR')} moedas* e *+${xp} XP*.` : ''}`,
+    textoCurto,
+    moedas,
+    xp,
+    captura,
+  };
 }
 // ===== #pvp / #duelo — duelo de verdade, rodada a rodada =====
 // Antes era só uma conta de força (sqrt do XP + vitórias + pets pela metade
@@ -6427,7 +6700,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   atk.hp = habPets.hpJog; def.hp = habPets.hpBoss;
   linhas.push(...linhasPvp(habPets.texto, atk.canto));
   if (atk.hp <= 0 || def.hp <= 0) return;
-  const sombras = soldadosSombrasRodada(atk.jog, atk.estado, { hpJogMax: atk.hpMax, hpBoss: def.hp, escudo: 0, atacou: !esquivou });
+  const sombras = soldadosSombrasRodada(atk.jog, atk.estado, { hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou });
   def.hp = sombras.hpBoss;
   linhas.push(...linhasPvp(sombras.texto, atk.canto));
   if (atk.hp <= 0 || def.hp <= 0) return;
@@ -7473,7 +7746,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
           const nivel = Math.max(1, jogo.nivelMedio || 1);
           const ini = gerarInimigoOnda(ev.sala, nivel, [], lut.jog);
           ini.nome = '🎁👹 MIMIC — o baú tinha dentes!';
-          ini.chefe = true; ini.elite = true;
+          ini.chefe = true; ini.elite = true; ini.mimic = true; ini.nivelBase = 9; ini.habilidade = 'espinhos';
           ini.hp = ini.hpMax = Math.round(ini.hpMax * 1.7 * rar.hp * 1.4);
           ini.danoMin = Math.max(1, Math.round(ini.danoMin * rar.dano * 0.9));
           ini.danoMax = Math.max(ini.danoMin + 1, Math.round(ini.danoMax * rar.dano * 0.9));
@@ -7637,7 +7910,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
       const habPets = habilidadePetsRodada(jog, estado, { hpJog: lut.hp, hpJogMax: lut.hpMax, hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, atacou: !defendendo, multCura });
       lut.hp = habPets.hpJog; ini.hp = habPets.hpBoss; ini.escudo = habPets.escudo;
       if (habPets.texto) linhas.push(...linhasPvp(habPets.texto.replace(/^\n/, ''), lut.canto));
-      const sombras = soldadosSombrasRodada(jog, estado, { hpJogMax: lut.hpMax, hpBoss: ini.hp, escudo: ini.escudo || 0, atacou: !defendendo });
+      const sombras = soldadosSombrasRodada(jog, estado, { hpJogMax: lut.hpMax, hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, atacou: !defendendo });
       ini.hp = sombras.hpBoss; ini.escudo = sombras.escudo;
       if (sombras.texto) linhas.push(...linhasPvp(sombras.texto.replace(/^\n/, ''), lut.canto));
       const habRaca = habilidadeRacaRodada(jog, estado, { hpJog: lut.hp, hpJogMax: lut.hpMax, hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, atacou: !defendendo, danoCausado, multCura });
@@ -7738,7 +8011,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
       linhas.push(`┃ 🏆 *${ini.nome} CAIU!* Loot da sala: 🪙 *+${ini.premioMoedas.toLocaleString('pt-BR')} moedas*${ini.premioGold ? ` + 🌟 *${ini.premioGold} Gold*` : ''} · ⭐ *+${xpCada} XP* pra cada um de pé${ini.titulo ? ` · 👑 Título: *${ini.titulo}*` : ''}`);
       const necro = jogo.lutadores.find((l) => l.hp > 0 && l.jog.classe === 'necromante');
       if (ini.chefe && necro) {
-        const extracao = extrairSombraChefe(necro.jog, ini.nome, ini.nivel, true);
+        const extracao = extrairSombraChefe(necro.jog, ini, ini.nivel, { nasOndas: true, origem: ini.chefeFinal ? 'dupla-final' : ini.mimic ? 'dupla-mimic' : 'dupla-elite' });
         if (extracao.moedas) {
           jogo.acumuladoMoedas += extracao.moedas;
           necro.jog.xp = (necro.jog.xp || 0) + extracao.xp;
@@ -8043,7 +8316,7 @@ function executarTurnoOndas(jog, est, acao) {
   if (est.hpJog > 0) {
     const habPetsOd = habilidadePetsRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1', multCura: multCuraOd });
     est.hpJog = habPetsOd.hpJog; est.inimigo.hp = habPetsOd.hpBoss; est.inimigo.escudo = habPetsOd.escudo; texto += habPetsOd.texto;
-    const sombrasOd = soldadosSombrasRodada(jog, estadoHabOd, { hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, escudo: est.inimigo.escudo || 0, atacou: acao === '1' });
+    const sombrasOd = soldadosSombrasRodada(jog, estadoHabOd, { hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1' });
     est.inimigo.hp = sombrasOd.hpBoss; est.inimigo.escudo = sombrasOd.escudo; texto += sombrasOd.texto;
     const habRacaOd = habilidadeRacaRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1', danoCausado: danoCausadoRacaOd, multCura: multCuraOd });
     est.hpJog = habRacaOd.hpJog; est.inimigo.hp = habRacaOd.hpBoss; est.inimigo.escudo = habRacaOd.escudo; texto += habRacaOd.texto;
@@ -8113,7 +8386,7 @@ function executarTurnoOndas(jog, est, acao) {
     if (!Array.isArray(jog.titulos)) jog.titulos = [];
     if (ini.titulo && !jog.titulos.includes(ini.titulo)) jog.titulos.push(ini.titulo);
     progressoMissaoDiaria(jog, 'chefe', 1);
-    const extracaoOd = extrairSombraChefe(jog, ini.nome, ini.nivel, true);
+    const extracaoOd = extrairSombraChefe(jog, ini, ini.nivel, { nasOndas: true, origem: ini.chefeFinal ? 'masmorra-final' : ini.elite ? 'masmorra-elite' : 'ondas' });
     if (extracaoOd.moedas) { est.acumuladoMoedas += extracaoOd.moedas; est.xpGanho += extracaoOd.xp; jog.xp = (jog.xp || 0) + extracaoOd.xp; texto += extracaoOd.texto; }
   }
   const curaOnda = Math.round(est.hpMax * (ini.chefe ? 0.15 : 0.05));
@@ -13439,6 +13712,7 @@ function sessaoNpcOculto(jog, quem) {
       jog.anomaliaChefeVitorias = (jog.anomaliaChefeVitorias || 0) + 1;
       if (!Array.isArray(jog.titulos)) jog.titulos = [];
       if (chefe.titulo && !jog.titulos.includes(chefe.titulo)) jog.titulos.push(chefe.titulo);
+      extrairSombraChefe(jog, chefe, chefe.nivel, { origem: 'chefe', semBonus: true }); // NPC Necromante captura em silêncio
       jog.xp += 400;
       jog.moedas += chefe.premioMoedas || 8000;
       jog.gold = (jog.gold || 0) + (chefe.premioGold || 1000);
@@ -13748,7 +14022,7 @@ function statusPessoaJogoIA(p) {
     + `pets em uso: ${ativos.join(', ') || 'nenhum'} (${(loja.pets || []).length} no total), `
     + `classes guardadas: ${guardadas.join(', ') || 'nenhuma'}, `
     + `anomalia: ${fmtNumIA(p.stats.jogadas)} jogadas, ${fmtNumIA(p.stats.escapes)} escapes, ${fmtNumIA(p.stats.enigmas)} enigmas certos, ${fmtNumIA(p.stats.lendarias)} lendárias, `
-    + `chefes derrotados ${chefesDerrotados}/${CHEFES_ANOMALIA.length}`
+    + `chefes derrotados ${chefesDerrotados}/${CHEFES_ANOMALIA.length}, esquadrão das sombras: ${(jog.esquadraoSombras || []).length} boss(es) capturado(s), ativos ${(jog.sombrasAtivas || []).join(', ') || 'nenhum'}`
     + `${prog ? `, progresso da anomalia visto ${prog.vistos}/${prog.total} (${fmtPctAnomalia(prog.pct)})` : ''}, `
     + `relacionamento: ${rel}${posicoes ? `; ${posicoes}` : ''}.`;
 }
@@ -13798,7 +14072,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       arma: /espada|\barma\b|katana|lamina(?! da entidade)/.test(t),
       aura: /\bauras?\b/.test(t),
       arcana: /\barcanas?\b/.test(t),
-      classe: /\bclasse|accelerator|krampus|necromante|monarca das sombras|rolar/.test(t),
+      classe: /\bclasse|accelerator|krampus|necromante|monarca das sombras|esquadrao|sombras|ergam-se|rolar/.test(t),
       raca: /\bracas?\b|demonio|vampiro|lobisomem|elfo|ghoul|slime|oni|kitsune|anjo|angel|the god|serafim|arcanjo|dragao|\borc\b|heroi lendario|chefe de guerra|evoluir|evolucao|lorde demonio|rei demonio/.test(t),
       exclusivo: /exclusiv|coroa do rei|lamina da entidade|dragao sombrio|unico no mundo|item mais forte|mais forte do jogo/.test(t),
       ondas: /\bondas?\b/.test(t),
@@ -13998,7 +14272,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: só 6 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano, sofre 35% menos, Controle Vetorial Ofensivo +5% de dano e passivas Campo Vetorial Automático com 25% de anular efeito negativo/cursed e Fluxo Vetorial Interno regenerando 5 HP por rodada), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito, extraem a sombra do chefe derrotado pra bônus e soldados mais fortes, e o Domínio do Monarca dá 25% de chance dos soldados causarem +50% de dano na rodada), Carmilla, a Rainha Carmesim (MÍTICA de sangramento: cada golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, e ela regenera 60% do dano de sangramento — quanto maior o ataque, mais sangra e mais cura; sangramento ignora escudo/redução/reflexão, é o counter do Accelerator) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, a PASSIVA Campo Vetorial Automático tem 25% de anular efeito negativo/cursed sozinha (mas não é garantia igual Touma/Rimuru) e a PASSIVA Fluxo Vetorial Interno regenera 5 HP por rodada controlando o sangue e o oxigênio do corpo.`);
+      linhas.push(`COMBO ONDAS (#ondas: só 6 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano, sofre 35% menos, Controle Vetorial Ofensivo +5% de dano e passivas Campo Vetorial Automático com 25% de anular efeito negativo/cursed e Fluxo Vetorial Interno regenerando 5 HP por rodada), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito, boss derrotado entra DE VERDADE pro ESQUADRÃO DAS SOMBRAS (coleção permanente em #esquadrao, até 3 bosses ativos lutando junto com dano próprio de retorno decrescente teto +9/rodada e 22% de proc da habilidade temática do boss; derrotar de novo absorve essência até x3 e fortalece aquela sombra), e o Domínio do Monarca dá 25% de chance de soldados+esquadrão causarem +50% de dano na rodada), Carmilla, a Rainha Carmesim (MÍTICA de sangramento: cada golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, e ela regenera 60% do dano de sangramento — quanto maior o ataque, mais sangra e mais cura; sangramento ignora escudo/redução/reflexão, é o counter do Accelerator) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, a PASSIVA Campo Vetorial Automático tem 25% de anular efeito negativo/cursed sozinha (mas não é garantia igual Touma/Rimuru) e a PASSIVA Fluxo Vetorial Interno regenera 5 HP por rodada controlando o sangue e o oxigênio do corpo.`);
     }
     if (topicos.masmorra || topicos.combo) {
       linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro e o título Explorador da Masmorra; a DIFICULDADE ESCALA com o nível de quem entra (Normal até o 9, Profunda 10-19, Abissal 20-29, Pesadelo 30-39, Infernal 40+): monstros, elite, chefe e recompensas ficam mais fortes a cada nível acima do 10, sem teto — nível alto não passeia mais na masmorra, mas o loot acompanha; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
@@ -14007,7 +14281,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     }
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 3 lutas/dia com prêmio 100%/50%/25%, morrer não perde moedas nem Gold; o chefe ESCALA forte com o nível de quem luta — no nível 40 ele vem com HP na casa dos milhares e dano bruto acima de 100, nada de chefe de 117 HP): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 60% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +38 (o maior dano de pet, absorve 35% do dano sofrido e a habilidade Devorar a Luz morde ignorando escudo, enfraquece o chefe e limpa efeito), Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 85%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
+      linhas.push('COMBO CHEFE (#chefe 3 lutas/dia com prêmio 100%/50%/25%, morrer não perde moedas nem Gold; o chefe ESCALA forte com o nível de quem luta — no nível 40 ele vem com HP na casa dos milhares e dano bruto acima de 100, nada de chefe de 117 HP): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e capturando o boss derrotado pro esquadrão dele (#esquadrao, até 3 bosses ativos), Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 60% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +38 (o maior dano de pet, absorve 35% do dano sofrido e a habilidade Devorar a Luz morde ignorando escudo, enfraquece o chefe e limpa efeito), Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 85%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +12.000 fixo, Mini Sants +8.000; classe Misaki (+30%), Frieren (+20%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha/Mimic/Umbra somam fixo; aura Arco-Íris +1.000 ou Aura dos Mil Anos +900. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -18102,6 +18376,10 @@ function fundirRegistrosRpg(principal, outro) {
     }
   }
   const camposDiaFundidos = new Set([...Object.keys(contadoresDia), 'premiosJogosDia', 'missoesDiarias', 'anomaliaMissao', 'termoDia']);
+  // Esquadrão das Sombras: coleção une por boss (poder/essência maiores,
+  // sem duplicar); ativos valem do lado mais recente pra sombra guardada
+  // numa chave não ressuscitar pela cópia velha da outra.
+  mesclarEsquadraoSombras(principal, outro, outroMaisRecente, principalMaisRecente);
   // Arcanas equipadas: vale o lado mais recente (sem carimbo, o principal)
   // — união genérica ressuscitaria arcana desequipada e passaria de 3.
   // As arcanas POSSUÍDAS unem normalmente pelo genérico abaixo.
@@ -18110,7 +18388,7 @@ function fundirRegistrosRpg(principal, outro) {
   // Divida paga nao ressuscita: com carimbo, vale o lado mais recente.
   const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
   for (const [chave, valor] of Object.entries(outro || {})) {
-    if (chavesPar.has(chave) || camposRaca.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia' || chave === 'arcanasEquipadas') continue;
+    if (chavesPar.has(chave) || camposRaca.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia' || chave === 'arcanasEquipadas' || chave === 'esquadraoSombras' || chave === 'sombrasAtivas' || chave === 'sombrasAtivasDefinidas' || chave === 'sombrasExtraidas') continue;
     if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
     if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
       if (outroMaisRecente) principal[chave] = valor;
@@ -20533,7 +20811,7 @@ async function iniciar() {
         if (chf.hpJog > 0) {
           const habPetsCh = habilidadePetsRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3', multCura: multCuraCh });
           chf.hpJog = habPetsCh.hpJog; chf.hpBoss = habPetsCh.hpBoss; chf.escudo = habPetsCh.escudo; textoCh += habPetsCh.texto;
-          const sombrasCh = soldadosSombrasRodada(jogCh, estadoHabCh, { hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, escudo: chf.escudo || 0, atacou: tCh !== '3' });
+          const sombrasCh = soldadosSombrasRodada(jogCh, estadoHabCh, { hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3' });
           chf.hpBoss = sombrasCh.hpBoss; chf.escudo = sombrasCh.escudo; textoCh += sombrasCh.texto;
           const habRacaCh = habilidadeRacaRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3', danoCausado: danoCh, multCura: multCuraCh });
           chf.hpJog = habRacaCh.hpJog; chf.hpBoss = habRacaCh.hpBoss; chf.escudo = habRacaCh.escudo; textoCh += habRacaCh.texto;
@@ -20601,7 +20879,7 @@ async function iniciar() {
           const fatorPremioCh = chf.fatorPremioChefe || 1;
           const moedasChefeCh = Math.round((chf.boss.premioMoedas * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct) + (chf.boss.amaldicoado ? chf.boss.premioMoedas * 0.5 : 0)) * fatorPremioCh);
           const goldChefeCh = Math.round((chf.boss.premioGold * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct) + (chf.boss.amaldicoado ? 500 : 0)) * fatorPremioCh);
-          const extracaoCh = extrairSombraChefe(jogCh, chf.boss.nome, chf.boss.nivel);
+          const extracaoCh = extrairSombraChefe(jogCh, chf.boss, chf.boss.nivel, { origem: 'chefe' });
           try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + moedasChefeCh + extracaoCh.moedas; jV.gold = (jV.gold || 0) + goldChefeCh; jV.xp = (jV.xp || 0) + Math.round(400 * (chf.fatorPremioChefe || 1)) + extracaoCh.xp; if (chf.boss.amaldicoado) { if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, Math.round(50 * (chf.fatorPremioChefe || 1))); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${moedasChefeCh.toLocaleString('pt-BR')} moedas*\n🌟 *${goldChefeCh} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}${(chf.fatorPremioChefe || 1) < 1 ? `\n👹 Luta ${chf.chefeNumero}/${LIMITE_CHEFE_DIA} de hoje: prêmio de ${Math.round(chf.fatorPremioChefe * 100)}% (a 1ª vale 100%, a 2ª 50%, a 3ª 25%).` : `\n👹 Luta ${chf.chefeNumero || 1}/${LIMITE_CHEFE_DIA} de hoje${(chf.chefeNumero || 1) < LIMITE_CHEFE_DIA ? ' — ainda tem chefe hoje, manda #chefe de novo!' : ''}`}${mitPremioCh.chefePremioPct > 0 ? `\n${mitPremioCh.nomes.join(' + ')} exigiu tributo do chefe: prêmio +${Math.round(mitPremioCh.chefePremioPct * 100)}%!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +500 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}${extracaoCh.texto}` }, { quoted: msg }).catch(() => {});
           return;
@@ -23293,7 +23571,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const bossCM = CHEFES_ANOMALIA[Math.floor(Math.random() * CHEFES_ANOMALIA.length)];
         const hpCM = 20000;
         const cm = {
-          nome: bossCM.nome, hp: hpCM, hpMax: hpCM,
+          nome: bossCM.nome, nivel: bossCM.nivel || 10, nivelBase: bossCM.nivel || 10,
+          amaldicoado: !!bossCM.amaldicoado, semFuga: !!bossCM.semFuga, origem: 'chefe-mundial',
+          hp: hpCM, hpMax: hpCM,
           terminaEm: Date.now() + 60 * 60000,
           danoPorJogador: {}, ultimoGolpe: {}, marcos: { 75: false, 50: false, 25: false },
           timer: null,
@@ -23329,12 +23609,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const custoManaB = custoManaRodada(jogB, statsB.nivel);
         const habDanoB = bonusHabilidadeClasse(jogB, 'dano');
         let textoManaB = '';
+        let manaAtivaB = true;
         if (habDanoB > 0 && custoManaB > 0) {
           if ((jogB.manaAtual || 0) >= custoManaB) {
             jogB.manaAtual -= custoManaB;
             danoB += Math.round(danoB * habDanoB / 100);
             textoManaB = `\n🔵 Sua habilidade gastou *${custoManaB} de mana* (+${habDanoB}% de dano) — restam ${Math.floor(jogB.manaAtual)}/${statsB.manaMax}.`;
           } else {
+            manaAtivaB = false;
             textoManaB = `\n🔵💨 *SEM MANA* (${Math.floor(jogB.manaAtual || 0)}/${statsB.manaMax}, custa ${custoManaB}) — sua habilidade não entrou no golpe!`;
           }
         }
@@ -23346,7 +23628,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (critB) danoB = Math.round(danoB * 1.5);
         const petsB = ataquePetsBatalha(jogB, 4);
         danoB += petsB.dano;
-        const textoPetsB = petsB.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${petsB.texto} (total +${petsB.dano.toLocaleString('pt-BR')})` : '';
+        const danoEsquadraoB = manaAtivaB && jogB.classe === 'necromante' ? danoEsquadraoSombras(jogB, statsB.nivel) * 5 : 0;
+        danoB += danoEsquadraoB;
+        const textoPetsB = (petsB.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${petsB.texto} (total +${petsB.dano.toLocaleString('pt-BR')})` : '')
+          + (danoEsquadraoB > 0 ? `\n🖤 Seu esquadrão das sombras (${sombrasAtivasEsquadrao(jogB).map((s) => nomeCurtoSombra(s.nome)).join(' · ')}) atacou junto: +${danoEsquadraoB.toLocaleString('pt-BR')}` : '');
         cm.hp -= danoB;
         // Dano na chave canonica (numero quando conhecido): a mesma pessoa
         // alternando LID/numero nao vira dois jogadores no ranking — sem
@@ -23377,7 +23662,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (!jogPremio.titulos.includes('🏆 Caçador da Entidade')) jogPremio.titulos.push('🏆 Caçador da Entidade');
             let dropChefe = '';
             for (let t = 0; t < 30 && !dropChefe; t++) dropChefe = rolarDropAnomalia(jogPremio);
-            return `${i + 1}. @${jid.split('@')[0]} — ${dano.toLocaleString('pt-BR')} de dano · +${premioMoedas.toLocaleString('pt-BR')} moedas + ${premioGold} Gold +100 XP 🏆${dropChefe}`;
+            const extracaoCM = extrairSombraChefe(jogPremio, cm, cm.nivelBase || cm.nivel, { origem: 'chefe-mundial', semBonus: true });
+            return `${i + 1}. @${jid.split('@')[0]} — ${dano.toLocaleString('pt-BR')} de dano · +${premioMoedas.toLocaleString('pt-BR')} moedas + ${premioGold} Gold +100 XP 🏆${dropChefe}${extracaoCM.textoCurto ? `\n   ${extracaoCM.textoCurto}` : ''}`;
           });
           salvarRpgAgora();
           await responder(`⚔️ @${remetente.split('@')[0]} deu o golpe final: *-${danoB.toLocaleString('pt-BR')} HP*${critB ? ' 💥 CRÍTICO!' : ''}${textoPetsB}${textoManaB}\n\n🏆 *CHEFE MUNDIAL DERROTADO!* 🏆\n*${cm.nome}* caiu! O prêmio foi dividido pelo dano:\n\n${linhasFim.join('\n')}`, { mentions: ranking.map(([jid]) => jid) });
@@ -24713,7 +24999,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','esquadrao','esquadrão','sombras','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -24765,6 +25051,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const alvo = npcStatus ? npcStatus.alvo : (extrairAlvo(msg, partes) || remetente);
           if (!npcStatus) unificarConhecidosRpg(alvo, remetente, remetenteAlt);
           const jogador = npcStatus ? npcStatus.jog : jogadorRpg(RPG, alvo);
+          esquadraoSombras(jogador); // migra extrações antigas pro esquadrão, se houver
           regenerarRpg(jogador);
           salvarRpgAgora();
           const progStatus = progressoAnomalia(jogador);
@@ -24831,6 +25118,46 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'minhasclasses') {
           await responder(textoMinhasClasses(jogadorRpg(RPG, remetente)));
+          return;
+        }
+        if (['esquadrao', 'esquadrão', 'sombras'].includes(comando)) {
+          const jogEsq = jogadorRpg(RPG, remetente);
+          const colecaoEsq = esquadraoSombras(jogEsq);
+          const subEsq = String((args || [])[0] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (jogEsq.classe !== 'necromante' && !colecaoEsq.length) {
+            await responder('🖤 O *ESQUADRÃO DAS SOMBRAS* é do *Necromante — Monarca das Sombras*!\nDerrota um boss de Necromante (#chefe, #ondas, #masmorra, #dupla) e ele entra pra sua coleção permanente — até *3 bosses ativos* lutam ao seu lado. Rola a classe com #rolarclasse 👻');
+            return;
+          }
+          if (['ativar', 'usar', 'equipar'].includes(subEsq)) {
+            const alvoEsq = encontrarSombraEsquadrao(jogEsq, (args || []).slice(1).join(' '));
+            if (!alvoEsq) { await responder('🖤 Ativa assim: *#esquadrao ativar <nº ou nome do boss>*\nVê sua coleção com *#esquadrao*.'); return; }
+            if ((jogEsq.sombrasAtivas || []).includes(alvoEsq.nome)) { await responder(`✅ *${alvoEsq.nome}* já tá ativo no seu esquadrão!`); return; }
+            let saiuEsq = null;
+            if ((jogEsq.sombrasAtivas || []).length >= MAX_SOMBRAS_ATIVAS) {
+              const ativasEsq = sombrasAtivasEsquadrao(jogEsq).sort((a, b) => a.poder - b.poder);
+              saiuEsq = ativasEsq[0];
+              jogEsq.sombrasAtivas = jogEsq.sombrasAtivas.filter((nome) => nome !== saiuEsq.nome);
+            }
+            jogEsq.sombrasAtivas.push(alvoEsq.nome);
+            jogEsq.sombrasAtivasDefinidas = true;
+            carimbarRpg(jogEsq);
+            salvarRpgAgora();
+            await responder(`🖤 *${alvoEsq.nome}* entrou pro esquadrão ativo (poder *${alvoEsq.poder}/10*${alvoEsq.habilidade ? ` · ${HABILIDADES_CHEFE[alvoEsq.habilidade].nome}` : ''})!${saiuEsq ? `\n🌑 *${saiuEsq.nome}* voltou pra coleção guardada.` : ''}\n\n${textoEsquadraoSombras(jogEsq)}`);
+            return;
+          }
+          if (['desativar', 'guardar', 'tirar', 'remover'].includes(subEsq)) {
+            const alvoEsq = encontrarSombraEsquadrao(jogEsq, (args || []).slice(1).join(' '));
+            if (!alvoEsq || !(jogEsq.sombrasAtivas || []).includes(alvoEsq.nome)) { await responder('🖤 Guarda assim: *#esquadrao desativar <nº ou nome do boss ativo>*\nVê os ativos com *#esquadrao*.'); return; }
+            jogEsq.sombrasAtivas = jogEsq.sombrasAtivas.filter((nome) => nome !== alvoEsq.nome);
+            jogEsq.sombrasAtivasDefinidas = true;
+            carimbarRpg(jogEsq);
+            salvarRpgAgora();
+            await responder(`🌑 *${alvoEsq.nome}* voltou pra coleção guardada. Ele continua seu pra sempre — ativa de novo quando quiser.\n\n${textoEsquadraoSombras(jogEsq)}`);
+            return;
+          }
+          const paginaEsq = /^\d+$/.test(subEsq) ? Number(subEsq) : 1;
+          salvarRpgAgora(); // migração das extrações antigas fica salva
+          await responder(textoEsquadraoSombras(jogEsq, paginaEsq));
           return;
         }
         if (comando === 'trocarclasse') {
@@ -28296,9 +28623,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const esperaRespawnBoss = (CONFIG.bossRpgProximoEm || 0) - Date.now();
             if (esperaRespawnBoss > 0) { await responder(`👹 O boss foi derrotado e o próximo só aparece em ${Math.ceil(esperaRespawnBoss / 60000)} min. Descansa, herói!`); return; }
             const chefes = [
-              { nome: 'Dragão Ancestral', emoji: '🐲' }, { nome: 'Rei Demônio', emoji: '👿' },
-              { nome: 'Titã de Pedra', emoji: '🗿' }, { nome: 'Rainha das Sombras', emoji: '👸' },
-              { nome: 'Leviatã do Abismo', emoji: '🐙' },
+              { nome: 'Dragão Ancestral', emoji: '🐲', nivelBase: 12, habilidade: 'fogo' }, { nome: 'Rei Demônio', emoji: '👿', nivelBase: 13, habilidade: 'magia-negra' },
+              { nome: 'Titã de Pedra', emoji: '🗿', nivelBase: 11, habilidade: 'escudo-trevas' }, { nome: 'Rainha das Sombras', emoji: '👸', nivelBase: 12, habilidade: 'necromancia', amaldicoado: true },
+              { nome: 'Leviatã do Abismo', emoji: '🐙', nivelBase: 12, habilidade: 'gelo' },
             ];
             const chefe = chefes[Math.floor(Math.random() * chefes.length)];
             CONFIG.bossRpg = { ...chefe, hp: 5000, hpMax: 5000, danos: {} };
@@ -28312,7 +28639,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const stats = regenerarRpg(eu);
           const critico = Math.random() * 100 < stats.critico;
           const petsBoss = ataquePetsBatalha(eu, 2);
-          const dano = Math.max(1, Math.round(stats.ataque * 3 * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1))) + petsBoss.dano;
+          const danoEsquadraoBoss = eu.classe === 'necromante' ? danoEsquadraoSombras(eu, stats.nivel) * 3 : 0;
+          const dano = Math.max(1, Math.round(stats.ataque * 3 * (0.85 + Math.random() * 0.35) * (critico ? 1.8 : 1))) + petsBoss.dano + danoEsquadraoBoss;
           CONFIG.bossRpg.hp -= dano;
           // Dano por PESSOA canonica (numero/LID = mesma entrada), nao
           // pela chave crua — senao a mesma pessoa ocupava 2 lugares.
@@ -28326,7 +28654,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           };
           if (CONFIG.bossRpg.hp > 0) {
             salvarConfig(); salvarRpgAgora();
-            await responder(`⚔️ Você causou ${dano}${critico ? ' CRÍTICO!' : ''} no ${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome}!${petsBoss.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${petsBoss.texto} (total +${petsBoss.dano})` : ''}\n❤️ HP do boss: ${CONFIG.bossRpg.hp}/${CONFIG.bossRpg.hpMax}`);
+            await responder(`⚔️ Você causou ${dano}${critico ? ' CRÍTICO!' : ''} no ${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome}!${petsBoss.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${petsBoss.texto} (total +${petsBoss.dano})` : ''}${danoEsquadraoBoss > 0 ? `\n🖤 Seu esquadrão das sombras atacou junto: +${danoEsquadraoBoss}` : ''}\n❤️ HP do boss: ${CONFIG.bossRpg.hp}/${CONFIG.bossRpg.hpMax}`);
             return;
           }
           // Aceita o formato antigo {jid: dano} e o novo {chave: {jid, dano}}.
@@ -28336,13 +28664,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             .sort((a, b) => b.dano - a.dano);
           const linhas = [`💀 *${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome} DERROTADO!*`, ''];
           const premios = [3000, 2000, 1000];
-          for (let i = 0; i < Math.min(3, ranking.length); i++) {
+          const bossDerrotado = { ...CONFIG.bossRpg, nome: `${CONFIG.bossRpg.emoji} ${CONFIG.bossRpg.nome}` };
+          for (let i = 0; i < ranking.length; i++) {
             const { jid, dano: danoTotal } = ranking[i];
             const jogador = await jogadorTerceiroUnificado(sock, jid, remetente, remetenteAlt);
-            jogador.gold = (jogador.gold || 0) + premios[i];
-            jogador.xp = (jogador.xp || 0) + 200 - i * 50;
+            const extracaoBoss = extrairSombraChefe(jogador, bossDerrotado, bossDerrotado.nivelBase || 12, { origem: 'boss', semBonus: true });
+            if (i < 3) {
+              jogador.gold = (jogador.gold || 0) + premios[i];
+              jogador.xp = (jogador.xp || 0) + 200 - i * 50;
+              linhas.push(`${i === 0 ? '👑' : `${i + 1}º`} @${jid.split('@')[0]} — ${danoTotal} de dano, +${formatarGold(premios[i])}${extracaoBoss.textoCurto ? `\n   ${extracaoBoss.textoCurto}` : ''}`);
+            } else if (extracaoBoss.textoCurto) {
+              linhas.push(`🖤 @${jid.split('@')[0]} — ${extracaoBoss.textoCurto}`);
+            }
             carimbarRpg(jogador);
-            linhas.push(`${i === 0 ? '👑' : `${i + 1}º`} @${jid.split('@')[0]} — ${danoTotal} de dano, +${formatarGold(premios[i])}`);
           }
           CONFIG.bossRpg = null;
           CONFIG.bossRpgProximoEm = Date.now() + 2 * 60 * 60 * 1000;
@@ -31211,6 +31545,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🖤👑 *ESQUADRÃO DAS SOMBRAS DO NECROMANTE!* Agora boss derrotado entra *DE VERDADE* pro seu esquadrão: *#chefe*, chefões das *#ondas*, elite/final da *#masmorra*, elite/final/mimic da *#dupla*, *chefe mundial* e *#boss* — a coleção é *permanente* (vê tudo em *#esquadrao*), até *3 bosses ativos* lutam ao seu lado com dano próprio e *22% de chance* de usar a habilidade temática que tinham em vida (fogo, gelo, medo, dreno...)! Derrotar o mesmo boss de novo absorve *essência* (até x3) e fortalece aquela sombra. Troca os ativos com *#esquadrao ativar <nº/nome>* — *Ergam-se!* 👻' },
           { data: '2026-12-16', texto: '👥🏰 Agora são *4 DUNGEONS EM DUPLA POR DIA* por pessoa (eram 2)! O prêmio cai a cada uma — *100% na 1ª, 75% na 2ª, 50% na 3ª e 25% na 4ª* (moedas, Gold e chance de drop) — então dá pra jogar bem mais com o parceiro sem virar farm infinito. Quem já fez as 2 de hoje ganha as outras 2 na hora 👻' },
           { data: '2026-12-16', texto: '👥🏰🎲 Agora *VOCÊS ESCOLHEM a raridade da dungeon em dupla*! *#dupla @parceiro lendaria* (ou *epica*, *mitica*, *nivel 5*, só *5*) — sem escolher, continua *sorteada*. Raridade escolhida pede *nível médio da dupla* (Épica 20, Lendária 30, Mítica 40) e sair antes de zerar leva loot *proporcional às salas limpas*. Quem convidou pode trocar a raridade antes do parceiro aceitar 👻' },
           { data: '2026-12-16', texto: '🔨✨ O *#leilao* agora tem *5 RODADAS a cada 7 dias*! Na sessão da semana são 5 itens em sequência (um por rodada, sem repetir item na mesma sessão) — cada rodada com 60s pra dar lance e cada lance renova o tempo. Acabou uma rodada, a próxima abre na hora! Vê os exclusivos com #leilao itens 👻' },
