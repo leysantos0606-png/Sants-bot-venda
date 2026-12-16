@@ -191,9 +191,9 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃ ⌁ !entrartime sants · !entrartime haru',
       '┃   ↳ 🏮🌑 Entra no time da Sants (Guardiões da Lanterna) ou do Haru (Sombras Andarilhas)',
       '┃ ⌁ !cargos · !bracodireito @pessoa · !general @pessoa',
-      '┃   ↳ 🦾🎖️ Hierarquia do time: líder, braço direito (vice) e general',
-      '┃ ⌁ !recrutamento · !monstrostime',
-      '┃   ↳ 👹 Explora um local, derrota um demônio/monstro e convida pro time — ele decide se aceita (até 5 por time)',
+      '┃   ↳ 🦾🎖️ Promoção com cerimônia! Hierarquia: 👑 líder > 🦾 braço direito (vice) > 🎖️ general — cartão bonito com os poderes de cada cargo',
+      '┃ ⌁ !recrutamento · !recrutamento locais · !monstrostime',
+      '┃   ↳ 👹 Explora um dos 8 locais (botão pra escolher!), derrota um demônio/monstro e convida pro time — ele decide se aceita, com barra de chance (até 5 por time)',
     ]),
     ...secaoMenu('🛒 𝐋𝐎𝐉𝐀 𝐄 𝐌𝐄𝐑𝐂𝐀𝐃𝐎', [
       '┃ ⌁ !lojaanomalia',
