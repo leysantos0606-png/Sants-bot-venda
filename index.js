@@ -14673,6 +14673,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       ondas: /\bondas?\b/.test(t),
       masmorra: /\bmasmorras?\b|\bdungeon\b/.test(t),
       dupla: /\bdupla\b|dungeon em dupla|batalhar em dupla|jogar em dupla/.test(t),
+      time: /\btimes?\b|\bcla\b|alianca|aliado|entrar no time|juntar.*time|lider.*time/.test(t),
       chefe: /\bchefe\b|\bboss\b|chefao|magia negra|necromancia|habilidade do chefe|habilidade do pet|efeito negativo|dreno|vampirismo|furia do chefe|congelado|envenenado|queimando/.test(t),
       enigma: /enigma/.test(t),
       labirinto: /labirinto|final bom|backrooms|escape|escapar/.test(t),
@@ -14917,6 +14918,13 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     }
     if (topicos.chefe || topicos.ondas || topicos.masmorra || topicos.pvp || topicos.classe || topicos.combo || geral || /\bmana\b/.test(t)) {
       linhas.push('MANA DE VERDADE: a habilidade de COMBATE da classe gasta mana por rodada de luta (#chefe, #ondas/#masmorra, #pvp/#arena e #bater no chefe mundial) — custo nasce do poder dos efeitos e sobe com o nível (Accelerator nível 40 gasta 43/rodada, Ceifador Caolho nível 60 gasta 37, Carmilla nível 40 gasta 37; classe só de utilidade tipo Index/Rimuru não gasta). Sem mana pra pagar, os efeitos de combate da classe (dano/esquiva/redução/reflexão/regen/execução/soldados do Necromante/Plunder/sangramento novo) desligam naquela rodada; raça, pets, arcanas, aura e equipamento continuam. Regen: um pouco por rodada de luta, defender desliga a habilidade na rodada e devolve regen + 15% da mana máxima, vencer onda/sala devolve 10% (chefe 15%), descansar/fonte na masmorra devolve 40%, entre confrontos da arena restaura 50% e fora de luta a mana enche em ~30 min. Entrar na luta tem piso de 20% da máxima (50% no PvP/arena). Poção de Mana (#loja, 3.000 moedas) restaura 50 ou 30% da máxima. Mana alta na classe = habilidade ligada por mais rodadas: é pra isso que o stat mana serve. Custo atual da pessoa aparece no #statusrpg e no #classes.');
+    }
+    if (topicos.time || geral) {
+      sanearTimes();
+      const listaTimesIA = Object.values(CONFIG.clas || {})
+        .map((c) => ({ nome: c.nome, membros: c.membros.length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
+        .sort((a, b) => b.xp - a.xp).slice(0, 5);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -20142,6 +20150,190 @@ function chavePessoaRpg(jid, registro = null) {
   return `id:${String(jid).split('@')[0].replace(/\D/g, '')}`;
 }
 
+// ===== TIMES / ALIANÇAS (clãs refeitos) =====
+// Persistente em CONFIG.clas (config.json, entra no backup diário) +
+// espelho eu.cla no rpg.json. Formato antigo { nome, dono, membros }
+// continua valendo: os campos novos (aberto, lema, aliados, pedidos)
+// nascem no saneamento sem apagar nada. Uma pessoa = um time só;
+// entrar em outro sai do anterior (o clã antigo deixava a pessoa em
+// dois times ao mesmo tempo). Aliança é entre TIMES: líder propõe,
+// líder do outro aceita, fica simétrica pros dois lados.
+const MAX_MEMBROS_TIME = 20;
+function normNomeTime(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function mesmoMembroTime(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const idsA = [a, ...(RPG[a]?.idsEquivalentesRpg || [])];
+  const idsB = [b, ...(RPG[b]?.idsEquivalentesRpg || [])];
+  if (idsA.some((id) => idsB.includes(id))) return true;
+  return chavePessoaRpg(a) === chavePessoaRpg(b);
+}
+function sanearTimes() {
+  if (!CONFIG.clas || typeof CONFIG.clas !== 'object' || Array.isArray(CONFIG.clas)) CONFIG.clas = {};
+  if (!CONFIG.convitesTime || typeof CONFIG.convitesTime !== 'object' || Array.isArray(CONFIG.convitesTime)) CONFIG.convitesTime = {};
+  const antes = JSON.stringify([CONFIG.clas, CONFIG.convitesTime]);
+  // Pessoa em dois times (bug do clã antigo): fica no time que o
+  // registro dela aponta (eu.cla); sem apontar, fica no primeiro.
+  const donoDoMembro = new Map();
+  for (const [chave, cla] of Object.entries(CONFIG.clas)) {
+    if (!cla || typeof cla !== 'object') { delete CONFIG.clas[chave]; continue; }
+    cla.nome = String(cla.nome || chave).slice(0, 40);
+    cla.membros = Array.isArray(cla.membros) ? cla.membros.filter((m) => typeof m === 'string' && m.includes('@')) : [];
+    if (!cla.dono || !String(cla.dono).includes('@')) cla.dono = cla.membros[0] || null;
+    if (!cla.dono) { delete CONFIG.clas[chave]; continue; }
+    if (!cla.membros.some((m) => mesmoMembroTime(m, cla.dono))) cla.membros.unshift(cla.dono);
+    const vistos = new Set();
+    cla.membros = cla.membros.filter((m) => {
+      const k = chavePessoaRpg(m);
+      if (vistos.has(k)) return false;
+      vistos.add(k);
+      return true;
+    });
+    // Líder sempre primeiro da lista (ordem de entrada = sucessão).
+    cla.membros.sort((a, b) => (mesmoMembroTime(b, cla.dono) ? 1 : 0) - (mesmoMembroTime(a, cla.dono) ? 1 : 0));
+    cla.aberto = cla.aberto !== false;
+    cla.lema = typeof cla.lema === 'string' ? cla.lema.slice(0, 80) : '';
+    cla.criadoEm = Number(cla.criadoEm) || 0;
+    cla.aliados = Array.isArray(cla.aliados) ? [...new Set(cla.aliados.filter((k) => k !== chave))] : [];
+    cla.pedidosAlianca = Array.isArray(cla.pedidosAlianca) ? [...new Set(cla.pedidosAlianca.filter((k) => k !== chave))] : [];
+    cla.pedidos = Array.isArray(cla.pedidos)
+      ? cla.pedidos.filter((p) => p && typeof p.jid === 'string' && p.jid.includes('@'))
+          .filter((p, i, arr) => arr.findIndex((q) => mesmoMembroTime(q.jid, p.jid)) === i)
+      : [];
+    for (const m of [...cla.membros]) {
+      const k = chavePessoaRpg(m);
+      const anterior = donoDoMembro.get(k);
+      if (!anterior) { donoDoMembro.set(k, chave); continue; }
+      if (anterior === chave) continue;
+      const claApontado = RPG[m]?.cla;
+      if (claApontado === chave && CONFIG.clas[anterior]) {
+        CONFIG.clas[anterior].membros = CONFIG.clas[anterior].membros.filter((x) => !mesmoMembroTime(x, m));
+        donoDoMembro.set(k, chave);
+      } else {
+        cla.membros = cla.membros.filter((x) => !mesmoMembroTime(x, m));
+      }
+    }
+    if (!cla.membros.length) { delete CONFIG.clas[chave]; continue; }
+    if (!cla.membros.some((m) => mesmoMembroTime(m, cla.dono))) cla.dono = cla.membros[0];
+  }
+  // Aliança simétrica e só entre times que existem; pedido de aliança
+  // pra quem já é aliado some. Convite vencido (7 dias) ou pra time
+  // que acabou some junto.
+  for (const [chave, cla] of Object.entries(CONFIG.clas)) {
+    cla.aliados = cla.aliados.filter((k) => CONFIG.clas[k] && (CONFIG.clas[k].aliados || []).includes(chave));
+    cla.pedidosAlianca = cla.pedidosAlianca.filter((k) => CONFIG.clas[k] && !cla.aliados.includes(k));
+    cla.pedidos = cla.pedidos.filter((p) => !cla.membros.some((m) => mesmoMembroTime(m, p.jid)));
+  }
+  for (const [jid, conv] of Object.entries(CONFIG.convitesTime)) {
+    if (!conv || !CONFIG.clas[conv.cla] || Date.now() - (Number(conv.quando) || 0) > 7 * 24 * 60 * 60 * 1000) {
+      delete CONFIG.convitesTime[jid];
+    }
+  }
+  // Espelho eu.cla alinhado com a lista de membros (fonte da verdade).
+  for (const [chave, cla] of Object.entries(CONFIG.clas)) {
+    for (const m of cla.membros) if (RPG[m] && RPG[m].cla !== chave) RPG[m].cla = chave;
+  }
+  return JSON.stringify([CONFIG.clas, CONFIG.convitesTime]) !== antes;
+}
+function timeDePessoa(jid) {
+  for (const [chave, cla] of Object.entries(CONFIG.clas || {})) {
+    if ((cla.membros || []).some((m) => mesmoMembroTime(m, jid))) return { chave, cla };
+  }
+  return null;
+}
+function encontrarTime(busca) {
+  const b = normNomeTime(busca);
+  if (!b) return null;
+  const entradas = Object.entries(CONFIG.clas || {});
+  const exato = entradas.find(([chave, cla]) => normNomeTime(chave) === b || normNomeTime(cla.nome) === b);
+  if (exato) return { chave: exato[0], cla: exato[1] };
+  const parciais = entradas.filter(([chave, cla]) => normNomeTime(cla.nome).includes(b) || normNomeTime(chave).includes(b));
+  return parciais.length === 1 ? { chave: parciais[0][0], cla: parciais[0][1] } : null;
+}
+function xpTime(cla) {
+  const vistos = new Set();
+  let total = 0;
+  for (const m of cla.membros || []) {
+    const k = chavePessoaRpg(m);
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    total += Number(RPG[m]?.xp) || 0;
+  }
+  return total;
+}
+function nivelTime(xp) {
+  const nivel = Math.floor(Math.sqrt(Math.max(0, xp) / 50000)) + 1;
+  const titulo = nivel >= 10 ? '🌌 Lenda da Lanterna' : nivel >= 7 ? '👑 Império' : nivel >= 5 ? '🏰 Reino'
+    : nivel >= 3 ? '⚔️ Ordem' : nivel >= 2 ? '🛡️ Companhia' : '🏮 Bando da Lanterna';
+  return { nivel, titulo };
+}
+function textoTime(chave, cla) {
+  const xp = xpTime(cla);
+  const { nivel, titulo } = nivelTime(xp);
+  const aliados = (cla.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean);
+  const membros = cla.membros.map((m) => `${mesmoMembroTime(m, cla.dono) ? '👑' : '👻'} @${m.split('@')[0]}`).join('\n┃ ');
+  return [
+    '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
+    `┃ 🛡️ 𝐓𝐈𝐌𝐄 *${cla.nome}*`,
+    '┣┄┄┅┄┅┄┄┅┄┅┄┄┫',
+    ...(cla.lema ? [`┃ ✨ _${cla.lema}_`] : []),
+    `┃ ${titulo} · nível *${nivel}* · ⭐ ${xp.toLocaleString('pt-BR')} XP do time`,
+    `┃ 👑 Líder: @${String(cla.dono).split('@')[0]}`,
+    `┃ 👥 Membros: *${cla.membros.length}/${MAX_MEMBROS_TIME}* · ${cla.aberto ? '🔓 aberto (entra direto)' : '🔒 fechado (líder aprova)'}`,
+    `┃ 🤝 Aliados: ${aliados.length ? aliados.map((n) => `*${n}*`).join(' · ') : 'nenhum ainda'}`,
+    '┣┄┄┅┄┅┄┄┅┄┅┄┄┫',
+    `┃ ${membros}`,
+    '┣┄┄┅┄┄┅┄┅┄┄┫',
+    `┃ ⌁ Entrar: *${PREFIXO}entrartime ${cla.nome}* ou *${PREFIXO}entrartime @líder*`,
+    `┃ ⌁ Aliança: líder usa *${PREFIXO}alianca ${cla.nome}*`,
+    '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
+  ].join('\n');
+}
+// Tira a pessoa do time atual. Líder saindo passa a liderança pro
+// membro mais antigo; time vazio é desfeito e some das alianças.
+function sairDoTimeAtual(jid) {
+  const atual = timeDePessoa(jid);
+  if (!atual) return null;
+  const { chave, cla } = atual;
+  const eraLider = mesmoMembroTime(cla.dono, jid);
+  cla.membros = cla.membros.filter((m) => !mesmoMembroTime(m, jid));
+  cla.pedidos = (cla.pedidos || []).filter((p) => !mesmoMembroTime(p.jid, jid));
+  let novoLider = null;
+  let desfeito = false;
+  if (!cla.membros.length) {
+    desfeito = true;
+    delete CONFIG.clas[chave];
+    for (const outro of Object.values(CONFIG.clas)) {
+      outro.aliados = (outro.aliados || []).filter((k) => k !== chave);
+      outro.pedidosAlianca = (outro.pedidosAlianca || []).filter((k) => k !== chave);
+    }
+  } else if (eraLider) {
+    cla.dono = cla.membros[0];
+    novoLider = cla.dono;
+  }
+  for (const id of [jid, ...(RPG[jid]?.idsEquivalentesRpg || [])]) {
+    if (RPG[id]?.cla === chave) RPG[id].cla = null;
+  }
+  return { chave, nome: cla.nome, eraLider, novoLider, desfeito };
+}
+function entrarNoTime(jid, chave) {
+  const cla = CONFIG.clas[chave];
+  if (!cla) return null;
+  const saiu = sairDoTimeAtual(jid);
+  if (!cla.membros.some((m) => mesmoMembroTime(m, jid))) cla.membros.push(jid);
+  cla.pedidos = (cla.pedidos || []).filter((p) => !mesmoMembroTime(p.jid, jid));
+  for (const [idConv, conv] of Object.entries(CONFIG.convitesTime || {})) {
+    if (mesmoMembroTime(idConv, jid)) delete CONFIG.convitesTime[idConv];
+  }
+  const jog = jogadorRpg(RPG, jid);
+  jog.cla = chave;
+  carimbarRpg(jog);
+  return { cla, saiu };
+}
+
 // A mesma pessoa pode ter registro no RPG pelo número E pelo LID
 // (migração de número cria os dois). Mexer só num deles faz o comando
 // "funcionar" e o saldo continuar igual na outra chave — por isso
@@ -20755,7 +20947,9 @@ async function iniciar() {
             || /^perfil( \d{1,3})?$/.test(comandoBotao)
             || /^waifus( \d{1,3}| (comum|rara|epica|lendaria|mitica)( \d{1,3})?)?$/.test(comandoBotao)
             || /^arena (entrar|iniciar|cancelar|sair|acao (forte|rapido|atacar|defender)|alvo \d{1,2})$/.test(comandoBotao)
-            || /^dupla (aceitar|recusar|cancelar|forte|rapido|atacar|defender|avancar|descansar|sair|investigar|deixar)$/.test(comandoBotao);
+            || /^dupla (aceitar|recusar|cancelar|forte|rapido|atacar|defender|avancar|descansar|sair|investigar|deixar)$/.test(comandoBotao)
+            || /^(time|times|ranktime|aceitartime|recusartime)$/.test(comandoBotao)
+            || /^entrartime \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao);
           if (comandoClicavelPermitido) {
             textoReemitido = `${PREFIXO}${comandoBotao}`;
           } else {
@@ -26771,7 +26965,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           regenerarRpg(jogador);
           salvarRpgAgora();
           const progStatus = progressoAnomalia(jogador);
-          const textoStatus = textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : '') + `\n🌀 Anomalias vistas: *${fmtPctAnomalia(progStatus.pct)}* (${progStatus.vistos}/${progStatus.total}) — detalhe no #progressoanomalia`;
+          sanearTimes();
+          const timeStatus = timeDePessoa(alvo);
+          const textoStatus = textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : '') + (timeStatus ? `\n🛡️ Time: *${timeStatus.cla.nome}*${mesmoMembroTime(timeStatus.cla.dono, alvo) ? ' 👑 (líder)' : ''} · nível ${nivelTime(xpTime(timeStatus.cla)).nivel} · ${timeStatus.cla.membros.length} membros${(timeStatus.cla.aliados || []).length ? ` · 🤝 aliado de ${(timeStatus.cla.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean).join(', ')}` : ''} — detalhe no #time` : '') + `\n🌀 Anomalias vistas: *${fmtPctAnomalia(progStatus.pct)}* (${progStatus.vistos}/${progStatus.total}) — detalhe no #progressoanomalia`;
           const nomeStatus = npcStatus ? npcStatus.nome : (alvo === remetente ? String(msg.pushName || 'jogador') : `@${alvo.split('@')[0]}`);
           const imgStatus = await cardStatusRpg(jogador, nomeStatus).catch(() => null);
           if (imgStatus) {
@@ -32777,7 +32973,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🤖 Use: !criarcomando nome | o que ele faz\nEx.: !criarcomando sorte | manda uma frase de sorte do dia');
           return;
         }
-        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear').split(' '));
+        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca').split(' '));
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -33527,6 +33723,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🛡️🤝 *TIMES E ALIANÇAS!* Agora dá pra ter time de verdade na Sants: *#criartime <nome>* cria o seu e você vira líder 👑, e quem quiser se juntar entra com *#entrartime @pessoa* (marcando alguém do time!) ou *#entrartime <nome do time>* — até *20 membros*, uma pessoa = um time só. Líder convida direto com *#convidartime @pessoa*, pode *#fechartime* pra aprovar quem pede pra entrar (*#pedidostime*), expulsar, passar a liderança e botar lema. E tem *ALIANÇA ENTRE TIMES*: líder propõe com *#alianca <nome do outro time>* e o líder de lá aceita com *#aceitaralianca <nome>* 🤝 O nível do time sobe com o XP dos membros — vê tudo em *#time*, *#times* e *#ranktime*! Quem já tinha clã antigo mantém o time, os membros e o nome 👻' },
           { data: '2026-12-16', texto: '🪽⚪ *ASAS BRANCAS MAIS FORTES!* A chance do *Accelerator REVIVER* ao cair em luta subiu de 50% pra *60%* — continua *1x por luta*, voltando com *50% do HP*, limpando efeitos negativos e com *todos os atributos +2,5%* na forma branca até o fim da luta, só com a habilidade ligada (defendendo ou sem mana, não revive). O custo de mana acompanhou: nível 40 agora gasta *43/rodada* (era 42) 👻' },
           { data: '2026-12-16', texto: '🛡️✨ *TODA ARMADURA TEM HABILIDADE!* As *50 armaduras* ganharam uma habilidade própria e temática, escalada pela raridade — nada de armadura ser só defesa e HP! Exemplos: *Armadura do Doom Slayer* = 😈 *Rip and Tear* (35% de chance de drenar o inimigo, curando 15% do dano que você causa), *Uniforme Claymore* = ⚔️ *Despertar Yoma* (inimigo com HP abaixo de 35% toma +40% de dano), *Armadura Berserk do Guts* = Berserk (HP abaixo de 60% seu dano sobe +35%), *Armadura da Maldição Eterna* anula efeito negativo com 45%, *Manto Dourado do Guardião* levanta escudo de 12% do HP máximo e a *Armadura de Couro* já te tira do golpe com 8%! Tem dreno, escudo, reflexão, esquiva, absorção, queimadura, mana, cura, atordoamento e mais — vale no *#chefe, #ondas, #masmorra, #dupla, #pvp e #arena* (e a ofensiva soma no *#bater* do chefe mundial), sem gastar mana. A habilidade aparece na descrição da loja, no inventário, no #statusrpg e no cartão do duelo 👻' },
           { data: '2026-12-16', texto: '⚔️🎁 *DROP DA ANOMALIA MELHOROU — ESPADA MAIS FÁCIL!* O drop normal subiu de 25% pra *30%* em toda #anomalia (*38%* com Mini Sants, *45%* com Sombra Eterna) e dentro dele a *coisa boa* cresceu: amuleto/arma da loja 10%→*15%*, faixa de *equipamento drop-only/pet* 5%→*10%* (70% dela é espada/equipamento!) e aura 3%→*4%* — bolsa de moedas encolheu pra abrir espaço. E a *anomalia lendária* agora tem *35%* de chance de dropar equipamento junto (era 20%)! Somando os dois caminhos, equipamento drop-only sai em *~3,85% por anomalia* no base — um a cada ~26, era um a cada ~62 — e quando cai, *épico/lendário vem mais* (lendário+ quase dobrou). Boa caçada 👻' },
@@ -33781,43 +33978,393 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await enviarBotoesEscolha(sock, chatId, msg, duelo.texto, [npcPvp ? { rotulo: '⚔️ Lutar de novo', comando: `pvp ${alvo}` } : { rotulo: '⚔️ Revanche', comando: `pvp ${remetente}` }], { mentions: [remetente, alvo], tituloBotoes: '⚔️ *Quer revanche?* Toca no botão 👇 (vale o tempo de espera do desafiante)' });
         return;
       }
-      if (['criarcla', 'entrarcla', 'saircla', 'cla', 'rankcla'].includes(comando)) {
-        CONFIG.clas = CONFIG.clas || {};
+      // ===== TIMES / ALIANÇAS: criar time, entrar no time da pessoa
+      // (marcando ela ou pelo nome), convite, pedido pra time fechado,
+      // liderança e aliança entre times. Tudo persistente no config.
+      if (['criartime', 'criarcla', 'criaralianca', 'time', 'cla', 'meutime', 'meucla',
+        'times', 'clas', 'listatimes', 'listaclas', 'entrartime', 'entrarcla', 'juntartime',
+        'sairtime', 'saircla', 'convidartime', 'convidarcla', 'aceitartime', 'aceitarcla',
+        'recusartime', 'recusarcla', 'pedidostime', 'aceitarpedido', 'recusarpedido',
+        'expulsartime', 'expulsarcla', 'passarlideranca', 'lideranca', 'abrirtime',
+        'fechartime', 'lematime', 'lemacla', 'desfazertime', 'desfazercla',
+        'ranktime', 'rankcla', 'alianca', 'aliancas', 'aceitaralianca',
+        'recusaralianca', 'desfazeralianca'].includes(comando)) {
+        const mudouSaneamento = sanearTimes();
         const eu = jogadorRpg(RPG, remetente);
-        const nomeCla = args.join(' ').trim();
-        if (comando === 'criarcla') {
-          if (!nomeCla) { await responder('🛡️ Use: #criarcla <nome>'); return; }
-          if (CONFIG.clas[nomeCla.toLowerCase()]) { await responder('🛡️ Já existe um clã com esse nome.'); return; }
-          CONFIG.clas[nomeCla.toLowerCase()] = { nome: nomeCla, dono: remetente, membros: [remetente] };
-          eu.cla = nomeCla.toLowerCase(); salvarConfig(); salvarRpgAgora();
-          await responder(`🛡️ Clã *${nomeCla}* criado! Quem quiser entra com #entrarcla ${nomeCla}`);
+        const meu = timeDePessoa(remetente);
+        if (meu && eu.cla !== meu.chave) eu.cla = meu.chave;
+        if (!meu && eu.cla) eu.cla = null;
+        const salvarTimes = () => { salvarConfig(); carimbarRpg(eu); salvarRpgAgora(); };
+        if (mudouSaneamento) salvarConfig();
+        const souLider = meu && mesmoMembroTime(meu.cla.dono, remetente);
+        const argTexto = args.join(' ').trim();
+        // Alvo marcado/citado ou jid vindo de botão (entrartime 123@lid).
+        const alvoBotao = /^\d+@(s\.whatsapp\.net|lid)$/.test(args[0] || '') ? args[0] : null;
+        const alvo = alvoBotao || extrairAlvo(msg, partes);
+        if (alvo && alvo !== remetente) unificarConhecidosRpg(alvo, remetente, remetenteAlt);
+        const ajudaTime = [
+          '🛡️🤝 *TIMES E ALIANÇAS DA SANTS*',
+          '',
+          `⌁ *${PREFIXO}criartime <nome>* — cria seu time (você vira líder 👑)`,
+          `⌁ *${PREFIXO}entrartime @pessoa* — entra no time dessa pessoa`,
+          `⌁ *${PREFIXO}entrartime <nome do time>* — entra pelo nome`,
+          `⌁ *${PREFIXO}time* / *${PREFIXO}time @pessoa* / *${PREFIXO}time <nome>* — vê o time`,
+          `⌁ *${PREFIXO}times* — todos os times · *${PREFIXO}ranktime* — ranking por XP`,
+          `⌁ *${PREFIXO}sairtime* — sai do seu time`,
+          '',
+          '👑 *Só o líder:*',
+          `⌁ *${PREFIXO}convidartime @pessoa* · *${PREFIXO}expulsartime @pessoa*`,
+          `⌁ *${PREFIXO}fechartime* / *${PREFIXO}abrirtime* — fechado = você aprova quem pede`,
+          `⌁ *${PREFIXO}pedidostime* · *${PREFIXO}aceitarpedido @pessoa* · *${PREFIXO}recusarpedido @pessoa*`,
+          `⌁ *${PREFIXO}lematime <texto>* · *${PREFIXO}passarlideranca @pessoa* · *${PREFIXO}desfazertime confirmar*`,
+          '',
+          '🤝 *Aliança entre times (líder propõe, líder do outro aceita):*',
+          `⌁ *${PREFIXO}alianca <nome do outro time>* · *${PREFIXO}aceitaralianca <nome>*`,
+          `⌁ *${PREFIXO}recusaralianca <nome>* · *${PREFIXO}desfazeralianca <nome>* · *${PREFIXO}aliancas*`,
+          '',
+          `👥 Até ${MAX_MEMBROS_TIME} membros por time · uma pessoa = um time só (entrar em outro sai do anterior)`,
+        ].join('\n');
+
+        if (['criartime', 'criarcla', 'criaralianca'].includes(comando)) {
+          const nome = argTexto.replace(/\s+/g, ' ').slice(0, 30);
+          if (nome.length < 3) { await responder(`🛡️ Cria assim: *${PREFIXO}criartime <nome>* (3 a 30 letras)\nEx.: *${PREFIXO}criartime Lanternas do Caos*`); return; }
+          if (/[@*_\n]/.test(nome)) { await responder('🛡️ Nome de time sem @ nem símbolos de formatação, mortal 👻'); return; }
+          if (meu) { await responder(`🛡️ Você já tá no time *${meu.cla.nome}*${souLider ? ' (e é o líder 👑)' : ''}! Sai primeiro com *${PREFIXO}sairtime* pra criar outro.`); return; }
+          const chave = normNomeTime(nome);
+          if (CONFIG.clas[chave] || encontrarTime(nome)?.cla && normNomeTime(encontrarTime(nome).cla.nome) === chave) {
+            await responder(`🛡️ Já existe um time chamado *${CONFIG.clas[chave]?.nome || nome}*! Entra nele com *${PREFIXO}entrartime ${nome}* ou escolhe outro nome.`); return;
+          }
+          CONFIG.clas[chave] = {
+            nome, dono: remetente, membros: [remetente], aberto: true, lema: '',
+            aliados: [], pedidosAlianca: [], pedidos: [], criadoEm: Date.now(),
+          };
+          eu.cla = chave;
+          salvarTimes();
+          await enviarBotoesEscolha(sock, chatId, msg,
+            `🛡️👑 *TIME CRIADO!* Você é o líder do *${nome}*!\n\nQuem quiser se juntar entra com *${PREFIXO}entrartime ${nome}* ou marcando você: *${PREFIXO}entrartime @você* 👻\nConvida direto com *${PREFIXO}convidartime @pessoa* e fecha o time com *${PREFIXO}fechartime* se quiser aprovar quem entra.`,
+            [{ rotulo: '🛡️ Ver meu time', comando: 'time' }, { rotulo: '🏆 Rank de times', comando: 'ranktime' }],
+            { mentions: [remetente], donos: [remetente, remetenteAlt] });
           return;
         }
-        if (comando === 'entrarcla') {
-          const cla = CONFIG.clas[nomeCla.toLowerCase()];
-          if (!cla) { await responder('🛡️ Não achei esse clã.'); return; }
-          if (!cla.membros.includes(remetente)) cla.membros.push(remetente);
-          eu.cla = nomeCla.toLowerCase(); salvarConfig(); salvarRpgAgora();
-          await responder(`🛡️ Você entrou no clã *${cla.nome}*! (${cla.membros.length} membros)`);
+
+        if (['entrartime', 'entrarcla', 'juntartime'].includes(comando)) {
+          let destino = null;
+          if (alvo) {
+            if (mesmoMembroTime(alvo, remetente)) { await responder(`🛡️ Entrar no seu próprio time não precisa, mortal 👻 Vê ele com *${PREFIXO}time*.`); return; }
+            destino = timeDePessoa(alvo);
+            if (!destino) { await responder(`🛡️ @${alvo.split('@')[0]} não tá em nenhum time ainda! Convida essa pessoa pro seu com *${PREFIXO}convidartime @pessoa* ou cria um time com *${PREFIXO}criartime <nome>*.`, { mentions: [alvo] }); return; }
+          } else if (argTexto) {
+            destino = encontrarTime(argTexto);
+            if (!destino) { await responder(`🛡️ Não achei o time *${argTexto}*. Vê todos com *${PREFIXO}times* ou entra marcando alguém do time: *${PREFIXO}entrartime @pessoa*.`); return; }
+          } else {
+            await responder(ajudaTime); return;
+          }
+          if (meu?.chave === destino.chave) { await responder(`🛡️ Você já tá no time *${destino.cla.nome}*! 👻`); return; }
+          if (destino.cla.membros.length >= MAX_MEMBROS_TIME) {
+            await responder(`🛡️ O time *${destino.cla.nome}* tá lotado (${MAX_MEMBROS_TIME}/${MAX_MEMBROS_TIME})! Escolhe outro em *${PREFIXO}times*.`); return;
+          }
+          const conviteMeu = Object.entries(CONFIG.convitesTime)
+            .find(([jid, conv]) => mesmoMembroTime(jid, remetente) && conv.cla === destino.chave);
+          if (!destino.cla.aberto && !conviteMeu) {
+            if ((destino.cla.pedidos || []).some((p) => mesmoMembroTime(p.jid, remetente))) {
+              await responder(`🔒 Seu pedido pra entrar no *${destino.cla.nome}* já tá esperando o líder @${String(destino.cla.dono).split('@')[0]} aprovar 👻`, { mentions: [destino.cla.dono] }); return;
+            }
+            destino.cla.pedidos = [...(destino.cla.pedidos || []), { jid: remetente, quando: Date.now() }];
+            salvarTimes();
+            await responder(`🔒 O time *${destino.cla.nome}* é fechado — mandei seu pedido pro líder @${String(destino.cla.dono).split('@')[0]}! Ele aprova com *${PREFIXO}aceitarpedido @você* 👻`,
+              { mentions: [destino.cla.dono, remetente] });
+            return;
+          }
+          const { saiu } = entrarNoTime(remetente, destino.chave);
+          salvarTimes();
+          await enviarBotoesEscolha(sock, chatId, msg,
+            `🛡️🎉 Você entrou pro time *${destino.cla.nome}*! (${destino.cla.membros.length}/${MAX_MEMBROS_TIME} membros)${saiu ? `\n👻 Você saiu do *${saiu.nome}*${saiu.novoLider ? ` e a liderança passou pra @${String(saiu.novoLider).split('@')[0]}` : ''}.` : ''}\n\n${textoTime(destino.chave, destino.cla)}`,
+            [{ rotulo: '🏆 Rank de times', comando: 'ranktime' }, { rotulo: '🛡️ Todos os times', comando: 'times' }],
+            { mentions: [...destino.cla.membros, saiu?.novoLider].filter(Boolean), donos: [remetente, remetenteAlt] });
           return;
         }
-        if (comando === 'saircla') {
-          const cla = eu.cla && CONFIG.clas[eu.cla];
-          if (cla) cla.membros = cla.membros.filter((m) => m !== remetente);
-          eu.cla = null; salvarConfig(); salvarRpgAgora();
-          await responder('🛡️ Você saiu do clã.');
+
+        if (['sairtime', 'saircla'].includes(comando)) {
+          if (!meu) { await responder(`🛡️ Você não tá em nenhum time. Cria um com *${PREFIXO}criartime <nome>* ou entra no de alguém com *${PREFIXO}entrartime @pessoa*.`); return; }
+          const saiu = sairDoTimeAtual(remetente);
+          salvarTimes();
+          await responder(`🛡️ Você saiu do time *${saiu.nome}*.${saiu.desfeito ? ' Era só você, então o time foi desfeito 👻' : saiu.novoLider ? ` A liderança passou pra @${String(saiu.novoLider).split('@')[0]} 👑` : ''}`,
+            saiu.novoLider ? { mentions: [saiu.novoLider] } : {});
           return;
         }
-        if (comando === 'rankcla') {
-          const lista = Object.values(CONFIG.clas)
-            .map((c) => ({ nome: c.nome, membros: c.membros.length, xp: c.membros.reduce((s, m) => s + (jogadorRpg(RPG, m).xp || 0), 0) }))
+
+        if (['convidartime', 'convidarcla'].includes(comando)) {
+          if (!meu) { await responder(`🛡️ Você precisa ter um time pra convidar! Cria com *${PREFIXO}criartime <nome>* ou entra num com *${PREFIXO}entrartime @pessoa*.`); return; }
+          if (!souLider) { await responder(`👑 Só o líder @${String(meu.cla.dono).split('@')[0]} convida pro *${meu.cla.nome}*. Quem quiser entrar usa *${PREFIXO}entrartime @líder*.`, { mentions: [meu.cla.dono] }); return; }
+          if (!alvo || mesmoMembroTime(alvo, remetente)) { await responder(`🛡️ Convida assim: *${PREFIXO}convidartime @pessoa*`); return; }
+          if (timeDePessoa(alvo)?.chave === meu.chave) { await responder(`🛡️ @${alvo.split('@')[0]} já tá no seu time! 👻`, { mentions: [alvo] }); return; }
+          if (meu.cla.membros.length >= MAX_MEMBROS_TIME) { await responder(`🛡️ Seu time tá lotado (${MAX_MEMBROS_TIME}/${MAX_MEMBROS_TIME})!`); return; }
+          CONFIG.convitesTime[alvo] = { cla: meu.chave, de: remetente, quando: Date.now() };
+          salvarTimes();
+          await enviarBotoesEscolha(sock, chatId, msg,
+            `🛡️✉️ @${alvo.split('@')[0]}, você foi convidado pro time *${meu.cla.nome}* pelo líder @${remetente.split('@')[0]}!\nAceita com *${PREFIXO}aceitartime* (vale por 7 dias${timeDePessoa(alvo) ? ` — aceitar sai do seu time atual *${timeDePessoa(alvo).cla.nome}*` : ''}) ou recusa com *${PREFIXO}recusartime*.`,
+            [{ rotulo: '✅ Aceitar convite', comando: 'aceitartime' }, { rotulo: '❌ Recusar', comando: 'recusartime' }],
+            { mentions: [alvo, remetente], donos: [alvo] });
+          return;
+        }
+
+        if (['aceitartime', 'aceitarcla', 'recusartime', 'recusarcla'].includes(comando)) {
+          const entradaConv = Object.entries(CONFIG.convitesTime)
+            .find(([jid]) => mesmoMembroTime(jid, remetente));
+          if (!entradaConv) { await responder(`🛡️ Você não tem convite de time esperando. Entra num time aberto com *${PREFIXO}entrartime @pessoa* ou vê todos em *${PREFIXO}times*.`); return; }
+          const [jidConv, conv] = entradaConv;
+          const destino = CONFIG.clas[conv.cla] ? { chave: conv.cla, cla: CONFIG.clas[conv.cla] } : null;
+          delete CONFIG.convitesTime[jidConv];
+          if (comando.startsWith('recusar')) {
+            salvarTimes();
+            await responder(`🛡️ Convite recusado${destino ? ` — você não entrou no *${destino.cla.nome}*` : ''}. 👻`); return;
+          }
+          if (!destino) { salvarTimes(); await responder('🛡️ Esse time não existe mais, o convite morreu na névoa 👻'); return; }
+          if (meu?.chave === destino.chave) { salvarTimes(); await responder(`🛡️ Você já tá no time *${destino.cla.nome}*!`); return; }
+          if (destino.cla.membros.length >= MAX_MEMBROS_TIME) { salvarTimes(); await responder(`🛡️ O time *${destino.cla.nome}* lotou antes de você aceitar (${MAX_MEMBROS_TIME}/${MAX_MEMBROS_TIME})!`); return; }
+          const { saiu } = entrarNoTime(remetente, destino.chave);
+          salvarTimes();
+          await responder(`🛡️🎉 Convite aceito! Você entrou pro time *${destino.cla.nome}* (${destino.cla.membros.length}/${MAX_MEMBROS_TIME})${saiu ? ` e saiu do *${saiu.nome}*` : ''}!\n\n${textoTime(destino.chave, destino.cla)}`,
+            { mentions: destino.cla.membros });
+          return;
+        }
+
+        if (comando === 'pedidostime' || comando === 'aceitarpedido' || comando === 'recusarpedido') {
+          if (!meu || !souLider) { await responder(`👑 Só líder de time vê e decide pedidos. ${meu ? `O líder do seu time é @${String(meu.cla.dono).split('@')[0]}.` : `Cria seu time com *${PREFIXO}criartime <nome>*.`}`,
+            meu ? { mentions: [meu.cla.dono] } : {}); return; }
+          const pedidos = meu.cla.pedidos || [];
+          if (comando === 'pedidostime') {
+            await responder(pedidos.length
+              ? `🔒 *Pedidos pra entrar no ${meu.cla.nome}* (${pedidos.length})\n\n${pedidos.map((p, i) => `${i + 1}. @${p.jid.split('@')[0]}`).join('\n')}\n\nAceita com *${PREFIXO}aceitarpedido @pessoa* · recusa com *${PREFIXO}recusarpedido @pessoa*`
+              : `🔒 Nenhum pedido esperando no *${meu.cla.nome}*. ${meu.cla.aberto ? 'Seu time tá aberto — quem quiser entra direto!' : 'Quando alguém pedir pra entrar, aparece aqui.'}`,
+              { mentions: pedidos.map((p) => p.jid) });
+            return;
+          }
+          if (!alvo) { await responder(`🛡️ Decide assim: *${PREFIXO}${comando} @pessoa* — vê quem pediu com *${PREFIXO}pedidostime*.`); return; }
+          const pedido = pedidos.find((p) => mesmoMembroTime(p.jid, alvo));
+          if (!pedido) { await responder(`🛡️ @${alvo.split('@')[0]} não pediu pra entrar no *${meu.cla.nome}*. Vê os pedidos com *${PREFIXO}pedidostime*.`, { mentions: [alvo] }); return; }
+          meu.cla.pedidos = pedidos.filter((p) => !mesmoMembroTime(p.jid, alvo));
+          if (comando === 'recusarpedido') {
+            salvarTimes();
+            await responder(`🛡️ Pedido de @${alvo.split('@')[0]} recusado — não entrou no *${meu.cla.nome}*.`, { mentions: [alvo] }); return;
+          }
+          if (meu.cla.membros.length >= MAX_MEMBROS_TIME) { meu.cla.pedidos.push(pedido); salvarTimes(); await responder(`🛡️ Seu time tá lotado (${MAX_MEMBROS_TIME}/${MAX_MEMBROS_TIME}) — pedido guardado pra quando abrir vaga.`); return; }
+          const { saiu } = entrarNoTime(pedido.jid, meu.chave);
+          salvarTimes();
+          await responder(`🛡️🎉 @${pedido.jid.split('@')[0]} foi aceito no time *${meu.cla.nome}*! (${meu.cla.membros.length}/${MAX_MEMBROS_TIME})${saiu ? `\n👻 Saiu do *${saiu.nome}* pra entrar aqui.` : ''}`,
+            { mentions: [pedido.jid, remetente] });
+          return;
+        }
+
+        if (['expulsartime', 'expulsarcla'].includes(comando)) {
+          if (!meu || !souLider) { await responder('👑 Só o líder expulsa do time.'); return; }
+          if (!alvo || mesmoMembroTime(alvo, remetente)) { await responder(`🛡️ Expulsa assim: *${PREFIXO}expulsartime @pessoa* (pra sair você mesmo é *${PREFIXO}sairtime*)`); return; }
+          if (!meu.cla.membros.some((m) => mesmoMembroTime(m, alvo))) { await responder(`🛡️ @${alvo.split('@')[0]} não tá no *${meu.cla.nome}*.`, { mentions: [alvo] }); return; }
+          sairDoTimeAtual(alvo);
+          salvarTimes();
+          await responder(`🛡️ @${alvo.split('@')[0]} foi expulso do time *${meu.cla.nome}*. 👻`, { mentions: [alvo] });
+          return;
+        }
+
+        if (['passarlideranca', 'lideranca'].includes(comando)) {
+          if (!meu || !souLider) { await responder('👑 Só o líder passa a liderança.'); return; }
+          if (!alvo || mesmoMembroTime(alvo, remetente)) { await responder(`👑 Passa assim: *${PREFIXO}passarlideranca @pessoa* (precisa ser do seu time)`); return; }
+          const membro = meu.cla.membros.find((m) => mesmoMembroTime(m, alvo));
+          if (!membro) { await responder(`🛡️ @${alvo.split('@')[0]} não tá no *${meu.cla.nome}* — liderança só passa pra membro do time.`, { mentions: [alvo] }); return; }
+          meu.cla.dono = membro;
+          meu.cla.membros.sort((a, b) => (mesmoMembroTime(b, membro) ? 1 : 0) - (mesmoMembroTime(a, membro) ? 1 : 0));
+          salvarTimes();
+          await responder(`👑 A liderança do *${meu.cla.nome}* passou pra @${membro.split('@')[0]}! Você continua no time como membro.`, { mentions: [membro, remetente] });
+          return;
+        }
+
+        if (comando === 'abrirtime' || comando === 'fechartime') {
+          if (!meu || !souLider) { await responder('👑 Só o líder abre/fecha o time.'); return; }
+          meu.cla.aberto = comando === 'abrirtime';
+          salvarTimes();
+          await responder(meu.cla.aberto
+            ? `🔓 O time *${meu.cla.nome}* tá ABERTO — quem quiser entra direto com *${PREFIXO}entrartime @você* ou *${PREFIXO}entrartime ${meu.cla.nome}*.`
+            : `🔒 O time *${meu.cla.nome}* tá FECHADO — quem pedir pra entrar espera sua aprovação em *${PREFIXO}pedidostime*. Convite seu (*${PREFIXO}convidartime @pessoa*) continua entrando direto.`);
+          return;
+        }
+
+        if (['lematime', 'lemacla'].includes(comando)) {
+          if (!meu || !souLider) { await responder('👑 Só o líder muda o lema do time.'); return; }
+          const lema = argTexto.replace(/[*_\n]/g, '').slice(0, 80);
+          if (!lema) { await responder(`✨ Lema atual do *${meu.cla.nome}*: ${meu.cla.lema ? `_${meu.cla.lema}_` : 'nenhum ainda'}\nMuda com *${PREFIXO}lematime <texto>*`); return; }
+          meu.cla.lema = lema;
+          salvarTimes();
+          await responder(`✨ Lema do *${meu.cla.nome}* agora é: _${lema}_`);
+          return;
+        }
+
+        if (['desfazertime', 'desfazercla'].includes(comando)) {
+          if (!meu || !souLider) { await responder('👑 Só o líder desfaz o time.'); return; }
+          if (normNomeTime(argTexto) !== 'confirmar') {
+            await responder(`⚠️ Desfazer o *${meu.cla.nome}* expulsa os ${meu.cla.membros.length} membros e apaga as alianças dele — não tem volta!\nConfirma com *${PREFIXO}desfazertime confirmar*`); return;
+          }
+          const membrosAntigos = [...meu.cla.membros];
+          const nomeAntigo = meu.cla.nome;
+          delete CONFIG.clas[meu.chave];
+          for (const outro of Object.values(CONFIG.clas)) {
+            outro.aliados = (outro.aliados || []).filter((k) => k !== meu.chave);
+            outro.pedidosAlianca = (outro.pedidosAlianca || []).filter((k) => k !== meu.chave);
+          }
+          for (const m of membrosAntigos) {
+            for (const id of [m, ...(RPG[m]?.idsEquivalentesRpg || [])]) {
+              if (RPG[id]?.cla === meu.chave) RPG[id].cla = null;
+            }
+          }
+          eu.cla = null;
+          salvarTimes();
+          await responder(`🛡️💨 O time *${nomeAntigo}* foi desfeito. Todo mundo tá livre pra criar ou entrar em outro time 👻`,
+            { mentions: membrosAntigos });
+          return;
+        }
+
+        if (['alianca', 'aceitaralianca', 'recusaralianca', 'desfazeralianca'].includes(comando)) {
+          if (!meu) { await responder(`🤝 Aliança é entre times! Primeiro entra ou cria um: *${PREFIXO}criartime <nome>* ou *${PREFIXO}entrartime @pessoa*.`); return; }
+          if (!souLider) { await responder(`👑 Só o líder @${String(meu.cla.dono).split('@')[0]} fecha aliança pelo *${meu.cla.nome}*.`, { mentions: [meu.cla.dono] }); return; }
+          const outro = argTexto ? encontrarTime(argTexto) : null;
+          if (!outro) { await responder(`🤝 Usa assim: *${PREFIXO}${comando} <nome do outro time>* — vê os times em *${PREFIXO}times*.`); return; }
+          if (outro.chave === meu.chave) { await responder('🤝 Aliança consigo mesmo não vale, mortal 👻'); return; }
+          if (comando === 'alianca') {
+            if ((meu.cla.aliados || []).includes(outro.chave)) { await responder(`🤝 O *${meu.cla.nome}* já é aliado do *${outro.cla.nome}*!`); return; }
+            if ((outro.cla.pedidosAlianca || []).includes(meu.chave)) {
+              await responder(`🤝 Seu pedido de aliança pro *${outro.cla.nome}* já tá esperando o líder @${String(outro.cla.dono).split('@')[0]} aceitar com *${PREFIXO}aceitaralianca ${meu.cla.nome}*.`,
+                { mentions: [outro.cla.dono] }); return;
+            }
+            if ((meu.cla.pedidosAlianca || []).includes(outro.chave)) {
+              // Os dois propuseram: fecha na hora.
+              meu.cla.pedidosAlianca = meu.cla.pedidosAlianca.filter((k) => k !== outro.chave);
+              outro.cla.pedidosAlianca = (outro.cla.pedidosAlianca || []).filter((k) => k !== meu.chave);
+              meu.cla.aliados = [...new Set([...(meu.cla.aliados || []), outro.chave])];
+              outro.cla.aliados = [...new Set([...(outro.cla.aliados || []), meu.chave])];
+              salvarTimes();
+              await responder(`🤝🎉 *ALIANÇA FECHADA!* O *${outro.cla.nome}* já tinha proposto — agora *${meu.cla.nome}* 🤝 *${outro.cla.nome}* são aliados oficiais!`,
+                { mentions: [outro.cla.dono, remetente] });
+              return;
+            }
+            outro.cla.pedidosAlianca = [...new Set([...(outro.cla.pedidosAlianca || []), meu.chave])];
+            salvarTimes();
+            await responder(`🤝✉️ Pedido de aliança mandado pro time *${outro.cla.nome}*! O líder @${String(outro.cla.dono).split('@')[0]} aceita com *${PREFIXO}aceitaralianca ${meu.cla.nome}* ou recusa com *${PREFIXO}recusaralianca ${meu.cla.nome}*.`,
+              { mentions: [outro.cla.dono, remetente] });
+            return;
+          }
+          if (comando === 'aceitaralianca' || comando === 'recusaralianca') {
+            if (!(meu.cla.pedidosAlianca || []).includes(outro.chave)) {
+              await responder(`🤝 O *${outro.cla.nome}* não pediu aliança com o *${meu.cla.nome}*. Vê seus pedidos e aliados com *${PREFIXO}aliancas*.`); return;
+            }
+            meu.cla.pedidosAlianca = meu.cla.pedidosAlianca.filter((k) => k !== outro.chave);
+            outro.cla.pedidosAlianca = (outro.cla.pedidosAlianca || []).filter((k) => k !== meu.chave);
+            if (comando === 'recusaralianca') {
+              salvarTimes();
+              await responder(`🤝 Aliança com o *${outro.cla.nome}* recusada. Cada um no seu canto 👻`, { mentions: [outro.cla.dono] }); return;
+            }
+            meu.cla.aliados = [...new Set([...(meu.cla.aliados || []), outro.chave])];
+            outro.cla.aliados = [...new Set([...(outro.cla.aliados || []), meu.chave])];
+            salvarTimes();
+            await responder(`🤝🎉 *ALIANÇA FECHADA!* *${meu.cla.nome}* 🤝 *${outro.cla.nome}* agora são aliados oficiais da lanterninha! 🏮`,
+              { mentions: [outro.cla.dono, remetente] });
+            return;
+          }
+          // desfazeralianca
+          if (!(meu.cla.aliados || []).includes(outro.chave)) {
+            await responder(`🤝 O *${meu.cla.nome}* não é aliado do *${outro.cla.nome}*.`); return;
+          }
+          meu.cla.aliados = meu.cla.aliados.filter((k) => k !== outro.chave);
+          outro.cla.aliados = (outro.cla.aliados || []).filter((k) => k !== meu.chave);
+          salvarTimes();
+          await responder(`🤝💔 Aliança entre *${meu.cla.nome}* e *${outro.cla.nome}* desfeita.`, { mentions: [outro.cla.dono] });
+          return;
+        }
+
+        if (comando === 'aliancas') {
+          if (!meu) { await responder(`🤝 Você não tá em nenhum time. Cria com *${PREFIXO}criartime <nome>* ou entra no de alguém com *${PREFIXO}entrartime @pessoa*.`); return; }
+          const aliados = (meu.cla.aliados || []).map((k) => CONFIG.clas[k]).filter(Boolean);
+          const pedidosRecebidos = (meu.cla.pedidosAlianca || []).map((k) => CONFIG.clas[k]).filter(Boolean);
+          const pedidosMandados = Object.values(CONFIG.clas)
+            .filter((c) => (c.pedidosAlianca || []).includes(meu.chave));
+          await responder([
+            `🤝 *Alianças do ${meu.cla.nome}*`,
+            '',
+            aliados.length ? aliados.map((c) => `🤝 *${c.nome}* — 👑 @${String(c.dono).split('@')[0]} · ${c.membros.length} membros`).join('\n') : 'Nenhum aliado ainda.',
+            ...(pedidosRecebidos.length ? ['', `✉️ *Pedindo aliança com vocês:* ${pedidosRecebidos.map((c) => `*${c.nome}*`).join(' · ')}${souLider ? `\nAceita com *${PREFIXO}aceitaralianca <nome>*` : ''}`] : []),
+            ...(pedidosMandados.length ? ['', `⏳ *Vocês pediram e tão esperando:* ${pedidosMandados.map((c) => `*${c.nome}*`).join(' · ')}`] : []),
+            '',
+            souLider ? `Propor aliança: *${PREFIXO}alianca <nome do outro time>*` : `Só o líder @${String(meu.cla.dono).split('@')[0]} propõe e aceita aliança.`,
+          ].join('\n'), { mentions: [...aliados.map((c) => c.dono), meu.cla.dono] });
+          return;
+        }
+
+        if (['times', 'clas', 'listatimes', 'listaclas'].includes(comando)) {
+          const lista = Object.entries(CONFIG.clas)
+            .map(([chave, cla]) => ({ chave, cla, xp: xpTime(cla) }))
+            .sort((a, b) => b.xp - a.xp);
+          if (!lista.length) {
+            await responder(`🛡️ Nenhum time ainda na lanterninha! Cria o primeiro com *${PREFIXO}criartime <nome>* 👑`); return;
+          }
+          await responder([
+            '🛡️🤝 *TIMES DA SANTS*',
+            '',
+            ...lista.slice(0, 20).map(({ cla, xp }, i) => {
+              const { nivel } = nivelTime(xp);
+              const aliados = (cla.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean);
+              return `${i + 1}. *${cla.nome}* ${cla.aberto ? '🔓' : '🔒'} — nível ${nivel} · 👥 ${cla.membros.length}/${MAX_MEMBROS_TIME} · 👑 @${String(cla.dono).split('@')[0]}${aliados.length ? ` · 🤝 ${aliados.join(', ')}` : ''}`;
+            }),
+            '',
+            `Entrar num time: *${PREFIXO}entrartime <nome>* ou *${PREFIXO}entrartime @pessoa do time*`,
+            `Criar o seu: *${PREFIXO}criartime <nome>*`,
+          ].join('\n'), { mentions: lista.slice(0, 20).map(({ cla }) => cla.dono) });
+          return;
+        }
+
+        if (['ranktime', 'rankcla'].includes(comando)) {
+          const lista = Object.entries(CONFIG.clas)
+            .map(([chave, cla]) => ({ chave, cla, xp: xpTime(cla) }))
             .sort((a, b) => b.xp - a.xp).slice(0, 10);
-          await responder(lista.length ? `🏆 *Rank de clãs*\n\n${lista.map((c, i) => `${i + 1}. ${c.nome} — ${c.membros} membros, ${c.xp} XP`).join('\n')}` : '🛡️ Nenhum clã ainda. #criarcla <nome>');
+          if (!lista.length) { await responder(`🏆 Nenhum time ainda! Cria o primeiro com *${PREFIXO}criartime <nome>* 👑`); return; }
+          const medalhas = ['🥇', '🥈', '🥉'];
+          await responder([
+            '🏆🛡️ *RANK DE TIMES* — XP somado dos membros',
+            '',
+            ...lista.map(({ cla, xp }, i) => `${medalhas[i] || `${i + 1}.`} *${cla.nome}* — nível ${nivelTime(xp).nivel} · ⭐ ${xp.toLocaleString('pt-BR')} XP · 👥 ${cla.membros.length} membros · 🤝 ${(cla.aliados || []).length} aliado(s)`),
+            '',
+            `Seu time sobe de nível conforme os membros ganham XP na anomalia 👻`,
+          ].join('\n'));
           return;
         }
-        const cla = eu.cla && CONFIG.clas[eu.cla];
-        await responder(cla ? `🛡️ *Clã ${cla.nome}*\n👥 ${cla.membros.length} membros\n${cla.membros.map((m) => `@${m.split('@')[0]}`).join(' ')}` : '🛡️ Você não tá em nenhum clã. #criarcla <nome> ou #entrarcla <nome>',
-          cla ? { mentions: cla.membros } : {});
+
+        // time / cla / meutime: o meu, o da pessoa marcada ou pelo nome.
+        let destino = null;
+        if (alvo) {
+          destino = timeDePessoa(alvo);
+          if (!destino) {
+            await responder(`🛡️ @${alvo.split('@')[0]} não tá em nenhum time ainda.${meu && souLider ? ` Convida com *${PREFIXO}convidartime @pessoa*!` : ''}`,
+              { mentions: [alvo] }); return;
+          }
+        } else if (argTexto && !['ajuda', 'help', 'menu'].includes(normNomeTime(argTexto))) {
+          destino = encontrarTime(argTexto);
+          if (!destino) { await responder(`🛡️ Não achei o time *${argTexto}*. Vê todos com *${PREFIXO}times*.`); return; }
+        } else if (argTexto) {
+          await responder(ajudaTime); return;
+        } else {
+          destino = meu;
+        }
+        if (!destino) {
+          await enviarBotoesEscolha(sock, chatId, msg,
+            `🛡️ Você ainda não tá em nenhum time, mortal 👻\n\n${ajudaTime}`,
+            [{ rotulo: '🛡️ Ver todos os times', comando: 'times' }, { rotulo: '🏆 Rank de times', comando: 'ranktime' }],
+            { donos: [remetente, remetenteAlt] });
+          return;
+        }
+        const botoesTime = [];
+        if (meu?.chave !== destino.chave) {
+          botoesTime.push({ rotulo: destino.cla.aberto ? `🛡️ Entrar no ${destino.cla.nome}`.slice(0, 40) : '🔒 Pedir pra entrar', comando: `entrartime ${destino.cla.dono}` });
+        }
+        botoesTime.push({ rotulo: '🏆 Rank de times', comando: 'ranktime' });
+        await enviarBotoesEscolha(sock, chatId, msg, textoTime(destino.chave, destino.cla),
+          botoesTime, { mentions: destino.cla.membros, donos: [remetente, remetenteAlt] });
         return;
       }
       if (['mascote', 'adotarmascote', 'alimentarmascote'].includes(comando)) {
@@ -33898,12 +34445,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'card') {
         const alvo = extrairAlvo(msg, partes) || remetente;
         const j = jogadorRpg(RPG, alvo);
+        sanearTimes();
+        const timeCard = timeDePessoa(alvo);
         const textoCard = [
           `🪪 *Card de @${alvo.split('@')[0]}*`, '',
           `⭐ XP: ${j.xp || 0} | 🪙 Moedas: ${j.moedas || 0} | ✨ Gold: ${j.gold || 0}`,
           `⚔️ Vitórias: ${j.vitorias || 0} | 👹 Monstros: ${j.monstrosDerrotados || 0}`,
           j.classe ? `🎭 Classe: ${j.classe}` : null,
-          j.cla ? `🛡️ Clã: ${j.cla}` : null,
+          timeCard ? `🛡️ Time: ${timeCard.cla.nome}${mesmoMembroTime(timeCard.cla.dono, alvo) ? ' 👑' : ''}` : null,
           j.mascote ? `🐾 Mascote: ${j.mascote.nome}` : null,
           j.relacionamento?.parceiro ? `💕 Com @${j.relacionamento.parceiro.split('@')[0]}` : '💔 Solteiro(a)',
           '', '👻 Sants Bot',
