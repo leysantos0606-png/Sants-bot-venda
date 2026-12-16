@@ -106,7 +106,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃ ⌁ !masmorra',
       '┃   ↳ 🏰 Masmorra: 10 salas, baú/fonte, elite na 5 e chefe final na 10 · 2 entradas por dia',
       '┃ ⌁ !dupla @parceiro',
-      '┃   ↳ 👥🏰 Dungeon em dupla: vocês escolhem a raridade (!dupla @parceiro lendaria) ou sorteada (nível 1-6) — maior nível = mais difícil e loot melhor · 2 por dia',
+      '┃   ↳ 👥🏰 Dungeon em dupla: vocês escolhem a raridade (!dupla @parceiro lendaria) ou sorteada (nível 1-6) — maior nível = mais difícil e loot melhor · 4 por dia (prêmio 100/75/50/25%)',
       '┃',
       '┃ ⌁ !investigar',
       '┃   ↳ Caça-fantasma · 3 evidências = 5.000 moedas + 500 Gold',

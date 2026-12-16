@@ -4546,11 +4546,15 @@ function chefeDia(jog) {
   jog.chefeDia.usados = Math.max(0, Math.min(LIMITE_CHEFE_DIA, Math.floor(Number(jog.chefeDia.usados) || 0)));
   return jog.chefeDia;
 }
-// #dupla (dungeon em dupla): 2 entradas por dia por pessoa, premio
-// 100% na 1a e 50% na 2a (anti-farm). Conta pros DOIS ao comecar a
-// dungeon (aceitar o convite); sair/morrer/expirar nao devolve.
-const LIMITE_DUPLA_DIA = 2;
-const FATOR_PREMIO_DUPLA = [1, 0.5];
+// #dupla (dungeon em dupla): 4 entradas por dia por pessoa (Lucas,
+// 16/12/2026 — era 2), premio decrescente 100%/75%/50%/25% na
+// 1a/2a/3a/4a (anti-farm: teto diario = 2,5x uma dungeon, nao 4x;
+// o fator corta moedas, Gold e chance de drop). Conta pros DOIS ao
+// comecar a dungeon (aceitar o convite); sair/morrer/expirar nao
+// devolve. Quem ja fez 2 hoje na regra antiga ganha as outras 2
+// (contador salvo nao reseta).
+const LIMITE_DUPLA_DIA = 4;
+const FATOR_PREMIO_DUPLA = [1, 0.75, 0.5, 0.25];
 function duplaDia(jog) {
   const hoje = dataHojeAnomalia();
   if (!jog.duplaDia || jog.duplaDia.dia !== hoje || !Number.isFinite(Number(jog.duplaDia.usados))) {
@@ -7089,7 +7093,7 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
 // reusando os helpers do #chefe/#ondas. SINCRONIA: se os dois atacam na
 // mesma rodada, o segundo golpe ganha +15%. Defender protege o parceiro
 // com escudo tambem. Um cai, o outro continua; descanso levanta o caido.
-// Anti-farm: 2 entradas/dia por pessoa, premio 100% na 1a e 50% na 2a,
+// Anti-farm: 4 entradas/dia por pessoa, premio 100%/75%/50%/25%,
 // conta pros DOIS ao comecar. Loot acumula e divide igual no fim: sair
 // leva tudo, os dois caindo leva metade. Estado persiste em
 // pendentes.json (sem sock/timer/jog — reidrata no load e no reconnect).
@@ -7370,10 +7374,10 @@ async function encerrarDupla(jogo, linhas, motivo) {
       lut.tituloGanho = titulo;
     }
     sincronizarManaJogador(jog, lut.estado);
-    linhasPremio.push(`┃ ${lut.canto} ${lut.rotulo}: 🪙 *+${moedas.toLocaleString('pt-BR')} moedas*${gold ? ` + 🌟 *${gold} Gold*` : ''}${fator < 1 ? ` (2ª dungeon de hoje, prêmio ${Math.round(fator * 100)}%)` : ''} · ⭐ XP ganho: *${lut.xpGanho || 0}*${lut.tituloGanho ? ` · 👑 *${lut.tituloGanho}*` : ''}`);
+    linhasPremio.push(`┃ ${lut.canto} ${lut.rotulo}: 🪙 *+${moedas.toLocaleString('pt-BR')} moedas*${gold ? ` + 🌟 *${gold} Gold*` : ''}${fator < 1 ? ` (${lut.entradasHoje || 2}ª dungeon de hoje, prêmio ${Math.round(fator * 100)}%)` : ''} · ⭐ XP ganho: *${lut.xpGanho || 0}*${lut.tituloGanho ? ` · 👑 *${lut.tituloGanho}*` : ''}`);
     // Drop de equipamento da dungeon: chance pela raridade, so zerando,
     // um rolo por jogador (equipamento drop-only que ainda nao tem).
-    // Acompanha o fator do dia (2a dungeon = metade da chance tambem).
+    // Acompanha o fator do dia (2a = 75% da chance, 3a = 50%, 4a = 25%).
     if (motivo === 'zerou' && rar.dropEquip > 0 && Math.random() < rar.dropEquip * fator) {
       if (!jog.inventario) jog.inventario = {};
       const pool = Object.entries(LOJA_RPG).filter(([id, it]) => it.dropOnly && !(jog.inventario[id] > 0));
@@ -7797,7 +7801,7 @@ async function iniciarDupla(jogo) {
     lut.nome = j.nome;
     lut.xpGanho = 0;
     const dd = duplaDia(jog);
-    lut.fatorPremio = FATOR_PREMIO_DUPLA[Math.min(dd.usados, LIMITE_DUPLA_DIA - 1)] ?? 0.5;
+    lut.fatorPremio = FATOR_PREMIO_DUPLA[Math.min(dd.usados, LIMITE_DUPLA_DIA - 1)] ?? 0.25;
     dd.usados = Math.min(LIMITE_DUPLA_DIA, dd.usados + 1);
     lut.entradasHoje = dd.usados;
     return lut;
@@ -13999,7 +14003,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     if (topicos.masmorra || topicos.combo) {
       linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro e o título Explorador da Masmorra; a DIFICULDADE ESCALA com o nível de quem entra (Normal até o 9, Profunda 10-19, Abissal 20-29, Pesadelo 30-39, Infernal 40+): monstros, elite, chefe e recompensas ficam mais fortes a cada nível acima do 10, sem teto — nível alto não passeia mais na masmorra, mas o loot acompanha; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
     if (topicos.dupla || topicos.combo) {
-      linhas.push('DUNGEON EM DUPLA (#dupla @parceiro convida, o parceiro aceita com #dupla aceitar; 2 dungeons por dia por pessoa, prêmio 100% na 1ª e 50% na 2ª, conta pros dois ao começar): a RARIDADE da dungeon (NÍVEL 1 a 6) pode ser ESCOLHIDA por quem convida — #dupla @parceiro lendaria (ou epica/mitica/nivel 5/5; criador troca no lobby com #dupla <raridade> antes do aceite) — e sem escolher é sorteada: Comum 40% (6 salas), Incomum 27% (7), Rara 17% (8), Épica 10% (8), Lendária 5% (9), Mítica 1% (10). Quanto maior o nível/raridade, mais salas, monstros/elite/chefe final mais fortes (HP e dano multiplicados) E recursos bem melhores: loot de moedas/Gold/XP multiplicado, tesouro final maior e chance de drop de equipamento drop-only ao zerar (Rara 12%, Épica 22%, Lendária 40%, Mítica 65%, um rolo pra cada um). A dificuldade também escala com o nível médio da dupla. Turnos manuais alternados com botões (golpe forte/rápido/defender), build real dos dois valendo (classe/raça/pets/arcanas/aura/equipamento/mana); SINCRONIA: os dois atacando na mesma rodada dá +15% no segundo golpe; defender cobre o parceiro com escudo; um cai e o outro continua, descanso (2 por dungeon) cura os dois 25% e levanta o caído; baú/fonte nas salas 3 e 6 (cuidado com o mimic); loot acumula e divide igual: sair leva tudo na sorteada e proporcional às salas limpas na escolhida, os dois caindo leva metade. Raridade escolhida pede nível médio mínimo da dupla (Incomum 5, Rara 10, Épica 20, Lendária 30, Mítica 40). #dupla recorde mostra recorde/zeradas/entradas do dia.');
+      linhas.push('DUNGEON EM DUPLA (#dupla @parceiro convida, o parceiro aceita com #dupla aceitar; 4 dungeons por dia por pessoa, prêmio decrescente 100%/75%/50%/25% na 1ª/2ª/3ª/4ª (moedas, Gold e chance de drop acompanham o fator), conta pros dois ao começar): a RARIDADE da dungeon (NÍVEL 1 a 6) pode ser ESCOLHIDA por quem convida — #dupla @parceiro lendaria (ou epica/mitica/nivel 5/5; criador troca no lobby com #dupla <raridade> antes do aceite) — e sem escolher é sorteada: Comum 40% (6 salas), Incomum 27% (7), Rara 17% (8), Épica 10% (8), Lendária 5% (9), Mítica 1% (10). Quanto maior o nível/raridade, mais salas, monstros/elite/chefe final mais fortes (HP e dano multiplicados) E recursos bem melhores: loot de moedas/Gold/XP multiplicado, tesouro final maior e chance de drop de equipamento drop-only ao zerar (Rara 12%, Épica 22%, Lendária 40%, Mítica 65%, um rolo pra cada um). A dificuldade também escala com o nível médio da dupla. Turnos manuais alternados com botões (golpe forte/rápido/defender), build real dos dois valendo (classe/raça/pets/arcanas/aura/equipamento/mana); SINCRONIA: os dois atacando na mesma rodada dá +15% no segundo golpe; defender cobre o parceiro com escudo; um cai e o outro continua, descanso (2 por dungeon) cura os dois 25% e levanta o caído; baú/fonte nas salas 3 e 6 (cuidado com o mimic); loot acumula e divide igual: sair leva tudo na sorteada e proporcional às salas limpas na escolhida, os dois caindo leva metade. Raridade escolhida pede nível médio mínimo da dupla (Incomum 5, Rara 10, Épica 20, Lendária 30, Mítica 40). #dupla recorde mostra recorde/zeradas/entradas do dia.');
     }
     }
     if (topicos.chefe || topicos.combo) {
@@ -27731,7 +27735,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (jogoDupla && !jogoDupla.sock) jogoDupla.sock = sock;
           const meuNomeDupla = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
           const escolhaDupla = resolverRaridadeEscolhidaDupla(args);
-          const ajudaDupla = `👥🏰 *DUNGEON EM DUPLA* — dois jogadores juntos contra a dungeon!\n*${PREFIXO}dupla @parceiro* convida · parceiro aceita com *${PREFIXO}dupla aceitar*\n🎲 *Vocês escolhem a raridade* (nível da dungeon 1-6): *${PREFIXO}dupla @parceiro lendaria* (ou *epica*, *mitica*, *nivel 5*, só *5*...) — sem escolher, é *sorteada*: ⚪ Comum 40% · 🟢 Incomum 27% · 🔵 Rara 17% · 🟣 Épica 10% · 🟡 Lendária 5% · 🌌 Mítica 1%. Quanto maior o nível, mais salas, monstros/chefe mais fortes e loot/recursos bem melhores (tesouro, Gold e drop de equipamento ao zerar)!\n🔒 Raridade escolhida pede *nível médio da dupla*: Incomum 5 · Rara 10 · Épica 20 · Lendária 30 · Mítica 40 — e sair antes de zerar leva loot *proporcional às salas limpas*.\nTurnos alternados com botões (forte/rápido/defender), *sincronia* +15% se os dois atacam na mesma rodada, loot dividido igual. *${LIMITE_DUPLA_DIA} dungeons por dia* por pessoa (prêmio 100% na 1ª, 50% na 2ª).`;
+          const ajudaDupla = `👥🏰 *DUNGEON EM DUPLA* — dois jogadores juntos contra a dungeon!\n*${PREFIXO}dupla @parceiro* convida · parceiro aceita com *${PREFIXO}dupla aceitar*\n🎲 *Vocês escolhem a raridade* (nível da dungeon 1-6): *${PREFIXO}dupla @parceiro lendaria* (ou *epica*, *mitica*, *nivel 5*, só *5*...) — sem escolher, é *sorteada*: ⚪ Comum 40% · 🟢 Incomum 27% · 🔵 Rara 17% · 🟣 Épica 10% · 🟡 Lendária 5% · 🌌 Mítica 1%. Quanto maior o nível, mais salas, monstros/chefe mais fortes e loot/recursos bem melhores (tesouro, Gold e drop de equipamento ao zerar)!\n🔒 Raridade escolhida pede *nível médio da dupla*: Incomum 5 · Rara 10 · Épica 20 · Lendária 30 · Mítica 40 — e sair antes de zerar leva loot *proporcional às salas limpas*.\nTurnos alternados com botões (forte/rápido/defender), *sincronia* +15% se os dois atacam na mesma rodada, loot dividido igual. *${LIMITE_DUPLA_DIA} dungeons por dia* por pessoa (prêmio 100% na 1ª, 75% na 2ª, 50% na 3ª e 25% na 4ª).`;
           if (subDupla === 'recorde' || subDupla === 'status') {
             const jogDupla = jogadorRpg(RPG, remetente);
             await responder(`👥🏰 *SUA DUNGEON EM DUPLA*\n\n🚪 Maior exploração: *${jogDupla.duplaRecorde || 0} sala(s)*\n🏆 Dungeons zeradas: *${jogDupla.duplasZeradas || 0}*\n🏁 Dungeons feitas: *${jogDupla.duplasFeitas || 0}*\n👥 Entradas de hoje: *${duplaDia(jogDupla).usados}/${LIMITE_DUPLA_DIA}*\n\nChamar parceiro: *${PREFIXO}dupla @parceiro*`);
@@ -31207,9 +31211,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '👥🏰 Agora são *4 DUNGEONS EM DUPLA POR DIA* por pessoa (eram 2)! O prêmio cai a cada uma — *100% na 1ª, 75% na 2ª, 50% na 3ª e 25% na 4ª* (moedas, Gold e chance de drop) — então dá pra jogar bem mais com o parceiro sem virar farm infinito. Quem já fez as 2 de hoje ganha as outras 2 na hora 👻' },
           { data: '2026-12-16', texto: '👥🏰🎲 Agora *VOCÊS ESCOLHEM a raridade da dungeon em dupla*! *#dupla @parceiro lendaria* (ou *epica*, *mitica*, *nivel 5*, só *5*) — sem escolher, continua *sorteada*. Raridade escolhida pede *nível médio da dupla* (Épica 20, Lendária 30, Mítica 40) e sair antes de zerar leva loot *proporcional às salas limpas*. Quem convidou pode trocar a raridade antes do parceiro aceitar 👻' },
           { data: '2026-12-16', texto: '🔨✨ O *#leilao* agora tem *5 RODADAS a cada 7 dias*! Na sessão da semana são 5 itens em sequência (um por rodada, sem repetir item na mesma sessão) — cada rodada com 60s pra dar lance e cada lance renova o tempo. Acabou uma rodada, a próxima abre na hora! Vê os exclusivos com #leilao itens 👻' },
-          { data: '2026-12-16', texto: '👥🏰 *DUNGEON EM DUPLA* chegou em *#dupla @parceiro*! Dois jogadores juntos explorando uma dungeon com *RARIDADE sorteada* — é o *nível da dungeon, de 1 a 6*: ⚪ Comum (40%), 🟢 Incomum (27%), 🔵 Rara (17%), 🟣 Épica (10%), 🟡 Lendária (5%) e 🌌 *Mítica* (1%)! Quanto maior o nível, *mais salas, monstros e chefe mais fortes* — e *recursos bem melhores*: loot multiplicado, tesouro final gigante e *drop de equipamento* ao zerar (na Mítica são 65% pra cada um)! Turnos alternados com botões, *sincronia* de +15% se os dois atacam na mesma rodada, defender cobre o parceiro, descanso levanta quem caiu e o loot divide igual. São *2 dungeons por dia* por pessoa — chama seu parceiro! 👻' },
+          { data: '2026-12-16', texto: '👥🏰 *DUNGEON EM DUPLA* chegou em *#dupla @parceiro*! Dois jogadores juntos explorando uma dungeon com *RARIDADE sorteada* — é o *nível da dungeon, de 1 a 6*: ⚪ Comum (40%), 🟢 Incomum (27%), 🔵 Rara (17%), 🟣 Épica (10%), 🟡 Lendária (5%) e 🌌 *Mítica* (1%)! Quanto maior o nível, *mais salas, monstros e chefe mais fortes* — e *recursos bem melhores*: loot multiplicado, tesouro final gigante e *drop de equipamento* ao zerar (na Mítica são 65% pra cada um)! Turnos alternados com botões, *sincronia* de +15% se os dois atacam na mesma rodada, defender cobre o parceiro, descanso levanta quem caiu e o loot divide igual. São *4 dungeons por dia* por pessoa — chama seu parceiro! 👻' },
           { data: '2026-12-16', texto: '👤🌌 *SOMBRA ETERNA FORTALECIDA!* O pet mais caro da Sants (750.000 moedas) agora faz jus ao preço: ataque +38 (o maior dano de pet), absorve *35%* do dano sofrido em toda batalha, *85%* de anular maldição/efeito e ganhou a habilidade *Devorar a Luz* — morde o chefe ignorando escudo, enfraquece ele e engole seu efeito negativo! E na anomalia: drop 40%, +6% de lendária, +20 XP, enigmas +12.000, escapes +18.000 e +35% de final bom 👻' },
           { data: '2026-12-16', texto: '🔵✨ *MANA DE VERDADE!* Agora a habilidade da sua classe *gasta mana por rodada* de luta (#chefe, #ondas, #masmorra, #pvp, #arena e #bater)! Classe forte paga mais (Accelerator gasta 36/rodada no nível 40), classe com mana alta sustenta a habilidade por mais tempo — *é pra isso que a mana serve*! Sem mana, a habilidade *apaga* na rodada (raça, pets e arcanas continuam): *defende pra respirar* e recuperar mana, vence onda/sala pra recuperar um pedaço, descansa na masmorra ou bebe uma *Poção de Mana* (agora restaura 30% da máxima). Fora de luta a mana enche em ~30 min e seu custo aparece no *#statusrpg* 👻' },
           { data: '2026-12-16', texto: '🐉🔥 *PASSIVA DO DRAGÃO — FÚRIA ANCESTRAL!* Quem é da raça *Dragão* agora tem passiva em qualquer estágio: *todo dano de verdade que sofre* acorda a fúria e o *ataque sobe +35% por 3 rodadas*! Apanhar de novo *renova* a duração (não acumula — teto de +35%), golpe desviado ou absorvido pelo escudo não acorda, e vale no *#chefe*, nas *#ondas/#masmorra* e no *#pvp/#arena*. Quanto mais bate num Dragão, mais perigoso ele fica 👻' },
