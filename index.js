@@ -13237,7 +13237,7 @@ function creditarXpTreinoTime(cla, qtd) {
   const hoje = dataHojeAnomalia();
   if (!cla.treinoDia || cla.treinoDia.dia !== hoje) cla.treinoDia = { dia: hoje, xp: 0 };
   cla.treinoDia.xp = Math.max(0, Math.min(MAX_XP_TREINO_TIME_DIA, Math.floor(Number(cla.treinoDia.xp) || 0)));
-  const creditado = Math.max(0, Math.min(qtd, MAX_XP_TREINO_TIME_DIA - cla.treinoDia.xp));
+  const creditado = Math.max(0, Math.min(Math.floor(Number(qtd)) || 0, MAX_XP_TREINO_TIME_DIA - cla.treinoDia.xp));
   cla.treinoDia.xp += creditado;
   cla.xpTreino = Math.max(0, Math.floor(Number(cla.xpTreino) || 0)) + creditado;
   return creditado;
@@ -13245,10 +13245,19 @@ function creditarXpTreinoTime(cla, qtd) {
 // Guerreiro ganha XP de treino: encheu a barra, sobe 1 nível de
 // verdade (bônus de XP pro time sobe junto); a cada 3 níveis de treino
 // ele EVOLUI de estágio. Devolve as linhas de anúncio (pode ser []).
+const MAX_XP_TREINO_GUERREIRO_DIA = 150;
 function aplicarXpTreinoGuerreiro(cla, m, qtd) {
   garantirTreinoGuerreiro(m);
   const avisos = [];
-  m.treinoXp += Math.max(0, Math.floor(qtd) || 0);
+  // Teto diário por guerreiro: sem ele, missão/cota de 17 membros
+  // treinando TODOS os guerreiros subia vários níveis/dia e o bônus
+  // de nível furava o teto de XP do time (farm auditado).
+  const hojeTreinoG = dataHojeAnomalia();
+  if (!m.treinoDia || m.treinoDia.dia !== hojeTreinoG) m.treinoDia = { dia: hojeTreinoG, xp: 0 };
+  m.treinoDia.xp = Math.max(0, Math.min(MAX_XP_TREINO_GUERREIRO_DIA, Math.floor(Number(m.treinoDia.xp) || 0)));
+  const ganhoTreino = Math.max(0, Math.min(Math.floor(qtd) || 0, MAX_XP_TREINO_GUERREIRO_DIA - m.treinoDia.xp));
+  m.treinoDia.xp += ganhoTreino;
+  m.treinoXp += ganhoTreino;
   while (m.treinoXp >= xpProximoNivelTreinoGuerreiro(m)) {
     m.treinoXp -= xpProximoNivelTreinoGuerreiro(m);
     m.treinoNiveis += 1;
@@ -13257,9 +13266,9 @@ function aplicarXpTreinoGuerreiro(cla, m, qtd) {
     const evolucaoNova = Math.min(ESTAGIOS_EVOLUCAO_GUERREIRO.length - 1, Math.floor(m.treinoNiveis / 3));
     if (evolucaoNova > m.evolucao) {
       m.evolucao = evolucaoNova;
-      m.patente = ESTAGIOS_EVOLUCAO_GUERREIRO[m.evolucao];
+      // Patente de recrutamento fica; estágio de evolução é outra coisa.
       const bonus = creditarXpTreinoTime(cla, 1000);
-      avisos.push(`🌌✨ *EVOLUÇÃO!* ${m.nome} evoluiu pra *${m.patente}*!${bonus ? ` O time ganhou +${bonus.toLocaleString('pt-BR')} XP permanente de treino!` : ''}`);
+      avisos.push(`🌌✨ *EVOLUÇÃO!* ${m.nome} evoluiu pra *${ESTAGIOS_EVOLUCAO_GUERREIRO[m.evolucao]}*!${bonus ? ` O time ganhou +${bonus.toLocaleString('pt-BR')} XP permanente de treino!` : ''}`);
     }
   }
   return avisos;
@@ -13309,12 +13318,13 @@ function textoTreinoTime(jog, cla, cargo) {
     '---',
     ...((cla.monstros || []).length
       ? ['👹 *GUERREIROS — EVOLUÇÃO*',
-        ...(cla.monstros || []).flatMap((m, i) => [
+        ...[...(cla.monstros || [])].sort((a, b) => (b.nivel || 0) - (a.nivel || 0)).slice(0, 12).flatMap((m, i) => [
           ...(i > 0 ? [''] : []),
           `${m.nome}`,
           `   ${gemasPoderMonstro(m.nivel)} nível *${m.nivel}* · ${estagioEvolucaoGuerreiro(m)}`,
           `   ${barraTreinoGuerreiro(m)}`,
-        ])]
+        ]),
+        ...((cla.monstros || []).length > 12 ? ['', `👹 *E mais ${(cla.monstros || []).length - 12} guerreiros* (12 mais fortes aqui).`] : [])]
       : ['👹 Nenhum guerreiro recrutado ainda — líder/braço',
         `   recruta com *${PREFIXO}recrutamento* pra treinar ele!`]),
   ];
@@ -13363,7 +13373,9 @@ function garantirStatsGuerreiro(m) {
 function garantirMissoesGuerreirosTime(cla) {
   const hoje = dataHojeAnomalia();
   cla.xpMissoesGuerreiros = Math.max(0, Math.floor(Number(cla.xpMissoesGuerreiros) || 0));
-  if (!cla.missoesGuerreirosDia || cla.missoesGuerreirosDia.dia !== hoje) cla.missoesGuerreirosDia = { dia: hoje, feitas: 0, xp: 0 };
+  if (!cla.missoesGuerreirosDia || cla.missoesGuerreirosDia.dia !== hoje) cla.missoesGuerreirosDia = { dia: hoje, feitas: 0, xp: 0, moedas: 0, gold: 0 };
+  cla.missoesGuerreirosDia.moedas = Math.max(0, Math.min(60000, Math.floor(Number(cla.missoesGuerreirosDia.moedas) || 0)));
+  cla.missoesGuerreirosDia.gold = Math.max(0, Math.min(4000, Math.floor(Number(cla.missoesGuerreirosDia.gold) || 0)));
   cla.missoesGuerreirosDia.feitas = Math.max(0, Math.min(MAX_MISSOES_GUERREIROS_TIME_DIA, Math.floor(Number(cla.missoesGuerreirosDia.feitas) || 0)));
   cla.missoesGuerreirosDia.xp = Math.max(0, Math.min(MAX_XP_MISSOES_GUERREIROS_DIA, Math.floor(Number(cla.missoesGuerreirosDia.xp) || 0)));
   return cla.missoesGuerreirosDia;
@@ -13382,7 +13394,7 @@ function famaGuerreiro(m) {
 }
 function chanceMissaoGuerreiro(m, def) {
   garantirStatsGuerreiro(m);
-  const base = { 1: 0.95, 2: 0.88, 3: 0.78 }[def.dificuldade] || 0.88;
+  const base = { 1: 0.95, 2: 0.88, 3: 0.70 }[def.dificuldade] || 0.88;
   return Math.max(0.6, Math.min(0.98, base + m.evolucao * 0.02 + Math.min(0.05, (m.nivel || 1) / 2000)));
 }
 // Guerreiro completa a missão: volta com recompensa (ou falha e volta
@@ -13406,9 +13418,10 @@ function executarMissaoGuerreiro(cla, m, def, jog) {
   m.missoesCompletas += 1;
   m.sequenciaMissoes += 1;
   m.melhorSequenciaMissoes = Math.max(m.melhorSequenciaMissoes, m.sequenciaMissoes);
-  const mult = [0, 1, 1.7, 2.6][def.dificuldade] || 1;
-  const moedas = Math.min(18000, Math.round((2500 + nivel * 55) * mult * (0.9 + Math.random() * 0.2)));
-  const gold = Math.min(900, Math.round((180 + nivel * 4) * mult * (0.9 + Math.random() * 0.2)));
+  const mult = [0, 1, 1.7, 2.2][def.dificuldade] || 1;
+  const moedas = Math.min(18000, 60000 - dia.moedas, Math.round((2500 + nivel * 55) * mult * (0.9 + Math.random() * 0.2)));
+  const gold = Math.min(900, 4000 - dia.gold, Math.round((180 + nivel * 4) * mult * (0.9 + Math.random() * 0.2)));
+  dia.moedas += moedas; dia.gold += gold;
   if (jog) { jog.moedas = (jog.moedas || 0) + moedas; jog.gold = (jog.gold || 0) + gold; }
   const xpTime = creditarXpMissoesGuerreiros(cla, [0, 400, 700, 1100][def.dificuldade] || 400);
   const treinoXp = [0, 30, 45, 65][def.dificuldade] || 30;
@@ -13439,7 +13452,7 @@ function textoMissoesGuerreiros(cla, cargo) {
     `🏆 Força das missões: *+${cla.xpMissoesGuerreiros.toLocaleString('pt-BR')} XP* permanente`,
     '---',
     '👹 *TROPA — POR FAMA*',
-    ...(monstros.length ? monstros.flatMap((m, i) => {
+    ...(monstros.length ? monstros.slice(0, 12).flatMap((m, i) => {
       const descansando = m.missoesDia.feitas >= MAX_MISSOES_GUERREIRO_DIA;
       return [
         ...(i > 0 ? [''] : []),
@@ -13455,6 +13468,7 @@ function textoMissoesGuerreiros(cla, cargo) {
       ];
     }) : ['👹 Nenhum guerreiro recrutado ainda — líder/braço',
       `   recruta com *${PREFIXO}recrutamento* pra mandar ele em missão!`]),
+    ...(monstros.length > 12 ? ['', `👹 *E mais ${monstros.length - 12} guerreiros* na tropa (12 mais famosos aqui) — *enviar todos* manda todo mundo.`] : []),
     '---',
     '😈 *DIFICULDADES*',
     '🌑 *Normal* — volta quase sempre',
@@ -13462,7 +13476,7 @@ function textoMissoesGuerreiros(cla, cargo) {
     '😈 *Perigosa* — recompensa maior',
     '   🪙 ~1,7× · ⭐ +700 XP pro time',
     '🌌 *Mortal* — só pros fortes!',
-    '   🪙 ~2,6× · ⭐ +1.100 XP pro time',
+    '   🪙 ~2,2× · ⭐ +1.100 XP pro time',
     '   👹 Ele também ganha XP de treino e evolui!',
     '---',
     ...(podeEnviar
@@ -13507,8 +13521,8 @@ function garantirHallJogador(jog) {
   if (!jog.hallDia || jog.hallDia.dia !== hoje) jog.hallDia = { dia: hoje, tentativas: 0, vitorias: 0 };
   jog.hallDia.tentativas = Math.max(0, Math.min(MAX_TENTATIVAS_HALL_DIA, Math.floor(Number(jog.hallDia.tentativas) || 0)));
   jog.hallDia.vitorias = Math.max(0, Math.min(MAX_TENTATIVAS_HALL_DIA, Math.floor(Number(jog.hallDia.vitorias) || 0)));
-  jog.hallVitoriasOmega = Math.max(0, Math.floor(Number(jog.hallVitoriasOmega) || 0));
-  jog.hallVitoriasGod = Math.max(0, Math.floor(Number(jog.hallVitoriasGod) || 0));
+  jog.hallVitoriasOmega = Number.isFinite(Number(jog.hallVitoriasOmega)) ? Math.max(0, Math.floor(Number(jog.hallVitoriasOmega))) : 0;
+  jog.hallVitoriasGod = Number.isFinite(Number(jog.hallVitoriasGod)) ? Math.max(0, Math.floor(Number(jog.hallVitoriasGod))) : 0;
   // Prestígio de verdade (Lucas): coleção de quem já derrubou, recordes
   // e histórico — prestígio é só pros melhores, então tudo fica salvo.
   if (!jog.hallDerrotados || typeof jog.hallDerrotados !== 'object' || Array.isArray(jog.hallDerrotados)) jog.hallDerrotados = {};
@@ -13520,7 +13534,7 @@ function garantirHallJogador(jog) {
   jog.hallTentativasTotal = Math.max(jog.hallVitoriasOmega + jog.hallVitoriasGod, Math.floor(Number(jog.hallTentativasTotal) || 0));
   jog.hallDerrotas = Math.max(0, Math.floor(Number(jog.hallDerrotas) || 0));
   jog.hallFugas = Math.max(0, Math.floor(Number(jog.hallFugas) || 0));
-  jog.hallMelhorRodadas = Number(jog.hallMelhorRodadas) > 0 ? Math.floor(Number(jog.hallMelhorRodadas)) : null;
+  jog.hallMelhorRodadas = Number.isFinite(Number(jog.hallMelhorRodadas)) && Number(jog.hallMelhorRodadas) > 0 ? Math.floor(Number(jog.hallMelhorRodadas)) : null;
   jog.hallUltimaVitoria = typeof jog.hallUltimaVitoria === 'string' && jog.hallUltimaVitoria ? jog.hallUltimaVitoria.slice(0, 120) : null;
   return jog.hallDia;
 }
@@ -13576,9 +13590,10 @@ function distanciaPodioHall(jog, remetente) {
   const meuLugar = podio.findIndex((pp) => mesmoMembroTime(pp.jid, remetente));
   const pontos = pontosHallJogador(jog);
   if (meuLugar === 0) return '👑 Você é o *1º do pódio* — prestígio máximo, defende a coroa!';
-  if (meuLugar > 0) return `🏆 Faltam *${(podio[meuLugar - 1].pontos - pontos + 1).toLocaleString('pt-BR')} pts* pra passar o ${meuLugar}º lugar.`;
+  const faltamPra = (alvo) => Math.max(0, alvo.pontos - pontos + (nivelRpg(jog.xp || 0) > alvo.nivel ? 0 : 1));
+  if (meuLugar > 0) return `🏆 Faltam *${faltamPra(podio[meuLugar - 1]).toLocaleString('pt-BR')} pts* pra passar o ${meuLugar}º lugar.`;
   if (podio.length < 3) return pontos > 0 ? '🏆 Pódio com vaga — sua próxima vitória te coloca entre os 3 melhores!' : '🏆 Pódio com vaga — derruba um Ω e entra pros 3 melhores!';
-  return `🏆 Faltam *${(podio[2].pontos - pontos + 1).toLocaleString('pt-BR')} pts* pra roubar o 3º lugar do pódio.`;
+  return `🏆 Faltam *${faltamPra(podio[2]).toLocaleString('pt-BR')} pts* pra roubar o 3º lugar do pódio.`;
 }
 function pontosHallJogador(jog) {
   garantirHallJogador(jog);
@@ -13595,7 +13610,10 @@ function podioHallFama() {
     if (vistos.has(k)) continue;
     vistos.add(k);
     const pontos = pontosHallJogador(jog);
-    if (pontos > 0) lista.push({ jid, pontos, omega: jog.hallVitoriasOmega, god: jog.hallVitoriasGod, nivel: nivelRpg(jog.xp || 0), colecao: colecaoHallJogador(jog), patente: patenteHallJogador(jog) });
+    if (pontos > 0) {
+      const pnJid = [jid, ...(jog.idsEquivalentesRpg || [])].find((id) => String(id).endsWith('@s.whatsapp.net')) || jid;
+      lista.push({ jid: pnJid, pontos, omega: jog.hallVitoriasOmega, god: jog.hallVitoriasGod, nivel: nivelRpg(jog.xp || 0), colecao: colecaoHallJogador(jog), patente: patenteHallJogador(jog) });
+    }
   }
   return lista.sort((a, b) => b.pontos - a.pontos || b.god - a.god || b.nivel - a.nivel).slice(0, 3);
 }
@@ -13785,7 +13803,7 @@ function textoMissoesTime(jog, cla) {
   linhas.push(`🩸 *COTA DIÁRIA DAS TREVAS*`);
   linhas.push(`   ${barra(cota.pontos, META_COTA_TIME)} *${cota.pontos}/${META_COTA_TIME}*${cota.paga ? ' · BATIDA ✅' : ''}`);
   if (cota.paga) {
-    linhas.push('   ✅ Cota batida — o time já ficou mais forte com você!');
+    linhas.push('   ✅ Cota batida — missão cumprida hoje, guerreiro das trevas!');
   } else {
     linhas.push('   👻 Anomalia *+10* · 🧩 enigma *+15* · 👹 chefe *+30*');
     linhas.push('   🛠️ Trabalhar/pescar/minerar/daily *+10*');
@@ -20666,7 +20684,7 @@ function fundirRegistrosRpg(principal, outro) {
   // na raspadinha) — o mesmo ressuscitar vale pra ela, so reportado.
   const contadoresDia = {
     trabalhosDia: ['usados'], batalhaPetDia: ['premios'],
-    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'], duplaDia: ['usados'], pescarDia: ['usados'], hallDia: ['tentativas', 'vitorias'],
+    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'], duplaDia: ['usados'], pescarDia: ['usados'], hallDia: ['tentativas', 'vitorias'], recrutamentoDia: ['usados'],
   };
   const diaValido = (v) => v && typeof v === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(v.dia || '')) ? v : null;
   for (const [campo, numericos] of Object.entries(contadoresDia)) {
@@ -20799,8 +20817,28 @@ function fundirRegistrosRpg(principal, outro) {
     principal.hallMelhorRodadas = recA && recB ? Math.min(recA, recB) : (recA || recB);
   }
   const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
+  // Expedição/pré-tropa/convites: vale o lado mais recente inteiro —
+  // merge genérico misturava campos de duas lutas (Hall+recrutamento
+  // Frankenstein pagando prêmio de GOD em guerreiro comum).
+  const camposExpedicao = new Set(['expedicaoRecrutamento', 'companheirosPreExpedicao', 'convitesCompanheirosExpedicao', 'semAjudantesPreExpedicao', 'semAjudantesPreExpedicaoEm', 'hallUltimaVitoria']);
+  for (const campoExp of camposExpedicao) {
+    if (outroMaisRecente) principal[campoExp] = outro?.[campoExp] ?? null;
+    else if (!principalMaisRecente && (principal[campoExp] === undefined || principal[campoExp] === null)) principal[campoExp] = outro?.[campoExp] ?? principal[campoExp];
+  }
+  // Coleção do Hall: max por terror, explícito (sem recursão genérica
+  // carimbando campos do jogador dentro do objeto).
+  {
+    const derA = principal.hallDerrotados && typeof principal.hallDerrotados === 'object' ? principal.hallDerrotados : {};
+    const derB = outro?.hallDerrotados && typeof outro.hallDerrotados === 'object' ? outro.hallDerrotados : {};
+    const derFundido = {};
+    for (const k of new Set([...Object.keys(derA), ...Object.keys(derB)])) {
+      const v = Math.max(Math.floor(Number(derA[k])) || 0, Math.floor(Number(derB[k])) || 0);
+      if (v > 0) derFundido[k] = v;
+    }
+    principal.hallDerrotados = derFundido;
+  }
   for (const [chave, valor] of Object.entries(outro || {})) {
-    if (chavesPar.has(chave) || camposRaca.has(chave) || camposPity.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia' || chave === 'arcanasEquipadas' || chave === 'hallMelhorRodadas' || chave === 'esquadraoSombras' || chave === 'sombrasAtivas' || chave === 'sombrasAtivasDefinidas' || chave === 'sombrasExtraidas') continue;
+    if (chavesPar.has(chave) || camposRaca.has(chave) || camposPity.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia' || chave === 'arcanasEquipadas' || chave === 'hallMelhorRodadas' || camposExpedicao.has(chave) || chave === 'hallDerrotados' || chave === 'esquadraoSombras' || chave === 'sombrasAtivas' || chave === 'sombrasAtivasDefinidas' || chave === 'sombrasExtraidas') continue;
     if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
     if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
       if (outroMaisRecente) principal[chave] = valor;
@@ -21000,6 +21038,7 @@ function sanearTimes() {
   // Pessoa em dois times (bug do clã antigo): fica no time que o
   // registro dela aponta (eu.cla); sem apontar, fica no primeiro.
   const donoDoMembro = new Map();
+  const guerreiroJaTemTime = new Set();
   for (const [chave, cla] of Object.entries(CONFIG.clas)) {
     if (!cla || typeof cla !== 'object') { delete CONFIG.clas[chave]; continue; }
     cla.nome = String(cla.nome || chave).slice(0, 40);
@@ -21024,7 +21063,13 @@ function sanearTimes() {
     // vaga de membro): lista própria, sem duplicar nome e SEM LIMITE
     // de quantidade — o saneamento não corta mais a lista.
     cla.monstros = Array.isArray(cla.monstros)
-      ? cla.monstros.filter((m) => m && typeof m.nome === 'string' && m.nome.trim())
+      ? cla.monstros.filter((m) => {
+          if (!m || typeof m.nome !== 'string' || !m.nome.trim()) return false;
+          const kG = m.nome.toLowerCase();
+          if (guerreiroJaTemTime.has(kG)) return false;
+          guerreiroJaTemTime.add(kG);
+          return true;
+        })
           .map((m) => ({
             nome: String(m.nome).slice(0, 60),
             nivel: Math.max(1, Math.min(250, Math.floor(Number(m.nivel) || 1))),
@@ -21036,6 +21081,9 @@ function sanearTimes() {
               : null,
             recrutadoEm: Number(m.recrutadoEm) || 0,
             treinoXp: Math.max(0, Math.floor(Number(m.treinoXp) || 0)),
+            treinoDia: m.treinoDia && typeof m.treinoDia.dia === 'string'
+              ? { dia: m.treinoDia.dia, xp: Math.max(0, Math.min(150, Math.floor(Number(m.treinoDia.xp) || 0))) }
+              : { dia: '', xp: 0 },
             treinoNiveis: Math.max(0, Math.floor(Number(m.treinoNiveis) || 0)),
             evolucao: Math.max(0, Math.min(5, Math.floor(Number(m.evolucao) || 0))),
             missoesCompletas: Math.max(0, Math.floor(Number(m.missoesCompletas) || 0)),
@@ -21067,8 +21115,10 @@ function sanearTimes() {
     cla.missoesGuerreirosDia = cla.missoesGuerreirosDia && typeof cla.missoesGuerreirosDia.dia === 'string'
       ? { dia: cla.missoesGuerreirosDia.dia,
           feitas: Math.max(0, Math.min(MAX_MISSOES_GUERREIROS_TIME_DIA, Math.floor(Number(cla.missoesGuerreirosDia.feitas) || 0))),
-          xp: Math.max(0, Math.min(MAX_XP_MISSOES_GUERREIROS_DIA, Math.floor(Number(cla.missoesGuerreirosDia.xp) || 0))) }
-      : { dia: '', feitas: 0, xp: 0 };
+          xp: Math.max(0, Math.min(MAX_XP_MISSOES_GUERREIROS_DIA, Math.floor(Number(cla.missoesGuerreirosDia.xp) || 0))),
+          moedas: Math.max(0, Math.min(60000, Math.floor(Number(cla.missoesGuerreirosDia.moedas) || 0))),
+          gold: Math.max(0, Math.min(4000, Math.floor(Number(cla.missoesGuerreirosDia.gold) || 0))) }
+      : { dia: '', feitas: 0, xp: 0, moedas: 0, gold: 0 };
     cla.aliados = Array.isArray(cla.aliados) ? [...new Set(cla.aliados.filter((k) => k !== chave))] : [];
     cla.pedidosAlianca = Array.isArray(cla.pedidosAlianca) ? [...new Set(cla.pedidosAlianca.filter((k) => k !== chave))] : [];
     cla.pedidos = Array.isArray(cla.pedidos)
@@ -21874,7 +21924,7 @@ function textoMonstrosTime(cla, podeRecrutar = true) {
     `👹 Guerreiros recrutados: ${barraVagasMonstros(cla)}`,
     `⭐ Bônus total: *+${bonusTotal.toLocaleString('pt-BR')} XP* pro time`,
     '---',
-    ...monstros.flatMap((m, i) => [
+    ...monstros.slice(0, 12).flatMap((m, i) => [
       ...(i > 0 ? ['---'] : []),
       `*${i + 1}.* ${m.nome}`,
       `   ${gemasPoderMonstro(m.nivel)} ${m.patente ? `*${m.patente}* · ` : ''}nível *${m.nivel}*`,
@@ -21885,6 +21935,7 @@ function textoMonstrosTime(cla, podeRecrutar = true) {
       `   ⌁ Treinar: *${PREFIXO}treinartime guerreiro ${String(m.nome).replace(/^[^A-Za-zÀ-ÿ0-9]+/, '')}*`,
       ...linhasFichaGuerreiro(m, m.nivel, m.ficha || null).map((l) => `   ${l}`),
     ]),
+    ...(monstros.length > 12 ? ['---', `👹 *E mais ${monstros.length - 12} guerreiros* no time (mostrando os 12 mais fortes).`, `⌁ Ficha de qualquer um: *${PREFIXO}fichaguerreiro <nome>*`] : []),
     '---',
     ...(podeRecrutar
       ? [`⌁ Recrutar outro: *${PREFIXO}recrutamento* (sem limite — ele decide se aceita!)`]
@@ -22286,6 +22337,8 @@ function garantirTimesNpc() {
           cla.recrutamentoNpcDia = { dia: hoje, tentativas: 0, recrutados: 0 };
           mudou = true;
         }
+        cla.recrutamentoNpcDia.tentativas = Math.max(0, Math.min(3, Math.floor(Number(cla.recrutamentoNpcDia.tentativas)) || 0));
+        cla.recrutamentoNpcDia.recrutados = Math.max(0, Math.floor(Number(cla.recrutamentoNpcDia.recrutados)) || 0);
         const esperaRecrutNpc = 2 * 60 * 60 * 1000;
         if (cla.recrutamentoNpcDia.tentativas < 3
           && Date.now() - (Number(cla.ultimoRecrutamentoNpcEm) || 0) >= esperaRecrutNpc) {
@@ -22330,7 +22383,10 @@ function garantirTimesNpc() {
         // evolução igual aos guerreiros de qualquer time.
         if ((cla.monstros || []).length && cla.ultimaMissaoGuerreirosNpc !== hoje) {
           cla.ultimaMissaoGuerreirosNpc = hoje;
-          for (const m of cla.monstros || []) {
+          const tropaNpcOrdenada = [...(cla.monstros || [])].sort((a, b) =>
+            (garantirStatsGuerreiro(a).missoesDia.feitas - garantirStatsGuerreiro(b).missoesDia.feitas)
+            || (famaGuerreiro(a) - famaGuerreiro(b)));
+          for (const m of tropaNpcOrdenada) {
             if (garantirMissoesGuerreirosTime(cla).feitas >= MAX_MISSOES_GUERREIROS_TIME_DIA) break;
             if (garantirStatsGuerreiro(m).missoesDia.feitas >= MAX_MISSOES_GUERREIRO_DIA) continue;
             const difNpc = (m.evolucao || 0) >= 2 ? 3 : 2;
@@ -22969,8 +23025,8 @@ async function iniciar() {
             || /^missoesguerreiros( enviar( todos)?( (normal|perigosa|mortal))?)?$/.test(comandoBotao)
             || /^halldafama( enfrentar \d{1,2})?$/.test(comandoBotao)
             || /^recrutamento( (atacar|defender|fugir|convidar|oferecer|deixar|aleatorio|locais|levar|voltar|sozinho|cemiterio|backrooms|floresta|cidade|castelo|demonios|vazio|arena))?$/.test(comandoBotao)
-            || /^recrutamento levar( \d{1,2}| \d+@(s\.whatsapp\.net|lid))?$/.test(comandoBotao)
-            || /^recrutamento tanque \d{1,2}$/.test(comandoBotao)
+            || /^recrutamento levar( \d+| \d+@(s\.whatsapp\.net|lid))?$/.test(comandoBotao)
+            || /^recrutamento tanque \d+$/.test(comandoBotao)
             || /^recrutamento (aceitarcompanhia|recusarcompanhia) \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao)
             || /^entrartime \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao);
           if (comandoClicavelPermitido) {
@@ -26178,6 +26234,24 @@ async function iniciar() {
     // para as ajudas/erros combinarem com o prefixo que o dono escolheu.
     const responder = (textoResposta, opcoes = {}) =>
       sock.sendMessage(chatId, { text: comPrefixo(textoResposta, PREFIXO), ...opcoes }, { quoted: msg.__quoted || msg });
+
+    // Build travada durante expedição/Hall: o guerreiro é dimensionado
+    // pela build do início — trocar classe/pet/arcana/aura/equipamento
+    // no meio furava o dimensionamento (entrar pelado, equipar tudo).
+    {
+      const comandosBuild = ['equipar', 'ativarpet', 'desativarpet', 'trocarclasse', 'restaurarclasse',
+        'trocarrera', 'trocarraça', 'evoluirraca', 'evoluirraça', 'compraranomalia', 'comprargold'];
+      const comArgBuild = ['arcana', 'aura', 'esquadrao', 'esquadrão', 'sombras'];
+      const mexeBuild = comandosBuild.includes(comando)
+        || (comArgBuild.includes(comando) && (args || []).length > 0);
+      const expAbertaBuild = RPG[remetente]?.expedicaoRecrutamento;
+      if (mexeBuild && expAbertaBuild && expAbertaBuild.fase === 'luta' && expAbertaBuild.expiraEm > Date.now()) {
+        await responder(expAbertaBuild.hall
+          ? '🏆🌌 Build travada no Hall, mortal — você entrou com essa, luta com essa. Termina a luta (ou foge) e aí mexe 👻'
+          : '👹 Build travada na expedição, mortal — o guerreiro foi medido pela sua build do início. Termina a luta (ou foge) e aí mexe 👻');
+        return;
+      }
+    }
 
     // Relacionamento: manda a foto anime do casal com o quadro de amor
     // como legenda. Se a foto falhar, cai para o texto sozinho.
@@ -36133,7 +36207,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '   *pódio/prestígio só pros 3 melhores* · 3 tentativas/dia',
           `⌁ *${PREFIXO}removercargo @pessoa* — nos times da Sants/Haru, os cargos são dos membros com mais XP`,
           '---',
-          '👑 *Só o líder:*',
+          '👑🦾🎖️ *Liderança do time:*',
           `⌁ *${PREFIXO}convidartime @pessoa* · *${PREFIXO}removermembro @pessoa* (líder remove qualquer um; braço remove general/membro; general remove membro)`,
           `⌁ *${PREFIXO}renomeartime <nome novo>* — líder e braço direito trocam o nome do time a hora que quiser, sem espera`,
           `⌁ *${PREFIXO}fechartime* / *${PREFIXO}abrirtime* — fechado = você aprova quem pede`,
@@ -36537,9 +36611,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `⌁ Entrar no meu: *${PREFIXO}entrartime sants*`,
             '   Aí você recruta guerreiro e manda ele em missão!',
           ])); return; }
+          const podeMandarG = ['lider', 'braco', 'general'].includes(meuCargo) && (meu.cla.monstros || []).length > 0;
           const botoesMissoesG = [
-            { rotulo: '👹 Enviar TODOS', comando: 'missoesguerreiros enviar todos' },
-            { rotulo: '🌌 Enviar todos MORTAL', comando: 'missoesguerreiros enviar todos mortal' },
+            ...(podeMandarG ? [
+              { rotulo: '👹 Enviar TODOS', comando: 'missoesguerreiros enviar todos' },
+              { rotulo: '🌌 Enviar todos MORTAL', comando: 'missoesguerreiros enviar todos mortal' },
+            ] : []),
             { rotulo: '🏆 Hall da Fama', comando: 'halldafama' },
             { rotulo: '👹 Guerreiros', comando: 'monstrostime' },
           ];
@@ -36664,7 +36741,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // motor completo da expedição (build inteira), solo.
         if (['halldafama', 'hallfama', 'halldagloria', 'fama'].includes(comando)) {
           const argHall = normNomeTime(argTexto);
-          if (!argHall.startsWith('enfrentar') && !argHall.startsWith('desafiar') && !argHall.startsWith('lutar')) {
+          const alvoDiretoHall = /^(god|deus|\d{1,2})$/.test(argHall);
+          if (!alvoDiretoHall && !argHall.startsWith('enfrentar') && !argHall.startsWith('desafiar') && !argHall.startsWith('lutar')) {
             await enviarBotoesEscolha(sock, chatId, msg, textoHallFama(eu, remetente),
               HALL_FAMA_OMEGA.map((h, i) => ({
                 rotulo: h.god ? '👑 Enfrentar o GOD' : `Ω Enfrentar ${nomeCurtoGuerreiro(h.nome)}`,
@@ -36674,6 +36752,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               { mentions: [remetente, ...podioHallFama().map((p) => p.jid)], donos: [remetente, remetenteAlt],
                 tituloBotoes: '🌌 *Quem você ousa enfrentar?* Só os mais perigosos — prestígio só pros melhores 👇' });
             salvarTimes(); return;
+          }
+          if (eu.expedicaoRecrutamento?.hall && eu.expedicaoRecrutamento.expiraEm <= Date.now() && !eu.expedicaoRecrutamento.hallEncerrada) {
+            garantirHallJogador(eu); eu.hallFugas += 1; eu.expedicaoRecrutamento = null; salvarTimes();
           }
           if (eu.expedicaoRecrutamento && eu.expedicaoRecrutamento.expiraEm > Date.now()) {
             await responder(eu.expedicaoRecrutamento.hall
@@ -36696,13 +36777,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               '🏆 Amanhã o pódio te espera — prestígio não se compra, se conquista!',
             ])); return;
           }
-          const buscaHall = argHall.replace(/^(enfrentar|desafiar|lutar)\s*/, '').trim();
+          const buscaHall = alvoDiretoHall ? argHall : argHall.replace(/^(enfrentar|desafiar|lutar)\s*/, '').trim();
           let alvoHall = null;
           if (/^\d+$/.test(buscaHall)) alvoHall = HALL_FAMA_OMEGA[Number(buscaHall) - 1] || null;
           else if (buscaHall === 'god' || buscaHall === 'deus') alvoHall = HALL_FAMA_OMEGA.find((h) => h.god);
           else if (buscaHall) {
             const limpoHall = (h) => normNomeTime(h.nome).replace(/^[^a-z0-9]+/, '');
-            alvoHall = HALL_FAMA_OMEGA.find((h) => limpoHall(h).includes(buscaHall)) || null;
+            const curtoHall = (h) => limpoHall(h).split(',')[0].trim();
+            alvoHall = buscaHall.length >= 3
+              ? (HALL_FAMA_OMEGA.find((h) => curtoHall(h) === buscaHall)
+                || HALL_FAMA_OMEGA.find((h) => curtoHall(h).startsWith(buscaHall))
+                || HALL_FAMA_OMEGA.find((h) => limpoHall(h).includes(buscaHall)) || null)
+              : null;
           }
           if (!alvoHall) { await responder(molduraCartaoTime('🏆🌌 𝐇𝐀𝐋𝐋 𝐃𝐀 𝐅𝐀𝐌𝐀', [
             '🌌 Não achei esse terror, mortal.',
@@ -36716,6 +36802,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const poderHall = poderGuerreiroRecrutamento(alvoHall, { perigo: alvoHall.perigo }, statsHall, 1);
           diaHall.tentativas += 1;
           eu.hallTentativasTotal += 1;
+          eu.convitesCompanheirosExpedicao = [];
+          eu.companheirosPreExpedicao = [];
+          eu.semAjudantesPreExpedicao = false;
           eu.expedicaoRecrutamento = {
             hall: true, god: !!alvoHall.god,
             localId: 'hall', localNome: '🏆🌌 Hall da Fama — Terror Cósmico',
@@ -36731,7 +36820,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             danoMin: poderHall.danoMin, danoMax: poderHall.danoMax,
             estadoHab: {}, fase: 'luta', timeChave: meu?.chave || null, donoJid: remetente,
             companheiros: [], convitesCompanheiros: [], escalaGrupoAplicada: 0,
-            semAjudantes: true, criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
+            semAjudantes: true, hallDiaInicio: diaHall.dia, criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
           };
           salvarTimes();
           await enviarBotoesEscolha(sock, chatId, msg,
@@ -36870,6 +36959,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
         if (comando === 'abrirtime' || comando === 'fechartime') {
           if (!meu || !['lider', 'braco'].includes(meuCargo)) { await responder('👑 Só líder e braço direito abrem/fecham o time.'); return; }
+          if (meu.cla.npcDono) { await responder('🏮🌑 Time de irmão fica sempre aberto, mortal — quem manda nisso é o dono do time 👻'); return; }
           meu.cla.aberto = comando === 'abrirtime';
           salvarTimes();
           await responder(molduraCartaoTime(meu.cla.aberto ? '🔓🛡️ 𝐓𝐈𝐌𝐄 𝐀𝐁𝐄𝐑𝐓𝐎' : '🔒🛡️ 𝐓𝐈𝐌𝐄 𝐅𝐄𝐂𝐇𝐀𝐃𝐎', [
@@ -36885,6 +36975,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
         if (['lematime', 'lemacla'].includes(comando)) {
           if (!meu || !['lider', 'braco'].includes(meuCargo)) { await responder('👑🦾 Só o líder e o braço direito mudam o lema do time.'); return; }
+          if (meu.cla.npcDono && argTexto) { await responder('🏮🌑 O lema do time de irmão não muda, mortal — é de família 👻'); return; }
           const lema = argTexto.replace(/[*_\n]/g, '').slice(0, 80);
           if (!lema) { await responder(`✨ Lema atual do *${meu.cla.nome}*: ${meu.cla.lema ? `_${meu.cla.lema}_` : 'nenhum ainda'}\nMuda com *${PREFIXO}lematime <texto>*`); return; }
           meu.cla.lema = lema;
@@ -36942,6 +37033,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // Líder manda em tudo; braço direito decide na ausência dele
           // — inclusive nomear/remover o general. Nomear braço direito
           // continua só do líder (vice não escolhe o próprio sucessor).
+          if (meu.cla.npcDono) { await responder('🏮 Nesse time os cargos são automáticos por XP — joga, sobe seu XP e o cargo vem sozinho 👻'); return; }
           const bracoDecideGeneral = meuCargo === 'braco' && (comando === 'general' || comando === 'removercargo');
           if (!souLider && !bracoDecideGeneral) { await responder(meu.cla.npcDono
             ? '🏮 Nesse time os cargos são automáticos por XP — joga, sobe seu XP e o cargo vem sozinho 👻'
@@ -36951,6 +37043,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const membroCargo = meu.cla.membros.find((m) => mesmoMembroTime(m, alvo));
           if (!membroCargo) { await responder(`🛡️ @${alvo.split('@')[0]} não tá no *${meu.cla.nome}* — cargo só pra membro do time.`, { mentions: [alvo] }); return; }
           if (mesmoMembroTime(meu.cla.dono, alvo)) { await responder('👑 O líder já é o líder, mortal 👻'); return; }
+          if (comando === 'general' && mesmoMembroTime(remetente, alvo)) { await responder('🦾 Você não se nomeia general, mortal — cargo não é fantasia 👻'); return; }
           if (comando === 'removercargo') {
             const cargoAtual = cargoNoTime(meu.cla, alvo);
             if (!['braco', 'general'].includes(cargoAtual)) { await responder(`🦾 @${alvo.split('@')[0]} não tem cargo no *${meu.cla.nome}*.`, { mentions: [alvo] }); return; }
@@ -37074,7 +37167,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (!Array.isArray(jogRec.companheirosPreExpedicao)) jogRec.companheirosPreExpedicao = [];
             if (jogRec.companheiroPreExpedicao?.jid) jogRec.companheirosPreExpedicao.push(jogRec.companheiroPreExpedicao);
             jogRec.companheiroPreExpedicao = null;
-            jogRec.companheirosPreExpedicao = jogRec.companheirosPreExpedicao.filter(conviteCompanhiaVivo).slice(0, MAX_COMPANHEIROS_EXPEDICAO);
+            jogRec.companheirosPreExpedicao = jogRec.companheirosPreExpedicao.filter((c) => c && (c.jid || (c.tipo === 'guerreiro' && c.nome)) && c.expiraEm > Date.now()).slice(0, MAX_COMPANHEIROS_EXPEDICAO);
             const e = jogRec.expedicaoRecrutamento;
             if (e && typeof e === 'object') {
               listaCompanheirosExpedicao(e);
@@ -37179,6 +37272,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               await responder('👥 Você não tá mais no time dessa expedição, mortal — o convite caiu 👻', { mentions: [liderJid] });
               return;
             }
+            if (expLider && (expLider.hall || expLider.semAjudantes)) {
+              limparConvite(); carimbarRpg(jogLider); salvarTimes();
+              await responder(expLider.hall
+                ? '🏆🌌 No Hall a luta é *solo* — prestígio só de quem enfrenta sozinho. O convite caiu 👻'
+                : '⚔️ A liderança escolheu batalhar *sem ajudantes* nessa expedição — o convite caiu 👻', { mentions: [liderJid] });
+              return;
+            }
             if (expLider && (expLider.fase !== 'luta' || listaCompanheirosExpedicao(expLider).length >= MAX_COMPANHEIROS_EXPEDICAO)) {
               limparConvite(); carimbarRpg(jogLider); salvarTimes();
               await responder('👥 A expedição já saiu da luta (ou já tem 5 companheiros) — fica pra próxima, mortal 👻', { mentions: [liderJid] });
@@ -37245,7 +37345,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           limparCompanhiaExpirada(eu);
           let exp = eu.expedicaoRecrutamento && typeof eu.expedicaoRecrutamento === 'object' ? eu.expedicaoRecrutamento : null;
-          if (exp && Date.now() > (exp.expiraEm || 0)) { eu.expedicaoRecrutamento = null; exp = null; salvarTimes(); }
+          if (exp && (!Number.isFinite(Number(exp.hpMonstro)) || !Number.isFinite(Number(exp.hpMonstroMax))
+            || !Number.isFinite(Number(exp.danoMin)) || !Number.isFinite(Number(exp.danoMax))
+            || !['luta', 'convite', 'oferta'].includes(exp.fase)
+            || (exp.hall && !HALL_FAMA_OMEGA.some((h) => h.chave === exp.hallChave)))) {
+            if (exp.hall && !exp.hallEncerrada) { garantirHallJogador(eu); eu.hallFugas += 1; }
+            eu.expedicaoRecrutamento = null; exp = null; salvarTimes();
+          }
+          if (exp && Date.now() > (exp.expiraEm || 0)) {
+            if (exp.hall && !exp.hallEncerrada) { garantirHallJogador(eu); eu.hallFugas += 1; }
+            eu.expedicaoRecrutamento = null; exp = null; salvarTimes();
+          }
           const botoesLuta = botoesLutaExp(exp);
           const textoExpedicao = () => textoExpedicaoRecrutamento(exp, CONFIG.clas[exp.timeChave]?.nome || 'seu time');
           // Chance do guerreiro aceitar, com +2% por companheiro
@@ -37270,6 +37380,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               exp.expiraEm = Date.now() + 15 * 60 * 1000;
             } else {
               eu.semAjudantesPreExpedicao = true;
+              eu.semAjudantesPreExpedicaoEm = Date.now();
               eu.companheirosPreExpedicao = [];
               eu.convitesCompanheirosExpedicao = [];
             }
@@ -37422,6 +37533,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               await responder(`👥 Só dá pra levar membro do *${meu.cla.nome}* junto, mortal — escolhe na lista com *${PREFIXO}recrutamento levar* 👻`);
               return;
             }
+            const jaJuntoLevar = [...listaCompanheirosExpedicao(exp), ...(exp?.convitesCompanheiros || []), ...(eu.companheirosPreExpedicao || []), ...(eu.convitesCompanheirosExpedicao || [])]
+              .some((c) => c?.jid && mesmoMembroTime(c.jid, alvoLevar));
+            if (jaJuntoLevar) {
+              await responder(`👥 @${String(alvoLevar).split('@')[0]} já tá junto (ou já foi chamado) nessa expedição, mortal — ninguém entra duas vezes 👻`, { mentions: [alvoLevar] });
+              return;
+            }
             if (membroOcupadoExpedicao(alvoLevar, eu)) {
               await responder(`👥 @${String(alvoLevar).split('@')[0]} já tá em outra expedição agora, mortal — chama outro membro 👻`, { mentions: [alvoLevar] });
               return;
@@ -37482,13 +37599,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const dadosFalaExp = (extra = {}) => ({ seed: exp.criadoEm, nomeTime: meu?.cla?.nome, localNome: exp.localNome, nivelJogador: nivelRpg(eu.xp || 0), nivelDele: exp.monstroNivel, ...extra });
           if (['atacar', 'defender', 'fugir', 'convidar', 'oferecer', 'deixar'].includes(acao)) {
             if (!exp) { await responder(`👹 Você não tá em expedição nenhuma. Começa com *${PREFIXO}recrutamento* — explora um local e encontra um monstro!`); return; }
-            if (exp.hall ? (meu?.chave || null) !== (exp.timeChave || null) : (!meu || meu.chave !== exp.timeChave)) {
+            if (!exp.hall && (!meu || meu.chave !== exp.timeChave)) {
               eu.expedicaoRecrutamento = null; salvarTimes();
               await responder('👹 Você saiu do time no meio da expedição — o monstro perdeu o interesse e sumiu na névoa 👻');
               return;
             }
             const chefeBaseExp = [...CHEFES_ANOMALIA, ...GUERREIROS_RECRUTAMENTO_NOVOS, ...HALL_FAMA_OMEGA].find((c) => c.nome === exp.monstroNome) || { nome: exp.monstroNome, nivel: exp.monstroNivelBase || exp.monstroNivel, premioMoedas: 10000, titulo: null };
             const chefeExp = { ...chefeBaseExp, nivel: exp.monstroNivel, nivelBase: chefeBaseExp.nivel };
+            if (exp.hall && ['deixar', 'convidar', 'oferecer'].includes(acao)) {
+              await responder(`🏆🌌 No Hall não tem convite nem deixar ir, mortal — é *atacar*, *defender* ou *fugir* de *${exp.monstroNome}*. Prestígio só pros melhores 👻`);
+              return;
+            }
             if (acao === 'deixar') {
               eu.expedicaoRecrutamento = null; salvarTimes();
               await responder(molduraCartaoTime('👋👹 𝐆𝐔𝐄𝐑𝐑𝐄𝐈𝐑𝐎 𝐋𝐈𝐁𝐄𝐑𝐀𝐃𝐎', [
@@ -37620,6 +37741,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 ganharXpPetsAtivos(eu, 25);
                 progressoMissaoDiaria(eu, 'chefe', 1);
                 garantirHallJogador(eu);
+                if (exp.hallDiaInicio && exp.hallDiaInicio !== eu.hallDia.dia) eu.hallDia.tentativas = Math.min(MAX_TENTATIVAS_HALL_DIA, eu.hallDia.tentativas + 1);
+                exp.hallEncerrada = true;
                 if (ehGod) eu.hallVitoriasGod += 1; else eu.hallVitoriasOmega += 1;
                 eu.hallDia.vitorias += 1;
                 const chaveVitoriaHall = exp.hallChave || chaveTerrorHall(chefeBaseExp);
@@ -37726,6 +37849,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (acao === 'fugir' && Math.random() < 0.7) {
               if (exp.hall) {
                 garantirHallJogador(eu);
+                if (exp.hallDiaInicio && exp.hallDiaInicio !== eu.hallDia.dia) eu.hallDia.tentativas = Math.min(MAX_TENTATIVAS_HALL_DIA, eu.hallDia.tentativas + 1);
+                exp.hallEncerrada = true;
                 eu.hallFugas += 1;
                 eu.expedicaoRecrutamento = null; salvarTimes();
                 await responder(molduraCartaoTime(exp.god ? '🏃👑 𝐅𝐔𝐆𝐀 𝐃𝐎 𝐆𝐎𝐃' : '🏃🌌 𝐅𝐔𝐆𝐀 𝐃𝐎 𝐇𝐀𝐋𝐋', [
@@ -38074,7 +38199,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                     : '🪽 Asas Brancas não abriram: sem mana pra manter a habilidade ligada nessa rodada.';
                   else notaAsasExp = '🪽 Asas Brancas tentaram abrir (60% de chance)... mas dessa vez o cálculo falhou.';
                 }
-                if (exp.hall) { garantirHallJogador(eu); eu.hallDerrotas += 1; }
+                if (exp.hall) { garantirHallJogador(eu); if (exp.hallDiaInicio && exp.hallDiaInicio !== eu.hallDia.dia) eu.hallDia.tentativas = Math.min(MAX_TENTATIVAS_HALL_DIA, eu.hallDia.tentativas + 1); exp.hallEncerrada = true; eu.hallDerrotas += 1; }
                 eu.expedicaoRecrutamento = null; salvarTimes();
                 await responder([
                   molduraCartaoTime(exp.hall ? `⚔️ 𝐑𝐎𝐃𝐀𝐃𝐀 ${exp.rodada || 1} 𝐃𝐎 𝐇𝐀𝐋𝐋` : `⚔️ 𝐑𝐎𝐃𝐀𝐃𝐀 ${exp.rodada || 1} 𝐃𝐀 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎`, linhasLuta),
@@ -38111,7 +38236,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // Guerreiro caiu no contra (reflexão/espinhos/defesa da
             // raça/armadura) e você tá de pé (ou reviveu): vitória vale.
             if (exp.hpMonstro <= 0) { await vitoriaExpedicao(); return; }
-            exp.expiraEm = Date.now() + 15 * 60 * 1000;
+            exp.expiraEm = Math.min(Date.now() + 15 * 60 * 1000, (exp.criadoEm || Date.now()) + 2 * 60 * 60 * 1000);
             salvarTimes();
             await enviarBotoesEscolha(sock, chatId, msg,
               [molduraCartaoTime(exp.hall ? `⚔️ 𝐑𝐎𝐃𝐀𝐃𝐀 ${exp.rodada || 1} 𝐃𝐎 𝐇𝐀𝐋𝐋` : `⚔️ 𝐑𝐎𝐃𝐀𝐃𝐀 ${exp.rodada || 1} 𝐃𝐀 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎`, linhasLuta), '', textoExpedicao()].join('\n'), botoesLutaExp(exp),
@@ -38150,6 +38275,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const hojeRec = dataHojeAnomalia();
           if (!eu.recrutamentoDia || eu.recrutamentoDia.dia !== hojeRec) eu.recrutamentoDia = { dia: hojeRec, usados: 0 };
+          eu.recrutamentoDia.usados = Math.max(0, Math.min(MAX_EXPEDICOES_RECRUTAMENTO_DIA, Math.floor(Number(eu.recrutamentoDia.usados)) || 0));
           if (eu.recrutamentoDia.usados >= MAX_EXPEDICOES_RECRUTAMENTO_DIA) {
             await responder(`👹 Você já fez suas *${MAX_EXPEDICOES_RECRUTAMENTO_DIA} expedições de recrutamento* de hoje, mortal. Os monstros tão descansando — amanhã tem mais! Vê os do time com *${PREFIXO}monstrostime*.`);
             return;
@@ -38187,7 +38313,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             estadoHab: {}, // mana da rodada + Asas Brancas (1x por expedição)
             fase: 'luta', timeChave: meu.chave, donoJid: remetente,
             companheiros: [], convitesCompanheiros: [], escalaGrupoAplicada: 0,
-            semAjudantes: !!eu.semAjudantesPreExpedicao,
+            semAjudantes: !!(eu.semAjudantesPreExpedicao && Date.now() - (Number(eu.semAjudantesPreExpedicaoEm) || 0) < 15 * 60 * 1000),
             criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
           };
           exp = eu.expedicaoRecrutamento;
@@ -38255,6 +38381,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (['alianca', 'aceitaralianca', 'recusaralianca', 'desfazeralianca'].includes(comando)) {
           if (!meu) { await responder(`🤝 Aliança é entre times! Primeiro entra ou cria um: *${PREFIXO}criartime <nome>* ou *${PREFIXO}entrartime @pessoa*.`); return; }
           if (!['lider', 'braco'].includes(meuCargo)) { await responder(`👑 Só líder e braço direito fecham aliança pelo *${meu.cla.nome}*.`, { mentions: [meu.cla.dono] }); return; }
+          if (meu.cla.npcDono) {
+            await responder(meu.cla.npcDono === 'haru'
+              ? '🌑 Aliança das *Sombras Andarilhas* quem decide é o Haru — e ele recusa todas. Braço direito não fala por ele 👻'
+              : '🏮 Aliança dos *Guardiões da Lanterna* quem decide sou eu, mortal — braço direito não fecha no meu lugar 👻');
+            return;
+          }
           const outro = argTexto ? encontrarTime(argTexto) : null;
           if (!outro) { await responder(`🤝 Usa assim: *${PREFIXO}${comando} <nome do outro time>* — vê os times em *${PREFIXO}times*.`); return; }
           if (outro.chave === meu.chave) { await responder('🤝 Aliança consigo mesmo não vale, mortal 👻'); return; }
