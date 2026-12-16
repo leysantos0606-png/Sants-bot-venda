@@ -24274,7 +24274,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'inventario') {
           const inv = eu.inventario || {};
           const armas = Object.entries(inv).filter(([id]) => LOJA_RPG[id]?.tipo === 'arma').reduce((t, [, q]) => t + q, 0);
-          const outros = Object.entries(inv).filter(([id, q]) => q > 0 && !['escudogold','picareta','fichavinganca','cachaca','varapesca','passeassalto','bombaatomica','bunker'].includes(id) && LOJA_RPG[id]?.tipo !== 'arma');
+          const outros = Object.entries(inv).filter(([id, q]) => q > 0 && LOJA_RPG[id] && !['escudogold','picareta','fichavinganca','cachaca','varapesca','passeassalto','bombaatomica','bunker'].includes(id) && LOJA_RPG[id].tipo !== 'arma');
           const textoInventario = [
             '📦 *Seu inventário:*',
             `🛡️ Escudos: ${inv.escudogold || 0}`,
