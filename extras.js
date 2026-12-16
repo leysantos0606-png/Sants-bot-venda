@@ -502,7 +502,7 @@ export const RACAS_RPG = {
   kitsune: { nome: 'Kitsune', emoji: '🦊', raridade: 'raro', desc: 'Raposa de muitas caudas: esperteza pra enigma e corpo que nunca tá onde o golpe cai.', stats: { hp: 0, mana: 25, ataque: 1, defesa: 0, critico: 5 }, bonus: { enigma: 12, esquiva: 6, lendaria: 0.5 }, estagios: ['Kitsune de 1 Cauda', 'Kitsune de 3 Caudas', 'Kitsune de 6 Caudas', 'Tamamo, a de Nove Caudas'] },
   slime: { nome: 'Slime', emoji: '🩵', raridade: 'epico', desc: 'Devora a maldição antes dela encostar e o corpo absorve o resto.', stats: { hp: 25, mana: 20, ataque: 1, defesa: 2, critico: 0 }, bonus: { anulacursed: 15, reducao: 5, enigma: 5 }, estagios: ['Slime', 'Slime Desperto', 'Slime Demônio Desperto', 'Azathoth, o Devorador de Mundos'] },
   oni: { nome: 'Oni', emoji: '👹', raridade: 'epico', desc: 'Força bruta de montanha: HP de sobra e pancada que treme o chão.', stats: { hp: 30, mana: 0, ataque: 3, defesa: 1, critico: -2 }, bonus: { dano: 6, reducao: 5 }, estagios: ['Oni', 'Oni Vermelho', 'Oni da Montanha', 'Shuten, o Oni Supremo'] },
-  demonio: { nome: 'Demônio', emoji: '😈', raridade: 'epico', desc: 'Poder infernal puro: dano alto e a anomalia lendária sente o cheiro de enxofre.', stats: { hp: 15, mana: 15, ataque: 3, defesa: 1, critico: 3 }, bonus: { dano: 7, lendaria: 0.5 }, estagios: ['Demônio', 'Arquidemônio', 'Lorde Demônio', 'Rei Demônio'] },
+  demonio: { nome: 'Demônio', emoji: '😈', raridade: 'epico', desc: 'Poder infernal puro: dano alto e a anomalia lendária sente o cheiro de enxofre.', stats: { hp: 15, mana: 15, ataque: 3, defesa: 1, critico: 3 }, bonus: { dano: 7, lendaria: 0.5 }, passiva: { nome: 'Sangue do Rei Demônio', emoji: '👑🔥', estagioMin: 4, desc: 'PASSIVA DO ESTÁGIO 4 (Rei Demônio): IMUNE a queimadura — o efeito de ficar queimando nunca pega nele (chefe de fogo, sopro/chamas de outra raça no PvP), sem gastar Amuleto de Sal nem outra proteção; se já estiver queimando, as chamas apagam sozinhas. Dano direto de fogo ainda entra: a imunidade é ao efeito queimando, não a pancada' }, estagios: ['Demônio', 'Arquidemônio', 'Lorde Demônio', 'Rei Demônio'] },
   anjo: { nome: 'Angel', emoji: '👼', raridade: 'lendario', desc: 'Luz que não caiu: purifica a maldição, cura e o julgamento dele pesa no inimigo.', stats: { hp: 10, mana: 35, ataque: 2, defesa: 3, critico: 2 }, bonus: { lendaria: 1.5, finalBom: 6, anulacursed: 10 }, estagios: ['Angel', 'Arcanjo', 'Serafim', 'The God'] },
   'anjo-caido': { nome: 'Anjo Caído', emoji: '🪽', raridade: 'lendario', desc: 'Caiu do céu e trouxe a luz junto: a lendária e o final bom o reconhecem.', stats: { hp: 15, mana: 30, ataque: 2, defesa: 2, critico: 3 }, bonus: { lendaria: 1.5, finalBom: 6, dano: 5 }, estagios: ['Anjo Caído', 'Serafim Caído', 'Arcanjo Caído', 'Lúcifer, o Primeiro Caído'] },
   dragao: { nome: 'Dragão', emoji: '🐉', raridade: 'mitico', desc: 'Escama, garra e séculos de vida: o corpo mais duro e a pancada mais pesada. E quanto mais apanha, mais furioso fica.', stats: { hp: 30, mana: 10, ataque: 3, defesa: 3, critico: 2 }, bonus: { dano: 6, reducao: 8, finalBom: 4 }, passiva: { nome: 'Fúria Ancestral', emoji: '🐉🔥', valor: 35, rodadas: 3, desc: 'PASSIVA (vale em qualquer estágio): todo dano de verdade que você sofre acorda a fúria do dragão — seu ataque sobe +35% por 3 rodadas. Apanhar de novo renova a duração, mas NÃO acumula (teto de +35%); golpe desviado ou totalmente absorvido por escudo não acorda a fúria. Vale no #chefe, nas #ondas/#masmorra e no #pvp/#arena' }, estagios: ['Dragão Jovem', 'Dragão Adulto', 'Dragão Ancião', 'Bahamut, o Ancestral Supremo'] },
@@ -562,7 +562,9 @@ function formatarChanceRaca(chance) {
 // dano causado; dot = dano por rodada no inimigo; enfraquecer = dano do
 // inimigo cai nesta rodada; atordoar = inimigo perde o ataque; escudo/cura =
 // % do HP máximo; atravessar = nega o golpe recebido; absorver = reduz o
-// golpe recebido e cura metade do absorvido; reflexo = devolve % do golpe.
+// golpe recebido e cura metade do absorvido; reflexo = devolve % do golpe;
+// horda = invoca demônios devotos que atacam junto por 3 rodadas (valor =
+// % do HP máximo de dano por rodada, maior no estágio 4; renova, não empilha).
 // chance em % por rodada (furia/execucao/dreno são condicionais, sem sorteio).
 export const HABILIDADES_RACAS_RPG = {
   humano: [
@@ -628,7 +630,7 @@ export const HABILIDADES_RACAS_RPG = {
   demonio: [
     { nome: 'Chamas Infernais', emoji: '🔥', tipo: 'dot', chance: 35, valor: 9, desc: '35% de chance das chamas infernais queimarem: -9 HP por rodada por 3 rodadas' },
     { nome: 'Pacto Sombrio', emoji: '📜', tipo: 'reflexo', chance: 30, valor: 35, desc: '30% de chance do pacto devolver 35% do golpe recebido no inimigo' },
-    { nome: 'Asas do Lorde', emoji: '🦇', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance das asas do lorde te tirarem do golpe recebido' },
+    { nome: 'Devoção ao Lorde Demônio', emoji: '😈👑', tipo: 'horda', chance: 35, valor: 2, desc: '35% de chance dos demônios devotos atenderem ao chamado: uma HORDA de demônios é invocada e ataca junto por 3 rodadas pelo seu rei (dano de ~2% do seu HP máximo por rodada; como Rei Demônio a horda é maior, ~2,8%/rodada — invocar de novo renova, não empilha duas hordas) e as asas do lorde continuam te tirando do golpe', extra: { nome: 'Asas do Lorde', emoji: '🦇', tipo: 'atravessar', chance: 15, valor: 100, desc: '15% de chance das asas do lorde te tirarem do golpe recebido' } },
     { nome: 'Ira do Rei Demônio', emoji: '👑', tipo: 'golpe', chance: 45, valor: 65, desc: '45% de chance da ira real: +65% de dano e chamas infernais mais fortes', extra: { nome: 'Chamas do Rei', emoji: '🔥', tipo: 'dot', chance: 100, valor: 16, desc: '-16 HP por rodada por 3 rodadas' } },
   ],
   anjo: [
@@ -693,7 +695,11 @@ export function racaDoJogador(jogador) {
   const stats = {}, bonus = {};
   for (const [k, v] of Object.entries(raca.stats || {})) stats[k] = Math.round(v * mult);
   for (const [k, v] of Object.entries(raca.bonus || {})) bonus[k] = Math.round(v * mult * 10) / 10;
-  return { id, raca, estagio, mult, nomeEstagio: raca.estagios[estagio - 1], stats, bonus, habilidades: habilidadesRaca(id, estagio), passiva: raca.passiva || null };
+  // Passiva com estagioMin só existe a partir daquele estágio (ex.: a
+  // imunidade a queimadura é só do Rei Demônio, estágio 4 — Demônio/
+  // Arquidemônio/Lorde ainda queimam normal).
+  const passiva = raca.passiva && estagio >= (raca.passiva.estagioMin || 1) ? raca.passiva : null;
+  return { id, raca, estagio, mult, nomeEstagio: raca.estagios[estagio - 1], stats, bonus, habilidades: habilidadesRaca(id, estagio), passiva };
 }
 export function bonusRaca(jogador, tipo) {
   try { return racaDoJogador(jogador)?.bonus?.[tipo] || 0; } catch { return 0; }

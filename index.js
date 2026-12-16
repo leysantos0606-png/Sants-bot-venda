@@ -5261,13 +5261,41 @@ function textoEfeitosAtivosChefe(estado) {
   if ((estado?.escudoJogador || 0) > 0) partes.push(`🛡️ Escudo dos seus pets (${estado.escudoJogador})`);
   if (estado?.sangramentoClasse?.length) partes.push(`🦇 Sangramento da Carmilla x${estado.sangramentoClasse.length} (-${tickAtualSangramentoClasse(estado.sangramentoClasse, estado.sangramentoHpMaxFonte, dominioCarmillaAtivo(estado))} HP/rodada, ela bebe ${dominioCarmillaAtivo(estado) ? DOMINIO_CARMILLA_CURA_PCT : SANGRAMENTO_CLASSE_CURA_PCT}%)`);
   if ((estado?.furiaDragaoRodadas || 0) > 0) partes.push(`🐉🔥 Fúria Ancestral do Dragão (ataque +${estado.furiaDragaoValor || 35}% por ${estado.furiaDragaoRodadas} rodada(s))`);
+  if ((estado?.hordaDemonios?.rodadas || 0) > 0) partes.push(`😈👑 Horda demoníaca devota (${estado.hordaDemonios.qtd} demônios, -${estado.hordaDemonios.dano} HP/rodada por ${estado.hordaDemonios.rodadas} rodada(s))`);
   if (barraFuriaCarmillaTexto(estado)) partes.push(barraFuriaCarmillaTexto(estado));
   return partes.length ? `\n☠️ *Efeitos em você:* ${partes.join(' · ')}` : '';
+}
+// ===== Rei Demônio — imunidade a queimadura + Devoção (horda) =====
+// Pedido do Lucas em 16/12/2026: "A raça rei demônio tem q ser imune a
+// queimadura e devoção ao lord demônio invoca uma horda demônio pra lutar
+// pelo seu rei".
+// IMUNIDADE: só o estágio 4 (Rei Demônio) — Demônio/Arquidemônio/Lorde
+// queimam normal. O efeito queimando nunca pega nele (chefe/monstro de
+// fogo no #chefe/#ondas/#masmorra/#dupla e dot de chamas de outra raça
+// no #pvp/#arena), sem gastar Amuleto de Sal nem rolar outra proteção;
+// queimadura já ativa apaga sozinha no começo da rodada. Dano DIRETO de
+// fogo continua entrando — imunidade é ao efeito, não à pancada.
+// DEVOÇÃO AO LORDE DEMÔNIO (habilidade do estágio 3, cumulativa): 35% de
+// chance por rodada atacando de invocar a horda devota, que ataca junto
+// por 3 rodadas (incluindo a da invocação) com dano de ~2% do HP máximo
+// do dono por rodada (teto 60); como Rei Demônio a horda é maior (15
+// demônios, ~2,8%/rodada). Invocar de novo RENOVA a duração — nunca
+// empilha duas hordas. Zera entre inimigos/salas/confrontos, igual à
+// Fúria do Dragão. As Asas do Lorde (atravessar 15%) continuam como
+// extra da habilidade — nada foi removido.
+function ehReiDemonio(jog) {
+  try { const rj = racaDoJogador(jog); return rj?.id === 'demonio' && rj.estagio >= 4; } catch { return false; }
+}
+function textoImuneQueimaduraRei() {
+  return '👑🔥 *IMUNE A QUEIMADURA!* O *Rei Demônio* nasceu do fogo do inferno — as chamas escorreram pela pele dele e apagaram sem machucar!';
 }
 // Protecao que cancela/cura efeito negativo do chefe. Rola da mais forte pra
 // mais fraca; Amuleto de Sal (consumivel) so gasta se nada gratis proteger.
 function protecaoEfeitoChefe(jog, { consumirSal = true, efeito = null } = {}) {
   try {
+    // Rei Demônio: queimadura nunca pega (antes de qualquer rolagem ou
+    // consumo — imunidade não gasta Amuleto de Sal).
+    if (efeito === 'queimadura' && ehReiDemonio(jog)) return textoImuneQueimaduraRei();
     // Contra-efeitos por tema: agua/gelo apaga fogo, fogo derrete gelo,
     // polvo/peixe curam veneno.
     if (efeito === 'queimadura') {
@@ -5314,6 +5342,12 @@ function protecaoEfeitoChefe(jog, { consumirSal = true, efeito = null } = {}) {
 // No comeco da rodada, pet/classe/item de protecao pode CURAR um efeito ja
 // ativo (um por rodada) antes dele machucar de novo.
 function curarEfeitoChefe(jog, estado) {
+  // Rei Demônio com queimadura já ativa (ex.: virou Rei no meio, ou
+  // estado antigo): as chamas apagam sozinhas, sem gastar proteção.
+  if (estado?.efeitos?.queimadura && ehReiDemonio(jog)) {
+    delete estado.efeitos.queimadura;
+    return `\n${textoImuneQueimaduraRei()}`;
+  }
   const ativos = Object.keys(estado?.efeitos || {});
   if (!ativos.length) return '';
   const removido = ativos[0];
@@ -5640,7 +5674,19 @@ function habilidadeRacaRodada(jog, estado, luta) {
       if (h.tipo === 'execucao' && hpBoss > (luta.hpBossMax || hpBoss) * (h.limiar || 35) / 100) return;
       if (['golpe', 'furia', 'execucao', 'dreno'].includes(h.tipo) && (hpBoss <= 0 || danoCausado <= 0)) return;
       if (Math.random() * 100 >= (h.chance ?? 100)) return;
-      if (['golpe', 'furia', 'execucao'].includes(h.tipo)) {
+      if (h.tipo === 'horda' && hpBoss > 0) {
+        // Devoção ao Lorde Demônio: a horda devota atende e luta pelo
+        // rei por 3 rodadas (a da invocação conta). Rei Demônio chama
+        // horda maior e mais forte; invocar de novo só renova.
+        const rei = rj.estagio >= 4;
+        const pct = rei ? 2.8 : (h.valor || 2);
+        const danoHorda = Math.min(60, Math.max(8, Math.round(hpJogMax * pct / 100)));
+        const jaTinha = (estado.hordaDemonios?.rodadas || 0) > 0;
+        estado.hordaDemonios = { rodadas: 3, dano: danoHorda, qtd: rei ? 15 : 8, rei };
+        texto += jaTinha
+          ? `\n${h.emoji} *${h.nome}!* Mais demônios responderam ao chamado de ${rj.raca.emoji} *${rj.nomeEstagio}* — a horda devota foi renovada por mais 3 rodadas!`
+          : `\n${h.emoji} *${h.nome}!* O chão rachou em chamas e *${estado.hordaDemonios.qtd} demônios devotos* se ajoelharam diante de ${rj.raca.emoji} *${rj.nomeEstagio}*: "Pelo nosso ${rei ? 'REI' : 'LORDE'}!" — a horda vai lutar por ele por 3 rodadas!`;
+      } else if (['golpe', 'furia', 'execucao'].includes(h.tipo)) {
         const d = Math.max(1, Math.round(danoCausado * h.valor / 100));
         const resto = aplicarDano(d);
         texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio}: +${d} de dano${resto < d ? ' quebrando escudo/mortos' : ''} no inimigo!`;
@@ -5650,7 +5696,9 @@ function habilidadeRacaRodada(jog, estado, luta) {
         texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} drenou o inimigo e curou *+${c} HP*!`;
       } else if (h.tipo === 'dot' && hpBoss > 0) {
         const atual = estado.chefeDot;
-        estado.chefeDot = { dano: Math.max(atual?.dano || 0, h.valor), turnos: 3, nome: `${h.nome} de ${rj.nomeEstagio}`, icone: h.emoji };
+        // Dot de raça é chamas (Fogo Fátuo/Chamas Infernais/Sopro de
+        // Fogo): marcado como queimadura pro Rei Demônio ser imune no PvP.
+        estado.chefeDot = { dano: Math.max(atual?.dano || 0, h.valor), turnos: 3, nome: `${h.nome} de ${rj.nomeEstagio}`, icone: h.emoji, tipoEfeito: 'queimadura' };
         texto += `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} deixou o inimigo queimando (*-${estado.chefeDot.dano} HP*/rodada)!`;
       } else if (h.tipo === 'enfraquecer' && hpBoss > 0) {
         estado.chefeFraco = Math.min(estado.chefeFraco || 1, 1 - h.valor / 100);
@@ -5670,6 +5718,15 @@ function habilidadeRacaRodada(jog, estado, luta) {
       if (h.extra) aplicar(h.extra);
     };
     for (const h of rj.habilidades) { if (hpJog <= 0) break; aplicar(h); }
+    // A horda devota ataca junto no fim da rodada do dono (inclusive na
+    // rodada em que foi invocada) e queima 1 rodada de duração.
+    if ((estado.hordaDemonios?.rodadas || 0) > 0 && hpJog > 0 && hpBoss > 0) {
+      const horda = estado.hordaDemonios;
+      const restoHorda = aplicarDano(horda.dano);
+      horda.rodadas--;
+      texto += `\n😈👑 *HORDA DEMONÍACA!* Os ${horda.qtd} demônios devotos atacaram pelo ${horda.rei ? 'Rei Demônio' : 'Lorde Demônio'}: *-${horda.dano} HP*${restoHorda < horda.dano ? ' quebrando escudo/mortos' : ''} no inimigo!${horda.rodadas > 0 ? ` (horda fica mais ${horda.rodadas} rodada(s))` : ' (a horda se desfez em chamas)'}`;
+      if (horda.rodadas <= 0) estado.hordaDemonios = null;
+    }
   } catch {}
   return { texto, hpJog, hpBoss, escudo };
 }
@@ -5681,7 +5738,9 @@ function defesaRacaAoReceber(jog, dano) {
   try {
     const rj = racaDoJogador(jog);
     if (!rj || dano <= 0) return vazio;
-    for (const h of [...rj.habilidades].reverse()) {
+    // Inclui o extra defensivo (Asas do Lorde dentro da Devoção).
+    const defensivas = rj.habilidades.flatMap((h) => [h, h.extra].filter(Boolean));
+    for (const h of [...defensivas].reverse()) {
       if (!TIPOS_DEFESA_RACA.includes(h.tipo)) continue;
       if (Math.random() * 100 >= (h.chance ?? 100)) continue;
       if (h.tipo === 'atravessar') return { dano: 0, cura: 0, refletido: 0, texto: `\n${h.emoji} *${h.nome}!* ${rj.raca.emoji} ${rj.nomeEstagio} escapou do golpe inteiro!` };
@@ -6789,7 +6848,7 @@ function linhasCartaoLutadorPvp(lut) {
   return linhas;
 }
 function linhaHpPvp(lut) {
-  return `┃ ${lut.canto} ${lut.rotulo} — ❤️ *${Math.max(0, Math.round(lut.hp))}/${lut.hpMax}* ${barraHpPvp(lut.hp, lut.hpMax)}${Number.isFinite(lut.estado?.manaJog) ? ` · 🔵 *${Math.floor(lut.estado.manaJog)}/${lut.estado.manaMax}*` : ''}${barraFuriaCarmillaTexto(lut.estado) ? ` · ${barraFuriaCarmillaTexto(lut.estado)}` : ''}`;
+  return `┃ ${lut.canto} ${lut.rotulo} — ❤️ *${Math.max(0, Math.round(lut.hp))}/${lut.hpMax}* ${barraHpPvp(lut.hp, lut.hpMax)}${Number.isFinite(lut.estado?.manaJog) ? ` · 🔵 *${Math.floor(lut.estado.manaJog)}/${lut.estado.manaMax}*` : ''}${barraFuriaCarmillaTexto(lut.estado) ? ` · ${barraFuriaCarmillaTexto(lut.estado)}` : ''}${(lut.estado?.hordaDemonios?.rodadas || 0) > 0 ? ` · 😈👑 Horda devota x${lut.estado.hordaDemonios.qtd} (${lut.estado.hordaDemonios.rodadas} rodada(s))` : ''}`;
 }
 // Um ataque completo de atk em def, com todos os sistemas de batalha.
 // Empurra as linhas da rodada em `linhas` (já com a moldura ┃).
@@ -6827,6 +6886,11 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
       if (atk.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0) return; }
       linhas.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, tickSang.dano), atk.canto));
     }
+  }
+  // Rei Demônio é imune a queimadura: dot de chamas nele apaga sem dano.
+  if (atk.dot?.tipoEfeito === 'queimadura' && ehReiDemonio(atk.jog)) {
+    atk.dot = null;
+    linhas.push(`┃ ${textoImuneQueimaduraRei()}`);
   }
   // Sangramento/queimadura que o defensor deixou no atacante machuca antes.
   if (atk.dot && atk.hp > 0) {
@@ -6998,8 +7062,13 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     atk.estado.chefePerdeTurno = false;
   }
   if (atk.estado.chefeDot) {
-    if (refletiuEfeitoPvp()) { atk.dot = atk.estado.chefeDot; linhas.push(`┃ 🔁 *RETORNO MALDITO!* A arcana de ${def.rotulo} refletiu o efeito negativo de volta em ${atk.rotulo}!`); }
-    else def.dot = atk.estado.chefeDot;
+    const dotNovo = atk.estado.chefeDot;
+    const refletiuDot = refletiuEfeitoPvp();
+    const alvoDot = refletiuDot ? atk : def;
+    if (dotNovo.tipoEfeito === 'queimadura' && ehReiDemonio(alvoDot.jog)) {
+      linhas.push(`┃ ${textoImuneQueimaduraRei()}`);
+    } else if (refletiuDot) { atk.dot = dotNovo; linhas.push(`┃ 🔁 *RETORNO MALDITO!* A arcana de ${def.rotulo} refletiu o efeito negativo de volta em ${atk.rotulo}!`); }
+    else def.dot = dotNovo;
     atk.estado.chefeDot = null;
   }
   const habRegen = Math.round((bonusClasseLutadorPvp(atk, 'regen') + bonusRaca(atk.jog, 'regen') + bonusArcana(atk.jog, 'regen')) * multCuraArcana(atk.jog, def.jog));
@@ -7570,6 +7639,11 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
     ];
     if (opcoes.automatico) linhas.push(`┃ ⏱️ ${atk.rotulo} demorou e atacou no automático!`);
     if (acao === 'defender') {
+      // Rei Demônio é imune a queimadura, mesmo defendendo.
+      if (atk.dot?.tipoEfeito === 'queimadura' && ehReiDemonio(atk.jog)) {
+        atk.dot = null;
+        linhas.push(`┃ ${textoImuneQueimaduraRei()}`);
+      }
       // Sangramento/queimadura cobra mesmo defendendo (senão defender
       // pra sempre apagava o efeito sem custo).
       if (atk.dot && atk.hp > 0) {
@@ -7868,6 +7942,7 @@ function novaSalaDupla(jogo) {
       lut.estado.plunder = null; lut.estado.plunderRecarga = 0;
       lut.estado.sangramentoClasse = [];
       lut.estado.furiaDragaoRodadas = 0; lut.estado.furiaDragaoValor = 0;
+      lut.estado.hordaDemonios = null;
       lut.estado.sombrasInvocadas = false;
     }
   }
@@ -8465,7 +8540,7 @@ function estadoHabOndas(est) {
   if (est.inimigo && (e.inimigoNome !== est.inimigo.nome || e.ondaHab !== est.onda)) {
     e.inimigoNome = est.inimigo.nome; e.ondaHab = est.onda;
     e.habilidades = est.inimigo.chefe ? habilidadesDoChefe(est.inimigo) : [habilidadeMonstroOnda(est.inimigo.nome)];
-    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false; e.sombrasInvocadas = false; e.plunder = null; e.plunderRecarga = 0; e.sangramentoClasse = []; e.furiaDragaoRodadas = 0; e.furiaDragaoValor = 0;
+    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false; e.sombrasInvocadas = false; e.plunder = null; e.plunderRecarga = 0; e.sangramentoClasse = []; e.furiaDragaoRodadas = 0; e.furiaDragaoValor = 0; e.hordaDemonios = null;
   }
   if (!Array.isArray(e.sangramentoClasse)) e.sangramentoClasse = [];
   if (!e.efeitos) e.efeitos = {};
@@ -24990,8 +25065,32 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         danoB += petsB.dano;
         const danoEsquadraoB = manaAtivaB && jogB.classe === 'necromante' ? danoEsquadraoSombras(jogB, statsB.nivel) * 5 : 0;
         danoB += danoEsquadraoB;
+        // Devoção ao Lorde Demônio no chefe mundial: estado da horda por
+        // jogador dentro do chefe (some com ele), dano na escala do
+        // #bater (x10, igual ao golpe). Raça não gasta mana.
+        let textoHordaB = '';
+        const racaB = racaDoJogador(jogB);
+        if (racaB?.id === 'demonio' && racaB.estagio >= 3) {
+          if (!cm.hordaDemoniosPorJogador) cm.hordaDemoniosPorJogador = {};
+          const reiB = racaB.estagio >= 4;
+          let hordaB = cm.hordaDemoniosPorJogador[chaveDanoCM];
+          if (Math.random() < 0.35) {
+            const jaTinhaB = (hordaB?.rodadas || 0) > 0;
+            hordaB = cm.hordaDemoniosPorJogador[chaveDanoCM] = { rodadas: 3, dano: Math.min(600, Math.max(80, Math.round(statsB.hpMax * (reiB ? 2.8 : 2) / 100))) * 10, qtd: reiB ? 15 : 8, rei: reiB };
+            textoHordaB += jaTinhaB
+              ? `\n😈👑 *DEVOÇÃO AO LORDE DEMÔNIO!* Mais demônios responderam ao chamado — horda devota renovada por mais 3 golpes!`
+              : `\n😈👑 *DEVOÇÃO AO LORDE DEMÔNIO!* *${hordaB.qtd} demônios devotos* se ajoelharam: "Pelo nosso ${reiB ? 'REI' : 'LORDE'}!" — a horda luta por você por 3 golpes!`;
+          }
+          if ((hordaB?.rodadas || 0) > 0) {
+            danoB += hordaB.dano;
+            hordaB.rodadas--;
+            textoHordaB += `\n😈👑 *HORDA DEMONÍACA!* Os ${hordaB.qtd} demônios devotos atacaram pelo ${hordaB.rei ? 'Rei Demônio' : 'Lorde Demônio'}: +${hordaB.dano.toLocaleString('pt-BR')}${hordaB.rodadas > 0 ? ` (horda fica mais ${hordaB.rodadas} golpe(s))` : ' (a horda se desfez em chamas)'}`;
+            if (hordaB.rodadas <= 0) delete cm.hordaDemoniosPorJogador[chaveDanoCM];
+          }
+        }
         const textoPetsB = (petsB.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${petsB.texto} (total +${petsB.dano.toLocaleString('pt-BR')})` : '')
-          + (danoEsquadraoB > 0 ? `\n🖤 Seu esquadrão das sombras (${sombrasAtivasEsquadrao(jogB).map((s) => nomeCurtoSombra(s.nome)).join(' · ')}) atacou junto: +${danoEsquadraoB.toLocaleString('pt-BR')}` : '');
+          + (danoEsquadraoB > 0 ? `\n🖤 Seu esquadrão das sombras (${sombrasAtivasEsquadrao(jogB).map((s) => nomeCurtoSombra(s.nome)).join(' · ')}) atacou junto: +${danoEsquadraoB.toLocaleString('pt-BR')}` : '')
+          + textoHordaB;
         let textoFuriaB = '';
         if (estadoFuriaB) {
           estadoFuriaB.manaJog = jogB.manaAtual; estadoFuriaB.manaMax = statsB.manaMax; estadoFuriaB.manaAtiva = manaAtivaB;
@@ -33180,6 +33279,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '😈👑🔥 *REI DEMÔNIO IMUNE A FOGO + HORDA DEVOTA!* Quem evoluiu a raça Demônio até o estágio 4 virou *Rei Demônio* de verdade: *IMUNE A QUEIMADURA* — o efeito de ficar queimando nunca pega nele (chefe de fogo, sopro/chamas de outra raça no PvP), sem gastar Amuleto de Sal, e chama já acesa apaga sozinha! E a habilidade do Lorde Demônio virou *DEVOÇÃO AO LORDE DEMÔNIO*: 35% de chance por rodada atacando de invocar uma *HORDA de demônios devotos* que luta pelo rei por 3 rodadas — 8 demônios como Lorde, *15 como Rei Demônio* e batendo mais forte (invocar de novo renova, não empilha duas hordas). As Asas do Lorde continuam! Vale no #chefe, #ondas, #masmorra, #dupla, #pvp, #arena e #bater 👻' },
           { data: '2026-12-16', texto: '🦇🩸🌑 *CARMILLA DESPERTOU A EXPANSÃO DE SANGUE!* Agora ela tem *BARRA DE FÚRIA* (0-100) que enche quanto mais a luta dura: *+18 atacando, +6 quando o sangramento drena, +8 apanhando, +4 em crítico e +6 defendendo* — dá pra ver a barra na luta! Com ela cheia, a Rainha Carmesim abre o *domínio carmesim* igual expansão de domínio misturada com a *Bankai de sangue da Unohana*: por *3 rodadas* o chão vira um mar de sangue, o sangramento drena *+40%* acumulando até *4x*, ela bebe *90%* do que escorre, o golpe causa *+10%* de dano e dentro do domínio *não tem esquiva nem escudo que salve da veia aberta* — acerto garantido! Abrir cobra *15% da mana máxima* e a barra zera, mas luta longa abre de novo. Vale no #chefe, #ondas, #masmorra, #dupla, #pvp, #arena e #bater. O custo de mana dela subiu junto: nível 40 gasta *37/rodada* (era 32) 👻' },
           { data: '2026-12-16', texto: '🖤🪽 *ACCELERATOR DESPERTOU AS ASAS!* As *ASAS NEGRAS* de plasma rasgam o ar contra chefe e monstro: *+15% de dano só contra eles* (#chefe, #ondas, #masmorra, #dupla e #bater no chefe mundial — somando com o Controle Vetorial Ofensivo são *+20% de dano PvE*; no PvP/arena não entra, pra não quebrar o equilíbrio). E se ele *CAIR* em luta, as *ASAS BRANCAS* têm *50% de chance de REVIVER ele uma vez por luta com 50% do HP*, limpando os efeitos negativos e com *todos os atributos +2,5%* na forma branca até o fim da luta — só com a habilidade ligada (defendendo ou sem mana, não revive). O custo de mana dele subiu junto: nível 40 agora gasta *42/rodada* (era 36) 👻' },
           { data: '2026-12-16', texto: '🌸💖 *SISTEMA DE WAIFUS TOTALMENTE NOVO!* Catálogo gigante com *98 waifus* e raridade *MÍTICA* 🌌 (Raiden Shogun, Arlecchino, Acheron, Echidna, Albedo e Scáthach) — chances ⚪45% 🔵32% 🟣16% 🟡6% 🌌1% com *PITY*: Épica+ garantida em até 10 rolls e Lendária+ em até 40! Cartão bonito com botões pra *claim/liberar*, duplicada vira *constelação C1-C6* ♻️, cada waifu ganha *nível, afinidade e poder* — coroa a *!favorita*, dá *!cuidarwaifu* todo dia pra subir o carinho 💗, vê a coleção paginada no *!perfil*, o álbum com ✅ do que já tem no *!waifus*, o cartão de qualquer uma com *!waifu <nome>* e o *!ranking* agora é por *pontos de coleção* 🏆 Sua coleção antiga continua inteirinha, nada se perdeu!' },
