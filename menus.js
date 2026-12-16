@@ -86,7 +86,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
     ...secaoMenu('🎲 𝐉𝐎𝐆𝐀𝐑', [
       '┃ ⌁ !anomalia',
       '┃   ↳ Acontecimento, enigma, labirinto, cursed ou chefe (8%)',
-      '┃   ↳ 🎁 Drop normal em toda anomalia: 25% (32/35% com pet mítico)',
+      '┃   ↳ 🎁 Drop normal em toda anomalia: 30% (38/45% com pet mítico)',
       ...(natalAn ? ['┃   ↳ 🎄 Natal EXTRA: 20% de presente junto, sem roubar a anomalia'] : []),
       '┃',
       '┃ ⌁ !anomalia audio',
