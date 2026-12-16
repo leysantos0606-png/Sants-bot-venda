@@ -7071,10 +7071,16 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
   }
 }
 // ===== #dupla — DUNGEON EM DUPLA com raridades (pedido do Lucas) =====
-// Dois jogadores juntos exploram uma dungeon sorteada por RARIDADE
-// (nivel da dungeon 1-6: comum -> mitica). Quanto maior o nivel/raridade,
-// mais salas, monstros/chefe mais fortes e loot/recursos melhores (moedas,
-// Gold, XP, tesouro final e chance de drop de equipamento drop-only).
+// Dois jogadores juntos exploram uma dungeon por RARIDADE (nivel da
+// dungeon 1-6: comum -> mitica). A raridade e SORTEADA por padrao, mas
+// quem convida pode ESCOLHER (#dupla @parceiro lendaria / nivel 5 / 5).
+// Quanto maior o nivel/raridade, mais salas, monstros/chefe mais fortes
+// e loot/recursos melhores (moedas, Gold, XP, tesouro final e chance de
+// drop de equipamento drop-only).
+// Anti-farm da escolha: raridade escolhida exige nivel medio minimo da
+// dupla (lendaria 30, mitica 40 — dungeon alta nao e atalho pra nivel
+// baixo) e sair/expirar antes de zerar leva loot PROPORCIONAL as salas
+// limpas (sem escolher mitica, limpar 1 sala e sair com loot x6,5).
 // A dificuldade tambem escala com o nivel medio da dupla (gerarInimigoOnda
 // + escalaMasmorra), entao nivel alto nao passeia nem na comum — e a
 // mitica nivel 6 e parede de verdade com recompensa a altura.
@@ -7091,17 +7097,51 @@ const duplaPorGrupo = new Map();
 const TEMPO_TURNO_DUPLA_MS = 90000;
 const MAX_RODADAS_SALA_DUPLA = 30;
 const RARIDADES_DUNGEON_DUPLA = [
-  { id: 'comum', nivel: 1, nome: 'Comum', emoji: '⚪', chance: 40, salas: 6, hp: 0.85, dano: 0.85, loot: 1, gold: 1, xp: 1, dropEquip: 0, tesouro: 6000, tesouroGold: 300 },
-  { id: 'incomum', nivel: 2, nome: 'Incomum', emoji: '🟢', chance: 27, salas: 7, hp: 1.15, dano: 1.08, loot: 1.35, gold: 1.4, xp: 1.2, dropEquip: 0.05, tesouro: 10000, tesouroGold: 600 },
-  { id: 'rara', nivel: 3, nome: 'Rara', emoji: '🔵', chance: 17, salas: 8, hp: 1.75, dano: 1.45, loot: 1.9, gold: 2.1, xp: 1.5, dropEquip: 0.12, tesouro: 14000, tesouroGold: 1200 },
-  { id: 'epica', nivel: 4, nome: 'Épica', emoji: '🟣', chance: 10, salas: 8, hp: 2.0, dano: 1.5, loot: 2.8, gold: 3.4, xp: 1.9, dropEquip: 0.22, tesouro: 24000, tesouroGold: 2400 },
-  { id: 'lendaria', nivel: 5, nome: 'Lendária', emoji: '🟡', chance: 5, salas: 9, hp: 2.05, dano: 1.55, loot: 4.2, gold: 5.5, xp: 2.5, dropEquip: 0.4, tesouro: 60000, tesouroGold: 5000 },
-  { id: 'mitica', nivel: 6, nome: 'Mítica', emoji: '🌌', chance: 1, salas: 10, hp: 2.3, dano: 1.6, loot: 6.5, gold: 9, xp: 3.4, dropEquip: 0.65, tesouro: 120000, tesouroGold: 12000 },
+  { id: 'comum', nivel: 1, nome: 'Comum', emoji: '⚪', chance: 40, nivelMedioMin: 1, salas: 6, hp: 0.85, dano: 0.85, loot: 1, gold: 1, xp: 1, dropEquip: 0, tesouro: 6000, tesouroGold: 300 },
+  { id: 'incomum', nivel: 2, nome: 'Incomum', emoji: '🟢', chance: 27, nivelMedioMin: 5, salas: 7, hp: 1.15, dano: 1.08, loot: 1.35, gold: 1.4, xp: 1.2, dropEquip: 0.05, tesouro: 10000, tesouroGold: 600 },
+  { id: 'rara', nivel: 3, nome: 'Rara', emoji: '🔵', chance: 17, nivelMedioMin: 10, salas: 8, hp: 1.75, dano: 1.45, loot: 1.9, gold: 2.1, xp: 1.5, dropEquip: 0.12, tesouro: 14000, tesouroGold: 1200 },
+  { id: 'epica', nivel: 4, nome: 'Épica', emoji: '🟣', chance: 10, nivelMedioMin: 20, salas: 8, hp: 2.0, dano: 1.5, loot: 2.8, gold: 3.4, xp: 1.9, dropEquip: 0.22, tesouro: 24000, tesouroGold: 2400 },
+  { id: 'lendaria', nivel: 5, nome: 'Lendária', emoji: '🟡', chance: 5, nivelMedioMin: 30, salas: 9, hp: 2.05, dano: 1.55, loot: 4.2, gold: 5.5, xp: 2.5, dropEquip: 0.4, tesouro: 60000, tesouroGold: 5000 },
+  { id: 'mitica', nivel: 6, nome: 'Mítica', emoji: '🌌', chance: 1, nivelMedioMin: 40, salas: 10, hp: 2.3, dano: 1.6, loot: 6.5, gold: 9, xp: 3.4, dropEquip: 0.65, tesouro: 120000, tesouroGold: 12000 },
 ];
 function sortearRaridadeDungeonDupla() {
   let r = Math.random() * 100;
   for (const rar of RARIDADES_DUNGEON_DUPLA) { r -= rar.chance; if (r < 0) return rar; }
   return RARIDADES_DUNGEON_DUPLA[0];
+}
+// Escolha da raridade no convite: nome (lendaria/epica/mitica...), nivel
+// (5, nivel5, nivel 5, nv5) ou sorteada/aleatoria (padrao). Mencao e
+// numero de telefone sao ignorados; palavra desconhecida vira `invalido`
+// pra Sants explicar em vez de sortear em silencio.
+function resolverRaridadeEscolhidaDupla(args) {
+  const semAcento = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const aliases = {
+    comum: 'comum', incomum: 'incomum', rara: 'rara', raro: 'rara',
+    epica: 'epica', epico: 'epica', lendaria: 'lendaria', lendario: 'lendaria',
+    mitica: 'mitica', mitico: 'mitica',
+  };
+  let rar = null; let sorteada = false; let invalido = null;
+  const tokens = (args || []).map(semAcento).filter(Boolean);
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.startsWith('@') || /^\d{7,}$/.test(t)) continue; // mencao/telefone
+    if (t === 'sorteada' || t === 'sorteado' || t === 'aleatoria' || t === 'aleatorio' || t === 'random') { sorteada = true; rar = null; continue; }
+    if (t === 'nivel' || t === 'nv') {
+      const prox = tokens[i + 1];
+      if (/^[1-6]$/.test(prox || '')) { rar = RARIDADES_DUNGEON_DUPLA[Number(prox) - 1]; sorteada = false; i++; continue; }
+      invalido = invalido || t; continue;
+    }
+    const mNivel = t.match(/^(?:nivel|nv|n)([1-6])$/);
+    if (mNivel) { rar = RARIDADES_DUNGEON_DUPLA[Number(mNivel[1]) - 1]; sorteada = false; continue; }
+    if (/^[1-6]$/.test(t)) { rar = RARIDADES_DUNGEON_DUPLA[Number(t) - 1]; sorteada = false; continue; }
+    if (aliases[t]) { rar = RARIDADES_DUNGEON_DUPLA.find((r) => r.id === aliases[t]); sorteada = false; continue; }
+    invalido = invalido || t;
+  }
+  return { rar, sorteada, invalido };
+}
+function nivelMedioDuplaDeJogadores(jogadores) {
+  const niveis = (jogadores || []).map((j) => nivelRpg(jogadorRpg(RPG, j.id).xp || 0));
+  return niveis.length ? Math.max(1, Math.round(niveis.reduce((s, n) => s + n, 0) / niveis.length)) : 1;
 }
 function raridadeDungeonDupla(jogo) {
   return RARIDADES_DUNGEON_DUPLA.find((r) => r.id === jogo?.raridadeId) || RARIDADES_DUNGEON_DUPLA[0];
@@ -7294,7 +7334,13 @@ async function encerrarDupla(jogo, linhas, motivo) {
     if (jogo.sock) await jogo.sock.sendMessage(jogo.chatId, { text: [...linhas, '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛'].join('\n'), mentions: jogo.lutadores.map((l) => l.jid) }).catch(() => {});
     return;
   }
-  const fracao = motivo === 'caiu' ? 0.5 : 1;
+  // Anti-farm da raridade ESCOLHIDA: sair/expirar antes de zerar leva
+  // loot proporcional as salas limpas (sorteada mantem sair com tudo;
+  // cair continua metade; zerar continua tudo + tesouro).
+  const fracao = motivo === 'caiu' ? 0.5
+    : (motivo === 'saiu' || motivo === 'expirou') && jogo.raridadeEscolhidaId
+      ? Math.min(1, (jogo.salasLimpas || 0) / rar.salas)
+      : 1;
   let tesouroMoedas = 0; let tesouroGold = 0;
   if (motivo === 'zerou') {
     const nivelMedio = Math.max(1, jogo.nivelMedio || 1);
@@ -7327,7 +7373,8 @@ async function encerrarDupla(jogo, linhas, motivo) {
     linhasPremio.push(`┃ ${lut.canto} ${lut.rotulo}: 🪙 *+${moedas.toLocaleString('pt-BR')} moedas*${gold ? ` + 🌟 *${gold} Gold*` : ''}${fator < 1 ? ` (2ª dungeon de hoje, prêmio ${Math.round(fator * 100)}%)` : ''} · ⭐ XP ganho: *${lut.xpGanho || 0}*${lut.tituloGanho ? ` · 👑 *${lut.tituloGanho}*` : ''}`);
     // Drop de equipamento da dungeon: chance pela raridade, so zerando,
     // um rolo por jogador (equipamento drop-only que ainda nao tem).
-    if (motivo === 'zerou' && rar.dropEquip > 0 && Math.random() < rar.dropEquip) {
+    // Acompanha o fator do dia (2a dungeon = metade da chance tambem).
+    if (motivo === 'zerou' && rar.dropEquip > 0 && Math.random() < rar.dropEquip * fator) {
       if (!jog.inventario) jog.inventario = {};
       const pool = Object.entries(LOJA_RPG).filter(([id, it]) => it.dropOnly && !(jog.inventario[id] > 0));
       if (!pool.length) {
@@ -7349,8 +7396,8 @@ async function encerrarDupla(jogo, linhas, motivo) {
     : motivo === 'caiu'
       ? '┃ 💀 *A DUPLA CAIU NA DUNGEON...* 💀'
       : motivo === 'expirou'
-        ? '┃ ⏰ *A DUNGEON EXPULSOU A DUPLA* (tempo sem responder) — saiu com o loot inteiro!'
-        : '┃ 🏃 *A DUPLA SAIU DA DUNGEON COM O LOOT!*';
+        ? `┃ ⏰ *A DUNGEON EXPULSOU A DUPLA* (tempo sem responder) — saiu com ${fracao < 1 ? `*${Math.round(fracao * 100)}% do loot* (proporcional às salas limpas)` : 'o loot inteiro'}!`
+        : `┃ 🏃 *A DUPLA SAIU DA DUNGEON COM ${fracao < 1 ? `*${Math.round(fracao * 100)}% DO LOOT* (proporcional às salas limpas)` : 'O LOOT'}!*`;
   const texto = [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
     cabecalho,
@@ -7729,7 +7776,8 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
   }
 }
 async function iniciarDupla(jogo) {
-  const rar = sortearRaridadeDungeonDupla();
+  const rarEscolhida = RARIDADES_DUNGEON_DUPLA.find((r) => r.id === jogo.raridadeEscolhidaId) || null;
+  const rar = rarEscolhida || sortearRaridadeDungeonDupla();
   jogo.raridadeId = rar.id;
   jogo.plano = planoDungeonDupla(rar);
   const tema = TEMAS_MASMORRA[Math.floor(Math.random() * TEMAS_MASMORRA.length)];
@@ -7763,7 +7811,9 @@ async function iniciarDupla(jogo) {
   const linhas = [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
     `┃ 👥🏰 *DUNGEON EM DUPLA ABERTA!*`,
-    `┃ ${rar.emoji} Raridade sorteada: *${rar.nome.toUpperCase()} — NÍVEL ${rar.nivel}/6* (${rar.chance}% de chance)`,
+    rarEscolhida
+      ? `┃ ${rar.emoji} Raridade *ESCOLHIDA* pela dupla: *${rar.nome.toUpperCase()} — NÍVEL ${rar.nivel}/6* (sair antes de zerar leva loot proporcional às salas limpas!)`
+      : `┃ ${rar.emoji} Raridade sorteada: *${rar.nome.toUpperCase()} — NÍVEL ${rar.nivel}/6* (${rar.chance}% de chance)`,
     `┃ 🚪 *${rar.salas} salas* · monstros/chefe *${rar.hp}x HP* e *${rar.dano}x dano* · loot *${rar.loot}x*${rar.dropEquip ? ` · ⚔️ drop de equipamento ao zerar: *${Math.round(rar.dropEquip * 100)}%* pra cada um` : ''}`,
     `┃ 🎁 Tesouro final: 🪙 *${rar.tesouro.toLocaleString('pt-BR')}+ moedas* + 🌟 *${rar.tesouroGold}+ Gold* (divide igual)`,
     `┃ ${tema.nome} — ${tema.desc}`,
@@ -7778,7 +7828,7 @@ async function iniciarDupla(jogo) {
 // Serializacao pra pendentes.json: sem sock/timer/jog/stats/classe (reidrata).
 function serializarDupla(jogo) {
   return {
-    chatId: jogo.chatId, fase: jogo.fase, raridadeId: jogo.raridadeId, plano: jogo.plano,
+    chatId: jogo.chatId, fase: jogo.fase, raridadeId: jogo.raridadeId, raridadeEscolhidaId: jogo.raridadeEscolhidaId || null, plano: jogo.plano,
     temaId: jogo.temaId, monstrosOrdem: jogo.monstrosOrdem, chefesUsados: jogo.chefesUsados,
     salasLimpas: jogo.salasLimpas, salaAtual: jogo.salaAtual, descansos: jogo.descansos,
     acumuladoMoedas: jogo.acumuladoMoedas, acumuladoGold: jogo.acumuladoGold,
@@ -13949,7 +13999,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     if (topicos.masmorra || topicos.combo) {
       linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro e o título Explorador da Masmorra; a DIFICULDADE ESCALA com o nível de quem entra (Normal até o 9, Profunda 10-19, Abissal 20-29, Pesadelo 30-39, Infernal 40+): monstros, elite, chefe e recompensas ficam mais fortes a cada nível acima do 10, sem teto — nível alto não passeia mais na masmorra, mas o loot acompanha; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
     if (topicos.dupla || topicos.combo) {
-      linhas.push('DUNGEON EM DUPLA (#dupla @parceiro convida, o parceiro aceita com #dupla aceitar; 2 dungeons por dia por pessoa, prêmio 100% na 1ª e 50% na 2ª, conta pros dois ao começar): ao começar, a RARIDADE da dungeon é sorteada — é o NÍVEL da dungeon, de 1 a 6: Comum 40% (6 salas), Incomum 27% (7), Rara 17% (8), Épica 10% (8), Lendária 5% (9), Mítica 1% (10). Quanto maior o nível/raridade, mais salas, monstros/elite/chefe final mais fortes (HP e dano multiplicados) E recursos bem melhores: loot de moedas/Gold/XP multiplicado, tesouro final maior e chance de drop de equipamento drop-only ao zerar (Rara 12%, Épica 22%, Lendária 40%, Mítica 65%, um rolo pra cada um). A dificuldade também escala com o nível médio da dupla. Turnos manuais alternados com botões (golpe forte/rápido/defender), build real dos dois valendo (classe/raça/pets/arcanas/aura/equipamento/mana); SINCRONIA: os dois atacando na mesma rodada dá +15% no segundo golpe; defender cobre o parceiro com escudo; um cai e o outro continua, descanso (2 por dungeon) cura os dois 25% e levanta o caído; baú/fonte nas salas 3 e 6 (cuidado com o mimic); loot acumula e divide igual: sair leva tudo, os dois caindo leva metade. #dupla recorde mostra recorde/zeradas/entradas do dia.');
+      linhas.push('DUNGEON EM DUPLA (#dupla @parceiro convida, o parceiro aceita com #dupla aceitar; 2 dungeons por dia por pessoa, prêmio 100% na 1ª e 50% na 2ª, conta pros dois ao começar): a RARIDADE da dungeon (NÍVEL 1 a 6) pode ser ESCOLHIDA por quem convida — #dupla @parceiro lendaria (ou epica/mitica/nivel 5/5; criador troca no lobby com #dupla <raridade> antes do aceite) — e sem escolher é sorteada: Comum 40% (6 salas), Incomum 27% (7), Rara 17% (8), Épica 10% (8), Lendária 5% (9), Mítica 1% (10). Quanto maior o nível/raridade, mais salas, monstros/elite/chefe final mais fortes (HP e dano multiplicados) E recursos bem melhores: loot de moedas/Gold/XP multiplicado, tesouro final maior e chance de drop de equipamento drop-only ao zerar (Rara 12%, Épica 22%, Lendária 40%, Mítica 65%, um rolo pra cada um). A dificuldade também escala com o nível médio da dupla. Turnos manuais alternados com botões (golpe forte/rápido/defender), build real dos dois valendo (classe/raça/pets/arcanas/aura/equipamento/mana); SINCRONIA: os dois atacando na mesma rodada dá +15% no segundo golpe; defender cobre o parceiro com escudo; um cai e o outro continua, descanso (2 por dungeon) cura os dois 25% e levanta o caído; baú/fonte nas salas 3 e 6 (cuidado com o mimic); loot acumula e divide igual: sair leva tudo na sorteada e proporcional às salas limpas na escolhida, os dois caindo leva metade. Raridade escolhida pede nível médio mínimo da dupla (Incomum 5, Rara 10, Épica 20, Lendária 30, Mítica 40). #dupla recorde mostra recorde/zeradas/entradas do dia.');
     }
     }
     if (topicos.chefe || topicos.combo) {
@@ -27680,34 +27730,67 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const jogoDupla = duplaPorGrupo.get(chatId);
           if (jogoDupla && !jogoDupla.sock) jogoDupla.sock = sock;
           const meuNomeDupla = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
-          const ajudaDupla = `👥🏰 *DUNGEON EM DUPLA* — dois jogadores juntos contra a dungeon!\n*${PREFIXO}dupla @parceiro* convida · parceiro aceita com *${PREFIXO}dupla aceitar*\nA raridade (nível da dungeon 1-6) é sorteada ao começar: ⚪ Comum 40% · 🟢 Incomum 27% · 🔵 Rara 17% · 🟣 Épica 10% · 🟡 Lendária 5% · 🌌 Mítica 1% — quanto maior o nível, mais salas, monstros/chefe mais fortes e loot/recursos bem melhores (tesouro, Gold e drop de equipamento ao zerar)!\nTurnos alternados com botões (forte/rápido/defender), *sincronia* +15% se os dois atacam na mesma rodada, loot dividido igual. *${LIMITE_DUPLA_DIA} dungeons por dia* por pessoa (prêmio 100% na 1ª, 50% na 2ª).`;
+          const escolhaDupla = resolverRaridadeEscolhidaDupla(args);
+          const ajudaDupla = `👥🏰 *DUNGEON EM DUPLA* — dois jogadores juntos contra a dungeon!\n*${PREFIXO}dupla @parceiro* convida · parceiro aceita com *${PREFIXO}dupla aceitar*\n🎲 *Vocês escolhem a raridade* (nível da dungeon 1-6): *${PREFIXO}dupla @parceiro lendaria* (ou *epica*, *mitica*, *nivel 5*, só *5*...) — sem escolher, é *sorteada*: ⚪ Comum 40% · 🟢 Incomum 27% · 🔵 Rara 17% · 🟣 Épica 10% · 🟡 Lendária 5% · 🌌 Mítica 1%. Quanto maior o nível, mais salas, monstros/chefe mais fortes e loot/recursos bem melhores (tesouro, Gold e drop de equipamento ao zerar)!\n🔒 Raridade escolhida pede *nível médio da dupla*: Incomum 5 · Rara 10 · Épica 20 · Lendária 30 · Mítica 40 — e sair antes de zerar leva loot *proporcional às salas limpas*.\nTurnos alternados com botões (forte/rápido/defender), *sincronia* +15% se os dois atacam na mesma rodada, loot dividido igual. *${LIMITE_DUPLA_DIA} dungeons por dia* por pessoa (prêmio 100% na 1ª, 50% na 2ª).`;
           if (subDupla === 'recorde' || subDupla === 'status') {
             const jogDupla = jogadorRpg(RPG, remetente);
             await responder(`👥🏰 *SUA DUNGEON EM DUPLA*\n\n🚪 Maior exploração: *${jogDupla.duplaRecorde || 0} sala(s)*\n🏆 Dungeons zeradas: *${jogDupla.duplasZeradas || 0}*\n🏁 Dungeons feitas: *${jogDupla.duplasFeitas || 0}*\n👥 Entradas de hoje: *${duplaDia(jogDupla).usados}/${LIMITE_DUPLA_DIA}*\n\nChamar parceiro: *${PREFIXO}dupla @parceiro*`);
             return;
           }
-          if (!subDupla || subDupla.startsWith('@') || /^\d+$/.test(subDupla)) {
+          const ehConviteDupla = !subDupla || subDupla.startsWith('@') || /^\d+$/.test(subDupla) || !!escolhaDupla.rar || escolhaDupla.sorteada;
+          if (ehConviteDupla) {
             if (jogoDupla) {
               if (jogoDupla.fase === 'lobby') {
                 const convidado = jogoDupla.jogadores[1];
-                await responder(`👥🏰 Convite aberto: ${jogoDupla.jogadores[0].nome} chamou @${String(convidado.id).split('@')[0]} pra dungeon em dupla!\n@${String(convidado.id).split('@')[0]}, aceita com *${PREFIXO}dupla aceitar* (ou recusa com *${PREFIXO}dupla recusar*).`, { mentions: jogoDupla.jogadores.map((j) => j.id) });
+                // Criador troca a raridade enquanto o parceiro nao aceita:
+                // #dupla lendaria / #dupla sorteada no lobby.
+                const ehCriadorLobby = mesmoJogadorAmong({ ...jogoDupla.jogadores[0], npc: false }, remetente, remetenteAlt);
+                if ((escolhaDupla.rar || escolhaDupla.sorteada) && ehCriadorLobby) {
+                  if (escolhaDupla.rar) {
+                    const mediaLobby = nivelMedioDuplaDeJogadores(jogoDupla.jogadores);
+                    if (mediaLobby < escolhaDupla.rar.nivelMedioMin) {
+                      await responder(`👥🏰🔒 A dungeon *${escolhaDupla.rar.emoji} ${escolhaDupla.rar.nome} (nível ${escolhaDupla.rar.nivel})* pede *nível médio ${escolhaDupla.rar.nivelMedioMin}* da dupla — vocês estão com *${mediaLobby}*. Escolhe uma menor ou deixa *sorteada* 👻`);
+                      return;
+                    }
+                  }
+                  jogoDupla.raridadeEscolhidaId = escolhaDupla.rar ? escolhaDupla.rar.id : null;
+                  salvarPendentes();
+                  await responder(escolhaDupla.rar
+                    ? `👥🏰 Raridade trocada pra *${escolhaDupla.rar.emoji} ${escolhaDupla.rar.nome.toUpperCase()} — NÍVEL ${escolhaDupla.rar.nivel}/6* (${escolhaDupla.rar.salas} salas)! @${String(convidado.id).split('@')[0]}, aceita com *${PREFIXO}dupla aceitar*.`
+                    : `👥🏰 Raridade volta a ser *sorteada* ao começar! @${String(convidado.id).split('@')[0]}, aceita com *${PREFIXO}dupla aceitar*.`,
+                  { mentions: jogoDupla.jogadores.map((j) => j.id) });
+                  return;
+                }
+                const rarLobby = RARIDADES_DUNGEON_DUPLA.find((r) => r.id === jogoDupla.raridadeEscolhidaId);
+                await responder(`👥🏰 Convite aberto: ${jogoDupla.jogadores[0].nome} chamou @${String(convidado.id).split('@')[0]} pra dungeon em dupla ${rarLobby ? `*${rarLobby.emoji} ${rarLobby.nome} (nível ${rarLobby.nivel})*` : '(raridade sorteada)'}!\n@${String(convidado.id).split('@')[0]}, aceita com *${PREFIXO}dupla aceitar* (ou recusa com *${PREFIXO}dupla recusar*).`, { mentions: jogoDupla.jogadores.map((j) => j.id) });
                 return;
               }
               const vezDupla = lutadorDaVezDupla(jogoDupla);
               await responder(['👥🏰 *DUNGEON EM DUPLA ROLANDO*', ...linhasEstadoDupla(jogoDupla).map((l) => l.replace(/^┃ /, '')), vezDupla ? `👉 Vez de ${vezDupla.canto} ${vezDupla.rotulo}.` : ''].join('\n'), { mentions: jogoDupla.lutadores.map((l) => l.jid) });
               return;
             }
-            const alvoDupla = extrairAlvo(msg, partes);
+            let alvoDupla = extrairAlvo(msg, partes);
+            // #dupla 5 (nivel sem marcar ninguem) nao vira telefone "5".
+            if (alvoDupla && /^\d{1,6}@s\.whatsapp\.net$/.test(alvoDupla)) alvoDupla = null;
             if (!alvoDupla) { await responder(ajudaDupla); return; }
+            if (escolhaDupla.invalido) { await responder(`👥🏰 Não entendi "*${escolhaDupla.invalido}*", mortal! A raridade é: *comum · incomum · rara · epica · lendaria · mitica* (ou *nivel 1* a *6*, ou *sorteada*).\nExemplo: *${PREFIXO}dupla @parceiro lendaria*`); return; }
             const jogEuDupla = jogadorRpg(RPG, remetente);
             const jogAlvoDupla = await jogadorTerceiroUnificado(sock, alvoDupla, remetente, remetenteAlt);
             if (jogAlvoDupla === jogEuDupla || chavePessoaRpg(remetente, jogEuDupla) === chavePessoaRpg(alvoDupla, jogAlvoDupla)) { await responder('👥 Dungeon consigo mesmo não é dupla, mortal 👻 Marca outra pessoa!'); return; }
+            if (escolhaDupla.rar) {
+              const mediaConvite = Math.max(1, Math.round((nivelRpg(jogEuDupla.xp || 0) + nivelRpg(jogAlvoDupla.xp || 0)) / 2));
+              if (mediaConvite < escolhaDupla.rar.nivelMedioMin) {
+                await responder(`👥🏰🔒 A dungeon *${escolhaDupla.rar.emoji} ${escolhaDupla.rar.nome} (nível ${escolhaDupla.rar.nivel})* pede *nível médio ${escolhaDupla.rar.nivelMedioMin}* da dupla — vocês estão com *${mediaConvite}*. Escolhe uma menor ou chama sem raridade pra ser *sorteada* 👻`, { mentions: [alvoDupla] });
+                return;
+              }
+            }
             if (duplaDia(jogEuDupla).usados >= LIMITE_DUPLA_DIA) { await responder(`👥🏰 Você já fez *${LIMITE_DUPLA_DIA}/${LIMITE_DUPLA_DIA} dungeons em dupla* hoje. O contador vira à meia-noite!`); return; }
             if (duplaDia(jogAlvoDupla).usados >= LIMITE_DUPLA_DIA) { await responder(`👥🏰 @${String(alvoDupla).split('@')[0]} já fez as *${LIMITE_DUPLA_DIA} dungeons em dupla* de hoje. Chama outro parceiro ou volta amanhã!`, { mentions: [alvoDupla] }); return; }
             const ativoDupla = jogoAtivoNoGrupo(chatId);
             if (ativoDupla) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativoDupla.tipo}*)! Espera acabar pra abrir a dungeon em dupla.`); return; }
             const novoJogoDupla = {
               chatId, sock, fase: 'lobby', ts: Date.now(), turnoSeq: 0, processando: false, timer: null,
+              raridadeEscolhidaId: escolhaDupla.rar ? escolhaDupla.rar.id : null,
               jogadores: [
                 { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNomeDupla },
                 { id: alvoDupla, ids: [alvoDupla], nome: nomesPorJid.get(alvoDupla) || String(alvoDupla).split('@')[0] },
@@ -27725,7 +27808,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }, 10 * 60 * 1000);
             if (novoJogoDupla.timer.unref) novoJogoDupla.timer.unref();
             await enviarBotoesEscolha(sock, chatId, msg,
-              `👥🏰 *CONVITE PRA DUNGEON EM DUPLA!*\n\n@${String(remetente).split('@')[0]} chamou @${String(alvoDupla).split('@')[0]} pra explorar uma dungeon juntos!\nA raridade (nível 1-6) é sorteada ao começar — quanto maior, mais difícil e melhor o loot. São *${LIMITE_DUPLA_DIA} dungeons por dia* por pessoa, loot dividido igual.\n\n@${String(alvoDupla).split('@')[0]}, topa?`,
+              `👥🏰 *CONVITE PRA DUNGEON EM DUPLA!*\n\n@${String(remetente).split('@')[0]} chamou @${String(alvoDupla).split('@')[0]} pra explorar uma dungeon juntos!\n${escolhaDupla.rar ? `Raridade *ESCOLHIDA*: *${escolhaDupla.rar.emoji} ${escolhaDupla.rar.nome.toUpperCase()} — NÍVEL ${escolhaDupla.rar.nivel}/6* (${escolhaDupla.rar.salas} salas, loot *${escolhaDupla.rar.loot}x*${escolhaDupla.rar.dropEquip ? `, drop de equipamento ao zerar *${Math.round(escolhaDupla.rar.dropEquip * 100)}%* pra cada um` : ''}) — sair antes de zerar leva loot proporcional às salas limpas!` : 'A raridade (nível 1-6) é *sorteada* ao começar — quanto maior, mais difícil e melhor o loot.'} São *${LIMITE_DUPLA_DIA} dungeons por dia* por pessoa, loot dividido igual.\n\n@${String(alvoDupla).split('@')[0]}, topa?`,
               [
                 { rotulo: '✅ Aceitar e entrar', comando: 'dupla aceitar' },
                 { rotulo: '❌ Recusar', comando: 'dupla recusar' },
@@ -27747,6 +27830,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 await responder(`👥🏰 @${String(j.id).split('@')[0]} já fez as *${LIMITE_DUPLA_DIA} dungeons em dupla* de hoje — convite cancelado.`, { mentions: [j.id] });
                 return;
               }
+            }
+            // Raridade escolhida: nivel medio minimo revalidado ao comecar.
+            const rarAceitar = RARIDADES_DUNGEON_DUPLA.find((r) => r.id === jogoDupla.raridadeEscolhidaId);
+            if (rarAceitar && nivelMedioDuplaDeJogadores(jogoDupla.jogadores) < rarAceitar.nivelMedioMin) {
+              limparTimerDupla(jogoDupla);
+              duplaPorGrupo.delete(chatId);
+              salvarPendentes();
+              await responder(`👥🏰🔒 A dungeon *${rarAceitar.emoji} ${rarAceitar.nome} (nível ${rarAceitar.nivel})* pede *nível médio ${rarAceitar.nivelMedioMin}* da dupla — convite cancelado. Chama de novo com uma raridade menor ou *sorteada* 👻`, { mentions: jogoDupla.jogadores.map((j) => j.id) });
+              return;
             }
             convidadoDupla.ids = [...new Set([...(convidadoDupla.ids || []), remetente, remetenteAlt].filter(Boolean))];
             convidadoDupla.nome = meuNomeDupla;
@@ -31115,6 +31207,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '👥🏰🎲 Agora *VOCÊS ESCOLHEM a raridade da dungeon em dupla*! *#dupla @parceiro lendaria* (ou *epica*, *mitica*, *nivel 5*, só *5*) — sem escolher, continua *sorteada*. Raridade escolhida pede *nível médio da dupla* (Épica 20, Lendária 30, Mítica 40) e sair antes de zerar leva loot *proporcional às salas limpas*. Quem convidou pode trocar a raridade antes do parceiro aceitar 👻' },
           { data: '2026-12-16', texto: '🔨✨ O *#leilao* agora tem *5 RODADAS a cada 7 dias*! Na sessão da semana são 5 itens em sequência (um por rodada, sem repetir item na mesma sessão) — cada rodada com 60s pra dar lance e cada lance renova o tempo. Acabou uma rodada, a próxima abre na hora! Vê os exclusivos com #leilao itens 👻' },
           { data: '2026-12-16', texto: '👥🏰 *DUNGEON EM DUPLA* chegou em *#dupla @parceiro*! Dois jogadores juntos explorando uma dungeon com *RARIDADE sorteada* — é o *nível da dungeon, de 1 a 6*: ⚪ Comum (40%), 🟢 Incomum (27%), 🔵 Rara (17%), 🟣 Épica (10%), 🟡 Lendária (5%) e 🌌 *Mítica* (1%)! Quanto maior o nível, *mais salas, monstros e chefe mais fortes* — e *recursos bem melhores*: loot multiplicado, tesouro final gigante e *drop de equipamento* ao zerar (na Mítica são 65% pra cada um)! Turnos alternados com botões, *sincronia* de +15% se os dois atacam na mesma rodada, defender cobre o parceiro, descanso levanta quem caiu e o loot divide igual. São *2 dungeons por dia* por pessoa — chama seu parceiro! 👻' },
           { data: '2026-12-16', texto: '👤🌌 *SOMBRA ETERNA FORTALECIDA!* O pet mais caro da Sants (750.000 moedas) agora faz jus ao preço: ataque +38 (o maior dano de pet), absorve *35%* do dano sofrido em toda batalha, *85%* de anular maldição/efeito e ganhou a habilidade *Devorar a Luz* — morde o chefe ignorando escudo, enfraquece ele e engole seu efeito negativo! E na anomalia: drop 40%, +6% de lendária, +20 XP, enigmas +12.000, escapes +18.000 e +35% de final bom 👻' },
