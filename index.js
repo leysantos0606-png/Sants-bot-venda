@@ -15216,7 +15216,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const listaTimesIA = Object.values(CONFIG.clas || {})
         .map((c) => ({ nome: c.nome, membros: c.membros.length, monstros: (c.monstros || []).length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
         .sort((a, b) => b.xp - a.xp).slice(0, 5);
-      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; dá pra levar até 5 AJUDANTES junto na expedição pelo botão 👥 Levar membro (ou #recrutamento levar, antes de sair ou no meio da luta): membro do time aceita/recusa no botão dele, ataca junto toda rodada, pode tomar o contra-ataque (30%) e ganha +100 XP se o guerreiro cair; GUERREIRO RECRUTADO do time entra como TANQUE (intercepta 50% do contra-ataque, corta 35% do dano, HP de tanque, ganha XP de treino) — e o guerreiro alvo TANKA a luta contra o grupo: HP e dano dele sobem conforme quantos ajudantes foram junto, então grupo grande não derrete ele; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -21437,6 +21437,11 @@ function textoExpedicaoRecrutamento(exp, nomeTime) {
     ] : []),
     ...(exp.escudoMonstro > 0 ? [`   🛡️ Escudo dele ativo: *${exp.escudoMonstro}* de absorção`] : []),
     `🧑 Você: ❤️ *${Math.max(0, exp.hpJogador)}/${exp.hpMaxJogador}* ${barraHpPvp(exp.hpJogador, exp.hpMaxJogador)}`,
+    ...listaCompanheirosExpedicao(exp).map((c) => c.tipo === 'guerreiro'
+      ? `🛡️ Tanque: *${c.nome}* · nível *${c.nivel || 1}* · ❤️ *${Math.max(0, c.hp || 0)}/${c.hpMax || 1}* ${barraHpPvp(c.hp || 0, c.hpMax || 1)}`
+      : `👥 Junto: @${String(c.jid).split('@')[0]} · nível *${c.nivel || 1}* · ❤️ *${Math.max(0, c.hp || 0)}/${c.hpMax || 1}* ${barraHpPvp(c.hp || 0, c.hpMax || 1)}`),
+    ...((exp.convitesCompanheiros || []).filter((c) => c?.jid && c.expiraEm > Date.now())
+      .map((c) => `👥 Convite esperando @${String(c.jid).split('@')[0]} aceitar...`)),
     ...(exp.estadoHab && textoManaEstado(exp.estadoHab) ? [`   ${textoManaEstado(exp.estadoHab)}`] : []),
     ...(exp.estadoHab?.asasBrancasForma ? ['   🪽⚪ *Forma das Asas Brancas ativa* — atributos +2,5% até o fim da expedição!'] : []),
     ...(exp.estadoHab?.escudoJogador > 0 ? [`   🛡️ Seu escudo ativo: *${exp.estadoHab.escudoJogador}* de absorção`] : []),
@@ -21444,6 +21449,92 @@ function textoExpedicaoRecrutamento(exp, nomeTime) {
     '---',
     fase,
   ]);
+}
+// ===== Companheiros de expedição (pedido do Lucas, 16/12/2026) =====
+// Líder/braço direito leva ATÉ 5 membros do time junto na expedição do
+// #recrutamento, tudo por botão: escolhe o membro na lista, ele aceita
+// ou recusa no botão dele, e aceitando luta junto de verdade — ataca
+// toda rodada, o grupo pode tomar o contra-ataque no seu lugar (30%
+// no total, sorteado entre eles), cada um tem HP próprio no cartão e
+// ganha XP se o guerreiro cair. Snapshot dos stats no aceite: vale o
+// que ele é naquele momento, sem depender de clique dele a cada
+// rodada (quem comanda a luta continua sendo a liderança).
+const MAX_COMPANHEIROS_EXPEDICAO = 5;
+function listaCompanheirosExpedicao(exp) {
+  if (!exp || typeof exp !== 'object') return [];
+  if (!Array.isArray(exp.companheiros)) exp.companheiros = [];
+  // Migra o formato de 1 companheiro (exp.companheiro) pra lista.
+  if (exp.companheiro?.jid && !exp.companheiros.some((c) => c?.jid === exp.companheiro.jid)) {
+    exp.companheiros.push(exp.companheiro);
+  }
+  exp.companheiro = null;
+  exp.companheiros = exp.companheiros.filter((c) => c?.jid).slice(0, MAX_COMPANHEIROS_EXPEDICAO);
+  return exp.companheiros;
+}
+function snapshotCompanheiroExpedicao(jid) {
+  const jog = jogadorRpg(RPG, jid);
+  const st = estatisticasRpg(jog);
+  return {
+    tipo: 'membro', jid, nivel: st.nivel || nivelRpg(jog.xp || 0),
+    hp: st.hpMax, hpMax: st.hpMax,
+    ataque: st.ataque || 10, defesa: st.defesa || 0, critico: st.critico || 0,
+    classeNome: CLASSES_RPG[jog.classe]?.nome || null,
+    entrouEm: Date.now(),
+  };
+}
+// Golpe de apoio de cada companheiro: metade da fórmula de ataque de
+// quem lidera (ataque x0,8; defendendo a liderança, cobertura x0,45),
+// com o crítico dele — e o apoio TOTAL escala com quantos foram junto
+// (divide por 1 + 0,35 por companheiro extra): 1 membro do mesmo
+// nível soma ~50% de dano/rodada, 5 somam ~+105% — ajuda de verdade
+// sem a expedição virar passeio nem farm de XP.
+function danoCompanheiroExpedicao(comp, defendendo = false, totalCompanheiros = 1) {
+  const critico = Math.random() * 100 < (comp?.critico || 0);
+  const escalaGrupo = 1 + 0.35 * Math.max(0, (totalCompanheiros || 1) - 1);
+  // Guerreiro recrutado é TANQUE: bate menos que membro, aguenta mais.
+  const fator = comp?.tipo === 'guerreiro' ? (defendendo ? 0.25 : 0.45) : (defendendo ? 0.45 : 0.8);
+  const base = (comp?.ataque || 10) * fator / escalaGrupo;
+  return { dano: Math.max(1, Math.round(base * (0.85 + Math.random() * 0.3) * (critico ? 1.6 : 1))), critico };
+}
+// Guerreiro recrutado do time como TANQUE da expedição: HP de tanque
+// (até 1,6x o HP de quem lidera, pelo nível dele), defesa da ficha e
+// postura que corta 35% do dano que ele toma interceptando o contra.
+function snapshotTanqueGuerreiro(monstro, hpMaxLider, nivelLider) {
+  const nivel = Math.max(1, Math.floor(Number(monstro?.nivel) || 1));
+  const at = atributosFichaGuerreiro(monstro, nivel);
+  const hpMax = Math.max(50, Math.round((hpMaxLider || 100)
+    * Math.min(1.6, 0.9 + nivel / Math.max(1, (nivelLider || 1) * 2))));
+  return {
+    tipo: 'guerreiro', nome: monstro.nome, nivel,
+    hp: hpMax, hpMax, ataque: at.ataque, defesa: at.defesa, critico: at.critico,
+    classeNome: monstro.ficha?.classe || null, entrouEm: Date.now(),
+  };
+}
+// O guerreiro alvo TANKA a luta contra o grupo: quanto mais gente
+// junto (até 5), mais HP e dano ele tem — senão 6 contra 1 derrete
+// ele em 2 rodadas. HP acompanha o dano de apoio esperado do grupo
+// (com desconto, o grupo ainda leva vantagem), dano +8% por ajudante.
+function escalaGuerreiroContraGrupo(totalAjudantes) {
+  const n = Math.max(0, Math.min(MAX_COMPANHEIROS_EXPEDICAO, Math.floor(Number(totalAjudantes) || 0)));
+  const apoioEsperado = n ? (n * 0.5) / (1 + 0.35 * (n - 1)) : 0;
+  return { hpMult: 1 + apoioEsperado * 0.85, danoMult: 1 + n * 0.08 };
+}
+// Aplica a escala quando ajudante entra (antes ou no meio da luta):
+// HP atual e máximo sobem na mesma proporção (% de vida preservada),
+// dano sobe junto. Devolve a linha de anúncio ou null.
+function aplicarEscalaGrupoGuerreiro(exp, totalAjudantes) {
+  if (!exp) return null;
+  const antes = escalaGuerreiroContraGrupo(exp.escalaGrupoAplicada || 0);
+  const depois = escalaGuerreiroContraGrupo(totalAjudantes);
+  exp.escalaGrupoAplicada = Math.max(0, Math.min(MAX_COMPANHEIROS_EXPEDICAO, Math.floor(Number(totalAjudantes) || 0)));
+  if (depois.hpMult <= antes.hpMult) return null;
+  const razaoHp = depois.hpMult / antes.hpMult;
+  const razaoDano = depois.danoMult / antes.danoMult;
+  exp.hpMaxMonstro = Math.round(exp.hpMaxMonstro * razaoHp);
+  exp.hpMonstro = Math.min(exp.hpMaxMonstro, Math.round(exp.hpMonstro * razaoHp));
+  exp.danoMin = Math.max(1, Math.round(exp.danoMin * razaoDano));
+  exp.danoMax = Math.max(exp.danoMin + 1, Math.round(exp.danoMax * razaoDano));
+  return `🛡️👹 *POSTURA DE TANQUE!* ${exp.monstroNome} viu o grupo chegando e tankou a luta: HP subiu pra *${exp.hpMonstro}/${exp.hpMaxMonstro}* e o dano dele aumentou — guerreiro de verdade não cai fácil pra tropa!`;
 }
 function textoTime(chave, cla) {
   const xp = xpTime(cla);
@@ -22275,7 +22366,10 @@ async function iniciar() {
             || /^dupla (aceitar|recusar|cancelar|forte|rapido|atacar|defender|avancar|descansar|sair|investigar|deixar)$/.test(comandoBotao)
             || /^(time|times|ranktime|aceitartime|recusartime|monstrostime|cargos|missoestime|supervisionar)$/.test(comandoBotao)
             || /^treinartime( (treinar|trabalhar))?$/.test(comandoBotao)
-            || /^recrutamento( (atacar|defender|fugir|convidar|oferecer|deixar|aleatorio|locais|cemiterio|backrooms|floresta|cidade|castelo|demonios|vazio|arena))?$/.test(comandoBotao)
+            || /^recrutamento( (atacar|defender|fugir|convidar|oferecer|deixar|aleatorio|locais|levar|voltar|cemiterio|backrooms|floresta|cidade|castelo|demonios|vazio|arena))?$/.test(comandoBotao)
+            || /^recrutamento levar( \d{1,2}| \d+@(s\.whatsapp\.net|lid))?$/.test(comandoBotao)
+            || /^recrutamento tanque \d{1,2}$/.test(comandoBotao)
+            || /^recrutamento (aceitarcompanhia|recusarcompanhia) \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao)
             || /^entrartime \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao);
           if (comandoClicavelPermitido) {
             textoReemitido = `${PREFIXO}${comandoBotao}`;
@@ -35051,6 +35145,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '👥🛡️⚔️ *LEVAR ATÉ 5 AJUDANTES NA EXPEDIÇÃO — E GUERREIRO TANKA!* Agora a expedição do *#recrutamento* não precisa ser solo: toca no botão *👥 Levar membro* (na luta, nos locais ou com *#recrutamento levar*) e escolhe quem vai junto na lista clicável — até *5 ajudantes*! *Membro do time* recebe o convite e *aceita ou recusa no botão dele*: aceitando, ataca junto toda rodada, pode tomar o contra-ataque no seu lugar (30%) e ganha *+100 XP* se o guerreiro cair. E *guerreiro recrutado do time entra como TANQUE* 🛡️: intercepta *50%* do contra-ataque, corta *35%* do dano que toma, tem HP de tanque no cartão e ganha XP de treino tankando! Dá pra montar o grupo *antes de sair* ou chamar reforço *no meio da luta* — caiu um ajudante, a vaga abre pra outro. E não vira passeio: o *guerreiro alvo tanka a luta contra o grupo* — HP e dano dele *sobem conforme o tamanho da tropa*, então 6 contra 1 não derrete ele em duas rodadas. Sants e Haru aceitam na hora se forem chamados 👻' },
           { data: '2026-12-16', texto: '⚔️👹🔥 *NO RECRUTAMENTO AGORA TUDO FUNCIONA — PRA QUALQUER JOGADOR!* A luta da expedição do *#recrutamento* era simplificada demais: o Accelerator morria sem rolar as *Asas Brancas* e a build de ninguém entrava! Agora vale *igual #chefe/#ondas*: mana por rodada, habilidade da classe (reflexão, redução, esquiva, regen, execução), *Asas Negras e Asas Brancas* (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa), *sangramento + Expansão de Sangue da Carmilla*, *soldados + esquadrão do Necromante*, *Plunder do Ceifador Caolho*, habilidade da *raça* (horda do Rei Demônio, sopro, fúria do Dragão), os *3 pets em uso* atacando e com habilidade própria (Sombra Eterna absorvendo 35%), *arcanas, aura, habilidade da armadura* e rouba-vida da arma — sua build inteira luta junto contra o guerreiro! E as expedições subiram pra *15 por dia* 👻' },
           { data: '2026-12-16', texto: '🏋️🌑 *TREINO, TRABALHO E EVOLUÇÃO DO TIME!* Agora os membros *trabalham, completam missões e treinam pra evoluir eles, os guerreiros e o time inteiro*: *#treinartime* é o centro — *#treinartime treinar* (você ganha XP, o time ganha XP permanente e os guerreiros aprendem junto), *#treinartime guerreiro <nome>* (o guerreiro recrutado ganha XP de treino, *sobe de nível* e *EVOLUI de estágio* a cada 3 níveis: Recruta das Trevas → Guerreiro → Veterano → Elite → Lendário → 👑 Lenda das Trevas) e *#treinartime trabalhar* (turno de trabalho pro time: moedas + Gold + XP). E completar *missão das trevas/cota* também dá XP de treino pros guerreiros — todo mundo evolui junto! São 5 sessões de treino e 2 turnos de trabalho por dia, com teto diário de XP permanente do time pra não virar farm 👻' },
         { data: '2026-12-16', texto: '💬👹 *GUERREIRO AGORA FALA COM VOZ PRÓPRIA!* Acabou a frase repetida no *#recrutamento*: cada guerreiro tem *falas dele* em cada momento — quando aparece, quando cai, quando *aceita*, quando *recusa*, quando recusa até as moedas e quando *te derruba*! O Muzan recusa do jeito dele, o Sukuna debocha do jeito dele, a Milim quer doce, o Vergil quer poder — e os chefes de elite falam a partir da ficha única deles (arma, poder, habilidade). E a última fala dele *nunca repete* duas vezes seguidas 👻' },
@@ -35382,6 +35477,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `⌁ *${PREFIXO}recrutamento* — *só líder e braço direito*: explora um local e encara um *guerreiro de elite* perto do seu nível (Sukuna, Anos, Astaroth...): derrota ele e convida pro time, ele decide se aceita! *15 expedições por dia* — e sua build inteira luta junto (classe, raça, pets, arcanas, aura, armadura)!`,
           `⌁ *${PREFIXO}recrutamento locais* — os 8 locais pra explorar, com botão pra escolher`,
           `⌁ *${PREFIXO}recrutamento demonios* — direto pro Reino dos Demônios 😈`,
+          `⌁ *${PREFIXO}recrutamento levar* — 👥 leva até *5 ajudantes* junto (botão na luta também): membro do time aceita/recusa no botão dele e ajuda atacando; *guerreiro recrutado entra como TANQUE* (intercepta 50% do contra-ataque). O guerreiro alvo tanka de volta: HP/dano sobem com o tamanho do grupo!`,
           `⌁ *${PREFIXO}monstrostime* — os monstros do time, com a *ficha completa* de cada um`,
           `⌁ *${PREFIXO}fichaguerreiro <nome>* — raça, classe, arma, armadura, habilidade e poder de qualquer guerreiro (nada repetido!)`,
           `⌁ *${PREFIXO}expulsarmonstro <nome>* (líder/braço direito/general)`,
@@ -35910,6 +36006,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               textoMonstrosTime(meu.cla, podeRecrutarMonstros),
               [...(podeRecrutarMonstros
                 ? [{ rotulo: '👹 Explorar e recrutar', comando: 'recrutamento' },
+                  { rotulo: '👥 Levar membro/tanque', comando: 'recrutamento levar' },
                   { rotulo: '🗺️ Ver os locais', comando: 'recrutamento locais' }] : []),
                 { rotulo: '🏆 Rank de times', comando: 'ranktime' }],
               { mentions: [remetente], donos: [remetente, remetenteAlt] });
@@ -35943,19 +36040,345 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // podem fugir/deixar o guerreiro ir pra encerrar o estado.
           const acao = normNomeTime(args[0] || '');
           const podeRecrutar = ['lider', 'braco'].includes(meuCargo);
+          // ===== Levar até 5 membros junto na expedição (botões) =====
+          // Líder/braço escolhe os membros na lista (botão 👥 Levar
+          // membro, antes de sair ou no meio da luta, um de cada vez
+          // até 5), cada um aceita ou recusa NO BOTÃO DELE, e aceitando
+          // luta junto: ataca toda rodada, o grupo pode tomar o
+          // contra-ataque (30% no total), tem HP no cartão e ganha
+          // +100 XP se o guerreiro cair. Sants/Haru aceitam na hora
+          // (não clicam em botão).
+          const conviteCompanhiaVivo = (c) => !!(c && c.jid && c.expiraEm > Date.now());
+          const limparCompanhiaExpirada = (jogRec) => {
+            if (!jogRec || typeof jogRec !== 'object') return;
+            // Migra singular -> lista e limpa expirados (até 5).
+            if (!Array.isArray(jogRec.convitesCompanheirosExpedicao)) jogRec.convitesCompanheirosExpedicao = [];
+            if (jogRec.conviteCompanheiroExpedicao?.jid) jogRec.convitesCompanheirosExpedicao.push(jogRec.conviteCompanheiroExpedicao);
+            jogRec.conviteCompanheiroExpedicao = null;
+            jogRec.convitesCompanheirosExpedicao = jogRec.convitesCompanheirosExpedicao.filter(conviteCompanhiaVivo).slice(0, MAX_COMPANHEIROS_EXPEDICAO);
+            if (!Array.isArray(jogRec.companheirosPreExpedicao)) jogRec.companheirosPreExpedicao = [];
+            if (jogRec.companheiroPreExpedicao?.jid) jogRec.companheirosPreExpedicao.push(jogRec.companheiroPreExpedicao);
+            jogRec.companheiroPreExpedicao = null;
+            jogRec.companheirosPreExpedicao = jogRec.companheirosPreExpedicao.filter(conviteCompanhiaVivo).slice(0, MAX_COMPANHEIROS_EXPEDICAO);
+            const e = jogRec.expedicaoRecrutamento;
+            if (e && typeof e === 'object') {
+              listaCompanheirosExpedicao(e);
+              if (!Array.isArray(e.convitesCompanheiros)) e.convitesCompanheiros = [];
+              if (e.conviteCompanheiro?.jid) e.convitesCompanheiros.push(e.conviteCompanheiro);
+              e.conviteCompanheiro = null;
+              e.convitesCompanheiros = e.convitesCompanheiros.filter(conviteCompanhiaVivo).slice(0, MAX_COMPANHEIROS_EXPEDICAO);
+            }
+          };
+          const vagasCompanhiaExp = (expAtual, jogRec = eu) => {
+            limparCompanhiaExpirada(jogRec);
+            const junto = expAtual ? listaCompanheirosExpedicao(expAtual).length : (jogRec.companheirosPreExpedicao || []).length;
+            const esperando = expAtual ? (expAtual.convitesCompanheiros || []).length : (jogRec.convitesCompanheirosExpedicao || []).length;
+            return Math.max(0, MAX_COMPANHEIROS_EXPEDICAO - junto - esperando);
+          };
+          // Membro ocupado: em expedição própria, já companheiro de
+          // outra, ou com convite de companhia vivo de outra liderança.
+          const membroOcupadoExpedicao = (jidAlvo, ignorarJog = null) => {
+            for (const jogRec of Object.values(RPG)) {
+              if (!jogRec || typeof jogRec !== 'object' || jogRec === ignorarJog) continue;
+              limparCompanhiaExpirada(jogRec);
+              const e = jogRec.expedicaoRecrutamento;
+              if (e && e.expiraEm > Date.now()) {
+                if (e.donoJid && mesmoMembroTime(e.donoJid, jidAlvo)) return true;
+                if (listaCompanheirosExpedicao(e).some((c) => mesmoMembroTime(c.jid, jidAlvo))) return true;
+                if ((e.convitesCompanheiros || []).some((c) => mesmoMembroTime(c.jid, jidAlvo))) return true;
+              }
+              if ((jogRec.convitesCompanheirosExpedicao || []).some((c) => mesmoMembroTime(c.jid, jidAlvo))) return true;
+              if ((jogRec.companheirosPreExpedicao || []).some((c) => mesmoMembroTime(c.jid, jidAlvo))) return true;
+            }
+            const jogAlvo = RPG[jidAlvo];
+            const eAlvo = jogAlvo?.expedicaoRecrutamento;
+            return !!(eAlvo && eAlvo.expiraEm > Date.now());
+          };
+          const guerreiroOcupadoTanque = (nome, ignorarJog = null) => Object.values(RPG).some((jogRec) => {
+            if (!jogRec || typeof jogRec !== 'object' || jogRec === ignorarJog) return false;
+            limparCompanhiaExpirada(jogRec);
+            const e = jogRec.expedicaoRecrutamento;
+            if (e && e.expiraEm > Date.now()
+              && listaCompanheirosExpedicao(e).some((c) => c.tipo === 'guerreiro' && normNomeTime(c.nome) === normNomeTime(nome))) return true;
+            return (jogRec.companheirosPreExpedicao || []).some((c) => c.tipo === 'guerreiro' && normNomeTime(c.nome) === normNomeTime(nome));
+          });
+          const botoesLutaExp = (expAtual) => [
+            { rotulo: '⚔️ Atacar', comando: 'recrutamento atacar' },
+            { rotulo: '🛡️ Defender', comando: 'recrutamento defender' },
+            { rotulo: '🏃 Fugir', comando: 'recrutamento fugir' },
+            ...(expAtual && expAtual.fase === 'luta'
+              && listaCompanheirosExpedicao(expAtual).length + (expAtual.convitesCompanheiros || []).filter(conviteCompanhiaVivo).length < MAX_COMPANHEIROS_EXPEDICAO
+              && ((CONFIG.clas[expAtual.timeChave]?.membros || []).length > listaCompanheirosExpedicao(expAtual).length + 1
+                || (CONFIG.clas[expAtual.timeChave]?.monstros || []).length > listaCompanheirosExpedicao(expAtual).filter((c) => c.tipo === 'guerreiro').length)
+              ? [{ rotulo: `👥 Levar membro (${listaCompanheirosExpedicao(expAtual).length}/${MAX_COMPANHEIROS_EXPEDICAO})`, comando: 'recrutamento levar' }] : []),
+          ];
+          // Aceitar/recusar companhia: quem clica é o MEMBRO convidado
+          // (qualquer cargo) — passa antes da trava de liderança, mas o
+          // handler revalida convite vivo, mesmo time e fase da luta.
+          if (acao === 'aceitarcompanhia' || acao === 'recusarcompanhia') {
+            const liderJid = /^\d+@(s\.whatsapp\.net|lid)$/.test(args[1] || '') ? args[1] : alvo;
+            if (!liderJid) { await responder(`👥 Aceita tocando no botão do convite, mortal 👻`); return; }
+            let jogLider = null;
+            for (const [chaveJog, jogRec] of Object.entries(RPG)) {
+              if (!jogRec || typeof jogRec !== 'object') continue;
+              limparCompanhiaExpirada(jogRec);
+              const conv = [...(jogRec.expedicaoRecrutamento?.convitesCompanheiros || []), ...(jogRec.convitesCompanheirosExpedicao || [])]
+                .find((c) => mesmoMembroTime(c.jid, remetente));
+              if (conviteCompanhiaVivo(conv)
+                && (mesmoMembroTime(chaveJog, liderJid) || mesmoMembroTime(jogRec.expedicaoRecrutamento?.donoJid || chaveJog, liderJid))) {
+                jogLider = jogRec; break;
+              }
+            }
+            if (!jogLider) { await responder('👥 Esse convite de companhia já expirou ou foi trocado, mortal. Pede pra liderança te chamar de novo pelo botão 👥 *Levar membro* 👻'); return; }
+            const expLider = jogLider.expedicaoRecrutamento && jogLider.expedicaoRecrutamento.expiraEm > Date.now()
+              ? jogLider.expedicaoRecrutamento : null;
+            const convite = [...(expLider?.convitesCompanheiros || []), ...(jogLider.convitesCompanheirosExpedicao || [])]
+              .find((c) => mesmoMembroTime(c.jid, remetente));
+            const timeConvite = convite?.timeChave ? { chave: convite.timeChave, cla: CONFIG.clas[convite.timeChave] } : meu;
+            const limparConvite = () => {
+              if (expLider) expLider.convitesCompanheiros = (expLider.convitesCompanheiros || []).filter((c) => !mesmoMembroTime(c.jid, remetente));
+              jogLider.convitesCompanheirosExpedicao = (jogLider.convitesCompanheirosExpedicao || []).filter((c) => !mesmoMembroTime(c.jid, remetente));
+            };
+            if (acao === 'recusarcompanhia') {
+              limparConvite(); carimbarRpg(jogLider); salvarTimes();
+              await enviarBotoesEscolha(sock, chatId, msg,
+                `👥 @${remetente.split('@')[0]} recusou ir na expedição dessa vez. Sem mágoa — a liderança pode chamar outro membro 👻`,
+                expLider ? botoesLutaExp(expLider)
+                  : [{ rotulo: '👥 Levar outro membro', comando: 'recrutamento levar' }, { rotulo: '🗺️ Ver os locais', comando: 'recrutamento locais' }],
+                { mentions: [remetente, liderJid], donos: [liderJid] });
+              return;
+            }
+            if (!meu || !timeConvite?.cla || meu.chave !== timeConvite.chave) {
+              limparConvite(); carimbarRpg(jogLider); salvarTimes();
+              await responder('👥 Você não tá mais no time dessa expedição, mortal — o convite caiu 👻', { mentions: [liderJid] });
+              return;
+            }
+            if (expLider && (expLider.fase !== 'luta' || listaCompanheirosExpedicao(expLider).length >= MAX_COMPANHEIROS_EXPEDICAO)) {
+              limparConvite(); carimbarRpg(jogLider); salvarTimes();
+              await responder('👥 A expedição já saiu da luta (ou já tem 5 companheiros) — fica pra próxima, mortal 👻', { mentions: [liderJid] });
+              return;
+            }
+            if (!expLider && (jogLider.companheirosPreExpedicao || []).length >= MAX_COMPANHEIROS_EXPEDICAO) {
+              limparConvite(); carimbarRpg(jogLider); salvarTimes();
+              await responder('👥 A próxima expedição já tem 5 companheiros confirmados — fica pra outra, mortal 👻', { mentions: [liderJid] });
+              return;
+            }
+            if (membroOcupadoExpedicao(remetente, jogLider)) {
+              limparConvite(); carimbarRpg(jogLider); salvarTimes();
+              await responder('👥 Você já tá em outra expedição agora, mortal — termina lá primeiro 👻', { mentions: [liderJid] });
+              return;
+            }
+            limparConvite();
+            if (expLider) {
+              listaCompanheirosExpedicao(expLider).push(snapshotCompanheiroExpedicao(remetente));
+              const linhaTanqueAceite = aplicarEscalaGrupoGuerreiro(expLider, listaCompanheirosExpedicao(expLider).length);
+              expLider.expiraEm = Date.now() + 15 * 60 * 1000;
+              carimbarRpg(jogLider); salvarTimes();
+              await enviarBotoesEscolha(sock, chatId, msg,
+                [`👥⚔️ @${remetente.split('@')[0]} *ACEITOU* e entrou na expedição contra *${expLider.monstroNome}* (${listaCompanheirosExpedicao(expLider).length}/${MAX_COMPANHEIROS_EXPEDICAO} junto)!`,
+                  '⚔️ Ele ataca junto toda rodada, pode tomar o contra-ataque no seu lugar e ganha *+100 XP* se o guerreiro cair.',
+                  ...(linhaTanqueAceite ? [linhaTanqueAceite] : []),
+                  '', textoExpedicaoRecrutamento(expLider, timeConvite.cla.nome)].join('\n'),
+                botoesLutaExp(expLider),
+                { mentions: [remetente, liderJid], donos: [liderJid] });
+              return;
+            }
+            jogLider.companheirosPreExpedicao = [...(jogLider.companheirosPreExpedicao || []),
+              { jid: remetente, timeChave: meu.chave, expiraEm: Date.now() + 15 * 60 * 1000 }];
+            carimbarRpg(jogLider); salvarTimes();
+            await enviarBotoesEscolha(sock, chatId, msg,
+              `👥⚔️ @${remetente.split('@')[0]} *ACEITOU* ir junto na próxima expedição do *${meu.cla.nome}* (${jogLider.companheirosPreExpedicao.length}/${MAX_COMPANHEIROS_EXPEDICAO} confirmado)! Vale por 15 min — liderança, é só explorar que ele entra lutando junto, ou chama mais membros 👻`,
+              [{ rotulo: '👹 Explorar agora', comando: 'recrutamento aleatorio' },
+                ...(jogLider.companheirosPreExpedicao.length < MAX_COMPANHEIROS_EXPEDICAO
+                  ? [{ rotulo: '👥 Levar mais membro', comando: 'recrutamento levar' }] : []),
+                { rotulo: '🗺️ Ver os locais', comando: 'recrutamento locais' }],
+              { mentions: [remetente, liderJid], donos: [liderJid] });
+            return;
+          }
           if (meu && !podeRecrutar && !['fugir', 'deixar'].includes(acao)) {
             await responder(`👑🦾 *#recrutamento* é só do *líder* e do *braço direito* do *${meu.cla.nome}*! ${meuCargo === 'general' ? '🎖️ General supervisiona tudo e decide pedidos, mas não recruta guerreiro.' : '👻 Membro comum fortalece o time com as missões e a cota diária das trevas.'}`,
               { mentions: [meu.cla.dono, meu.cla.bracoDireito].filter(Boolean) });
             return;
           }
+          limparCompanhiaExpirada(eu);
           let exp = eu.expedicaoRecrutamento && typeof eu.expedicaoRecrutamento === 'object' ? eu.expedicaoRecrutamento : null;
           if (exp && Date.now() > (exp.expiraEm || 0)) { eu.expedicaoRecrutamento = null; exp = null; salvarTimes(); }
-          const botoesLuta = [
-            { rotulo: '⚔️ Atacar', comando: 'recrutamento atacar' },
-            { rotulo: '🛡️ Defender', comando: 'recrutamento defender' },
-            { rotulo: '🏃 Fugir', comando: 'recrutamento fugir' },
-          ];
+          const botoesLuta = botoesLutaExp(exp);
           const textoExpedicao = () => textoExpedicaoRecrutamento(exp, CONFIG.clas[exp.timeChave]?.nome || 'seu time');
+          // Chance do guerreiro aceitar, com +2% por companheiro
+          // junto (teto +10% com 5 — ele respeita time que chega junto).
+          const chanceConviteExp = (chefeLocal, comOferta) => Math.min(0.92,
+            chanceAceitarMonstro(eu, meu.cla, chefeLocal, comOferta, remetente, exp.monstroNivel)
+            + Math.min(0.10, listaCompanheirosExpedicao(exp).length * 0.02));
+          if (acao === 'levar' || acao === 'voltar' || acao === 'tanque') {
+            if (!meu) { await responder(`👥 Levar membro é pro TIME — primeiro entra num: *${PREFIXO}criartime <nome>* ou *${PREFIXO}entrartime sants*.`); return; }
+            if (acao === 'voltar') {
+              if (exp) {
+                await enviarBotoesEscolha(sock, chatId, msg, textoExpedicao(),
+                  exp.fase === 'luta' ? botoesLutaExp(exp)
+                    : [{ rotulo: '👹 Convidar pro time', comando: 'recrutamento convidar' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }],
+                  { mentions: [remetente, ...listaCompanheirosExpedicao(exp).map((c) => c.jid).filter(Boolean)], donos: [remetente, remetenteAlt] });
+              } else {
+                await enviarBotoesEscolha(sock, chatId, msg,
+                  '👥🗺️ Sem expedição aberta — explora um local ou chama um membro antes de sair 👻',
+                  [{ rotulo: '👹 Explorar agora', comando: 'recrutamento aleatorio' },
+                    { rotulo: '🗺️ Ver os locais', comando: 'recrutamento locais' },
+                    { rotulo: '👥 Levar membro', comando: 'recrutamento levar' }],
+                  { mentions: [remetente], donos: [remetente, remetenteAlt] });
+              }
+              return;
+            }
+            if (exp && exp.fase !== 'luta') { await responder('👥 O guerreiro já caiu — agora é convidar ele pro time, não chamar reforço 👻'); return; }
+            if (vagasCompanhiaExp(exp, eu) <= 0) {
+              await responder(`👥 Já tem *${MAX_COMPANHEIROS_EXPEDICAO} membros* junto/convidados nessa expedição, mortal — é o teto da tropa 👻`);
+              return;
+            }
+            if (acao === 'tanque') {
+              const idxTanque = parseInt(args[1], 10) - 1;
+              const monstroTanque = (meu.cla.monstros || [])[idxTanque];
+              if (!monstroTanque) { await responder(`🛡️ Escolhe o guerreiro tanque na lista com *${PREFIXO}recrutamento levar* 👻`); return; }
+              if (guerreiroOcupadoTanque(monstroTanque.nome, eu)) {
+                await responder(`🛡️ *${monstroTanque.nome}* já tá tankando outra expedição agora, mortal 👻`); return;
+              }
+              const jaJuntoTanque = [...(exp ? listaCompanheirosExpedicao(exp) : (eu.companheirosPreExpedicao || []))];
+              if (jaJuntoTanque.some((c) => c.tipo === 'guerreiro' && normNomeTime(c.nome) === normNomeTime(monstroTanque.nome))) {
+                await responder(`🛡️ *${monstroTanque.nome}* já tá tankando essa expedição, mortal 👻`); return;
+              }
+              let linhaTanqueAlvo = null;
+              if (exp) {
+                listaCompanheirosExpedicao(exp).push(snapshotTanqueGuerreiro(monstroTanque, exp.hpMaxJogador, nivelRpg(eu.xp || 0)));
+                linhaTanqueAlvo = aplicarEscalaGrupoGuerreiro(exp, listaCompanheirosExpedicao(exp).length);
+                exp.expiraEm = Date.now() + 15 * 60 * 1000;
+              } else {
+                eu.companheirosPreExpedicao = [...(eu.companheirosPreExpedicao || []),
+                  { tipo: 'guerreiro', nome: monstroTanque.nome, timeChave: meu.chave, expiraEm: Date.now() + 15 * 60 * 1000 }];
+              }
+              salvarTimes();
+              await enviarBotoesEscolha(sock, chatId, msg,
+                [`🛡️👹 *${monstroTanque.nome}* entrou como *TANQUE* da expedição (${(exp ? listaCompanheirosExpedicao(exp) : eu.companheirosPreExpedicao).length}/${MAX_COMPANHEIROS_EXPEDICAO} junto)!`,
+                  '🛡️ Ele intercepta o contra-ataque (50% das rodadas), corta 35% do dano que toma, bate de apoio e ganha XP de treino se o guerreiro cair.',
+                  ...(linhaTanqueAlvo ? [linhaTanqueAlvo] : []),
+                  ...(exp ? ['', textoExpedicao()] : ['👹 Explora um local que ele já entra tankando — ou chama mais gente!'])].join('\n'),
+                exp ? botoesLutaExp(exp)
+                  : [{ rotulo: '👹 Explorar agora', comando: 'recrutamento aleatorio' },
+                    ...(vagasCompanhiaExp(null, eu) > 0 ? [{ rotulo: '👥 Levar mais membro', comando: 'recrutamento levar' }] : []),
+                    { rotulo: '🗺️ Ver os locais', comando: 'recrutamento locais' }],
+                { mentions: [remetente], donos: [remetente, remetenteAlt] });
+              return;
+            }
+            const jidAlvoLevar = /^\d+@(s\.whatsapp\.net|lid)$/.test(args[1] || '') ? args[1]
+              : (args[1] && !/^\d+$/.test(args[1]) ? alvo : null);
+            if (!jidAlvoLevar) {
+              // Lista clicável dos membros (mais forte primeiro, 8 por
+              // página + próxima/voltar = teto de 10 linhas da lista).
+              const iconeCargoLevar = { lider: '👑', braco: '🦾', general: '🎖️', membro: '👻' };
+              const jaJuntoLevar = [...(exp ? listaCompanheirosExpedicao(exp) : (eu.companheirosPreExpedicao || [])),
+                ...(exp ? (exp.convitesCompanheiros || []) : (eu.convitesCompanheirosExpedicao || []))].map((c) => c.jid);
+              const nomesJuntoLevar = [...(exp ? listaCompanheirosExpedicao(exp) : (eu.companheirosPreExpedicao || []))]
+                .filter((c) => c.tipo === 'guerreiro').map((c) => normNomeTime(c.nome));
+              const candidatos = [
+                ...(meu.cla.monstros || []).map((m, i) => ({ tipo: 'guerreiro', idx: i + 1, nome: m.nome,
+                  nivel: m.nivel || 1, classe: m.ficha?.classe || 'guerreiro recrutado',
+                  ocupado: nomesJuntoLevar.includes(normNomeTime(m.nome)) || guerreiroOcupadoTanque(m.nome, eu) })),
+                ...meu.cla.membros
+                  .filter((m) => !mesmoMembroTime(m, remetente) && !jaJuntoLevar.some((j) => j && mesmoMembroTime(j, m)))
+                  .map((m) => {
+                    const jogM = jogadorRpg(RPG, m);
+                    return { tipo: 'membro', jid: m, cargo: cargoNoTime(meu.cla, m), nivel: nivelRpg(jogM.xp || 0),
+                      classe: CLASSES_RPG[jogM.classe]?.nome || 'sem classe', ocupado: membroOcupadoExpedicao(m, eu) };
+                  }),
+              ].sort((a, b) => (a.tipo === b.tipo ? b.nivel - a.nivel : a.tipo === 'guerreiro' ? -1 : 1));
+              const livres = candidatos.filter((c) => !c.ocupado);
+              if (!candidatos.length) { await responder(`👥 O *${meu.cla.nome}* só tem você por enquanto, mortal — convida gente com *${PREFIXO}convidartime @pessoa* ou recruta um guerreiro tanque e depois leva junto 👻`); return; }
+              if (!livres.length) { await responder('👥 Todo mundo do time tá ocupado em outra expedição agora, mortal — tenta de novo daqui a pouco 👻'); return; }
+              const paginaLevar = Math.max(1, Math.min(Math.ceil(livres.length / 8), parseInt(args[1], 10) || 1));
+              const daPagina = livres.slice((paginaLevar - 1) * 8, paginaLevar * 8);
+              await enviarBotoesEscolha(sock, chatId, msg,
+                molduraCartaoTime('👥⚔️ 𝐋𝐄𝐕𝐀𝐑 𝐌𝐄𝐌𝐁𝐑𝐎 𝐍𝐀 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎', [
+                                    `🛡️ Time: *${meu.cla.nome}*${exp ? ` · 🗺️ ${exp.localNome} contra *${exp.monstroNome}*` : ' · próxima expedição'} · 👥 junto: *${MAX_COMPANHEIROS_EXPEDICAO - vagasCompanhiaExp(exp, eu)}/${MAX_COMPANHEIROS_EXPEDICAO}*`,
+                  '⚔️ Membro ataca junto e pode tomar o contra-',
+                  '   ataque (30%); *guerreiro recrutado tanka*:',
+                  '   intercepta 50%, corta 35% do dano e aguenta',
+                  '   a porrada pelo grupo. Até *5 junto* — e o',
+                  '   guerreiro alvo tanka de volta: HP/dano dele',
+                  '   sobem conforme o tamanho da tropa!',
+                  '---',
+                  ...daPagina.map((c) => c.tipo === 'guerreiro'
+                    ? `🛡️ *${c.nome}* · nível *${c.nivel}* · TANQUE`
+                    : `${iconeCargoLevar[c.cargo] || '👻'} @${String(c.jid).split('@')[0]} · nível *${c.nivel}* · ${c.classe}`),
+                  ...(candidatos.some((c) => c.ocupado) ? ['👻 Quem tá em outra expedição não aparece na lista.'] : []),
+                  `📄 Página *${paginaLevar}/${Math.ceil(livres.length / 8)}* — toca num membro 👇`,
+                ]),
+                [...daPagina.map((c) => c.tipo === 'guerreiro' ? {
+                  rotulo: `🛡️ ${String(c.nome).replace(/^[^A-Za-zÀ-ÿ0-9]+/, '')}`,
+                  comando: `recrutamento tanque ${c.idx}`,
+                  descricao: `TANQUE nível ${c.nivel} · intercepta 50% do contra-ataque`,
+                } : {
+                  rotulo: `${iconeCargoLevar[c.cargo] || '👻'} @${String(c.jid).split('@')[0]}`,
+                  comando: `recrutamento levar ${c.jid}`,
+                  descricao: `Nível ${c.nivel} · ${c.classe} · ${ROTULO_CARGO_TIME[c.cargo] || 'Membro'}`,
+                }),
+                ...(paginaLevar * 8 < livres.length ? [{ rotulo: '➡️ Mais membros', comando: `recrutamento levar ${paginaLevar + 1}` }] : []),
+                { rotulo: '↩️ Voltar', comando: 'recrutamento voltar' }],
+                { mentions: daPagina.map((c) => c.jid).filter(Boolean), donos: [remetente, remetenteAlt],
+                  tituloBotoes: '👥 *Quem vai junto na expedição?* Toca num membro 👇', tituloBotao: '👥 Escolher membro' });
+              return;
+            }
+            const alvoLevar = meu.cla.membros.find((m) => mesmoMembroTime(m, jidAlvoLevar));
+            if (!alvoLevar || mesmoMembroTime(alvoLevar, remetente)) {
+              await responder(`👥 Só dá pra levar membro do *${meu.cla.nome}* junto, mortal — escolhe na lista com *${PREFIXO}recrutamento levar* 👻`);
+              return;
+            }
+            if (membroOcupadoExpedicao(alvoLevar, eu)) {
+              await responder(`👥 @${String(alvoLevar).split('@')[0]} já tá em outra expedição agora, mortal — chama outro membro 👻`, { mentions: [alvoLevar] });
+              return;
+            }
+            // Sants/Haru não clicam: aceitam na hora, no personagem.
+            if (ehSantsNpc(alvoLevar) || ehIrmao(alvoLevar)) {
+              const quemNpcLevar = ehSantsNpc(alvoLevar) ? 'sants' : 'haru';
+              let linhaTanqueNpc = null;
+              if (exp) {
+                listaCompanheirosExpedicao(exp).push(snapshotCompanheiroExpedicao(alvoLevar));
+                linhaTanqueNpc = aplicarEscalaGrupoGuerreiro(exp, listaCompanheirosExpedicao(exp).length);
+                exp.expiraEm = Date.now() + 15 * 60 * 1000;
+              } else {
+                eu.companheirosPreExpedicao = [...(eu.companheirosPreExpedicao || []),
+                  { jid: alvoLevar, timeChave: meu.chave, expiraEm: Date.now() + 15 * 60 * 1000 }];
+              }
+              salvarTimes();
+              await enviarBotoesEscolha(sock, chatId, msg,
+                quemNpcLevar === 'sants'
+                  ? `🏮👥 *EU VOU JUNTO!* A lanterninha não deixa o time lutar sozinho — entro atacando junto e ganho meu XP se o guerreiro cair 👻${exp ? `\n\n${textoExpedicao()}` : ' Explora um local que eu já tô pronta!'}`
+                  : `🌑👥 O Haru aceitou na hora: _"Tanto faz. Se o guerreiro cair, metade do mérito é meu."_ Ele luta junto na expedição 👻${exp ? `\n\n${textoExpedicao()}` : ' Explora um local que ele entra junto!'}`,
+                exp ? botoesLutaExp(exp)
+                  : [{ rotulo: '👹 Explorar agora', comando: 'recrutamento aleatorio' },
+                    ...(vagasCompanhiaExp(null, eu) > 0 ? [{ rotulo: '👥 Levar mais membro', comando: 'recrutamento levar' }] : []),
+                    { rotulo: '🗺️ Ver os locais', comando: 'recrutamento locais' }],
+                { mentions: [remetente, alvoLevar], donos: [remetente, remetenteAlt] });
+              return;
+            }
+            const conviteNovo = { jid: alvoLevar, timeChave: meu.chave, criadoEm: Date.now(), expiraEm: Date.now() + 5 * 60 * 1000 };
+            if (exp) { exp.convitesCompanheiros = [...(exp.convitesCompanheiros || []), conviteNovo]; exp.expiraEm = Math.max(exp.expiraEm || 0, Date.now() + 10 * 60 * 1000); }
+            else eu.convitesCompanheirosExpedicao = [...(eu.convitesCompanheirosExpedicao || []), conviteNovo];
+            salvarTimes();
+            await enviarBotoesEscolha(sock, chatId, msg,
+              molduraCartaoTime('👥⚔️ 𝐂𝐎𝐍𝐕𝐈𝐓𝐄 𝐃𝐄 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎', [
+                `@${String(alvoLevar).split('@')[0]}, @${remetente.split('@')[0]} quer te levar junto`,
+                exp ? `na expedição em *${exp.localNome}* contra *${exp.monstroNome}* (nível *${exp.monstroNivel}*)!`
+                  : `na próxima expedição de recrutamento do *${meu.cla.nome}*!`,
+                '---',
+                '⚔️ Você ataca junto toda rodada, pode tomar o',
+                '   contra-ataque no lugar da liderança (30%) e',
+                '   ganha *+100 XP* se o guerreiro cair.',
+                '⏰ O convite vale *5 minutos* — toca aí 👇',
+              ]),
+              [{ rotulo: '👥⚔️ Ir junto!', comando: `recrutamento aceitarcompanhia ${remetente}` },
+                { rotulo: '👋 Dessa vez não', comando: `recrutamento recusarcompanhia ${remetente}` }],
+              { mentions: [alvoLevar, remetente],
+                donos: [alvoLevar, ...(RPG[alvoLevar]?.idsEquivalentesRpg || [])],
+                tituloBotoes: `👥 @${String(alvoLevar).split('@')[0]}, vai junto na expedição? 👇` });
+            return;
+          }
           const chefeDaExp = () => ({ nome: exp.monstroNome, nivel: exp.monstroNivel, ficha: exp.ficha || null, estilo: exp.estilo || null });
           const dadosFalaExp = (extra = {}) => ({ seed: exp.criadoEm, nomeTime: meu?.cla?.nome, localNome: exp.localNome, nivelJogador: nivelRpg(eu.xp || 0), nivelDele: exp.monstroNivel, ...extra });
           if (['atacar', 'defender', 'fugir', 'convidar', 'oferecer', 'deixar'].includes(acao)) {
@@ -35996,7 +36419,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 await responder(`🪙 Pra oferecer precisa de *${oferta.toLocaleString('pt-BR')} moedas* e você tem *${(eu.moedas || 0).toLocaleString('pt-BR')}*. Deixa ele ir com *${PREFIXO}recrutamento deixar* ou junta a grana e oferece de novo.`);
                 return;
               }
-              const chance = chanceAceitarMonstro(eu, meu.cla, chefeExp, comOferta, remetente, exp.monstroNivel);
+              const chance = chanceConviteExp(chefeExp, comOferta);
               if (Math.random() < chance) {
                 if (comOferta) eu.moedas -= oferta;
                 meu.cla.monstros = [...(meu.cla.monstros || []), { nome: chefeExp.nome, nivel: exp.monstroNivel, nivelBase: chefeExp.nivelBase, patente: exp.patente || patenteGuerreiroRecrutado(exp.monstroNivel, nivelRpg(eu.xp || 0), chefeBaseExp), ficha: exp.ficha || fichaGuerreiroRecrutavel(chefeBaseExp), recrutadoEm: Date.now() }];
@@ -36033,7 +36456,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                     `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'recusa', dadosFalaExp({ chance }))}_`,
                     '---',
                     `💰 Oferecer *${oferta.toLocaleString('pt-BR')} moedas* pra convencer?`,
-                    `🎲 Chance com a oferta: ${barraChanceRecrutamento(chanceAceitarMonstro(eu, meu.cla, chefeExp, true, remetente, exp.monstroNivel))}`,
+                    `🎲 Chance com a oferta: ${barraChanceRecrutamento(chanceConviteExp(chefeExp, true))}`,
                     '🪙 Só cobra se ele aceitar — recusou, nada sai do bolso.',
                   ]),
                   [{ rotulo: `💰 Oferecer ${oferta.toLocaleString('pt-BR')}`, comando: 'recrutamento oferecer' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }],
@@ -36090,6 +36513,21 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               eu.xp = (eu.xp || 0) + 150;
               ganharXpPetsAtivos(eu, 25);
               progressoMissaoDiaria(eu, 'chefe', 1);
+              const ajudantesVitoria = listaCompanheirosExpedicao(exp).filter((c) => c.hp > 0);
+              const linhasAjudantesVitoria = [];
+              for (const c of ajudantesVitoria) {
+                if (c.tipo === 'guerreiro') {
+                  const monstroTime = (meu.cla.monstros || []).find((m) => normNomeTime(m.nome) === normNomeTime(c.nome));
+                  if (monstroTime) linhasAjudantesVitoria.push(...aplicarXpTreinoGuerreiro(meu.cla, monstroTime, 30));
+                  linhasAjudantesVitoria.push(`🛡️ *${c.nome}* tankou a luta e ganhou *+30 XP de treino*!`);
+                } else if (c.jid) {
+                  const jogComp = jogadorRpg(RPG, c.jid);
+                  jogComp.xp = (jogComp.xp || 0) + 100;
+                  progressoMissaoDiaria(jogComp, 'chefe', 1);
+                  carimbarRpg(jogComp);
+                  linhasAjudantesVitoria.push(`👥 @${String(c.jid).split('@')[0]} lutou junto e ganhou *+100 XP*!`);
+                }
+              }
               if (chefeExp.titulo) {
                 if (!Array.isArray(eu.titulos)) eu.titulos = [];
                 if (!eu.titulos.includes(chefeExp.titulo)) eu.titulos.push(chefeExp.titulo);
@@ -36100,14 +36538,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   molduraCartaoTime('💀👹 𝐄𝐋𝐄 𝐂𝐀𝐈𝐔!', [
                     `${exp.monstroNome} ${gemasPoderMonstro(exp.monstroNivel)} · nível *${exp.monstroNivel}*`,
                     '⭐ Você ganhou *+150 XP* pela vitória (pets em uso +25 XP)!',
+                    ...linhasAjudantesVitoria,
                     '---',
                     `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'caiu', dadosFalaExp())}_`,
                     `🛡️ Convida ele pra lutar pelo *${meu.cla.nome}*?`,
                     '⚖️ A decisão é *DELE*.',
-                    `🎲 Chance de aceitar: ${barraChanceRecrutamento(chanceAceitarMonstro(eu, meu.cla, chefeExp, false, remetente, exp.monstroNivel))}`,
+                    `🎲 Chance de aceitar: ${barraChanceRecrutamento(chanceConviteExp(chefeExp, false))}`,
                   ])].join('\n'),
                 [{ rotulo: '👹 Convidar pro time', comando: 'recrutamento convidar' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }],
-                { mentions: [remetente], donos: [remetente, remetenteAlt] });
+                { mentions: [remetente, ...ajudantesVitoria.map((c) => c.jid).filter(Boolean)], donos: [remetente, remetenteAlt] });
             };
             // Fugir com sucesso encerra antes de pagar mana da rodada.
             if (acao === 'fugir' && Math.random() < 0.7) {
@@ -36237,6 +36676,31 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               aplicarSistemaExp(habilidadeRacaRodada(eu, estadoHabExp, lutaExp()));
               aplicarSistemaExp(habilidadeArmaduraRodada(eu, estadoHabExp, lutaExp()));
             }
+            // Ajudantes (até 5 membros/guerreiros tanque) atacam junto.
+            // Quem saiu do time no meio da expedição volta pra casa.
+            if (acao !== 'fugir' && exp.hpJogador > 0 && exp.hpMonstro > 0 && listaCompanheirosExpedicao(exp).length) {
+              const ajudantesRodada = listaCompanheirosExpedicao(exp).filter((c) => c.hp > 0
+                && (c.tipo === 'guerreiro'
+                  ? (meu.cla.monstros || []).some((m) => normNomeTime(m.nome) === normNomeTime(c.nome))
+                  : meu.cla.membros.some((m) => mesmoMembroTime(m, c.jid))));
+              if (ajudantesRodada.length !== listaCompanheirosExpedicao(exp).length) {
+                exp.companheiros = ajudantesRodada;
+                linhasLuta.push('👥 Quem saiu do time no meio da expedição voltou pra casa.');
+              }
+              for (const c of ajudantesRodada) {
+                if (exp.hpMonstro <= 0) break;
+                const golpeComp = danoCompanheiroExpedicao(c, acao === 'defender', ajudantesRodada.length);
+                let danoComp = golpeComp.dano;
+                if (exp.escudoMonstro > 0) {
+                  const absorvidoComp = Math.min(exp.escudoMonstro, danoComp);
+                  exp.escudoMonstro -= absorvidoComp; danoComp -= absorvidoComp;
+                }
+                exp.hpMonstro -= danoComp;
+                linhasLuta.push(c.tipo === 'guerreiro'
+                  ? `🛡️ *${c.nome}* (tanque) bateu de apoio: *-${danoComp} HP*${golpeComp.critico ? ' 💥 *CRÍTICO!*' : ''}`
+                  : `👥 @${String(c.jid).split('@')[0]} lutou junto: *-${danoComp} HP*${golpeComp.critico ? ' 💥 *CRÍTICO!*' : ''}`);
+              }
+            }
             if (exp.hpMonstro <= 0 && exp.hpJogador > 0) { await vitoriaExpedicao(); return; }
             // Contra-ataque do guerreiro, com a defesa da build inteira:
             // esquiva (classe/raça/arcana/pets), redução, Sombra Eterna,
@@ -36252,6 +36716,34 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 linhasLuta.push(`💨 Você desviou do golpe de ${exp.monstroNome}!`);
               } else if (esquivaPetExp) {
                 linhasLuta.push(esquivaPetExp.replace(/^\n/, ''));
+              } else if (listaCompanheirosExpedicao(exp).some((c) => c.hp > 0)
+                && Math.random() < (listaCompanheirosExpedicao(exp).some((c) => c.hp > 0 && c.tipo === 'guerreiro') ? 0.5 : 0.3)) {
+                // Interceptação: guerreiro tanque segura 50% dos
+                // contras (postura corta 35% do dano dele); sem tanque,
+                // membro junto segura 30%. Caiu, sai da expedição e a
+                // vaga abre pra chamar outro.
+                const tanquesVivos = listaCompanheirosExpedicao(exp).filter((c) => c.hp > 0 && c.tipo === 'guerreiro');
+                const poolIntercepta = tanquesVivos.length ? tanquesVivos : listaCompanheirosExpedicao(exp).filter((c) => c.hp > 0);
+                const alvoIntercepta = poolIntercepta[Math.floor(Math.random() * poolIntercepta.length)];
+                const brutoIntercepta = exp.danoMin + Math.random() * Math.max(1, exp.danoMax - exp.danoMin);
+                let danoIntercepta = Math.max(5, Math.round(brutoIntercepta - (alvoIntercepta.defesa || 0) * 0.25));
+                if (exp.rodada > 7) {
+                  danoIntercepta = Math.round(danoIntercepta * (1 + (exp.rodada - 7) * 0.15));
+                  linhasLuta.push(`🔥 *FÚRIA DO GUERREIRO!* ${exp.monstroNome} perdeu a paciência — dano dele subindo!`);
+                }
+                if (acao === 'defender') danoIntercepta = Math.max(1, Math.round(danoIntercepta / 2));
+                if (alvoIntercepta.tipo === 'guerreiro') danoIntercepta = Math.max(1, Math.round(danoIntercepta * 0.65));
+                danoMonstro = danoIntercepta;
+                alvoIntercepta.hp -= danoIntercepta;
+                linhasLuta.push(alvoIntercepta.tipo === 'guerreiro'
+                  ? `🛡️ *${alvoIntercepta.nome}* TANKOU o contra-ataque por você: *-${danoIntercepta} HP* nele (postura de tanque cortou o dano)!`
+                  : `👥 @${String(alvoIntercepta.jid).split('@')[0]} tomou o contra-ataque no seu lugar: *-${danoIntercepta} HP*!`);
+                if (alvoIntercepta.hp <= 0) {
+                  exp.companheiros = listaCompanheirosExpedicao(exp).filter((c) => c !== alvoIntercepta);
+                  linhasLuta.push(alvoIntercepta.tipo === 'guerreiro'
+                    ? `💀 *${alvoIntercepta.nome}* caiu tankando e voltou pro time se recuperar — a vaga abriu pra outro ajudante!`
+                    : `💀 @${String(alvoIntercepta.jid).split('@')[0]} caiu ajudando e acordou de volta no grupo — a vaga abriu pra outro ajudante!`);
+                }
               } else {
                 const danoMonstroBruto = exp.danoMin + Math.random() * Math.max(1, exp.danoMax - exp.danoMin);
                 danoMonstro = Math.max(5, Math.round(danoMonstroBruto - (statsExp.defesa || 0) * 0.25));
@@ -36390,19 +36882,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             exp.expiraEm = Date.now() + 15 * 60 * 1000;
             salvarTimes();
             await enviarBotoesEscolha(sock, chatId, msg,
-              ['⚔️ *𝐑𝐎𝐃𝐀𝐃𝐀 𝐃𝐀 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎*', ...linhasLuta, '', textoExpedicao()].join('\n'), botoesLuta,
-              { mentions: [remetente], donos: [remetente, remetenteAlt] });
+              ['⚔️ *𝐑𝐎𝐃𝐀𝐃𝐀 𝐃𝐀 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎*', ...linhasLuta, '', textoExpedicao()].join('\n'), botoesLutaExp(exp),
+              { mentions: [remetente, ...listaCompanheirosExpedicao(exp).map((c) => c.jid).filter(Boolean)], donos: [remetente, remetenteAlt] });
             return;
           }
           // Começar expedição / listar locais
           if (exp) {
             await enviarBotoesEscolha(sock, chatId, msg,
               `👹🗺️ *Você já tá em expedição!*\n\n${textoExpedicao()}\n${exp.fase === 'luta' ? '⚔️ Continua a luta:' : exp.fase === 'convite' ? '👹 Ele caiu — convida ele pro time!' : '💰 Ele recusou o convite seco — oferece moedas ou deixa ir.'}`,
-              exp.fase === 'luta' ? botoesLuta
+              exp.fase === 'luta' ? botoesLutaExp(exp)
                 : exp.fase === 'convite'
                   ? [{ rotulo: '👹 Convidar pro time', comando: 'recrutamento convidar' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }]
                   : [{ rotulo: '💰 Oferecer moedas', comando: 'recrutamento oferecer' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }],
-              { mentions: [remetente], donos: [remetente, remetenteAlt] });
+              { mentions: [remetente, ...listaCompanheirosExpedicao(exp).map((c) => c.jid).filter(Boolean)], donos: [remetente, remetenteAlt] });
             return;
           }
           if (!meu) { await responder(`👹 Recrutar monstro é pro TIME — primeiro entra num: *${PREFIXO}criartime <nome>*, o meu (*${PREFIXO}entrartime sants*) ou o do Haru (*${PREFIXO}entrartime haru*).`); return; }
@@ -36418,7 +36910,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 rotulo: rotulosLocais[l.id] || l.nome, comando: `recrutamento ${l.id}`,
                 descricao: `Guerreiros nível ~${Math.round(l.perigo * 100)}% do seu ${gemasPoderMonstro(Math.round(l.perigo * 13))}`,
               })),
-              { rotulo: '🎲 Local aleatório', comando: 'recrutamento aleatorio', descricao: 'A lanterninha escolhe o destino' }],
+              { rotulo: '🎲 Local aleatório', comando: 'recrutamento aleatorio', descricao: 'A lanterninha escolhe o destino' },
+              { rotulo: '👥 Levar membro/tanque', comando: 'recrutamento levar', descricao: 'Até 5 junto: membro ajuda, guerreiro tanka' }],
               { mentions: [remetente], donos: [remetente, remetenteAlt], tituloBotoes: '🗺️ *Pra onde vai a expedição?* Toca num local 👇' });
             return;
           }
@@ -36459,9 +36952,27 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             hpMonstro, hpMaxMonstro: hpMonstro, hpJogador: statsEnc.hpMax, hpMaxJogador: statsEnc.hpMax,
             danoMin: poderEnc.danoMin, danoMax: poderEnc.danoMax,
             estadoHab: {}, // mana da rodada + Asas Brancas (1x por expedição)
-            fase: 'luta', timeChave: meu.chave, criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
+            fase: 'luta', timeChave: meu.chave, donoJid: remetente,
+            companheiros: [], convitesCompanheiros: [], escalaGrupoAplicada: 0,
+            criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
           };
           exp = eu.expedicaoRecrutamento;
+          // Grupo pré-formado (até 5) entra junto: membro que aceitou
+          // e guerreiro tanque escolhido antes de sair. Quem saiu do
+          // time ou entrou em outra expedição fica pra trás.
+          limparCompanhiaExpirada(eu);
+          for (const pre of (eu.companheirosPreExpedicao || []).slice(0, MAX_COMPANHEIROS_EXPEDICAO)) {
+            if (pre.tipo === 'guerreiro') {
+              const monstroPre = (meu.cla.monstros || []).find((m) => normNomeTime(m.nome) === normNomeTime(pre.nome));
+              if (monstroPre && !guerreiroOcupadoTanque(monstroPre.nome, eu)) listaCompanheirosExpedicao(exp).push(snapshotTanqueGuerreiro(monstroPre, statsEnc.hpMax, statsEnc.nivel));
+            } else if (pre.jid && meu.cla.membros.some((m) => mesmoMembroTime(m, pre.jid))
+              && !membroOcupadoExpedicao(pre.jid, eu)) {
+              listaCompanheirosExpedicao(exp).push(snapshotCompanheiroExpedicao(pre.jid));
+            }
+          }
+          eu.companheirosPreExpedicao = [];
+          eu.convitesCompanheirosExpedicao = [];
+          const linhaTanqueEncontro = aplicarEscalaGrupoGuerreiro(exp, listaCompanheirosExpedicao(exp).length);
           salvarTimes();
           await enviarBotoesEscolha(sock, chatId, msg,
             molduraCartaoTime('👹🗺️ 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎 𝐃𝐄 𝐑𝐄𝐂𝐑𝐔𝐓𝐀𝐌𝐄𝐍𝐓𝐎', [
@@ -36474,15 +36985,21 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               ...(chefeEnc.estilo ? [`   🗡️ _${chefeEnc.estilo}_`] : []),
               `💬 _${falaGuerreiroRecrutamento(chefeEnc, 'encontro', { seed: exp.criadoEm, nomeTime: meu.cla.nome, localNome: local.nome, nivelJogador: statsEnc.nivel, nivelDele: poderEnc.nivelEfetivo })}_`,
               ...linhasFichaGuerreiro(chefeEnc, poderEnc.nivelEfetivo).map((l) => `   ${l}`),
-              `   ❤️ *${hpMonstro}/${hpMonstro}* ${barraHpPvp(hpMonstro, hpMonstro)}`,
-              `   ⚔️ bate *${poderEnc.danoMin}–${poderEnc.danoMax}* por rodada`,
+              `   ❤️ *${exp.hpMonstro}/${exp.hpMaxMonstro}* ${barraHpPvp(exp.hpMonstro, exp.hpMaxMonstro)}`,
+              `   ⚔️ bate *${exp.danoMin}–${exp.danoMax}* por rodada`,
               `🧑 Você: ❤️ *${statsEnc.hpMax}/${statsEnc.hpMax}* ${barraHpPvp(statsEnc.hpMax, statsEnc.hpMax)}`,
+              ...listaCompanheirosExpedicao(exp).map((c) => c.tipo === 'guerreiro'
+                ? `🛡️ Tanque junto: *${c.nome}* · nível *${c.nivel}* · ❤️ *${c.hp}/${c.hpMax}*`
+                : `👥 Junto: @${String(c.jid).split('@')[0]} · nível *${c.nivel}* · ❤️ *${c.hp}/${c.hpMax}*`),
+              ...(linhaTanqueEncontro ? [linhaTanqueEncontro] : []),
               '---',
               '⚔️ Ele bate de frente com você — derrota ele pra convidar —',
               '   e mesmo caído, *ELE decide* se aceita entrar 👻',
+              ...(meu.cla.membros.length > 1 || (meu.cla.monstros || []).length
+                ? [`👥 Toca em *Levar membro* pra chamar até *${MAX_COMPANHEIROS_EXPEDICAO}* ajudantes (membro ajuda, guerreiro tanka)!`] : []),
               `🎒 Expedições hoje: *${eu.recrutamentoDia.usados}/${MAX_EXPEDICOES_RECRUTAMENTO_DIA}*`,
             ]),
-            botoesLuta, { mentions: [remetente], donos: [remetente, remetenteAlt] });
+            botoesLutaExp(exp), { mentions: [remetente, ...listaCompanheirosExpedicao(exp).map((c) => c.jid).filter(Boolean)], donos: [remetente, remetenteAlt] });
           return;
         }
 
