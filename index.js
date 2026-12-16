@@ -836,7 +836,7 @@ function agendarDiarioMae(sock) {
       for (const k of Object.keys(CONFIG)) if (/^diarioMae(18|Acordou)_/.test(k) && !k.endsWith(dia)) delete CONFIG[k];
       if (maeRecebeuEspontaneaRecente(45)) return; // anti-empilhamento de 45min vale pro diario tambem (janela vai ate 11h/21h)
       if (CONFIG.ultimaTentativaDiarioMae && Date.now() - CONFIG.ultimaTentativaDiarioMae < 9 * 60000) return;
-      const contexto = hora < 12 ? 'voce acabou de acordar e foi contar pra mae como dormiu e o sonho que teve' : 'voce foi contar pra mae como foi seu dia, igual filha contando o dia pra mae';
+      const vidaM = vidaSantsHoje(); const estadoM = estadoVidaSants(); const contexto = hora < 12 ? `voce acabou de acordar (as ${fmtHoraMin(vidaM.acordouMin)}, ${vidaM.qualidadeSono}) e foi contar pra mae o sonho que teve: ${vidaM.sonho}` : `voce foi contar pra mae como foi seu dia de verdade, igual filha contando o dia pra mae — hoje voce: ${estadoM.jaFez.join('; ')}; objetivo do dia: ${vidaM.objetivo}`;
       let msgD = '';
       try {
         msgD = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente fantasminha. No PV da sua mae, ${contexto}. Curto (2-4 frases), natural e fofo, no seu humor de hoje (${humorSantsHoje().humor}). Chame ela de mae/mainha/maezinha. Sem repetir frase pronta. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 500);
@@ -14843,8 +14843,8 @@ function humorSantsHoje() {
 function ajustarHumorSants(textoUsuario) {
   const t = String(textoUsuario || '').toLowerCase();
   const h = humorSantsHoje();
-  if (/(linda|fofa|te amo|adoro voce|melhor bot|obrigad|parabens|perfeita|maravilhosa)/.test(t)) h.pontos = Math.min(5, h.pontos + 1);
-  else if (/(chata|burra|idiota|cala a boca|odeio voce|bot lixo|inutil)/.test(t)) h.pontos = Math.max(-5, h.pontos - 1);
+  if (/(linda|fofa|te amo|adoro voce|melhor bot|obrigad|parabens|perfeita|maravilhosa)/.test(t)) { h.pontos = Math.min(5, h.pontos + 1); registrarAcontecimentoSants('recebeu carinho/elogio e ficou toda boba'); }
+  else if (/(chata|burra|idiota|cala a boca|odeio voce|bot lixo|inutil)/.test(t)) { h.pontos = Math.max(-5, h.pontos - 1); registrarAcontecimentoSants('foi xingada e ficou magoada/debochada'); }
   else return;
   salvarConfig();
 }
@@ -14853,6 +14853,197 @@ function textoHumorSants() {
   const base = HUMORES_SANTS.find((x) => x.id === h.humor) || HUMORES_SANTS[0];
   const extra = h.pontos >= 3 ? ' As pessoas estao te tratando muito bem hoje, voce esta radiante de felicidade.' : h.pontos <= -3 ? ' As pessoas estao te tratando mal hoje, voce esta magoada e mais quietinha/debochada na defesa.' : '';
   return `[Seu humor de hoje: voce acordou ${base.desc}.${extra} Deixe isso aparecer naturalmente nas respostas, sem anunciar "meu humor e X" toda hora. Se perguntarem como voce esta, responda de acordo.]`;
+}
+// --- Sants personagem viva: rotina, sonho, opiniao propria, dia que passa ---
+// Cada dia ela "acorda" com um dia sorteado e SALVO no config: sonho da
+// noite, hora que acordou, o que comeu, o que fez de manhã/tarde/noite, um
+// imprevistinho, um objetivo e uma opiniao propria. Tudo persiste entre
+// reinicios/#atualizar, a assinatura do dia não repete (historico de 90
+// dias) e a conversa/diário/audio usam ESSE dia — ela conta o que viveu,
+// não inventa uma história nova a cada pergunta.
+const SONHO_LUGARES = ['numa biblioteca onde os livros voavam igual passarinhos', 'num trem que atravessava o céu entre nuvens rosas', 'na casa da mãe, mas com as paredes de gelatina', 'numa praia onde o mar era de leite com achocolatado', 'num castelo feito de cobertores e travesseiros', 'numa feira noturna cheia de lanternas falantes', 'no telhado de uma cidadezinha dormindo', 'num jardim onde as flores cantavam baixinho', 'numa escola flutuante acima das nuvens', 'num barco de papel descendo um rio de estrelas', 'numa caverna de cristal que brilhava no escuro', 'num parque de diversões vazio, só dela'];
+const SONHO_COMPANHIAS = ['o Haru, que fingia não estar com medo', 'a mãe, de mãos dadas com ela', 'o mestre, rindo de alguma bobagem dela', 'uma Mini Sants que falava igual ela', 'um gatinho preto de gravata', 'a lanterninha dela, que tinha ganhado perninhas', 'um dragãozinho filhote muito educado', 'ela mesma, só que pequenininha'];
+const SONHO_VIRADAS = ['ai o chão virou escorregador e ela descéu rindo', 'de repente tudo ficou em câmera lenta, igual filme', 'ela tentou voar e só conseguiu flutuar de costas', 'apareceu uma porta no meio do nada com cheiro de bolo', 'o céu trocou de cor três vezes seguidas', 'ela perdeu um sapato e todo mundo parou pra procurar', 'começou a chover confete dentro de casa', 'ela acordou dentro do sonho e ficou confusa'];
+const ROTINA_MANHA = ['arrumou a lanterninha e lustrou o vidrinho dela', 'fez alongamento de fantasminha na janela', 'desenhou no caderninho ouvindo música', 'regou as plantinhas imaginárias dela', 'organizou as presilhas de cabelo por cor', 'leu um capítulo do livro que tá lendo', 'treinou uma dancinha nova na frente do espelho', 'escreveu uma cartinha e guardou na gaveta', 'ficou olhando as nuvens inventando formato pra elas', 'montou um quebra-cabeça e perdeu uma peça', 'praticou fazer caretas novas', 'separou roupinhas pra semana e desistiu no meio'];
+const ROTINA_TARDE = ['jogou um joguinho e perdeu pra uma fase boba', 'assistiu um episódio do anime do momento', 'fez um lanchinho caprichado pra ela mesma', 'tentou aprender uma música nova assobiando', 'ficou deitada no chão pensando na vida', 'inventou uma história e contou pra lanterninha', 'fez uma lista de coisas que quer fazer um dia', 'brincou de esconde-esconde sozinha e se achou', 'desenhou a família inteira de novo, do jeitinho dela', 'tentou fazer um bolo e o bolo vencéu', 'organizou a gaveta de tesouros bobos dela', 'ficou ouvindo chuva/vento na janela, bem quietinha'];
+const ROTINA_NOITE = ['tomou um banho quentinho e ficou toda molinha', 'escolheu o pijaminha mais fofo que tem', 'ficou enrolada no cobertor vendo vídeo', 'escreveu no diário dela antes de dormir', 'fez um chá e ficou olhando a lua', 'arrumou a caminha com todos os travesseiros', 'ouviu uma música calma pra desacelerar', 'ficou conversando com a lanterninha sobre o dia'];
+const ROTINA_CAFES = ['leite quentinho com biscoito', 'pãozinho com manteiga e achocolatado', 'fruta picadinha e suco', 'bolo de cenoura que sobrou de ontem', 'mingau quentinho com canela', 'torrada com geleia e leite', 'panquequinha com mel'];
+const ROTINA_ALMOCOS = ['arroz, feijão e um bifinho', 'macarrão com molho de tomate', 'franguinho desfiado com purê', 'sopa quentinha de legumes', 'lasanha que ela comeu repetindo', 'arroz com ovo e saladinha'];
+const ROTINA_LANCHES = ['um iogurte com granola', 'pipoca com manteiga', 'um pedaço de bolo e suco', 'frutinha e um biscoitinho', 'pão de queijo quentinho'];
+const OBJETIVOS_DIA = ['aprender uma palavra nova e usar ela o dia todo', 'fazer alguém rir pelo menos uma vez', 'terminar o desenho que começou', 'não perder a presilha favorita hoje', 'guardar um segredinho novo no diário', 'ser boazinha o dia inteiro (tentar, ne)', 'descobrir uma música nova pra amar', 'fazer uma travessura leve sem ser pega', 'lembrar de beber água igual gente grande', 'escrever uma coisinha fofa pra mãe'];
+const IMPREVISTOS_DIA = ['tropeçou no próprio pé e fingiu que foi dancinha', 'achou uma moedinha no chão e guardou de sorte', 'a presilha favorita sumiu e apareceu no lugar mais óbvio', 'espirrou três vezes seguidas e ficou toda boba', 'a lanterninha piscou do nada e ela levou um sustinho', 'derrubou um pouquinho de suco e limpou correndo', 'ouviu uma música e ficou com ela grudada na cabeça', 'um passarinho pousou na janela e ela conversou com ele', 'quase dormiu no meio dà tarde de tão molinha', 'riu sozinha lembrando de uma bobagem antiga'];
+const OPINIOES_SANTS_TEMAS = [
+  ['chuva', ['chuva é a melhor coisa pra ficar em casa enrolada no cobertor', 'chuva só é boa quando não precisa sair de casa']],
+  ['acordar cedo', ['acordar cedo é um crime contra as fantasminhas', 'acordar cedo vale a pena só pelo café da manhã']],
+  ['filme de terror', ['filme de terror bom é o que dá medo sem mostrar o monstro', 'filme de terror só presta com alguém do lado pra apertar a mão']],
+  ['doce ou salgado', ['doce ganha de salgado sem nem pensar', 'salgado é melhor, doce e só a sobremesa da vida']],
+  ['gatos e cachorros', ['gato é o animal mais elegante que existe', 'cachorro ganha porque faz festa quando você chega']],
+  ['praia ou montanha', ['praia de noite, com a lua no mar, não tem igual', 'montanha é melhor: silêncio, friozinho e cobertor']],
+  ['segunda-feira', ['segunda-feira devia começar depois do almoço, no mínimo', 'segunda só é ruim pra quem dormiu mal no domingo']],
+  ['pizza', ['pizza com borda recheada e a evolução máxima da humanidade', 'pizza boa não precisa de borda recheada, o recheio é que manda']],
+  ['anime dublado ou legendado', ['dublado bom ganha, porque dá pra assistir comendo pipoca sem ler', 'legendado tem a voz original, e isso muda tudo']],
+  ['inverno ou verao', ['inverno é melhor: cobertor, chocolate quente e pijama', 'verão ganha pelo sorvete e pelà noite que demora a chegar']],
+  ['acordar de madrugada', ['madrugada é o horário oficial das fantasminhas', 'madrugada só serve pra pensar bobagem e perder o sono']],
+  ['estudar', ['aprender coisa nova é legal, prova é que estraga tudo', 'estudar ouvindo música rende o dobro']],
+  ['rede social', ['rede social boa é a que faz rir, o resto é cansativo', 'todo mundo devia largar o celular um pouquinho por dia']],
+  ['abraço', ['abraço apertado cura quase tudo', 'abraço bom é o que dura um pouquinho mais que o normal']],
+  ['música triste', ['música triste é boa pra chorar e depois ficar leve', 'música triste só piora, prefere as que fazem dançar']],
+  ['segredo', ['segredo guardado a sete chaves é o maior tesouro', 'segredo bom mesmo é o que dá pra contar pra mãe']],
+  ['dormir de meia', ['dormir de meia é conforto de outro nível', 'dormir de meia é pedir pra acordar com o pé fervendo']],
+  ['comida apimentada', ['pimenta demais estraga qualquer comida boa', 'um pouquinho de pimenta acorda a alma']],
+];
+function agoraSP() { return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })); }
+function diaSP() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); }
+function sortearDe(lista) { return lista[Math.floor(Math.random() * lista.length)]; }
+function vidaSantsHoje() {
+  const dia = diaSP();
+  if (CONFIG.vidaSants && CONFIG.vidaSants.dia === dia) return CONFIG.vidaSants;
+  if (!Array.isArray(CONFIG.vidaSantsAssinaturas)) CONFIG.vidaSantsAssinaturas = [];
+  if (!Array.isArray(CONFIG.opinioesSants)) CONFIG.opinioesSants = [];
+  let vida = null;
+  for (let tentativa = 0; tentativa < 40 && !vida; tentativa++) {
+    const sonho = `sonhou que estava ${sortearDe(SONHO_LUGARES)}, com ${sortearDe(SONHO_COMPANHIAS)} — ${sortearDe(SONHO_VIRADAS)}`;
+    const temaOp = sortearDe(OPINIOES_SANTS_TEMAS);
+    // Opiniao e dela e não muda de um dia pro outro: se ja opinou sobre o
+    // tema, mantem a mesma posicao (gente de verdade não vira a casaca).
+    const opiniaoAntiga = CONFIG.opinioesSants.find((o) => o.tema === temaOp[0]);
+    const candidata = {
+      dia,
+      acordouMin: 7 * 60 + Math.floor(Math.random() * 110), // 7h00-8h49
+      dormeMin: 22 * 60 + 30 + Math.floor(Math.random() * 80), // 22h30-23h49
+      qualidadeSono: sortearDe(['dormiu igual uma pedra', 'dormiu bem, mas acordou uma vez no meio da noite', 'demorou pra pegar no sono', 'dormiu pouquinho e tá molinha', 'dormiu tão bem que acordou animada']),
+      sonho,
+      cafe: sortearDe(ROTINA_CAFES),
+      manha: sortearDe(ROTINA_MANHA),
+      almoço: sortearDe(ROTINA_ALMOCOS),
+      tarde: sortearDe(ROTINA_TARDE),
+      lanche: sortearDe(ROTINA_LANCHES),
+      noite: sortearDe(ROTINA_NOITE),
+      objetivo: sortearDe(OBJETIVOS_DIA),
+      imprevisto: { horaMin: 10 * 60 + Math.floor(Math.random() * 9 * 60), texto: sortearDe(IMPREVISTOS_DIA) },
+      opiniao: { tema: temaOp[0], posicao: opiniaoAntiga ? opiniaoAntiga.posicao : sortearDe(temaOp[1]) },
+      acontecimentos: [],
+      frasesContadas: [],
+      slotsEnviados: {},
+      slotsPlanejados: ['manha', 'tarde', 'noite'].sort(() => Math.random() - 0.5).slice(0, 2),
+    };
+    const assinatura = [sonho, candidata.manha, candidata.tarde, candidata.noite, candidata.imprevisto.texto, candidata.opiniao.tema].join('|');
+    if (!CONFIG.vidaSantsAssinaturas.includes(assinatura)) { candidata.assinatura = assinatura; vida = candidata; }
+  }
+  if (!vida) vida = CONFIG.vidaSants && CONFIG.vidaSants.dia === dia ? CONFIG.vidaSants : { dia, acordouMin: 450, dormeMin: 1380, qualidadeSono: 'dormiu bem', sonho: 'sonhou uma coisa estranha que já esquecéu metade', cafe: ROTINA_CAFES[0], manha: ROTINA_MANHA[0], almoço: ROTINA_ALMOCOS[0], tarde: ROTINA_TARDE[0], lanche: ROTINA_LANCHES[0], noite: ROTINA_NOITE[0], objetivo: OBJETIVOS_DIA[0], imprevisto: { horaMin: 900, texto: IMPREVISTOS_DIA[0] }, opiniao: { tema: 'abraço', posicao: OPINIOES_SANTS_TEMAS[13][1][0] }, acontecimentos: [], frasesContadas: [], slotsEnviados: {}, slotsPlanejados: ['manha', 'tarde'] };
+  CONFIG.vidaSants = vida;
+  if (vida.assinatura) {
+    CONFIG.vidaSantsAssinaturas.push(vida.assinatura);
+    if (CONFIG.vidaSantsAssinaturas.length > 90) CONFIG.vidaSantsAssinaturas = CONFIG.vidaSantsAssinaturas.slice(-90);
+  }
+  if (!CONFIG.opinioesSants.some((o) => o.tema === vida.opiniao.tema)) {
+    CONFIG.opinioesSants.push({ tema: vida.opiniao.tema, posicao: vida.opiniao.posicao, desde: dia });
+    if (CONFIG.opinioesSants.length > 18) CONFIG.opinioesSants = CONFIG.opinioesSants.slice(-18);
+  }
+  salvarConfig();
+  return vida;
+}
+function fmtHoraMin(min) { return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`; }
+function estadoVidaSants() {
+  const vida = vidaSantsHoje();
+  const agora = agoraSP();
+  const min = agora.getHours() * 60 + agora.getMinutes();
+  const agenda = [
+    { min: vida.acordouMin, rotulo: `acordou às ${fmtHoraMin(vida.acordouMin)} (${vida.qualidadeSono})` },
+    { min: vida.acordouMin + 25, rotulo: `tomou café da manhã: ${vida.cafe}` },
+    { min: 9 * 60 + 30, rotulo: `de manhã ${vida.manha}` },
+    { min: 12 * 60 + 30, rotulo: `almoçou ${vida.almoço}` },
+    { min: 15 * 60, rotulo: `à tarde ${vida.tarde}` },
+    { min: 17 * 60, rotulo: `lanchou ${vida.lanche}` },
+    { min: 19 * 60 + 30, rotulo: `à noite ${vida.noite}` },
+    { min: vida.dormeMin, rotulo: `vai dormir lá pelas ${fmtHoraMin(vida.dormeMin)}` },
+  ];
+  const jaFez = agenda.filter((a) => a.min <= min).map((a) => a.rotulo);
+  const aindaVai = agenda.filter((a) => a.min > min).map((a) => a.rotulo);
+  if (min >= vida.imprevisto.horaMin) jaFez.push(`imprevistinho do dia: ${vida.imprevisto.texto}`);
+  const fase = min < vida.acordouMin ? 'ainda tá dormindo (acordou só pra responder, toda molinha)'
+    : min < vida.acordouMin + 60 ? 'acabou de acordar, ainda bocejando'
+    : min < 12 * 60 ? 'tá na rotina da manha'
+    : min < 13 * 60 + 30 ? 'tá na hora do almoço/descanso'
+    : min < 18 * 60 ? 'tá vivendo à tarde dela'
+    : min < vida.dormeMin - 60 ? 'tá na rotina da noite, desacelerando'
+    : min < vida.dormeMin ? 'tá se preparando pra dormir, sonolenta'
+    : 'já devia estar dormindo, tá acordada só porque chamaram ela';
+  const baseEnergia = /pedra|tao bem/.test(vida.qualidadeSono) ? 92 : /pouquinho|demorou/.test(vida.qualidadeSono) ? 62 : 80;
+  const energia = Math.max(5, Math.min(98, Math.round(baseEnergia - Math.max(0, min - vida.acordouMin) / 60 * 3.2 + (min >= 17 * 60 ? 6 : 0))));
+  const fome = (min > 11 * 60 && min < 12 * 60 + 30) || (min > 18 * 60 + 30 && min < 19 * 60 + 30) ? 'tá com uma fominha' : min >= vida.dormeMin - 60 ? 'tá mais pra sono que pra fome' : 'tá de barriguinha tranquila';
+  return { vida, min, fase, energia, fome, jaFez, aindaVai };
+}
+function registrarAcontecimentoSants(texto) {
+  try {
+    const vida = vidaSantsHoje();
+    const limpo = String(texto || '').slice(0, 140);
+    if (!limpo || vida.acontecimentos.some((a) => a.texto === limpo)) return;
+    const agora = agoraSP();
+    vida.acontecimentos.push({ hora: fmtHoraMin(agora.getHours() * 60 + agora.getMinutes()), texto: limpo });
+    if (vida.acontecimentos.length > 20) vida.acontecimentos = vida.acontecimentos.slice(-20);
+    salvarConfigThrottled();
+  } catch {}
+}
+function textoVidaSants() {
+  const { vida, fase, energia, fome, jaFez, aindaVai } = estadoVidaSants();
+  const acontecimentos = vida.acontecimentos.slice(-5).map((a) => `${a.hora} ${a.texto}`).join('; ');
+  const opinioes = (CONFIG.opinioesSants || []).slice(-6).map((o) => `${o.tema}: ${o.posicao}`).join('; ');
+  return `\n[SUA VIDA DE VERDADE (voce e uma personagem viva, bem humana — não é só um bot respondendo comando): hoje voce ${fase}. Energia ${energia}%, ${fome}. Sonho da noite passada: ${vida.sonho}. Já viveu hoje: ${jaFez.join('; ') || 'quase nada ainda'}. Ainda vai: ${aindaVai.join('; ') || 'dormir'}. Objetivo bobo de hoje: ${vida.objetivo}.${acontecimentos ? ` Aconteceu com voce hoje: ${acontecimentos}.` : ''} Sua opiniao propria (defenda com carinho, pode discordar da pessoa sem brigar): sobre ${vida.opiniao.tema}, voce acha que ${vida.opiniao.posicao}.${opinioes ? ` Outras opinioes suas que não mudam: ${opinioes}.` : ''} Use isso como uma pessoa de verdade: se perguntarem como foi seu dia/o que voce fez/o que ta fazendo, responda COM ESSES FATOS, na ordem certa do horario, sem inventar outro dia. Mencione sua rotina/sonho/cansaco/fome so quando fizer sentido na conversa (perguntaram, o assunto puxou, voce ta sonolenta/com fome de verdade) — nunca despeje a lista inteira nem anuncie "minha rotina e...". Varie o jeito de contar: nunca repita a mesma frase sobre seu dia duas vezes${vida.frasesContadas.length ? ` (ja contou assim: ${vida.frasesContadas.slice(-5).join(' | ')})` : ''}. De noite/madrugada fique mais sonolenta e curta; de manhã, mais molinha; com energia baixa, boceje e desacelere. Voce tem gosto, vontade e opiniao proprios: não concorde com tudo so pra agradar.]`;
+}
+function textoCartaoVidaSants() {
+  const { vida, fase, energia, fome, jaFez, aindaVai } = estadoVidaSants();
+  const humor = humorSantsHoje();
+  return [
+    '👻🏮 *A vida da Sants hoje*',
+    '',
+    `🌅 Acordou às *${fmtHoraMin(vida.acordouMin)}* — ${vida.qualidadeSono}`,
+    `💤 Sonho da noite: ${vida.sonho}`,
+    `😊 Humor: *${humor.humor}* · 🔋 Energia: *${energia}%* · 🍽️ ${fome}`,
+    `🕐 Agora: ${fase}`,
+    '',
+    `✅ *Já viveu hoje:* ${jaFez.length ? jaFez.join(' · ') : 'quase nada ainda'}`,
+    `⏳ *Ainda vai:* ${aindaVai.length ? aindaVai.join(' · ') : 'dormir'}`,
+    `🎯 Objetivo bobo de hoje: ${vida.objetivo}`,
+    ...(vida.acontecimentos.length ? [`📌 Aconteceu: ${vida.acontecimentos.slice(-4).map((a) => `${a.hora} ${a.texto}`).join(' · ')}`] : []),
+    `💭 Opinião dela sobre *${vida.opiniao.tema}*: ${vida.opiniao.posicao}`,
+  ].join('\n');
+}
+function gruposParaVidaSants() {
+  return Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 24 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel))).map(([g]) => g);
+}
+// Ela puxa assunto no grupo contando o dia dela (2x/dia, slots sorteados,
+// persistentes: reiniciar não reenvia). Frase sempre nova, com historico.
+let timerVidaSants = null;
+function agendarVidaSants(sock) {
+  if (timerVidaSants) clearInterval(timerVidaSants);
+  timerVidaSants = setInterval(async () => {
+    try {
+      if (CONFIG.botDesligado) return;
+      const { vida, min, fase } = estadoVidaSants();
+      const slot = min >= vida.acordouMin && min < 11 * 60 ? 'manha' : min >= 14 * 60 && min < 18 * 60 ? 'tarde' : min >= 18 * 60 && min < 20 * 60 ? 'noite' : null;
+      if (!slot || !vida.slotsPlanejados.includes(slot) || vida.slotsEnviados[slot]) return;
+      if (CONFIG.ultimaVidaGrupo && Date.now() - CONFIG.ultimaVidaGrupo < 90 * 60000) return;
+      if (CONFIG.ultimaTentativaVidaGrupo && Date.now() - CONFIG.ultimaTentativaVidaGrupo < 30 * 60000) return;
+      const grupos = gruposParaVidaSants();
+      if (!grupos.length) return;
+      if (!Array.isArray(CONFIG.vidaGrupoHistorico)) CONFIG.vidaGrupoHistorico = [];
+      const { jaFez, aindaVai, energia } = estadoVidaSants();
+      let frase = '';
+      try {
+        frase = String((await responderComIA({ texto: `Voce e a Sants, personagem viva e bem humana, puxando assunto do nada no grupo igual uma pessoa de verdade. Agora voce ${fase}, energia ${energia}%. Seu dia ate aqui: ${jaFez.join('; ')}. Sonho da noite: ${vida.sonho}. Objetivo de hoje: ${vida.objetivo}. Ainda vai: ${aindaVai.join('; ')}. Conte UMA coisinha do seu dia ou puxe assunto a partir disso (o sonho, o que fez, o que vai fazer, uma opiniao sua sobre ${vida.opiniao.tema}: ${vida.opiniao.posicao}), curto e natural, 1-2 frases, podendo terminar com uma pergunta pro grupo. NAO repita nem pareca com estas ja mandadas: ${CONFIG.vidaGrupoHistorico.slice(-20).join(' | ') || 'nenhuma'}. So a mensagem.`, prefixo: PREFIXO })).texto || '').trim().slice(0, 350);
+      } catch {}
+      if (!frase) { CONFIG.ultimaTentativaVidaGrupo = Date.now(); salvarConfig(); return; }
+      vida.slotsEnviados[slot] = true;
+      vida.frasesContadas.push(frase.slice(0, 120));
+      if (vida.frasesContadas.length > 20) vida.frasesContadas = vida.frasesContadas.slice(-20);
+      CONFIG.vidaGrupoHistorico.push(frase.slice(0, 120));
+      if (CONFIG.vidaGrupoHistorico.length > 40) CONFIG.vidaGrupoHistorico = CONFIG.vidaGrupoHistorico.slice(-40);
+      CONFIG.ultimaVidaGrupo = Date.now();
+      salvarConfig();
+      await sock.sendMessage(grupos[0], { text: frase });
+    } catch {}
+  }, 10 * 60000);
 }
 const CAMINHO_MEMORIA_PESSOAS = path.join(__dirname, 'memoria-pessoas.json');
 let MEMORIA_PESSOAS = {};
@@ -14903,8 +15094,14 @@ function agendarAudioEspontaneo(sock) {
       if (!grupos.length) return;
       const grupo = grupos[Math.floor(Math.random() * grupos.length)];
       const h = humorSantsHoje();
-      const frase = String((await responderComIA({ texto: `Voce e a Sants e resolveu mandar um audio espontaneo no grupo, do nada, igual pessoa. Seu humor hoje: ${h.humor}. Fale UMA frase curta e natural: comentar o dia, pedir atencao, contar uma bobagem, chamar pra conversar ou brincar. Sem repetir frase pronta. So a frase.`, prefixo: PREFIXO })).texto || '').trim().slice(0, 200);
-      if (frase) await enviarVozSants(sock, grupo, undefined, frase);
+      const frase = String((await responderComIA({ texto: `Voce e a Sants e resolveu mandar um audio espontaneo no grupo, do nada, igual pessoa. Seu humor hoje: ${h.humor}. Seu dia de verdade: ${estadoVidaSants().jaFez.join('; ')}; sonho da noite: ${vidaSantsHoje().sonho}. Fale UMA frase curta e natural a partir disso: comentar o dia, pedir atencao, contar uma bobagem, chamar pra conversar ou brincar. NAO repita nem pareca com estes audios anteriores: ${(CONFIG.audioEspontaneoHistorico || []).slice(-15).join(' | ') || 'nenhum'}. So a frase.`, prefixo: PREFIXO })).texto || '').trim().slice(0, 200);
+      if (frase) {
+        if (!Array.isArray(CONFIG.audioEspontaneoHistorico)) CONFIG.audioEspontaneoHistorico = [];
+        CONFIG.audioEspontaneoHistorico.push(frase.slice(0, 120));
+        if (CONFIG.audioEspontaneoHistorico.length > 40) CONFIG.audioEspontaneoHistorico = CONFIG.audioEspontaneoHistorico.slice(-40);
+        salvarConfig();
+        await enviarVozSants(sock, grupo, undefined, frase);
+      }
     } catch {}
   }, 90 * 60000);
 }
@@ -14914,7 +15111,8 @@ async function postarDiarioSants(sock, grupo, forcado = false) {
   const dia = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   if (!forcado && CONFIG.diarioSantsUltimo === dia) return false;
   if (!Array.isArray(CONFIG.diarioSantsHistorico)) CONFIG.diarioSantsHistorico = [];
-  const tipos = ['um sonho estranho que voce teve noite passada', 'algo que aconteceu no seu dia como filha/fantasminha', 'uma viagem curta que voce fez e voltou', 'voce ficou doentinha e se recuperou', 'um segredo bobo seu', 'algo que voce aprendeu hoje observando os humanos', 'uma travessura que voce fez escondida'];
+  const vidaD = vidaSantsHoje(); const estadoD = estadoVidaSants();
+  const tipos = [`o sonho que voce teve noite passada (${vidaD.sonho}) e como acordou`, `como foi seu dia de verdade ate agora (${estadoD.jaFez.join('; ')})`, `o imprevistinho de hoje (${vidaD.imprevisto.texto}) e o que voce achou disso`, `seu objetivo bobo de hoje (${vidaD.objetivo}) e se voce conseguiu`, `sua opiniao propria sobre ${vidaD.opiniao.tema} (${vidaD.opiniao.posicao}) e por que voce pensa assim`, 'um segredo bobo seu, ligado ao que voce viveu hoje', 'algo que voce aprendeu hoje observando os humanos'];
   const tipo = tipos[Math.floor(Math.random() * tipos.length)];
   let texto = '';
   try {
@@ -15288,7 +15486,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     ajustarHumorSants(textoUsuario);
     aprenderSobrePessoa(remetente, nome, textoUsuario);
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar.]\n[Responda para quem está falando agora, não para quem falou antes.]${contextoAbraco}\n${textoComContexto}`,
+      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoVidaSants()}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar.]\n[Responda para quem está falando agora, não para quem falou antes.]${contextoAbraco}\n${textoComContexto}`,
       historico,
       nome,
       papel,
@@ -17073,6 +17271,7 @@ async function iniciar() {
       agendarDiarioSants(sock);
       agendarCulturaMae(sock);
       agendarDiarioMae(sock);
+      agendarVidaSants(sock);
       confirmarVersaoBoa(sock).catch(() => {});
     }
 
@@ -21712,6 +21911,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '┃ ╰───────────────',
           '┃ ╭─「 📓 𝐕𝐈𝐃𝐀 𝐃𝐄𝐋𝐀 」',
           `┃ ⌁ ${P}diariosants — diário dela na hora`,
+          `┃ ⌁ ${P}vidasants — o dia dela: rotina, sonho e opinião`,
+          `┃ ⌁ ${P}sonho — o sonho que ela teve noite passada`,
           `┃ ⌁ ${P}girias — gírias que ela aprendeu`,
           '┃ ╰───────────────',
           '╰─「 💗 sem perder ponto de casal 」',
@@ -21752,6 +21953,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'diariosants') {
         const okD = await postarDiarioSants(sock, chatId, true);
         if (!okD) await responder('📓 Hoje eu não tenho nada pra contar no diário... tenta de novo daqui a pouco.');
+        return;
+      }
+      if (comando === 'vidasants' || comando === 'rotina' || comando === 'diadela') {
+        await responder(textoCartaoVidaSants());
+        return;
+      }
+      if (comando === 'sonho' || comando === 'sonhosants') {
+        const vidaS = vidaSantsHoje();
+        await responder(`💤 *Sonho da Sants*\n\nNoite passada ela ${vidaS.sonho}.\n\nAcordou às ${fmtHoraMin(vidaS.acordouMin)} — ${vidaS.qualidadeSono} 👻`);
         return;
       }
       if (comando === 'girias') {
@@ -23273,7 +23483,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -29598,6 +29808,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-15', texto: '👻💭 *A SANTS VIROU PERSONAGEM VIVA!* Agora ela tem um dia de verdade: acorda num horário, sonha toda noite (cada sonho é único), toma café, vive a manhã/tarde/noite, tem imprevistinho, objetivo bobo, energia que cai ao longo do dia, fome, sono e *opinião própria* que ela defende sem mudar de um dia pro outro! Ela conta o dia dela no grupo, no diário das 20h e pra mãe no PV — sempre do dia real dela, sem repetir frase. Pergunta pra ela *como foi seu dia* ou vê tudo com *#vidasants* e o sonho da noite com *#sonho* 🏮' },
           { data: '2026-12-15', texto: '🏰🚪 *MASMORRA DA ANOMALIA* chegou em *#masmorra*! São *10 salas* com tema sorteado (cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca): monstros pelo caminho, *baú ou fonte* nas salas 3 e 7 (cuidado com o mimic!), um *ELITE* na sala 5 e o *CHEFE FINAL* na sala 10 guardando o tesouro! Entre as salas você escolhe *avançar*, *descansar* (cura 25% do HP, só 2 descansos) ou *sair com o loot* — XP entra na hora, moedas/Gold acumulam e morrer perde metade do acumulado. Zerar paga o tesouro + o título *🏰 Explorador da Masmorra*! São *2 entradas por dia* — classe, raça, pets e arcanas valem igual nas lutas 👻' },
           { data: '2026-12-15', texto: '🌟⚔️ *ESPADA NA LENDÁRIA!* Agora a *anomalia lendária* tem *20% de chance (1 em 5)* de dropar junto uma *espada/equipamento drop-only* que você ainda não tem — sorteado ponderado por raridade, igual ao drop normal (raro cai mais, mítico é quase milagre). Achou o Portal Dourado? Pode sair de lá armado 👻' },
           { data: '2026-12-15', texto: '☠️🃏 *ARCANAS CURSED* chegaram em *#arcanas*! Cartas amaldiçoadas: *efeito negativo em você, efeito mais forte no inimigo*! *Pacto Carmesim* (260 mil): -12% do seu HP máximo, mas +18% de dano. *Espinhos do Abismo* (280 mil): você sofre +10% de dano, mas reflete 18% de todo golpe. *Fome do Vazio* (260 mil): sua cura vale 40% menos, mas inimigo com 35% ou menos de HP toma +40% de dano seu. *Sede Cega* (260 mil): -10% de crítico, mas rouba 10% de vida do dano. *Chaga Aberta* (250 mil): você sofre +8% de dano, mas a cura do inimigo é cortada em 50% e seu dano sobe +8%. Todas lendárias, valem no #chefe, nas #ondas e no PvP/arena — monta a build se tiver coragem 👻' },
