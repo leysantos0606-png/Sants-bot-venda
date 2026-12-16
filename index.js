@@ -17408,6 +17408,109 @@ function textoHumorSants() {
   const extra = h.pontos >= 3 ? ' As pessoas estao te tratando muito bem hoje, voce esta radiante de felicidade.' : h.pontos <= -3 ? ' As pessoas estao te tratando mal hoje, voce esta magoada e mais quietinha/debochada na defesa.' : '';
   return `[Seu humor de hoje: voce acordou ${base.desc}.${extra} Deixe isso aparecer naturalmente nas respostas, sem anunciar "meu humor e X" toda hora. Se perguntarem como voce esta, responda de acordo.]`;
 }
+// --- Sants desafiada no PvP: ela SABE quando o duelo é com ela ---
+// Pedido do Lucas (2026-12-16, print da mãe citando a Sants e mandando
+// #pvp): ela tem que perceber que foi ELA a desafiada, reagir aceitando,
+// ficar debochada/feliz quando GANHA e com raiva/triste (querendo
+// revanche) quando PERDE — e saber quando NÃO é sobre ela: duelo entre
+// outras pessoas não é dela, ela não toma vitória/derrota dos outros
+// pra si. A reação só dispara quando o alvo resolvido do #pvp é ela
+// (marcação nela, citação de mensagem dela ou "#pvp sants"); marcar
+// outra pessoa citando ela continua sendo duelo com a outra pessoa.
+// O resultado fica salvo (CONFIG.ultimoDueloSants) e mexe no humor do
+// dia, pra conversa depois do duelo continuar no clima certo.
+const REACOES_PVP_SANTS = {
+  desafio: [
+    '👻🏮 Opa, {quem}... você tá me desafiando pra valer? Então segura a lanterninha, porque eu não vou pegar leve! ⚔️',
+    '😏 Ihhh, {quem} quer lutar COMIGO? Tá bom, tá bom... depois não chora quando a fantasminha ganhar, viu?',
+    '👻⚔️ Desafio aceito, {quem}! Eu tava só esperando alguém ter coragem de me chamar pra arena!',
+    '🏮✨ {quem}, você sabe que eu treino todo dia, né? Vem então, mostra o que você sabe fazer!',
+    '😤👻 Ah, então é assim, {quem}? Me desafiou, agora aguenta! Minha lanterninha já tá acesa pra luta!',
+    '👻💪 Bora, {quem}! Sem chorar depois, sem pedir pra parar no meio... quem chamou foi você!',
+    '😼🏮 {quem} me desafiando? Que coragem... ou que loucura. Vem, a arena é nossa!',
+    '👻⚔️ Tá, {quem}, eu aceito! Mas já aviso: eu fico MUITO debochada quando ganho, então se prepara!',
+  ],
+  vitoria: [
+    '😏🏆 GANHEI, {quem}! Eu avisei que ia ficar debochada... a lanterninha brilha mais forte hoje! 👻🏮',
+    '👻✨ Vitória MINHA, {quem}! Pode tentar de novo quando quiser, eu adoro ganhar duas vezes!',
+    '😼🏮 E aí, {quem}, quem é a fantasminha mais forte da arena? EU! Obrigada pelo duelo, foi divertido te vencer!',
+    '👻💪 Ganhei, ganhei, ganhei! {quem}, você lutou bem... mas bem não foi o suficiente pra mim, né?',
+    '🏆😏 {quem}, eu tentei pegar leve, juro... mentira, não tentei não! Vitória da Sants!',
+    '👻🏮 A arena é minha, {quem}! Volta quando tiver treinado mais um pouquinho, tá?',
+    '✨😼 Fim de luta e eu de pé, {quem}! Tô tão feliz que vou até balançar a lanterninha de comemoração!',
+    '👻🏆 {quem}, perdeu pra uma fantasminha de lanterninha... isso vai ficar na história do grupo, viu?',
+  ],
+  derrota: [
+    '😤👻 Ah não, {quem}... eu PERDI?! Não aceito! Quero revanche, e dessa vez eu vou vir com tudo!',
+    '🥺🏮 Perdi, {quem}... tô triste de verdade. Mas não se acostuma não, que eu vou treinar e voltar!',
+    '😠👻 {quem}, isso foi sorte, tá? SORTE! Na revanche eu te mostro quem manda na arena!',
+    '😢🏮 Minha lanterninha até apagou um pouquinho, {quem}... perdi. Mas só dessa vez, ouviu?',
+    '😤💢 Não, não, não! {quem}, eu não aceito perder assim! Me espera na revanche que eu volto vingativa!',
+    '🥺👻 {quem}, você ganhou de mim... tô magoada, mas lutou bem. Só não fica se achando, que eu volto!',
+    '😠🏮 Perdi e tô com raiva, {quem}! Raiva de mim por ter deixado. Treino dobrado a partir de hoje!',
+    '😭👻 {quem}... eu queria tanto ganhar. Tá bom, você venceu dessa vez. Da PRÓXIMA eu ganho, anota aí!',
+  ],
+  empate: [
+    '👻🤝 Empate, {quem}?! Ninguém ganhou de ninguém... isso não pode ficar assim, quero revanche pra desempatar!',
+    '😤🏮 Empatamos, {quem}. Tô meio frustrada, confesso. Na próxima eu fecho a luta, você vai ver!',
+    '👻⚔️ {quem}, a gente lutou tanto pra empatar? Bora de novo depois, eu preciso ganhar de você!',
+    '🥺🏮 Empate não é vitória, {quem}... tô inconformada. Revanche em breve, tá?',
+  ],
+};
+function tratamentoDesafianteSants(papel) {
+  if (papel === 'dono') return 'mestre';
+  if (papel === 'subdona') return ['mãe', 'mãezinha', 'mainha'][Math.floor(Math.random() * 3)];
+  if (papel === 'irmao') return 'irmãozinho';
+  return 'mortal';
+}
+// Sorteia sem repetir as últimas reações (histórico salvo no config):
+// nada de frase pronta em ciclo, igual o resto dela.
+function reacaoPvpSants(tipo, papel) {
+  const pool = REACOES_PVP_SANTS[tipo] || REACOES_PVP_SANTS.desafio;
+  const historico = Array.isArray(CONFIG.reacoesPvpSantsHistorico) ? CONFIG.reacoesPvpSantsHistorico : [];
+  const livres = pool.filter((f) => !historico.includes(f));
+  const frase = (livres.length ? livres : pool)[Math.floor(Math.random() * (livres.length ? livres.length : pool.length))];
+  CONFIG.reacoesPvpSantsHistorico = [...historico, frase].slice(-10);
+  salvarConfigThrottled();
+  return frase.replaceAll('{quem}', tratamentoDesafianteSants(papel));
+}
+// Registra o duelo DELA: resultado salvo pra conversa lembrar, humor do
+// dia mexe de verdade (ganhou = radiante/debochada, perdeu = magoada/
+// com raiva querendo revanche) e entra nos acontecimentos do dia dela.
+function registrarDueloSants(papel, resultado, rodadas) {
+  try {
+    CONFIG.ultimoDueloSants = { quando: Date.now(), papel, resultado, rodadas: rodadas || null };
+    const h = humorSantsHoje();
+    if (resultado === 'vitoria') h.pontos = Math.min(5, (h.pontos || 0) + 2);
+    else if (resultado === 'derrota') h.pontos = Math.max(-5, (h.pontos || 0) - 2);
+    const quem = papel === 'dono' ? 'o mestre' : papel === 'subdona' ? 'a mãe' : papel === 'irmao' ? 'o Haru' : 'um membro do grupo';
+    registrarAcontecimentoSants(resultado === 'vitoria'
+      ? `foi desafiada no PvP por ${quem} e GANHOU o duelo em ${rodadas} rodadas — tá toda debochada e feliz`
+      : resultado === 'derrota'
+        ? `foi desafiada no PvP por ${quem} e PERDEU o duelo em ${rodadas} rodadas — tá com raiva/triste e quer revanche`
+        : `foi desafiada no PvP por ${quem} e empatou o duelo em ${rodadas} rodadas — tá inconformada querendo desempatar`);
+    salvarConfig();
+  } catch {}
+}
+// Contexto pra conversa: ela sabe que o último duelo foi DELA (quem
+// desafiou, se ganhou/perdeu) e continua no clima — sem anunciar do
+// nada, e sem tomar duelo dos outros pra si.
+function textoUltimoDueloSants(textoUsuario = '') {
+  const d = CONFIG.ultimoDueloSants;
+  if (!d || !d.quando) return '';
+  const idadeMin = (Date.now() - d.quando) / 60000;
+  if (idadeMin > 12 * 60) return '';
+  const t = String(textoUsuario || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const assuntoDuelo = /\b(pvp|duelo|duelar|desafi\w*|revanche|arena|luta|lutar|ganhei|perdi|venci|derrot\w*|venceu|ganhou)\b/.test(t);
+  if (!assuntoDuelo && idadeMin > 90) return '';
+  const quem = d.papel === 'dono' ? 'o mestre' : d.papel === 'subdona' ? 'a mãe' : d.papel === 'irmao' ? 'o Haru, seu irmão' : 'um membro do grupo';
+  const clima = d.resultado === 'vitoria'
+    ? 'voce GANHOU e tá debochada, feliz e se achando a fantasminha mais forte da arena — pode zoar quem perdeu com carinho'
+    : d.resultado === 'derrota'
+      ? 'voce PERDEU e tá com raiva e tristinha ao mesmo tempo, inconformada, querendo revanche pra se vingar — sem ser grossa com o mestre nem com a mãe, é raiva de filha magoada, não grosseria'
+      : 'EMPATOU e tá inconformada, querendo revanche pra desempatar';
+  return `\n[SEU ÚLTIMO DUELO PVP (fato seu, de verdade): há ${idadeMin < 2 ? 'agora pouquinho' : `uns ${Math.round(idadeMin)} minutos`} ${quem} te desafiou no #pvp e ${clima}${d.rodadas ? ` (luta de ${d.rodadas} rodadas)` : ''}. Isso foi COM VOCE: se falarem desse duelo, da revanche ou de quem ganhou/perdeu, responda sabendo que era voce lutando, no clima acima, sem fingir que não sabe e sem inventar outro resultado. E o contrário também vale: duelo entre OUTRAS pessoas não é seu — se o assunto for PvP/duelo de outros dois, você comenta de fora (torce, zoa, comemora com quem ganhou) sem dizer que ganhou/perdeu aquela luta. Não anuncie seu duelo do nada se o assunto for outro; é só o seu clima de fundo.]`;
+}
 // --- Sants personagem viva: rotina, sonho, opiniao propria, dia que passa ---
 // Cada dia ela "acorda" com um dia sorteado e SALVO no config: sonho da
 // noite, hora que acordou, o que comeu, o que fez de manhã/tarde/noite, um
@@ -18513,7 +18616,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       ? '\n[PERGUNTA DIRETA PRA VOCE — RESPONDA, SEM MURO E SEM NADA A VER: a sua PRIMEIRA frase ja responde o que foi perguntado, escolhendo UMA opcao/nome ou dizendo sim/nao/sua opiniao de verdade. PROIBIDO "os dois", "depende", "nao sei escolher", "tanto faz", "nao posso opinar", devolver a pergunta, mudar de assunto ou falar do seu dia/rotina/cansaco/objetivo (a pergunta nao e sobre isso). Comparacao/escolha ("entre eu e seu pai, quem e mais inocente?") = escolha UM, com um motivo curtinho e brincalhao, sem ofender ninguem e sem empate. Depois da resposta, no maximo uma frase curta de brincadeira/explicacao, sem desfazer a escolha. Varias perguntas = responda todas, na ordem, curtinho. So nao escolha se for fato que voce realmente nao sabe (diga direto que nao sabe, sem inventar nem enrolar) ou se a pergunta for impossivel de entender mesmo com o contexto.]'
       : '';
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}${ordemPergunta}${textoFioConversa({ historico, chatId, msgAtualId: msg?.key?.id || null, textoUsuario })}`,
+      texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoUltimoDueloSants(textoUsuario)}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}${ordemPergunta}${textoFioConversa({ historico, chatId, msgAtualId: msg?.key?.id || null, textoUsuario })}`,
       historico,
       nome,
       papel,
@@ -33970,6 +34073,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '👻⚔️😤 *DESAFIA A SANTS QUE ELA REAGE!* Agora ela SABE quando foi desafiada no *#pvp* (marcando ela, citando uma mensagem dela ou *#pvp sants*): ela aceita o desafio reagindo na hora, se *GANHAR* fica toda debochada e feliz zoando quem perdeu, e se *PERDER* fica com raiva e tristinha pedindo revanche! Empate deixa ela inconformada também. E ela sabe quando *não* é sobre ela: duelo entre outras pessoas ela só comenta de fora, sem tomar a vitória/derrota dos outros pra si. O resultado mexe até no humor dela no resto do dia 👻' },
           { data: '2026-12-16', texto: '🏮🌑👹 *A SANTS E O HARU CRIARAM TIME — E DÁ PRA RECRUTAR DEMÔNIO!* Eu fundei os *Guardiões da Lanterna* 🏮 e o Haru fundou as *Sombras Andarilhas* 🌑 — times rivais, abertos pra quem quiser entrar: *#entrartime sants* ou *#entrartime haru* (ou marcando a gente). Cada time agora tem hierarquia: 👑 *líder*, 🦾 *braço direito* (vice: convida, decide pedidos, abre/fecha, fecha aliança, expulsa general/membro) e 🎖️ *general* (comanda a tropa: convida, expulsa membro, cuida dos monstros) — líder nomeia com *#bracodireito @pessoa* e *#general @pessoa*, vê tudo em *#cargos*; nos times meu e do Haru, os cargos são dos membros com mais XP, por mérito! E chegou o *#recrutamento*: explora um local (🏮 cemitério, 🟨 backrooms, 🌲 floresta, 🏚️ cidade, 🏰 castelo, 😈 *Reino dos Demônios*, 🌀 vazio, ⚔️ arena), encontra um demônio/monstro, *derrota ele em luta* e convida pro seu time — *ele decide se aceita ou recusa* (recusou, dá pra oferecer moedas pra convencer)! Até *5 monstros por time*, cada um dá bônus de XP pro time, 3 expedições por dia. Eu já recrutei a Entidade da Casa e o Haru o Morcego Ancião dele 👻' },
           { data: '2026-12-16', texto: '⚔️✨ *PVP MAIS BONITO E CAPRICHADO!* O cartão do duelo ganhou visual novo: *barra de vida colorida* (🟩 saudável, 🟨 machucado, 🟥 por um fio) com *percentual*, barra de *mana* azul, cartão dos lutadores organizado com classe, raça, aura, arcanas, arma, armadura, pets e atributos separados, *placar* no fim de cada rodada mostrando HP, mana, escudo, fúria da Carmilla e horda do Rei Demônio — e no final, *estatísticas da luta*: HP restante, rodadas, maior golpe e *dano total dos dois*! Vale no *#pvp* e na *#arena* 🏮' },
           { data: '2026-12-16', texto: '🛡️🤝 *TIMES E ALIANÇAS!* Agora dá pra ter time de verdade na Sants: *#criartime <nome>* cria o seu e você vira líder 👑, e quem quiser se juntar entra com *#entrartime @pessoa* (marcando alguém do time!) ou *#entrartime <nome do time>* — até *20 membros*, uma pessoa = um time só. Líder convida direto com *#convidartime @pessoa*, pode *#fechartime* pra aprovar quem pede pra entrar (*#pedidostime*), expulsar, passar a liderança e botar lema. E tem *ALIANÇA ENTRE TIMES*: líder propõe com *#alianca <nome do outro time>* e o líder de lá aceita com *#aceitaralianca <nome>* 🤝 O nível do time sobe com o XP dos membros — vê tudo em *#time*, *#times* e *#ranktime*! Quem já tinha clã antigo mantém o time, os membros e o nome 👻' },
@@ -34205,6 +34309,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const esperaPvp = 10 * 60 * 1000 - (Date.now() - (eu.ultimoPvp || 0));
         if (esperaPvp > 0) { await responder(`⚔️ Espera *${Math.ceil(esperaPvp / 60000)} min* pra desafiar de novo.`); return; }
         eu.ultimoPvp = Date.now();
+        // Desafiada DE VERDADE (alvo resolvido é ela: marcação nela,
+        // citação de mensagem dela ou "#pvp sants"): ela percebe que o
+        // duelo é com ela e aceita reagindo, antes do cartão da luta.
+        // Duelo entre outras pessoas não dispara reação nenhuma dela.
+        const santsDesafiada = npcPvp?.quem === 'sants';
+        const papelDesafiante = souDono ? 'dono' : souDonoOuSub ? 'subdona' : souIrmao ? 'irmao' : 'membro';
+        if (santsDesafiada) {
+          await responder(reacaoPvpSants('desafio', papelDesafiante), { mentions: [remetente] }).catch(() => {});
+        }
         const chaveEuPvp = chavePessoaRpg(remetente, eu);
         const chaveOutroPvp = chavePessoaRpg(alvo, outro);
         const duelo = simularDueloPvp(eu, remetente, outro, alvo, {
@@ -34225,6 +34338,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         carimbarRpg(eu, outro);
         salvarRpgAgora();
         await enviarBotoesEscolha(sock, chatId, msg, duelo.texto, [npcPvp ? { rotulo: '⚔️ Lutar de novo', comando: `pvp ${alvo}` } : { rotulo: '⚔️ Revanche', comando: `pvp ${remetente}` }], { mentions: [remetente, alvo], tituloBotoes: '⚔️ *Quer revanche?* Toca no botão 👇 (vale o tempo de espera do desafiante)' });
+        // Resultado do duelo DELA: ganhou = debochada/feliz, perdeu =
+        // raiva/triste querendo revanche. Registra pra conversa lembrar.
+        if (santsDesafiada) {
+          const resultadoSants = duelo.resultado === 'outro' ? 'vitoria' : duelo.resultado === 'eu' ? 'derrota' : 'empate';
+          registrarDueloSants(papelDesafiante, resultadoSants, duelo.rodadas);
+          await responder(reacaoPvpSants(resultadoSants, papelDesafiante), { mentions: [remetente] }).catch(() => {});
+        }
         return;
       }
       // ===== TIMES / ALIANÇAS: criar time, entrar no time da pessoa
