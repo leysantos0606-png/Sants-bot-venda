@@ -4546,6 +4546,19 @@ function chefeDia(jog) {
   jog.chefeDia.usados = Math.max(0, Math.min(LIMITE_CHEFE_DIA, Math.floor(Number(jog.chefeDia.usados) || 0)));
   return jog.chefeDia;
 }
+// #dupla (dungeon em dupla): 2 entradas por dia por pessoa, premio
+// 100% na 1a e 50% na 2a (anti-farm). Conta pros DOIS ao comecar a
+// dungeon (aceitar o convite); sair/morrer/expirar nao devolve.
+const LIMITE_DUPLA_DIA = 2;
+const FATOR_PREMIO_DUPLA = [1, 0.5];
+function duplaDia(jog) {
+  const hoje = dataHojeAnomalia();
+  if (!jog.duplaDia || jog.duplaDia.dia !== hoje || !Number.isFinite(Number(jog.duplaDia.usados))) {
+    jog.duplaDia = { dia: hoje, usados: 0 };
+  }
+  jog.duplaDia.usados = Math.max(0, Math.min(LIMITE_DUPLA_DIA, Math.floor(Number(jog.duplaDia.usados) || 0)));
+  return jog.duplaDia;
+}
 // Escala do chefe pelo nivel do jogador (Lucas nv40, 16/12/2026: chefe
 // de 117 HP "sem graca" e chefes absurdamente fracos). A tabela vai so
 // ate o nivel 13 e a escala linear antiga (+15% HP/+10% dano por nivel
@@ -7057,6 +7070,771 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
     jogo.processando = false;
   }
 }
+// ===== #dupla — DUNGEON EM DUPLA com raridades (pedido do Lucas) =====
+// Dois jogadores juntos exploram uma dungeon sorteada por RARIDADE
+// (nivel da dungeon 1-6: comum -> mitica). Quanto maior o nivel/raridade,
+// mais salas, monstros/chefe mais fortes e loot/recursos melhores (moedas,
+// Gold, XP, tesouro final e chance de drop de equipamento drop-only).
+// A dificuldade tambem escala com o nivel medio da dupla (gerarInimigoOnda
+// + escalaMasmorra), entao nivel alto nao passeia nem na comum — e a
+// mitica nivel 6 e parede de verdade com recompensa a altura.
+// Turnos manuais alternados com botoes (golpe forte/rapido/defender);
+// build real dos dois (classe/raca/pets/arcanas/aura/equipamento/mana)
+// reusando os helpers do #chefe/#ondas. SINCRONIA: se os dois atacam na
+// mesma rodada, o segundo golpe ganha +15%. Defender protege o parceiro
+// com escudo tambem. Um cai, o outro continua; descanso levanta o caido.
+// Anti-farm: 2 entradas/dia por pessoa, premio 100% na 1a e 50% na 2a,
+// conta pros DOIS ao comecar. Loot acumula e divide igual no fim: sair
+// leva tudo, os dois caindo leva metade. Estado persiste em
+// pendentes.json (sem sock/timer/jog — reidrata no load e no reconnect).
+const duplaPorGrupo = new Map();
+const TEMPO_TURNO_DUPLA_MS = 90000;
+const MAX_RODADAS_SALA_DUPLA = 30;
+const RARIDADES_DUNGEON_DUPLA = [
+  { id: 'comum', nivel: 1, nome: 'Comum', emoji: '⚪', chance: 40, salas: 6, hp: 0.85, dano: 0.85, loot: 1, gold: 1, xp: 1, dropEquip: 0, tesouro: 6000, tesouroGold: 300 },
+  { id: 'incomum', nivel: 2, nome: 'Incomum', emoji: '🟢', chance: 27, salas: 7, hp: 1.15, dano: 1.08, loot: 1.35, gold: 1.4, xp: 1.2, dropEquip: 0.05, tesouro: 10000, tesouroGold: 600 },
+  { id: 'rara', nivel: 3, nome: 'Rara', emoji: '🔵', chance: 17, salas: 8, hp: 1.75, dano: 1.45, loot: 1.9, gold: 2.1, xp: 1.5, dropEquip: 0.12, tesouro: 14000, tesouroGold: 1200 },
+  { id: 'epica', nivel: 4, nome: 'Épica', emoji: '🟣', chance: 10, salas: 8, hp: 2.0, dano: 1.5, loot: 2.8, gold: 3.4, xp: 1.9, dropEquip: 0.22, tesouro: 24000, tesouroGold: 2400 },
+  { id: 'lendaria', nivel: 5, nome: 'Lendária', emoji: '🟡', chance: 5, salas: 9, hp: 2.05, dano: 1.55, loot: 4.2, gold: 5.5, xp: 2.5, dropEquip: 0.4, tesouro: 60000, tesouroGold: 5000 },
+  { id: 'mitica', nivel: 6, nome: 'Mítica', emoji: '🌌', chance: 1, salas: 10, hp: 2.3, dano: 1.6, loot: 6.5, gold: 9, xp: 3.4, dropEquip: 0.65, tesouro: 120000, tesouroGold: 12000 },
+];
+function sortearRaridadeDungeonDupla() {
+  let r = Math.random() * 100;
+  for (const rar of RARIDADES_DUNGEON_DUPLA) { r -= rar.chance; if (r < 0) return rar; }
+  return RARIDADES_DUNGEON_DUPLA[0];
+}
+function raridadeDungeonDupla(jogo) {
+  return RARIDADES_DUNGEON_DUPLA.find((r) => r.id === jogo?.raridadeId) || RARIDADES_DUNGEON_DUPLA[0];
+}
+function planoDungeonDupla(rar) {
+  // Elite no meio, chefe final na ultima, evento (bau/fonte) nas salas
+  // 3 e 6 quando cabem sem atropelar elite/final.
+  const plano = Array.from({ length: rar.salas }, () => 'luta');
+  plano[rar.salas - 1] = 'chefe';
+  plano[Math.floor(rar.salas * 0.6)] = 'elite';
+  let eventos = 0;
+  for (const salaEvento of [3, 6, 7]) {
+    if (eventos >= 2) break;
+    if (salaEvento < rar.salas && plano[salaEvento - 1] === 'luta') { plano[salaEvento - 1] = 'evento'; eventos++; }
+  }
+  return plano;
+}
+function vivosDupla(jogo) { return (jogo.lutadores || []).filter((l) => l.hp > 0); }
+function lutadorDaVezDupla(jogo) {
+  const vivos = vivosDupla(jogo);
+  if (!vivos.length) return null;
+  let lut = jogo.lutadores[jogo.vezIdx % jogo.lutadores.length];
+  if (!lut || lut.hp <= 0) lut = vivos[0];
+  return lut;
+}
+function parceiroDupla(jogo, lut) { return jogo.lutadores.find((l) => l !== lut) || null; }
+function mesmoLutadorDupla(lut, remetente, remetenteAlt) {
+  return !!lut && (lut.ids || [lut.jid]).some((id) => id === remetente || (remetenteAlt && id === remetenteAlt));
+}
+function gerarInimigoDupla(jogo, sala) {
+  const rar = raridadeDungeonDupla(jogo);
+  const nivel = Math.max(1, jogo.nivelMedio || 1);
+  const tipo = jogo.plano[sala - 1];
+  const ehChefe = tipo === 'elite' || tipo === 'chefe';
+  // Base do motor das ondas/masmorra (escala com o nivel medio da dupla):
+  // elite usa o chefao da onda 5, final o da onda 10, comum a propria sala.
+  // Raridade tambem sobe o NIVEL efetivo do monstro (mitica = +10 niveis
+  // em dupla de nivel baixo, amortecido em nivel alto onde a escala
+  // quadratica do chefe ja pesa): dungeon nivel 6 nao e passeio pra
+  // ninguem, em nenhum nivel de jogador.
+  const bonusNivelRaridade = Math.round((rar.nivel - 1) * 2.5 * (nivel < 25 ? 1 : nivel < 40 ? 0.4 : 0.15));
+  const ini = gerarInimigoOnda(ehChefe ? (tipo === 'chefe' ? 10 : 5) : sala, nivel + bonusNivelRaridade, jogo.chefesUsados, jogo.lutadores[0]?.jog || null);
+  if (ehChefe && !jogo.chefesUsados.includes(ini.nome)) jogo.chefesUsados.push(ini.nome);
+  if (!ehChefe) {
+    const tema = TEMAS_MASMORRA.find((t) => t.id === jogo.temaId) || TEMAS_MASMORRA[0];
+    const ordem = Array.isArray(jogo.monstrosOrdem) && jogo.monstrosOrdem.length ? jogo.monstrosOrdem : tema.monstros;
+    ini.nome = ordem[(sala - 1) % ordem.length];
+  }
+  const esc = escalaMasmorra(nivel, ehChefe);
+  // Dois jogadores batendo: HP ~1,7x o solo, vezes o multiplicador da
+  // raridade (nivel da dungeon). O dano do monstro e ~0,75x o solo
+  // porque ele revida em CADA acao (duas vezes por rodada da dupla);
+  // a raridade empurra esse dano de volta pra cima nos niveis altos.
+  const multHp = 1.7 * rar.hp * (ehChefe ? esc.hp : 1 + (esc.hp - 1) * 0.35);
+  ini.hp = ini.hpMax = Math.max(10, Math.round(ini.hpMax * multHp));
+  if (ini.escudo > 0) ini.escudo = Math.round(ini.escudo * multHp);
+  ini.danoMin = Math.max(1, Math.round(ini.danoMin * (ehChefe ? esc.dano : 1 + (esc.dano - 1) * 0.35) * rar.dano * 0.75));
+  ini.danoMax = Math.max(ini.danoMin + 1, Math.round(ini.danoMax * (ehChefe ? esc.dano : 1 + (esc.dano - 1) * 0.35) * rar.dano * 0.75));
+  ini.nivel = nivel + (tipo === 'chefe' ? 4 : tipo === 'elite' ? 2 : 0);
+  ini.premioMoedas = Math.round(ini.premioMoedas * (ehChefe ? 1.25 : 1.15) * (1 + (esc.moedas - 1) * 0.4) * rar.loot);
+  ini.premioGold = Math.round((ini.premioGold || 0) * (ehChefe ? 1.25 : 1) * (1 + (esc.gold - 1) * 0.4) * rar.gold);
+  ini.premioXp = Math.round(ini.premioXp * esc.xp * rar.xp);
+  ini.premioPetXp = Math.round(ini.premioPetXp * esc.xp * rar.xp);
+  ini.elite = tipo === 'elite';
+  ini.chefeFinal = tipo === 'chefe';
+  return ini;
+}
+function linhasEstadoDupla(jogo) {
+  const rar = raridadeDungeonDupla(jogo);
+  const tema = TEMAS_MASMORRA.find((t) => t.id === jogo.temaId) || TEMAS_MASMORRA[0];
+  const linhas = [
+    `┃ ${rar.emoji} *DUNGEON ${rar.nome.toUpperCase()} — NÍVEL ${rar.nivel}/6* · ${tema.nome}`,
+    `┃ 🚪 Salas: *${jogo.salasLimpas}/${rar.salas}* ${'▰'.repeat(jogo.salasLimpas)}${'▱'.repeat(Math.max(0, rar.salas - jogo.salasLimpas))} · 🎒 Loot: 🪙 *${jogo.acumuladoMoedas.toLocaleString('pt-BR')}*${jogo.acumuladoGold ? ` + 🌟 *${jogo.acumuladoGold} Gold*` : ''} (divide igual) · 😴 Descansos: *${jogo.descansos}*`,
+  ];
+  for (const lut of jogo.lutadores) {
+    linhas.push(lut.hp > 0
+      ? `┃ ${lut.canto} ${lut.rotulo} — ❤️ *${Math.max(0, Math.round(lut.hp))}/${lut.hpMax}* ${barraHpPvp(lut.hp, lut.hpMax)}${Number.isFinite(lut.estado?.manaJog) ? ` · 🔵 *${Math.floor(lut.estado.manaJog)}/${lut.estado.manaMax}*` : ''}`
+      : `┃ ${lut.canto} ${lut.rotulo} — 💀 *CAÍDO* (descanso levanta com 25% do HP)`);
+  }
+  if (jogo.fase === 'luta' && jogo.inimigo) {
+    const ini = jogo.inimigo;
+    linhas.push(`┃ ${ini.chefeFinal ? '👹 *CHEFE FINAL*' : ini.elite ? '⚔️ *ELITE*' : '👾 *SALA ' + jogo.salaAtual + '*'}: ${ini.nome} (nível ~${ini.nivel}) — 💀 HP *${Math.max(0, ini.hp)}/${ini.hpMax}*${ini.escudo > 0 ? ` · 🌑 Escudo *${ini.escudo}*` : ''} · 💥 Dano *${ini.danoMin}-${ini.danoMax}*`);
+    linhas.push(`┃ 👹 *Habilidade:* ${ini.chefe ? textoHabilidadesChefe(ini) : `${HABILIDADES_CHEFE[habilidadeMonstroOnda(ini.nome)]?.nome || '—'}`}`);
+  } else if (jogo.fase === 'evento' && jogo.evento) {
+    linhas.push(`┃ ✨ *SALA ${jogo.salaAtual}* — ${jogo.evento.titulo}: ${jogo.evento.desc}`);
+  } else if (jogo.fase === 'entre') {
+    const prox = jogo.salasLimpas + 1;
+    const tipoProx = jogo.plano[prox - 1];
+    linhas.push(`┃ 🚪 Próxima: *sala ${prox}/${rar.salas}*${tipoProx === 'chefe' ? ' — 👹 *o CHEFE FINAL espera a dupla!*' : tipoProx === 'elite' ? ' — ⚔️ *um ELITE guarda essa sala!*' : tipoProx === 'evento' ? ' — ✨ *algo brilha lá dentro...*' : ''}`);
+  }
+  return linhas;
+}
+function opcoesAcaoDupla(jogo) {
+  if (jogo.fase === 'luta') return [
+    { rotulo: '💥 Golpe forte', comando: 'dupla forte', descricao: '+45% de dano, 75% de acerto' },
+    { rotulo: '🗡️ Golpe rápido', comando: 'dupla rapido', descricao: 'Dano menor, +25% de crítico' },
+    { rotulo: '🛡️ Defender', comando: 'dupla defender', descricao: 'Escudo em você e no parceiro + cura' },
+  ];
+  if (jogo.fase === 'evento') return [
+    { rotulo: jogo.evento?.rotulo1?.replace(/^1 /, '✨ ') || '✨ Investigar', comando: 'dupla investigar' },
+    { rotulo: '🚶 Deixar e seguir', comando: 'dupla deixar' },
+    { rotulo: '🏃 Sair c/ loot', comando: 'dupla sair' },
+  ];
+  return [
+    { rotulo: '🚪 Avançar', comando: 'dupla avancar' },
+    { rotulo: `😴 Descansar (${jogo.descansos})`, comando: 'dupla descansar', descricao: 'Cura os dois 25% e levanta o caído' },
+    { rotulo: '🏃 Sair c/ loot', comando: 'dupla sair' },
+  ];
+}
+function limparTimerDupla(jogo) {
+  if (jogo.timer) clearTimeout(jogo.timer);
+  jogo.timer = null;
+}
+function armarTimerDupla(jogo) {
+  limparTimerDupla(jogo);
+  if (!jogo.sock || jogo.fase === 'lobby' || jogo.fase === 'fim') return;
+  const turnoMarcado = jogo.turnoSeq;
+  jogo.timer = setTimeout(() => {
+    if (duplaPorGrupo.get(jogo.chatId) !== jogo || jogo.turnoSeq !== turnoMarcado || jogo.processando) return;
+    const vez = lutadorDaVezDupla(jogo);
+    if (!vez) return;
+    const acaoAuto = jogo.fase === 'luta' ? 'atacar' : jogo.fase === 'evento' ? 'deixar' : 'avancar';
+    executarAcaoDupla(jogo, vez, acaoAuto, { automatico: true }).catch((e) => console.error('Dupla automática falhou:', e?.message || e));
+  }, TEMPO_TURNO_DUPLA_MS);
+  if (jogo.timer.unref) jogo.timer.unref();
+}
+async function enviarVezDupla(jogo, texto, msg = null) {
+  const vez = lutadorDaVezDupla(jogo);
+  if (!vez || !jogo.sock) return;
+  await enviarBotoesEscolha(jogo.sock, jogo.chatId, msg, texto, opcoesAcaoDupla(jogo), {
+    mentions: jogo.lutadores.map((l) => l.jid),
+    donos: vez.ids,
+    tituloBotoes: `👥 Vez de ${vez.canto} ${vez.rotulo} — escolhe a ação 👇`,
+  });
+  armarTimerDupla(jogo);
+}
+// Campos do CHEFE compartilhados pelos dois (habilidades/minions/dot do
+// chefe): copia pro estado de quem age antes e devolve depois, senao cada
+// jogador teria um chefe paralelo (minions duplicados, plunder quebrado).
+const CAMPOS_CHEFE_DUPLA = ['habilidades', 'minionsHp', 'minionsQtd', 'chefeDot', 'chefeFraco', 'chefePerdeTurno', 'furiaAvisada', 'turno'];
+function puxarHabChefeDupla(jogo, lut) {
+  for (const c of CAMPOS_CHEFE_DUPLA) lut.estado[c] = jogo.habBoss[c];
+}
+function devolverHabChefeDupla(jogo, lut) {
+  for (const c of CAMPOS_CHEFE_DUPLA) jogo.habBoss[c] = lut.estado[c];
+}
+function novaSalaDupla(jogo) {
+  jogo.salaAtual = jogo.salasLimpas + 1;
+  jogo.rodadaSala = 0;
+  jogo.ataquesRodada = [];
+  const tipo = jogo.plano[jogo.salaAtual - 1];
+  if (tipo === 'evento') {
+    jogo.fase = 'evento';
+    jogo.evento = gerarEventoMasmorra({ temaId: jogo.temaId }, jogo.salaAtual);
+    jogo.inimigo = null;
+  } else {
+    jogo.fase = 'luta';
+    jogo.evento = null;
+    jogo.inimigo = gerarInimigoDupla(jogo, jogo.salaAtual);
+    jogo.habBoss = novoEstadoHabChefe(jogo.inimigo.chefe ? jogo.inimigo : { nome: jogo.inimigo.nome });
+    if (!jogo.inimigo.chefe) jogo.habBoss.habilidades = [habilidadeMonstroOnda(jogo.inimigo.nome)];
+    for (const lut of jogo.lutadores) {
+      lut.estado.plunder = null; lut.estado.plunderRecarga = 0;
+      lut.estado.sangramentoClasse = [];
+      lut.estado.furiaDragaoRodadas = 0; lut.estado.furiaDragaoValor = 0;
+      lut.estado.sombrasInvocadas = false;
+    }
+  }
+}
+function avancarVezDupla(jogo) {
+  // Alterna entre os vivos; rodada fecha quando os dois vivos agiram.
+  const vivos = vivosDupla(jogo);
+  if (!vivos.length) return;
+  const atual = jogo.lutadores[jogo.vezIdx % jogo.lutadores.length];
+  const outro = parceiroDupla(jogo, atual);
+  if (outro && outro.hp > 0 && vivos.length > 1) jogo.vezIdx = jogo.lutadores.indexOf(outro);
+  else jogo.vezIdx = jogo.lutadores.indexOf(vivos[0]);
+  jogo.turnoSeq++;
+  jogo.ts = Date.now();
+}
+async function encerrarDupla(jogo, linhas, motivo) {
+  // motivo: 'zerou' | 'saiu' | 'caiu' | 'expirou' | 'cancelou'
+  if (jogo.fase === 'fim') return;
+  jogo.fase = 'fim';
+  limparTimerDupla(jogo);
+  duplaPorGrupo.delete(jogo.chatId);
+  const rar = raridadeDungeonDupla(jogo);
+  if (motivo === 'cancelou') {
+    salvarPendentes();
+    if (jogo.sock) await jogo.sock.sendMessage(jogo.chatId, { text: [...linhas, '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛'].join('\n'), mentions: jogo.lutadores.map((l) => l.jid) }).catch(() => {});
+    return;
+  }
+  const fracao = motivo === 'caiu' ? 0.5 : 1;
+  let tesouroMoedas = 0; let tesouroGold = 0;
+  if (motivo === 'zerou') {
+    const nivelMedio = Math.max(1, jogo.nivelMedio || 1);
+    tesouroMoedas = Math.round((rar.tesouro + nivelMedio * 100 * rar.loot));
+    tesouroGold = Math.round(rar.tesouroGold * (1 + Math.max(0, nivelMedio - 10) * 0.015));
+    jogo.acumuladoMoedas += tesouroMoedas;
+    jogo.acumuladoGold += tesouroGold;
+  }
+  const totalMoedas = Math.floor(jogo.acumuladoMoedas * fracao);
+  const totalGold = Math.floor(jogo.acumuladoGold * fracao);
+  const linhasPremio = [];
+  for (const lut of jogo.lutadores) {
+    const jog = lut.jog;
+    const fator = lut.fatorPremio ?? 1;
+    const moedas = Math.floor((totalMoedas / 2) * fator);
+    const gold = Math.floor((totalGold / 2) * fator);
+    jog.moedas = (jog.moedas || 0) + moedas;
+    jog.gold = (jog.gold || 0) + gold;
+    somarCotaAnomalia(jog, moedas);
+    jog.duplaRecorde = Math.max(jog.duplaRecorde || 0, jogo.salasLimpas);
+    jog.duplasFeitas = (jog.duplasFeitas || 0) + 1;
+    if (motivo === 'zerou') {
+      jog.duplasZeradas = (jog.duplasZeradas || 0) + 1;
+      if (!Array.isArray(jog.titulos)) jog.titulos = [];
+      const titulo = rar.nivel >= 5 ? `👥🏆 Lenda da Dungeon ${rar.nome}` : '👥 Explorador em Dupla';
+      if (!jog.titulos.includes(titulo)) jog.titulos.push(titulo);
+      lut.tituloGanho = titulo;
+    }
+    sincronizarManaJogador(jog, lut.estado);
+    linhasPremio.push(`┃ ${lut.canto} ${lut.rotulo}: 🪙 *+${moedas.toLocaleString('pt-BR')} moedas*${gold ? ` + 🌟 *${gold} Gold*` : ''}${fator < 1 ? ` (2ª dungeon de hoje, prêmio ${Math.round(fator * 100)}%)` : ''} · ⭐ XP ganho: *${lut.xpGanho || 0}*${lut.tituloGanho ? ` · 👑 *${lut.tituloGanho}*` : ''}`);
+    // Drop de equipamento da dungeon: chance pela raridade, so zerando,
+    // um rolo por jogador (equipamento drop-only que ainda nao tem).
+    if (motivo === 'zerou' && rar.dropEquip > 0 && Math.random() < rar.dropEquip) {
+      if (!jog.inventario) jog.inventario = {};
+      const pool = Object.entries(LOJA_RPG).filter(([id, it]) => it.dropOnly && !(jog.inventario[id] > 0));
+      if (!pool.length) {
+        jog.moedas = (jog.moedas || 0) + 10000;
+        linhasPremio.push(`┃ ⚔️ ${lut.rotulo} já tem TODOS os equipamentos de drop — o drop virou *10.000 moedas*!`);
+      } else {
+        const [idEquip, equip] = sortearPorRaridade(pool, ([, it]) => it.raridade);
+        jog.inventario[idEquip] = (jog.inventario[idEquip] || 0) + 1;
+        const rotuloRaridade = { raro: 'RARO', epico: 'ÉPICO', lendario: 'LENDÁRIO', mitico: 'MÍTICO' }[equip.raridade] || 'RARO';
+        linhasPremio.push(`┃ ⚔️ *DROP DA DUNGEON ${rar.nome.toUpperCase()}!* ${lut.rotulo} achou um equipamento ${rotuloRaridade}: *${equip.emoji} ${equip.nome}*! Equipa com #equipar ${equip.nome.toLowerCase()}`);
+      }
+    }
+  }
+  carimbarRpg(...jogo.lutadores.map((l) => l.jog));
+  salvarRpgAgora();
+  salvarPendentes();
+  const cabecalho = motivo === 'zerou'
+    ? `┃ 🏆👥 *DUNGEON ${rar.nome.toUpperCase()} (NÍVEL ${rar.nivel}) ZERADA EM DUPLA!* 🏆`
+    : motivo === 'caiu'
+      ? '┃ 💀 *A DUPLA CAIU NA DUNGEON...* 💀'
+      : motivo === 'expirou'
+        ? '┃ ⏰ *A DUNGEON EXPULSOU A DUPLA* (tempo sem responder) — saiu com o loot inteiro!'
+        : '┃ 🏃 *A DUPLA SAIU DA DUNGEON COM O LOOT!*';
+  const texto = [
+    '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
+    cabecalho,
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    ...linhas,
+    `┃ 🚪 Salas limpas: *${jogo.salasLimpas}/${rar.salas}*${motivo === 'zerou' ? ` · 🎁 Tesouro final: 🪙 *${tesouroMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${tesouroGold} Gold*` : ''}${motivo === 'caiu' ? ' · perderam *metade do loot* (saldos intactos)' : ''}`,
+    ...linhasPremio,
+    `┃ 👥 De novo: *${PREFIXO}dupla @parceiro* (${LIMITE_DUPLA_DIA} dungeons por dia por pessoa)`,
+    '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
+  ].join('\n');
+  if (jogo.sock) await jogo.sock.sendMessage(jogo.chatId, { text: texto, mentions: jogo.lutadores.map((l) => l.jid) }).catch(() => {});
+}
+async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
+  if (jogo.processando || jogo.fase === 'fim' || jogo.fase === 'lobby') return false;
+  jogo.processando = true;
+  limparTimerDupla(jogo);
+  try {
+    const rar = raridadeDungeonDupla(jogo);
+    const parceiro = parceiroDupla(jogo, lut);
+    const linhas = [];
+    if (opcoes.automatico) linhas.push(`┃ ⏱️ ${lut.rotulo} demorou — a Sants agiu no automático!`);
+    // ===== Entre salas / evento =====
+    if (jogo.fase === 'entre' || jogo.fase === 'evento') {
+      if (acao === 'sair') {
+        await encerrarDupla(jogo, [`┃ 🏃 ${lut.rotulo} chamou a retirada e a dupla saiu junta.`], 'saiu');
+        return true;
+      }
+      if (jogo.fase === 'entre' && acao === 'descansar') {
+        if (jogo.descansos <= 0) {
+          linhas.push('┃ 😴 *Sem descansos sobrando!* A dungeon não deixa dormir de novo...');
+          await enviarVezDupla(jogo, ['┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓', ...linhas, ...linhasEstadoDupla(jogo), '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛'].join('\n'));
+          return true;
+        }
+        jogo.descansos--;
+        for (const l of jogo.lutadores) {
+          if (l.hp <= 0) {
+            l.hp = Math.round(l.hpMax * 0.25);
+            linhas.push(`┃ 💚 ${l.canto} ${l.rotulo} *levantou* do descanso com *${l.hp} HP*!`);
+          } else {
+            const cura = Math.round(l.hpMax * 0.25);
+            l.hp = Math.min(l.hpMax, l.hp + cura);
+            linhas.push(`┃ 😴 ${l.canto} ${l.rotulo} descansou: *+${cura} HP* (${Math.round(l.hp)}/${l.hpMax})`);
+          }
+          restaurarManaEstado(l.jog, l.estado, 0.4);
+        }
+        avancarVezDupla(jogo);
+        salvarPendentes();
+        await enviarVezDupla(jogo, ['┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓', ...linhas, ...linhasEstadoDupla(jogo), '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛'].join('\n'));
+        return true;
+      }
+      if (jogo.fase === 'evento' && acao === 'investigar') {
+        const ev = jogo.evento;
+        if (ev.tipo === 'fonte') {
+          if (Math.random() < 0.7) {
+            for (const l of vivosDupla(jogo)) l.hp = Math.min(l.hpMax, l.hp + Math.round(l.hpMax * 0.3));
+            linhas.push(`┃ ⛲ ${lut.rotulo} bebeu da fonte e chamou o parceiro: *os dois curaram 30% do HP*!`);
+          } else {
+            const perda = Math.round(lut.hpMax * 0.05);
+            lut.hp = Math.max(1, lut.hp - perda);
+            linhas.push(`┃ 🤢 A fonte era venenosa! ${lut.rotulo} passou mal: *-${perda} HP* (não mata).`);
+          }
+        } else if (Math.random() < 0.15) {
+          // Mimic: vira luta com premio dobrado.
+          jogo.salasLimpas++; // a sala do evento conta, o mimic e o preco
+          novaSalaDupla(jogo);
+          // Sobrescreve a sala recem-gerada pelo mimic na sala do evento:
+          jogo.salaAtual = ev.sala;
+          jogo.fase = 'luta'; jogo.evento = null;
+          const nivel = Math.max(1, jogo.nivelMedio || 1);
+          const ini = gerarInimigoOnda(ev.sala, nivel, [], lut.jog);
+          ini.nome = '🎁👹 MIMIC — o baú tinha dentes!';
+          ini.chefe = true; ini.elite = true;
+          ini.hp = ini.hpMax = Math.round(ini.hpMax * 1.7 * rar.hp * 1.4);
+          ini.danoMin = Math.max(1, Math.round(ini.danoMin * rar.dano * 0.9));
+          ini.danoMax = Math.max(ini.danoMin + 1, Math.round(ini.danoMax * rar.dano * 0.9));
+          ini.premioMoedas = Math.round(ini.premioMoedas * 2 * rar.loot);
+          ini.premioGold = Math.round(200 * rar.gold);
+          ini.premioXp = Math.round(ini.premioXp * 2 * rar.xp);
+          ini.premioPetXp = Math.round(ini.premioPetXp * rar.xp);
+          jogo.inimigo = ini;
+          jogo.habBoss = novoEstadoHabChefe(ini);
+          linhas.push(`┃ 🎁👹 *ERA UM MIMIC!* O baú abriu a boca cheia de dentes pra cima da dupla — prêmio dobrado se derrubarem ele!`);
+          avancarVezDupla(jogo);
+          salvarPendentes();
+          await enviarVezDupla(jogo, ['┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓', ...linhas, ...linhasEstadoDupla(jogo), '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛'].join('\n'));
+          return true;
+        } else if (Math.random() < 0.7) {
+          const moedas = Math.round((1500 + (jogo.nivelMedio || 1) * 120) * rar.loot);
+          jogo.acumuladoMoedas += moedas;
+          linhas.push(`┃ 🎁 ${lut.rotulo} abriu o baú: 🪙 *+${moedas.toLocaleString('pt-BR')} moedas* pro loot da dupla!`);
+        } else {
+          const gold = Math.round((150 + (jogo.nivelMedio || 1) * 12) * rar.gold);
+          jogo.acumuladoGold += gold;
+          linhas.push(`┃ 🎁 ${lut.rotulo} abriu o baú e achou ouro: 🌟 *+${gold} Gold* pro loot da dupla!`);
+        }
+        jogo.salasLimpas++;
+        jogo.fase = 'entre'; jogo.evento = null;
+        avancarVezDupla(jogo);
+        salvarPendentes();
+        await enviarVezDupla(jogo, ['┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓', ...linhas, ...linhasEstadoDupla(jogo), '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛'].join('\n'));
+        return true;
+      }
+      // avancar (entre) ou deixar (evento): entra na proxima sala.
+      if (jogo.fase === 'evento') jogo.salasLimpas++;
+      novaSalaDupla(jogo);
+      linhas.push(`┃ 🚪 A dupla avançou pra *sala ${jogo.salaAtual}/${rar.salas}*...`);
+      avancarVezDupla(jogo);
+      salvarPendentes();
+      await enviarVezDupla(jogo, ['┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓', ...linhas, ...linhasEstadoDupla(jogo), '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛'].join('\n'));
+      return true;
+    }
+    // ===== Luta =====
+    const ini = jogo.inimigo;
+    const jog = lut.jog;
+    const estado = lut.estado;
+    puxarHabChefeDupla(jogo, lut);
+    const defendendo = acao === 'defender';
+    const mana = prepararManaRodada(jog, estado, { defendendo });
+    if (mana.texto) linhas.push(...linhasPvp(mana.texto.replace(/^\n/, ''), lut.canto));
+    const curaEfeito = curarEfeitoChefe(jog, estado);
+    if (curaEfeito) linhas.push(...linhasPvp(curaEfeito.replace(/^\n/, ''), lut.canto));
+    const multCura = (estado.efeitos?.maldicao ? 0.5 : 1) * (1 + bonusArcana(jog, 'curaPropria') / 100);
+    const plunderInicio = avancarPlunderChefe(estado, { nomeBoss: ini.nome, hpBossMax: ini.hpMax, hpJogMax: lut.hpMax });
+    if (plunderInicio.texto) {
+      linhas.push(...linhasPvp(plunderInicio.texto.replace(/^\n/, ''), lut.canto));
+      ini.hp -= plunderInicio.danoBoss;
+      if (plunderInicio.curaJog > 0) lut.hp = Math.min(lut.hpMax, lut.hp + plunderInicio.curaJog);
+    }
+    if (!Array.isArray(estado.sangramentoClasse)) estado.sangramentoClasse = [];
+    if (estado.sangramentoClasse.length && ini.hp > 0 && lut.hp > 0) {
+      const tickSang = tickSangramentoClasse(estado.sangramentoClasse, lut.hpMax, estado.manaAtiva === false ? 0 : multCura);
+      if (tickSang.dano > 0) {
+        ini.hp -= tickSang.dano;
+        if (tickSang.cura > 0) lut.hp = Math.min(lut.hpMax, lut.hp + tickSang.cura);
+        linhas.push(`┃ 🦇 O *sangramento* de ${lut.rotulo} drenou ${ini.nome}: *-${tickSang.dano} HP*${tickSang.cura > 0 ? ` — e bebeu o sangue: *+${tickSang.cura} HP*!` : '!'}`);
+      }
+    }
+    let danoCausado = 0;
+    if (defendendo) {
+      consumirFuriaDragao(estado);
+      const escudo = Math.max(10, Math.round(lut.hpMax * 0.10));
+      const cura = Math.max(5, Math.round(lut.hpMax * 0.06 * multCura));
+      estado.escudoJogador = (estado.escudoJogador || 0) + escudo;
+      lut.hp = Math.min(lut.hpMax, lut.hp + cura);
+      let textoDef = `┃ 🛡️ ${lut.canto} ${lut.rotulo} *defendeu*: escudo de *${escudo}* e *+${cura} HP*!`;
+      if (parceiro && parceiro.hp > 0) {
+        const escudoPar = Math.max(5, Math.round(escudo / 2));
+        parceiro.estado.escudoJogador = (parceiro.estado.escudoJogador || 0) + escudoPar;
+        textoDef += ` Cobriu ${parceiro.rotulo} com escudo de *${escudoPar}*!`;
+      }
+      linhas.push(textoDef);
+    } else {
+      const conf = ACOES_ARENA[acao] || ACOES_ARENA.atacar;
+      const errou = !!conf.precisao && Math.random() >= conf.precisao;
+      const pets = ataquePetsBatalha(jog);
+      let dano = 0; let crit = false;
+      if (!errou) {
+        dano = Math.max(1, Math.round(lut.stats.ataque * (0.85 + Math.random() * 0.35)));
+        crit = Math.random() * 100 < lut.stats.critico + (conf.critExtra || 0);
+        if (crit) dano = Math.round(dano * 1.8);
+        if (conf.mult) dano = Math.max(1, Math.round(dano * conf.mult));
+        dano += pets.dano;
+        dano += bonusMiticosExclusivos(jog).danoOndas;
+        if (lut.aura?.danoChefe) dano += lut.aura.danoChefe;
+        dano += bonusEquipRpgAnomalia(jog).danoChefe;
+        const habDano = bonusClasseMana(jog, estado, 'dano') + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estado);
+        if (habDano !== 0) dano = Math.max(1, dano + Math.round(dano * habDano / 100));
+        const habExec = estado.manaAtiva === false ? null : efeitosHabilidadeClasse(jog).find((e) => e.tipo === 'execucao');
+        if (habExec && ini.hp > 0 && ini.hp / ini.hpMax <= (habExec.limiar || 25) / 100) dano += Math.round(dano * (habExec.valor || 50) / 100);
+        const arcExec = arcanasAtivasRpg(jog).map((id) => ARCANAS_RPG[id]).filter((a) => a.execucao).sort((a, b) => b.execucao - a.execucao)[0];
+        if (arcExec && ini.hp > 0 && ini.hp / ini.hpMax <= (arcExec.limiar || 30) / 100) dano += Math.round(dano * arcExec.execucao / 100);
+        // SINCRONIA: os dois atacando na mesma rodada = segundo golpe +15%.
+        const idxLut = jogo.lutadores.indexOf(lut);
+        if (parceiro && parceiro.hp > 0 && jogo.ataquesRodada.includes(jogo.lutadores.indexOf(parceiro)) && !jogo.ataquesRodada.includes(idxLut)) {
+          const bonusSinc = Math.max(1, Math.round(dano * 0.15));
+          dano += bonusSinc;
+          linhas.push(`┃ 👥✨ *SINCRONIA DA DUPLA!* O golpe combinado somou *+${bonusSinc}* de dano!`);
+        }
+        if (!jogo.ataquesRodada.includes(idxLut)) jogo.ataquesRodada.push(idxLut);
+        let notaEfeito = '';
+        if (estado.efeitos?.medo && Math.random() < 0.4) { dano = pets.dano; notaEfeito = ' 😱 Travou de *MEDO* e perdeu o golpe! Só os pets atacaram.'; }
+        else if (estado.efeitos?.choque && Math.random() < 0.5) { dano = pets.dano; notaEfeito = ' ⚡ Travou com o *choque* e perdeu o golpe! Só os pets atacaram.'; }
+        else {
+          if (estado.efeitos?.maldicao) { dano = pets.dano + Math.max(1, Math.round((dano - pets.dano) * 0.6)); notaEfeito += ' 💀 *Maldição* enfraqueceu o golpe (-40%)!'; }
+          if (estado.efeitos?.congelado) { dano = pets.dano + Math.max(1, Math.round((dano - pets.dano) * 0.7)); notaEfeito += ' ❄️ *Congelado*: golpe fraco (-30%)!'; }
+        }
+        linhas.push(`┃ ${conf.emoji} ${lut.canto} ${lut.rotulo} golpeou ${ini.nome}: *-${dano} HP*${crit ? ' 💥 *CRÍTICO!*' : ''}${notaEfeito}`);
+        if (pets.dano > 0) linhas.push(`┃ 🐾 Pets de ${lut.rotulo} atacaram junto: ${pets.texto} (total +${pets.dano})`);
+        danoCausado = dano;
+        if (dano > pets.dano && ini.hp > 0) {
+          const plunder = tentarPlunderChefe(jog, estado, { nomeBoss: ini.nome, hpBossMax: ini.hpMax, hpJogMax: lut.hpMax });
+          if (plunder.texto) {
+            linhas.push(...linhasPvp(plunder.texto.replace(/^\n/, ''), lut.canto));
+            ini.hp -= plunder.danoBoss;
+            if (plunder.curaJog > 0) lut.hp = Math.min(lut.hpMax, lut.hp + plunder.curaJog);
+          }
+        }
+        const hpIniAntes = ini.hp;
+        const absMin = absorverMinions(estado, dano); dano = absMin.dano;
+        if (absMin.texto) linhas.push(...linhasPvp(absMin.texto.replace(/^\n/, ''), lut.canto));
+        if ((ini.escudo || 0) > 0 && dano > 0) {
+          const absorvido = Math.min(ini.escudo, dano);
+          ini.escudo -= absorvido;
+          ini.hp -= Math.max(0, dano - absorvido);
+          linhas.push(`┃ 🌑 O escudo de trevas absorveu *${absorvido}*! (escudo: ${ini.escudo})`);
+        } else ini.hp -= dano;
+        if (danoCausado > pets.dano && ini.hp > 0 && ini.hp < hpIniAntes && lut.hp > 0) {
+          estado.sangramentoHpMaxFonte = lut.hpMax;
+          const aplicSang = aplicarSangramentoClasse(estado.sangramentoClasse, jog, lut.stats.ataque, estado.manaAtiva);
+          if (aplicSang) linhas.push(`┃ 🦇 *BANQUETE DE SANGUE!* ${lut.rotulo} abriu a veia de ${ini.nome}: sangramento x${aplicSang.acumulos} (*-${tickAtualSangramentoClasse(estado.sangramentoClasse, lut.hpMax)} HP*/rodada)!`);
+        }
+        if (estado.habilidades?.includes('espinhos') && ini.hp > 0 && dano > 0) {
+          const espinhos = Math.min(30, Math.max(1, Math.round(dano * 0.25)));
+          lut.hp -= espinhos;
+          linhas.push(`┃ 🌵 Os *Espinhos* de ${ini.nome} devolveram *${espinhos}* em ${lut.rotulo}!`);
+          if (lut.hp > 0) linhas.push(...linhasPvp(ativarFuriaDragao(jog, estado, espinhos), lut.canto));
+        }
+        const arcSede = bonusArcana(jog, 'roubaVida');
+        if (arcSede > 0 && lut.hp > 0 && danoCausado > pets.dano) {
+          const sede = Math.max(1, Math.round(danoCausado * arcSede / 100 * multCura));
+          lut.hp = Math.min(lut.hpMax, lut.hp + sede);
+          linhas.push(`┃ 🧛 A *${nomeArcanaEfeito(jog, 'roubaVida')}* de ${lut.rotulo} bebeu do golpe (+${sede} HP)!`);
+        }
+        lut.danoTotal = (lut.danoTotal || 0) + danoCausado;
+      } else {
+        linhas.push(`┃ ${conf.emoji} ${lut.canto} ${lut.rotulo} tentou o *${conf.rotulo}* e *errou*!`);
+        const idxLut = jogo.lutadores.indexOf(lut);
+        if (!jogo.ataquesRodada.includes(idxLut)) jogo.ataquesRodada.push(idxLut);
+      }
+      consumirFuriaDragao(estado);
+    }
+    if (lut.hp > 0 && ini.hp > 0) {
+      const habPets = habilidadePetsRodada(jog, estado, { hpJog: lut.hp, hpJogMax: lut.hpMax, hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, atacou: !defendendo, multCura });
+      lut.hp = habPets.hpJog; ini.hp = habPets.hpBoss; ini.escudo = habPets.escudo;
+      if (habPets.texto) linhas.push(...linhasPvp(habPets.texto.replace(/^\n/, ''), lut.canto));
+      const sombras = soldadosSombrasRodada(jog, estado, { hpJogMax: lut.hpMax, hpBoss: ini.hp, escudo: ini.escudo || 0, atacou: !defendendo });
+      ini.hp = sombras.hpBoss; ini.escudo = sombras.escudo;
+      if (sombras.texto) linhas.push(...linhasPvp(sombras.texto.replace(/^\n/, ''), lut.canto));
+      const habRaca = habilidadeRacaRodada(jog, estado, { hpJog: lut.hp, hpJogMax: lut.hpMax, hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, atacou: !defendendo, danoCausado, multCura });
+      lut.hp = habRaca.hpJog; ini.hp = habRaca.hpBoss; ini.escudo = habRaca.escudo;
+      if (habRaca.texto) linhas.push(...linhasPvp(habRaca.texto.replace(/^\n/, ''), lut.canto));
+    }
+    // Revide do inimigo em quem agiu (defender reduz 70%).
+    if (ini.hp > 0 && lut.hp > 0) {
+      const habEsquiva = Math.min(75, bonusClasseMana(jog, estado, 'esquiva') + bonusRaca(jog, 'esquiva') + bonusArcana(jog, 'esquiva'));
+      const esquivaPet = esquivaPetsBatalha(jog);
+      if (estado.chefePerdeTurno) {
+        estado.chefePerdeTurno = false;
+        linhas.push(`┃ 🎩 ${ini.nome} travou e *perdeu o ataque*!`);
+      } else if (habEsquiva > 0 && Math.random() < habEsquiva / 100) {
+        linhas.push(`┃ 💨 ${lut.rotulo} desviou do golpe de ${ini.nome}!`);
+      } else if (esquivaPet) {
+        linhas.push(...linhasPvp(esquivaPet, lut.canto));
+      } else {
+        let danoIni = ini.danoMin + Math.floor(Math.random() * (ini.danoMax - ini.danoMin + 1));
+        const multFuria = multiplicadorFuriaChefe(estado, ini.hp, ini.hpMax);
+        if (multFuria > 1) {
+          danoIni = Math.round(danoIni * multFuria);
+          if (!estado.furiaAvisada) { estado.furiaAvisada = true; linhas.push(`┃ 🔥 *FÚRIA!* ${ini.nome} tá quase caindo e bateu *50% mais forte*!`); }
+        }
+        danoIni = Math.max(1, danoIni - Math.floor(lut.stats.defesa * 0.35));
+        const habReducao = Math.min(70, bonusClasseMana(jog, estado, 'reducao') + bonusRaca(jog, 'reducao') + bonusArcana(jog, 'reducao'));
+        if (habReducao !== 0) danoIni = Math.max(1, Math.round(danoIni * (1 - habReducao / 100)));
+        if (defendendo) danoIni = Math.max(1, Math.floor(danoIni * 0.3));
+        if (estado.chefeFraco) { danoIni = Math.max(1, Math.round(danoIni * estado.chefeFraco)); estado.chefeFraco = 0; }
+        if (temPetAtivoAnomalia(jog, 'sombra-eterna')) {
+          const absorvidoSombra = Math.floor(danoIni * 0.35);
+          if (absorvidoSombra > 0) { danoIni = Math.max(1, danoIni - absorvidoSombra); linhas.push(`┃ 👤 A *Sombra Eterna* de ${lut.rotulo} absorveu *${absorvidoSombra}* do golpe!`); }
+        }
+        const mitAbs = bonusMiticosExclusivos(jog);
+        if (mitAbs.absorcao > 0) {
+          const absorvidoMit = Math.floor(danoIni * mitAbs.absorcao);
+          if (absorvidoMit > 0) { danoIni = Math.max(1, danoIni - absorvidoMit); linhas.push(`┃ ${mitAbs.nomes.join(' + ')} absorveu *${absorvidoMit}* do golpe!`); }
+        }
+        const defRaca = defesaRacaAoReceber(jog, danoIni); danoIni = defRaca.dano;
+        if (defRaca.texto) linhas.push(...linhasPvp(defRaca.texto.replace(/^\n/, ''), lut.canto));
+        const absEsc = absorverEscudoJogador(estado, danoIni); danoIni = absEsc.dano;
+        if (absEsc.texto) linhas.push(...linhasPvp(absEsc.texto.replace(/^\n/, ''), lut.canto));
+        lut.hp -= danoIni;
+        if (lut.hp > 0 && danoIni > 0) linhas.push(...linhasPvp(ativarFuriaDragao(jog, estado, danoIni), lut.canto));
+        if (defRaca.cura > 0) lut.hp = Math.min(lut.hpMax, lut.hp + Math.round(defRaca.cura * multCura));
+        if (defRaca.refletido > 0) ini.hp -= defRaca.refletido;
+        linhas.push(`┃ 💥 ${ini.nome} revidou em ${lut.rotulo}: *-${danoIni} HP*!`);
+        const habReflexao = bonusClasseMana(jog, estado, 'reflexao') + bonusArcana(jog, 'reflexao');
+        if (habReflexao > 0 && danoIni > 0) {
+          const refletido = Math.max(1, Math.round(danoIni * habReflexao / 100));
+          ini.hp -= refletido;
+          linhas.push(`┃ ⚫ *Reflexão!* O golpe voltou pra ${ini.nome}: *-${refletido} HP*!`);
+        }
+        const espinhosRoub = espinhosRoubados(estado, danoIni);
+        if (espinhosRoub > 0) { ini.hp -= espinhosRoub; linhas.push(`┃ 🌵 Os *Espinhos roubados* sangraram ${ini.nome}: *-${espinhosRoub} HP*!`); }
+      }
+      const habRegen = Math.round((bonusClasseMana(jog, estado, 'regen') + bonusRaca(jog, 'regen') + bonusArcana(jog, 'regen')) * multCura);
+      if (habRegen > 0 && lut.hp > 0) {
+        lut.hp = Math.min(lut.hpMax, lut.hp + habRegen);
+        linhas.push(`┃ 💚 ${lut.rotulo} regenerou *+${habRegen} HP*!`);
+      }
+      if (ini.hp > 0 && lut.hp > 0) {
+        const hab = habilidadeChefeRodada(jog, ini, estado, { hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, danoCausado, hpJogMax: lut.hpMax, intensidade: ini.chefe ? 1 : 0.45 });
+        ini.hp = hab.hpBoss; ini.escudo = hab.escudo;
+        if (hab.texto) linhas.push(...linhasPvp(hab.texto.replace(/^\n/, ''), lut.canto));
+        if (hab.danoJogador > 0) {
+          const absHab = absorverEscudoJogador(estado, hab.danoJogador);
+          if (absHab.texto) linhas.push(...linhasPvp(absHab.texto.replace(/^\n/, ''), lut.canto));
+          lut.hp -= absHab.dano;
+          if (lut.hp > 0 && absHab.dano > 0) linhas.push(...linhasPvp(ativarFuriaDragao(jog, estado, absHab.dano), lut.canto));
+        }
+        const tick = tickEfeitosChefe(estado, lut.hp);
+        lut.hp -= tick.dano;
+        if (tick.texto) linhas.push(...linhasPvp(tick.texto.replace(/^\n/, ''), lut.canto));
+        if (lut.hp > 0 && tick.dano > 0) linhas.push(...linhasPvp(ativarFuriaDragao(jog, estado, tick.dano), lut.canto));
+      }
+    }
+    devolverHabChefeDupla(jogo, lut);
+    sincronizarManaJogador(jog, estado);
+    // Fim da sala / da dungeon.
+    if (ini.hp <= 0) {
+      jogo.acumuladoMoedas += ini.premioMoedas;
+      jogo.acumuladoGold += ini.premioGold || 0;
+      const xpCada = Math.max(5, Math.round(ini.premioXp * 0.7));
+      const petXpCada = Math.max(2, Math.round(ini.premioPetXp * 0.7));
+      for (const l of jogo.lutadores) {
+        if (l.hp <= 0) continue;
+        l.jog.xp = (l.jog.xp || 0) + xpCada;
+        l.xpGanho = (l.xpGanho || 0) + xpCada;
+        ganharXpPetsAtivos(l.jog, petXpCada);
+        restaurarManaEstado(l.jog, l.estado, ini.chefe ? 0.15 : 0.10);
+        if (ini.chefe) {
+          if (!Array.isArray(l.jog.titulos)) l.jog.titulos = [];
+          if (ini.titulo && !l.jog.titulos.includes(ini.titulo)) l.jog.titulos.push(ini.titulo);
+          progressoMissaoDiaria(l.jog, 'chefe', 1);
+        }
+      }
+      linhas.push(`┃ 🏆 *${ini.nome} CAIU!* Loot da sala: 🪙 *+${ini.premioMoedas.toLocaleString('pt-BR')} moedas*${ini.premioGold ? ` + 🌟 *${ini.premioGold} Gold*` : ''} · ⭐ *+${xpCada} XP* pra cada um de pé${ini.titulo ? ` · 👑 Título: *${ini.titulo}*` : ''}`);
+      const necro = jogo.lutadores.find((l) => l.hp > 0 && l.jog.classe === 'necromante');
+      if (ini.chefe && necro) {
+        const extracao = extrairSombraChefe(necro.jog, ini.nome, ini.nivel, true);
+        if (extracao.moedas) {
+          jogo.acumuladoMoedas += extracao.moedas;
+          necro.jog.xp = (necro.jog.xp || 0) + extracao.xp;
+          necro.xpGanho = (necro.xpGanho || 0) + extracao.xp;
+          linhas.push(...linhasPvp(extracao.texto.replace(/^\n/, ''), necro.canto));
+        }
+      }
+      jogo.salasLimpas = jogo.salaAtual;
+      carimbarRpg(...jogo.lutadores.map((l) => l.jog));
+      salvarRpgAgora();
+      if (jogo.salasLimpas >= rar.salas) {
+        await encerrarDupla(jogo, linhas, 'zerou');
+        return true;
+      }
+      jogo.fase = 'entre'; jogo.inimigo = null; jogo.evento = null;
+      avancarVezDupla(jogo);
+      salvarPendentes();
+      await enviarVezDupla(jogo, ['┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓', ...linhas, ...linhasEstadoDupla(jogo), '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛'].join('\n'));
+      return true;
+    }
+    if (lut.hp <= 0) linhas.push(`┃ 💀 *${lut.canto} ${lut.rotulo} CAIU!* ${parceiro && parceiro.hp > 0 ? `${parceiro.rotulo} continua sozinho — descanso levanta o parceiro!` : ''}`);
+    if (!vivosDupla(jogo).length) {
+      await encerrarDupla(jogo, linhas, 'caiu');
+      return true;
+    }
+    jogo.rodadaSala++;
+    if (jogo.rodadaSala >= MAX_RODADAS_SALA_DUPLA * 2) {
+      linhas.push(`┃ ⏰ A sala travou numa luta sem fim — a dungeon expulsou a dupla com o loot!`);
+      await encerrarDupla(jogo, linhas, 'expirou');
+      return true;
+    }
+    if (jogo.ataquesRodada.length >= vivosDupla(jogo).length) jogo.ataquesRodada = [];
+    avancarVezDupla(jogo);
+    salvarPendentes();
+    await enviarVezDupla(jogo, ['┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓', ...linhas, ...linhasEstadoDupla(jogo), '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛'].join('\n'));
+    return true;
+  } finally {
+    jogo.processando = false;
+  }
+}
+async function iniciarDupla(jogo) {
+  const rar = sortearRaridadeDungeonDupla();
+  jogo.raridadeId = rar.id;
+  jogo.plano = planoDungeonDupla(rar);
+  const tema = TEMAS_MASMORRA[Math.floor(Math.random() * TEMAS_MASMORRA.length)];
+  jogo.temaId = tema.id;
+  jogo.monstrosOrdem = embaralharJogos([...tema.monstros]);
+  jogo.chefesUsados = [];
+  jogo.salasLimpas = 0;
+  jogo.descansos = 2;
+  jogo.acumuladoMoedas = 0;
+  jogo.acumuladoGold = 0;
+  jogo.vezIdx = 0;
+  jogo.turnoSeq = 0;
+  jogo.lutadores = jogo.jogadores.map((j, i) => {
+    const jog = jogadorRpg(RPG, j.id);
+    const lut = montarLutadorPvp(jog, j.id, i === 0 ? '🔵' : '🔴');
+    lut.ids = j.ids;
+    lut.nome = j.nome;
+    lut.xpGanho = 0;
+    const dd = duplaDia(jog);
+    lut.fatorPremio = FATOR_PREMIO_DUPLA[Math.min(dd.usados, LIMITE_DUPLA_DIA - 1)] ?? 0.5;
+    dd.usados = Math.min(LIMITE_DUPLA_DIA, dd.usados + 1);
+    lut.entradasHoje = dd.usados;
+    return lut;
+  });
+  jogo.nivelMedio = Math.max(1, Math.round(jogo.lutadores.reduce((s, l) => s + l.stats.nivel, 0) / jogo.lutadores.length));
+  jogo.fase = 'entre';
+  carimbarRpg(...jogo.lutadores.map((l) => l.jog));
+  salvarRpgAgora();
+  novaSalaDupla(jogo);
+  salvarPendentes();
+  const linhas = [
+    '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
+    `┃ 👥🏰 *DUNGEON EM DUPLA ABERTA!*`,
+    `┃ ${rar.emoji} Raridade sorteada: *${rar.nome.toUpperCase()} — NÍVEL ${rar.nivel}/6* (${rar.chance}% de chance)`,
+    `┃ 🚪 *${rar.salas} salas* · monstros/chefe *${rar.hp}x HP* e *${rar.dano}x dano* · loot *${rar.loot}x*${rar.dropEquip ? ` · ⚔️ drop de equipamento ao zerar: *${Math.round(rar.dropEquip * 100)}%* pra cada um` : ''}`,
+    `┃ 🎁 Tesouro final: 🪙 *${rar.tesouro.toLocaleString('pt-BR')}+ moedas* + 🌟 *${rar.tesouroGold}+ Gold* (divide igual)`,
+    `┃ ${tema.nome} — ${tema.desc}`,
+    '┃',
+    ...jogo.lutadores.flatMap((l) => [...linhasCartaoLutadorPvp(l), `┃ 👥 Dungeon de hoje: *${l.entradasHoje}/${LIMITE_DUPLA_DIA}*${l.fatorPremio < 1 ? ` (prêmio ${Math.round(l.fatorPremio * 100)}%)` : ''}`, '┃']),
+    '┃ 👥 *SINCRONIA:* os dois atacando na mesma rodada = segundo golpe *+15%*! Defender cobre o parceiro com escudo.',
+    ...linhasEstadoDupla(jogo),
+    '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
+  ];
+  await enviarVezDupla(jogo, linhas.join('\n'));
+}
+// Serializacao pra pendentes.json: sem sock/timer/jog/stats/classe (reidrata).
+function serializarDupla(jogo) {
+  return {
+    chatId: jogo.chatId, fase: jogo.fase, raridadeId: jogo.raridadeId, plano: jogo.plano,
+    temaId: jogo.temaId, monstrosOrdem: jogo.monstrosOrdem, chefesUsados: jogo.chefesUsados,
+    salasLimpas: jogo.salasLimpas, salaAtual: jogo.salaAtual, descansos: jogo.descansos,
+    acumuladoMoedas: jogo.acumuladoMoedas, acumuladoGold: jogo.acumuladoGold,
+    vezIdx: jogo.vezIdx, turnoSeq: jogo.turnoSeq, rodadaSala: jogo.rodadaSala,
+    ataquesRodada: jogo.ataquesRodada, nivelMedio: jogo.nivelMedio, ts: jogo.ts,
+    inimigo: jogo.inimigo, evento: jogo.evento, habBoss: jogo.habBoss,
+    jogadores: jogo.jogadores,
+    lutadores: (jogo.lutadores || []).map((l) => ({
+      jid: l.jid, ids: l.ids, nome: l.nome, canto: l.canto, hp: l.hp, hpMax: l.hpMax,
+      estado: l.estado, fatorPremio: l.fatorPremio, entradasHoje: l.entradasHoje,
+      xpGanho: l.xpGanho, danoTotal: l.danoTotal,
+    })),
+  };
+}
+function reidratarDupla(jogo) {
+  if (!jogo || typeof jogo !== 'object') return null;
+  jogo.sock = null; jogo.timer = null; jogo.processando = false;
+  jogo.jogadores = Array.isArray(jogo.jogadores) ? jogo.jogadores : [];
+  jogo.lutadores = (Array.isArray(jogo.lutadores) ? jogo.lutadores : []).map((salvo) => {
+    const jog = jogadorRpg(RPG, salvo.jid);
+    const lut = montarLutadorPvp(jog, salvo.jid, salvo.canto || '🔵');
+    lut.ids = salvo.ids || [salvo.jid];
+    lut.nome = salvo.nome;
+    lut.hpMax = salvo.hpMax || lut.hpMax;
+    lut.hp = Math.max(0, Math.min(lut.hpMax, salvo.hp ?? lut.hpMax));
+    if (salvo.estado && typeof salvo.estado === 'object') lut.estado = { ...lut.estado, ...salvo.estado };
+    lut.fatorPremio = salvo.fatorPremio ?? 1;
+    lut.entradasHoje = salvo.entradasHoje || 1;
+    lut.xpGanho = salvo.xpGanho || 0;
+    lut.danoTotal = salvo.danoTotal || 0;
+    return lut;
+  });
+  if (!jogo.habBoss) jogo.habBoss = novoEstadoHabChefe(jogo.inimigo || { nome: '' });
+  return jogo;
+}
+// No reconnect: duplas restauradas ganham o sock novo e o timer volta;
+// lobby/fim expirado fecha sozinho. Chamada no connection=open.
+function restaurarTimersDupla(sock) {
+  for (const jogo of [...duplaPorGrupo.values()]) {
+    jogo.sock = sock;
+    if (jogo.fase === 'lobby') {
+      limparTimerDupla(jogo);
+      jogo.timer = setTimeout(async () => {
+        if (duplaPorGrupo.get(jogo.chatId) === jogo && jogo.fase === 'lobby') {
+          duplaPorGrupo.delete(jogo.chatId);
+          salvarPendentes();
+          await sock.sendMessage(jogo.chatId, { text: '👥 O convite da dungeon em dupla expirou sem o parceiro aceitar. Chama de novo com #dupla @parceiro!' }).catch(() => {});
+        }
+      }, 10 * 60 * 1000);
+      if (jogo.timer.unref) jogo.timer.unref();
+    } else if (jogo.fase !== 'fim') {
+      armarTimerDupla(jogo);
+    }
+  }
+}
+
 // Estado de batalha das ondas: efeitos no jogador persistem entre ondas
 // (veneno/queimadura nao somem so porque o monstro caiu), habilidades trocam
 // a cada inimigo. Monstro normal tem habilidade leve pelo tema.
@@ -7390,6 +8168,8 @@ function salvarPendentes() {
       // timer do automatico — ao carregar, a corrida volta em manual.
       ondas: Object.fromEntries([...ondasAnomalia.entries()].map(([k, v]) => [k, { ...v, autoTimer: null }])),
       masmorras: Object.fromEntries(masmorrasAnomalia),
+      // #dupla persiste serializada (sem sock/timer/jog — reidrata no load).
+      duplas: Object.fromEntries([...duplaPorGrupo.entries()].map(([k, v]) => [k, serializarDupla(v)])),
     };
     // Escrita atomica (tmp + rename): crash no meio nao corrompe o arquivo.
     const temporario = `${ARQ_PENDENTES}.tmp`;
@@ -7418,6 +8198,8 @@ function carregarPendentes() {
     carregarMapa(vigiasTrabalho, obj.vigias);
     carregarMapa(ondasAnomalia, obj.ondas);
     carregarMapa(masmorrasAnomalia, obj.masmorras);
+    carregarMapa(duplaPorGrupo, obj.duplas);
+    for (const jogo of new Set(duplaPorGrupo.values())) reidratarDupla(jogo);
     // Corrida restaurada nao tem timer: automatico vira manual (o jogador
     // assume com 1/2, sai com 3, ou expira creditando o acumulado inteiro).
     for (const est of new Set(ondasAnomalia.values())) {
@@ -8089,6 +8871,7 @@ const corridaPorGrupo = new Map();
 const unoPorGrupo = new Map();
 const lobisomemPorGrupo = new Map();
 function jogoAtivoNoGrupo(chatId) {
+  if (duplaPorGrupo.has(chatId)) return { tipo: 'dupla', jogo: duplaPorGrupo.get(chatId) };
   if (arenaPorGrupo.has(chatId)) return { tipo: 'arena', jogo: arenaPorGrupo.get(chatId) };
   if (amongUsPorGrupo.has(chatId)) return { tipo: 'amongus', jogo: amongUsPorGrupo.get(chatId) };
   if (lobisomemPorGrupo.has(chatId)) return { tipo: 'lobisomem', jogo: lobisomemPorGrupo.get(chatId) };
@@ -12917,6 +13700,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       exclusivo: /exclusiv|coroa do rei|lamina da entidade|dragao sombrio|unico no mundo|item mais forte|mais forte do jogo/.test(t),
       ondas: /\bondas?\b/.test(t),
       masmorra: /\bmasmorras?\b|\bdungeon\b/.test(t),
+      dupla: /\bdupla\b|dungeon em dupla|batalhar em dupla|jogar em dupla/.test(t),
       chefe: /\bchefe\b|\bboss\b|chefao|magia negra|necromancia|habilidade do chefe|habilidade do pet|efeito negativo|dreno|vampirismo|furia do chefe|congelado|envenenado|queimando/.test(t),
       enigma: /enigma/.test(t),
       labirinto: /labirinto|final bom|backrooms|escape|escapar/.test(t),
@@ -12972,7 +13756,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       topicos.loja = true; topicos.combo = /combo|melhor/.test(histRecente);
     }
     const especifico = topicos.pet || topicos.armadura || topicos.arma || topicos.aura || topicos.classe || topicos.raca
-      || topicos.exclusivo || citados.length > 0 || chefesCitados.length > 0 || topicos.ondas || topicos.masmorra || topicos.chefe || topicos.enigma || topicos.labirinto || topicos.lendaria
+      || topicos.exclusivo || citados.length > 0 || chefesCitados.length > 0 || topicos.ondas || topicos.masmorra || topicos.dupla || topicos.chefe || topicos.enigma || topicos.labirinto || topicos.lendaria
       || topicos.ranking || topicos.status || topicos.comando || topicos.chances || topicos.economia || topicos.profissao || topicos.comparacao || topicos.pvp;
     // Pergunta ampla ("melhor combo", "o que compro?") leva todas as seções;
     // pergunta específica ("melhor pet") leva só a dela, sem truncar o resto.
@@ -13115,6 +13899,9 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     }
     if (topicos.masmorra || topicos.combo) {
       linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro e o título Explorador da Masmorra; a DIFICULDADE ESCALA com o nível de quem entra (Normal até o 9, Profunda 10-19, Abissal 20-29, Pesadelo 30-39, Infernal 40+): monstros, elite, chefe e recompensas ficam mais fortes a cada nível acima do 10, sem teto — nível alto não passeia mais na masmorra, mas o loot acompanha; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
+    if (topicos.dupla || topicos.combo) {
+      linhas.push('DUNGEON EM DUPLA (#dupla @parceiro convida, o parceiro aceita com #dupla aceitar; 2 dungeons por dia por pessoa, prêmio 100% na 1ª e 50% na 2ª, conta pros dois ao começar): ao começar, a RARIDADE da dungeon é sorteada — é o NÍVEL da dungeon, de 1 a 6: Comum 40% (6 salas), Incomum 27% (7), Rara 17% (8), Épica 10% (8), Lendária 5% (9), Mítica 1% (10). Quanto maior o nível/raridade, mais salas, monstros/elite/chefe final mais fortes (HP e dano multiplicados) E recursos bem melhores: loot de moedas/Gold/XP multiplicado, tesouro final maior e chance de drop de equipamento drop-only ao zerar (Rara 12%, Épica 22%, Lendária 40%, Mítica 65%, um rolo pra cada um). A dificuldade também escala com o nível médio da dupla. Turnos manuais alternados com botões (golpe forte/rápido/defender), build real dos dois valendo (classe/raça/pets/arcanas/aura/equipamento/mana); SINCRONIA: os dois atacando na mesma rodada dá +15% no segundo golpe; defender cobre o parceiro com escudo; um cai e o outro continua, descanso (2 por dungeon) cura os dois 25% e levanta o caído; baú/fonte nas salas 3 e 6 (cuidado com o mimic); loot acumula e divide igual: sair leva tudo, os dois caindo leva metade. #dupla recorde mostra recorde/zeradas/entradas do dia.');
+    }
     }
     if (topicos.chefe || topicos.combo) {
       linhas.push('COMBO CHEFE (#chefe 3 lutas/dia com prêmio 100%/50%/25%, morrer não perde moedas nem Gold; o chefe ESCALA forte com o nível de quem luta — no nível 40 ele vem com HP na casa dos milhares e dano bruto acima de 100, nada de chefe de 117 HP): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 60% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +38 (o maior dano de pet, absorve 35% do dano sofrido e a habilidade Devorar a Luz morde ignorando escudo, enfraquece o chefe e limpa efeito), Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 85%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
@@ -17126,7 +17913,7 @@ function fundirRegistrosRpg(principal, outro) {
   // na raspadinha) — o mesmo ressuscitar vale pra ela, so reportado.
   const contadoresDia = {
     trabalhosDia: ['usados'], batalhaPetDia: ['premios'],
-    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'],
+    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'], duplaDia: ['usados'],
   };
   const diaValido = (v) => v && typeof v === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(v.dia || '')) ? v : null;
   for (const [campo, numericos] of Object.entries(contadoresDia)) {
@@ -17559,6 +18346,7 @@ async function iniciar() {
       agendarCulturaMae(sock);
       agendarDiarioMae(sock);
       agendarVidaSants(sock);
+      restaurarTimersDupla(sock);
       confirmarVersaoBoa(sock).catch(() => {});
     }
 
@@ -17994,7 +18782,8 @@ async function iniciar() {
             || /^arcana [a-z0-9-]+$/.test(comandoBotao)
             || /^inventario( (categorias|tudo|item [a-z0-9-]+|(equipaveis|consumiveis|pets)( \d+)?))?$/.test(comandoBotao)
             || /^(equipar|usar|ativarpet|desativarpet) [a-z0-9-]+$/.test(comandoBotao)
-            || /^arena (entrar|iniciar|cancelar|sair|acao (forte|rapido|atacar|defender)|alvo \d{1,2})$/.test(comandoBotao);
+            || /^arena (entrar|iniciar|cancelar|sair|acao (forte|rapido|atacar|defender)|alvo \d{1,2})$/.test(comandoBotao)
+            || /^dupla (aceitar|recusar|cancelar|forte|rapido|atacar|defender|avancar|descansar|sair|investigar|deixar)$/.test(comandoBotao);
           if (comandoClicavelPermitido) {
             textoReemitido = `${PREFIXO}${comandoBotao}`;
           } else {
@@ -23826,7 +24615,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','arena','pvparena','amongus','entrar','iniciar','votar','addharu','addsants','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','fazenda',
+        'prasants','darpresente','presentesants','menupresentes','arena','pvparena','dupla','batalhadupla','dungeondupla','amongus','entrar','iniciar','votar','addharu','addsants','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','fazenda',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -26821,6 +27610,123 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           salvarRpgAgora();
           const restam = 6 - eu.termoDia.tentativas.length;
           await responder(`🟩 *TERMO DA LANTERNA*\n\n${grade}\n\n${restam > 0 ? `Restam *${restam}* tentativa(s). 🟩 letra certa no lugar · 🟨 letra certa no lugar errado · ⬛ não tem` : `💀 Acabaram as tentativas! A palavra era *${alvo}*. Amanhã tem outra!`}`);
+          return;
+        }
+        if (comando === 'dupla' || comando === 'batalhadupla' || comando === 'dungeondupla') {
+          if (!ehGrupoMsg) { await responder('👥🏰 A dungeon em dupla é jogo de grupo, mortal! Chama seu parceiro num grupo.'); return; }
+          const semAcentoDupla = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          let subDupla = semAcentoDupla(args[0]);
+          if (subDupla === 'acao') subDupla = semAcentoDupla(args[1]);
+          const jogoDupla = duplaPorGrupo.get(chatId);
+          if (jogoDupla && !jogoDupla.sock) jogoDupla.sock = sock;
+          const meuNomeDupla = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
+          const ajudaDupla = `👥🏰 *DUNGEON EM DUPLA* — dois jogadores juntos contra a dungeon!\n*${PREFIXO}dupla @parceiro* convida · parceiro aceita com *${PREFIXO}dupla aceitar*\nA raridade (nível da dungeon 1-6) é sorteada ao começar: ⚪ Comum 40% · 🟢 Incomum 27% · 🔵 Rara 17% · 🟣 Épica 10% · 🟡 Lendária 5% · 🌌 Mítica 1% — quanto maior o nível, mais salas, monstros/chefe mais fortes e loot/recursos bem melhores (tesouro, Gold e drop de equipamento ao zerar)!\nTurnos alternados com botões (forte/rápido/defender), *sincronia* +15% se os dois atacam na mesma rodada, loot dividido igual. *${LIMITE_DUPLA_DIA} dungeons por dia* por pessoa (prêmio 100% na 1ª, 50% na 2ª).`;
+          if (subDupla === 'recorde' || subDupla === 'status') {
+            const jogDupla = jogadorRpg(RPG, remetente);
+            await responder(`👥🏰 *SUA DUNGEON EM DUPLA*\n\n🚪 Maior exploração: *${jogDupla.duplaRecorde || 0} sala(s)*\n🏆 Dungeons zeradas: *${jogDupla.duplasZeradas || 0}*\n🏁 Dungeons feitas: *${jogDupla.duplasFeitas || 0}*\n👥 Entradas de hoje: *${duplaDia(jogDupla).usados}/${LIMITE_DUPLA_DIA}*\n\nChamar parceiro: *${PREFIXO}dupla @parceiro*`);
+            return;
+          }
+          if (!subDupla || subDupla.startsWith('@') || /^\d+$/.test(subDupla)) {
+            if (jogoDupla) {
+              if (jogoDupla.fase === 'lobby') {
+                const convidado = jogoDupla.jogadores[1];
+                await responder(`👥🏰 Convite aberto: ${jogoDupla.jogadores[0].nome} chamou @${String(convidado.id).split('@')[0]} pra dungeon em dupla!\n@${String(convidado.id).split('@')[0]}, aceita com *${PREFIXO}dupla aceitar* (ou recusa com *${PREFIXO}dupla recusar*).`, { mentions: jogoDupla.jogadores.map((j) => j.id) });
+                return;
+              }
+              const vezDupla = lutadorDaVezDupla(jogoDupla);
+              await responder(['👥🏰 *DUNGEON EM DUPLA ROLANDO*', ...linhasEstadoDupla(jogoDupla).map((l) => l.replace(/^┃ /, '')), vezDupla ? `👉 Vez de ${vezDupla.canto} ${vezDupla.rotulo}.` : ''].join('\n'), { mentions: jogoDupla.lutadores.map((l) => l.jid) });
+              return;
+            }
+            const alvoDupla = extrairAlvo(msg, partes);
+            if (!alvoDupla) { await responder(ajudaDupla); return; }
+            const jogEuDupla = jogadorRpg(RPG, remetente);
+            const jogAlvoDupla = await jogadorTerceiroUnificado(sock, alvoDupla, remetente, remetenteAlt);
+            if (jogAlvoDupla === jogEuDupla || chavePessoaRpg(remetente, jogEuDupla) === chavePessoaRpg(alvoDupla, jogAlvoDupla)) { await responder('👥 Dungeon consigo mesmo não é dupla, mortal 👻 Marca outra pessoa!'); return; }
+            if (duplaDia(jogEuDupla).usados >= LIMITE_DUPLA_DIA) { await responder(`👥🏰 Você já fez *${LIMITE_DUPLA_DIA}/${LIMITE_DUPLA_DIA} dungeons em dupla* hoje. O contador vira à meia-noite!`); return; }
+            if (duplaDia(jogAlvoDupla).usados >= LIMITE_DUPLA_DIA) { await responder(`👥🏰 @${String(alvoDupla).split('@')[0]} já fez as *${LIMITE_DUPLA_DIA} dungeons em dupla* de hoje. Chama outro parceiro ou volta amanhã!`, { mentions: [alvoDupla] }); return; }
+            const ativoDupla = jogoAtivoNoGrupo(chatId);
+            if (ativoDupla) { await responder(`🎮 Já tem um jogo rolando aqui (*${ativoDupla.tipo}*)! Espera acabar pra abrir a dungeon em dupla.`); return; }
+            const novoJogoDupla = {
+              chatId, sock, fase: 'lobby', ts: Date.now(), turnoSeq: 0, processando: false, timer: null,
+              jogadores: [
+                { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNomeDupla },
+                { id: alvoDupla, ids: [alvoDupla], nome: nomesPorJid.get(alvoDupla) || String(alvoDupla).split('@')[0] },
+              ],
+              lutadores: [],
+            };
+            duplaPorGrupo.set(chatId, novoJogoDupla);
+            salvarPendentes();
+            novoJogoDupla.timer = setTimeout(async () => {
+              if (duplaPorGrupo.get(chatId) === novoJogoDupla && novoJogoDupla.fase === 'lobby') {
+                duplaPorGrupo.delete(chatId);
+                salvarPendentes();
+                await sock.sendMessage(chatId, { text: '👥 O convite da dungeon em dupla expirou sem o parceiro aceitar. Chama de novo com #dupla @parceiro!' }).catch(() => {});
+              }
+            }, 10 * 60 * 1000);
+            if (novoJogoDupla.timer.unref) novoJogoDupla.timer.unref();
+            await enviarBotoesEscolha(sock, chatId, msg,
+              `👥🏰 *CONVITE PRA DUNGEON EM DUPLA!*\n\n@${String(remetente).split('@')[0]} chamou @${String(alvoDupla).split('@')[0]} pra explorar uma dungeon juntos!\nA raridade (nível 1-6) é sorteada ao começar — quanto maior, mais difícil e melhor o loot. São *${LIMITE_DUPLA_DIA} dungeons por dia* por pessoa, loot dividido igual.\n\n@${String(alvoDupla).split('@')[0]}, topa?`,
+              [
+                { rotulo: '✅ Aceitar e entrar', comando: 'dupla aceitar' },
+                { rotulo: '❌ Recusar', comando: 'dupla recusar' },
+              ],
+              { mentions: [remetente, alvoDupla], donos: [alvoDupla], tituloBotoes: '👥 Aceita a dupla? 👇' });
+            return;
+          }
+          if (!jogoDupla) { await responder(`👥🏰 Não tem dungeon em dupla aberta aqui.\n\n${ajudaDupla}`); return; }
+          if (subDupla === 'aceitar' || subDupla === 'entrar') {
+            if (jogoDupla.fase !== 'lobby') { await responder('👥🏰 A dungeon já começou! Espera a próxima.'); return; }
+            const convidadoDupla = jogoDupla.jogadores[1];
+            if (!mesmoJogadorAmong({ ...convidadoDupla, npc: false }, remetente, remetenteAlt)) { await responder('👻 Só quem foi convidado aceita a dupla, mortal!'); return; }
+            // Revalida o limite dos dois na hora de comecar (anti-farm).
+            for (const j of jogoDupla.jogadores) {
+              if (duplaDia(jogadorRpg(RPG, j.id)).usados >= LIMITE_DUPLA_DIA) {
+                limparTimerDupla(jogoDupla);
+                duplaPorGrupo.delete(chatId);
+                salvarPendentes();
+                await responder(`👥🏰 @${String(j.id).split('@')[0]} já fez as *${LIMITE_DUPLA_DIA} dungeons em dupla* de hoje — convite cancelado.`, { mentions: [j.id] });
+                return;
+              }
+            }
+            convidadoDupla.ids = [...new Set([...(convidadoDupla.ids || []), remetente, remetenteAlt].filter(Boolean))];
+            convidadoDupla.nome = meuNomeDupla;
+            limparTimerDupla(jogoDupla);
+            await iniciarDupla(jogoDupla);
+            return;
+          }
+          if (subDupla === 'recusar' || subDupla === 'cancelar') {
+            const ehConvidado = mesmoJogadorAmong({ ...jogoDupla.jogadores[1], npc: false }, remetente, remetenteAlt);
+            const ehCriador = mesmoJogadorAmong({ ...jogoDupla.jogadores[0], npc: false }, remetente, remetenteAlt);
+            if (!ehConvidado && !ehCriador && !souDonoOuSub) { await responder('👻 Só a dupla (ou o mestre/mãe) cancela a dungeon.'); return; }
+            if (jogoDupla.fase === 'lobby') {
+              limparTimerDupla(jogoDupla);
+              duplaPorGrupo.delete(chatId);
+              salvarPendentes();
+              await responder(ehConvidado && !ehCriador ? '👥 Convite recusado. A dungeon continua esperando outra dupla 👻' : '👥🏰 Dungeon em dupla cancelada.');
+              return;
+            }
+            await responder('👥🏰 A dungeon já começou! Pra sair com o loot, usa *#dupla sair* na fase entre salas.');
+            return;
+          }
+          if (['forte', 'rapido', 'atacar', 'defender', 'avancar', 'descansar', 'sair', 'investigar', 'deixar'].includes(subDupla)) {
+            if (jogoDupla.fase === 'lobby') { await responder('👥🏰 A dungeon ainda não começou! O parceiro precisa aceitar com *#dupla aceitar*.'); return; }
+            const vezDupla = lutadorDaVezDupla(jogoDupla);
+            if (!vezDupla || !mesmoLutadorDupla(vezDupla, remetente, remetenteAlt)) {
+              await responder(`👻 Não é sua vez, mortal! Agora é a vez de ${vezDupla ? `${vezDupla.canto} ${vezDupla.rotulo}` : 'ninguém'}.`, { mentions: vezDupla ? [vezDupla.jid] : [] });
+              return;
+            }
+            const acoesValidas = jogoDupla.fase === 'luta' ? ['forte', 'rapido', 'atacar', 'defender']
+              : jogoDupla.fase === 'evento' ? ['investigar', 'deixar', 'sair']
+              : ['avancar', 'descansar', 'sair'];
+            if (!acoesValidas.includes(subDupla)) {
+              await responder(`👥🏰 Agora não dá pra *${subDupla}*! ${jogoDupla.fase === 'luta' ? 'Na luta é *#dupla forte*, *#dupla rapido* ou *#dupla defender* (não dá pra fugir no meio da sala!).' : 'Usa os botões da vez ou *#dupla avancar* / *#dupla descansar* / *#dupla sair*.'}`);
+              return;
+            }
+            if (jogoDupla.processando) { await responder('👥🏰 Espera o golpe atual terminar, mortal!'); return; }
+            await executarAcaoDupla(jogoDupla, vezDupla, subDupla);
+            return;
+          }
+          await responder(ajudaDupla);
           return;
         }
         if (comando === 'arena' || comando === 'pvparena'
@@ -30149,6 +31055,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '👥🏰 *DUNGEON EM DUPLA* chegou em *#dupla @parceiro*! Dois jogadores juntos explorando uma dungeon com *RARIDADE sorteada* — é o *nível da dungeon, de 1 a 6*: ⚪ Comum (40%), 🟢 Incomum (27%), 🔵 Rara (17%), 🟣 Épica (10%), 🟡 Lendária (5%) e 🌌 *Mítica* (1%)! Quanto maior o nível, *mais salas, monstros e chefe mais fortes* — e *recursos bem melhores*: loot multiplicado, tesouro final gigante e *drop de equipamento* ao zerar (na Mítica são 65% pra cada um)! Turnos alternados com botões, *sincronia* de +15% se os dois atacam na mesma rodada, defender cobre o parceiro, descanso levanta quem caiu e o loot divide igual. São *2 dungeons por dia* por pessoa — chama seu parceiro! 👻' },
           { data: '2026-12-16', texto: '👤🌌 *SOMBRA ETERNA FORTALECIDA!* O pet mais caro da Sants (750.000 moedas) agora faz jus ao preço: ataque +38 (o maior dano de pet), absorve *35%* do dano sofrido em toda batalha, *85%* de anular maldição/efeito e ganhou a habilidade *Devorar a Luz* — morde o chefe ignorando escudo, enfraquece ele e engole seu efeito negativo! E na anomalia: drop 40%, +6% de lendária, +20 XP, enigmas +12.000, escapes +18.000 e +35% de final bom 👻' },
           { data: '2026-12-16', texto: '🔵✨ *MANA DE VERDADE!* Agora a habilidade da sua classe *gasta mana por rodada* de luta (#chefe, #ondas, #masmorra, #pvp, #arena e #bater)! Classe forte paga mais (Accelerator gasta 36/rodada no nível 40), classe com mana alta sustenta a habilidade por mais tempo — *é pra isso que a mana serve*! Sem mana, a habilidade *apaga* na rodada (raça, pets e arcanas continuam): *defende pra respirar* e recuperar mana, vence onda/sala pra recuperar um pedaço, descansa na masmorra ou bebe uma *Poção de Mana* (agora restaura 30% da máxima). Fora de luta a mana enche em ~30 min e seu custo aparece no *#statusrpg* 👻' },
           { data: '2026-12-16', texto: '🐉🔥 *PASSIVA DO DRAGÃO — FÚRIA ANCESTRAL!* Quem é da raça *Dragão* agora tem passiva em qualquer estágio: *todo dano de verdade que sofre* acorda a fúria e o *ataque sobe +35% por 3 rodadas*! Apanhar de novo *renova* a duração (não acumula — teto de +35%), golpe desviado ou absorvido pelo escudo não acorda, e vale no *#chefe*, nas *#ondas/#masmorra* e no *#pvp/#arena*. Quanto mais bate num Dragão, mais perigoso ele fica 👻' },
