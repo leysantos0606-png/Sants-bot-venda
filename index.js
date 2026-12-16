@@ -14953,7 +14953,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const listaTimesIA = Object.values(CONFIG.clas || {})
         .map((c) => ({ nome: c.nome, membros: c.membros.length, monstros: (c.monstros || []).length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
         .sort((a, b) => b.xp - a.xp).slice(0, 5);
-      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder, 🦾 braço direito e 🎖️ general (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa, braço direito é vice e general comanda a tropa); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 10 expedições por dia por pessoa; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; lista em ${PREFIXO}monstrostime). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder, 🦾 braço direito, 🎖️ general e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general remove membro comum, membro recruta guerreiro e sobe o XP do time); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 10 expedições por dia por pessoa; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); lista em ${PREFIXO}monstrostime). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -20336,7 +20336,17 @@ function sanearTimes() {
     // vaga de membro): lista própria, sem duplicar nome, teto de 5.
     cla.monstros = Array.isArray(cla.monstros)
       ? cla.monstros.filter((m) => m && typeof m.nome === 'string' && m.nome.trim())
-          .map((m) => ({ nome: String(m.nome).slice(0, 60), nivel: Math.max(1, Math.min(30, Math.floor(Number(m.nivel) || 1))), recrutadoEm: Number(m.recrutadoEm) || 0 }))
+          .map((m) => ({
+            nome: String(m.nome).slice(0, 60),
+            nivel: Math.max(1, Math.min(250, Math.floor(Number(m.nivel) || 1))),
+            nivelBase: Math.max(1, Math.min(30, Math.floor(Number(m.nivelBase) || Number(m.nivel) || 1))),
+            patente: typeof m.patente === 'string' ? m.patente.slice(0, 40) : null,
+            ficha: m.ficha && typeof m.ficha === 'object' && m.ficha.arma
+              ? Object.fromEntries(['raca', 'classe', 'elemento', 'arma', 'armadura', 'habilidade', 'efeito', 'poder', 'fraqueza']
+                  .map((k) => [k, String(m.ficha[k] || '').slice(0, 90)]))
+              : null,
+            recrutadoEm: Number(m.recrutadoEm) || 0,
+          }))
           .filter((m, i, arr) => arr.findIndex((q) => normNomeTime(q.nome) === normNomeTime(m.nome)) === i)
           .slice(0, MAX_MONSTROS_TIME)
       : [];
@@ -20600,6 +20610,161 @@ const GUERREIROS_RECRUTAMENTO_NOVOS = [
   { nome: '🪐 Thanos, o Titã Louco', hp: 235, danoMin: 18, danoMax: 34, premioMoedas: 26000, titulo: '🪐 Sobrevivente do Thanos', nivel: 13, local: 'vazio', estilo: 'força de titã e manopla que dobra a realidade', semFuga: true },
   { nome: '🦋 Bayonetta, a Bruxa Umbra', hp: 220, danoMin: 16, danoMax: 32, premioMoedas: 24000, titulo: '🦋 Sobrevivente da Bayonetta', nivel: 12, local: 'vazio', estilo: 'pistolas nos pés e tempo-bruxa que para o mundo' },
 ];
+// ===== Ficha completa de cada guerreiro (pedido do Lucas, 16/12/2026) =====
+// Cada guerreiro recrutável tem raça, classe, elemento, arma, armadura,
+// habilidade (que PROCA na luta da expedição), poder supremo e fraqueza
+// PRÓPRIOS — nada repetido: os 40 novos têm ficha escrita à mão e os
+// chefes de elite ganham ficha única pelo arquétipo + nome dele (a arma,
+// a armadura, a habilidade e o poder levam o nome do guerreiro, então
+// nenhum outro tem igual). A ficha aparece no encontro, na expedição,
+// no #monstrostime, no cartão de recrutado e em #fichaguerreiro <nome>,
+// e fica salva junto do monstro no time.
+const FICHAS_GUERREIROS_EXPLICITAS = {
+  samael: ['Anjo Caído do Veneno', 'Ceifador Celestial', '☠️ Veneno', '☠️ Foice de Osso Negro', '🖤 Manto de Penas Mortas', 'Veneno de Deus', 'dot', 'Apagar a Luz do Céu', 'luz de lanterninha acesa por mãe'],
+  lilith: ['Rainha Demônio da Noite', 'Soberana das Corujas', '🌙 Noite', '🦉 Garras da Primeira Noite', '🌙 Véu de Asas de Coruja', 'Tempestade de Asas', 'dano', 'Noite Sem Lua', 'amanhecer cantado por criança'],
+  andras: ['Demônio Cavaleiro', 'Cavaleiro da Ira', '🔥 Ira', '🐺 Espada Longa do Lobo Negro', '⛓️ Armadura de Correntes da Ira', 'Carga do Lobo Negro', 'critico', 'Discórdia Eterna', 'perdão sincero de irmão'],
+  dantalion: ['Duque Demônio das Mentes', 'Leitor de Pensamentos', '🧠 Mente', '📖 Grimório de Mil Rostos', '🎭 Túnica de Máscaras Vivas', 'Leitura do Próximo Golpe', 'enfraquecer', 'Roubar a Memória', 'pensar em nada, de verdade'],
+  stolas: ['Príncipe Demônio Astral', 'Astrólogo do Inferno', '⭐ Estrelas', '🔭 Astrolábio de Batalha', '🦉 Manto do Mapa Celeste', 'Corredor Dobrado', 'atordoar', 'Eclipse do Príncipe', 'céu sem nenhuma estrela'],
+  raum: ['Conde Demônio Corvo', 'Ladrão de Tesouros', '🐦‍⬛ Sombra', '🪶 Adagas de Pena de Corvo', '🖤 Capa de Penas Roubadas', 'Garras que Roubam o Fôlego', 'dreno', 'Saque do Tesouro Real', 'tesouro dado de presente'],
+  marchosias: ['Marquês Demônio Bestial', 'Lobo Alado de Guerra', '🌪️ Vento', '🐺 Presas de Grifo', '🪽 Couraça de Escamas de Serpente', 'Mordida de Três Direções', 'dano', 'Uivo que Rasga o Céu', 'coleira feita por quem ele respeita'],
+  phenex: ['Marquês Demônio Ígneo', 'Fênix Caída', '🔥 Fogo', '🔥 Garras de Brasa Viva', '🪶 Armadura de Cinzas Renascidas', 'Renascimento em Chamas', 'cura', 'Chuva de Fogo Eterno', 'água de rio abençoada'],
+  naberius: ['Marquês Demônio Canino', 'Cão de Guarda Infernal', '💀 Morte', '🐕 Três Mandíbulas de Ferro', '⛓️ Coleira Tripla de Aço Negro', 'Três Bocas, Três Lados', 'dano', 'Latido que Abre o Inferno', 'osso jogado com carinho'],
+  sukuna: ['Maldição de Grau Especial', 'Rei das Maldições', '🩸 Corte', '👑 Cortes Invisíveis do Desmantelar', '🖤 Quimono do Santuário Malévolo', 'Desmantelar', 'critico', 'Expansão de Domínio: Santuário Malévolo', 'dedo selado longe do corpo'],
+  muzan: ['Demônio Progenitor', 'Rei dos Onis', '🩸 Sangue', '🩸 Tentáculos de Carne Viva', '🧥 Terno Branco Imaculado', 'Sangue que se Regenera', 'cura', 'Explosão de Mil Tentáculos', 'luz do sol nascente'],
+  naraku: ['Meio-Demônio Aracnídeo', 'Manipulador de Miasma', '☠️ Miasma', '🕷️ Garras de Aranha Demoníaca', '🟣 Armadura de Osso do Monte Hakurei', 'Miasma Venenoso', 'dot', 'Corpo que se Remonta', 'flecha sagrada de sacerdotisa'],
+  astaroth: ['Duque Demônio Draconiano', 'Duque do Inferno', '🐉 Dragão', '🐍 Serpente Viva da Mão Esquerda', '🐉 Armadura de Escamas de Dragão', 'Sopro do Duque', 'dano', 'Coroação Infernal', 'sino de igreja ao meio-dia'],
+  belial: ['Rei Demônio da Mentira', 'Senhor das Correntes', '⛓️ Engano', '⛓️ Correntes da Palavra Falsa', '👑 Manto de Rei sem Trono', 'Palavra que Vira Corrente', 'atordoar', 'Carruagem de Fogo', 'verdade dita sem medo'],
+  gremory: ['Duquesa Demônio Guerreira', 'Duquesa da Guerra', '⚔️ Guerra', '⚔️ Lança da Duquesa Gremory', '🛡️ Armadura de Camelo de Guerra', 'Carga da Duquesa', 'critico', 'Legião das Vinte e Seis', 'mapa de tesouro falso'],
+  raizen: ['Rei Demônio Primordial', 'Rei Faminto', '👊 Força', '👊 Punho que Governou o Makai', '🦁 Pele do Rei Demônio', 'Punho Faminto', 'dano', 'Fome de Mil Anos', 'comida feita por quem ele ama'],
+  milim: ['Lorde Demônio Dracônica', 'Destruidora', '💗 Destruição', '🐉 Garras de Dragonoide', '💗 Armadura Rosa da Destruidora', 'Brincadeira de Lorde Demônio', 'dano', 'Drago Nova', 'doce de mel oferecido na hora certa'],
+  dabura: ['Rei Demônio Petrificante', 'Rei do Reino Demônio', '🪨 Pedra', '🪨 Espada de Rei de Pedra', '👑 Armadura Real do Reino Demônio', 'Cuspe Petrificante', 'atordoar', 'Decreto de Pedra', 'espelho devolvendo o próprio cuspe'],
+  anos: ['Rei Demônio da Tirania', 'Destruidor da Lógica', '🌌 Origem', '🌌 Espada da Origem Venuzdonoa', '🖤 Uniforme do Rei Demônio', 'Magia que Quebra a Lógica', 'critico', 'Olhos da Destruição', 'promessa feita a um amigo'],
+  bael: ['Imperador Demônio Tricéfalo', 'Imperador Infernal', '👑 Soberania', '👑 Cetro das Três Cabeças', '🐸 Manto Imperial de Sapo, Homem e Gato', 'Três Cabeças Coroadas', 'escudo', 'Decreto do Imperador', 'coroa tirada por mão pura'],
+  azazel: ['Anjo Caído Forjador', 'Ferreiro do Céu Caído', '🪽 Queda', '🪽 Lâminas Forjadas no Céu', '🔥 Armadura de Asas Queimadas', 'Chuva de Lâminas Celestes', 'dano', 'Forja do Juízo Final', 'asa branca de anjo que perdoa'],
+  ahriman: ['Espírito Primordial da Destruição', 'Apagador da Criação', '🌑 Trevas', '🌑 Garra do Nada Primordial', '⬛ Véu das Trevas Antigas', 'Trevas que Apagam', 'dot', 'Fim da Criação', 'primeira luz do mundo'],
+  'guy crimson': ['Demônio Primordial Vermelho', 'Lorde Fundador', '🔴 Orgulho', '🔴 Lâmina do Primordial Vermelho', '👑 Manto de Lorde Fundador', 'Orgulho Primordial', 'enfraquecer', 'Magia do Primeiro Lorde', 'ser ignorado por completo'],
+  void: ['Entidade do Abismo', 'Mão do Destino', '🌌 Vazio', '🌌 Mão Invisível do Destino', '⬛ Manto do Olho do Abismo', 'Destino Decidido', 'atordoar', 'Causalidade Quebrada', 'marca do sacrifício acesa'],
+  artorias: ['Cavaleiro Corrompido pelo Abismo', 'Caminhante do Abismo', '🌑 Abismo', '⚔️ Espada Colossal de Artorias', '🛡️ Armadura Quebrada do Cavaleiro', 'Salto do Abismo', 'critico', 'Fúria do Braço Quebrado', 'lobo fiel esperando na porta'],
+  sauron: ['Maia Caído', 'Senhor dos Anéis', '🔥 Dominação', '🔨 Maça que Derruba Fileiras', '⬛ Armadura Negra de Mordor', 'Olho que Tudo Vê', 'enfraquecer', 'Um Anel para Todos Governar', 'anel jogado no fogo da montanha'],
+  vader: ['Humano Sith Cibernético', 'Lorde Sith', '🖤 Força Sombria', '🔴 Sabre de Luz Vermelho', '🤖 Armadura de Suporte de Vida', 'Estrangulamento da Força', 'atordoar', 'Fúria do Lado Sombrio', 'filho chamando pelo nome'],
+  't-800': ['Máquina Exterminadora', 'Infiltrador de Metal', '🤖 Metal', '🔫 Escopeta de Cano Serrado', '🦾 Endosqueleto de Coltan', 'Nunca Para de Andar', 'escudo', 'Modo Extermínio', 'metal derretido de fundição'],
+  malenia: ['Semideusa da Podridão', 'Lâmina de Miquella', '🦋 Podridão', '🗡️ Katana Longa de Malenia', '🦋 Armadura Dourada de Um Braço Só', 'Dança da Podridão Escarlate', 'dot', 'Flor da Podridão', 'agulha de ouro puro'],
+  'rainha alien': ['Xenomorfa Rainha', 'Rainha da Colmeia', '👽 Ácido', '👽 Cauda-Lança da Rainha', '🦴 Exoesqueleto Real Blindado', 'Sangue Ácido', 'dot', 'Chamado da Colmeia', 'fogo de lança-chamas militar'],
+  wesker: ['Humano Mutado por Vírus', 'Traidor da Umbrella', '🦠 Vírus', '🕶️ Punho Sobre-Humano', '🧥 Casaco Negro da Umbrella', 'Velocidade do Vírus', 'critico', 'Uroboros Despertado', 'soro aplicado na hora errada'],
+  predador: ['Yautja Caçador', 'Caçador de Elite', '🎯 Caça', '🎯 Lâminas de Pulso Yautja', '🦾 Armadura de Caça com Camuflagem', 'Mira Laser Tripla', 'critico', 'Plasma do Ombro', 'lama fria cobrindo o corpo'],
+  sephiroth: ['SOLDADO de Elite Mutado', 'Anjo de Uma Asa', '🪶 Calamidade', '🗡️ Masamune de Dois Metros', '🖤 Casaco Negro de Uma Asa', 'Corte da Calamidade', 'critico', 'Supernova', 'memória de quem ele foi'],
+  radahn: ['Semideus da Gravidade', 'Flagelo das Estrelas', '🪐 Gravidade', '⚔️ Duas Espadas Colossais de Radahn', '🦁 Armadura de Leão de Caelid', 'Gravidade Roxa', 'dano', 'Meteoro de Radahn', 'cavalinho pequeno e fiel'],
+  akuma: ['Humano do Satsui no Hado', 'Punho Demoníaco', '👊 Hado', '👊 Punhos do Satsui no Hado', '🥋 Gi Rasgado do Akuma', 'Shun Goku Satsu', 'critico', 'Messatsu Gou Hadou', 'coração sem maldade nenhuma'],
+  'shao kahn': ['Imperador de Outworld', 'Conquistador de Reinos', '💀 Conquista', '🔨 Martelo de Guerra de Shao Kahn', '💀 Armadura de Imperador de Outworld', 'Provocação de Imperador', 'enfraquecer', 'Fusão dos Reinos', 'torneio perdido na frente de todos'],
+  vergil: ['Meio-Demônio Filho de Sparda', 'Espadachim do Poder', '⚔️ Espaço', '⚔️ Yamato, a Lâmina que Corta o Espaço', '💙 Casaco Azul do Filho de Sparda', 'Lâminas Invocadas', 'critico', 'Devil Trigger de Vergil', 'lembrar que tem um irmão'],
+  dante: ['Meio-Demônio Caçador', 'Caçador de Demônios', '🔫 Estilo', '🔫 Rebellion, Ebony & Ivory', '🧥 Casaco Vermelho do Caçador', 'Devil Trigger', 'dano', 'Sin Devil Trigger', 'pizza de morango sem azeitona'],
+  thanos: ['Titã Eterno', 'Titã Louco', '🪐 Equilíbrio', '🪐 Manopla do Infinito', '🟡 Armadura Dourada de Titã', 'Estalo do Equilíbrio', 'dano', 'Realidade Dobrada', 'filha que ele sacrificou'],
+  bayonetta: ['Bruxa Umbra', 'Bruxa dos Olhos do Mundo', '🦋 Tempo', '🔫 Pistolas nos Pés Scarborough Fair', '🦋 Traje de Cabelo Umbra', 'Tempo-Bruxa', 'atordoar', 'Invocação Infernal: Madama Butterfly', 'relógio quebrado da Umbra'],
+};
+// Arquétipos pros chefes de elite: a ficha nasce do tipo dele e cada
+// peça leva o nome do guerreiro — combinação única, nada repetido.
+const ARQUETIPOS_FICHA_GUERREIRO = [
+  { termos: ['vampira', 'vampiro', 'dimitrescu'], raca: 'Vampiro Aristocrata', classe: 'Soberano do Sangue', elemento: '🩸 Sangue', efeito: 'dreno', arma: 'Garras Aristocráticas', armadura: 'Vestido de Guerra', habilidade: 'Banquete de Sangue', poder: 'Lua de Sangue', fraqueza: 'estaca de madeira abençoada' },
+  { termos: ['demonio', 'lucifer', 'makima', 'jaldabaoth', 'baran', 'asmodeus', 'belzebu', 'abaddon', 'pazuzu', 'valak', 'bughuul', 'malphas', 'satan', 'femto', 'zodd', 'paimon', 'malthus'], raca: 'Demônio de Alto Escalão', classe: 'Senhor Infernal', elemento: '🔥 Inferno', efeito: 'dano', arma: 'Lâmina Infernal', armadura: 'Armadura de Brasas', habilidade: 'Chamas do Inferno', poder: 'Decreto Infernal', fraqueza: 'água benta de verdade' },
+  { termos: ['rei', 'rainha', 'princesa', 'dama', 'imperador'], raca: 'Realeza Amaldiçoada', classe: 'Soberano Caído', elemento: '👑 Coroa', efeito: 'escudo', arma: 'Espada da Coroa', armadura: 'Manto Real de Guerra', habilidade: 'Decreto Real', poder: 'Coroação Sombria', fraqueza: 'trono tomado pelo povo' },
+  { termos: ['cavaleiro', 'mordred', 'pyramid', 'signora'], raca: 'Cavaleiro Amaldiçoado', classe: 'Executor de Armadura', elemento: '⚔️ Aço', efeito: 'critico', arma: 'Espadão do Juízo', armadura: 'Armadura Completa Amaldiçoada', habilidade: 'Golpe do Juízo', poder: 'Sentença Final', fraqueza: 'juramento quebrado lembrado' },
+  { termos: ['bruxa', 'ellen', 'bathsheba'], raca: 'Bruxa Ancestral', classe: 'Feiticeira do Pacto', elemento: '🔮 Magia Negra', efeito: 'dot', arma: 'Varinha de Osso', armadura: 'Manto do Pacto', habilidade: 'Maldição Lenta', poder: 'Pacto Cobrado', fraqueza: 'sal grosso no caminho' },
+  { termos: ['fantasma', 'espirito', 'kayako', 'samara', 'entidade da casa', 'sachiko', 'kirie'], raca: 'Espírito Vingativo', classe: 'Assombração', elemento: '👻 Ectoplasma', efeito: 'atordoar', arma: 'Garras Etéreas', armadura: 'Véu do Além', habilidade: 'Grito do Além', poder: 'Assombração Eterna', fraqueza: 'nome dito com carinho' },
+  { termos: ['scp', '682', 'xenomorfo', 'alien', 'reaper', 'leviathan'], raca: 'Criatura Anômala', classe: 'Predador Impossível', elemento: '☣️ Anomalia', efeito: 'cura', arma: 'Garras Adaptativas', armadura: 'Carapaça que se Adapta', habilidade: 'Adaptação Instantânea', poder: 'Evolução Forçada', fraqueza: 'contenção reforçada' },
+  { termos: ['robo', 'wau', 'sinal', 'coil', 'seek', 'figure', 'thin man', 'backrooms'], raca: 'Entidade das Backrooms', classe: 'Caçador de Corredores', elemento: '🟨 Liminal', efeito: 'atordoar', arma: 'Braços que Esticam', armadura: 'Pele de Parede Amarela', habilidade: 'Corredor sem Saída', poder: 'Nível Infinito', fraqueza: 'saída de emergência acesa' },
+  { termos: ['palhaco', 'pennywise', 'jester', 'dealer'], raca: 'Entidade do Medo', classe: 'Palhaço Cósmico', elemento: '🎈 Medo', efeito: 'enfraquecer', arma: 'Garras de Circo', armadura: 'Roupa de Palhaço Antigo', habilidade: 'Medo que Alimenta', poder: 'Luzes da Morte', fraqueza: 'criança sem medo nenhum' },
+  { termos: ['lobo', 'wendigo', 'morcego', 'bracken', 'leshy', 'floresta', 'bode', 'phillip', 'reaper'], raca: 'Fera Ancestral', classe: 'Predador da Floresta', elemento: '🌲 Natureza Sombria', efeito: 'dano', arma: 'Presas Ancestrais', armadura: 'Pele de Fera Antiga', habilidade: 'Caçada Selvagem', poder: 'Fome da Floresta', fraqueza: 'fogueira acesa a noite toda' },
+  { termos: ['zumbi', 'necromorfo', 'boneco', 'mumia', 'esqueleto', 'ceifador', 'morte'], raca: 'Morto-Vivo de Elite', classe: 'Ceifador de Almas', elemento: '💀 Morte', efeito: 'dot', arma: 'Foice Enferrujada', armadura: 'Trapos do Túmulo', habilidade: 'Toque da Morte', poder: 'Colheita Final', fraqueza: 'descanso eterno oferecido' },
+  { termos: ['olho', 'vazio', 'escuridao', 'deus antigo', 'entidade suprema', 'uboa', 'something', 'serpo', 'mogami', 'hiss'], raca: 'Entidade do Vazio', classe: 'Horror Cósmico', elemento: '🌌 Vazio', efeito: 'enfraquecer', arma: 'Tentáculos do Abismo', armadura: 'Manto de Escuridão Viva', habilidade: 'Olhar do Abismo', poder: 'Fim da Realidade', fraqueza: 'lanterninha que não apaga' },
+  { termos: ['sombra', 'sombria', 'sombrio'], raca: 'Sombra Viva', classe: 'Assassino das Trevas', elemento: '🌑 Sombra', efeito: 'critico', arma: 'Adaga de Sombra', armadura: 'Capa de Trevas', habilidade: 'Golpe pelas Costas', poder: 'Eclipse Pessoal', fraqueza: 'luz acesa de repente' },
+  { termos: ['sangue', 'coisa do sangue'], raca: 'Entidade de Sangue', classe: 'Devorador Carmesim', elemento: '🩸 Sangue Vivo', efeito: 'dreno', arma: 'Lâminas de Sangue', armadura: 'Pele Carmesim', habilidade: 'Dreno Carmesim', poder: 'Mar de Sangue', fraqueza: 'coração arrancado e queimado' },
+];
+const ARQUETIPO_FICHA_PADRAO = { raca: 'Guerreiro Amaldiçoado', classe: 'Combatente de Elite', elemento: '⚔️ Batalha', efeito: 'dano', arma: 'Arma de Guerra', armadura: 'Armadura de Guerra', habilidade: 'Golpe Assinatura', poder: 'Forma Final', fraqueza: 'ser derrotado com honra' };
+function nomeCurtoGuerreiro(nome) {
+  const limpo = String(nome || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  const semArtigo = limpo.replace(/^(o|a|os|as)\s+/i, '');
+  return (semArtigo.split(',')[0] || semArtigo).trim() || 'Guerreiro';
+}
+function hashNomeGuerreiro(texto) {
+  let h = 0;
+  for (const ch of String(texto)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return h;
+}
+// Ficha única do guerreiro: explícita pros 40 novos; pros chefes de
+// elite, arquétipo + nome dele em cada peça (arma/armadura/habilidade/
+// poder/raça/classe diferentes de todos os outros).
+function fichaGuerreiroRecrutavel(chefe) {
+  if (!chefe) return null;
+  if (chefe.ficha && chefe.ficha.arma) return chefe.ficha;
+  const nomeNorm = normNomeTime(chefe.nome);
+  const chave = Object.keys(FICHAS_GUERREIROS_EXPLICITAS)
+    .find((k) => new RegExp(`(^| )${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |,|$)`).test(nomeNorm));
+  if (chave) {
+    const [raca, classe, elemento, arma, armadura, habilidade, efeito, poder, fraqueza] = FICHAS_GUERREIROS_EXPLICITAS[chave];
+    return { raca, classe, elemento, arma, armadura, habilidade, efeito, poder, fraqueza };
+  }
+  const curto = nomeCurtoGuerreiro(chefe.nome);
+  const arq = ARQUETIPOS_FICHA_GUERREIRO.find((a) => a.termos.some((t) => nomeNorm.includes(normNomeTime(t)))) || ARQUETIPO_FICHA_PADRAO;
+  return {
+    raca: `${arq.raca} — linhagem de ${curto}`,
+    classe: `${arq.classe} de ${curto}`,
+    elemento: arq.elemento,
+    arma: `${arq.arma} de ${curto}`,
+    armadura: `${arq.armadura} de ${curto}`,
+    habilidade: `${arq.habilidade} de ${curto}`,
+    efeito: arq.efeito,
+    poder: `${arq.poder} de ${curto}`,
+    fraqueza: arq.fraqueza,
+  };
+}
+// Atributos da ficha pelo nível (efetivo quando recrutado/encontrado):
+// cada guerreiro varia um pouco pelo nome — nenhum igual ao outro.
+function atributosFichaGuerreiro(chefe, nivel) {
+  const n = Math.max(1, Math.floor(Number(nivel) || chefe?.nivel || 1));
+  const h = hashNomeGuerreiro(chefe?.nome || '');
+  const variacao = (sal) => 0.92 + ((h >> sal) % 17) / 100; // 0,92–1,08
+  return {
+    ataque: Math.round((18 + n * 3.4) * variacao(0)),
+    defesa: Math.round((10 + n * 1.9) * variacao(4)),
+    critico: Math.min(60, Math.round(12 + n * 0.45 + (h % 7))),
+    mana: Math.round((60 + n * 7) * variacao(8)),
+  };
+}
+const DESCRICAO_EFEITO_HABILIDADE_GUERREIRO = {
+  dano: 'dano extra na rodada',
+  critico: 'golpe crítico garantido',
+  dreno: 'drena vida e se cura',
+  cura: 'se regenera no meio da luta',
+  escudo: 'levanta escudo que absorve seu golpe',
+  dot: 'deixa veneno/maldição drenando você',
+  atordoar: 'te atordoa e corta seu próximo golpe',
+  enfraquecer: 'enfraquece seu dano por 2 rodadas',
+};
+function linhasFichaGuerreiro(chefe, nivel, fichaPronta = null) {
+  const ficha = fichaPronta || fichaGuerreiroRecrutavel(chefe);
+  if (!ficha) return [];
+  const at = atributosFichaGuerreiro(chefe, nivel);
+  return [
+    `🧬 Raça: *${ficha.raca}* · 🎭 Classe: *${ficha.classe}*`,
+    `🔮 Elemento: *${ficha.elemento}* · ⚔️ Ataque *${at.ataque}* · 🛡️ Defesa *${at.defesa}* · 💥 Crítico *${at.critico}%* · 🔵 Mana *${at.mana}*`,
+    `🗡️ Arma: *${ficha.arma}*`,
+    `🛡️ Armadura: *${ficha.armadura}*`,
+    `✨ Habilidade: *${ficha.habilidade}* (${DESCRICAO_EFEITO_HABILIDADE_GUERREIRO[ficha.efeito] || 'efeito próprio na luta'})`,
+    `🌌 Poder supremo: *${ficha.poder}*`,
+    `💔 Fraqueza: _${ficha.fraqueza}_`,
+  ];
+}
+function textoFichaGuerreiro(chefe, nivel, patente = null, extra = []) {
+  return molduraCartaoTime('⚔️📜 𝐅𝐈𝐂𝐇𝐀 𝐃𝐎 𝐆𝐔𝐄𝐑𝐑𝐄𝐈𝐑𝐎', [
+    `${chefe.nome}`,
+    `   ${gemasPoderMonstro(nivel)} ${patente ? `*${patente}* · ` : ''}nível *${nivel}*`,
+    ...(chefe.estilo ? [`   🗡️ _${chefe.estilo}_`] : []),
+    '---',
+    ...linhasFichaGuerreiro(chefe, nivel),
+    ...extra,
+  ]);
+}
+
 // ===== Visual caprichado: recrutamento + promoção (pedido do Lucas) =====
 // Mesma moldura do #time/PvP bonito: cartão emoldurado, barras coloridas
 // e gemas de poder, pra ler tudo num olhar. Só apresentação — nenhuma
@@ -20628,20 +20793,42 @@ function barraVagasMonstros(cla) {
   const n = Math.min(MAX_MONSTROS_TIME, (cla.monstros || []).length);
   return `${'👹'.repeat(n)}${'⬛'.repeat(MAX_MONSTROS_TIME - n)} *${n}/${MAX_MONSTROS_TIME}*`;
 }
+// Função de cada hierarquia do time (pedido do Lucas, 16/12/2026):
+// 👑 líder manda em tudo · 🦾 braço direito é o vice (quase tudo, menos
+// nomear cargo/passar liderança/desfazer) · 🎖️ general comanda a tropa
+// · 👻 membro joga, recruta guerreiro e fortalece o time com XP.
 const PODERES_CARGO_TIME = {
+  lider: [
+    '👑 Nomear/remover braço direito e general',
+    '✏️ Trocar o nome do time a hora que quiser',
+    '✨ Mudar o lema · 🔓 abrir/fechar o time',
+    '✉️ Convidar · 🔒 decidir pedidos · 🤝 fechar aliança',
+    '🚪 Remover qualquer membro (braço, general ou comum)',
+    '👹 Recrutar e expulsar monstro/guerreiro',
+    '👑 Passar a liderança · 💨 desfazer o time',
+  ],
   braco: [
+    '✏️ Trocar o nome do time a hora que quiser',
+    '✨ Mudar o lema · 🔓 abrir/fechar o time',
     '✉️ Convidar gente pro time',
     '🔒 Decidir pedidos de time fechado',
-    '🔓 Abrir/fechar o time · 🤝 fechar aliança',
-    '🚪 Expulsar general e membro comum',
-    '👹 Recrutar e expulsar monstro',
+    '🤝 Fechar aliança com outro time',
+    '🚪 Remover general e membro comum',
+    '👹 Recrutar e expulsar monstro/guerreiro',
     '👑 Se o líder sair, é você quem assume!',
   ],
   general: [
+    '🎖️ Comandar a tropa do time',
     '✉️ Convidar gente pro time',
-    '🚪 Expulsar membro comum',
-    '👹 Recrutar e expulsar monstro',
+    '🚪 Remover membro comum',
+    '👹 Recrutar e expulsar monstro/guerreiro',
     '👑 Na sucessão, vem depois do braço direito',
+  ],
+  membro: [
+    '⚔️ Jogar e subir o XP/nível do time',
+    '👹 Recrutar guerreiro pro time na expedição',
+    '🛡️ Ver time, cargos, monstros e ranking',
+    '🚪 Sair do time quando quiser',
   ],
 };
 // Cerimônia de promoção: cartão bonito de anúncio no grupo.
@@ -20683,11 +20870,18 @@ function textoCargosTime(cla, souLider) {
     `└─ 👻 Membros: *${cla.membros.length}/${MAX_MEMBROS_TIME}*`,
     `👹 Monstros recrutados: ${barraVagasMonstros(cla)}`,
     '---',
-    '🦾 *Braço direito (vice):* convida, decide pedidos,',
-    '   abre/fecha, fecha aliança, expulsa general/membro,',
-    '   recruta/expulsa monstro — e assume se o líder sair.',
-    '🎖️ *General:* convida, expulsa membro comum,',
-    '   recruta/expulsa monstro.',
+    '👑 *Líder:* nomeia cargos, troca o *nome do time*',
+    '   a hora que quiser, muda lema, abre/fecha, convida,',
+    '   decide pedidos, fecha aliança, remove qualquer',
+    '   membro, passa a liderança e desfaz o time.',
+    '🦾 *Braço direito (vice):* troca o *nome do time* e o',
+    '   lema, abre/fecha, convida, decide pedidos, fecha',
+    '   aliança, remove general/membro, recruta/expulsa',
+    '   monstro — e assume se o líder sair.',
+    '🎖️ *General:* comanda a tropa, convida, remove',
+    '   membro comum e recruta/expulsa monstro.',
+    '👻 *Membro:* joga (XP sobe o nível do time), recruta',
+    '   guerreiro na expedição e sai quando quiser.',
     '---',
     ...(cla.npcDono
       ? ['🏮 Nesse time os cargos são *por mérito*: os membros',
@@ -20695,8 +20889,12 @@ function textoCargosTime(cla, souLider) {
       : souLider
         ? [`⌁ Promover: *${PREFIXO}bracodireito @pessoa*`,
           `⌁ Promover: *${PREFIXO}general @pessoa*`,
-          `⌁ Tirar cargo: *${PREFIXO}removercargo @pessoa*`]
-        : ['👑 Só o líder nomeia os cargos.']),
+          `⌁ Tirar cargo: *${PREFIXO}removercargo @pessoa*`,
+          `⌁ Trocar nome: *${PREFIXO}renomeartime <nome novo>*`,
+          `⌁ Remover membro: *${PREFIXO}removermembro @pessoa*`]
+        : ['👑 Só o líder nomeia os cargos.',
+          `⌁ Trocar nome (líder/braço): *${PREFIXO}renomeartime <nome>*`,
+          `⌁ Remover membro: *${PREFIXO}removermembro @pessoa*`]),
   ]);
 }
 // Cartão dos monstros do time (#monstrostime).
@@ -20721,6 +20919,7 @@ function textoMonstrosTime(cla) {
     ...monstros.flatMap((m, i) => [
       `${i + 1}. ${m.nome}`,
       `   ${gemasPoderMonstro(m.nivel)} ${m.patente ? `*${m.patente}* · ` : ''}nível *${m.nivel}* · ⭐ +${xpBonusMonstroTime(m.nivel).toLocaleString('pt-BR')} XP pro time`,
+      ...linhasFichaGuerreiro(m, m.nivel, m.ficha || null).map((l) => `   ${l}`),
     ]),
     '---',
     ...(monstros.length < MAX_MONSTROS_TIME
@@ -20757,6 +20956,12 @@ function textoExpedicaoRecrutamento(exp, nomeTime) {
     `   ❤️ *${Math.max(0, exp.hpMonstro)}/${exp.hpMaxMonstro}* ${barraHpPvp(exp.hpMonstro, exp.hpMaxMonstro)}`,
     ...(exp.danoMin ? [`   ⚔️ bate *${exp.danoMin}–${exp.danoMax}* por rodada`] : []),
     ...(exp.estilo ? [`   🗡️ _${exp.estilo}_`] : []),
+    ...(exp.ficha ? [
+      `   🧬 *${exp.ficha.raca}* · 🎭 *${exp.ficha.classe}* · ${exp.ficha.elemento}`,
+      `   🗡️ *${exp.ficha.arma}* · 🛡️ *${exp.ficha.armadura}*`,
+      `   ✨ Habilidade: *${exp.ficha.habilidade}* · 🌌 *${exp.ficha.poder}*`,
+    ] : []),
+    ...(exp.escudoMonstro > 0 ? [`   🛡️ Escudo dele ativo: *${exp.escudoMonstro}* de absorção`] : []),
     `🧑 Você: ❤️ *${Math.max(0, exp.hpJogador)}/${exp.hpMaxJogador}* ${barraHpPvp(exp.hpJogador, exp.hpMaxJogador)}`,
     '---',
     fase,
@@ -20780,7 +20985,11 @@ function textoTime(chave, cla) {
     `┃ 👥 Membros: *${cla.membros.length}/${MAX_MEMBROS_TIME}* · ${cla.aberto ? '🔓 aberto (entra direto)' : '🔒 fechado (líder aprova)'}`,
     `┃ 🤝 Aliados: ${aliados.length ? aliados.map((n) => `*${n}*`).join(' · ') : 'nenhum ainda'}`,
     ...((cla.monstros || []).length ? [`┃ 👹 Monstros recrutados: *${cla.monstros.length}/${MAX_MONSTROS_TIME}* (+${(cla.monstros || []).reduce((a, m) => a + xpBonusMonstroTime(m.nivel), 0).toLocaleString('pt-BR')} XP pro time)`,
-      ...(cla.monstros || []).map((m) => `┃ 👹 ${m.nome} ${gemasPoderMonstro(m.nivel)}${m.patente ? ` · ${m.patente}` : ''} · nível ${m.nivel}`)] : []),
+      ...(cla.monstros || []).flatMap((m) => {
+        const f = m.ficha || fichaGuerreiroRecrutavel(m);
+        return [`┃ 👹 ${m.nome} ${gemasPoderMonstro(m.nivel)}${m.patente ? ` · ${m.patente}` : ''} · nível ${m.nivel}`,
+          ...(f ? [`┃    🧬 ${f.raca} · 🎭 ${f.classe} · 🗡️ ${f.arma}`] : [])];
+      })] : []),
     '┣┄┄┅┄┅┄┄┅┄┅┄┄┫',
     `┃ ${membros}`,
     '┣┄┄┅┄┄┅┄┅┄┄┫',
@@ -20893,7 +21102,7 @@ function garantirTimesNpc() {
           nome, dono: canonico, membros: [canonico], aberto: true,
           lema: TIMES_NPC[quem].lema, aliados: [], pedidosAlianca: [], pedidos: [],
           monstros: chefeInicial && !timeDoMonstro(chefeInicial.nome)
-            ? [{ nome: chefeInicial.nome, nivel: Math.max(chefeInicial.nivel || 1, Math.round(nivelNpcInicial * 0.98)), nivelBase: chefeInicial.nivel || 1, patente: patenteGuerreiroRecrutado(Math.round(nivelNpcInicial * 0.98), nivelNpcInicial, chefeInicial), recrutadoEm: Date.now() }] : [],
+            ? [{ nome: chefeInicial.nome, nivel: Math.max(chefeInicial.nivel || 1, Math.round(nivelNpcInicial * 0.98)), nivelBase: chefeInicial.nivel || 1, patente: patenteGuerreiroRecrutado(Math.round(nivelNpcInicial * 0.98), nivelNpcInicial, chefeInicial), ficha: fichaGuerreiroRecrutavel(chefeInicial), recrutadoEm: Date.now() }] : [],
           npcDono: quem, criadoEm: Date.now(),
         };
         time = { chave, cla: CONFIG.clas[chave] };
@@ -20954,7 +21163,7 @@ function garantirTimesNpc() {
             cla.ultimoRecrutamentoNpc = hoje;
             if (Math.random() < chanceAceitarMonstro(jog, cla, candidato, true, canonico, nivelEfetivoCand)) {
               jog.moedas -= oferta;
-              cla.monstros = [...(cla.monstros || []), { nome: candidato.nome, nivel: nivelEfetivoCand, nivelBase: candidato.nivel || 1, patente: patenteGuerreiroRecrutado(nivelEfetivoCand, nivelNpcCand, candidato), recrutadoEm: Date.now() }];
+              cla.monstros = [...(cla.monstros || []), { nome: candidato.nome, nivel: nivelEfetivoCand, nivelBase: candidato.nivel || 1, patente: patenteGuerreiroRecrutado(nivelEfetivoCand, nivelNpcCand, candidato), ficha: fichaGuerreiroRecrutavel(candidato), recrutadoEm: Date.now() }];
               carimbarRpg(jog);
             }
             mudou = true;
@@ -33611,7 +33820,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🤖 Use: !criarcomando nome | o que ele faz\nEx.: !criarcomando sorte | manda uma frase de sorte do dia');
           return;
         }
-        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo').split(' '));
+        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro').split(' '));
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -34361,6 +34570,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '✏️🚪 *RENOMEAR TIME, REMOVER MEMBRO E HIERARQUIA COMPLETA!* Líder e braço direito agora trocam o *nome do time a hora que quiser* com *#renomeartime <nome novo>* — sem espera, e membros/alianças/monstros/XP ficam intactos! Remover membro é *#removermembro @pessoa*: 👑 líder remove qualquer um, 🦾 braço direito remove general e membro, 🎖️ general remove membro comum. E cada hierarquia tem sua função certinha no *#cargos*: líder manda em tudo, braço é o vice (renomeia, lema, abre/fecha, aliança, pedidos), general comanda a tropa e membro joga/recruta guerreiro 👻' },
+          { data: '2026-12-16', texto: '⚔️📜 *FICHA COMPLETA DE CADA GUERREIRO — NADA REPETIDO!* Agora todo guerreiro recrutável tem *raça, classe, elemento, arma, armadura, habilidade, poder supremo e fraqueza PRÓPRIOS*: o Sukuna tem os Cortes Invisíveis e a Expansão de Domínio, o Vergil tem a Yamato, a Malenia tem a Dança da Podridão, o Anos tem a Venuzdonoa — e os chefes de elite ganharam ficha única com o nome deles em cada peça! A *habilidade proca na luta* do *#recrutamento* (drena, atordoa, levanta escudo, envenena...), a ficha aparece no encontro, no *#monstrostime* e no cartão de recrutado, e dá pra ver qualquer uma com *#fichaguerreiro <nome>* 👻' },
           { data: '2026-12-16', texto: '⚔️👹🔥 *RECRUTAMENTO DE GUERREIROS DE VERDADE + 10 EXPEDIÇÕES/DIA!* Acabou monstrinho fraco: no *#recrutamento* só aparece *guerreiro nomeado de elite* — e criamos *40 guerreiros NOVOS* inspirados em *anime, jogos, filmes e demonologia*: *Ryomen Sukuna, Muzan, Anos Voldigoad, Vergil, Dante, Sephiroth, Malenia, Radahn, Artorias, Akuma, Shao Kahn, Sauron, Darth Vader, Thanos, Astaroth, Belial, Bael, Azazel, Ahriman, Guy Crimson, Raizen, Milim, Samael, Lilith* e mais, 5 por local! Eles aparecem com *nível efetivo PERTO DO SEU* (Reino dos Demônios e Vazio acima de você!) e *batem de frente*: HP e dano nascem dos seus stats, com *patente* (Guerreiro Veterano, de Elite, Lendário) — e se a luta arrastar, depois da 7ª rodada ele entra em *FÚRIA* e o dano sobe, defender pra sempre não ganha! Recrutado, ele entra pro time *forte de verdade*, no nível que lutou com você. E as expedições subiram de 3 pra *10 por dia* 👻' },
           { data: '2026-12-16', texto: '👹🦾✨ *RECRUTAMENTO E PROMOÇÃO CAPRICHADOS!* O visual dos times ganhou o tratamento bonito: promover alguém com *#bracodireito @pessoa* ou *#general @pessoa* agora tem *cerimônia* — cartão emoldurado anunciando o novo cargo com os *poderes* dele e botões pra ver cargos/time! O *#cargos* virou cartão de hierarquia (👑 > 🦾 > 🎖️ > 👻) e o *#recrutamento* tá todo emoldurado: encontro com *barra de vida colorida* dos dois lados, *gemas de poder* ◆◆◆◇◇ no monstro, *barra roxa da chance* dele aceitar o convite (e da oferta de moedas!), cartão de *MONSTRO RECRUTADO* quando ele topa e *#recrutamento locais* com os 8 locais em *lista clicável* pra escolher onde explorar. O *#monstrostime* mostra vagas 👹👹⬛ e o bônus de XP de cada um. Nenhuma regra mudou — só ficou bonito 👻' },
           { data: '2026-12-16', texto: '👻⚔️😤 *DESAFIA A SANTS QUE ELA REAGE!* Agora ela SABE quando foi desafiada no *#pvp* (marcando ela, citando uma mensagem dela ou *#pvp sants*): ela aceita o desafio reagindo na hora, se *GANHAR* fica toda debochada e feliz zoando quem perdeu, e se *PERDER* fica com raiva e tristinha pedindo revanche! Empate deixa ela inconformada também. E ela sabe quando *não* é sobre ela: duelo entre outras pessoas ela só comenta de fora, sem tomar a vitória/derrota dos outros pra si. O resultado mexe até no humor dela no resto do dia 👻' },
@@ -34649,7 +34860,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'ranktime', 'rankcla', 'alianca', 'aliancas', 'aceitaralianca',
         'recusaralianca', 'desfazeralianca', 'recrutarmonstro', 'recrutardemonio',
         'recrutamento', 'monstrostime', 'demoniosdotime', 'expulsarmonstro', 'soltarmonstro',
-        'cargos', 'cargostime', 'bracodireito', 'general', 'removercargo'].includes(comando)) {
+        'cargos', 'cargostime', 'bracodireito', 'general', 'removercargo',
+        'renomeartime', 'trocarnometime', 'mudarnometime', 'renomearcla',
+        'removermembro', 'removerdotime', 'expulsarmembro',
+        'fichaguerreiro', 'fichamonstro', 'guerreiro'].includes(comando)) {
         garantirTimesNpc(); // Sants e Haru têm time próprio, sempre de pé
         const mudouSaneamento = sanearTimes();
         const eu = jogadorRpg(RPG, remetente);
@@ -34678,7 +34892,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `⌁ *${PREFIXO}recrutamento* — explora um local e encara um *guerreiro de elite* perto do seu nível (Sukuna, Anos, Astaroth...): derrota ele e convida pro time, ele decide se aceita! *10 expedições por dia*`,
           `⌁ *${PREFIXO}recrutamento locais* — os 8 locais pra explorar, com botão pra escolher`,
           `⌁ *${PREFIXO}recrutamento demonios* — direto pro Reino dos Demônios 😈`,
-          `⌁ *${PREFIXO}monstrostime* — os monstros do time, com poder e bônus`,
+          `⌁ *${PREFIXO}monstrostime* — os monstros do time, com a *ficha completa* de cada um`,
+          `⌁ *${PREFIXO}fichaguerreiro <nome>* — raça, classe, arma, armadura, habilidade e poder de qualquer guerreiro (nada repetido!)`,
           `⌁ *${PREFIXO}expulsarmonstro <nome>* (líder/braço direito/general)`,
           '---',
           '🦾🎖️ *𝐂𝐀𝐑𝐆𝐎𝐒* — líder promove, com cerimônia e tudo:',
@@ -34688,10 +34903,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `⌁ *${PREFIXO}removercargo @pessoa* — nos times da Sants/Haru, os cargos são dos membros com mais XP`,
           '---',
           '👑 *Só o líder:*',
-          `⌁ *${PREFIXO}convidartime @pessoa* · *${PREFIXO}expulsartime @pessoa*`,
+          `⌁ *${PREFIXO}convidartime @pessoa* · *${PREFIXO}removermembro @pessoa* (líder remove qualquer um; braço remove general/membro; general remove membro)`,
+          `⌁ *${PREFIXO}renomeartime <nome novo>* — líder e braço direito trocam o nome do time a hora que quiser, sem espera`,
           `⌁ *${PREFIXO}fechartime* / *${PREFIXO}abrirtime* — fechado = você aprova quem pede`,
           `⌁ *${PREFIXO}pedidostime* · *${PREFIXO}aceitarpedido @pessoa* · *${PREFIXO}recusarpedido @pessoa*`,
-          `⌁ *${PREFIXO}lematime <texto>* · *${PREFIXO}passarlideranca @pessoa* · *${PREFIXO}desfazertime confirmar*`,
+          `⌁ *${PREFIXO}lematime <texto>* (líder/braço) · *${PREFIXO}passarlideranca @pessoa* · *${PREFIXO}desfazertime confirmar* (só líder)`,
+          `⌁ *${PREFIXO}cargos* — função de cada hierarquia: 👑 líder > 🦾 braço direito > 🎖️ general > 👻 membro`,
           '---',
           '🤝 *Aliança entre times (líder propõe, líder do outro aceita):*',
           `⌁ *${PREFIXO}alianca <nome do outro time>* · *${PREFIXO}aceitaralianca <nome>*`,
@@ -34840,9 +35057,40 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
 
-        if (['expulsartime', 'expulsarcla'].includes(comando)) {
+        // Trocar o nome do time: líder e braço direito, a hora que
+        // quiser, sem cooldown. A chave interna não muda, então membros,
+        // alianças, convites, monstros e XP ficam intactos.
+        if (['renomeartime', 'trocarnometime', 'mudarnometime', 'renomearcla'].includes(comando)) {
+          if (!meu || !['lider', 'braco'].includes(meuCargo)) { await responder(`👑🦾 Só o líder e o braço direito trocam o nome do time.${meu ? ` O líder do *${meu.cla.nome}* é @${String(meu.cla.dono).split('@')[0]}.` : ''}`, meu ? { mentions: [meu.cla.dono] } : {}); return; }
+          if (meu.cla.npcDono) { await responder(`🏮🌑 O nome do meu time e do Haru não muda, mortal — *${meu.cla.nome}* é nome de família 👻 Cria seu time com *${PREFIXO}criartime <nome>* se quiser um nome seu!`); return; }
+          const nomeNovo = argTexto.replace(/\s+/g, ' ').trim().slice(0, 30);
+          if (nomeNovo.length < 3) { await responder(`✏️ Troca assim: *${PREFIXO}renomeartime <nome novo>* (3 a 30 letras, a hora que quiser)\nNome atual: *${meu.cla.nome}*`); return; }
+          if (/[@*_\n]/.test(nomeNovo)) { await responder('✏️ Nome de time sem @ nem símbolos de formatação, mortal 👻'); return; }
+          if (normNomeTime(nomeNovo) === normNomeTime(meu.cla.nome)) { await responder(`✏️ O time já se chama *${meu.cla.nome}*, mortal 👻`); return; }
+          const jaExiste = Object.entries(CONFIG.clas).find(([k, c]) => k !== meu.chave && normNomeTime(c.nome) === normNomeTime(nomeNovo));
+          if (jaExiste) { await responder(`✏️ Já existe um time chamado *${jaExiste[1].nome}*! Escolhe outro nome.`); return; }
+          const nomeAntigo = meu.cla.nome;
+          meu.cla.nome = nomeNovo;
+          salvarTimes();
+          await enviarBotoesEscolha(sock, chatId, msg,
+            molduraCartaoTime('✏️🛡️ 𝐓𝐈𝐌𝐄 𝐑𝐄𝐍𝐎𝐌𝐄𝐀𝐃𝐎', [
+              `👻 *${nomeAntigo}* agora se chama...`,
+              '',
+              `🛡️✨ *${nomeNovo}* ✨🛡️`,
+              '---',
+              `✏️ Trocado por ${ROTULO_CARGO_TIME[meuCargo]} @${remetente.split('@')[0]}`,
+              '👥 Membros, alianças, monstros e XP: *tudo igual*',
+              `⌁ Entrar continua: *${PREFIXO}entrartime ${nomeNovo}*`,
+              `⌁ Trocar de novo: *${PREFIXO}renomeartime <nome>* (sem espera!)`,
+            ]),
+            [{ rotulo: '🛡️ Ver meu time', comando: 'time' }, { rotulo: '🏆 Rank de times', comando: 'ranktime' }],
+            { mentions: meu.cla.membros, donos: [remetente, remetenteAlt] });
+          return;
+        }
+
+        if (['expulsartime', 'expulsarcla', 'removermembro', 'removerdotime', 'expulsarmembro'].includes(comando)) {
           if (!meu || !['lider', 'braco', 'general'].includes(meuCargo)) { await responder('👑 Só líder, braço direito e general expulsam do time.'); return; }
-          if (!alvo || mesmoMembroTime(alvo, remetente)) { await responder(`🛡️ Expulsa assim: *${PREFIXO}expulsartime @pessoa* (pra sair você mesmo é *${PREFIXO}sairtime*)`); return; }
+          if (!alvo || mesmoMembroTime(alvo, remetente)) { await responder(`🛡️ Remove assim: *${PREFIXO}removermembro @pessoa* (pra sair você mesmo é *${PREFIXO}sairtime*)`); return; }
           if (!meu.cla.membros.some((m) => mesmoMembroTime(m, alvo))) { await responder(`🛡️ @${alvo.split('@')[0]} não tá no *${meu.cla.nome}*.`, { mentions: [alvo] }); return; }
           const cargoAlvo = cargoNoTime(meu.cla, alvo);
           const podeExpulsar = meuCargo === 'lider'
@@ -34851,7 +35099,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (!podeExpulsar) { await responder(`🛡️ @${alvo.split('@')[0]} é ${ROTULO_CARGO_TIME[cargoAlvo]} — seu cargo (${ROTULO_CARGO_TIME[meuCargo]}) não expulsa quem tá acima de você.`, { mentions: [alvo] }); return; }
           sairDoTimeAtual(alvo);
           salvarTimes();
-          await responder(`🛡️ @${alvo.split('@')[0]} foi expulso do time *${meu.cla.nome}*. 👻`, { mentions: [alvo] });
+          await responder(molduraCartaoTime('🚪🛡️ 𝐌𝐄𝐌𝐁𝐑𝐎 𝐑𝐄𝐌𝐎𝐕𝐈𝐃𝐎', [
+            `🚪 @${alvo.split('@')[0]} (${ROTULO_CARGO_TIME[cargoAlvo]}) foi removido`,
+            `   do time *${meu.cla.nome}* por ${ROTULO_CARGO_TIME[meuCargo]} @${remetente.split('@')[0]}.`,
+            '---',
+            `👥 Membros agora: *${meu.cla.membros.length}/${MAX_MEMBROS_TIME}*`,
+            '👻 A pessoa tá livre pra entrar em outro time.',
+          ]), { mentions: [alvo, remetente] });
           return;
         }
 
@@ -34882,7 +35136,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
 
         if (['lematime', 'lemacla'].includes(comando)) {
-          if (!meu || !souLider) { await responder('👑 Só o líder muda o lema do time.'); return; }
+          if (!meu || !['lider', 'braco'].includes(meuCargo)) { await responder('👑🦾 Só o líder e o braço direito mudam o lema do time.'); return; }
           const lema = argTexto.replace(/[*_\n]/g, '').slice(0, 80);
           if (!lema) { await responder(`✨ Lema atual do *${meu.cla.nome}*: ${meu.cla.lema ? `_${meu.cla.lema}_` : 'nenhum ainda'}\nMuda com *${PREFIXO}lematime <texto>*`); return; }
           meu.cla.lema = lema;
@@ -34958,6 +35212,39 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
 
+        // ===== Ficha do guerreiro: raça/classe/arma/armadura/habilidade/poder =====
+        if (['fichaguerreiro', 'fichamonstro', 'guerreiro'].includes(comando)) {
+          const buscaFicha = normNomeTime(argTexto).replace(/^[^a-z0-9]+/, '');
+          if (!buscaFicha) { await responder(`⚔️📜 Usa assim: *${PREFIXO}fichaguerreiro <nome>* — ex.: *${PREFIXO}fichaguerreiro Sukuna*, *${PREFIXO}fichaguerreiro Vergil*, *${PREFIXO}fichaguerreiro Makima*. Cada guerreiro tem raça, classe, arma, armadura, habilidade e poder próprios, nada repetido!`); return; }
+          const todosFicha = [...CHEFES_ANOMALIA, ...GUERREIROS_RECRUTAMENTO_NOVOS];
+          const limpoFicha = (c) => normNomeTime(c.nome).replace(/^[^a-z0-9]+/, '');
+          let achadoFicha = todosFicha.find((c) => limpoFicha(c) === buscaFicha)
+            || (todosFicha.filter((c) => limpoFicha(c).includes(buscaFicha)).length === 1
+              ? todosFicha.find((c) => limpoFicha(c).includes(buscaFicha)) : null);
+          if (!achadoFicha) {
+            const parciaisFicha = todosFicha.filter((c) => limpoFicha(c).includes(buscaFicha)).slice(0, 8);
+            await responder(parciaisFicha.length
+              ? `⚔️ Achei mais de um guerreiro com esse nome:\n${parciaisFicha.map((c) => `👹 ${c.nome}`).join('\n')}\nUsa o nome mais completo: *${PREFIXO}fichaguerreiro <nome completo>*`
+              : `⚔️ Não achei guerreiro nenhum com esse nome, mortal. Tenta *${PREFIXO}fichaguerreiro Sukuna* ou explora com *${PREFIXO}recrutamento* pra conhecer um!`);
+            return;
+          }
+          const donoFicha = timeDoMonstro(achadoFicha.nome);
+          const monstroFicha = donoFicha?.cla.monstros?.find((m) => normNomeTime(m.nome) === normNomeTime(achadoFicha.nome));
+          const nivelFicha = monstroFicha?.nivel || achadoFicha.nivel || 1;
+          await enviarBotoesEscolha(sock, chatId, msg,
+            textoFichaGuerreiro({ ...achadoFicha, ficha: monstroFicha?.ficha || null }, nivelFicha, monstroFicha?.patente || null, [
+              '---',
+              donoFicha
+                ? `🛡️ Recrutado pelo time *${donoFicha.cla.nome}* — luta por eles!`
+                : ehGuerreiroRecrutavel(achadoFicha)
+                  ? `👹 Livre por aí — derrota ele no *${PREFIXO}recrutamento* e convida pro seu time!`
+                  : '👻 Esse é chefe de anomalia, não entra em time (só guerreiro de elite recruta).',
+            ]),
+            [{ rotulo: '👹 Explorar e recrutar', comando: 'recrutamento' },
+              { rotulo: '👹 Monstros do meu time', comando: 'monstrostime' }],
+            { mentions: [remetente], donos: [remetente, remetenteAlt] });
+          return;
+        }
         // ===== Recrutamento: explorar, derrotar, convidar =====
         if (['recrutamento', 'recrutarmonstro', 'recrutardemonio', 'monstrostime', 'demoniosdotime', 'expulsarmonstro', 'soltarmonstro'].includes(comando)) {
           if (comando === 'monstrostime' || comando === 'demoniosdotime') {
@@ -35040,7 +35327,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               const chance = chanceAceitarMonstro(eu, meu.cla, chefeExp, comOferta, remetente, exp.monstroNivel);
               if (Math.random() < chance) {
                 if (comOferta) eu.moedas -= oferta;
-                meu.cla.monstros = [...(meu.cla.monstros || []), { nome: chefeExp.nome, nivel: exp.monstroNivel, nivelBase: chefeExp.nivelBase, patente: exp.patente || patenteGuerreiroRecrutado(exp.monstroNivel, nivelRpg(eu.xp || 0), chefeBaseExp), recrutadoEm: Date.now() }];
+                meu.cla.monstros = [...(meu.cla.monstros || []), { nome: chefeExp.nome, nivel: exp.monstroNivel, nivelBase: chefeExp.nivelBase, patente: exp.patente || patenteGuerreiroRecrutado(exp.monstroNivel, nivelRpg(eu.xp || 0), chefeBaseExp), ficha: exp.ficha || fichaGuerreiroRecrutavel(chefeBaseExp), recrutadoEm: Date.now() }];
                 eu.expedicaoRecrutamento = null;
                 salvarTimes();
                 await enviarBotoesEscolha(sock, chatId, msg,
@@ -35052,6 +35339,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                       ? `💰 As *${oferta.toLocaleString('pt-BR')} moedas* convenceram o bicho!`
                       : '⚔️ Ele respeitou quem derrotou ele e topou andar com vocês!',
                     `🛡️ Agora ele luta pelo *${meu.cla.nome}*!`,
+                    '---',
+                    ...linhasFichaGuerreiro(chefeBaseExp, exp.monstroNivel, exp.ficha || null),
                     '---',
                     `Vagas: ${barraVagasMonstros(meu.cla)}`,
                     `⭐ Bônus: *+${xpBonusMonstroTime(exp.monstroNivel).toLocaleString('pt-BR')} XP* pro time`,
@@ -35107,7 +35396,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             } else {
               const critico = Math.random() * 100 < (statsExp.critico || 0);
               const baseDano = acao === 'atacar' ? statsExp.ataque * 1.6 : statsExp.ataque * 0.6;
-              const dano = Math.max(1, Math.round(baseDano * (0.85 + Math.random() * 0.3) * (critico ? 1.6 : 1)));
+              let dano = Math.max(1, Math.round(baseDano * (0.85 + Math.random() * 0.3) * (critico ? 1.6 : 1)));
+              if (exp.jogadorAtordoado) { dano = Math.max(1, Math.round(dano / 2)); exp.jogadorAtordoado = false; linhasLuta.push('💫 Você ainda tava atordoado pela habilidade dele — seu golpe saiu pela metade!'); }
+              if (exp.enfraquecidoTurnos > 0) { dano = Math.max(1, Math.round(dano * 0.75)); exp.enfraquecidoTurnos--; }
+              if (exp.escudoMonstro > 0) {
+                const absorvido = Math.min(exp.escudoMonstro, dano);
+                exp.escudoMonstro -= absorvido; dano -= absorvido;
+                linhasLuta.push(`🛡️ O escudo da habilidade dele absorveu *${absorvido}* do seu golpe!`);
+              }
               exp.hpMonstro -= dano;
               linhasLuta.push(`${acao === 'atacar' ? '⚔️' : '🛡️'} Você ${acao === 'atacar' ? 'atacou' : 'defendeu e contra-atacou'}: *-${dano} HP*${critico ? ' 💥 *CRÍTICO!*' : ''}`);
               if (acao === 'defender') {
@@ -35152,6 +35448,47 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             exp.hpJogador -= danoMonstro;
             linhasLuta.push(`👹 *${exp.monstroNome}* revidou: *-${danoMonstro} HP* em você!`);
+            // Veneno/maldição da habilidade dele drenando você.
+            if (exp.dotJogador && exp.dotJogador.turnos > 0 && exp.hpJogador > 0) {
+              exp.hpJogador -= exp.dotJogador.dano;
+              linhasLuta.push(`☠️ A habilidade dele continua drenando você: *-${exp.dotJogador.dano} HP*!`);
+              exp.dotJogador.turnos--;
+              if (exp.dotJogador.turnos <= 0) exp.dotJogador = null;
+            }
+            // Habilidade própria do guerreiro (ficha dele): proca na luta,
+            // com respiro de 1 rodada entre um proc e outro.
+            const fichaExp = exp.ficha || fichaGuerreiroRecrutavel(chefeBaseExp);
+            if (fichaExp && exp.hpJogador > 0 && !(exp.habCooldown > 0) && Math.random() < 0.28) {
+              exp.habCooldown = 2;
+              const extraHab = Math.max(5, Math.round(danoMonstro * 0.35));
+              if (fichaExp.efeito === 'critico') {
+                const d = Math.round(danoMonstro * 0.6); exp.hpJogador -= d;
+                linhasLuta.push(`✨ *${fichaExp.habilidade}!* Golpe crítico da habilidade: *-${d} HP* em você!`);
+              } else if (fichaExp.efeito === 'dreno') {
+                const cura = Math.round(exp.hpMaxMonstro * 0.04);
+                exp.hpMonstro = Math.min(exp.hpMaxMonstro, exp.hpMonstro + cura); exp.hpJogador -= extraHab;
+                linhasLuta.push(`✨ *${fichaExp.habilidade}!* Drenou você: *-${extraHab} HP* e se curou *+${cura} HP*!`);
+              } else if (fichaExp.efeito === 'cura') {
+                const cura = Math.round(exp.hpMaxMonstro * 0.06);
+                exp.hpMonstro = Math.min(exp.hpMaxMonstro, exp.hpMonstro + cura);
+                linhasLuta.push(`✨ *${fichaExp.habilidade}!* Ele se regenerou no meio da luta: *+${cura} HP*!`);
+              } else if (fichaExp.efeito === 'escudo') {
+                exp.escudoMonstro = (exp.escudoMonstro || 0) + Math.round(exp.hpMaxMonstro * 0.08);
+                linhasLuta.push(`✨ *${fichaExp.habilidade}!* Escudo levantado: *${exp.escudoMonstro}* de absorção!`);
+              } else if (fichaExp.efeito === 'dot') {
+                exp.dotJogador = { dano: Math.max(5, Math.round(exp.hpMaxJogador * 0.03)), turnos: 2 };
+                linhasLuta.push(`✨ *${fichaExp.habilidade}!* Veneno/maldição em você: *-${exp.dotJogador.dano} HP* por 2 rodadas!`);
+              } else if (fichaExp.efeito === 'atordoar') {
+                exp.jogadorAtordoado = true;
+                linhasLuta.push(`✨ *${fichaExp.habilidade}!* Você ficou atordoado — próximo golpe sai pela metade!`);
+              } else if (fichaExp.efeito === 'enfraquecer') {
+                exp.enfraquecidoTurnos = 2;
+                linhasLuta.push(`✨ *${fichaExp.habilidade}!* Seu dano caiu 25% por 2 rodadas!`);
+              } else {
+                exp.hpJogador -= extraHab;
+                linhasLuta.push(`✨ *${fichaExp.habilidade}!* Dano extra da habilidade: *-${extraHab} HP* em você!`);
+              }
+            } else if (exp.habCooldown > 0) exp.habCooldown--;
             if (exp.hpJogador <= 0) {
               eu.expedicaoRecrutamento = null; salvarTimes();
               await responder([...linhasLuta, '', `💀 Você caiu em ${exp.localNome} e acordou de volta no grupo, sem recrutar ninguém. *${exp.monstroNome}* continua livre por lá...`].join('\n'));
@@ -35225,7 +35562,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           eu.expedicaoRecrutamento = {
             localId: local.id, localNome: local.nome, monstroNome: chefeEnc.nome,
             monstroNivel: poderEnc.nivelEfetivo, monstroNivelBase: chefeEnc.nivel || 1,
-            patente: poderEnc.patente, estilo: chefeEnc.estilo || null, rodada: 0,
+            patente: poderEnc.patente, estilo: chefeEnc.estilo || null, ficha: fichaGuerreiroRecrutavel(chefeEnc), rodada: 0,
             hpMonstro, hpMaxMonstro: hpMonstro, hpJogador: statsEnc.hpMax, hpMaxJogador: statsEnc.hpMax,
             danoMin: poderEnc.danoMin, danoMax: poderEnc.danoMax,
             fase: 'luta', timeChave: meu.chave, criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
@@ -35241,6 +35578,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               `${chefeEnc.nome}`,
               `   ${gemasPoderMonstro(poderEnc.nivelEfetivo)} *${poderEnc.patente}* · nível *${poderEnc.nivelEfetivo}* (você: nível *${statsEnc.nivel}*)`,
               ...(chefeEnc.estilo ? [`   🗡️ _${chefeEnc.estilo}_`] : []),
+              ...linhasFichaGuerreiro(chefeEnc, poderEnc.nivelEfetivo).map((l) => `   ${l}`),
               `   ❤️ *${hpMonstro}/${hpMonstro}* ${barraHpPvp(hpMonstro, hpMonstro)}`,
               `   ⚔️ bate *${poderEnc.danoMin}–${poderEnc.danoMax}* por rodada`,
               `🧑 Você: ❤️ *${statsEnc.hpMax}/${statsEnc.hpMax}* ${barraHpPvp(statsEnc.hpMax, statsEnc.hpMax)}`,
