@@ -196,6 +196,8 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ ✏️ Líder e braço direito trocam o nome do time a hora que quiser · 🚪 remover membro conforme o cargo',
       '┃ ⌁ !missoestime',
       '┃   ↳ 🌑 Missões diárias DAS TREVAS do membro comum: 3 por dia + cota diária de 100 pontos que deixa o time mais forte (+2.500 XP permanente), completou pagou na hora',
+      '┃ ⌁ !treinartime · !treinartime treinar / guerreiro <nome> / trabalhar',
+      '┃   ↳ 🏋️ Membro trabalha, completa missão e treina pra evoluir ele, os guerreiros recrutados (sobem de nível e EVOLUEM de estágio) e o time inteiro (XP permanente) — 5 treinos + 2 trabalhos por dia',
       '┃ ⌁ !recrutamento · !recrutamento locais · !monstrostime · !fichaguerreiro',
       '┃   ↳ 👹 Explora um dos 8 locais (botão pra escolher!), derrota um guerreiro de elite e convida pro time — ele decide se aceita, com barra de chance (até 5 por time). Cada guerreiro tem ficha própria: raça, classe, arma, armadura, habilidade e poder — nada repetido!',
     ]),
