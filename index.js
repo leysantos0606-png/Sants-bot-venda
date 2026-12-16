@@ -24664,7 +24664,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
-        'prasants','darpresente','presentesants','menupresentes','arena','pvparena','dupla','batalhadupla','dungeondupla','amongus','entrar','iniciar','votar','addharu','addsants','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','fazenda',
+        'prasants','darpresente','presentesants','menupresentes','arena','pvparena','dupla','batalhadupla','dungeondupla','amongus','entrar','iniciar','votar','addharu','addsants','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','resetarleilao','resetleilao','zerarleilao','fazenda',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir',
@@ -26187,9 +26187,24 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(textoFazenda(eu));
           return;
         }
-        if (comando === 'poker' || comando === 'emoji' || comando === 'leilao') {
+        if (comando === 'poker' || comando === 'emoji' || comando === 'leilao' || comando === 'resetarleilao' || comando === 'resetleilao' || comando === 'zerarleilao') {
           const meuNome = msg.pushName || nomesPorJid.get(remetente) || String(remetente).split('@')[0];
           const argJ = String(args[0] || '').toLowerCase();
+          // Reset do cooldown do leilao: so dono/subdona, vale pro grupo atual.
+          // Nao cancela leilao ja rolando; so libera a proxima sessao na hora.
+          const ehResetLeilao = comando === 'resetarleilao' || comando === 'resetleilao' || comando === 'zerarleilao'
+            || (comando === 'leilao' && ['resetar', 'reset', 'zerar', 'liberar'].includes(argJ));
+          if (ehResetLeilao) {
+            if (!souDonoOuSub) { await responder('👑 Só o dono e a subdona resetam o leilão.'); return; }
+            if (!ehGrupoMsg) { await responder('🔨 O reset do leilão é no grupo, ' + (souDono ? 'mestre' : 'mãe') + ' — o cooldown é por grupo. Manda *#leilao resetar* lá dentro.'); return; }
+            if (!CONFIG.leilaoUltimoPorChat) CONFIG.leilaoUltimoPorChat = {};
+            const tinhaCooldown = (CONFIG.leilaoUltimoPorChat[chatId] || 0) > Date.now() - LEILAO_INTERVALO_MS;
+            delete CONFIG.leilaoUltimoPorChat[chatId];
+            const salvouReset = salvarConfig();
+            const rolando = leilaoPorChat.has(chatId);
+            await responder(`🔨✨ Pronto, ${souDono ? 'mestre' : 'mãe'}! Cooldown do leilão ${tinhaCooldown ? 'resetado' : 'já tava liberado'} neste grupo.${rolando ? ' O leilão que tá rolando continua até o fim — quando acabar, já dá pra abrir outro na hora.' : ' Já pode abrir com *#leilao*.'}${salvouReset ? '' : '\n⚠️ Não consegui salvar no disco agora, mas vale enquanto eu tiver ligada.'}`);
+            return;
+          }
           if (argJ === 'skins' || argJ === 'skin') {
             await responder(lojaSkinsJogo(eu, comando, comando, args[1]));
             return;
