@@ -1391,10 +1391,64 @@ export function textoCarteira(jogador, jid) {
     `⭐ Level ${nivel} — ${jogador.xp} XP (faltam ${xpParaProximoNivel(jogador.xp)} para o próximo)`,
     `🪙 Carteira: ${formatarMoedas(jogador.moedas)}`,
     `🏦 Banco: ${formatarMoedas(jogador.banco)}`,
-    `🌟 Gold: ${jogador.gold || 0}`,
+    `🌟 Gold: ${formatarGold(jogador.gold || 0)}`,
     jogador.relacionamento
       ? `${jogador.relacionamento.tipo === 'casamento' ? '💍 Casado(a)' : '💘 Namorando'} com @${String(jogador.relacionamento.parceiro).split('@')[0]}`
       : '💍 Solteiro(a)',
+  ].join('\n');
+}
+
+// #saldo: o jeito rápido de ver o dinheiro — moedas (carteira + banco)
+// e Gold (carteira + cofre) num cartão só, com os totais em destaque.
+// Antes o #saldo caía no perfil RPG, que nem mostrava o Gold do cofre.
+function numeroSaldo(valor) {
+  const n = Number(valor);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+function compactoSaldo(valor) {
+  if (valor < 10000) return '';
+  const [divisor, sufixo] = valor >= 1e12 ? [1e12, 'tri'] : valor >= 1e9 ? [1e9, 'bi'] : valor >= 1e6 ? [1e6, 'mi'] : [1e3, 'mil'];
+  const curto = (valor / divisor).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return ` (≈ ${curto} ${sufixo})`;
+}
+export function textoSaldo(jogador, jid, prefixo = '#') {
+  const moedasCarteira = numeroSaldo(jogador?.moedas);
+  const moedasBanco = numeroSaldo(jogador?.banco);
+  const totalMoedas = moedasCarteira + moedasBanco;
+  const goldCarteira = numeroSaldo(jogador?.gold);
+  const goldCofre = numeroSaldo(jogador?.goldBanco);
+  const totalGold = goldCarteira + goldCofre;
+  // Dívida de Gold (empréstimo): soma por credor, com o espelho antigo
+  // de reserva pra registro legado que ainda não migrou.
+  const dividas = jogador?.dividasGold && typeof jogador.dividasGold === 'object' && !Array.isArray(jogador.dividasGold)
+    ? Object.values(jogador.dividasGold).reduce((soma, v) => soma + numeroSaldo(v), 0)
+    : 0;
+  const divida = dividas || numeroSaldo(jogador?.dividaGold);
+  // Patrimônio em moedas: vender Gold rende 8 moedas por Gold no câmbio.
+  const patrimonio = totalMoedas + totalGold * 8;
+  return [
+    '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
+    '┃ 💰 𝐒𝐄𝐔 𝐒𝐀𝐋𝐃𝐎 🏮',
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    `┃ 👤 @${String(jid).split('@')[0]}`,
+    '┃',
+    '┃ 🪙 𝐌𝐎𝐄𝐃𝐀𝐒',
+    `┃ 👛 Carteira: *${formatarMoedas(moedasCarteira)}*`,
+    `┃ 🏦 Banco: *${formatarMoedas(moedasBanco)}*`,
+    `┃ 💰 Total: *${formatarMoedas(totalMoedas)}*${compactoSaldo(totalMoedas)}`,
+    '┃',
+    '┃ 🌟 𝐆𝐎𝐋𝐃',
+    `┃ 👛 Carteira: *${formatarGold(goldCarteira)}*`,
+    `┃ 🔐 Cofre: *${formatarGold(goldCofre)}*`,
+    `┃ 💰 Total: *${formatarGold(totalGold)}*${compactoSaldo(totalGold)}`,
+    ...(divida > 0 ? ['┃', `┃ 🧾 Dívida de Gold: *${formatarGold(divida)}* — paga com ${prefixo}pagardivida`] : []),
+    '┃',
+    `┃ 💎 Patrimônio: *${formatarMoedas(patrimonio)}*${compactoSaldo(patrimonio)}`,
+    '┃   ↳ moedas + todo o Gold vendido (8 por Gold)',
+    '┃',
+    `┃ 🛒 ${prefixo}lojaanomalia · 🌟 ${prefixo}lojagold`,
+    `┃ 🏦 ${prefixo}depositar tudo · 🔐 ${prefixo}sacargold tudo`,
+    '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
   ].join('\n');
 }
 

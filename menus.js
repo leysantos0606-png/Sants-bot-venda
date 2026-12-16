@@ -130,6 +130,9 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ 🔄 Troca pet, espada, item ou moedas com outro jogador',
     ]),
     ...secaoMenu('👻 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐆𝐄𝐌 𝐀𝐌𝐀𝐋𝐃𝐈Ç𝐎𝐀𝐃𝐀', [
+      '┃ ⌁ !saldo',
+      '┃   ↳ 💰 Seu dinheiro num cartão só: moedas (carteira + banco), Gold (carteira + cofre), totais e patrimônio — também !dinheiro / !grana, e marcando alguém vê o dela',
+      '┃',
       '┃ ⌁ !statusrpg / !personagem',
       '┃   ↳ Classe amaldiçoada, habilidade, HP, mana, ataque, defesa e equipamentos',
       '┃',
@@ -752,6 +755,8 @@ export function textoMenuGold(dono, prefixo = '!') {
   return comPrefixo([
     ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐆𝐎𝐋𝐃', dono),
     ...secaoMenu('🌟 𝐂𝐎𝐅𝐑𝐄 𝐃𝐎𝐔𝐑𝐀𝐃𝐎', [
+      '┃ ⌁ !saldo',
+      '┃   ↳ 💰 Moedas e Gold num cartão só, com totais e patrimônio',
       '┃ ⌁ !gold / !saldogold',
       '┃   ↳ Seu Gold, moedas e sequência diária',
       '┃ ⌁ !dailygold',

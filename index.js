@@ -140,7 +140,7 @@ import {
   baixarImagemUrl, buscarAnime, buscarFutebol, buscarSerie, buscarWeb,
   calcularExpressao, carregarRpg, climaCidade, formatarMoedas,
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
-  tabuleiroVelha, textoCarteira, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
+  tabuleiroVelha, textoCarteira, textoSaldo, textoClassesRpg, textoLojaGold, textoRaridade, textoSaldoGold, textoForca, textoPersonagemRpg, textoProfissoesRpg, traduzirTexto, vencedorVelha,
   efeitosHabilidadeClasse, bonusHabilidadeClasse, textoHabilidadeClasse, idClasseRpg, custoManaRodada, regenManaRodada,
   ARCANAS_RPG, MAX_ARCANAS_EQUIPADAS, arcanasAtivasRpg, bonusArcana, textoArcanasEquipadas,
   RACAS_RPG, ESTAGIOS_RACA, RACA_INICIAL_RPG, CUSTO_TROCA_RACA_RPG, custoTrocaRaca, racaDoJogador, bonusRaca, textoRacasRpg, textoNascimentoRaca, chanceNascimentoRaca, chanceTrocaRaca, sortearRacaTroca, migrarRacasNascimentoRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca, encontrarRaca,
@@ -14065,7 +14065,7 @@ function comandosMenuJogoIA(incluirJogos, textoNorm = '') {
     // Prioriza comando ligado às palavras da pergunta ("evoluir raça" ->
     // #evoluirraca primeiro) e mantém os principais; o resto entra se couber.
     const palavras = [...new Set(String(textoNorm).split(/[^a-z0-9]+/).filter((w) => w.length >= 4))];
-    const principais = ['anomalia', 'statusrpg', 'ranklevel', 'rankricos', 'rankgold', 'lojaanomalia', 'menuanomalia', 'menugold', 'rolarclasse', 'classes', 'racas', 'auras', 'chefe', 'ondas', 'masmorra'];
+    const principais = ['anomalia', 'saldo', 'statusrpg', 'ranklevel', 'rankricos', 'rankgold', 'lojaanomalia', 'menuanomalia', 'menugold', 'rolarclasse', 'classes', 'racas', 'auras', 'chefe', 'ondas', 'masmorra'];
     const pontuar = (linha) => {
       const l = normJogoIA(linha);
       let pontos = principais.some((c) => l.includes(`${PREFIXO}${c}`)) ? 2 : 0;
@@ -25040,7 +25040,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','destaqueclasse','pity','minhasclasses','esquadrao','esquadrão','sombras','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','meusaldo','dinheiro','grana','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','destaqueclasse','pity','minhasclasses','esquadrao','esquadrão','sombras','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -25081,7 +25081,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         };
 
         // ----- RPG / economia -----
-        if (['carteira','saldo','perfilrpg'].includes(comando)) {
+        if (['saldo','meusaldo','dinheiro','grana'].includes(comando)) {
+          const npcSaldo = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
+          const alvo = npcSaldo ? npcSaldo.alvo : (extrairAlvo(msg, partes) || remetente);
+          // Número e LID da mesma pessoa fundem antes de ler, pro saldo
+          // nunca vir partido em dois registros.
+          if (!npcSaldo) unificarConhecidosRpg(alvo, remetente, remetenteAlt);
+          await responder(textoSaldo(npcSaldo ? npcSaldo.jog : jogadorRpg(RPG, alvo), alvo, PREFIXO), { mentions: [alvo] });
+          return;
+        }
+        if (['carteira','perfilrpg'].includes(comando)) {
           const npcCarteira = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
           const alvo = npcCarteira ? npcCarteira.alvo : (extrairAlvo(msg, partes) || remetente);
           await responder(textoCarteira(npcCarteira ? npcCarteira.jog : jogadorRpg(RPG, alvo), alvo), { mentions: [alvo] });
@@ -30882,7 +30891,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🤖 Use: !criarcomando nome | o que ele faz\nEx.: !criarcomando sorte | manda uma frase de sorte do dia');
           return;
         }
-        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim perfil waifu waifus ranking antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear').split(' '));
+        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim perfil waifu waifus ranking antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear').split(' '));
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -31632,6 +31641,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '💰 *#saldo NOVO E CAPRICHADO!* Um comando só pra ver seu dinheiro inteiro: 🪙 moedas na carteira + banco com o *total*, 🌟 Gold na carteira + cofre com o *total*, dívida de Gold se tiver e até o *patrimônio* somando tudo! Também funciona com *#dinheiro* e *#grana* — e dá pra ver o de outra pessoa marcando ela 👻' },
           { data: '2026-12-16', texto: '🌌⭐ *PITY IGUAL GENSHIN NO #rolarclasse!* Acabou o "nunca garantido": mítico base *1%* até o rolê 73, *SOFT PITY* do rolê 74 (+6% por rolê — no 89 já são 97%!) e mítico *GARANTIDO no rolê 90* sem mítico! 🟣 Épico ou melhor garantido a cada *10 rolês*. E tem *DESTAQUE 50/50*: escolhe uma classe mítica com *#destaqueclasse <nome>* (Necromante? Accelerator? Carmilla?) — quando o mítico vier, 50% é ela; *perdeu o 50/50, o próximo mítico é GARANTIDO dela* 👑 Teto pra classe escolhida: *180 rolês* no pior caso. Vê seus contadores com *#pity* — eles ficam salvos pra sempre, não resetam no #atualizar 👻' },
           { data: '2026-12-16', texto: '🖤👑 *ESQUADRÃO DAS SOMBRAS DO NECROMANTE!* Agora boss derrotado entra *DE VERDADE* pro seu esquadrão: *#chefe*, chefões das *#ondas*, elite/final da *#masmorra*, elite/final/mimic da *#dupla*, *chefe mundial* e *#boss* — a coleção é *permanente* (vê tudo em *#esquadrao*), até *3 bosses ativos* lutam ao seu lado com dano próprio e *22% de chance* de usar a habilidade temática que tinham em vida (fogo, gelo, medo, dreno...)! Derrotar o mesmo boss de novo absorve *essência* (até x3) e fortalece aquela sombra. Troca os ativos com *#esquadrao ativar <nº/nome>* — *Ergam-se!* 👻' },
           { data: '2026-12-16', texto: '👥🏰 Agora são *4 DUNGEONS EM DUPLA POR DIA* por pessoa (eram 2)! O prêmio cai a cada uma — *100% na 1ª, 75% na 2ª, 50% na 3ª e 25% na 4ª* (moedas, Gold e chance de drop) — então dá pra jogar bem mais com o parceiro sem virar farm infinito. Quem já fez as 2 de hoje ganha as outras 2 na hora 👻' },
