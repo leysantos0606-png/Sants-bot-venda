@@ -24,7 +24,7 @@ export const CLASSES_RPG = {
   ceifador: { nome: 'Ceifador Caolho', emoji: '👁️', hp: 162, mana: 135, ataque: 23, defesa: 12, critico: 19, habilidade: 'Plunder — Colheita Final', hab: { tipo: 'execucao', limiar: 25, valor: 50, desc: 'Yuu Otosaka atravessou o mundo roubando o poder de cada usuário que possuiu — e pagou com o olho direito. Virou lenda: o Ceifador Caolho. PLUNDER de verdade, igual ao anime: ao acertar um golpe, 30% de chance de possuir o inimigo por 5 segundos e ROUBAR uma habilidade dele por 3 rodadas — no PvP/arena ele copia um efeito de combate da classe do oponente (metade da força, com teto) e o oponente fica SEM esse efeito enquanto durar; no chefe/ondas ele rouba uma habilidade do chefe, o chefe fica sem ela e o Ceifador usa o poder roubado contra ele (fogo queima o chefe, vampirismo drena pra ele, escudo de trevas vira escudo dele...). Um poder roubado por vez. E a PASSIVA Colheita Final continua: inimigo com 25% ou menos de HP toma +50% de dano — o Ceifador Caolho só desce pra terminar o serviço. Os poderes que ele já acumulou pelo caminho também contam: +8% de dano, 8% de chance de desviar de qualquer ataque e 20% de chance de anular efeito cursed. Vale no chefe, nas ondas, no PvP e na arena.', extra: [{ tipo: 'plunder', valor: 30 }, { tipo: 'dano', valor: 8 }, { tipo: 'esquiva', valor: 8 }, { tipo: 'anulacursed', valor: 20 }] }, raridade: 'mitico' },
   filho: { nome: 'Filho da Entidade', emoji: '🌚', hp: 125, mana: 100, ataque: 17, defesa: 8, critico: 18, habilidade: 'Sussurro da Entidade', hab: { tipo: 'lendaria', valor: 5, desc: '+5% de chance de anomalia lendária.' }, raridade: 'epico' },
   rei: { nome: 'Rei Amaldiçoado', emoji: '👑', hp: 160, mana: 80, ataque: 21, defesa: 12, critico: 15, habilidade: 'Coroa da Maldição', hab: { tipo: 'reducao', valor: 25, desc: 'A coroa amaldiçoada protege o rei e cobra de quem ousa tocá-lo: sofre 25% menos dano, reflete 15% do dano recebido de volta no inimigo e causa +8% de dano. Vale no chefe, nas ondas, no PvP e na arena.', extra: [{ tipo: 'reflexao', valor: 15 }, { tipo: 'dano', valor: 8 }] }, raridade: 'lendario' },
-  accelerator: { nome: 'Accelerator', emoji: '⚫', hp: 165, mana: 140, ataque: 24, defesa: 13, critico: 20, habilidade: 'Reflexão e Controle de Vetores', hab: { tipo: 'reflexao', valor: 50, desc: 'Reflete 50% do dano recebido de volta no inimigo e sofre 35% menos dano. Com o Controle Vetorial Ofensivo, ele inverte os vetores do ar e do solo pra esmagar o inimigo: +5% de dano. E tem a PASSIVA Campo Vetorial Automático: o cálculo roda sozinho, mesmo sem ele pensar — 25% de chance de anular qualquer efeito negativo do chefe e efeito cursed antes de encostar nele. E mais uma PASSIVA, o Fluxo Vetorial Interno: ele controla os vetores do próprio sangue e do oxigênio no corpo, mantendo a circulação perfeita mesmo ferido — regenera 5 HP por rodada. Vale no chefe, nas ondas, no PvP e na arena. Nenhum vetor te alcança.', extra: [{ tipo: 'reducao', valor: 35 }, { tipo: 'dano', valor: 5 }, { tipo: 'anulacursed', valor: 25 }, { tipo: 'regen', valor: 5 }] }, raridade: 'mitico' },
+  accelerator: { nome: 'Accelerator', emoji: '⚫', hp: 165, mana: 140, ataque: 24, defesa: 13, critico: 20, habilidade: 'Reflexão e Controle de Vetores', hab: { tipo: 'reflexao', valor: 50, desc: 'Reflete 50% do dano recebido de volta no inimigo e sofre 35% menos dano. Com o Controle Vetorial Ofensivo, ele inverte os vetores do ar e do solo pra esmagar o inimigo: +5% de dano. E tem a PASSIVA Campo Vetorial Automático: o cálculo roda sozinho, mesmo sem ele pensar — 25% de chance de anular qualquer efeito negativo do chefe e efeito cursed antes de encostar nele. E mais uma PASSIVA, o Fluxo Vetorial Interno: ele controla os vetores do próprio sangue e do oxigênio no corpo, mantendo a circulação perfeita mesmo ferido — regenera 5 HP por rodada. E as ASAS: as ASAS NEGRAS de plasma rasgam o ar contra chefe e monstro (+15% de dano só contra eles, somando com o Controle Vetorial Ofensivo — no PvP/arena não entra) e, se ele CAIR em luta, as ASAS BRANCAS têm 50% de chance de REVIVER ele uma vez por luta com 50% do HP, limpando os efeitos negativos — só com a habilidade ligada (mana ativa; defendendo ou sem mana, não revive). Vale no chefe, nas ondas, no PvP e na arena. Nenhum vetor te alcança.', extra: [{ tipo: 'reducao', valor: 35 }, { tipo: 'dano', valor: 5 }, { tipo: 'anulacursed', valor: 25 }, { tipo: 'regen', valor: 5 }, { tipo: 'asas-negras', valor: 15 }, { tipo: 'asas-brancas', valor: 50 }] }, raridade: 'mitico' },
   anomalia: { nome: 'A Própria Anomalia', emoji: '🌀', hp: 150, mana: 130, ataque: 24, defesa: 10, critico: 20, habilidade: 'Eu Sou a Anomalia', hab: { tipo: 'lendaria', valor: 8, desc: '+8% de chance de anomalia lendária e +20% de dano no chefe.', extra: { tipo: 'dano', valor: 20 } }, raridade: 'mitico' },
   // ⚡ Classes de Academy City (Toaru/Index/Railgun) — só por rolagem, como as outras.
   index: { nome: 'Index — Biblioteca Proibida', emoji: '📚', hp: 105, mana: 160, ataque: 11, defesa: 6, critico: 8, habilidade: '103.000 Grimórios', hab: { tipo: 'enigma', valor: 20, desc: 'Prêmio de enigma +20% — ela já leu a resposta em algum grimório.' }, raridade: 'comum' },
@@ -257,7 +257,10 @@ export const CLASSES_RPG = {
 // valor% do ATAQUE de dano por rodada por 3 rodadas, até 3 acúmulos, e ela
 // regenera 60% do dano de sangramento sofrido pelo inimigo — motor em
 // index.js; ignora escudo/redução/reflexão, teto de 8,5% do HP máximo dela
-// por rodada).
+// por rodada), asas-negras (Accelerator: +valor% de dano SÓ contra
+// chefe/monstro — PvE, não entra no PvP/arena), asas-brancas (Accelerator:
+// ao cair em luta, valor% de chance de reviver 1x por luta com 50% do HP —
+// motor em index.js, só com a habilidade ligada/mana ativa).
 // Ids antigos de classe que viraram outra classe (migração sem perder
 // progressão): o Yuu de Charlotte virou o Ceifador Caolho (id 'ceifador').
 export const ALIAS_CLASSE_RPG = { 'charlotte-yuu': 'ceifador' };
@@ -277,7 +280,8 @@ export function bonusHabilidadeClasse(jogador, tipo) {
 // (#chefe, #ondas/#masmorra, #pvp/#arena e #bater no chefe mundial).
 // Sem mana pra pagar o custo da rodada, os efeitos de combate da classe
 // NÃO valem naquela rodada (dano/esquiva/redução/reflexão/regen/execução/
-// soldados do Necromante/Plunder/sangramento da Carmilla) — raça, pets,
+// soldados do Necromante/Plunder/sangramento da Carmilla/asas do
+// Accelerator) — raça, pets,
 // arcanas e equipamento continuam valendo, eles não são a habilidade.
 // Efeitos de utilidade (enigma, lendária, anulacursed, crítico) NÃO
 // gastam: são passiva fora do golpe. O custo nasce do PODER dos efeitos
@@ -289,7 +293,7 @@ export function bonusHabilidadeClasse(jogador, tipo) {
 // defesa), descansando/fonte na masmorra e vencendo onda/sala devolvem
 // um pedaço, e fora de luta a mana volta inteira em ~30 min
 // (regenerarRpg). Poção de Mana restaura 50 ou 30% da máxima (o maior).
-const PESOS_CUSTO_MANA = { dano: 0.38, esquiva: 0.70, reducao: 0.35, reflexao: 0.38, regen: 0.90, execucao: 0.20, sombras: 1.10, 'dominio-sombras': 0.18, plunder: 0.35, sangramento: 1.20 };
+const PESOS_CUSTO_MANA = { dano: 0.38, esquiva: 0.70, reducao: 0.35, reflexao: 0.38, regen: 0.90, execucao: 0.20, sombras: 1.10, 'dominio-sombras': 0.18, plunder: 0.35, sangramento: 1.20, 'asas-negras': 0.20, 'asas-brancas': 0.06 };
 export function poderHabilidadeMana(jogador) {
   let poder = efeitosHabilidadeClasse(jogador)
     .reduce((soma, e) => soma + (PESOS_CUSTO_MANA[e.tipo] || 0) * (e.valor || 0), 0);

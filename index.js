@@ -5737,6 +5737,69 @@ function consumirFuriaDragao(estado) {
   if (estado.furiaDragaoRodadas <= 0) { estado.furiaDragaoRodadas = 0; estado.furiaDragaoValor = 0; }
 }
 
+// ===== Accelerator — Asas Negras e Asas Brancas =====
+// Pedidos do Lucas em 16/12/2026: "quando ele morrer ele tem 50% de
+// reviver com 50% da vida e na forma das asas brancas" + "asas negras faz
+// ele dar mais dano em boss e monstro" (igual ao anime: asas negras de
+// plasma na fúria, asas brancas no despertar).
+// ASAS NEGRAS: +15% de dano SÓ contra chefe/monstro (PvE: #chefe,
+// #ondas/#masmorra, #dupla e #bater no chefe mundial), somando com o
+// Controle Vetorial Ofensivo (+5% geral) = +20% de dano PvE no total.
+// No PvP/arena NÃO entra — o equilíbrio Accelerator/Carmilla/Necromante
+// fica intacto, mesmo desenho do buff dos soldados do Necromante.
+// ASAS BRANCAS: ao cair em luta, 50% de chance de REVIVER com 50% do HP
+// máximo, limpando os efeitos negativos (senão o tick seguinte derrubava
+// de novo). Balanceamento: UMA tentativa por luta — a flag vive no
+// estado da luta (habChefe do #chefe, habBatalha das #ondas/#masmorra =
+// 1x por corrida/exploração, estado do lutador na #dupla = 1x por
+// dungeon, estado do lutador no PvP/arena = 1x por duelo/confronto, e a
+// arena recria o estado a cada confronto). Só com a habilidade LIGADA:
+// defendendo ou sem mana na rodada da morte não revive (e não gasta a
+// tentativa — na dupla, se o descanso levantar ele, a chance continua
+// valendo pra próxima queda). Sem buff extra de dano na forma branca:
+// ele já é a classe mais forte, o revive é o prêmio. O custo de mana
+// subiu junto (pesos em extras.js): nv40 de 36 pra 42/rodada.
+function bonusAsasNegrasPvE(jog, estado) {
+  return estado?.manaAtiva === false ? 0 : bonusHabilidadeClasse(jog, 'asas-negras');
+}
+// Tenta o revive. Devolve { hp } se reviveu, null se não (sem a classe,
+// tentativa já gasta, habilidade apagada ou o 50% falhou).
+function tentarReviveAsasBrancas(jog, estado, hpMax) {
+  try {
+    if (!jog || !estado || estado.asasBrancasTentou) return null;
+    const chance = bonusHabilidadeClasse(jog, 'asas-brancas');
+    if (!chance) return null;
+    if (estado.manaAtiva === false) return null; // habilidade apagada: sem revive, sem gastar a tentativa
+    estado.asasBrancasTentou = true;
+    if (Math.random() * 100 >= chance) return null;
+    estado.efeitos = {}; // a forma branca limpa veneno/queimadura/maldição/etc.
+    return { hp: Math.max(1, Math.round((hpMax || 100) * 0.5)) };
+  } catch { return null; }
+}
+function textoReviveAsasBrancas(nome = null) {
+  return nome
+    ? `┃ 🪽⚪ *ASAS BRANCAS!* ${nome} caiu... mas o cálculo não aceitou a derrota: asas brancas de plasma explodiram das costas dele e ele *REVIVEU com 50% do HP*, limpando os efeitos negativos! (1x por luta)`
+    : `\n🪽⚪ *ASAS BRANCAS!* Você caiu... mas o cálculo não aceitou a derrota: asas brancas de plasma explodiram das suas costas e você *REVIVEU com 50% do HP*, limpando os efeitos negativos! (1x por luta)`;
+}
+// PvP/arena: tenta reviver quem caiu (os dois, no nocaute duplo — cada um
+// rola o seu 50%). Limpa dot/sangramento do revivido. Devolve true se
+// alguém voltou.
+function reviverCaidosPvp(atk, def, linhas) {
+  let reviveu = false;
+  for (const lut of [def, atk]) {
+    if (!lut || lut.hp > 0) continue;
+    const rev = tentarReviveAsasBrancas(lut.jog, lut.estado, lut.hpMax);
+    if (rev) {
+      lut.hp = rev.hp;
+      lut.dot = null;
+      lut.sangramentoClasse = [];
+      linhas.push(textoReviveAsasBrancas(lut.rotulo));
+      reviveu = true;
+    }
+  }
+  return reviveu;
+}
+
 // ===== MANA DE VERDADE — habilidade da classe gasta mana por rodada =====
 // Pedido do Lucas em 16/12/2026 ("a mana serve pra q" / "faça ela
 // servir"). O estado da mana vive no estado da luta (habChefe do #chefe,
@@ -6640,7 +6703,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
         textoCuraSang = ` e ${def.rotulo} bebeu o sangue: *+${tickSang.cura} HP*!`;
       }
       linhas.push(`┃ 🩸 O *sangramento* drenou ${atk.rotulo}: *-${tickSang.dano} HP*${textoCuraSang}`);
-      if (atk.hp <= 0) return;
+      if (atk.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0) return; }
       linhas.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, tickSang.dano), atk.canto));
     }
   }
@@ -6651,7 +6714,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     const danoDotPvp = atk.dot.dano;
     atk.dot.turnos--;
     if (atk.dot.turnos <= 0) atk.dot = null;
-    if (atk.hp <= 0) return;
+    if (atk.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0) return; }
     linhas.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, danoDotPvp), atk.canto));
   }
   const perdeuGolpe = !!atk.perdeProximo; atk.perdeProximo = false;
@@ -6780,16 +6843,16 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     def.jaQuaseMorte = true;
     linhas.push(`┃ ${preencherFrasePvp(narracao.quaseMorte(), { def: def.rotulo })}`);
   }
-  if (atk.hp <= 0 || def.hp <= 0) return;
+  if (atk.hp <= 0 || def.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0 || def.hp <= 0) return; }
   // Habilidades dos pets, soldados do Necromante e habilidade da raça.
   const habPets = habilidadePetsRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, multCura: multCuraArcana(atk.jog, def.jog) });
   atk.hp = habPets.hpJog; def.hp = habPets.hpBoss;
   linhas.push(...linhasPvp(habPets.texto, atk.canto));
-  if (atk.hp <= 0 || def.hp <= 0) return;
+  if (atk.hp <= 0 || def.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0 || def.hp <= 0) return; }
   const sombras = soldadosSombrasRodada(atk.jog, atk.estado, { hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou });
   def.hp = sombras.hpBoss;
   linhas.push(...linhasPvp(sombras.texto, atk.canto));
-  if (atk.hp <= 0 || def.hp <= 0) return;
+  if (atk.hp <= 0 || def.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0 || def.hp <= 0) return; }
   const habRaca = habilidadeRacaRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, danoCausado: esquivou ? 0 : dano, multCura: multCuraArcana(atk.jog, def.jog) });
   atk.hp = habRaca.hpJog; def.hp = habRaca.hpBoss;
   linhas.push(...linhasPvp(habRaca.texto, atk.canto));
@@ -6817,6 +6880,9 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     atk.hp = Math.min(atk.hpMax, atk.hp + habRegen);
     linhas.push(`┃ 💚 ${atk.rotulo} regenerou *+${habRegen} HP*!`);
   }
+  // Asas Brancas no fim do turno (morte por habilidade de raça/pets que
+  // escapou dos retornos acima): 50% de reviver, 1x por duelo/confronto.
+  if (atk.hp <= 0 || def.hp <= 0) reviverCaidosPvp(atk, def, linhas);
 }
 // Duelo completo: devolve o texto bonito e quem venceu ('eu' | 'outro' |
 // 'empate'). Quem começa é sorteado; teto de 20 rodadas decide pelo HP%.
@@ -7422,6 +7488,9 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
       linhas.push(`┃ ${conf.emoji} ${atk.canto} ${atk.rotulo} partiu pro *${conf.rotulo}* em ${alvo.canto} ${alvo.rotulo}!`);
       turnoPvp(atk, alvo, linhas, jogo.narracao, conf);
     }
+    // Asas Brancas também defendendo (sangramento/dot cobrando na defesa):
+    // a flag da tentativa impede rolar duas vezes no mesmo confronto.
+    if (atk.hp <= 0 || oponente.hp <= 0) reviverCaidosPvp(atk, oponente, linhas);
     for (const lut of participantesConfrontoArena(jogo)) {
       if (lut.hp <= 0) linhas.push(`┃ 💀 *${lut.canto} ${lut.rotulo} CAIU!*`);
     }
@@ -7926,7 +7995,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
         dano += bonusMiticosExclusivos(jog).danoOndas;
         if (lut.aura?.danoChefe) dano += lut.aura.danoChefe;
         dano += bonusEquipRpgAnomalia(jog).danoChefe;
-        const habDano = bonusClasseMana(jog, estado, 'dano') + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estado);
+        const habDano = bonusClasseMana(jog, estado, 'dano') + bonusAsasNegrasPvE(jog, estado) + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estado);
         if (habDano !== 0) dano = Math.max(1, dano + Math.round(dano * habDano / 100));
         const habExec = estado.manaAtiva === false ? null : efeitosHabilidadeClasse(jog).find((e) => e.tipo === 'execucao');
         if (habExec && ini.hp > 0 && ini.hp / ini.hpMax <= (habExec.limiar || 25) / 100) dano += Math.round(dano * (habExec.valor || 50) / 100);
@@ -8076,6 +8145,12 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
     }
     devolverHabChefeDupla(jogo, lut);
     sincronizarManaJogador(jog, estado);
+    // Asas Brancas: 50% de reviver com metade do HP, 1x por dungeon —
+    // antes do fim da sala, pra quem reviveu ganhar XP/loot da sala.
+    if (lut.hp <= 0) {
+      const revDupla = tentarReviveAsasBrancas(jog, estado, lut.hpMax);
+      if (revDupla) { lut.hp = revDupla.hp; lut.dot = null; lut.sangramentoClasse = []; linhas.push(textoReviveAsasBrancas(lut.rotulo)); }
+    }
     // Fim da sala / da dungeon.
     if (ini.hp <= 0) {
       jogo.acumuladoMoedas += ini.premioMoedas;
@@ -8339,7 +8414,7 @@ function executarTurnoOndas(jog, est, acao) {
     if (mitOd.danoOndas > 0) dano += mitOd.danoOndas;
     if (auraAtiva(jog)?.danoChefe) dano += auraAtiva(jog).danoChefe;
     dano += bonusEquipRpgAnomalia(jog).danoChefe;
-    const habDano = bonusClasseMana(jog, estadoHabOd, 'dano') + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estadoHabOd);
+    const habDano = bonusClasseMana(jog, estadoHabOd, 'dano') + bonusAsasNegrasPvE(jog, estadoHabOd) + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estadoHabOd);
     if (habDano !== 0) dano = Math.max(1, dano + Math.round(dano * habDano / 100));
     consumirFuriaDragao(estadoHabOd);
     const arcExecOd = arcanasAtivasRpg(jog).map((id) => ARCANAS_RPG[id]).filter((a) => a.execucao).sort((a, b) => b.execucao - a.execucao)[0];
@@ -8456,7 +8531,14 @@ function executarTurnoOndas(jog, est, acao) {
       if (est.hpJog > 0 && tickOd.dano > 0) texto += ativarFuriaDragao(jog, estadoHabOd, tickOd.dano);
     }
   }
-  if (est.hpJog <= 0) return { texto, morreu: true, venceu: false };
+  if (est.hpJog <= 0) {
+    // Asas Brancas: 50% de reviver com metade do HP, 1x por corrida/
+    // exploração — se o inimigo também caiu na reflexão, a vitória vale.
+    const revOd = tentarReviveAsasBrancas(jog, estadoHabOd, est.hpMax);
+    if (!revOd) return { texto, morreu: true, venceu: false };
+    est.hpJog = revOd.hp;
+    texto += textoReviveAsasBrancas();
+  }
   if (est.inimigo.hp > 0) return { texto, morreu: false, venceu: false };
   const ini = est.inimigo;
   est.ondasVencidas++;
@@ -14380,7 +14462,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: só 7 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano, sofre 35% menos, Controle Vetorial Ofensivo +5% de dano e passivas Campo Vetorial Automático com 25% de anular efeito negativo/cursed e Fluxo Vetorial Interno regenerando 5 HP por rodada), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada com dano que ESCALA com o nível contra monstro/chefe — nível 60 com Aura do Monarca ≈88/rodada, nível 40 ≈65, sem aura ≈68/50; no PvP o dano dos soldados é menor e não escala assim — escudo ao invocar, interceptam efeito, boss derrotado entra DE VERDADE pro ESQUADRÃO DAS SOMBRAS (coleção permanente em #esquadrao, até 5 bosses ativos lutando junto com dano próprio de retorno decrescente teto +11/rodada e 30% de proc de UM deles da habilidade temática do boss; derrotar de novo absorve essência até x3 e fortalece aquela sombra), e o Domínio do Monarca dá 25% de chance de soldados+esquadrão causarem +50% de dano na rodada), Carmilla, a Rainha Carmesim (MÍTICA de sangramento: cada golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, e ela regenera 60% do dano de sangramento — quanto maior o ataque, mais sangra e mais cura; sangramento ignora escudo/redução/reflexão, é o counter do Accelerator) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, a PASSIVA Campo Vetorial Automático tem 25% de anular efeito negativo/cursed sozinha (mas não é garantia igual Touma/Rimuru) e a PASSIVA Fluxo Vetorial Interno regenera 5 HP por rodada controlando o sangue e o oxigênio do corpo.`);
+      linhas.push(`COMBO ONDAS (#ondas: só 7 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano, sofre 35% menos, Controle Vetorial Ofensivo +5% de dano, ASAS NEGRAS +15% de dano só contra chefe/monstro — total +20% PvE, no PvP não entra —, ASAS BRANCAS com 50% de chance de REVIVER 1x por luta/corrida com 50% do HP ao cair, só com a habilidade ligada/mana ativa, e passivas Campo Vetorial Automático com 25% de anular efeito negativo/cursed e Fluxo Vetorial Interno regenerando 5 HP por rodada), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada com dano que ESCALA com o nível contra monstro/chefe — nível 60 com Aura do Monarca ≈88/rodada, nível 40 ≈65, sem aura ≈68/50; no PvP o dano dos soldados é menor e não escala assim — escudo ao invocar, interceptam efeito, boss derrotado entra DE VERDADE pro ESQUADRÃO DAS SOMBRAS (coleção permanente em #esquadrao, até 5 bosses ativos lutando junto com dano próprio de retorno decrescente teto +11/rodada e 30% de proc de UM deles da habilidade temática do boss; derrotar de novo absorve essência até x3 e fortalece aquela sombra), e o Domínio do Monarca dá 25% de chance de soldados+esquadrão causarem +50% de dano na rodada), Carmilla, a Rainha Carmesim (MÍTICA de sangramento: cada golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, e ela regenera 60% do dano de sangramento — quanto maior o ataque, mais sangra e mais cura; sangramento ignora escudo/redução/reflexão, é o counter do Accelerator) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, a PASSIVA Campo Vetorial Automático tem 25% de anular efeito negativo/cursed sozinha (mas não é garantia igual Touma/Rimuru) e a PASSIVA Fluxo Vetorial Interno regenera 5 HP por rodada controlando o sangue e o oxigênio do corpo.`);
     }
     if (topicos.masmorra || topicos.combo) {
       linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro e o título Explorador da Masmorra; a DIFICULDADE ESCALA com o nível de quem entra (Normal até o 9, Profunda 10-19, Abissal 20-29, Pesadelo 30-39, Infernal 40+): monstros, elite, chefe e recompensas ficam mais fortes a cada nível acima do 10, sem teto — nível alto não passeia mais na masmorra, mas o loot acompanha; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
@@ -14389,7 +14471,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     }
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 3 lutas/dia com prêmio 100%/50%/25%, morrer não perde moedas nem Gold; o chefe ESCALA forte com o nível de quem luta — no nível 40 ele vem com HP na casa dos milhares e dano bruto acima de 100, nada de chefe de 117 HP): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto (dano escala com o nível contra chefe: nível 60 com Aura do Monarca ≈88/rodada, nível 40 ≈65) e capturando o boss derrotado pro esquadrão dele (#esquadrao, até 5 bosses ativos), Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 60% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +38 (o maior dano de pet, absorve 35% do dano sofrido e a habilidade Devorar a Luz morde ignorando escudo, enfraquece o chefe e limpa efeito), Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 85%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
+      linhas.push('COMBO CHEFE (#chefe 3 lutas/dia com prêmio 100%/50%/25%, morrer não perde moedas nem Gold; o chefe ESCALA forte com o nível de quem luta — no nível 40 ele vem com HP na casa dos milhares e dano bruto acima de 100, nada de chefe de 117 HP): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto (dano escala com o nível contra chefe: nível 60 com Aura do Monarca ≈88/rodada, nível 40 ≈65) e capturando o boss derrotado pro esquadrão dele (#esquadrao, até 5 bosses ativos), Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 60% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +38 (o maior dano de pet, absorve 35% do dano sofrido e a habilidade Devorar a Luz morde ignorando escudo, enfraquece o chefe e limpa efeito), Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 85%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, as ASAS NEGRAS dão +15% de dano só contra chefe/monstro (total +20% PvE com o Controle Vetorial Ofensivo; no PvP/arena não entra), as ASAS BRANCAS têm 50% de chance de REVIVER ele 1x por luta com 50% do HP ao cair (só com a habilidade ligada/mana ativa, defendendo ou sem mana não revive), a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +12.000 fixo, Mini Sants +8.000; classe Misaki (+30%), Frieren (+20%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha/Mimic/Umbra somam fixo; aura Arco-Íris +1.000 ou Aura dos Mil Anos +900. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -14429,7 +14511,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       if (cmds) linhas.push(`COMANDOS REAIS DO JOGO (extraídos dos menus ${PREFIXO}menuanomalia e ${PREFIXO}menugold; indique SÓ comando que esteja aqui, com o prefixo ${PREFIXO}):\n${cmds}`);
     }
     if (topicos.chefe || topicos.ondas || topicos.masmorra || topicos.pvp || topicos.classe || topicos.combo || geral || /\bmana\b/.test(t)) {
-      linhas.push('MANA DE VERDADE: a habilidade de COMBATE da classe gasta mana por rodada de luta (#chefe, #ondas/#masmorra, #pvp/#arena e #bater no chefe mundial) — custo nasce do poder dos efeitos e sobe com o nível (Accelerator nível 40 gasta 36/rodada, Ceifador Caolho nível 60 gasta 37, Carmilla nível 40 gasta 32; classe só de utilidade tipo Index/Rimuru não gasta). Sem mana pra pagar, os efeitos de combate da classe (dano/esquiva/redução/reflexão/regen/execução/soldados do Necromante/Plunder/sangramento novo) desligam naquela rodada; raça, pets, arcanas, aura e equipamento continuam. Regen: um pouco por rodada de luta, defender desliga a habilidade na rodada e devolve regen + 15% da mana máxima, vencer onda/sala devolve 10% (chefe 15%), descansar/fonte na masmorra devolve 40%, entre confrontos da arena restaura 50% e fora de luta a mana enche em ~30 min. Entrar na luta tem piso de 20% da máxima (50% no PvP/arena). Poção de Mana (#loja, 3.000 moedas) restaura 50 ou 30% da máxima. Mana alta na classe = habilidade ligada por mais rodadas: é pra isso que o stat mana serve. Custo atual da pessoa aparece no #statusrpg e no #classes.');
+      linhas.push('MANA DE VERDADE: a habilidade de COMBATE da classe gasta mana por rodada de luta (#chefe, #ondas/#masmorra, #pvp/#arena e #bater no chefe mundial) — custo nasce do poder dos efeitos e sobe com o nível (Accelerator nível 40 gasta 42/rodada, Ceifador Caolho nível 60 gasta 37, Carmilla nível 40 gasta 32; classe só de utilidade tipo Index/Rimuru não gasta). Sem mana pra pagar, os efeitos de combate da classe (dano/esquiva/redução/reflexão/regen/execução/soldados do Necromante/Plunder/sangramento novo) desligam naquela rodada; raça, pets, arcanas, aura e equipamento continuam. Regen: um pouco por rodada de luta, defender desliga a habilidade na rodada e devolve regen + 15% da mana máxima, vencer onda/sala devolve 10% (chefe 15%), descansar/fonte na masmorra devolve 40%, entre confrontos da arena restaura 50% e fora de luta a mana enche em ~30 min. Entrar na luta tem piso de 20% da máxima (50% no PvP/arena). Poção de Mana (#loja, 3.000 moedas) restaura 50 ou 30% da máxima. Mana alta na classe = habilidade ligada por mais rodadas: é pra isso que o stat mana serve. Custo atual da pessoa aparece no #statusrpg e no #classes.');
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -21871,7 +21953,7 @@ async function iniciar() {
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
         // Habilidade da classe: +dano e execução (chefe com pouco HP toma mais dano).
-        const habDanoCh = bonusClasseMana(jogCh, estadoHabCh, 'dano') + bonusRaca(jogCh, 'dano') + bonusArcana(jogCh, 'dano') + bonusFuriaDragao(estadoHabCh);
+        const habDanoCh = bonusClasseMana(jogCh, estadoHabCh, 'dano') + bonusAsasNegrasPvE(jogCh, estadoHabCh) + bonusRaca(jogCh, 'dano') + bonusArcana(jogCh, 'dano') + bonusFuriaDragao(estadoHabCh);
         consumirFuriaDragao(estadoHabCh); // a rodada passou (atacando ou defendendo)
         if (danoCh > 0 && habDanoCh !== 0) { const addHabD = Math.round(danoCh * habDanoCh / 100); danoCh = Math.max(1, danoCh + addHabD); textoCh += ` ✨ Sua habilidade somou +${addHabD} de dano!`; }
         const habExecCh = estadoHabCh.manaAtiva === false ? null : efeitosHabilidadeClasse(jogCh).find((e) => e.tipo === 'execucao');
@@ -21981,6 +22063,11 @@ async function iniciar() {
           try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + moedasChefeCh + extracaoCh.moedas; jV.gold = (jV.gold || 0) + goldChefeCh; jV.xp = (jV.xp || 0) + Math.round(400 * (chf.fatorPremioChefe || 1)) + extracaoCh.xp; if (chf.boss.amaldicoado) { if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, Math.round(50 * (chf.fatorPremioChefe || 1))); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${moedasChefeCh.toLocaleString('pt-BR')} moedas*\n🌟 *${goldChefeCh} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}${(chf.fatorPremioChefe || 1) < 1 ? `\n👹 Luta ${chf.chefeNumero}/${LIMITE_CHEFE_DIA} de hoje: prêmio de ${Math.round(chf.fatorPremioChefe * 100)}% (a 1ª vale 100%, a 2ª 50%, a 3ª 25%).` : `\n👹 Luta ${chf.chefeNumero || 1}/${LIMITE_CHEFE_DIA} de hoje${(chf.chefeNumero || 1) < LIMITE_CHEFE_DIA ? ' — ainda tem chefe hoje, manda #chefe de novo!' : ''}`}${mitPremioCh.chefePremioPct > 0 ? `\n${mitPremioCh.nomes.join(' + ')} exigiu tributo do chefe: prêmio +${Math.round(mitPremioCh.chefePremioPct * 100)}%!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +500 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}${extracaoCh.texto}` }, { quoted: msg }).catch(() => {});
           return;
+        }
+        if (chf.hpJog <= 0) {
+          // Asas Brancas: 50% de reviver com metade do HP, 1x por luta.
+          const revCh = tentarReviveAsasBrancas(jogCh, estadoHabCh, chf.hpMax || 100);
+          if (revCh) { chf.hpJog = revCh.hp; textoCh += textoReviveAsasBrancas(); }
         }
         if (chf.hpJog <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
@@ -24725,14 +24812,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // Habilidade de dano da classe vale no chefe mundial gastando
         // a mana da rodada; sem mana, o golpe sai sem o bônus da classe.
         const custoManaB = custoManaRodada(jogB, statsB.nivel);
-        const habDanoB = bonusHabilidadeClasse(jogB, 'dano');
+        const asasNegrasB = bonusHabilidadeClasse(jogB, 'asas-negras'); // chefe mundial é boss: asas negras entram
+        const habDanoB = bonusHabilidadeClasse(jogB, 'dano') + asasNegrasB;
         let textoManaB = '';
         let manaAtivaB = true;
         if (habDanoB > 0 && custoManaB > 0) {
           if ((jogB.manaAtual || 0) >= custoManaB) {
             jogB.manaAtual -= custoManaB;
             danoB += Math.round(danoB * habDanoB / 100);
-            textoManaB = `\n🔵 Sua habilidade gastou *${custoManaB} de mana* (+${habDanoB}% de dano) — restam ${Math.floor(jogB.manaAtual)}/${statsB.manaMax}.`;
+            textoManaB = `\n🔵 Sua habilidade gastou *${custoManaB} de mana* (+${habDanoB}% de dano${asasNegrasB > 0 ? `, com *Asas Negras* +${asasNegrasB}% contra chefe` : ''}) — restam ${Math.floor(jogB.manaAtual)}/${statsB.manaMax}.`;
           } else {
             manaAtivaB = false;
             textoManaB = `\n🔵💨 *SEM MANA* (${Math.floor(jogB.manaAtual || 0)}/${statsB.manaMax}, custa ${custoManaB}) — sua habilidade não entrou no golpe!`;
@@ -32932,6 +33020,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🖤🪽 *ACCELERATOR DESPERTOU AS ASAS!* As *ASAS NEGRAS* de plasma rasgam o ar contra chefe e monstro: *+15% de dano só contra eles* (#chefe, #ondas, #masmorra, #dupla e #bater no chefe mundial — somando com o Controle Vetorial Ofensivo são *+20% de dano PvE*; no PvP/arena não entra, pra não quebrar o equilíbrio). E se ele *CAIR* em luta, as *ASAS BRANCAS* têm *50% de chance de REVIVER ele uma vez por luta com 50% do HP*, limpando os efeitos negativos — só com a habilidade ligada (defendendo ou sem mana, não revive). O custo de mana dele subiu junto: nível 40 agora gasta *42/rodada* (era 36) 👻' },
           { data: '2026-12-16', texto: '🌸💖 *SISTEMA DE WAIFUS TOTALMENTE NOVO!* Catálogo gigante com *98 waifus* e raridade *MÍTICA* 🌌 (Raiden Shogun, Arlecchino, Acheron, Echidna, Albedo e Scáthach) — chances ⚪45% 🔵32% 🟣16% 🟡6% 🌌1% com *PITY*: Épica+ garantida em até 10 rolls e Lendária+ em até 40! Cartão bonito com botões pra *claim/liberar*, duplicada vira *constelação C1-C6* ♻️, cada waifu ganha *nível, afinidade e poder* — coroa a *!favorita*, dá *!cuidarwaifu* todo dia pra subir o carinho 💗, vê a coleção paginada no *!perfil*, o álbum com ✅ do que já tem no *!waifus*, o cartão de qualquer uma com *!waifu <nome>* e o *!ranking* agora é por *pontos de coleção* 🏆 Sua coleção antiga continua inteirinha, nada se perdeu!' },
           { data: '2026-12-16', texto: '👹🌟 *XIAO chegou em Teyvat!* O *Yaksha Vigilante* entrou no #rolarclasse como classe *LENDÁRIA*: máscara do Yaksha, mergulho do céu com a lança — *16% de esquiva e +14% de dano* contra chefes e nas ondas! E a arma dele veio junto: a *Lança de Jade Primordial* (+33 de ataque, +10% de crítico) é drop novo da anomalia. Ele não gosta de multidões... mas o chefe vai ter que aguentar (Genshin Impact) 🌟' },
           { data: '2026-12-16', texto: '🌟⚔️ *GENSHIN IMPACT chegou na anomalia — TEYVAT inteiro!* Classes novas no #rolarclasse: *Amber* com o Baron Bunny, *Barbara* curando cantando, *Fischl* e o Oz, *Bennett* o suporte azarado, *Xiangling* temperando o chefe no Pyronado, *Nahida* lendo sua mente, *Hu Tao LENDÁRIA* vendendo caixão com desconto, *Zhongli LENDÁRIO* com o escudo de Jade e *Raiden Shogun, a Arconte Electro, MÍTICA* — Musou no Hitotachi! Drops novos: Arco de Amos, Báculo de Homa, *Cortadora da Neblina Reforjada*, Manto do Arconte e Visão Electro — pet novo *Paimon* na #lojaanomalia (enigmas +3.500 e distrai o chefe gritando; NÃO é comida de emergência!), *Aura de Teyvat* em #auras e chefes *Dvalin, o Dragão do Vento* e *Signora, a Dama das Chamas* no #chefe e nas #ondas! Acontecimentos, enigmas, labirinto das Sete Nações e cursed de desejo no banner 🌟' },
@@ -32955,7 +33044,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           { data: '2026-12-16', texto: '🔨✨ O *#leilao* agora tem *5 RODADAS a cada 7 dias*! Na sessão da semana são 5 itens em sequência (um por rodada, sem repetir item na mesma sessão) — cada rodada com 60s pra dar lance e cada lance renova o tempo. Acabou uma rodada, a próxima abre na hora! Vê os exclusivos com #leilao itens 👻' },
           { data: '2026-12-16', texto: '👥🏰 *DUNGEON EM DUPLA* chegou em *#dupla @parceiro*! Dois jogadores juntos explorando uma dungeon com *RARIDADE sorteada* — é o *nível da dungeon, de 1 a 6*: ⚪ Comum (40%), 🟢 Incomum (27%), 🔵 Rara (17%), 🟣 Épica (10%), 🟡 Lendária (5%) e 🌌 *Mítica* (1%)! Quanto maior o nível, *mais salas, monstros e chefe mais fortes* — e *recursos bem melhores*: loot multiplicado, tesouro final gigante e *drop de equipamento* ao zerar (na Mítica são 65% pra cada um)! Turnos alternados com botões, *sincronia* de +15% se os dois atacam na mesma rodada, defender cobre o parceiro, descanso levanta quem caiu e o loot divide igual. São *4 dungeons por dia* por pessoa — chama seu parceiro! 👻' },
           { data: '2026-12-16', texto: '👤🌌 *SOMBRA ETERNA FORTALECIDA!* O pet mais caro da Sants (750.000 moedas) agora faz jus ao preço: ataque +38 (o maior dano de pet), absorve *35%* do dano sofrido em toda batalha, *85%* de anular maldição/efeito e ganhou a habilidade *Devorar a Luz* — morde o chefe ignorando escudo, enfraquece ele e engole seu efeito negativo! E na anomalia: drop 40%, +6% de lendária, +20 XP, enigmas +12.000, escapes +18.000 e +35% de final bom 👻' },
-          { data: '2026-12-16', texto: '🔵✨ *MANA DE VERDADE!* Agora a habilidade da sua classe *gasta mana por rodada* de luta (#chefe, #ondas, #masmorra, #pvp, #arena e #bater)! Classe forte paga mais (Accelerator gasta 36/rodada no nível 40), classe com mana alta sustenta a habilidade por mais tempo — *é pra isso que a mana serve*! Sem mana, a habilidade *apaga* na rodada (raça, pets e arcanas continuam): *defende pra respirar* e recuperar mana, vence onda/sala pra recuperar um pedaço, descansa na masmorra ou bebe uma *Poção de Mana* (agora restaura 30% da máxima). Fora de luta a mana enche em ~30 min e seu custo aparece no *#statusrpg* 👻' },
+          { data: '2026-12-16', texto: '🔵✨ *MANA DE VERDADE!* Agora a habilidade da sua classe *gasta mana por rodada* de luta (#chefe, #ondas, #masmorra, #pvp, #arena e #bater)! Classe forte paga mais (Accelerator gasta 42/rodada no nível 40), classe com mana alta sustenta a habilidade por mais tempo — *é pra isso que a mana serve*! Sem mana, a habilidade *apaga* na rodada (raça, pets e arcanas continuam): *defende pra respirar* e recuperar mana, vence onda/sala pra recuperar um pedaço, descansa na masmorra ou bebe uma *Poção de Mana* (agora restaura 30% da máxima). Fora de luta a mana enche em ~30 min e seu custo aparece no *#statusrpg* 👻' },
           { data: '2026-12-16', texto: '🐉🔥 *PASSIVA DO DRAGÃO — FÚRIA ANCESTRAL!* Quem é da raça *Dragão* agora tem passiva em qualquer estágio: *todo dano de verdade que sofre* acorda a fúria e o *ataque sobe +35% por 3 rodadas*! Apanhar de novo *renova* a duração (não acumula — teto de +35%), golpe desviado ou absorvido pelo escudo não acorda, e vale no *#chefe*, nas *#ondas/#masmorra* e no *#pvp/#arena*. Quanto mais bate num Dragão, mais perigoso ele fica 👻' },
           { data: '2026-12-16', texto: '👹🔥 *CHEFES DE VERDADE + 3 LUTAS POR DIA!* O #chefe agora escala FORTE com o seu nível — acabou o chefe de *117 HP* sem graça: no nível 40 ele vem com *HP na casa dos milhares* e dano bruto acima de 100 por golpe, e a tela já mostra os valores reais fortalecidos! Vale pro #chefe, pro chefe que aparece na #anomalia e pros chefões das #ondas a cada 5 (a #masmorra acompanha). E agora são *3 lutas contra chefe por dia* (um chefe diferente a cada luta), com prêmio de *100% na 1ª, 50% na 2ª e 25% na 3ª* — fugir na escolha não gasta a luta 👻' },
           { data: '2026-12-16', texto: '🌊 #ondas agora é *7 corridas por dia* por pessoa (era 6)! O contador aparece ao começar (*1/7 até 7/7*) e vira à meia-noite — quem já fez as 6 de hoje ganha mais uma 👻' },
