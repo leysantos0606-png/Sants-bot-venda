@@ -4860,13 +4860,51 @@ const TEMAS_MASMORRA = [
 function temaMasmorra(est) {
   return TEMAS_MASMORRA.find((t) => t.id === est?.temaId) || TEMAS_MASMORRA[0];
 }
+// Dificuldade da masmorra escala com o nível de quem entra. O motor das
+// #ondas sozinho ficava pra trás: monstro comum ganhava só +7 HP/+0,8 dano
+// por nível contra +15 HP/+3 atk do jogador (fora equipamento, pets, raça
+// e arcanas) — no nível 40 a sala comum caía em 1 golpe e o chefe final em
+// 2. Aqui HP/dano/recompensa ganham um multiplicador próprio da masmorra
+// (as #ondas não mudam): até o nível 10 é a masmorra original; daí pra
+// cima cresce sem teto, então nível 50/60 continua encontrando desafio.
+// Elite/chefe já escalam no gerarInimigoOnda (acima do nível da tabela),
+// por isso o multiplicador deles é menor que o dos monstros comuns — e o
+// chefe final ganha um reforço extra pra não ficar atrás do elite.
+function dificuldadeMasmorra(nivel) {
+  const n = Math.max(1, nivel || 1);
+  if (n >= 40) return '🔥 Infernal';
+  if (n >= 30) return '💀 Pesadelo';
+  if (n >= 20) return '🕳️ Abissal';
+  if (n >= 10) return '🌑 Profunda';
+  return '🌱 Normal';
+}
+function escalaMasmorra(nivel, chefe) {
+  const n = Math.max(1, nivel || 1);
+  const excesso = Math.max(0, n - 10);
+  return {
+    hp: chefe ? 1 + Math.max(0, n - 15) * 0.035 : 1 + excesso * 0.06,
+    dano: chefe ? 1 + Math.max(0, n - 15) * 0.02 : 1 + excesso * 0.025,
+    moedas: 1 + excesso * 0.03,
+    gold: 1 + excesso * 0.015,
+    xp: 1 + excesso * 0.02,
+  };
+}
 function gerarInimigoMasmorra(est, sala, jog) {
   const nivel = Math.max(1, est.nivelInicio || 1);
   if (sala === 5 || sala === SALAS_MASMORRA) {
     const ini = gerarInimigoOnda(sala, nivel, est.chefesUsados, jog);
     if (!est.chefesUsados.includes(ini.nome)) est.chefesUsados.push(ini.nome);
-    ini.premioMoedas = Math.round(ini.premioMoedas * 1.5);
-    ini.premioGold = Math.round(ini.premioGold * 1.5);
+    const esc = escalaMasmorra(nivel, true);
+    const reforcoFinal = sala === SALAS_MASMORRA ? 1.25 : 1;
+    ini.hp = ini.hpMax = Math.round(ini.hpMax * esc.hp * reforcoFinal);
+    if (ini.escudo > 0) ini.escudo = Math.round(ini.escudo * esc.hp * reforcoFinal);
+    ini.danoMin = Math.max(1, Math.round(ini.danoMin * esc.dano));
+    ini.danoMax = Math.max(ini.danoMin + 1, Math.round(ini.danoMax * esc.dano));
+    ini.nivel = nivel + (sala === SALAS_MASMORRA ? 4 : 2);
+    ini.premioMoedas = Math.round(ini.premioMoedas * 1.5 * esc.moedas);
+    ini.premioGold = Math.round(ini.premioGold * 1.5 * esc.gold);
+    ini.premioXp = Math.round(ini.premioXp * esc.xp);
+    ini.premioPetXp = Math.round(ini.premioPetXp * esc.xp);
     ini.elite = sala === 5;
     ini.chefeFinal = sala === SALAS_MASMORRA;
     return ini;
@@ -4875,8 +4913,13 @@ function gerarInimigoMasmorra(est, sala, jog) {
   const tema = temaMasmorra(est);
   const ordem = Array.isArray(est.monstrosOrdem) && est.monstrosOrdem.length ? est.monstrosOrdem : tema.monstros;
   ini.nome = ordem[(sala - 1) % ordem.length];
-  ini.premioMoedas = Math.round(ini.premioMoedas * 1.4);
-  ini.premioXp = Math.round(ini.premioXp * 0.9);
+  const esc = escalaMasmorra(nivel, false);
+  ini.hp = ini.hpMax = Math.round(ini.hpMax * esc.hp);
+  ini.danoMin = Math.max(1, Math.round(ini.danoMin * esc.dano));
+  ini.danoMax = Math.max(ini.danoMin + 1, Math.round(ini.danoMax * esc.dano));
+  ini.premioMoedas = Math.round(ini.premioMoedas * 1.4 * esc.moedas);
+  ini.premioXp = Math.round(ini.premioXp * 0.9 * esc.xp);
+  ini.premioPetXp = Math.round(ini.premioPetXp * esc.xp);
   return ini;
 }
 function gerarEventoMasmorra(est, sala) {
@@ -4900,7 +4943,7 @@ function barraSalasMasmorra(est) {
 function textoEstadoMasmorra(est) {
   const tema = temaMasmorra(est);
   const linhas = [
-    `${tema.nome}`,
+    `${tema.nome} · Dificuldade: *${dificuldadeMasmorra(est.nivelInicio)}* (nível ${Math.max(1, est.nivelInicio || 1)})`,
     `🚪 Salas: *${est.salasLimpas || 0}/${SALAS_MASMORRA}* ${barraSalasMasmorra(est)}`,
     `❤️ Seu HP: *${Math.max(0, est.hpJog)}/${est.hpMax}* · ⚔️ Atk *${est.ataque}* · 🛡️ Def *${est.defesa}* · 🎯 Crit *${est.critico}%*`,
     `🎒 Loot acumulado: 🪙 *${est.acumuladoMoedas.toLocaleString('pt-BR')} moedas*${est.acumuladoGold ? ` + 🌟 *${est.acumuladoGold} Gold*` : ''} · ⭐ XP já ganho: *${est.xpGanho}* · 😴 Descansos: *${est.descansos}*`,
@@ -12830,7 +12873,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       linhas.push(`COMBO ONDAS (#ondas: só 6 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano, sofre 35% menos, Controle Vetorial Ofensivo +5% de dano e passivas Campo Vetorial Automático com 25% de anular efeito negativo/cursed e Fluxo Vetorial Interno regenerando 5 HP por rodada), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada, escudo ao invocar, interceptam efeito, extraem a sombra do chefe derrotado pra bônus e soldados mais fortes, e o Domínio do Monarca dá 25% de chance dos soldados causarem +50% de dano na rodada), Carmilla, a Rainha Carmesim (MÍTICA de sangramento: cada golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, e ela regenera 60% do dano de sangramento — quanto maior o ataque, mais sangra e mais cura; sangramento ignora escudo/redução/reflexão, é o counter do Accelerator) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+25) e ainda absorve 25% do dano; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 75%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, a PASSIVA Campo Vetorial Automático tem 25% de anular efeito negativo/cursed sozinha (mas não é garantia igual Touma/Rimuru) e a PASSIVA Fluxo Vetorial Interno regenera 5 HP por rodada controlando o sangue e o oxigênio do corpo.`);
     }
     if (topicos.masmorra || topicos.combo) {
-      linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro de 8.000 + 100 por nível de moedas + 500 Gold e o título Explorador da Masmorra; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
+      linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro e o título Explorador da Masmorra; a DIFICULDADE ESCALA com o nível de quem entra (Normal até o 9, Profunda 10-19, Abissal 20-29, Pesadelo 30-39, Infernal 40+): monstros, elite, chefe e recompensas ficam mais fortes a cada nível acima do 10, sem teto — nível alto não passeia mais na masmorra, mas o loot acompanha; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
     }
     if (topicos.chefe || topicos.combo) {
       linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 60% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
@@ -19093,12 +19136,12 @@ async function iniciar() {
           estMs.salasLimpas = estMs.salaAtual;
           estMs.fase = 'escolha'; estMs.evento = null;
           if (rolMs < 0.75) {
-            const lootMs = 800 + estMs.salaAtual * 300 + (estMs.nivelInicio || 1) * 20;
+            const lootMs = Math.round((800 + estMs.salaAtual * 300 + (estMs.nivelInicio || 1) * 20) * escalaMasmorra(estMs.nivelInicio, false).moedas);
             estMs.acumuladoMoedas += lootMs;
             salvarPendentes();
             await enviarMs(`🎁 *TESOURO!* Dentro do baú: 🪙 *${lootMs.toLocaleString('pt-BR')} moedas* no loot acumulado!\n\n${textoEstadoMasmorra(estMs)}`);
           } else {
-            const lootMs = 100 + estMs.salaAtual * 30;
+            const lootMs = Math.round((100 + estMs.salaAtual * 30) * escalaMasmorra(estMs.nivelInicio, false).gold);
             estMs.acumuladoGold += lootMs;
             salvarPendentes();
             await enviarMs(`🎁🌟 *GOLD!* No fundo do baú brilhava 🌟 *${lootMs} Gold* — foi pro loot acumulado!\n\n${textoEstadoMasmorra(estMs)}`);
@@ -19129,16 +19172,18 @@ async function iniciar() {
           estMs.salasLimpas = estMs.salaAtual;
           jogMs.masmorraRecorde = Math.max(jogMs.masmorraRecorde || 0, estMs.salasLimpas);
           if (estMs.salaAtual >= SALAS_MASMORRA) {
-            const tesouroMs = 8000 + (estMs.nivelInicio || 1) * 100;
+            const escTesouroMs = escalaMasmorra(estMs.nivelInicio, true);
+            const tesouroMs = Math.round((8000 + (estMs.nivelInicio || 1) * 100) * escTesouroMs.moedas);
+            const tesouroGoldMs = Math.round(500 * escTesouroMs.gold);
             estMs.acumuladoMoedas += tesouroMs;
-            estMs.acumuladoGold += 500;
+            estMs.acumuladoGold += tesouroGoldMs;
             jogMs.masmorrasZeradas = (jogMs.masmorrasZeradas || 0) + 1;
             if (!Array.isArray(jogMs.titulos)) jogMs.titulos = [];
             if (!jogMs.titulos.includes('🏰 Explorador da Masmorra')) jogMs.titulos.push('🏰 Explorador da Masmorra');
             apagarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, chaveMs);
             const fimMs = finalizarMasmorra(jogMs, estMs, 1);
             salvarRpgAgora();
-            await sock.sendMessage(chatId, { text: `🏆🏰 *MASMORRA ZERADA!* 🏰🏆\n\n${resMs.texto}\n\n👹 O CHEFE FINAL ${iniMs.nome} caiu! Atrás dele, o *TESOURO DA MASMORRA*: 🪙 *${tesouroMs.toLocaleString('pt-BR')} moedas* + 🌟 *500 Gold*!\n🎁 Sala final: +🪙 *${iniMs.premioMoedas.toLocaleString('pt-BR')} moedas*${iniMs.premioGold ? ` + 🌟 *${iniMs.premioGold} Gold*` : ''} · ⭐ *+${iniMs.premioXp} XP* · 🐾 *+${iniMs.premioPetXp} XP* pros pets${iniMs.titulo ? `\n👑 Título: *${iniMs.titulo}*` : ''}\n🏰 Título: *🏰 Explorador da Masmorra* · Masmorras zeradas: *${jogMs.masmorrasZeradas}*\n\n🚪 Salas limpas: *${SALAS_MASMORRA}/${SALAS_MASMORRA}*\n🪙 Total levado: *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}* (pets: *${estMs.petXpGanho} XP* cada)\n\nDe novo amanhã: *${PREFIXO}masmorra* (2 entradas por dia)` }, { quoted: msg }).catch(() => {});
+            await sock.sendMessage(chatId, { text: `🏆🏰 *MASMORRA ZERADA!* 🏰🏆\n\n${resMs.texto}\n\n👹 O CHEFE FINAL ${iniMs.nome} caiu! Atrás dele, o *TESOURO DA MASMORRA*: 🪙 *${tesouroMs.toLocaleString('pt-BR')} moedas* + 🌟 *${tesouroGoldMs} Gold*!\n🎁 Sala final: +🪙 *${iniMs.premioMoedas.toLocaleString('pt-BR')} moedas*${iniMs.premioGold ? ` + 🌟 *${iniMs.premioGold} Gold*` : ''} · ⭐ *+${iniMs.premioXp} XP* · 🐾 *+${iniMs.premioPetXp} XP* pros pets${iniMs.titulo ? `\n👑 Título: *${iniMs.titulo}*` : ''}\n🏰 Título: *🏰 Explorador da Masmorra* · Masmorras zeradas: *${jogMs.masmorrasZeradas}*\n\n🚪 Salas limpas: *${SALAS_MASMORRA}/${SALAS_MASMORRA}*\n🪙 Total levado: *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}* (pets: *${estMs.petXpGanho} XP* cada)\n\nDe novo amanhã: *${PREFIXO}masmorra* (2 entradas por dia)` }, { quoted: msg }).catch(() => {});
             return;
           }
           estMs.fase = 'escolha';
@@ -22481,6 +22526,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `_${temaMs.desc}_`,
           '',
           `🚪 São *${SALAS_MASMORRA} salas*: monstros pelo caminho, baú/fonte nas salas 3 e 7, um *ELITE* na sala 5 e o *CHEFE FINAL* na sala 10 guardando o tesouro!`,
+          `⚔️ Dificuldade *${dificuldadeMasmorra(statsMs.nivel)}* — a masmorra escala com o seu nível (monstros, elite, chefe e recompensas mais fortes quanto maior o nível)!`,
           `⭐ XP seu e dos pets entra na hora a cada sala limpa. Moedas/Gold acumulam no loot: sair leva tudo, morrer perde metade do acumulado. Entre as salas dá pra *descansar* (cura 25%, só 2 descansos).`,
           `🏰 Entrada *${msHoje.usados}/${LIMITE_MASMORRA_DIA}* de hoje${msHoje.usados >= LIMITE_MASMORRA_DIA ? ' — essa é a última de hoje, faz valer! O contador vira à meia-noite.' : ` — ainda resta *${LIMITE_MASMORRA_DIA - msHoje.usados}* hoje.`}`,
           `👤 Você: nível *${statsMs.nivel}* · ❤️ *${statsMs.hpMax} HP* · ⚔️ *${statsMs.ataque} atk* · 🛡️ *${statsMs.defesa} def* · 🎯 *${statsMs.critico}% crit*`,
@@ -29809,6 +29855,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
           { data: '2026-12-16', texto: '🌊 #ondas agora é *6 corridas por dia* por pessoa (era 3)! O contador aparece ao começar (*1/6 até 6/6*) e vira à meia-noite 👻' },
+          { data: '2026-12-16', texto: '🏰🔥 A *#masmorra* agora *ESCALA com o seu nível*! Dificuldade Normal, Profunda, Abissal, Pesadelo e *Infernal* (nível 40+): monstros, elite e chefe final ficam bem mais fortes quanto maior o nível — e as recompensas acompanham. Nível alto não passeia mais lá dentro 👻' },
           { data: '2026-12-15', texto: '👻💭 *A SANTS VIROU PERSONAGEM VIVA!* Agora ela tem um dia de verdade: acorda num horário, sonha toda noite (cada sonho é único), toma café, vive a manhã/tarde/noite, tem imprevistinho, objetivo bobo, energia que cai ao longo do dia, fome, sono e *opinião própria* que ela defende sem mudar de um dia pro outro! Ela conta o dia dela no grupo, no diário das 20h e pra mãe no PV — sempre do dia real dela, sem repetir frase. Pergunta pra ela *como foi seu dia* ou vê tudo com *#vidasants* e o sonho da noite com *#sonho* 🏮' },
           { data: '2026-12-15', texto: '🏰🚪 *MASMORRA DA ANOMALIA* chegou em *#masmorra*! São *10 salas* com tema sorteado (cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca): monstros pelo caminho, *baú ou fonte* nas salas 3 e 7 (cuidado com o mimic!), um *ELITE* na sala 5 e o *CHEFE FINAL* na sala 10 guardando o tesouro! Entre as salas você escolhe *avançar*, *descansar* (cura 25% do HP, só 2 descansos) ou *sair com o loot* — XP entra na hora, moedas/Gold acumulam e morrer perde metade do acumulado. Zerar paga o tesouro + o título *🏰 Explorador da Masmorra*! São *2 entradas por dia* — classe, raça, pets e arcanas valem igual nas lutas 👻' },
           { data: '2026-12-15', texto: '🌟⚔️ *ESPADA NA LENDÁRIA!* Agora a *anomalia lendária* tem *20% de chance (1 em 5)* de dropar junto uma *espada/equipamento drop-only* que você ainda não tem — sorteado ponderado por raridade, igual ao drop normal (raro cai mais, mítico é quase milagre). Achou o Portal Dourado? Pode sair de lá armado 👻' },
