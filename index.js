@@ -4624,6 +4624,27 @@ function duplaDia(jog) {
   jog.duplaDia.usados = Math.max(0, Math.min(LIMITE_DUPLA_DIA, Math.floor(Number(jog.duplaDia.usados) || 0)));
   return jog.duplaDia;
 }
+// #pescar: SEM espera entre pescarias (Lucas, 16/12/2026 — era 30 min
+// de cooldown). A trava anti-farm vira teto diario com premio
+// decrescente, igual #chefe/#dupla: 15 pescarias/dia, premio (moedas,
+// Gold e XP) 100% nas 5 primeiras, 60% da 6a a 10a e 30% da 11a a 15a
+// — teto diario = 9,5 pescarias cheias, nao 15. A CHANCE de peixe bom
+// nao cai com o fator: raro+ continua igual ate na ultima do dia.
+// Conta ao pescar; vira a meia-noite de SP e reiniciar nao devolve.
+const LIMITE_PESCAR_DIA = 15;
+function fatorPremioPescar(numeroPescaria) {
+  if (numeroPescaria <= 5) return 1;
+  if (numeroPescaria <= 10) return 0.6;
+  return 0.3;
+}
+function pescarDia(jog) {
+  const hoje = dataHojeAnomalia();
+  if (!jog.pescarDia || jog.pescarDia.dia !== hoje || !Number.isFinite(Number(jog.pescarDia.usados))) {
+    jog.pescarDia = { dia: hoje, usados: 0 };
+  }
+  jog.pescarDia.usados = Math.max(0, Math.min(LIMITE_PESCAR_DIA, Math.floor(Number(jog.pescarDia.usados) || 0)));
+  return jog.pescarDia;
+}
 // Escala do chefe pelo nivel do jogador (Lucas nv40, 16/12/2026: chefe
 // de 117 HP "sem graca" e chefes absurdamente fracos). A tabela vai so
 // ate o nivel 13 e a escala linear antiga (+15% HP/+10% dano por nivel
@@ -12849,17 +12870,24 @@ async function cardStatusRpg(jog, nomeJogador) {
 }
 
 // ===== Pesca e mineração (raridades ponderadas) =====
-// Cooldowns nos comandos (30min/45min) são a trava anti-farm; os valores
-// acompanham os preços atuais (×5) e o prêmio do enigma (2.500–10.000).
-// Peso = chance em % (soma 100). Especial é o jackpot raríssimo.
+// #pescar nao tem mais cooldown (Lucas, 16/12/2026): a trava anti-farm
+// e o teto de 15/dia com premio decrescente (ver pescarDia). #minerar
+// segue com 45 min. Os valores acompanham os precos atuais (x5) e o
+// premio do enigma (2.500-10.000). Peso = chance em % (soma 100).
+// Especial e o jackpot rarissimo. Chances de peixe bom subiram junto
+// (Lucas pediu): raro+ 27% -> 34%, epico+ 12% -> 16%, lendario+ 4% ->
+// 6%, mitico+especial 1% -> 1,8%, e Gold acompanha mais nas faixas
+// baixas. EV base por pescaria cheia: ~5.578 moedas + ~1.547 Gold +
+// ~71 XP (era ~4.170 + ~996 + ~61); com o fator decrescente o teto
+// diario esperado fica em ~53 mil moedas base + ~14,7 mil Gold.
 const TABELA_PESCA = [
-  { raridade: 'comum', peso: 45, moedas: [600, 1200], xp: 30, goldChance: 0.12, gold: [300, 900], itens: [['🐟', 'Lambari do Lago'], ['🐟', 'Tilápia Assombrada'], ['🐟', 'Sardinha Prateada']] },
-  { raridade: 'incomum', peso: 28, moedas: [1400, 2600], xp: 50, goldChance: 0.18, gold: [600, 1500], itens: [['🐠', 'Peixe Tropical'], ['🐠', 'Truta do Lago Negro'], ['🐡', 'Baiacu de Espinhos']] },
-  { raridade: 'raro', peso: 15, moedas: [3200, 5800], xp: 80, goldChance: 0.35, gold: [1200, 2700], itens: [['🎏', 'Carpa Dourada'], ['⚡', 'Peixe-Elétrico'], ['🦑', 'Lula Brilhante']] },
-  { raridade: 'epico', peso: 8, moedas: [7500, 13000], xp: 130, goldChance: 0.6, gold: [2400, 5400], itens: [['🦈', 'Tubarão Fantasma'], ['🐙', 'Polvo das Profundezas'], ['🐲', 'Peixe-Dragão']] },
-  { raridade: 'lendario', peso: 3, moedas: [18000, 32000], xp: 220, goldChance: 1, gold: [6000, 12000], itens: [['🌟', 'Peixe Dourado Ancestral'], ['🦑', 'Kraken Bebê'], ['🧜', 'Peixe Sereia do Abismo']] },
-  { raridade: 'mitico', peso: 0.8, moedas: [50000, 90000], xp: 400, goldChance: 1, gold: [18000, 36000], itens: [['🐋', 'Leviatã Jovem'], ['👑', 'Peixe Rei do Abismo']] },
-  { raridade: 'especial', rotulo: '✨ ESPECIAL', peso: 0.2, moedas: [150000, 250000], xp: 700, goldChance: 1, gold: [45000, 90000], itens: [['🏮', 'Peixe Lanterna Dourada da Sants']] },
+  { raridade: 'comum', peso: 37, moedas: [600, 1200], xp: 30, goldChance: 0.15, gold: [300, 900], itens: [['🐟', 'Lambari do Lago'], ['🐟', 'Tilápia Assombrada'], ['🐟', 'Sardinha Prateada']] },
+  { raridade: 'incomum', peso: 29, moedas: [1400, 2600], xp: 50, goldChance: 0.22, gold: [600, 1500], itens: [['🐠', 'Peixe Tropical'], ['🐠', 'Truta do Lago Negro'], ['🐡', 'Baiacu de Espinhos']] },
+  { raridade: 'raro', peso: 18, moedas: [3200, 5800], xp: 80, goldChance: 0.42, gold: [1200, 2700], itens: [['🎏', 'Carpa Dourada'], ['⚡', 'Peixe-Elétrico'], ['🦑', 'Lula Brilhante']] },
+  { raridade: 'epico', peso: 10, moedas: [7500, 13000], xp: 130, goldChance: 0.7, gold: [2400, 5400], itens: [['🦈', 'Tubarão Fantasma'], ['🐙', 'Polvo das Profundezas'], ['🐲', 'Peixe-Dragão']] },
+  { raridade: 'lendario', peso: 4.2, moedas: [18000, 32000], xp: 220, goldChance: 1, gold: [6000, 12000], itens: [['🌟', 'Peixe Dourado Ancestral'], ['🦑', 'Kraken Bebê'], ['🧜', 'Peixe Sereia do Abismo']] },
+  { raridade: 'mitico', peso: 1.4, moedas: [50000, 90000], xp: 400, goldChance: 1, gold: [18000, 36000], itens: [['🐋', 'Leviatã Jovem'], ['👑', 'Peixe Rei do Abismo']] },
+  { raridade: 'especial', rotulo: '✨ ESPECIAL', peso: 0.4, moedas: [150000, 250000], xp: 700, goldChance: 1, gold: [45000, 90000], itens: [['🏮', 'Peixe Lanterna Dourada da Sants']] },
 ];
 const TABELA_MINERACAO = [
   { raridade: 'comum', peso: 45, moedas: [750, 1500], xp: 35, goldChance: 0.12, gold: [375, 1125], itens: [['🪨', 'Pedra Comum'], ['⬛', 'Carvão'], ['🔮', 'Quartzo Bruto']] },
@@ -14699,7 +14727,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     }
     if (topicos.coleta) {
       const faixaColetaIA = (tabela) => tabela.map((f) => `${f.raridade} ${String(f.peso).replace('.', ',')}% (${f.moedas[0].toLocaleString('pt-BR')}–${f.moedas[1].toLocaleString('pt-BR')} moedas, ${f.xp} XP, Gold ${Math.round(f.goldChance * 100)}% de ${f.gold[0].toLocaleString('pt-BR')}–${f.gold[1].toLocaleString('pt-BR')})`).join('; ');
-      linhas.push(`PESCAR/MINERAR (#pescar a cada 30 min, #minerar a cada 45 min; valores BASE, sem bônus): #pescar — ${faixaColetaIA(TABELA_PESCA)}. #minerar — ${faixaColetaIA(TABELA_MINERACAO)}. Profissão pescador dá +50% de moedas no #pescar e minerador +50% no #minerar (trocar de profissão espera 24h); vara/picareta +50% cada; fim de semana +50% nas moedas.`);
+      linhas.push(`PESCAR/MINERAR (#pescar SEM espera, ${LIMITE_PESCAR_DIA} pescarias/dia com prêmio decrescente: 100% nas 5 primeiras, 60% da 6ª à 10ª, 30% da 11ª à 15ª — a chance de peixe bom não cai; #minerar a cada 45 min; valores BASE, sem bônus): #pescar — ${faixaColetaIA(TABELA_PESCA)}. #minerar — ${faixaColetaIA(TABELA_MINERACAO)}. Profissão pescador dá +50% de moedas no #pescar e minerador +50% no #minerar (trocar de profissão espera 24h); vara/picareta +50% cada; fim de semana +50% nas moedas.`);
     }
     if (topicos.chefe || chefesCitados.length) {
       const linhaChefe = (c) => `- ${c.nome} (nível recomendado ${c.nivel}): HP ${fmtNumIA(c.hp)}${c.escudo ? ` + escudo ${fmtNumIA(c.escudo)}` : ''}, dano ${c.danoMin}–${c.danoMax} por rodada, prêmio base ${fmtMoedasIA(c.premioMoedas)} + ${fmtNumIA(c.premioGold)} Gold, título ${c.titulo}${c.semFuga ? ', SEM FUGA' : ''}${c.amaldicoado ? ', amaldiçoado' : ''}`;
@@ -14718,7 +14746,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       linhas.push(`ECONOMIA E CHANCES REAIS (valores base, sem bônus de pet/classe/item; nunca invente outro número):\n`
         + `- ${PREFIXO}anomalia: sem cooldown, +30 XP base ao jogar. Lendária base 5% (bônus de pet/classe/item somam; Olho da Sorte/Poção de Sorte deixam a próxima com 25%, Passe do Portal Dourado garante). Encontro aleatório de chefe 8% (se ainda não lutou o chefe do dia). Passadas essas checagens, o sorteio é labirinto 25%, enigma 30%, cursed 25%, acontecimento 20% (percentuais condicionais, não absolutos). Acontecimento comum paga 150–400 moedas base. Enigma certo paga 2.500–10.000 moedas base. Drop: 25% base por anomalia (32% com Mini Sants em uso, 40% com Sombra Eterna); dentro do drop: 35% bolsa de moedas, 20% Gold, 15% consumível, 12% Poção de XP, 10% amuleto/arma da loja que ela não tem, 5% item drop-only ou pet (metade dessa faixa é equipamento drop-only, ou seja ~0,63% por anomalia no base), 3% aura. Além disso, a anomalia LENDÁRIA tem 20% de chance de dropar uma espada/equipamento drop-only que a pessoa ainda não tem.\n`
         + `- Classes no ${PREFIXO}rolarclasse: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1%, com pity igual Genshin (soft pity do rolê 74, mítico garantido no 90, épico+ garantido a cada 10, destaque 50/50 com ${PREFIXO}destaqueclasse e próximo mítico garantido se perder — teto 180 rolês pra classe escolhida; contadores em ${PREFIXO}pity) (1º rolê grátis uma única vez, depois 25.000 moedas; ${Object.keys(CLASSES_RPG).length} classes no total, lista em ${PREFIXO}classes). Raça ao nascer: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão 1%; troca de raça é sorteada (${PREFIXO}trocarrera), 1ª grátis, depois 500.000 moedas. Pet shiny: 5% ao comprar (15% com Shiny Charm), efeito x1,5.\n`
-        + `- Ganhar moedas/Gold: ${PREFIXO}daily 300–600 moedas base + bônus de sequência até +300 e +30 XP (fim de semana multiplica); ${PREFIXO}dailygold paga Gold com base multiplicada por 300, sequência e bônus de fim de semana; ${PREFIXO}trabalhar 10 turnos/dia, 5–10 ondas por turno; ${PREFIXO}pescar a cada 30 min, ${PREFIXO}minerar a cada 45 min; ${PREFIXO}ondas 7 corridas/dia; ${PREFIXO}chefe 3 lutas/dia (prêmio 100%/50%/25%); chefe mundial 1x/semana/grupo. Câmbio: comprar Gold custa 10 moedas por Gold, vender Gold rende 8 moedas por Gold. Moedas NÃO são Gold: ${PREFIXO}menuanomalia é moedas, ${PREFIXO}menugold é Gold.\n`
+        + `- Ganhar moedas/Gold: ${PREFIXO}daily 300–600 moedas base + bônus de sequência até +300 e +30 XP (fim de semana multiplica); ${PREFIXO}dailygold paga Gold com base multiplicada por 300, sequência e bônus de fim de semana; ${PREFIXO}trabalhar 10 turnos/dia, 5–10 ondas por turno; ${PREFIXO}pescar sem espera, ${LIMITE_PESCAR_DIA}/dia com prêmio decrescente (100%/60%/30%), ${PREFIXO}minerar a cada 45 min; ${PREFIXO}ondas 7 corridas/dia; ${PREFIXO}chefe 3 lutas/dia (prêmio 100%/50%/25%); chefe mundial 1x/semana/grupo. Câmbio: comprar Gold custa 10 moedas por Gold, vender Gold rende 8 moedas por Gold. Moedas NÃO são Gold: ${PREFIXO}menuanomalia é moedas, ${PREFIXO}menugold é Gold.\n`
         + `- Preços: ${PREFIXO}lojaanomalia tem ${LOJA_ANOMALIA.length} itens de ${fmtMoedasIA(Math.min(...precosLoja))} a ${fmtMoedasIA(Math.max(...precosLoja))} (pets, amuletos, armas, poções, raras e exclusivos); auras de ${fmtMoedasIA(Math.min(...Object.values(AURAS).map((a) => a.preco)))} a ${fmtMoedasIA(Math.max(...Object.values(AURAS).map((a) => a.preco)))} em ${PREFIXO}auras; equipamento drop-only NÃO vende em loja, só cai de drop na anomalia.`);
     }
     if (topicos.comando) {
@@ -19654,7 +19682,7 @@ function fundirRegistrosRpg(principal, outro) {
   // na raspadinha) — o mesmo ressuscitar vale pra ela, so reportado.
   const contadoresDia = {
     trabalhosDia: ['usados'], batalhaPetDia: ['premios'],
-    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'], duplaDia: ['usados'],
+    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'], duplaDia: ['usados'], pescarDia: ['usados'],
   };
   const diaValido = (v) => v && typeof v === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(v.dia || '')) ? v : null;
   for (const [campo, numericos] of Object.entries(contadoresDia)) {
@@ -27661,7 +27689,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             '🎁 !dailygold — Gold todo dia',
             '🌀 !anomalia — lendária dá 500 a 2.000 Gold, drop pode dar pepitas',
             '👁️ !chefe — prêmio em Gold todo dia',
-            '🎣 !pescar — peixes, moedas e chance de Gold',
+            '🎣 !pescar — peixes, moedas e chance de Gold (sem espera, 15/dia)',
             '⛏️ !minerar — minérios, moedas e chance de Gold',
             '🦹 !roubargold @pessoa — roubar Gold de alguém',
             '🎰 !cassino / !roleta / !apostargold — apostar',
@@ -27812,20 +27840,26 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'pescar') {
-          const espera = 30 * 60 * 1000 - (Date.now() - (eu.ultimoPescar || 0));
-          if (espera > 0) {
-            await responder(`🎣 Os peixes estão descansando. Pesque de novo em ${Math.ceil(espera / 60000)} min.`);
+          // Sem cooldown: pode pescar uma atras da outra. A trava e o
+          // teto diario com premio decrescente (pescarDia).
+          const pdHoje = pescarDia(eu);
+          if (pdHoje.usados >= LIMITE_PESCAR_DIA) {
+            await responder(`🎣 *SUAS PESCARIAS DE HOJE ACABARAM!* 🎣\n\nVocê já pescou as *${LIMITE_PESCAR_DIA}/${LIMITE_PESCAR_DIA} vezes* de hoje — o lago precisa descansar. O contador vira à meia-noite, volta amanhã com *${PREFIXO}pescar*! 🏮`);
             return;
           }
+          pdHoje.usados++;
+          const numeroPescaria = pdHoje.usados;
+          const fatorPesca = fatorPremioPescar(numeroPescaria);
           eu.ultimoPescar = Date.now();
           const peixe = sortearColeta(TABELA_PESCA);
           const bonus = (eu.profissao === 'pescador' ? 1.5 : 1) * (eu.inventario?.varapesca ? 1.5 : 1);
-          const moedas = Math.floor(peixe.moedas * bonus * (eventoFimDeSemana() ? 1.5 : 1));
+          const moedas = Math.floor(peixe.moedas * bonus * (eventoFimDeSemana() ? 1.5 : 1) * fatorPesca);
+          const xpPesca = Math.max(1, Math.round(peixe.xp * fatorPesca));
           eu.moedas += moedas;
-          eu.xp += peixe.xp;
+          eu.xp += xpPesca;
           eu.peixesPegos = (eu.peixesPegos || 0) + 1;
           eu.pontosSemana = (eu.pontosSemana || 0) + 3;
-          const gold = peixe.gold || 0;
+          const gold = Math.floor((peixe.gold || 0) * fatorPesca);
           if (gold) {
             eu.gold = (eu.gold || 0) + gold;
             eu.totalGoldGanho = (eu.totalGoldGanho || 0) + gold;
@@ -27833,7 +27867,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           progressoMissao(eu, 'moedasGanhas', moedas);
           progressoMissaoDiaria(eu, 'pescar', 1);
           salvarRpgAgora();
-          await responder(`🎣 Você pescou ${peixe.emoji} *${peixe.nome}* 〔${peixe.rotulo}〕!${fraseColetaRara(peixe, 'pescar')}\n🪙 +${formatarMoedas(moedas)} | ⭐ +${peixe.xp} XP${gold ? `\n🌟 +${formatarGold(gold)}!` : ''}`);
+          await responder(`🎣 Você pescou ${peixe.emoji} *${peixe.nome}* 〔${peixe.rotulo}〕!${fraseColetaRara(peixe, 'pescar')}\n🪙 +${formatarMoedas(moedas)} | ⭐ +${xpPesca} XP${gold ? `\n🌟 +${formatarGold(gold)}!` : ''}\n🎣 Pescaria *${numeroPescaria}/${LIMITE_PESCAR_DIA}* de hoje${fatorPesca < 1 ? ` (prêmio de ${Math.round(fatorPesca * 100)}% — as 5 primeiras valem 100%, da 6ª à 10ª 60% e da 11ª à 15ª 30%; a chance de peixe bom continua a mesma)${numeroPescaria >= LIMITE_PESCAR_DIA ? ' — essa foi a última de hoje, o contador vira à meia-noite!' : ''}` : ` — sem espera, pode mandar ${PREFIXO}pescar de novo!`}`);
           return;
         }
         if (comando === 'minerar') {
@@ -33279,6 +33313,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🎣🌟 *PESCAR SEM ESPERA + PEIXE BOM MAIS FÁCIL!* Acabou o cooldown de 30 min do *#pescar* — agora pode pescar uma atrás da outra! São *15 pescarias por dia* por pessoa, com prêmio decrescente pra não virar farm infinito: *100% nas 5 primeiras, 60% da 6ª à 10ª e 30% da 11ª à 15ª* (moedas, Gold e XP) — mas a *chance de peixe bom NÃO cai* com o prêmio! E ela subiu de verdade: peixe *raro ou melhor* foi de 27% pra *34%*, *épico+* de 12% pra *16%*, *lendário+* de 4% pra *6%* e o *Peixe Lanterna Dourada ESPECIAL* dobrou a chance (0,2% → 0,4%)! Gold também acompanha mais nas faixas baixas. O contador *X/15* aparece em cada pescaria e vira à meia-noite 🏮' },
           { data: '2026-12-16', texto: '🔍👻 *AUDITORIA GERAL!* Passamos o pente fino em tudo que entrou hoje e corrigimos: a *horda do Rei Demônio* no #bater do chefe mundial tava batendo *10x mais* do que devia (piso de 800 por golpe — agora é o valor certo, ~290 pra quem tem HP ~1.049) e o conhecimento de jogo da Sants ainda citava a *Sombra Eterna* antiga (+25/absorve 25%) — agora ela sabe os números novos (+38 até +55, absorve 35%, anula 85%). O resto conferiu: 178 classes, 98 waifus, 51 pets, 15 auras e 159 chefes, sem id duplicado 👻' },
           { data: '2026-12-16', texto: '😈👑🔥 *REI DEMÔNIO IMUNE A FOGO + HORDA DEVOTA!* Quem evoluiu a raça Demônio até o estágio 4 virou *Rei Demônio* de verdade: *IMUNE A QUEIMADURA* — o efeito de ficar queimando nunca pega nele (chefe de fogo, sopro/chamas de outra raça no PvP), sem gastar Amuleto de Sal, e chama já acesa apaga sozinha! E a habilidade do Lorde Demônio virou *DEVOÇÃO AO LORDE DEMÔNIO*: 35% de chance por rodada atacando de invocar uma *HORDA de demônios devotos* que luta pelo rei por 3 rodadas — 8 demônios como Lorde, *15 como Rei Demônio* e batendo mais forte (invocar de novo renova, não empilha duas hordas). As Asas do Lorde continuam! Vale no #chefe, #ondas, #masmorra, #dupla, #pvp, #arena e #bater 👻' },
           { data: '2026-12-16', texto: '🦇🩸🌑 *CARMILLA DESPERTOU A EXPANSÃO DE SANGUE!* Agora ela tem *BARRA DE FÚRIA* (0-100) que enche quanto mais a luta dura: *+18 atacando, +6 quando o sangramento drena, +8 apanhando, +4 em crítico e +6 defendendo* — dá pra ver a barra na luta! Com ela cheia, a Rainha Carmesim abre o *domínio carmesim* igual expansão de domínio misturada com a *Bankai de sangue da Unohana*: por *3 rodadas* o chão vira um mar de sangue, o sangramento drena *+40%* acumulando até *4x*, ela bebe *90%* do que escorre, o golpe causa *+10%* de dano e dentro do domínio *não tem esquiva nem escudo que salve da veia aberta* — acerto garantido! Abrir cobra *15% da mana máxima* e a barra zera, mas luta longa abre de novo. Vale no #chefe, #ondas, #masmorra, #dupla, #pvp, #arena e #bater. O custo de mana dela subiu junto: nível 40 gasta *37/rodada* (era 32) 👻' },

@@ -790,7 +790,7 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃ ⌁ !ganhargold',
       '┃   ↳ Todas as formas de ganhar Gold',
       '┃ 🎁 !dailygold todo dia',
-      '┃ 🎣 !pescar / ⛏️ !minerar',
+      '┃ 🎣 !pescar (sem espera, 15/dia) / ⛏️ !minerar',
       '┃ 🌀 Jogue !anomalia — lendária dá 500 a 2.000 Gold',
       '┃ 👁️ Vença o !chefe todo dia',
       '┃ 🦹 !roubargold @pessoa',
