@@ -15188,7 +15188,7 @@ function fazerBackupAutomatico() {
     const dir = path.join(__dirname, 'backups', hoje);
     if (fs.existsSync(path.join(dir, 'config.json'))) return;
     fs.mkdirSync(dir, { recursive: true });
-    for (const arq of ['config.json', 'rpg.json', 'waifus.json']) {
+    for (const arq of ['config.json', 'rpg.json', 'waifus.json', 'waifus-estado.json']) {
       const origem = path.join(__dirname, arq);
       if (fs.existsSync(origem)) fs.copyFileSync(origem, path.join(dir, arq));
     }
@@ -15669,36 +15669,121 @@ const REGRAS_DO_GRUPO = [
 ];
 
 // ---------------------------------------------------------------------------
-// Lista local de waifus — sem API externa, sem chave.
-// Raridades com peso no sorteio: Comum 50%, Rara 30%, Épica 15%, Lendária 5%.
-// Adicione ou troque personagens aqui.
+// WAIFUS — coleção da Sants (2026-12-16, sistema refeito a pedido do
+// Lucas: mais trabalhado e bonito, preservando a coleção salva).
+// Catálogo local, sem API externa. Raridades e chances do roll:
+// Comum 45% · Rara 32% · Épica 16% · Lendária 6% · Mítica 1%, com
+// pity: Épica+ garantida a cada 10 rolls e Lendária+ a cada 40.
+// As 20 waifus originais seguem com nome/anime/raridade iguais pra
+// coleção antiga (waifus.json) continuar valendo sem perder nada.
 // ---------------------------------------------------------------------------
+// === WAIFU CATALOGO INICIO ===
 const WAIFUS = [
-  // Comum
-  { nome: 'Sakura Haruno', anime: 'Naruto', raridade: 'Comum' },
-  { nome: 'Nami', anime: 'One Piece', raridade: 'Comum' },
-  { nome: 'Hinata Hyuga', anime: 'Naruto', raridade: 'Comum' },
-  { nome: 'Usagi Tsukino', anime: 'Sailor Moon', raridade: 'Comum' },
-  { nome: 'Taiga Aisaka', anime: 'Toradora!', raridade: 'Comum' },
-  // Rara
-  { nome: 'Nezuko Kamado', anime: 'Demon Slayer', raridade: 'Rara' },
-  { nome: 'Anya Forger', anime: 'Spy x Family', raridade: 'Rara' },
-  { nome: 'Marin Kitagawa', anime: 'My Dress-Up Darling', raridade: 'Rara' },
-  { nome: 'Asuna Yuuki', anime: 'Sword Art Online', raridade: 'Rara' },
-  { nome: 'Ochaco Uraraka', anime: 'My Hero Academia', raridade: 'Rara' },
-  // Épica
-  { nome: 'Rem', anime: 'Re:Zero', raridade: 'Épica' },
-  { nome: 'Zero Two', anime: 'Darling in the Franxx', raridade: 'Épica' },
-  { nome: 'Megumin', anime: 'Konosuba', raridade: 'Épica' },
-  { nome: 'Mikasa Ackerman', anime: 'Attack on Titan', raridade: 'Épica' },
-  { nome: 'Yor Forger', anime: 'Spy x Family', raridade: 'Épica' },
-  // Lendária
-  { nome: 'Hatsune Miku', anime: 'Vocaloid', raridade: 'Lendária' },
-  { nome: 'Violet Evergarden', anime: 'Violet Evergarden', raridade: 'Lendária' },
-  { nome: 'Hu Tao', anime: 'Genshin Impact', raridade: 'Lendária' },
-  { nome: 'Frieren', anime: 'Frieren', raridade: 'Lendária' },
-  { nome: 'Saber', anime: 'Fate/stay night', raridade: 'Lendária' },
+  // Comum (20)
+  { nome: 'Sakura Haruno', anime: 'Naruto', raridade: 'Comum', emoji: '🌸', traco: 'ninja médica de punho devastador' },
+  { nome: 'Nami', anime: 'One Piece', raridade: 'Comum', emoji: '🍊', traco: 'navegadora que lê o mar e o mapa' },
+  { nome: 'Hinata Hyuga', anime: 'Naruto', raridade: 'Comum', emoji: '🌙', traco: 'olhos que enxergam tudo, coração tímido' },
+  { nome: 'Usagi Tsukino', anime: 'Sailor Moon', raridade: 'Comum', emoji: '🐰', traco: 'guardiã da lua, chorona e corajosa' },
+  { nome: 'Taiga Aisaka', anime: 'Toradora!', raridade: 'Comum', emoji: '🐯', traco: 'tigresa de bolso, brava e fofa' },
+  { nome: 'Bulma', anime: 'Dragon Ball', raridade: 'Comum', emoji: '🔧', traco: 'gênia que constrói o impossível' },
+  { nome: 'Videl', anime: 'Dragon Ball', raridade: 'Comum', emoji: '🥋', traco: 'lutadora que não foge de encrenca' },
+  { nome: 'Chi-Chi', anime: 'Dragon Ball', raridade: 'Comum', emoji: '🍳', traco: 'mãe brava, coração gigante' },
+  { nome: 'Tenten', anime: 'Naruto', raridade: 'Comum', emoji: '🎯', traco: 'mestra das armas e da mira perfeita' },
+  { nome: 'Kobeni Higashiyama', anime: 'Chainsaw Man', raridade: 'Comum', emoji: '😰', traco: 'medrosa que sobrevive a tudo' },
+  { nome: 'Palm Siberia', anime: 'Hunter x Hunter', raridade: 'Comum', emoji: '🔮', traco: 'vidente intensa e apaixonada' },
+  { nome: 'Milly Thompson', anime: 'Trigun', raridade: 'Comum', emoji: '🍮', traco: 'força bruta com sorriso doce' },
+  { nome: 'Levy McGarden', anime: 'Fairy Tail', raridade: 'Comum', emoji: '📚', traco: 'maga das palavras e dos livros' },
+  { nome: 'Cana Alberona', anime: 'Fairy Tail', raridade: 'Comum', emoji: '🃏', traco: 'cartas, sorte e zero vergonha' },
+  { nome: 'Juvia Lockser', anime: 'Fairy Tail', raridade: 'Comum', emoji: '💧', traco: 'chuva que vira amor por onde passa' },
+  { nome: 'Ino Yamanaka', anime: 'Naruto', raridade: 'Comum', emoji: '💐', traco: 'flores, mente e muita atitude' },
+  { nome: 'Temari', anime: 'Naruto', raridade: 'Comum', emoji: '🌪️', traco: 'vento cortante e língua afiada' },
+  { nome: 'Karin', anime: 'Naruto', raridade: 'Comum', emoji: '👓', traco: 'sensorial que sente chakra de longe' },
+  { nome: 'Launch', anime: 'Dragon Ball', raridade: 'Comum', emoji: '🔫', traco: 'dois humores, um espirro de distância' },
+  { nome: 'Mai', anime: 'Dragon Ball', raridade: 'Comum', emoji: '🕶️', traco: 'espiã fria de mira certeira' },
+  // Rara (30)
+  { nome: 'Nezuko Kamado', anime: 'Demon Slayer', raridade: 'Rara', emoji: '🎋', traco: 'demoninha que protege quem ama' },
+  { nome: 'Anya Forger', anime: 'Spy x Family', raridade: 'Rara', emoji: '🥜', traco: 'lê mentes e ama amendoim' },
+  { nome: 'Marin Kitagawa', anime: 'My Dress-Up Darling', raridade: 'Rara', emoji: '🎀', traco: 'cosplayer radiante e sem vergonha' },
+  { nome: 'Asuna Yuuki', anime: 'Sword Art Online', raridade: 'Rara', emoji: '⚔️', traco: 'espadachim relâmpago de coração mole' },
+  { nome: 'Ochaco Uraraka', anime: 'My Hero Academia', raridade: 'Rara', emoji: '🪐', traco: 'gravidade zero, sonho gigante' },
+  { nome: 'Vivi', anime: 'One Piece', raridade: 'Rara', emoji: '🕊️', traco: 'princesa que escolheu o povo' },
+  { nome: 'Perona', anime: 'One Piece', raridade: 'Rara', emoji: '👻', traco: 'fantasmas negativos e risada única' },
+  { nome: 'Kushina Uzumaki', anime: 'Naruto', raridade: 'Rara', emoji: '🍜', traco: 'cabelo vermelho e temperamento de fogo' },
+  { nome: 'Mei Terumi', anime: 'Naruto', raridade: 'Rara', emoji: '🌋', traco: 'Mizukage de lava e charme' },
+  { nome: 'Rangiku Matsumoto', anime: 'Bleach', raridade: 'Rara', emoji: '🍶', traco: 'preguiça elegante, lealdade total' },
+  { nome: 'Orihime Inoue', anime: 'Bleach', raridade: 'Rara', emoji: '🍞', traco: 'cura com o coração (e pão estranho)' },
+  { nome: 'Tamayo', anime: 'Demon Slayer', raridade: 'Rara', emoji: '🩺', traco: 'médica gentil contra os demônios' },
+  { nome: 'Historia Reiss', anime: 'Attack on Titan', raridade: 'Rara', emoji: '👑', traco: 'rainha que escolheu ser ela mesma' },
+  { nome: 'Sasha Blouse', anime: 'Attack on Titan', raridade: 'Rara', emoji: '🥔', traco: 'caçadora faminta de batata' },
+  { nome: 'Biscuit Krueger', anime: 'Hunter x Hunter', raridade: 'Rara', emoji: '💎', traco: 'treinadora durona em corpo fofo' },
+  { nome: 'Machi', anime: 'Hunter x Hunter', raridade: 'Rara', emoji: '🧵', traco: 'fios que costuram até o destino' },
+  { nome: 'Wiz', anime: 'Konosuba', raridade: 'Rara', emoji: '❄️', traco: 'lich boazinha dona de lojinha' },
+  { nome: 'Ram', anime: 'Re:Zero', raridade: 'Rara', emoji: '🌹', traco: 'língua venenosa, coração fiel' },
+  { nome: 'Sinon', anime: 'Sword Art Online', raridade: 'Rara', emoji: '🎯', traco: 'sniper fria de mira impossível' },
+  { nome: 'Fiona Frost', anime: 'Spy x Family', raridade: 'Rara', emoji: '🧊', traco: 'espiã gelada, apaixonada em segredo' },
+  { nome: 'Shuna', anime: 'Tensei Shitara Slime', raridade: 'Rara', emoji: '🧶', traco: 'princesa oni doce e costureira' },
+  { nome: 'Ryuu Lion', anime: 'DanMachi', raridade: 'Rara', emoji: '🍃', traco: 'elfa garçonete de passado pesado' },
+  { nome: 'Hestia', anime: 'DanMachi', raridade: 'Rara', emoji: '🔥', traco: 'deusa da lareira, ciúme incluso' },
+  { nome: 'Rin Tohsaka', anime: 'Fate/stay night', raridade: 'Rara', emoji: '💎', traco: 'maga orgulhosa de gemas e sarcasmo' },
+  { nome: 'Lisa', anime: 'Genshin Impact', raridade: 'Rara', emoji: '📖', traco: 'bibliotecária que sabe demais' },
+  { nome: 'Jean Gunnhildr', anime: 'Genshin Impact', raridade: 'Rara', emoji: '🦁', traco: 'cavaleira que carrega Mondstadt' },
+  { nome: 'Ningguang', anime: 'Genshin Impact', raridade: 'Rara', emoji: '🏮', traco: 'rica, elegante e dona do céu de Liyue' },
+  { nome: 'Keqing', anime: 'Genshin Impact', raridade: 'Rara', emoji: '⚡', traco: 'trabalha mais rápido que o trovão' },
+  { nome: 'Kokomi', anime: 'Genshin Impact', raridade: 'Rara', emoji: '🐚', traco: 'estrategista serena do mar' },
+  { nome: 'Roxy Migurdia', anime: 'Mushoku Tensei', raridade: 'Rara', emoji: '💧', traco: 'maga mentora de chapéu grande' },
+  // Épica (30)
+  { nome: 'Rem', anime: 'Re:Zero', raridade: 'Épica', emoji: '💙', traco: 'devota, forte e dona do coração de muita gente' },
+  { nome: 'Zero Two', anime: 'Darling in the Franxx', raridade: 'Épica', emoji: '🍬', traco: 'darling, chifres e zero freio' },
+  { nome: 'Megumin', anime: 'Konosuba', raridade: 'Épica', emoji: '💥', traco: 'uma explosão por dia, nem mais nem menos' },
+  { nome: 'Mikasa Ackerman', anime: 'Attack on Titan', raridade: 'Épica', emoji: '🧣', traco: 'cachecol, lâminas e lealdade absoluta' },
+  { nome: 'Yor Forger', anime: 'Spy x Family', raridade: 'Épica', emoji: '🌹', traco: 'assassina elegante, mãe dedicada' },
+  { nome: 'Emilia', anime: 'Re:Zero', raridade: 'Épica', emoji: '❄️', traco: 'meio-elfa de coração puro e gelo forte' },
+  { nome: 'Aqua', anime: 'Konosuba', raridade: 'Épica', emoji: '💦', traco: 'deusa inútil e absolutamente adorável' },
+  { nome: 'Erza Scarlet', anime: 'Fairy Tail', raridade: 'Épica', emoji: '🛡️', traco: 'rainha das fadas, armadura pra tudo' },
+  { nome: 'Nico Robin', anime: 'One Piece', raridade: 'Épica', emoji: '🌺', traco: 'arqueóloga que floresce em qualquer lugar' },
+  { nome: 'Boa Hancock', anime: 'One Piece', raridade: 'Épica', emoji: '🐍', traco: 'imperatriz pirata que petrifica corações' },
+  { nome: 'Android 18', anime: 'Dragon Ball', raridade: 'Épica', emoji: '💎', traco: 'fria, forte e sem paciência pra bobagem' },
+  { nome: 'Tsunade', anime: 'Naruto', raridade: 'Épica', emoji: '🍀', traco: 'Hokage lendária de força absurda' },
+  { nome: 'Rukia Kuchiki', anime: 'Bleach', raridade: 'Épica', emoji: '🐰', traco: 'shinigami baixinha de gelo e desenho fofo' },
+  { nome: 'Shinobu Kocho', anime: 'Demon Slayer', raridade: 'Épica', emoji: '🦋', traco: 'sorriso doce, veneno certeiro' },
+  { nome: 'Mitsuri Kanroji', anime: 'Demon Slayer', raridade: 'Épica', emoji: '🍡', traco: 'amor, força e apetite sem fim' },
+  { nome: 'Mirko', anime: 'My Hero Academia', raridade: 'Épica', emoji: '🐇', traco: 'heroína coelha que chuta o perigo' },
+  { nome: 'Annie Leonhart', anime: 'Attack on Titan', raridade: 'Épica', emoji: '💎', traco: 'cristal, silêncio e chute giratório' },
+  { nome: 'Hange Zoe', anime: 'Attack on Titan', raridade: 'Épica', emoji: '🔬', traco: 'cientista maluca por titãs' },
+  { nome: 'Power', anime: 'Chainsaw Man', raridade: 'Épica', emoji: '🩸', traco: 'demônia do sangue, caos em pessoa' },
+  { nome: 'Reze', anime: 'Chainsaw Man', raridade: 'Épica', emoji: '💣', traco: 'garota bomba de sorriso perigoso' },
+  { nome: 'Elsa Granhiert', anime: 'Re:Zero', raridade: 'Épica', emoji: '🗡️', traco: 'caçadora de entranhas, elegância mortal' },
+  { nome: 'Nahida', anime: 'Genshin Impact', raridade: 'Épica', emoji: '🌿', traco: 'Arconte da sabedoria que lê sonhos' },
+  { nome: 'Shion', anime: 'Tensei Shitara Slime', raridade: 'Épica', emoji: '🍜', traco: 'oni forte, cozinha... questionável' },
+  { nome: 'Ais Wallenstein', anime: 'DanMachi', raridade: 'Épica', emoji: '🌪️', traco: 'princesa da espada em busca de força' },
+  { nome: 'Medusa', anime: 'Fate/stay night', raridade: 'Épica', emoji: '🐍', traco: 'Rider silenciosa de olhar petrificante' },
+  { nome: 'Misato Katsuragi', anime: 'Evangelion', raridade: 'Épica', emoji: '🍺', traco: 'comandante bagunceira e corajosa' },
+  { nome: 'Faye Valentine', anime: 'Cowboy Bebop', raridade: 'Épica', emoji: '🃏', traco: 'caçadora de recompensas cheia de dívidas' },
+  { nome: 'Yae Miko', anime: 'Genshin Impact', raridade: 'Épica', emoji: '🦊', traco: 'sacerdotisa raposa que adora provocar' },
+  { nome: 'Ganyu', anime: 'Genshin Impact', raridade: 'Épica', emoji: '🏹', traco: 'secretária qilin que nunca dorme' },
+  { nome: 'Kafka', anime: 'Honkai: Star Rail', raridade: 'Épica', emoji: '🕸️', traco: 'caçadora elegante que tece destinos' },
+  // Lendária (12)
+  { nome: 'Hatsune Miku', anime: 'Vocaloid', raridade: 'Lendária', emoji: '🎤', traco: 'a diva virtual que lota estádios' },
+  { nome: 'Violet Evergarden', anime: 'Violet Evergarden', raridade: 'Lendária', emoji: '✉️', traco: 'cartas que curam corações partidos' },
+  { nome: 'Hu Tao', anime: 'Genshin Impact', raridade: 'Lendária', emoji: '🦋', traco: 'diretora funerária de humor sombrio' },
+  { nome: 'Frieren', anime: 'Frieren', raridade: 'Lendária', emoji: '🌿', traco: 'maga de mil anos aprendendo a sentir' },
+  { nome: 'Saber', anime: 'Fate/stay night', raridade: 'Lendária', emoji: '👑', traco: 'rei dos cavaleiros, espada e honra' },
+  { nome: 'Makima', anime: 'Chainsaw Man', raridade: 'Lendária', emoji: '🐕', traco: 'controle absoluto com sorriso calmo' },
+  { nome: 'Yoruichi Shihouin', anime: 'Bleach', raridade: 'Lendária', emoji: '🐈\u200d⬛', traco: 'deusa do flash, gata veloz' },
+  { nome: 'Serie', anime: 'Frieren', raridade: 'Lendária', emoji: '📜', traco: 'elfa ancestral que coleciona magias' },
+  { nome: "Jeanne d'Arc", anime: 'Fate/Apocrypha', raridade: 'Lendária', emoji: '⚜️', traco: 'santa guerreira de bandeira erguida' },
+  { nome: 'Luminous Valentine', anime: 'Tensei Shitara Slime', raridade: 'Lendária', emoji: '🌙', traco: 'rainha demônio de milênios' },
+  { nome: 'Freya', anime: 'DanMachi', raridade: 'Lendária', emoji: '💘', traco: 'deusa do amor que enxerga almas' },
+  { nome: 'Red Hood', anime: 'NIKKE', raridade: 'Lendária', emoji: '🔫', traco: 'lenda que voltou do passado' },
+  // Mítica (6)
+  { nome: 'Raiden Shogun', anime: 'Genshin Impact', raridade: 'Mítica', emoji: '⚡', traco: 'Arconte Electro, eternidade em pessoa' },
+  { nome: 'Arlecchino', anime: 'Genshin Impact', raridade: 'Mítica', emoji: '🕷️', traco: 'a Pai da Casa da Lareira, fogo e segredos' },
+  { nome: 'Acheron', anime: 'Honkai: Star Rail', raridade: 'Mítica', emoji: '🌑', traco: 'espada que corta o próprio nada' },
+  { nome: 'Echidna', anime: 'Re:Zero', raridade: 'Mítica', emoji: '☕', traco: 'bruxa da ganância que sabe tudo' },
+  { nome: 'Albedo', anime: 'Overlord', raridade: 'Mítica', emoji: '🪽', traco: 'guardiã suprema, amor obsessivo' },
+  { nome: 'Scáthach', anime: 'Fate/Grand Order', raridade: 'Mítica', emoji: '🗡️', traco: 'rainha das sombras que treinou heróis' },
 ];
+// === WAIFU CATALOGO FIM ===
 
 // Quiz de anime — perguntas locais, sem API.
 const QUIZ = [
@@ -16186,16 +16271,157 @@ const ultimoAvisoAluguelGrupo = new Map();
 // Um download de vídeo por conversa de cada vez (não travar o Termux).
 const downloadsEmAndamento = new Set();
 
+// === WAIFU ENGINE INICIO ===
 // Coleção de waifus persistida em arquivo (não vai para o GitHub).
+// Formato preservado: { userId: [ { nome, anime, raridade, ... } ] }.
+// Entradas ganham id/xp/afinidade/constelacao/favorita/capturadaEm sem
+// apagar campos antigos; duplicada antiga vira constelação (C1..C6).
 const ARQUIVO_WAIFUS = path.join(__dirname, 'waifus.json');
+// Estado do sistema (pity, contadores, carinho diário, pares número/LID):
+// arquivo separado pra coleção em si continuar no formato de sempre.
+const ARQUIVO_WAIFUS_ESTADO = path.join(__dirname, 'waifus-estado.json');
 
-/** Carrega a coleção salva (se existir); arquivo ausente ou corrompido = começa vazia. */
+const RARIDADES_WAIFU = {
+  Comum:    { emoji: '⚪', gemas: 1, chance: 45, pontos: 10,  poder: 100, xpClaim: 10 },
+  Rara:     { emoji: '🔵', gemas: 2, chance: 32, pontos: 25,  poder: 180, xpClaim: 20 },
+  'Épica':  { emoji: '🟣', gemas: 3, chance: 16, pontos: 60,  poder: 320, xpClaim: 40 },
+  'Lendária': { emoji: '🟡', gemas: 4, chance: 6, pontos: 150, poder: 560, xpClaim: 80 },
+  'Mítica': { emoji: '🌌', gemas: 5, chance: 1,  pontos: 400, poder: 900, xpClaim: 160 },
+};
+const ORDEM_RARIDADE_WAIFU = ['Comum', 'Rara', 'Épica', 'Lendária', 'Mítica'];
+const PITY_EPICA_WAIFU = 10;    // Épica+ garantida no 10º roll sem Épica+
+const PITY_LENDARIA_WAIFU = 40; // Lendária+ garantida no 40º roll sem Lendária+
+const EXPIRA_ROLL_WAIFU_MS = 5 * 60 * 1000;
+
+function normalizarTextoWaifu(texto) {
+  return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function idWaifu(nome) {
+  return normalizarTextoWaifu(nome).replace(/\s+/g, '-');
+}
+for (const w of WAIFUS) w.id = idWaifu(w.nome);
+const CATALOGO_WAIFU = new Map(WAIFUS.map((w) => [w.id, w]));
+const CATALOGO_WAIFU_POR_NOME = new Map(WAIFUS.map((w) => [normalizarTextoWaifu(w.nome), w]));
+
+function emojiRaridade(raridade) {
+  return RARIDADES_WAIFU[raridade]?.emoji || '✨';
+}
+function gemasWaifu(raridade) {
+  const n = RARIDADES_WAIFU[raridade]?.gemas || 1;
+  return '◆'.repeat(n) + '◇'.repeat(5 - n);
+}
+function barraWaifu(valor, maximo, tamanho = 10) {
+  const cheio = Math.max(0, Math.min(tamanho, Math.round((Number(valor) || 0) / Math.max(1, maximo) * tamanho)));
+  return '▰'.repeat(cheio) + '▱'.repeat(tamanho - cheio);
+}
+function nivelWaifu(w) {
+  return Math.min(100, Math.floor(Math.sqrt(Math.max(0, Number(w?.xp) || 0) / 25)) + 1);
+}
+function xpProximoNivelWaifu(w) {
+  const nv = nivelWaifu(w);
+  return nv >= 100 ? null : 25 * nv * nv;
+}
+function poderWaifu(w) {
+  const base = RARIDADES_WAIFU[w?.raridade]?.poder || 100;
+  return base + (nivelWaifu(w) - 1) * 12 + (Number(w?.constelacao) || 0) * 45 + Math.floor(Number(w?.afinidade) || 0) * 2;
+}
+function pontosWaifu(w) {
+  const base = RARIDADES_WAIFU[w?.raridade]?.pontos || 10;
+  return base + nivelWaifu(w) + (Number(w?.constelacao) || 0) * 15 + Math.floor((Number(w?.afinidade) || 0) / 10);
+}
+function tituloAfinidadeWaifu(w) {
+  const a = Number(w?.afinidade) || 0;
+  if (a >= 90) return '💞 Alma gêmea';
+  if (a >= 70) return '💖 Querida';
+  if (a >= 50) return '💗 Próxima';
+  if (a >= 30) return '💓 Amiga';
+  if (a >= 12) return '🤍 Conhecida';
+  return '🌱 Recém-chegada';
+}
+function molduraWaifu(titulo, linhas) {
+  return [
+    '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
+    `┃ ${titulo}`,
+    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    ...linhas.map((l) => (l ? `┃ ${l}` : '┃')),
+    '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
+  ].join('\n');
+}
+
+function sanitizarEntradaWaifu(bruta) {
+  if (!bruta || !bruta.nome) return null;
+  const cat = CATALOGO_WAIFU.get(bruta.id) || CATALOGO_WAIFU_POR_NOME.get(normalizarTextoWaifu(bruta.nome)) || null;
+  const num = (v, min, max) => Math.max(min, Math.min(max, Math.floor(Number(v) || 0)));
+  return {
+    ...bruta,
+    id: cat?.id || (typeof bruta.id === 'string' && bruta.id ? bruta.id : idWaifu(bruta.nome)),
+    nome: cat?.nome || String(bruta.nome).slice(0, 60),
+    anime: cat?.anime || String(bruta.anime || '???').slice(0, 60),
+    raridade: cat?.raridade || (RARIDADES_WAIFU[bruta.raridade] ? bruta.raridade : 'Comum'),
+    emoji: cat?.emoji || bruta.emoji || '🌸',
+    traco: cat?.traco || String(bruta.traco || '').slice(0, 90),
+    xp: num(bruta.xp, 0, 1000000),
+    afinidade: num(bruta.afinidade, 0, 100),
+    constelacao: num(bruta.constelacao, 0, 6),
+    favorita: bruta.favorita === true,
+    capturadaEm: Number.isFinite(Number(bruta.capturadaEm)) && Number(bruta.capturadaEm) > 0 ? Number(bruta.capturadaEm) : null,
+  };
+}
+function assinaturaEntradaWaifu(w) {
+  return [w.id, w.constelacao, w.xp, w.afinidade, w.favorita ? 1 : 0, w.capturadaEm || 0].join('|');
+}
+// Funde duas entradas da MESMA waifu. Cópia espelhada (mesma assinatura,
+// ex.: número e LID salvos iguais) não conta como duplicada nova.
+function fundirEntradasWaifu(a, b, duplicadaReal = false) {
+  if (!duplicadaReal && assinaturaEntradaWaifu(a) === assinaturaEntradaWaifu(b)) return { ...a };
+  const datas = [a.capturadaEm, b.capturadaEm].filter(Boolean);
+  return {
+    ...a,
+    xp: Math.max(a.xp, b.xp),
+    afinidade: Math.max(a.afinidade, b.afinidade),
+    constelacao: Math.min(6, a.constelacao + b.constelacao + 1),
+    favorita: a.favorita || b.favorita,
+    capturadaEm: datas.length ? Math.min(...datas) : null,
+  };
+}
+function fundirListasWaifu(listas) {
+  const porId = new Map();
+  // Duplicada DENTRO da mesma lista é claim repetido de verdade (vira
+  // constelação). Entrada idêntica vinda de OUTRA lista (número x LID
+  // espelhados no arquivo) é cópia — não infla a constelação.
+  const assinaturasAnteriores = new Set();
+  (listas || []).forEach((lista, indiceLista) => {
+    const assinaturasDesta = [];
+    for (const bruta of lista || []) {
+      const entrada = sanitizarEntradaWaifu(bruta);
+      if (!entrada) continue;
+      const assinatura = assinaturaEntradaWaifu(entrada);
+      if (indiceLista > 0 && assinaturasAnteriores.has(assinatura)) continue;
+      assinaturasDesta.push(assinatura);
+      const atual = porId.get(entrada.id);
+      porId.set(entrada.id, atual ? fundirEntradasWaifu(atual, entrada, indiceLista === 0) : entrada);
+    }
+    for (const assinatura of assinaturasDesta) assinaturasAnteriores.add(assinatura);
+  });
+  const lista = [...porId.values()];
+  let viuFavorita = false;
+  for (const w of lista) {
+    if (w.favorita && viuFavorita) w.favorita = false;
+    if (w.favorita) viuFavorita = true;
+  }
+  return lista;
+}
+
+/** Carrega a coleção salva; arquivo ausente/corrompido = começa vazia.
+ *  Duplicadas antigas viram constelação já na leitura (só grava no
+ *  próximo claim/carinho — sem mutação, o arquivo fica como estava). */
 function carregarWaifus() {
   try {
     const dados = JSON.parse(fs.readFileSync(ARQUIVO_WAIFUS, 'utf8'));
     if (dados && typeof dados === 'object') {
       for (const [userId, lista] of Object.entries(dados)) {
-        if (Array.isArray(lista)) colecao.set(userId, lista.filter((w) => w && w.nome));
+        if (Array.isArray(lista)) colecao.set(userId, fundirListasWaifu([lista]));
       }
     }
   } catch {} // ainda não existe: começa vazia
@@ -16211,30 +16437,260 @@ function salvarWaifus() {
   } catch { return false; }
 }
 
+// Estado (pity/contadores/carinho/aliases) — arquivo próprio, atômico.
+const estadoWaifus = { usuarios: {} };
+function sanitizarEstadoWaifu(bruto) {
+  const b = bruto && typeof bruto === 'object' ? bruto : {};
+  const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  return {
+    pityEpica: Math.min(PITY_EPICA_WAIFU, num(b.pityEpica)),
+    pityLendaria: Math.min(PITY_LENDARIA_WAIFU, num(b.pityLendaria)),
+    rolls: num(b.rolls),
+    claims: num(b.claims),
+    carinhoDia: typeof b.carinhoDia === 'string' ? b.carinhoDia : '',
+    carinhoStreak: num(b.carinhoStreak),
+    aliases: Array.isArray(b.aliases) ? [...new Set(b.aliases.filter((x) => typeof x === 'string'))].slice(0, 12) : [],
+  };
+}
+function carregarEstadoWaifus() {
+  try {
+    const dados = JSON.parse(fs.readFileSync(ARQUIVO_WAIFUS_ESTADO, 'utf8'));
+    if (dados?.usuarios && typeof dados.usuarios === 'object') {
+      for (const [id, bruto] of Object.entries(dados.usuarios)) estadoWaifus.usuarios[id] = sanitizarEstadoWaifu(bruto);
+    }
+  } catch {}
+}
+function salvarEstadoWaifus() {
+  try {
+    const tmp = `${ARQUIVO_WAIFUS_ESTADO}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(estadoWaifus, null, 2));
+    fs.renameSync(tmp, ARQUIVO_WAIFUS_ESTADO);
+    return true;
+  } catch { return false; }
+}
 carregarWaifus();
+carregarEstadoWaifus();
 
-// ---------------------------------------------------------------------------
-// Utilidades
-// ---------------------------------------------------------------------------
-function formatarUptime(ms) {
-  const segundos = Math.floor(ms / 1000);
-  const h = Math.floor(segundos / 3600);
-  const m = Math.floor((segundos % 3600) / 60);
-  const s = segundos % 60;
-  return `${h}h ${m}m ${s}s`;
+// Número e LID da mesma pessoa = uma coleção só (antes o roll caía
+// numa chave e o !perfil lia a outra, e a waifu "sumia").
+function idsDaPessoaWaifu(alvo, remetente = null, remetenteAlt = null) {
+  let ids = [];
+  try { ids = idsEquivalentesConhecidos(alvo, remetente, remetenteAlt); } catch {}
+  const conjunto = new Set([alvo, remetente, remetenteAlt, ...ids].filter(Boolean));
+  for (const id of [...conjunto]) {
+    for (const alias of estadoWaifus.usuarios[id]?.aliases || []) conjunto.add(alias);
+  }
+  return [...conjunto];
+}
+function estadoDaPessoaWaifu(ids) {
+  const registros = ids.map((id) => estadoWaifus.usuarios[id]).filter(Boolean);
+  const fundido = sanitizarEstadoWaifu({});
+  for (const r of registros) {
+    fundido.pityEpica = Math.max(fundido.pityEpica, r.pityEpica);
+    fundido.pityLendaria = Math.max(fundido.pityLendaria, r.pityLendaria);
+    fundido.rolls = Math.max(fundido.rolls, r.rolls);
+    fundido.claims = Math.max(fundido.claims, r.claims);
+    fundido.carinhoStreak = Math.max(fundido.carinhoStreak, r.carinhoStreak);
+    if (r.carinhoDia > fundido.carinhoDia) fundido.carinhoDia = r.carinhoDia;
+  }
+  fundido.aliases = [...new Set([...ids, ...registros.flatMap((r) => r.aliases || [])])].slice(0, 12);
+  for (const id of ids) estadoWaifus.usuarios[id] = fundido;
+  return fundido;
+}
+function colecaoDaPessoaWaifu(ids) {
+  const lista = fundirListasWaifu(ids.map((id) => colecao.get(id) || []));
+  for (const id of ids) colecao.set(id, lista);
+  estadoDaPessoaWaifu(ids);
+  return lista;
+}
+function ordenarColecaoWaifu(lista) {
+  return [...(lista || [])].sort((a, b) =>
+    ORDEM_RARIDADE_WAIFU.indexOf(b.raridade) - ORDEM_RARIDADE_WAIFU.indexOf(a.raridade)
+    || poderWaifu(b) - poderWaifu(a) || a.nome.localeCompare(b.nome));
+}
+function resumoColecaoWaifu(lista) {
+  const porRaridade = {};
+  for (const r of ORDEM_RARIDADE_WAIFU) porRaridade[r] = 0;
+  for (const w of lista || []) if (porRaridade[w.raridade] !== undefined) porRaridade[w.raridade]++;
+  const ordenada = ordenarColecaoWaifu(lista);
+  return {
+    total: (lista || []).length,
+    porRaridade,
+    pontos: (lista || []).reduce((soma, w) => soma + pontosWaifu(w), 0),
+    conclusao: Math.round(((lista || []).length / WAIFUS.length) * 100),
+    favorita: (lista || []).find((w) => w.favorita) || null,
+    maisForte: ordenada[0] || null,
+  };
+}
+function buscarWaifuCatalogo(termo) {
+  const t = normalizarTextoWaifu(termo);
+  if (!t) return [];
+  const exata = CATALOGO_WAIFU_POR_NOME.get(t) || CATALOGO_WAIFU.get(t.replace(/\s+/g, '-'));
+  if (exata) return [exata];
+  return WAIFUS.filter((w) => normalizarTextoWaifu(w.nome).includes(t));
+}
+function buscarWaifuNaColecao(lista, termo) {
+  const ordenada = ordenarColecaoWaifu(lista);
+  const t = String(termo || '').trim();
+  if (/^\d+$/.test(t)) return ordenada[Number(t) - 1] || null;
+  const achadas = buscarWaifuCatalogo(t);
+  if (achadas.length !== 1) return null;
+  return (lista || []).find((w) => w.id === achadas[0].id) || null;
 }
 
-function emojiRaridade(raridade) {
-  return { Comum: '⚪', Rara: '🔵', Épica: '🟣', Lendária: '🟡' }[raridade] || '✨';
-}
-
-/** Sorteia uma waifu com peso por raridade. */
-function sortearWaifu() {
-  const sorteio = Math.random();
-  const raridade = sorteio < 0.5 ? 'Comum' : sorteio < 0.8 ? 'Rara' : sorteio < 0.95 ? 'Épica' : 'Lendária';
+/** Sorteia uma waifu respeitando o pity da pessoa. */
+function sortearWaifu(estado = null) {
+  let raridade;
+  let garantia = null;
+  const r = Math.random() * 100;
+  if (estado && estado.pityLendaria >= PITY_LENDARIA_WAIFU - 1) {
+    raridade = r < 10 ? 'Mítica' : 'Lendária';
+    garantia = 'lendaria';
+  } else if (estado && estado.pityEpica >= PITY_EPICA_WAIFU - 1) {
+    raridade = r < 3 ? 'Mítica' : r < 20 ? 'Lendária' : 'Épica';
+    garantia = 'epica';
+  } else if (r < 45) raridade = 'Comum';
+  else if (r < 77) raridade = 'Rara';
+  else if (r < 93) raridade = 'Épica';
+  else if (r < 99) raridade = 'Lendária';
+  else raridade = 'Mítica';
   const pool = WAIFUS.filter((w) => w.raridade === raridade);
-  return pool[Math.floor(Math.random() * pool.length)];
+  return { waifu: pool[Math.floor(Math.random() * pool.length)], garantia };
 }
+function atualizarPityWaifu(estado, raridade) {
+  const idx = ORDEM_RARIDADE_WAIFU.indexOf(raridade);
+  estado.pityEpica = idx >= 2 ? 0 : Math.min(PITY_EPICA_WAIFU, estado.pityEpica + 1);
+  estado.pityLendaria = idx >= 3 ? 0 : Math.min(PITY_LENDARIA_WAIFU, estado.pityLendaria + 1);
+  estado.rolls++;
+}
+
+function linhasWaifu(w, entrada = null) {
+  const linhas = [
+    `${w.emoji || '🌸'} *${w.nome}*`,
+    `${emojiRaridade(w.raridade)} ${w.raridade} ${gemasWaifu(w.raridade)}`,
+    `📺 ${w.anime}`,
+  ];
+  if (w.traco) linhas.push(`💭 _${w.traco}_`);
+  if (entrada) {
+    const prox = xpProximoNivelWaifu(entrada);
+    linhas.push(
+      `⭐ Nível ${nivelWaifu(entrada)}${entrada.constelacao ? ` · C${entrada.constelacao}` : ''} · ⚔️ Poder ${poderWaifu(entrada)}`,
+      `💗 Afinidade ${entrada.afinidade}/100 ${barraWaifu(entrada.afinidade, 100)}`,
+      `${tituloAfinidadeWaifu(entrada)}${prox ? ` · XP ${entrada.xp}/${prox}` : ' · nível máximo'}`,
+    );
+    if (entrada.favorita) linhas.push('👑 *Favorita da coleção*');
+  } else {
+    linhas.push(`⚔️ Poder base ${RARIDADES_WAIFU[w.raridade]?.poder || 100} · 🏆 ${RARIDADES_WAIFU[w.raridade]?.pontos || 10} pontos`);
+  }
+  return linhas;
+}
+function textoPerfilWaifu(jid, lista, paginaPedida = 1) {
+  const ordenada = ordenarColecaoWaifu(lista);
+  const resumo = resumoColecaoWaifu(lista);
+  const porPagina = 8;
+  const totalPaginas = Math.max(1, Math.ceil(ordenada.length / porPagina));
+  const pagina = Math.max(1, Math.min(totalPaginas, Math.floor(paginaPedida) || 1));
+  const fatia = ordenada.slice((pagina - 1) * porPagina, pagina * porPagina);
+  const linhas = [
+    `👤 @${String(jid).split('@')[0]}`,
+    `🌸 ${resumo.total}/${WAIFUS.length} waifus · ${resumo.conclusao}% do álbum`,
+    `🏆 ${resumo.pontos} pontos de coleção`,
+    ORDEM_RARIDADE_WAIFU.slice().reverse().map((r) => `${emojiRaridade(r)} ${resumo.porRaridade[r]}`).join(' · '),
+  ];
+  if (resumo.favorita) linhas.push(`👑 Favorita: *${resumo.favorita.nome}*`);
+  linhas.push('');
+  if (!fatia.length) {
+    linhas.push('👻 Nenhuma waifu ainda...', 'Usa !roll e depois !claim pra começar!');
+  } else {
+    fatia.forEach((w, i) => {
+      const n = (pagina - 1) * porPagina + i + 1;
+      linhas.push(`${n}. ${w.favorita ? '👑 ' : ''}${emojiRaridade(w.raridade)} *${w.nome}*${w.constelacao ? ` C${w.constelacao}` : ''}`);
+      linhas.push(`   ⭐ Nv ${nivelWaifu(w)} · 💗 ${w.afinidade} · ⚔️ ${poderWaifu(w)} · ${w.anime}`);
+    });
+  }
+  linhas.push('', `📄 Página ${pagina}/${totalPaginas} · !perfil <página>`);
+  return { texto: molduraWaifu('🌸 𝐂𝐎𝐋𝐄𝐂̧𝐀̃𝐎 𝐃𝐄 𝐖𝐀𝐈𝐅𝐔𝐒 🏮', linhas), pagina, totalPaginas };
+}
+function textoAlbumWaifu(lista, paginaPedida = 1, filtro = null) {
+  const possuidas = new Set((lista || []).map((w) => w.id));
+  const catalogo = [...WAIFUS]
+    .filter((w) => !filtro || w.raridade === filtro)
+    .sort((a, b) => ORDEM_RARIDADE_WAIFU.indexOf(b.raridade) - ORDEM_RARIDADE_WAIFU.indexOf(a.raridade) || a.nome.localeCompare(b.nome));
+  const porPagina = 8;
+  const totalPaginas = Math.max(1, Math.ceil(catalogo.length / porPagina));
+  const pagina = Math.max(1, Math.min(totalPaginas, Math.floor(paginaPedida) || 1));
+  const fatia = catalogo.slice((pagina - 1) * porPagina, pagina * porPagina);
+  const resumo = resumoColecaoWaifu(lista);
+  const linhas = [
+    `🌸 Você tem ${resumo.total}/${WAIFUS.length} (${resumo.conclusao}%)`,
+    filtro ? `${emojiRaridade(filtro)} Só as ${filtro}s (${catalogo.length})` : '✨ Todas as raridades',
+    '',
+    ...fatia.map((w) => `${possuidas.has(w.id) ? '✅' : '⬜'} ${emojiRaridade(w.raridade)} ${w.emoji} *${w.nome}* — ${w.anime}`),
+    '',
+    `📄 Página ${pagina}/${totalPaginas}`,
+    '🔎 !waifu <nome> vê o cartão dela',
+    '🎲 !roll sorteia · chances no !menuwaifu',
+  ];
+  return { texto: molduraWaifu('📖 𝐀́𝐋𝐁𝐔𝐌 𝐃𝐄 𝐖𝐀𝐈𝐅𝐔𝐒 🏮', linhas), pagina, totalPaginas };
+}
+function textoRankingWaifu() {
+  const chaves = [...colecao.keys()].filter((id) => (colecao.get(id) || []).length);
+  const pai = new Map(chaves.map((id) => [id, id]));
+  const raiz = (id) => (pai.get(id) === id ? id : (pai.set(id, raiz(pai.get(id))), pai.get(id)));
+  const unir = (a, b) => { if (pai.has(a) && pai.has(b)) pai.set(raiz(a), raiz(b)); };
+  for (const id of chaves) {
+    for (const eq of idsDaPessoaWaifu(id)) unir(id, eq);
+  }
+  const grupos = new Map();
+  for (const id of chaves) {
+    const r = raiz(id);
+    if (!grupos.has(r)) grupos.set(r, []);
+    grupos.get(r).push(id);
+  }
+  const ranking = [...grupos.values()].map((ids) => {
+    const lista = fundirListasWaifu(ids.map((id) => colecao.get(id) || []));
+    const resumo = resumoColecaoWaifu(lista);
+    const jid = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0];
+    return { jid, ...resumo };
+  }).sort((a, b) => b.pontos - a.pontos || b.total - a.total).slice(0, 10);
+  if (!ranking.length) return { texto: null, ranking };
+  const medalhas = ['🥇', '🥈', '🥉'];
+  const linhas = ranking.flatMap((r, i) => [
+    `${medalhas[i] || `${i + 1}º`} @${String(r.jid).split('@')[0]} — 🏆 ${r.pontos} pts`,
+    `   🌸 ${r.total} waifus · ${r.conclusao}% do álbum${r.favorita ? ` · 👑 ${r.favorita.nome}` : r.maisForte ? ` · ⭐ ${r.maisForte.nome}` : ''}`,
+  ]);
+  return { texto: molduraWaifu('🏆 𝐑𝐀𝐍𝐊𝐈𝐍𝐆 𝐃𝐄 𝐖𝐀𝐈𝐅𝐔𝐒 🏮', linhas), ranking };
+}
+function textoAjudaWaifu(estado) {
+  const linhas = [
+    '🎲 !roll — sorteia uma waifu',
+    '💖 !claim — fica com a waifu rolada',
+    '🗑️ !liberarwaifu — dispensa o roll',
+    '🌸 !perfil [página|@pessoa] — coleção',
+    '📖 !waifus [página|raridade] — álbum',
+    '🔎 !waifu <nome> — cartão dela',
+    '👑 !favorita <nº|nome> — coroa ela',
+    '💗 !cuidarwaifu [nome] — carinho do dia',
+    '🏆 !ranking — maiores colecionadores',
+    '',
+    '✨ Chances: ⚪45% 🔵32% 🟣16%',
+    '   🟡6% 🌌1% (Mítica!)',
+    `🎯 Pity: Épica+ em até ${PITY_EPICA_WAIFU} rolls`,
+    `   Lendária+ em até ${PITY_LENDARIA_WAIFU} rolls`,
+  ];
+  if (estado) {
+    linhas.push(
+      '',
+      `🎲 Seus rolls: ${estado.rolls} · claims: ${estado.claims}`,
+      `🟣 Sem Épica+: ${estado.pityEpica}/${PITY_EPICA_WAIFU}`,
+      `🟡 Sem Lendária+: ${estado.pityLendaria}/${PITY_LENDARIA_WAIFU}`,
+    );
+  }
+  linhas.push('', '♻️ Duplicada vira constelação C1-C6', '💗 Carinho diário sobe afinidade e nível');
+  return molduraWaifu('🌸 𝐒𝐈𝐒𝐓𝐄𝐌𝐀 𝐃𝐄 𝐖𝐀𝐈𝐅𝐔𝐒 🏮', linhas);
+}
+// === WAIFU ENGINE FIM ===
+
 
 
 /** Extrai o texto de uma mensagem (texto simples, legenda ou texto estendido). */
@@ -19798,6 +20254,9 @@ async function iniciar() {
             || /^inventario( (categorias|tudo|item [a-z0-9-]+|(equipaveis|consumiveis|pets)( \d+)?))?$/.test(comandoBotao)
             || /^(equipar|usar|ativarpet|desativarpet) [a-z0-9-]+$/.test(comandoBotao)
             || /^rolarclasse$/.test(comandoBotao)
+            || /^(roll|claim|liberarwaifu|cuidarwaifu|ranking|menuwaifu)$/.test(comandoBotao)
+            || /^perfil( \d{1,3})?$/.test(comandoBotao)
+            || /^waifus( \d{1,3}| (comum|rara|epica|lendaria|mitica)( \d{1,3})?)?$/.test(comandoBotao)
             || /^arena (entrar|iniciar|cancelar|sair|acao (forte|rapido|atacar|defender)|alvo \d{1,2})$/.test(comandoBotao)
             || /^dupla (aceitar|recusar|cancelar|forte|rapido|atacar|defender|avancar|descansar|sair|investigar|deixar)$/.test(comandoBotao);
           if (comandoClicavelPermitido) {
@@ -30595,104 +31054,318 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
       }
 
-      // !roll / !waifu — sorteia uma waifu para a conversa (com cooldown).
-      if (comando === 'roll' || comando === 'waifu') {
-        const agora = Date.now();
-        const ultimo = ultimoRoll.get(remetente) || 0;
-        const faltaMs = COOLDOWN_ROLL_MS - (agora - ultimo);
-        if (faltaMs > 0) {
-          const faltaSeg = Math.ceil(faltaMs / 1000);
-          await responder(`⏳ Calma, mortal! Espere ${faltaSeg}s para rolar de novo.`);
+      // ---- Sistema de waifus (refeito 2026-12-16) ----
+      // !roll sorteia com pity e cartão clicável; !claim fica com ela
+      // (duplicada vira constelação); coleção/álbum paginados, favorita,
+      // carinho diário com afinidade/nível e ranking por pontos.
+      // Número+LID da mesma pessoa leem a MESMA coleção.
+      if (['roll', 'waifu', 'claim', 'reivindicar', 'liberarwaifu', 'perfil', 'minhaswaifus', 'colecao',
+        'waifus', 'lista', 'album', 'ranking', 'top', 'rankwaifu', 'favorita', 'favoritawaifu',
+        'cuidarwaifu', 'carinhowaifu', 'menuwaifu', 'ajudawaifu', 'waifupity'].includes(comando)) {
+        const idsEu = idsDaPessoaWaifu(remetente, remetente, remetenteAlt);
+        const estadoEu = estadoDaPessoaWaifu(idsEu);
+        const colecaoEu = colecaoDaPessoaWaifu(idsEu);
+        const botoesWaifu = (texto, opcoes, mentions) => enviarBotoesEscolha(sock, chatId, msg, texto, opcoes, {
+          donos: [remetente, remetenteAlt], ...(mentions ? { mentions } : {}),
+          rodape: '🌸 Sistema de waifus da Sants', tituloBotao: '🌸 Waifus',
+        });
+        const termoArgs = args.join(' ').replace(/@\d+/g, '').trim();
+
+        if (comando === 'menuwaifu' || comando === 'ajudawaifu' || comando === 'waifupity'
+          || ((comando === 'waifu' || comando === 'roll') && normalizarTextoWaifu(termoArgs) === 'ajuda')) {
+          await botoesWaifu(textoAjudaWaifu(estadoEu), [
+            { rotulo: '🎲 Rolar waifu', comando: 'roll' },
+            { rotulo: '🌸 Minha coleção', comando: 'perfil' },
+            { rotulo: '📖 Álbum', comando: 'waifus' },
+            { rotulo: '🏆 Ranking', comando: 'ranking' },
+          ]);
           return;
         }
-        ultimoRoll.set(remetente, agora);
 
-        const waifu = sortearWaifu();
-        rollAtual.set(`${chatId}:${remetente}`, { waifu, reivindicadaPor: null });
-        await responder(
-          [
-            '🎲 *Você rolou uma waifu!*',
+        // !waifu <nome> — cartão de uma waifu do catálogo.
+        if ((comando === 'waifu' || comando === 'roll') && termoArgs) {
+          const achadas = buscarWaifuCatalogo(termoArgs);
+          if (!achadas.length) {
+            await responder(`🔎 Não achei nenhuma waifu chamada "${termoArgs.slice(0, 40)}". Vê o álbum com !waifus ou rola uma com !roll 🌸`);
+            return;
+          }
+          if (achadas.length > 1) {
+            await responder(molduraWaifu('🔎 𝐀𝐂𝐇𝐄𝐈 𝐕𝐀́𝐑𝐈𝐀𝐒 🏮', [
+              `Qual delas você quis dizer?`,
+              '',
+              ...achadas.slice(0, 8).map((w) => `${emojiRaridade(w.raridade)} ${w.emoji} *${w.nome}* — ${w.anime}`),
+              '',
+              '🔎 !waifu <nome completo>',
+            ]));
+            return;
+          }
+          const w = achadas[0];
+          const entrada = colecaoEu.find((x) => x.id === w.id) || null;
+          const linhas = linhasWaifu(w, entrada);
+          linhas.push('', entrada ? '✅ Ela já tá na sua coleção!' : '⬜ Você ainda não tem ela... !roll pra tentar!');
+          await botoesWaifu(molduraWaifu('🌸 𝐂𝐀𝐑𝐓𝐀̃𝐎 𝐃𝐀 𝐖𝐀𝐈𝐅𝐔 🏮', linhas), [
+            { rotulo: '🎲 Rolar waifu', comando: 'roll' },
+            { rotulo: '📖 Álbum', comando: 'waifus' },
+            { rotulo: '🌸 Minha coleção', comando: 'perfil' },
+          ]);
+          return;
+        }
+
+        if (comando === 'roll' || comando === 'waifu') {
+          const chaveRoll = `${chatId}:${remetente}`;
+          const pendente = rollAtual.get(chaveRoll) || (remetenteAlt ? rollAtual.get(`${chatId}:${remetenteAlt}`) : null);
+          if (pendente && !pendente.reivindicadaPor && Date.now() - (pendente.quando || 0) < EXPIRA_ROLL_WAIFU_MS) {
+            const faltaSeg = Math.ceil((EXPIRA_ROLL_WAIFU_MS - (Date.now() - pendente.quando)) / 1000);
+            await botoesWaifu(molduraWaifu('🎲 𝐑𝐎𝐋𝐋 𝐏𝐄𝐍𝐃𝐄𝐍𝐓𝐄 🏮', [
+              ...linhasWaifu(pendente.waifu),
+              '',
+              `⏳ Você ainda não decidiu! Ela espera ${Math.floor(faltaSeg / 60)}min${String(faltaSeg % 60).padStart(2, '0')}s.`,
+              '💖 !claim fica com ela · 🗑️ !liberarwaifu dispensa',
+            ]), [
+              { rotulo: '💖 Claim', comando: 'claim' },
+              { rotulo: '🗑️ Liberar', comando: 'liberarwaifu' },
+            ]);
+            return;
+          }
+          const agora = Date.now();
+          const ultimo = Math.max(...idsEu.map((id) => ultimoRoll.get(id) || 0));
+          const faltaMs = COOLDOWN_ROLL_MS - (agora - ultimo);
+          if (faltaMs > 0) {
+            await responder(`⏳ Calma, mortal! Espere ${Math.ceil(faltaMs / 1000)}s para rolar de novo. 🌸`);
+            return;
+          }
+          for (const id of idsEu) ultimoRoll.set(id, agora);
+          const { waifu, garantia } = sortearWaifu(estadoEu);
+          atualizarPityWaifu(estadoEu, waifu.raridade);
+          salvarEstadoWaifus();
+          rollAtual.set(chaveRoll, { waifu, reivindicadaPor: null, quando: agora });
+          const jaTem = colecaoEu.find((x) => x.id === waifu.id) || null;
+          const linhas = linhasWaifu(waifu, jaTem);
+          if (garantia === 'lendaria') linhas.push('', '🎯 *PITY LENDÁRIO!* O destino cansou de esperar!');
+          else if (garantia === 'epica') linhas.push('', '🎯 *PITY!* Épica ou melhor garantida!');
+          if (waifu.raridade === 'Mítica') linhas.push('', '🌌✨ *MÍTICA!!!* 1% de chance e ela veio! ✨🌌');
+          linhas.push(
             '',
-            `${emojiRaridade(waifu.raridade)} *${waifu.nome}*`,
-            `📺 Anime: ${waifu.anime}`,
-            `✨ Raridade: ${waifu.raridade}`,
-            '',
-            'Digite !claim para reivindicar ela antes de outra pessoa!',
-          ].join('\n'),
-        );
-        return;
-      }
-
-      // !claim — reivindica a waifu do último roll da conversa.
-      if (comando === 'claim') {
-        const atual = rollAtual.get(`${chatId}:${remetente}`);
-        if (!atual) {
-          await responder('🎲 Nenhuma waifu rolada aqui ainda. Use !roll primeiro.');
-          return;
-        }
-        if (atual.reivindicadaPor) {
-          await responder('😢 Essa waifu já foi reivindicada. Use !roll para sortear outra. Hehe~');
-          return;
-        }
-        atual.reivindicadaPor = remetente;
-        const minhas = colecao.get(remetente) || [];
-        minhas.push(atual.waifu);
-        colecao.set(remetente, minhas);
-        salvarWaifus(); // a coleção fica salva e sobrevive a reinícios
-        await responder(
-          `🎉 Você reivindicou *${atual.waifu.nome}* (${atual.waifu.anime})!\n` +
-            `Ela agora está na sua coleção. Veja com !perfil`,
-        );
-        return;
-      }
-
-      // !perfil — mostra as waifus reivindicadas pelo usuário.
-      if (comando === 'perfil') {
-        const minhas = colecao.get(remetente) || [];
-        const nome = remetente.split('@')[0];
-        if (minhas.length === 0) {
-          await responder(
-            `👤 Perfil de @${nome}\n\nVocê ainda não tem waifus. 👻\nUse !roll e depois !claim para começar sua coleção!`,
-            { mentions: [remetente] },
+            jaTem
+              ? `♻️ Você já tem ela${jaTem.constelacao >= 6 ? ' C6 (máximo) — claim vira XP e afinidade!' : ` — claim sobe pra C${jaTem.constelacao + 1}!`}`
+              : '✨ Nova no seu álbum!',
+            `🎯 Pity: 🟣 ${estadoEu.pityEpica}/${PITY_EPICA_WAIFU} · 🟡 ${estadoEu.pityLendaria}/${PITY_LENDARIA_WAIFU}`,
+            '⏳ Decide em 5 min: !claim ou !liberarwaifu',
           );
+          await botoesWaifu(molduraWaifu('🎲 𝐕𝐎𝐂𝐄̂ 𝐑𝐎𝐋𝐎𝐔 𝐔𝐌𝐀 𝐖𝐀𝐈𝐅𝐔! 🏮', linhas), [
+            { rotulo: '💖 Claim', comando: 'claim' },
+            { rotulo: '🗑️ Liberar', comando: 'liberarwaifu' },
+          ]);
           return;
         }
-        const lista = minhas
-          .map((w, i) => `${i + 1}. ${emojiRaridade(w.raridade)} ${w.nome} — ${w.anime} (${w.raridade})`)
-          .join('\n');
-        await responder(`👤 Perfil de @${nome}\n📦 Coleção (${minhas.length}):\n\n${lista}`, { mentions: [remetente] });
-        return;
-      }
 
-      // !waifus — lista todas as waifus disponíveis, por raridade.
-      if (comando === 'waifus' || comando === 'lista') {
-        const porRaridade = ['Lendária', 'Épica', 'Rara', 'Comum']
-          .map((r) => {
-            const lista = WAIFUS.filter((w) => w.raridade === r)
-              .map((w) => `  ${emojiRaridade(r)} ${w.nome} — ${w.anime}`)
-              .join('\n');
-            return `${emojiRaridade(r)} *${r}:*\n${lista}`;
-          })
-          .join('\n\n');
-        await responder(`🌸 *Waifus do Sants Bot* (${WAIFUS.length}):\n\n${porRaridade}\n\nUse !roll para sortear uma!`);
-        return;
-      }
-
-      // !ranking — quem tem mais waifus (da coleção salva).
-      if (comando === 'ranking' || comando === 'top') {
-        const ranking = [...colecao.entries()]
-          .map(([userId, lista]) => ({ userId, total: lista.length }))
-          .sort((a, b) => b.total - a.total)
-          .slice(0, 10);
-        if (ranking.length === 0) {
-          await responder('🏆 Ninguém tem waifu ainda. Use !roll e !claim para entrar no ranking!');
+        if (comando === 'liberarwaifu') {
+          const chaveRoll = `${chatId}:${remetente}`;
+          const atual = rollAtual.get(chaveRoll) || (remetenteAlt ? rollAtual.get(`${chatId}:${remetenteAlt}`) : null);
+          if (!atual || atual.reivindicadaPor) {
+            await responder('🎲 Nenhum roll pendente pra liberar. Usa !roll pra sortear uma 🌸');
+            return;
+          }
+          rollAtual.delete(chaveRoll);
+          if (remetenteAlt) rollAtual.delete(`${chatId}:${remetenteAlt}`);
+          await botoesWaifu(`🗑️ Você liberou *${atual.waifu.nome}*... ela acenou e sumiu na lanterninha 👻\n🎲 Rola outra quando o cooldown passar!`, [
+            { rotulo: '🎲 Rolar waifu', comando: 'roll' },
+            { rotulo: '🌸 Minha coleção', comando: 'perfil' },
+          ]);
           return;
         }
-        const lista = ranking
-          .map((r, i) => `${i + 1}. @${r.userId.split('@')[0]} — ${r.total} waifu(s)`)
-          .join('\n');
-        await responder(`🏆 *Ranking de colecionadores:*\n\n${lista}`, { mentions: ranking.map((r) => r.userId) });
-        return;
+
+        if (comando === 'claim' || comando === 'reivindicar') {
+          const chaveRoll = `${chatId}:${remetente}`;
+          const atual = rollAtual.get(chaveRoll) || (remetenteAlt ? rollAtual.get(`${chatId}:${remetenteAlt}`) : null);
+          if (!atual) {
+            await responder('🎲 Nenhuma waifu rolada aqui ainda. Usa !roll primeiro 🌸');
+            return;
+          }
+          if (atual.reivindicadaPor) {
+            await responder('😢 Essa waifu já foi reivindicada. Usa !roll pra sortear outra. Hehe~');
+            return;
+          }
+          if (Date.now() - (atual.quando || 0) >= EXPIRA_ROLL_WAIFU_MS) {
+            rollAtual.delete(chaveRoll);
+            await responder(`⌛ *${atual.waifu.nome}* cansou de esperar e foi embora... Rola de novo com !roll 🌸`);
+            return;
+          }
+          atual.reivindicadaPor = remetente;
+          rollAtual.delete(chaveRoll);
+          if (remetenteAlt) rollAtual.delete(`${chatId}:${remetenteAlt}`);
+          const meta = RARIDADES_WAIFU[atual.waifu.raridade] || RARIDADES_WAIFU.Comum;
+          const existente = colecaoEu.find((x) => x.id === atual.waifu.id) || null;
+          const nivelAntes = existente ? nivelWaifu(existente) : 1;
+          let entrada;
+          let titulo;
+          const linhas = [];
+          if (existente) {
+            entrada = existente;
+            const constelacaoAntes = entrada.constelacao;
+            if (entrada.constelacao < 6) entrada.constelacao++;
+            entrada.xp += Math.ceil(meta.xpClaim / 2);
+            entrada.afinidade = Math.min(100, entrada.afinidade + 3);
+            titulo = '♻️ 𝐃𝐔𝐏𝐋𝐈𝐂𝐀𝐃𝐀 𝐕𝐈𝐑𝐎𝐔 𝐂𝐎𝐍𝐒𝐓𝐄𝐋𝐀𝐂̧𝐀̃𝐎! 🏮';
+            linhas.push(
+              ...linhasWaifu(atual.waifu, entrada),
+              '',
+              constelacaoAntes >= 6
+                ? '🌟 Ela já era C6 — a duplicada virou XP e afinidade!'
+                : `🌟 Constelação C${constelacaoAntes} → *C${entrada.constelacao}* · poder subiu!`,
+            );
+          } else {
+            entrada = sanitizarEntradaWaifu({
+              ...atual.waifu, xp: meta.xpClaim, afinidade: 5, constelacao: 0,
+              favorita: colecaoEu.length === 0, capturadaEm: Date.now(),
+            });
+            colecaoEu.push(entrada);
+            titulo = '🎉 𝐖𝐀𝐈𝐅𝐔 𝐑𝐄𝐈𝐕𝐈𝐍𝐃𝐈𝐂𝐀𝐃𝐀! 🏮';
+            linhas.push(...linhasWaifu(atual.waifu, entrada), '', '✨ Nova na coleção! Ela já chegou te conhecendo um pouquinho 💗');
+            if (entrada.favorita) linhas.push('👑 Primeira waifu — coroada favorita automaticamente!');
+          }
+          if (nivelWaifu(entrada) > nivelAntes) linhas.push(`⭐ *LEVEL UP!* ${entrada.nome} subiu pro nível ${nivelWaifu(entrada)}!`);
+          estadoEu.claims++;
+          salvarWaifus();
+          salvarEstadoWaifus();
+          const resumo = resumoColecaoWaifu(colecaoEu);
+          linhas.push('', `🌸 Coleção: ${resumo.total}/${WAIFUS.length} (${resumo.conclusao}%) · 🏆 ${resumo.pontos} pts`);
+          await botoesWaifu(molduraWaifu(titulo, linhas), [
+            { rotulo: '🌸 Minha coleção', comando: 'perfil' },
+            { rotulo: '🎲 Rolar outra', comando: 'roll' },
+            { rotulo: '💗 Cuidar dela', comando: 'cuidarwaifu' },
+          ]);
+          return;
+        }
+
+        if (comando === 'perfil' || comando === 'minhaswaifus' || comando === 'colecao') {
+          const alvoBruto = extrairAlvo(msg, partes);
+          // !perfil 2 é PÁGINA, não pessoa: alvo só com número/LID de verdade.
+          const alvo = alvoBruto && String(alvoBruto).split('@')[0].replace(/\D/g, '').length >= 10 ? alvoBruto : null;
+          const pagina = Number(args.find((a) => /^\d+$/.test(a))) || 1;
+          const ehOutro = alvo && !idsEu.includes(alvo);
+          const idsAlvo = ehOutro ? idsDaPessoaWaifu(alvo) : idsEu;
+          const lista = ehOutro ? colecaoDaPessoaWaifu(idsAlvo) : colecaoEu;
+          const { texto, pagina: pagAtual, totalPaginas } = textoPerfilWaifu(ehOutro ? alvo : remetente, lista, pagina);
+          const opcoes = [];
+          if (!ehOutro) {
+            if (pagAtual > 1) opcoes.push({ rotulo: '⬅️ Anterior', comando: `perfil ${pagAtual - 1}` });
+            if (pagAtual < totalPaginas) opcoes.push({ rotulo: '➡️ Próxima', comando: `perfil ${pagAtual + 1}` });
+            opcoes.push({ rotulo: '🎲 Rolar waifu', comando: 'roll' }, { rotulo: '📖 Álbum', comando: 'waifus' });
+          }
+          if (opcoes.length) await botoesWaifu(texto, opcoes, [ehOutro ? alvo : remetente]);
+          else await responder(texto, { mentions: [ehOutro ? alvo : remetente] });
+          return;
+        }
+
+        if (comando === 'waifus' || comando === 'lista' || comando === 'album') {
+          const termo = normalizarTextoWaifu(termoArgs);
+          const filtro = ORDEM_RARIDADE_WAIFU.find((r) => normalizarTextoWaifu(r) === termo.split(' ').find((p) => ORDEM_RARIDADE_WAIFU.some((x) => normalizarTextoWaifu(x) === p))) || null;
+          const pagina = Number(args.find((a) => /^\d+$/.test(a))) || 1;
+          const { texto, pagina: pagAtual, totalPaginas } = textoAlbumWaifu(colecaoEu, pagina, filtro);
+          const sufixoFiltro = filtro ? ` ${normalizarTextoWaifu(filtro)}` : '';
+          const opcoes = [];
+          if (pagAtual > 1) opcoes.push({ rotulo: '⬅️ Anterior', comando: `waifus${sufixoFiltro} ${pagAtual - 1}` });
+          if (pagAtual < totalPaginas) opcoes.push({ rotulo: '➡️ Próxima', comando: `waifus${sufixoFiltro} ${pagAtual + 1}` });
+          opcoes.push(
+            { rotulo: '🎲 Rolar waifu', comando: 'roll' },
+            { rotulo: '🌸 Minha coleção', comando: 'perfil' },
+          );
+          await botoesWaifu(texto, opcoes);
+          return;
+        }
+
+        if (comando === 'favorita' || comando === 'favoritawaifu') {
+          if (!colecaoEu.length) {
+            await responder('👑 Você ainda não tem waifu pra coroar. Usa !roll e !claim primeiro 🌸');
+            return;
+          }
+          if (!termoArgs) {
+            const atual = colecaoEu.find((w) => w.favorita);
+            await responder(atual
+              ? `👑 Sua favorita é *${atual.nome}* (${atual.anime})!\nTroca com !favorita <nº do !perfil ou nome>`
+              : '👑 Nenhuma favorita ainda. Coroa uma com !favorita <nº do !perfil ou nome>');
+            return;
+          }
+          const escolhida = buscarWaifuNaColecao(colecaoEu, termoArgs);
+          if (!escolhida) {
+            await responder(`🔎 Não achei "${termoArgs.slice(0, 40)}" na sua coleção. Vê os números no !perfil 🌸`);
+            return;
+          }
+          for (const w of colecaoEu) w.favorita = w.id === escolhida.id;
+          salvarWaifus();
+          await botoesWaifu(molduraWaifu('👑 𝐍𝐎𝐕𝐀 𝐅𝐀𝐕𝐎𝐑𝐈𝐓𝐀! 🏮', [
+            ...linhasWaifu(escolhida, escolhida),
+            '',
+            '💖 Ela agora brilha no seu !perfil e no !ranking!',
+          ]), [
+            { rotulo: '🌸 Minha coleção', comando: 'perfil' },
+            { rotulo: '💗 Cuidar dela', comando: 'cuidarwaifu' },
+          ]);
+          return;
+        }
+
+        if (comando === 'cuidarwaifu' || comando === 'carinhowaifu') {
+          if (!colecaoEu.length) {
+            await responder('💗 Você ainda não tem waifu pra cuidar. Usa !roll e !claim primeiro 🌸');
+            return;
+          }
+          const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+          if (estadoEu.carinhoDia === hoje) {
+            await responder('💗 Você já deu o carinho de hoje! Volta amanhã que ela vai estar esperando 🌸');
+            return;
+          }
+          const escolhida = termoArgs
+            ? buscarWaifuNaColecao(colecaoEu, termoArgs)
+            : (colecaoEu.find((w) => w.favorita) || ordenarColecaoWaifu(colecaoEu)[0]);
+          if (!escolhida) {
+            await responder(`🔎 Não achei "${termoArgs.slice(0, 40)}" na sua coleção. Vê os números no !perfil 🌸`);
+            return;
+          }
+          const ontem = new Date(Date.now() - 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+          estadoEu.carinhoStreak = estadoEu.carinhoDia === ontem ? estadoEu.carinhoStreak + 1 : 1;
+          estadoEu.carinhoDia = hoje;
+          const nivelAntes = nivelWaifu(escolhida);
+          const ganhoAfinidade = 4 + Math.floor(Math.random() * 4) + Math.min(5, estadoEu.carinhoStreak - 1);
+          escolhida.afinidade = Math.min(100, escolhida.afinidade + ganhoAfinidade);
+          escolhida.xp += 15;
+          salvarWaifus();
+          salvarEstadoWaifus();
+          const cenas = [
+            `Você fez um cafuné e *${escolhida.nome}* fechou os olhinhos, toda boba 💗`,
+            `Você trouxe o lanchinho favorito e *${escolhida.nome}* brilhou os olhos ✨`,
+            `Vocês conversaram até tarde e *${escolhida.nome}* riu do seu jeitinho 💖`,
+            `Você ajeitou o cabelo dela e *${escolhida.nome}* ficou vermelhinha 🌸`,
+            `Um abraço apertado e *${escolhida.nome}* não quis soltar 💞`,
+          ];
+          const linhas = [
+            cenas[Math.floor(Math.random() * cenas.length)],
+            '',
+            ...linhasWaifu(escolhida, escolhida),
+            '',
+            `💗 +${ganhoAfinidade} de afinidade · ⭐ +15 XP`,
+            `🔥 Sequência de carinho: ${estadoEu.carinhoStreak} dia(s)`,
+          ];
+          if (nivelWaifu(escolhida) > nivelAntes) linhas.push(`⭐ *LEVEL UP!* Nível ${nivelWaifu(escolhida)}!`);
+          await botoesWaifu(molduraWaifu('💗 𝐂𝐀𝐑𝐈𝐍𝐇𝐎 𝐃𝐎 𝐃𝐈𝐀 🏮', linhas), [
+            { rotulo: '🌸 Minha coleção', comando: 'perfil' },
+            { rotulo: '🎲 Rolar waifu', comando: 'roll' },
+          ]);
+          return;
+        }
+
+        if (comando === 'ranking' || comando === 'top' || comando === 'rankwaifu') {
+          const { texto, ranking } = textoRankingWaifu();
+          if (!texto) {
+            await responder('🏆 Ninguém tem waifu ainda. Usa !roll e !claim pra entrar no ranking! 🌸');
+            return;
+          }
+          await botoesWaifu(texto, [
+            { rotulo: '🎲 Rolar waifu', comando: 'roll' },
+            { rotulo: '🌸 Minha coleção', comando: 'perfil' },
+          ], ranking.map((r) => r.jid));
+          return;
+        }
       }
 
       // !dado [lados] — rola um dado. Padrão: 6 lados.
@@ -31509,7 +32182,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🤖 Use: !criarcomando nome | o que ele faz\nEx.: !criarcomando sorte | manda uma frase de sorte do dia');
           return;
         }
-        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim perfil waifu waifus ranking antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear').split(' '));
+        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear').split(' '));
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -32259,6 +32932,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🌸💖 *SISTEMA DE WAIFUS TOTALMENTE NOVO!* Catálogo gigante com *98 waifus* e raridade *MÍTICA* 🌌 (Raiden Shogun, Arlecchino, Acheron, Echidna, Albedo e Scáthach) — chances ⚪45% 🔵32% 🟣16% 🟡6% 🌌1% com *PITY*: Épica+ garantida em até 10 rolls e Lendária+ em até 40! Cartão bonito com botões pra *claim/liberar*, duplicada vira *constelação C1-C6* ♻️, cada waifu ganha *nível, afinidade e poder* — coroa a *!favorita*, dá *!cuidarwaifu* todo dia pra subir o carinho 💗, vê a coleção paginada no *!perfil*, o álbum com ✅ do que já tem no *!waifus*, o cartão de qualquer uma com *!waifu <nome>* e o *!ranking* agora é por *pontos de coleção* 🏆 Sua coleção antiga continua inteirinha, nada se perdeu!' },
           { data: '2026-12-16', texto: '👹🌟 *XIAO chegou em Teyvat!* O *Yaksha Vigilante* entrou no #rolarclasse como classe *LENDÁRIA*: máscara do Yaksha, mergulho do céu com a lança — *16% de esquiva e +14% de dano* contra chefes e nas ondas! E a arma dele veio junto: a *Lança de Jade Primordial* (+33 de ataque, +10% de crítico) é drop novo da anomalia. Ele não gosta de multidões... mas o chefe vai ter que aguentar (Genshin Impact) 🌟' },
           { data: '2026-12-16', texto: '🌟⚔️ *GENSHIN IMPACT chegou na anomalia — TEYVAT inteiro!* Classes novas no #rolarclasse: *Amber* com o Baron Bunny, *Barbara* curando cantando, *Fischl* e o Oz, *Bennett* o suporte azarado, *Xiangling* temperando o chefe no Pyronado, *Nahida* lendo sua mente, *Hu Tao LENDÁRIA* vendendo caixão com desconto, *Zhongli LENDÁRIO* com o escudo de Jade e *Raiden Shogun, a Arconte Electro, MÍTICA* — Musou no Hitotachi! Drops novos: Arco de Amos, Báculo de Homa, *Cortadora da Neblina Reforjada*, Manto do Arconte e Visão Electro — pet novo *Paimon* na #lojaanomalia (enigmas +3.500 e distrai o chefe gritando; NÃO é comida de emergência!), *Aura de Teyvat* em #auras e chefes *Dvalin, o Dragão do Vento* e *Signora, a Dama das Chamas* no #chefe e nas #ondas! Acontecimentos, enigmas, labirinto das Sete Nações e cursed de desejo no banner 🌟' },
           { data: '2026-12-16', texto: '🧵💬 A Sants ganhou *MEMÓRIA CURTA DO FIO DA CONVERSA*! Ela agora guarda as últimas falas do grupo — inclusive as que ela só ouviu, sem responder — e amarra resposta curtinha no antecedente: se ela perguntar *"você é a mais inocente ou eu não ia ter coragem de xingar o mestre?"* e responderem *"os dois"*, ela entende que são *as duas coisas*, sem perguntar *"os dois o quê?"* nem fingir que não sabe do que estão falando 👻' },
