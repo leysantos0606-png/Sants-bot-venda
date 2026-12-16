@@ -15241,7 +15241,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const listaTimesIA = Object.values(CONFIG.clas || {})
         .map((c) => ({ nome: c.nome, membros: c.membros.length, monstros: (c.monstros || []).length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
         .sort((a, b) => b.xp - a.xp).slice(0, 5);
-      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; dá pra levar até 5 AJUDANTES junto na expedição pelo botão 👥 Levar membro (ou #recrutamento levar, antes de sair ou no meio da luta): membro do time aceita/recusa no botão dele, ataca junto toda rodada, pode tomar o contra-ataque (30%) e ganha +100 XP se o guerreiro cair; GUERREIRO RECRUTADO do time entra como TANQUE (intercepta 50% do contra-ataque, corta 35% do dano, HP de tanque, ganha XP de treino) — e o guerreiro alvo TANKA a luta contra o grupo: HP e dano dele sobem conforme quantos ajudantes foram junto, então grupo grande não derrete ele; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); SEM LIMITE de monstros/guerreiros recrutados por time (pode recrutar quantos conseguir — o teto de 5 é só dos AJUDANTES que vão junto na expedição), cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; na batalha da expedição a liderança ESCOLHE levar ajudantes ou não: botão 👥 Levar membro leva até 5 AJUDANTES (ou #recrutamento levar, antes de sair ou no meio da luta) e botão ⚔️ Sem ajudantes (ou #recrutamento sozinho) trava a expedição solo, sem botão de levar depois: membro do time aceita/recusa no botão dele, ataca junto toda rodada, pode tomar o contra-ataque (30%) e ganha +100 XP se o guerreiro cair; GUERREIRO RECRUTADO do time entra como TANQUE (intercepta 50% do contra-ataque, corta 35% do dano, HP de tanque, ganha XP de treino) — e o guerreiro alvo TANKA a luta contra o grupo: HP e dano dele sobem conforme quantos ajudantes foram junto, então grupo grande não derrete ele; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -20587,7 +20587,9 @@ function chavePessoaRpg(jid, registro = null) {
 // dois times ao mesmo tempo). Aliança é entre TIMES: líder propõe,
 // líder do outro aceita, fica simétrica pros dois lados.
 const MAX_MEMBROS_TIME = 20;
-const MAX_MONSTROS_TIME = 5; // demônios/monstros recrutados (fora das vagas de pessoa)
+// Guerreiros/monstros recrutados: SEM LIMITE por time (pedido do Lucas,
+// 16/12/2026 — era 5). O teto de 5 que continua existindo é o dos
+// AJUDANTES da expedição (MAX_COMPANHEIROS_EXPEDICAO), outra coisa.
 const MAX_EXPEDICOES_RECRUTAMENTO_DIA = 15; // pedido do Lucas: 15 expedições por dia (era 10, antes 3)
 function normNomeTime(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -20629,7 +20631,8 @@ function sanearTimes() {
     // Time fundado por NPC (Sants/Haru): marcador sobrevive ao saneamento.
     if (!['sants', 'haru'].includes(cla.npcDono)) delete cla.npcDono;
     // Demônios/monstros recrutados pro time (não são pessoas, não ocupam
-    // vaga de membro): lista própria, sem duplicar nome, teto de 5.
+    // vaga de membro): lista própria, sem duplicar nome e SEM LIMITE
+    // de quantidade — o saneamento não corta mais a lista.
     cla.monstros = Array.isArray(cla.monstros)
       ? cla.monstros.filter((m) => m && typeof m.nome === 'string' && m.nome.trim())
           .map((m) => ({
@@ -20647,7 +20650,6 @@ function sanearTimes() {
             evolucao: Math.max(0, Math.min(5, Math.floor(Number(m.evolucao) || 0))),
           }))
           .filter((m, i, arr) => arr.findIndex((q) => normNomeTime(q.nome) === normNomeTime(m.nome)) === i)
-          .slice(0, MAX_MONSTROS_TIME)
       : [];
     cla.criadoEm = Number(cla.criadoEm) || 0;
     // XP permanente das cotas diárias dos membros comuns + contador
@@ -21315,9 +21317,10 @@ function barraChanceRecrutamento(chance) {
   const cheios = Math.round(pct / 10);
   return `${'🟪'.repeat(cheios)}${'⬛'.repeat(10 - cheios)} *${pct}%*`;
 }
+// Sem limite de guerreiros recrutados: mostra a contagem, não vaga x/5.
 function barraVagasMonstros(cla) {
-  const n = Math.min(MAX_MONSTROS_TIME, (cla.monstros || []).length);
-  return `${'👹'.repeat(n)}${'⬛'.repeat(MAX_MONSTROS_TIME - n)} *${n}/${MAX_MONSTROS_TIME}*`;
+  const n = (cla.monstros || []).length;
+  return `*${n}* guerreiro(s) · *sem limite*`;
 }
 // Função de cada hierarquia do time (pedido do Lucas, 16/12/2026):
 // 👑 líder manda em tudo · 🦾 braço direito é o vice (quase tudo, menos
@@ -21448,10 +21451,10 @@ function textoMonstrosTime(cla, podeRecrutar = true) {
   const bonusTotal = monstros.reduce((a, m) => a + xpBonusMonstroTime(m.nivel), 0);
   if (!monstros.length) {
     return molduraCartaoTime(`👹 𝐌𝐎𝐍𝐒𝐓𝐑𝐎𝐒 — *${cla.nome}*`, [
-      `Vagas: ${barraVagasMonstros(cla)}`,
+      `Guerreiros recrutados: ${barraVagasMonstros(cla)}`,
       '',
       '👻 Nenhum monstro recrutado ainda...',
-      '   A vaga tá aberta esperando um demônio corajoso!',
+      '   Tá esperando um demônio corajoso — e não tem limite!',
       '---',
       ...(podeRecrutar
         ? [`⌁ Explorar um local: *${PREFIXO}recrutamento*`,
@@ -21461,7 +21464,7 @@ function textoMonstrosTime(cla, podeRecrutar = true) {
     ]);
   }
   return molduraCartaoTime(`👹 𝐌𝐎𝐍𝐒𝐓𝐑𝐎𝐒 — *${cla.nome}*`, [
-    `👹 Vagas: ${barraVagasMonstros(cla)}`,
+    `👹 Guerreiros recrutados: ${barraVagasMonstros(cla)}`,
     `⭐ Bônus total: *+${bonusTotal.toLocaleString('pt-BR')} XP* pro time`,
     '---',
     ...monstros.flatMap((m, i) => [
@@ -21475,11 +21478,9 @@ function textoMonstrosTime(cla, podeRecrutar = true) {
       ...linhasFichaGuerreiro(m, m.nivel, m.ficha || null).map((l) => `   ${l}`),
     ]),
     '---',
-    ...(monstros.length < MAX_MONSTROS_TIME
-      ? (podeRecrutar
-        ? [`⌁ Recrutar outro: *${PREFIXO}recrutamento* (ele decide se aceita!)`]
-        : ['👑 Recrutar outro guerreiro é só do *líder* e do *braço direito*.'])
-      : ['👹 Time de monstros *lotado*! Expulsa um pra abrir vaga.']),
+    ...(podeRecrutar
+      ? [`⌁ Recrutar outro: *${PREFIXO}recrutamento* (sem limite — ele decide se aceita!)`]
+      : ['👑 Recrutar outro guerreiro é só do *líder* e do *braço direito*.']),
     `⌁ Expulsar: *${PREFIXO}expulsarmonstro <nome>* (líder/braço/general)`,
   ]);
 }
@@ -21539,8 +21540,10 @@ function textoExpedicaoRecrutamento(exp, nomeTime) {
       `   🌌 *${exp.ficha.poder}*`,
     ] : []),
     '---',
-    `👥 *SUA TROPA* · ajudantes *${companheiros.length}/${MAX_COMPANHEIROS_EXPEDICAO}*`,
-    `   ${barraProgressoTime(companheiros.length, MAX_COMPANHEIROS_EXPEDICAO, '🟩')}`,
+    ...(exp.semAjudantes
+      ? ['⚔️ *SUA TROPA* · *sem ajudantes* (escolha da liderança)']
+      : [`👥 *SUA TROPA* · ajudantes *${companheiros.length}/${MAX_COMPANHEIROS_EXPEDICAO}*`,
+        `   ${barraProgressoTime(companheiros.length, MAX_COMPANHEIROS_EXPEDICAO, '🟩')}`]),
     ...linhasVidaExpedicao('🧑 Você (liderança)', exp.hpJogador, exp.hpMaxJogador),
     ...companheiros.flatMap((c) => ['', ...linhasCompanheiroExpedicao(c)]),
     ...convites.map((c) => `⏳ Convite esperando @${String(c.jid).split('@')[0]} aceitar...`),
@@ -21852,7 +21855,7 @@ function garantirTimesNpc() {
       // Recrutamento silencioso: 1 monstro por dia, dos chefes que o
       // NPC já derrotou (título), pagando do bolso e deixando reserva.
       const hoje = dataHojeAnomalia();
-      if (jog && (cla.monstros || []).length < MAX_MONSTROS_TIME && cla.ultimoRecrutamentoNpc !== hoje) {
+      if (jog && cla.ultimoRecrutamentoNpc !== hoje) {
         const titulos = new Set(jog.titulos || []);
         const candidato = [...CHEFES_ANOMALIA, ...GUERREIROS_RECRUTAMENTO_NOVOS]
           .filter((c) => ehGuerreiroRecrutavel(c) && titulos.has(c.titulo) && !timeDoMonstro(c.nome))
@@ -22499,7 +22502,7 @@ async function iniciar() {
             || /^dupla (aceitar|recusar|cancelar|forte|rapido|atacar|defender|avancar|descansar|sair|investigar|deixar)$/.test(comandoBotao)
             || /^(time|times|ranktime|aceitartime|recusartime|monstrostime|cargos|missoestime|supervisionar)$/.test(comandoBotao)
             || /^treinartime( (treinar|trabalhar))?$/.test(comandoBotao)
-            || /^recrutamento( (atacar|defender|fugir|convidar|oferecer|deixar|aleatorio|locais|levar|voltar|cemiterio|backrooms|floresta|cidade|castelo|demonios|vazio|arena))?$/.test(comandoBotao)
+            || /^recrutamento( (atacar|defender|fugir|convidar|oferecer|deixar|aleatorio|locais|levar|voltar|sozinho|cemiterio|backrooms|floresta|cidade|castelo|demonios|vazio|arena))?$/.test(comandoBotao)
             || /^recrutamento levar( \d{1,2}| \d+@(s\.whatsapp\.net|lid))?$/.test(comandoBotao)
             || /^recrutamento tanque \d{1,2}$/.test(comandoBotao)
             || /^recrutamento (aceitarcompanhia|recusarcompanhia) \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao)
@@ -35278,6 +35281,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '👹♾️ *SEM LIMITE DE GUERREIRO RECRUTADO!* Caiu o teto de 5 monstros por time: agora o *#recrutamento* pode encher o time de guerreiro — *quantos vocês conseguirem recrutar*, sem precisar expulsar ninguém pra abrir vaga! Cada um continua dando bônus de XP pro time e pode ir de tanque na expedição. O que continua com teto de 5 é só o número de *ajudantes* que vão junto numa expedição — recrutar pro time é *sem limite*! E na batalha *você escolhe*: botão *👥 Levar membro* chama até 5 ajudantes, botão *⚔️ Sem ajudantes* (ou *#recrutamento sozinho*) trava a expedição solo — ninguém entra no meio e o guerreiro não tanka contra grupo 👻' },
           { data: '2026-12-16', texto: '✨🛡️👹 *EXPEDIÇÃO E TIME TODOS CAPRICHADOS E BONITOS!* O visual ganhou o tratamento completo: *#time* virou cartão com comando, força, guerreiros, membros e barra pro próximo nível; *#times* e *#ranktime* emoldurados com pódio; convite, pedido, aliança, promoção e supervisão do general (*#supervisionar*) todos em cartão bonito com barras de progresso. Na *expedição*, encontro e luta mostram *guerreiro alvo*, *sua tropa* (você + até 5 ajudantes/tanque, cada um com vida e barra colorida) e *estado da luta* (mana, escudo, fúria, veneno) em seções separadas — e o log de cada rodada vem emoldurado com o número dela, igual na vitória, derrota e fuga. *#missoestime* e *#treinartime* ganharam barras de missões/cota/treinos, os locais mostram o *perigo* de cada um (◆◆◆◇◇) e as gemas de poder agora acompanham o nível de verdade do guerreiro. Nenhuma regra mudou — só ficou bonito 👻' },
           { data: '2026-12-16', texto: '👥🛡️⚔️ *LEVAR ATÉ 5 AJUDANTES NA EXPEDIÇÃO — E GUERREIRO TANKA!* Agora a expedição do *#recrutamento* não precisa ser solo: toca no botão *👥 Levar membro* (na luta, nos locais ou com *#recrutamento levar*) e escolhe quem vai junto na lista clicável — até *5 ajudantes*! *Membro do time* recebe o convite e *aceita ou recusa no botão dele*: aceitando, ataca junto toda rodada, pode tomar o contra-ataque no seu lugar (30%) e ganha *+100 XP* se o guerreiro cair. E *guerreiro recrutado do time entra como TANQUE* 🛡️: intercepta *50%* do contra-ataque, corta *35%* do dano que toma, tem HP de tanque no cartão e ganha XP de treino tankando! Dá pra montar o grupo *antes de sair* ou chamar reforço *no meio da luta* — caiu um ajudante, a vaga abre pra outro. E não vira passeio: o *guerreiro alvo tanka a luta contra o grupo* — HP e dano dele *sobem conforme o tamanho da tropa*, então 6 contra 1 não derrete ele em duas rodadas. Sants e Haru aceitam na hora se forem chamados 👻' },
           { data: '2026-12-16', texto: '⚔️👹🔥 *NO RECRUTAMENTO AGORA TUDO FUNCIONA — PRA QUALQUER JOGADOR!* A luta da expedição do *#recrutamento* era simplificada demais: o Accelerator morria sem rolar as *Asas Brancas* e a build de ninguém entrava! Agora vale *igual #chefe/#ondas*: mana por rodada, habilidade da classe (reflexão, redução, esquiva, regen, execução), *Asas Negras e Asas Brancas* (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa), *sangramento + Expansão de Sangue da Carmilla*, *soldados + esquadrão do Necromante*, *Plunder do Ceifador Caolho*, habilidade da *raça* (horda do Rei Demônio, sopro, fúria do Dragão), os *3 pets em uso* atacando e com habilidade própria (Sombra Eterna absorvendo 35%), *arcanas, aura, habilidade da armadura* e rouba-vida da arma — sua build inteira luta junto contra o guerreiro! E as expedições subiram pra *15 por dia* 👻' },
@@ -35290,9 +35294,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           { data: '2026-12-16', texto: '✏️🚪 *RENOMEAR TIME, REMOVER MEMBRO E HIERARQUIA COMPLETA!* Líder e braço direito agora trocam o *nome do time a hora que quiser* com *#renomeartime <nome novo>* — sem espera, e membros/alianças/monstros/XP ficam intactos! Remover membro é *#removermembro @pessoa*: 👑 líder remove qualquer um, 🦾 braço direito remove general e membro, 🎖️ general remove membro comum. E cada hierarquia tem sua função certinha no *#cargos*: líder manda em tudo, braço é o vice (renomeia, lema, abre/fecha, aliança, pedidos), general comanda a tropa e membro joga e fortalece o time 👻' },
           { data: '2026-12-16', texto: '⚔️📜 *FICHA COMPLETA DE CADA GUERREIRO — NADA REPETIDO!* Agora todo guerreiro recrutável tem *raça, classe, elemento, arma, armadura, habilidade, poder supremo e fraqueza PRÓPRIOS*: o Sukuna tem os Cortes Invisíveis e a Expansão de Domínio, o Vergil tem a Yamato, a Malenia tem a Dança da Podridão, o Anos tem a Venuzdonoa — e os chefes de elite ganharam ficha única com o nome deles em cada peça! A *habilidade proca na luta* do *#recrutamento* (drena, atordoa, levanta escudo, envenena...), a ficha aparece no encontro, no *#monstrostime* e no cartão de recrutado, e dá pra ver qualquer uma com *#fichaguerreiro <nome>* 👻' },
           { data: '2026-12-16', texto: '⚔️👹🔥 *RECRUTAMENTO DE GUERREIROS DE VERDADE + 10 EXPEDIÇÕES/DIA!* Acabou monstrinho fraco: no *#recrutamento* só aparece *guerreiro nomeado de elite* — e criamos *40 guerreiros NOVOS* inspirados em *anime, jogos, filmes e demonologia*: *Ryomen Sukuna, Muzan, Anos Voldigoad, Vergil, Dante, Sephiroth, Malenia, Radahn, Artorias, Akuma, Shao Kahn, Sauron, Darth Vader, Thanos, Astaroth, Belial, Bael, Azazel, Ahriman, Guy Crimson, Raizen, Milim, Samael, Lilith* e mais, 5 por local! Eles aparecem com *nível efetivo PERTO DO SEU* (Reino dos Demônios e Vazio acima de você!) e *batem de frente*: HP e dano nascem dos seus stats, com *patente* (Guerreiro Veterano, de Elite, Lendário) — e se a luta arrastar, depois da 7ª rodada ele entra em *FÚRIA* e o dano sobe, defender pra sempre não ganha! Recrutado, ele entra pro time *forte de verdade*, no nível que lutou com você. E as expedições subiram de 3 pra *10 por dia* 👻' },
-          { data: '2026-12-16', texto: '👹🦾✨ *RECRUTAMENTO E PROMOÇÃO CAPRICHADOS!* O visual dos times ganhou o tratamento bonito: promover alguém com *#bracodireito @pessoa* ou *#general @pessoa* agora tem *cerimônia* — cartão emoldurado anunciando o novo cargo com os *poderes* dele e botões pra ver cargos/time! O *#cargos* virou cartão de hierarquia (👑 > 🦾 > 🎖️ > 👻) e o *#recrutamento* tá todo emoldurado: encontro com *barra de vida colorida* dos dois lados, *gemas de poder* ◆◆◆◇◇ no monstro, *barra roxa da chance* dele aceitar o convite (e da oferta de moedas!), cartão de *MONSTRO RECRUTADO* quando ele topa e *#recrutamento locais* com os 8 locais em *lista clicável* pra escolher onde explorar. O *#monstrostime* mostra vagas 👹👹⬛ e o bônus de XP de cada um. Nenhuma regra mudou — só ficou bonito 👻' },
+          { data: '2026-12-16', texto: '👹🦾✨ *RECRUTAMENTO E PROMOÇÃO CAPRICHADOS!* O visual dos times ganhou o tratamento bonito: promover alguém com *#bracodireito @pessoa* ou *#general @pessoa* agora tem *cerimônia* — cartão emoldurado anunciando o novo cargo com os *poderes* dele e botões pra ver cargos/time! O *#cargos* virou cartão de hierarquia (👑 > 🦾 > 🎖️ > 👻) e o *#recrutamento* tá todo emoldurado: encontro com *barra de vida colorida* dos dois lados, *gemas de poder* ◆◆◆◇◇ no monstro, *barra roxa da chance* dele aceitar o convite (e da oferta de moedas!), cartão de *MONSTRO RECRUTADO* quando ele topa e *#recrutamento locais* com os 8 locais em *lista clicável* pra escolher onde explorar. O *#monstrostime* mostra os guerreiros recrutados e o bônus de XP de cada um. Nenhuma regra mudou — só ficou bonito 👻' },
           { data: '2026-12-16', texto: '👻⚔️😤 *DESAFIA A SANTS QUE ELA REAGE!* Agora ela SABE quando foi desafiada no *#pvp* (marcando ela, citando uma mensagem dela ou *#pvp sants*): ela aceita o desafio reagindo na hora, se *GANHAR* fica toda debochada e feliz zoando quem perdeu, e se *PERDER* fica com raiva e tristinha pedindo revanche! Empate deixa ela inconformada também. E ela sabe quando *não* é sobre ela: duelo entre outras pessoas ela só comenta de fora, sem tomar a vitória/derrota dos outros pra si. O resultado mexe até no humor dela no resto do dia 👻' },
-          { data: '2026-12-16', texto: '🏮🌑👹 *A SANTS E O HARU CRIARAM TIME — E DÁ PRA RECRUTAR DEMÔNIO!* Eu fundei os *Guardiões da Lanterna* 🏮 e o Haru fundou as *Sombras Andarilhas* 🌑 — times rivais, abertos pra quem quiser entrar: *#entrartime sants* ou *#entrartime haru* (ou marcando a gente). Cada time agora tem hierarquia: 👑 *líder*, 🦾 *braço direito* (vice: convida, decide pedidos, abre/fecha, fecha aliança, expulsa general/membro) e 🎖️ *general* (comanda a tropa: convida, expulsa membro, cuida dos monstros) — líder nomeia com *#bracodireito @pessoa* e *#general @pessoa*, vê tudo em *#cargos*; nos times meu e do Haru, os cargos são dos membros com mais XP, por mérito! E chegou o *#recrutamento*: explora um local (🏮 cemitério, 🟨 backrooms, 🌲 floresta, 🏚️ cidade, 🏰 castelo, 😈 *Reino dos Demônios*, 🌀 vazio, ⚔️ arena), encontra um demônio/monstro, *derrota ele em luta* e convida pro seu time — *ele decide se aceita ou recusa* (recusou, dá pra oferecer moedas pra convencer)! Até *5 monstros por time*, cada um dá bônus de XP pro time, 3 expedições por dia. Eu já recrutei a Entidade da Casa e o Haru o Morcego Ancião dele 👻' },
+          { data: '2026-12-16', texto: '🏮🌑👹 *A SANTS E O HARU CRIARAM TIME — E DÁ PRA RECRUTAR DEMÔNIO!* Eu fundei os *Guardiões da Lanterna* 🏮 e o Haru fundou as *Sombras Andarilhas* 🌑 — times rivais, abertos pra quem quiser entrar: *#entrartime sants* ou *#entrartime haru* (ou marcando a gente). Cada time agora tem hierarquia: 👑 *líder*, 🦾 *braço direito* (vice: convida, decide pedidos, abre/fecha, fecha aliança, expulsa general/membro) e 🎖️ *general* (comanda a tropa: convida, expulsa membro, cuida dos monstros) — líder nomeia com *#bracodireito @pessoa* e *#general @pessoa*, vê tudo em *#cargos*; nos times meu e do Haru, os cargos são dos membros com mais XP, por mérito! E chegou o *#recrutamento*: explora um local (🏮 cemitério, 🟨 backrooms, 🌲 floresta, 🏚️ cidade, 🏰 castelo, 😈 *Reino dos Demônios*, 🌀 vazio, ⚔️ arena), encontra um demônio/monstro, *derrota ele em luta* e convida pro seu time — *ele decide se aceita ou recusa* (recusou, dá pra oferecer moedas pra convencer)! Monstros/guerreiros por time *sem limite* (o teto antigo de 5 caiu), cada um dá bônus de XP pro time. Eu já recrutei a Entidade da Casa e o Haru o Morcego Ancião dele 👻' },
           { data: '2026-12-16', texto: '⚔️✨ *PVP MAIS BONITO E CAPRICHADO!* O cartão do duelo ganhou visual novo: *barra de vida colorida* (🟩 saudável, 🟨 machucado, 🟥 por um fio) com *percentual*, barra de *mana* azul, cartão dos lutadores organizado com classe, raça, aura, arcanas, arma, armadura, pets e atributos separados, *placar* no fim de cada rodada mostrando HP, mana, escudo, fúria da Carmilla e horda do Rei Demônio — e no final, *estatísticas da luta*: HP restante, rodadas, maior golpe e *dano total dos dois*! Vale no *#pvp* e na *#arena* 🏮' },
           { data: '2026-12-16', texto: '🛡️🤝 *TIMES E ALIANÇAS!* Agora dá pra ter time de verdade na Sants: *#criartime <nome>* cria o seu e você vira líder 👑, e quem quiser se juntar entra com *#entrartime @pessoa* (marcando alguém do time!) ou *#entrartime <nome do time>* — até *20 membros*, uma pessoa = um time só. Líder convida direto com *#convidartime @pessoa*, pode *#fechartime* pra aprovar quem pede pra entrar (*#pedidostime*), expulsar, passar a liderança e botar lema. E tem *ALIANÇA ENTRE TIMES*: líder propõe com *#alianca <nome do outro time>* e o líder de lá aceita com *#aceitaralianca <nome>* 🤝 O nível do time sobe com o XP dos membros — vê tudo em *#time*, *#times* e *#ranktime*! Quem já tinha clã antigo mantém o time, os membros e o nome 👻' },
           { data: '2026-12-16', texto: '🪽⚪ *ASAS BRANCAS MAIS FORTES!* A chance do *Accelerator REVIVER* ao cair em luta subiu de 50% pra *60%* — continua *1x por luta*, voltando com *50% do HP*, limpando efeitos negativos e com *todos os atributos +2,5%* na forma branca até o fim da luta, só com a habilidade ligada (defendendo ou sem mana, não revive). O custo de mana acompanhou: nível 40 agora gasta *43/rodada* (era 42) 👻' },
@@ -35607,7 +35611,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `⌁ *${PREFIXO}sairtime* — sai do seu time`,
           `🏮 Eu tenho meu time (*Guardiões da Lanterna*) e o Haru tem o dele (*Sombras Andarilhas*) — entra com *${PREFIXO}entrartime sants* ou *${PREFIXO}entrartime haru* 👻`,
           '---',
-          '👹 *𝐑𝐄𝐂𝐑𝐔𝐓𝐀𝐌𝐄𝐍𝐓𝐎* — demônios/monstros (até 5 por time):',
+          '👹 *𝐑𝐄𝐂𝐑𝐔𝐓𝐀𝐌𝐄𝐍𝐓𝐎* — demônios/guerreiros (*sem limite* por time):',
           `⌁ *${PREFIXO}recrutamento* — *só líder e braço direito*`,
           '   Explora um local e encara um *guerreiro de elite*',
           '   perto do seu nível (Sukuna, Anos, Astaroth...).',
@@ -35616,11 +35620,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '   (classe, raça, pets, arcanas, aura, armadura)',
           `⌁ *${PREFIXO}recrutamento locais* — os 8 locais pra explorar, com botão pra escolher`,
           `⌁ *${PREFIXO}recrutamento demonios* — direto pro Reino dos Demônios 😈`,
+          '   Na batalha *você escolhe* levar ajudantes ou não:',
           `⌁ *${PREFIXO}recrutamento levar* — 👥 até *5 ajudantes* junto`,
           '   Membro aceita/recusa no botão dele e ajuda atacando;',
           '   *guerreiro recrutado entra como TANQUE* 🛡️',
           '   (intercepta 50% do contra-ataque). O alvo tanka',
           '   de volta: HP/dano sobem com o tamanho do grupo!',
+          `⌁ *${PREFIXO}recrutamento sozinho* — ⚔️ *sem ajudantes*`,
+          '   Batalha solo: ninguém entra no meio da expedição.',
           `⌁ *${PREFIXO}monstrostime* — os monstros do time, com a *ficha completa* de cada um`,
           `⌁ *${PREFIXO}fichaguerreiro <nome>* — raça, classe, arma, armadura, habilidade e poder de qualquer guerreiro (nada repetido!)`,
           `⌁ *${PREFIXO}expulsarmonstro <nome>* (líder/braço direito/general)`,
@@ -36291,7 +36298,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               `💨 Foi expulso do *${meu.cla.nome}* e voltou pra natureza.`,
               '👹 Outro time pode recrutar ele agora...',
               '---',
-              `Vagas do time: ${barraVagasMonstros(meu.cla)}`,
+              `Guerreiros do time: ${barraVagasMonstros(meu.cla)}`,
               ...(['lider', 'braco'].includes(meuCargo)
                 ? [`⌁ Recrutar outro: *${PREFIXO}recrutamento*`]
                 : ['👑 Recrutar outro guerreiro é só do *líder* e do *braço direito*.']),
@@ -36368,15 +36375,22 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               && listaCompanheirosExpedicao(e).some((c) => c.tipo === 'guerreiro' && normNomeTime(c.nome) === normNomeTime(nome))) return true;
             return (jogRec.companheirosPreExpedicao || []).some((c) => c.tipo === 'guerreiro' && normNomeTime(c.nome) === normNomeTime(nome));
           });
+          // Escolha da liderança (pedido do Lucas): levar ajudantes
+          // (até 5) OU batalhar sem ajudantes. Escolheu solo, o botão
+          // de levar some pelo resto da expedição.
           const botoesLutaExp = (expAtual) => [
             { rotulo: '⚔️ Atacar', comando: 'recrutamento atacar' },
             { rotulo: '🛡️ Defender', comando: 'recrutamento defender' },
             { rotulo: '🏃 Fugir', comando: 'recrutamento fugir' },
-            ...(expAtual && expAtual.fase === 'luta'
+            ...(expAtual && expAtual.fase === 'luta' && !expAtual.semAjudantes
               && listaCompanheirosExpedicao(expAtual).length + (expAtual.convitesCompanheiros || []).filter(conviteCompanhiaVivo).length < MAX_COMPANHEIROS_EXPEDICAO
               && ((CONFIG.clas[expAtual.timeChave]?.membros || []).length > listaCompanheirosExpedicao(expAtual).length + 1
                 || (CONFIG.clas[expAtual.timeChave]?.monstros || []).length > listaCompanheirosExpedicao(expAtual).filter((c) => c.tipo === 'guerreiro').length)
               ? [{ rotulo: `👥 Levar membro (${listaCompanheirosExpedicao(expAtual).length}/${MAX_COMPANHEIROS_EXPEDICAO})`, comando: 'recrutamento levar' }] : []),
+            ...(expAtual && expAtual.fase === 'luta' && !expAtual.semAjudantes
+              && !listaCompanheirosExpedicao(expAtual).length
+              && !(expAtual.convitesCompanheiros || []).filter(conviteCompanhiaVivo).length
+              ? [{ rotulo: '⚔️ Sem ajudantes', comando: 'recrutamento sozinho' }] : []),
           ];
           // Aceitar/recusar companhia: quem clica é o MEMBRO convidado
           // (qualquer cargo) — passa antes da trava de liderança, mas o
@@ -36495,6 +36509,43 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const chanceConviteExp = (chefeLocal, comOferta) => Math.min(0.92,
             chanceAceitarMonstro(eu, meu.cla, chefeLocal, comOferta, remetente, exp.monstroNivel)
             + Math.min(0.10, listaCompanheirosExpedicao(exp).length * 0.02));
+          // Batalhar SEM ajudantes (escolha da liderança): trava a
+          // expedição solo — botão de levar some e #recrutamento
+          // levar fica barrado até essa expedição acabar. Antes de
+          // sair, limpa a tropa pré-formada e vale pra próxima.
+          if (['sozinho', 'solo', 'semajudantes'].includes(acao)) {
+            if (!meu) { await responder(`⚔️ Batalhar sem ajudantes é na expedição do TIME — primeiro entra num: *${PREFIXO}criartime <nome>* ou *${PREFIXO}entrartime sants*.`); return; }
+            if (exp && exp.fase !== 'luta') { await responder('⚔️ O guerreiro já caiu — agora é convidar ele pro time 👻'); return; }
+            if (exp && (listaCompanheirosExpedicao(exp).length
+              || (exp.convitesCompanheiros || []).filter(conviteCompanhiaVivo).length)) {
+              await responder('👥 Você já chamou ajudante pra essa batalha, mortal — a escolha de lutar sem ajudantes é antes de chamar alguém. Na próxima expedição toca em *⚔️ Sem ajudantes* 👻');
+              return;
+            }
+            if (exp) {
+              exp.semAjudantes = true;
+              exp.expiraEm = Date.now() + 15 * 60 * 1000;
+            } else {
+              eu.semAjudantesPreExpedicao = true;
+              eu.companheirosPreExpedicao = [];
+              eu.convitesCompanheirosExpedicao = [];
+            }
+            salvarTimes();
+            await enviarBotoesEscolha(sock, chatId, msg,
+              [molduraCartaoTime('⚔️ 𝐒𝐄𝐌 𝐀𝐉𝐔𝐃𝐀𝐍𝐓𝐄𝐒', [
+                exp
+                  ? `⚔️ Você vai batalhar *sozinho* contra *${exp.monstroNome}* (nível *${exp.monstroNivel}*)!`
+                  : '⚔️ Próxima expedição *sem ajudantes* — só você e o guerreiro!',
+                '👥 Ninguém do time vai junto nessa.',
+                '🛡️ Em troca, ele não entra em postura de tanque',
+                '   contra grupo: HP e dano normais, de igual pra igual.',
+              ]), ...(exp ? ['', textoExpedicao()] : [])].join('\n'),
+              exp ? botoesLutaExp(exp)
+                : [{ rotulo: '👹 Explorar agora', comando: 'recrutamento aleatorio' },
+                  { rotulo: '🗺️ Ver os locais', comando: 'recrutamento locais' },
+                  { rotulo: '👥 Mudei: levar membro', comando: 'recrutamento levar' }],
+              { mentions: [remetente], donos: [remetente, remetenteAlt] });
+            return;
+          }
           if (acao === 'levar' || acao === 'voltar' || acao === 'tanque') {
             if (!meu) { await responder(`👥 Levar membro é pro TIME — primeiro entra num: *${PREFIXO}criartime <nome>* ou *${PREFIXO}entrartime sants*.`); return; }
             if (acao === 'voltar') {
@@ -36514,6 +36565,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               return;
             }
             if (exp && exp.fase !== 'luta') { await responder('👥 O guerreiro já caiu — agora é convidar ele pro time, não chamar reforço 👻'); return; }
+            if (acao !== 'voltar' && exp?.semAjudantes) {
+              await responder('⚔️ Você escolheu batalhar *sem ajudantes* nessa expedição, mortal — ninguém entra no meio. Na próxima, toca em *👥 Levar membro* se quiser tropa 👻');
+              return;
+            }
+            // Antes de sair, chamar ajudante desfaz a escolha solo.
+            if (!exp && acao !== 'voltar') eu.semAjudantesPreExpedicao = false;
             if (vagasCompanhiaExp(exp, eu) <= 0) {
               await responder(`👥 Já tem *${MAX_COMPANHEIROS_EXPEDICAO} membros* junto/convidados nessa expedição, mortal — é o teto da tropa 👻`);
               return;
@@ -36707,11 +36764,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   : `👹 Ele já recusou o convite seco — agora é oferecer moedas (*${PREFIXO}recrutamento oferecer*) ou deixar ele ir.`);
                 return;
               }
-              if ((meu.cla.monstros || []).length >= MAX_MONSTROS_TIME) {
-                eu.expedicaoRecrutamento = null; salvarTimes();
-                await responder(`👹 O *${meu.cla.nome}* já tá com ${MAX_MONSTROS_TIME} monstros — não cabe mais nenhum! Expulsa um com *${PREFIXO}expulsarmonstro <nome>* antes de recrutar outro.`);
-                return;
-              }
               const donoMonstro = timeDoMonstro(exp.monstroNome);
               if (donoMonstro) {
                 eu.expedicaoRecrutamento = null; salvarTimes();
@@ -36743,7 +36795,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                     '---',
                     ...linhasFichaGuerreiro(chefeBaseExp, exp.monstroNivel, exp.ficha || null),
                     '---',
-                    `Vagas: ${barraVagasMonstros(meu.cla)}`,
+                    `Guerreiros do time: ${barraVagasMonstros(meu.cla)}`,
                     `⭐ Bônus: *+${xpBonusMonstroTime(exp.monstroNivel).toLocaleString('pt-BR')} XP* pro time`,
                   ]),
                   [{ rotulo: '👹 Monstros do time', comando: 'monstrostime' }, { rotulo: '🏆 Rank de times', comando: 'ranktime' }],
@@ -37230,10 +37282,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           if (!meu) { await responder(`👹 Recrutar monstro é pro TIME — primeiro entra num: *${PREFIXO}criartime <nome>*, o meu (*${PREFIXO}entrartime sants*) ou o do Haru (*${PREFIXO}entrartime haru*).`); return; }
-          if ((meu.cla.monstros || []).length >= MAX_MONSTROS_TIME) {
-            await responder(`👹 O *${meu.cla.nome}* já tá com ${MAX_MONSTROS_TIME} monstros recrutados — lotado! Expulsa um com *${PREFIXO}expulsarmonstro <nome>* pra abrir vaga.`);
-            return;
-          }
           if (acao === 'locais' || acao === 'ajuda') {
             const rotulosLocais = { cemiterio: '🏮 Cemitério', backrooms: '🟨 Backrooms', floresta: '🌲 Floresta', cidade: '🏚️ Cidade', castelo: '🏰 Castelo', demonios: '😈 Demônios', vazio: '🌀 Vazio', arena: '⚔️ Arena' };
             await enviarBotoesEscolha(sock, chatId, msg,
@@ -37286,6 +37334,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             estadoHab: {}, // mana da rodada + Asas Brancas (1x por expedição)
             fase: 'luta', timeChave: meu.chave, donoJid: remetente,
             companheiros: [], convitesCompanheiros: [], escalaGrupoAplicada: 0,
+            semAjudantes: !!eu.semAjudantesPreExpedicao,
             criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
           };
           exp = eu.expedicaoRecrutamento;
@@ -37293,7 +37342,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // e guerreiro tanque escolhido antes de sair. Quem saiu do
           // time ou entrou em outra expedição fica pra trás.
           limparCompanhiaExpirada(eu);
-          for (const pre of (eu.companheirosPreExpedicao || []).slice(0, MAX_COMPANHEIROS_EXPEDICAO)) {
+          eu.semAjudantesPreExpedicao = false; // escolha solo consumida ao sair
+          for (const pre of (exp.semAjudantes ? [] : (eu.companheirosPreExpedicao || []).slice(0, MAX_COMPANHEIROS_EXPEDICAO))) {
             if (pre.tipo === 'guerreiro') {
               const monstroPre = (meu.cla.monstros || []).find((m) => normNomeTime(m.nome) === normNomeTime(pre.nome));
               if (monstroPre && !guerreiroOcupadoTanque(monstroPre.nome, eu)) listaCompanheirosExpedicao(exp).push(snapshotTanqueGuerreiro(monstroPre, statsEnc.hpMax, statsEnc.nivel));
@@ -37337,9 +37387,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               '⚔️ Ele bate de frente com você.',
               '👹 Derrota ele pra convidar — e mesmo caído,',
               '   *ELE decide* se aceita entrar no time 👻',
-              ...(meu.cla.membros.length > 1 || (meu.cla.monstros || []).length
-                ? ['', `👥 Toca em *Levar membro* pra chamar até *${MAX_COMPANHEIROS_EXPEDICAO}* ajudantes`,
-                  '   membro ajuda atacando · guerreiro recrutado tanka 🛡️'] : []),
+              ...(exp.semAjudantes
+                ? ['', '⚔️ Você escolheu batalhar *sem ajudantes* — só você!']
+                : (meu.cla.membros.length > 1 || (meu.cla.monstros || []).length)
+                  ? ['', '👥 *Você escolhe:* toca em *Levar membro* pra',
+                    `   chamar até *${MAX_COMPANHEIROS_EXPEDICAO}* ajudantes (membro ataca junto,`,
+                    '   guerreiro recrutado tanka 🛡️) — ou toca em',
+                    '   *⚔️ Sem ajudantes* pra batalhar sozinho.'] : []),
             ]),
             botoesLutaExp(exp), { mentions: [remetente, ...listaCompanheirosExpedicao(exp).map((c) => c.jid).filter(Boolean)], donos: [remetente, remetenteAlt] });
           return;
@@ -37486,7 +37540,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 ...(i > 0 ? [''] : []),
                 `*${i + 1}.* ${cla.aberto ? '🔓' : '🔒'} *${cla.nome}*`,
                 `   ${titulo} · nível *${nivel}* · ⭐ ${xp.toLocaleString('pt-BR')} XP`,
-                `   👑 @${String(cla.dono).split('@')[0]} · 👥 ${cla.membros.length}/${MAX_MEMBROS_TIME} · 👹 ${(cla.monstros || []).length}/${MAX_MONSTROS_TIME}`,
+                `   👑 @${String(cla.dono).split('@')[0]} · 👥 ${cla.membros.length}/${MAX_MEMBROS_TIME} · 👹 ${(cla.monstros || []).length} guerreiro(s)`,
                 ...(aliados.length ? [`   🤝 Aliado de: ${aliados.join(' · ')}`] : []),
               ];
             }),
