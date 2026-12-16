@@ -1659,7 +1659,7 @@ export function textoMenuJogos(dono, prefixo = '!') {
       '┃   ↳ 🗳️ Quem é Mais Provável: o grupo vota',
       '┃',
       '┃ ⌁ !leilao',
-      '┃   ↳ 🔨 Leilão: itens exclusivos raros, maior lance leva (!leilao itens)',
+      '┃   ↳ 🔨 Leilão: 5 rodadas a cada 7 dias, itens exclusivos raros, maior lance leva (!leilao itens)',
       '┃',
       '┃ ⌁ !entrar / !iniciar / !votar',
       '┃   ↳ Entrar na sala, começar a partida e votar',

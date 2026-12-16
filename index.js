@@ -11714,12 +11714,61 @@ const ITENS_LEILAO = [
 ];
 
 // --- Leilão ---
+// 5 rodadas por sessão (um item por rodada, sem repetir item na mesma
+// sessão) e uma sessão a cada 7 dias por grupo (pedido do Lucas, 16/12).
+const LEILAO_RODADAS = 5;
+const LEILAO_INTERVALO_MS = 7 * 24 * 60 * 60 * 1000;
 const leilaoPorChat = new Map();
+function sortearItemLeilao(itensUsados) {
+  const usados = new Set(itensUsados || []);
+  const ehExclusivo = Math.random() < 0.65;
+  let candidatos = (ehExclusivo ? ITENS_LEILAO : LOJA_ANOMALIA.filter((i) => i.preco >= 20000 && i.preco <= 300000))
+    .filter((i) => !usados.has(i.id));
+  if (!candidatos.length) {
+    // Pool sorteado esgotou (ex.: exclusivos já saíram): cai pro outro pool.
+    candidatos = [...ITENS_LEILAO, ...LOJA_ANOMALIA.filter((i) => i.preco >= 20000 && i.preco <= 300000)]
+      .filter((i) => !usados.has(i.id));
+  }
+  return candidatos[Math.floor(Math.random() * candidatos.length)];
+}
+function textoRodadaLeilao(jogo) {
+  const { item } = jogo;
+  return [
+    `🔨 *LEILÃO DA SANTS — Rodada ${jogo.rodadaAtual}/${jogo.totalRodadas}!*${item.uso === 'exclusivo' ? ' ✨ ITEM EXCLUSIVO — não vende em loja nenhuma!' : ''}`,
+    `Item: *${item.nome}* (${item.raridade})`,
+    `📜 ${item.desc}`,
+    `🏷️ Preço na loja: ${formatarMoedas(item.preco)} · Lance inicial: *${formatarMoedas(jogo.lanceAtual)}*`,
+    '',
+    'Dá seu lance com *#leilao <valor>* (60s, cada lance renova o tempo)',
+  ].join('\n');
+}
+function prepararRodadaLeilao(jogo) {
+  jogo.item = sortearItemLeilao(jogo.itensUsados);
+  jogo.itensUsados.push(jogo.item.id);
+  jogo.lanceAtual = Math.floor(jogo.item.preco * 0.1);
+  jogo.vencedor = null;
+  jogo.fase = 'aberto';
+}
 async function encerrarLeilao(jogo) {
-  if (leilaoPorChat.get(jogo.chatId) !== jogo) return;
+  if (leilaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'aberto') return;
+  jogo.fase = 'encerrando';
   if (jogo.timer) clearTimeout(jogo.timer);
   (jogo.timersNpc || []).forEach(clearTimeout);
-  leilaoPorChat.delete(jogo.chatId);
+  await resolverRodadaLeilao(jogo);
+  if (leilaoPorChat.get(jogo.chatId) !== jogo) return;
+  if (jogo.rodadaAtual >= jogo.totalRodadas) {
+    leilaoPorChat.delete(jogo.chatId);
+    await jogo.sock.sendMessage(jogo.chatId, {
+      text: `🔨🏁 *FIM DO LEILÃO!* Foram as *${jogo.totalRodadas} rodadas* de hoje — o próximo leilão neste grupo é daqui a *7 dias*. Vê o catálogo de exclusivos com #leilao itens`,
+    }).catch(() => {});
+    return;
+  }
+  jogo.rodadaAtual += 1;
+  prepararRodadaLeilao(jogo);
+  agendarFimLeilao(jogo, 60000);
+  await jogo.sock.sendMessage(jogo.chatId, { text: textoRodadaLeilao(jogo) }).catch(() => {});
+}
+async function resolverRodadaLeilao(jogo) {
   const { item, lanceAtual, vencedor } = jogo;
   if (!vencedor) {
     await jogo.sock.sendMessage(jogo.chatId, { text: `🔨 Ninguém deu lance no *${item.nome}*. O item voltou pro cofre da Sants.` }).catch(() => {});
@@ -26171,46 +26220,42 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             let jogo = leilaoPorChat.get(chatId);
             if (!jogo) {
-              // Leilao so 1 vez por semana em cada grupo.
+              // Leilao: sessao de 5 rodadas a cada 7 dias em cada grupo.
               if (!CONFIG.leilaoUltimoPorChat) CONFIG.leilaoUltimoPorChat = {};
               const ultimoLeilao = CONFIG.leilaoUltimoPorChat[chatId] || 0;
-              const faltaLeilao = 7 * 24 * 60 * 60 * 1000 - (Date.now() - ultimoLeilao);
+              const faltaLeilao = LEILAO_INTERVALO_MS - (Date.now() - ultimoLeilao);
               if (faltaLeilao > 0) {
                 const dias = Math.ceil(faltaLeilao / (24 * 60 * 60 * 1000));
-                await responder(`🔨 O leilão é só *1 vez por semana* neste grupo! Próximo em *${dias} dia${dias > 1 ? 's' : ''}*. Vê o catálogo com #leilao itens`);
+                await responder(`🔨 O leilão é *${LEILAO_RODADAS} rodadas a cada 7 dias* neste grupo! Próximo em *${dias} dia${dias > 1 ? 's' : ''}*. Vê o catálogo com #leilao itens`);
                 return;
               }
               CONFIG.leilaoUltimoPorChat[chatId] = Date.now();
               salvarConfig();
-              const ehExclusivo = Math.random() < 0.65;
-              const candidatos = ehExclusivo ? ITENS_LEILAO : LOJA_ANOMALIA.filter((i) => i.preco >= 20000 && i.preco <= 300000);
-              const item = candidatos[Math.floor(Math.random() * candidatos.length)];
               jogo = {
-                chatId, sock, item, lanceAtual: Math.floor(item.preco * 0.1), vencedor: null,
-                timer: null,
+                chatId, sock, item: null, lanceAtual: 0, vencedor: null,
+                timer: null, rodadaAtual: 1, totalRodadas: LEILAO_RODADAS,
+                itensUsados: [], fase: 'aberto',
               };
+              prepararRodadaLeilao(jogo);
               leilaoPorChat.set(chatId, jogo);
               agendarFimLeilao(jogo, 60000);
-              await responder([
-                `🔨 *LEILÃO DA SANTS!*${item.uso === 'exclusivo' ? ' ✨ ITEM EXCLUSIVO — não vende em loja nenhuma!' : ''}`,
-                `Item: *${item.nome}* (${item.raridade})`,
-                `📜 ${item.desc}`,
-                `🏷️ Preço na loja: ${formatarMoedas(item.preco)} · Lance inicial: *${formatarMoedas(jogo.lanceAtual)}*`,
-                '',
-                'Dá seu lance com *#leilao <valor>* (60s, cada lance renova o tempo)',
-              ].join('\n'));
+              await responder(`🔨✨ Começou o leilão da semana: *${LEILAO_RODADAS} rodadas*, um item por rodada!\n\n${textoRodadaLeilao(jogo)}`);
+              return;
+            }
+            if (jogo.fase !== 'aberto') {
+              await responder(`🔨 Rodada ${jogo.rodadaAtual}/${jogo.totalRodadas} encerrando... já já abre a próxima!`);
               return;
             }
             const lance = Math.floor(Number(argJ.replace(/\./g, '')));
             if (!lance || lance <= jogo.lanceAtual) {
-              await responder(`🔨 Lance atual: *${formatarMoedas(jogo.lanceAtual)}*${jogo.vencedor ? ` de ${nomeJogadorAmong(jogo.vencedor)}` : ''}. Dá um lance maior com *#leilao <valor>*`);
+              await responder(`🔨 *Rodada ${jogo.rodadaAtual}/${jogo.totalRodadas}* — *${jogo.item.nome}*\nLance atual: *${formatarMoedas(jogo.lanceAtual)}*${jogo.vencedor ? ` de ${nomeJogadorAmong(jogo.vencedor)}` : ''}. Dá um lance maior com *#leilao <valor>*`);
               return;
             }
             if ((eu.moedas || 0) < lance) { await responder(`🔨 Você tem ${formatarMoedas(eu.moedas || 0)} e tentou dar lance de ${formatarMoedas(lance)}.`); return; }
             jogo.lanceAtual = lance;
             jogo.vencedor = { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false };
             agendarFimLeilao(jogo, 25000);
-            await responder(`🔨 *${meuNome}* deu lance de *${formatarMoedas(lance)}*! Alguém cobre? (25s)`);
+            await responder(`🔨 *${meuNome}* deu lance de *${formatarMoedas(lance)}* na rodada ${jogo.rodadaAtual}/${jogo.totalRodadas}! Alguém cobre? (25s)`);
             return;
           }
           // poker
@@ -31055,6 +31100,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🔨✨ O *#leilao* agora tem *5 RODADAS a cada 7 dias*! Na sessão da semana são 5 itens em sequência (um por rodada, sem repetir item na mesma sessão) — cada rodada com 60s pra dar lance e cada lance renova o tempo. Acabou uma rodada, a próxima abre na hora! Vê os exclusivos com #leilao itens 👻' },
           { data: '2026-12-16', texto: '👥🏰 *DUNGEON EM DUPLA* chegou em *#dupla @parceiro*! Dois jogadores juntos explorando uma dungeon com *RARIDADE sorteada* — é o *nível da dungeon, de 1 a 6*: ⚪ Comum (40%), 🟢 Incomum (27%), 🔵 Rara (17%), 🟣 Épica (10%), 🟡 Lendária (5%) e 🌌 *Mítica* (1%)! Quanto maior o nível, *mais salas, monstros e chefe mais fortes* — e *recursos bem melhores*: loot multiplicado, tesouro final gigante e *drop de equipamento* ao zerar (na Mítica são 65% pra cada um)! Turnos alternados com botões, *sincronia* de +15% se os dois atacam na mesma rodada, defender cobre o parceiro, descanso levanta quem caiu e o loot divide igual. São *2 dungeons por dia* por pessoa — chama seu parceiro! 👻' },
           { data: '2026-12-16', texto: '👤🌌 *SOMBRA ETERNA FORTALECIDA!* O pet mais caro da Sants (750.000 moedas) agora faz jus ao preço: ataque +38 (o maior dano de pet), absorve *35%* do dano sofrido em toda batalha, *85%* de anular maldição/efeito e ganhou a habilidade *Devorar a Luz* — morde o chefe ignorando escudo, enfraquece ele e engole seu efeito negativo! E na anomalia: drop 40%, +6% de lendária, +20 XP, enigmas +12.000, escapes +18.000 e +35% de final bom 👻' },
           { data: '2026-12-16', texto: '🔵✨ *MANA DE VERDADE!* Agora a habilidade da sua classe *gasta mana por rodada* de luta (#chefe, #ondas, #masmorra, #pvp, #arena e #bater)! Classe forte paga mais (Accelerator gasta 36/rodada no nível 40), classe com mana alta sustenta a habilidade por mais tempo — *é pra isso que a mana serve*! Sem mana, a habilidade *apaga* na rodada (raça, pets e arcanas continuam): *defende pra respirar* e recuperar mana, vence onda/sala pra recuperar um pedaço, descansa na masmorra ou bebe uma *Poção de Mana* (agora restaura 30% da máxima). Fora de luta a mana enche em ~30 min e seu custo aparece no *#statusrpg* 👻' },
