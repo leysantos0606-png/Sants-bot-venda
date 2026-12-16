@@ -13414,34 +13414,72 @@ function executarMissaoGuerreiro(cla, m, def, jog) {
   m.ultimaMissao = { titulo: def.titulo, sucesso: true, quando: Date.now() };
   return { sucesso, def, moedas, gold, xpTime, treinoXp, avisos };
 }
+// Visual caprichado (Lucas): hub das missões dos guerreiros em seções
+// — resumo do dia com barras, tropa ranqueada por fama com medalha,
+// estado de cada um e tabela de dificuldades. Só apresentação.
 function textoMissoesGuerreiros(cla, cargo) {
   const dia = garantirMissoesGuerreirosTime(cla);
   const monstros = [...(cla.monstros || [])].sort((a, b) => famaGuerreiro(b) - famaGuerreiro(a));
   const podeEnviar = ['lider', 'braco', 'general'].includes(cargo);
+  const medalhas = ['🥇', '🥈', '🥉'];
+  const prontos = monstros.filter((m) => garantirStatsGuerreiro(m).missoesDia.feitas < MAX_MISSOES_GUERREIRO_DIA).length;
   return molduraCartaoTime('👹🌑 𝐌𝐈𝐒𝐒Õ𝐄𝐒 𝐃𝐎𝐒 𝐆𝐔𝐄𝐑𝐑𝐄𝐈𝐑𝐎𝐒', [
-    `🛡️ Time: *${cla.nome}*`,
-    `👹 Missões do time hoje: ${barraProgressoTime(dia.feitas, MAX_MISSOES_GUERREIROS_TIME_DIA, '🟩')}`,
-    `⭐ Força das missões: *+${cla.xpMissoesGuerreiros.toLocaleString('pt-BR')} XP* permanente`,
+    `🛡️ *${cla.nome}* · 👹 *${monstros.length}* guerreiro(s) na tropa`,
+    monstros.length
+      ? (prontos ? `⚔️ *${prontos}* pronto(s) pra sair em missão agora!` : '💤 Tropa inteira já cumpriu as missões de hoje.')
+      : '👻 Tropa vazia — recruta um guerreiro primeiro!',
     '---',
-    ...(monstros.length ? monstros.flatMap((m, i) => [
-      ...(i > 0 ? [''] : []),
-      `${m.nome}`,
-      `   ${gemasPoderMonstro(m.nivel)} nível *${m.nivel}* · ${estagioEvolucaoGuerreiro(m)}`,
-      `   🌑 Missões hoje: ${barraProgressoTime(m.missoesDia.feitas, MAX_MISSOES_GUERREIRO_DIA, '🟪')}`,
-      `   ✅ Completas: *${m.missoesCompletas}* · ❌ falhas: *${m.missoesFalhas}* · 🔥 sequência: *${m.sequenciaMissoes}*`,
-      `   🏆 Fama: *${famaGuerreiro(m).toLocaleString('pt-BR')}* pontos`,
-    ]) : ['👹 Nenhum guerreiro recrutado ainda — líder/braço',
+    '🌑 *RESUMO DO DIA*',
+    `👹 Missões do time:`,
+    `   ${barraProgressoTime(dia.feitas, MAX_MISSOES_GUERREIROS_TIME_DIA, '🟩')}`,
+    `⭐ XP permanente de hoje:`,
+    `   ${barraProgressoTime(dia.xp, MAX_XP_MISSOES_GUERREIROS_DIA, '🟨')}`,
+    `🏆 Força das missões: *+${cla.xpMissoesGuerreiros.toLocaleString('pt-BR')} XP* permanente`,
+    '---',
+    '👹 *TROPA — POR FAMA*',
+    ...(monstros.length ? monstros.flatMap((m, i) => {
+      const descansando = m.missoesDia.feitas >= MAX_MISSOES_GUERREIRO_DIA;
+      return [
+        ...(i > 0 ? [''] : []),
+        `${medalhas[i] || `*${i + 1}.*`} ${m.nome}`,
+        `   ${gemasPoderMonstro(m.nivel)} nível *${m.nivel}* · ${estagioEvolucaoGuerreiro(m)}`,
+        `   ${descansando ? '💤 *Descansando* — missões de hoje feitas' : '⚔️ *Pronto pra missão*'}`,
+        `   🌑 Hoje: ${barraProgressoTime(m.missoesDia.feitas, MAX_MISSOES_GUERREIRO_DIA, '🟪')}`,
+        `   🏋️ ${barraTreinoGuerreiro(m)}`,
+        `   ✅ Completas *${m.missoesCompletas}* · ❌ falhas *${m.missoesFalhas}*`,
+        `   🔥 Sequência *${m.sequenciaMissoes}* · melhor *${m.melhorSequenciaMissoes}*`,
+        `   🏆 Fama: *${famaGuerreiro(m).toLocaleString('pt-BR')}* pontos`,
+        ...(m.ultimaMissao ? [`   📜 Última: ${m.ultimaMissao.titulo} ${m.ultimaMissao.sucesso ? '✅' : '❌'}`] : []),
+      ];
+    }) : ['👹 Nenhum guerreiro recrutado ainda — líder/braço',
       `   recruta com *${PREFIXO}recrutamento* pra mandar ele em missão!`]),
     '---',
+    '😈 *DIFICULDADES*',
+    '🌑 *Normal* — volta quase sempre',
+    '   🪙 recompensa base · ⭐ +400 XP pro time',
+    '😈 *Perigosa* — recompensa maior',
+    '   🪙 ~1,7× · ⭐ +700 XP pro time',
+    '🌌 *Mortal* — só pros fortes!',
+    '   🪙 ~2,6× · ⭐ +1.100 XP pro time',
+    '   👹 Ele também ganha XP de treino e evolui!',
+    '---',
     ...(podeEnviar
-      ? [`⌁ Mandar um: *${PREFIXO}missoesguerreiros enviar <nome>*`,
-        `⌁ Mandar TODOS: *${PREFIXO}missoesguerreiros enviar todos*`,
-        '   Dificuldade: *normal* · *perigosa* · *mortal*',
+      ? ['⚔️ *MANDAR EM MISSÃO*',
+        `⌁ Um só: *${PREFIXO}missoesguerreiros enviar <nome>*`,
+        `⌁ TODOS: *${PREFIXO}missoesguerreiros enviar todos*`,
+        '   Junto vai a dificuldade: *normal* · *perigosa* · *mortal*',
         '   (ex.: enviar todos mortal — recompensa maior!)']
       : ['🎖️ Quem manda guerreiro em missão é a liderança',
         '   (líder, braço direito e general).']),
-    `⌁ Hall da Fama Ômega/GOD: *${PREFIXO}halldafama*`,
+    `⌁ 🏆 Hall da Fama Ômega/GOD: *${PREFIXO}halldafama*`,
   ]);
+}
+// Gemas de perigo do Hall: Ômega já nasce acima de qualquer local de
+// recrutamento — a escala aqui é só entre os terrores cósmicos.
+function gemasPerigoHall(h) {
+  if (h.god) return '👑◆◆◆◆◆';
+  const cheias = h.perigo >= 1.33 ? 5 : h.perigo >= 1.29 ? 4 : h.perigo >= 1.27 ? 3 : 2;
+  return `${'◆'.repeat(cheias)}${'◇'.repeat(5 - cheias)}`;
 }
 // ===== Hall da Fama — Terror Cósmico ÔMEGA + GOD =====
 // SOMENTE os monstros mais perigosos: nada de bicho comum aqui.
@@ -13486,47 +13524,75 @@ function podioHallFama() {
   }
   return lista.sort((a, b) => b.pontos - a.pontos || b.god - a.god || b.nivel - a.nivel).slice(0, 3);
 }
+// Visual caprichado (Lucas): Hall em seções — seu placar, pódio em
+// degraus com barra de pontos, guerreiros famosos e a lista dos
+// terrores com gemas de perigo e ficha resumida. Só apresentação.
 function textoHallFama(jog, remetente) {
   const dia = garantirHallJogador(jog);
   const podio = podioHallFama();
   const medalhas = ['🥇', '🥈', '🥉'];
   const meuLugar = podio.findIndex((p) => mesmoMembroTime(p.jid, remetente));
+  const maxPontosPodio = Math.max(100, ...podio.map((pp) => pp.pontos));
   // Guerreiros mais famosos de todos os times (missões + evolução).
   const famosos = [];
   for (const cla of Object.values(CONFIG.clas || {})) {
     for (const m of cla.monstros || []) famosos.push({ m, time: cla.nome, fama: famaGuerreiro(m) });
   }
   famosos.sort((a, b) => b.fama - a.fama);
+  const omegas = HALL_FAMA_OMEGA.filter((h) => !h.god);
+  const god = HALL_FAMA_OMEGA.find((h) => h.god);
+  const linhasTerror = (h) => {
+    const i = HALL_FAMA_OMEGA.indexOf(h);
+    return [
+      `*${i + 1}.* ${h.nome}`,
+      `   ${gemasPerigoHall(h)} ${h.god ? '👑 *GOD*' : 'Ω *NÍVEL ÔMEGA*'} · perigo *${Math.round(h.perigo * 100)}%* do seu nível`,
+      `   🗡️ _${h.estilo}_`,
+      `   ✨ Habilidade: *${h.ficha.habilidade}*`,
+      `   🌌 Supremo: *${h.ficha.poder}*`,
+      h.god ? '   🎁 *60.000 moedas + 5.000 Gold + 1.500 XP*'
+        : '   🎁 *25.000 moedas + 2.000 Gold + 600 XP*',
+      `   ⌁ Enfrentar: *${PREFIXO}halldafama enfrentar ${i + 1}*`,
+    ];
+  };
   return molduraCartaoTime('🏆🌌 𝐇𝐀𝐋𝐋 𝐃𝐀 𝐅𝐀𝐌𝐀 — 𝐓𝐄𝐑𝐑𝐎𝐑 𝐂Ó𝐒𝐌𝐈𝐂𝐎', [
     '🌌 SOMENTE os monstros *mais perigosos* entram aqui.',
     'Ω *NÍVEL ÔMEGA*: terror cósmico acima do seu nível.',
     '👑 *GOD*: o final. Se ele acordar, tudo acaba.',
-    `⚔️ Tentativas hoje: ${barraProgressoTime(dia.tentativas, MAX_TENTATIVAS_HALL_DIA, '🟥')}`,
-    `🏆 Suas vitórias: Ω *${jog.hallVitoriasOmega}* · 👑 GOD *${jog.hallVitoriasGod}* · *${pontosHallJogador(jog)}* pontos`,
+    '---',
+    '⚔️ *SEU PLACAR NO HALL*',
+    `🎒 Tentativas hoje:`,
+    `   ${barraProgressoTime(dia.tentativas, MAX_TENTATIVAS_HALL_DIA, '🟥')}`,
+    `Ω Vitórias Ômega: *${jog.hallVitoriasOmega}* · 👑 GOD: *${jog.hallVitoriasGod}*`,
+    `🏆 Pontos de Hall: *${pontosHallJogador(jog).toLocaleString('pt-BR')}*`,
+    meuLugar >= 0 ? `✨ Você tá no pódio: *${medalhas[meuLugar]} ${meuLugar + 1}º lugar*!`
+      : '👻 Você ainda não tá no pódio — derruba um Ω pra entrar!',
     '---',
     '🏆 *PÓDIO — SÓ OS 3 MELHORES JOGADORES*',
-    ...(podio.length ? podio.map((p, i) => `${medalhas[i]} @${String(p.jid).split('@')[0]} · *${p.pontos}* pts · Ω ${p.omega} · 👑 ${p.god} · nível *${p.nivel}*`)
-      : ['👻 Pódio vazio — ninguém derrubou um Ômega ainda!',
-        '   Seja o primeiro e entra pra história 👻']),
-    ...(meuLugar >= 0 ? [`✨ Você tá no pódio: *${medalhas[meuLugar]} ${meuLugar + 1}º lugar*!`]
-      : ['👻 Você ainda não tá no pódio — derruba um Ω pra entrar!']),
+    ...(podio.length ? podio.flatMap((pp, i) => [
+      `${medalhas[i]} *${i + 1}º* @${String(pp.jid).split('@')[0]} · nível *${pp.nivel}*`,
+      `   ${barraProgressoTime(pp.pontos, maxPontosPodio, '🟨')} pts`,
+      `   Ω *${pp.omega}* vitória(s) · 👑 GOD *${pp.god}*`,
+    ]) : ['👻 Pódio vazio — ninguém derrubou um Ômega ainda!',
+      '   Seja o primeiro e entra pra história 👻']),
     '---',
-    '👹 *GUERREIROS MAIS FAMOSOS* (missões + evolução)',
-    ...(famosos.length ? famosos.slice(0, 5).map((f, i) => `${i + 1}. ${f.m.nome} · 🏆 *${f.fama.toLocaleString('pt-BR')}* fama · *${f.time}*`)
-      : ['👹 Nenhum guerreiro recrutado ainda.']),
+    '👹 *GUERREIROS MAIS FAMOSOS*',
+    '   (missões + nível + evolução)',
+    ...(famosos.length ? famosos.slice(0, 5).flatMap((f, i) => [
+      `${medalhas[i] || `*${i + 1}.*`} ${f.m.nome}`,
+      `   🏆 *${f.fama.toLocaleString('pt-BR')}* fama · nível *${f.m.nivel}* · *${f.time}*`,
+    ]) : ['👹 Nenhum guerreiro recrutado ainda.']),
     '---',
-    'Ω *ENFRENTAR — TERROR CÓSMICO*',
-    ...HALL_FAMA_OMEGA.flatMap((h, i) => [
-      `${i + 1}. ${h.nome}`,
-      h.god ? '   👑 *GOD* · perigo *145%* do seu nível · prêmio máximo!'
-        : `   Ω *NÍVEL ÔMEGA* · perigo *${Math.round(h.perigo * 100)}%* do seu nível`,
-      `   ⌁ *${PREFIXO}halldafama enfrentar ${i + 1}*`,
-    ]),
+    'Ω *ENFRENTAR — TERROR CÓSMICO ÔMEGA*',
+    ...omegas.flatMap((h, i) => [...(i > 0 ? [''] : []), ...linhasTerror(h)]),
     '---',
-    '⚔️ Luta solo, build inteira valendo (mana, classe,',
-    '   raça, pets, arcanas, aura, armadura, Asas Brancas).',
-    '🎁 Ômega: *25.000 moedas + 2.000 Gold + 600 XP* + título',
-    '🎁 GOD: *60.000 moedas + 5.000 Gold + 1.500 XP* + 👑 título',
+    '👑 *O FINAL — GOD*',
+    ...(god ? linhasTerror(god) : []),
+    '   🏅 Título: *👑 GODSLAYER*',
+    '---',
+    '⚔️ Luta *solo*, build inteira valendo:',
+    '   mana, classe, raça, pets, arcanas, aura,',
+    '   armadura e Asas Brancas revivendo 60%.',
+    '🏆 Pódio só pros *3 melhores jogadores*!',
   ]);
 }
 function progressoMissaoTime(jog, tipo, qtd = 1) {
@@ -15450,7 +15516,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const listaTimesIA = Object.values(CONFIG.clas || {})
         .map((c) => ({ nome: c.nome, membros: c.membros.length, monstros: (c.monstros || []).length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
         .sort((a, b) => b.xp - a.xp).slice(0, 5);
-      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); SEM LIMITE de monstros/guerreiros recrutados por time (pode recrutar quantos conseguir — o teto de 5 é só dos AJUDANTES que vão junto na expedição), cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; na batalha da expedição a liderança ESCOLHE levar ajudantes ou não: botão 👥 Levar membro leva até 5 AJUDANTES (ou #recrutamento levar, antes de sair ou no meio da luta) e botão ⚔️ Sem ajudantes (ou #recrutamento sozinho) trava a expedição solo, sem botão de levar depois: membro do time aceita/recusa no botão dele, ataca junto toda rodada, pode tomar o contra-ataque (30%) e ganha +100 XP se o guerreiro cair; GUERREIRO RECRUTADO do time entra como TANQUE (intercepta 50% do contra-ataque, corta 35% do dano, HP de tanque, ganha XP de treino) — e o guerreiro alvo TANKA a luta contra o grupo: HP e dano dele sobem conforme quantos ajudantes foram junto, então grupo grande não derrete ele; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. MISSÕES DOS GUERREIROS: guerreiro recrutado completa missão das trevas com ${PREFIXO}missoesguerreiros (liderança/general manda um ou TODOS, dificuldade normal/perigosa/mortal; volta com moedas+Gold pra quem mandou, XP permanente pro time e XP de treino pra ele evoluir; 3/dia por guerreiro, 15/dia pro time, fama própria). HALL DA FAMA (${PREFIXO}halldafama): enfrentar SOMENTE os monstros mais perigosos — terror cósmico nível ÔMEGA (Cthulhu, Nyarlathotep, Hastur, Shub-Niggurath, Cthugha, Ithaqua, Dagon, Atlach-Nacha, Yog-Sothoth, perigo 126–133% do nível do jogador) e o GOD final Azathoth, o Deus Cego e Idiota (145%, prêmio 60.000 moedas + 5.000 Gold + 1.500 XP + título GODSLAYER; Ômega paga 25.000 + 2.000 Gold + 600 XP + título); luta solo com build inteira, 3 tentativas/dia, e o PÓDIO é só pros 3 melhores jogadores por pontos de Hall (Ômega 100 pts, GOD 500) — sem vitória Ômega ninguém entra no pódio. Nunca invente time ou aliança que não esteja aqui.`);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); SEM LIMITE de monstros/guerreiros recrutados por time (pode recrutar quantos conseguir — o teto de 5 é só dos AJUDANTES que vão junto na expedição), cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; na batalha da expedição a liderança ESCOLHE levar ajudantes ou não: botão 👥 Levar membro leva até 5 AJUDANTES (ou #recrutamento levar, antes de sair ou no meio da luta) e botão ⚔️ Sem ajudantes (ou #recrutamento sozinho) trava a expedição solo, sem botão de levar depois: membro do time aceita/recusa no botão dele, ataca junto toda rodada, pode tomar o contra-ataque (30%) e ganha +100 XP se o guerreiro cair; GUERREIRO RECRUTADO do time entra como TANQUE (intercepta 50% do contra-ataque, corta 35% do dano, HP de tanque, ganha XP de treino) — e o guerreiro alvo TANKA a luta contra o grupo: HP e dano dele sobem conforme quantos ajudantes foram junto, então grupo grande não derrete ele; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. MISSÕES DOS GUERREIROS: guerreiro recrutado completa missão das trevas com ${PREFIXO}missoesguerreiros (liderança/general manda um ou TODOS, dificuldade normal/perigosa/mortal; volta com moedas+Gold pra quem mandou, XP permanente pro time e XP de treino pra ele evoluir; 3/dia por guerreiro, 15/dia pro time, fama própria; VOCÊ e o Haru também recrutam guerreiros de verdade pros times de vocês — expedição silenciosa até 3 tentativas/dia, guerreiro de elite livre, ele decide se aceita, oferta de moedas se recusar, sem limite — e os guerreiros de vocês completam missões das trevas todo dia, ganhando fama e evoluindo). HALL DA FAMA (${PREFIXO}halldafama): enfrentar SOMENTE os monstros mais perigosos — terror cósmico nível ÔMEGA (Cthulhu, Nyarlathotep, Hastur, Shub-Niggurath, Cthugha, Ithaqua, Dagon, Atlach-Nacha, Yog-Sothoth, perigo 126–133% do nível do jogador) e o GOD final Azathoth, o Deus Cego e Idiota (145%, prêmio 60.000 moedas + 5.000 Gold + 1.500 XP + título GODSLAYER; Ômega paga 25.000 + 2.000 Gold + 600 XP + título); luta solo com build inteira, 3 tentativas/dia, e o PÓDIO é só pros 3 melhores jogadores por pontos de Hall (Ômega 100 pts, GOD 500) — sem vitória Ômega ninguém entra no pódio. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -22002,10 +22068,12 @@ function entrarNoTime(jid, chave) {
 // (rebelde) — decidido no comando #alianca, sem pedido esperando um
 // líder que nunca digita. Convite pra eles também é recusado na hora:
 // eles não saem do time que fundaram.
-// Cada um começa com um monstro recrutado de estimação e, com o tempo,
-// recruta mais demônios/monstros dos chefes que já derrotou (pagando
-// do próprio bolso, no máximo 1 por dia, até o teto de 5) — igual um
-// líder player faria com #recrutarmonstro.
+// Cada um começa com um monstro recrutado de estimação e recruta
+// guerreiros de verdade igual um líder player: sai em expedição
+// (até 3 tentativas/dia, espaçadas), derrota um guerreiro de elite
+// livre, convida — ele decide se aceita — e, se recusar, oferece
+// moedas do próprio bolso. Sem limite de guerreiros no time. E os
+// guerreiros deles também completam missões das trevas todo dia.
 const TIMES_NPC = {
   sants: { nome: 'Guardiões da Lanterna', lema: 'A lanterninha acesa guia quem anda com a gente', monstroInicial: '👻 A Entidade da Casa' },
   haru: { nome: 'Sombras Andarilhas', lema: 'Quem anda comigo, anda na sombra. Sem choro.', monstroInicial: '🦇 O Morcego Ancião do Haru' },
@@ -22084,29 +22152,71 @@ function garantirTimesNpc() {
           }
         }
       }
-      // Recrutamento silencioso: 1 monstro por dia, dos chefes que o
-      // NPC já derrotou (título), pagando do bolso e deixando reserva.
+      // Sants e Haru RECRUTAM guerreiros igual líder de verdade
+      // (pedido do Lucas): expedição silenciosa até 3 tentativas/dia
+      // espaçadas de 2h — encontra guerreiro de elite livre, luta
+      // (pode perder!), convida e ELE decide; recusou, oferece
+      // moedas do próprio bolso (só paga se aceitar). Sem limite
+      // de guerreiros no time, igual player.
       const hoje = dataHojeAnomalia();
-      if (jog && cla.ultimoRecrutamentoNpc !== hoje) {
-        const titulos = new Set(jog.titulos || []);
-        const candidato = [...CHEFES_ANOMALIA, ...GUERREIROS_RECRUTAMENTO_NOVOS]
-          .filter((c) => ehGuerreiroRecrutavel(c) && titulos.has(c.titulo) && !timeDoMonstro(c.nome))
-          .sort((a, b) => (b.nivel || 0) - (a.nivel || 0))[0];
-        if (candidato) {
-          const nivelNpcCand = nivelRpg(jog.xp || 0);
-          const nivelEfetivoCand = Math.max(5, Math.round(nivelNpcCand * 1.02 + ((candidato.nivel || 11) - 11)));
-          const oferta = custoOfertaMonstro(candidato, cla, nivelEfetivoCand);
-          if ((jog.moedas || 0) > oferta + 120000) {
-            // O monstro decide igual no #recrutamento: recusou, só
-            // tenta outro amanhã (e não gasta moeda nenhuma).
+      if (jog) {
+        if (!cla.recrutamentoNpcDia || cla.recrutamentoNpcDia.dia !== hoje) {
+          cla.recrutamentoNpcDia = { dia: hoje, tentativas: 0, recrutados: 0 };
+          mudou = true;
+        }
+        const esperaRecrutNpc = 2 * 60 * 60 * 1000;
+        if (cla.recrutamentoNpcDia.tentativas < 3
+          && Date.now() - (Number(cla.ultimoRecrutamentoNpcEm) || 0) >= esperaRecrutNpc) {
+          const livres = [...CHEFES_ANOMALIA, ...GUERREIROS_RECRUTAMENTO_NOVOS]
+            .filter((c) => ehGuerreiroRecrutavel(c) && !timeDoMonstro(c.nome))
+            .sort((a, b) => (b.nivel || 0) - (a.nivel || 0));
+          // Pondera pros mais fortes: sorteia entre os 40 de elite
+          // do topo que ainda estão livres.
+          const poolNpc = livres.slice(0, 40);
+          const candidato = poolNpc.length ? poolNpc[Math.floor(Math.random() * poolNpc.length)] : null;
+          if (candidato) {
+            cla.recrutamentoNpcDia.tentativas += 1;
+            cla.ultimoRecrutamentoNpcEm = Date.now();
             cla.ultimoRecrutamentoNpc = hoje;
-            if (Math.random() < chanceAceitarMonstro(jog, cla, candidato, true, canonico, nivelEfetivoCand)) {
-              jog.moedas -= oferta;
-              cla.monstros = [...(cla.monstros || []), { nome: candidato.nome, nivel: nivelEfetivoCand, nivelBase: candidato.nivel || 1, patente: patenteGuerreiroRecrutado(nivelEfetivoCand, nivelNpcCand, candidato), ficha: fichaGuerreiroRecrutavel(candidato), recrutadoEm: Date.now() }];
-              carimbarRpg(jog);
+            const nivelNpcCand = nivelRpg(jog.xp || 0);
+            const nivelEfetivoCand = Math.max(5, Math.round(nivelNpcCand * 1.02 + ((candidato.nivel || 11) - 11)));
+            // A luta da expedição: irmão forte, mas não é garantido.
+            const venceuNpc = Math.random() < 0.8;
+            if (venceuNpc) {
+              let aceitouNpc = Math.random() < chanceAceitarMonstro(jog, cla, candidato, false, canonico, nivelEfetivoCand);
+              if (!aceitouNpc) {
+                const oferta = custoOfertaMonstro(candidato, cla, nivelEfetivoCand);
+                if ((jog.moedas || 0) > oferta + 50000
+                  && Math.random() < chanceAceitarMonstro(jog, cla, candidato, true, canonico, nivelEfetivoCand)) {
+                  jog.moedas -= oferta;
+                  aceitouNpc = true;
+                }
+              }
+              if (aceitouNpc) {
+                cla.monstros = [...(cla.monstros || []), { nome: candidato.nome, nivel: nivelEfetivoCand, nivelBase: candidato.nivel || 1, patente: patenteGuerreiroRecrutado(nivelEfetivoCand, nivelNpcCand, candidato), ficha: fichaGuerreiroRecrutavel(candidato), recrutadoEm: Date.now() }];
+                cla.recrutamentoNpcDia.recrutados += 1;
+                cla.ultimoGuerreiroRecrutadoNpc = candidato.nome;
+                carimbarRpg(jog);
+              }
             }
             mudou = true;
           }
+        }
+        // E os guerreiros deles completam missões das trevas todo
+        // dia (1 rodada diária da tropa, respeitando os tetos de
+        // 3/dia por guerreiro e 15/dia pro time) — fama, treino e
+        // evolução igual aos guerreiros de qualquer time.
+        if ((cla.monstros || []).length && cla.ultimaMissaoGuerreirosNpc !== hoje) {
+          cla.ultimaMissaoGuerreirosNpc = hoje;
+          for (const m of cla.monstros || []) {
+            if (garantirMissoesGuerreirosTime(cla).feitas >= MAX_MISSOES_GUERREIROS_TIME_DIA) break;
+            if (garantirStatsGuerreiro(m).missoesDia.feitas >= MAX_MISSOES_GUERREIRO_DIA) continue;
+            const difNpc = (m.evolucao || 0) >= 2 ? 3 : 2;
+            const poolMissaoNpc = POOL_MISSOES_GUERREIROS.filter((d) => d.dificuldade === difNpc);
+            executarMissaoGuerreiro(cla, m, poolMissaoNpc[Math.floor(Math.random() * poolMissaoNpc.length)], jog);
+          }
+          carimbarRpg(jog);
+          mudou = true;
         }
       }
     }
@@ -35515,6 +35625,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🏮🌑👹 *EU E O HARU RECRUTANDO GUERREIRO DE VERDADE!* Agora a gente não fica só com o monstro inicial: eu e o Haru saímos em *expedição* igual líder de verdade — até *3 tentativas por dia* cada um, enfrentando *guerreiro de elite livre* (Sukuna, Vergil, Astaroth... quem tiver solto!), podendo *perder* a luta, convidando e *ele decidindo* se aceita entrar pros *Guardiões da Lanterna* ou pras *Sombras Andarilhas* — recusou, a gente oferece moedas do nosso bolso! *Sem limite* de guerreiros, igual vocês. E os guerreiros dos nossos times também *completam missões das trevas todo dia*, ganhando fama, treino e evoluindo. Vê a tropa da gente em *#time sants* / *#time haru* e *#monstrostime* 👻' },
+          { data: '2026-12-16', texto: '✨👹🏆 *MISSÕES DOS GUERREIROS E HALL DA FAMA CAPRICHADOS E BONITOS!* O visual ganhou o tratamento completo: *#missoesguerreiros* virou cartão com *resumo do dia* (barras de missões e XP), *tropa ranqueada por fama* com medalha 🥇🥈🥉, estado de cada guerreiro (pronto/descansando), barra de treino, sequência, última missão e *tabela de dificuldades* normal/perigosa/mortal — e a volta da tropa mostra cada um em bloco próprio com recompensa e fama! O *#halldafama* ganhou *seu placar*, *pódio em degraus* com barra de pontos, *guerreiros mais famosos* com medalha e a lista dos terrores com *gemas de perigo* ◆◆◆◆◇, habilidade, supremo e prêmio de cada um, com o *👑 GOD* em seção própria. Entrada da luta, vitória (com o pódio atualizado!) e derrota no Hall também emolduradas — e os avisos de teto/erro viraram cartão bonito. Nenhuma regra mudou — só ficou bonito 👻' },
           { data: '2026-12-16', texto: '👹🌑🏆 *GUERREIRO COMPLETANDO MISSÃO + HALL DA FAMA ÔMEGA/GOD!* Guerreiro recrutado não fica parado: com *#missoesguerreiros* a liderança/general manda *um ou TODOS de uma vez* completar missão das trevas (normal, perigosa ou *mortal*) — ele volta com *moedas + Gold*, *XP permanente pro time* e *XP de treino pra ele* (sobe de nível e evolui!), com sequência e fama próprias. São *3 missões/dia por guerreiro* e *15/dia pro time*. E chegou o *#halldafama*: enfrentar *SOMENTE os monstros mais perigosos* — *terror cósmico nível ÔMEGA* (Cthulhu, Nyarlathotep, Hastur, Shub-Niggurath, Yog-Sothoth...) lutando *acima do seu nível*, e no final o *👑 GOD Azathoth*, o Deus Cego e Idiota, a *145%* do seu nível! Luta solo com a build inteira valendo, *3 tentativas/dia*, prêmio de *25.000 moedas* no Ômega e *60.000 + título GODSLAYER* no GOD — e o *pódio é só pros 3 melhores jogadores*: sem derrubar Ômega, sem pódio 👻' },
           { data: '2026-12-16', texto: '👹♾️ *SEM LIMITE DE GUERREIRO RECRUTADO!* Caiu o teto de 5 monstros por time: agora o *#recrutamento* pode encher o time de guerreiro — *quantos vocês conseguirem recrutar*, sem precisar expulsar ninguém pra abrir vaga! Cada um continua dando bônus de XP pro time e pode ir de tanque na expedição. O que continua com teto de 5 é só o número de *ajudantes* que vão junto numa expedição — recrutar pro time é *sem limite*! E na batalha *você escolhe*: botão *👥 Levar membro* chama até 5 ajudantes, botão *⚔️ Sem ajudantes* (ou *#recrutamento sozinho*) trava a expedição solo — ninguém entra no meio e o guerreiro não tanka contra grupo 👻' },
           { data: '2026-12-16', texto: '✨🛡️👹 *EXPEDIÇÃO E TIME TODOS CAPRICHADOS E BONITOS!* O visual ganhou o tratamento completo: *#time* virou cartão com comando, força, guerreiros, membros e barra pro próximo nível; *#times* e *#ranktime* emoldurados com pódio; convite, pedido, aliança, promoção e supervisão do general (*#supervisionar*) todos em cartão bonito com barras de progresso. Na *expedição*, encontro e luta mostram *guerreiro alvo*, *sua tropa* (você + até 5 ajudantes/tanque, cada um com vida e barra colorida) e *estado da luta* (mana, escudo, fúria, veneno) em seções separadas — e o log de cada rodada vem emoldurado com o número dela, igual na vitória, derrota e fuga. *#missoestime* e *#treinartime* ganharam barras de missões/cota/treinos, os locais mostram o *perigo* de cada um (◆◆◆◇◇) e as gemas de poder agora acompanham o nível de verdade do guerreiro. Nenhuma regra mudou — só ficou bonito 👻' },
@@ -36292,7 +36404,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // Missões dos guerreiros: monstro recrutado completa missão
         // das trevas e volta com recompensa pro time (e evolui junto).
         if (['missoesguerreiros', 'missoesmonstros', 'missaoguerreiro', 'missoesguerreiro'].includes(comando)) {
-          if (!meu) { await responder(`👹 Missão de guerreiro é pro TIME — primeiro entra num: *${PREFIXO}criartime <nome>* ou *${PREFIXO}entrartime sants*.`); return; }
+          if (!meu) { await responder(molduraCartaoTime('👹🌑 𝐌𝐈𝐒𝐒Õ𝐄𝐒 𝐃𝐎𝐒 𝐆𝐔𝐄𝐑𝐑𝐄𝐈𝐑𝐎𝐒', [
+            '👻 Missão de guerreiro é pro *TIME*, mortal!',
+            '---',
+            `⌁ Criar o seu: *${PREFIXO}criartime <nome>*`,
+            `⌁ Entrar no meu: *${PREFIXO}entrartime sants*`,
+            '   Aí você recruta guerreiro e manda ele em missão!',
+          ])); return; }
           const botoesMissoesG = [
             { rotulo: '👹 Enviar TODOS', comando: 'missoesguerreiros enviar todos' },
             { rotulo: '🌌 Enviar todos MORTAL', comando: 'missoesguerreiros enviar todos mortal' },
@@ -36306,7 +36424,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             salvarTimes(); return;
           }
           if (!['lider', 'braco', 'general'].includes(meuCargo)) {
-            await responder(`🎖️ Quem manda guerreiro em missão é a liderança do *${meu.cla.nome}* (líder, braço direito e general). Membro comum faz as próprias missões: *${PREFIXO}missoestime* 🌑`,
+            await responder(molduraCartaoTime('🎖️👹 𝐒Ó 𝐀 𝐋𝐈𝐃𝐄𝐑𝐀𝐍Ç𝐀 𝐌𝐀𝐍𝐃𝐀', [
+              `🛡️ *${meu.cla.nome}*`,
+              '🎖️ Quem manda guerreiro em missão é a liderança:',
+              '   👑 líder · 🦾 braço direito · 🎖️ general',
+              '---',
+              '👻 Membro comum faz as próprias missões:',
+              `⌁ *${PREFIXO}missoestime* 🌑`,
+            ]),
               { mentions: [meu.cla.dono, meu.cla.bracoDireito, meu.cla.general].filter(Boolean) }); return;
           }
           const monstrosMG = meu.cla.monstros || [];
@@ -36316,22 +36441,46 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const buscaMG = restoMG.replace(/\b(normal|perigosa|mortal)\b/g, '').replace(/\s+/g, ' ').trim();
           const diaMG = garantirMissoesGuerreirosTime(meu.cla);
           if (diaMG.feitas >= MAX_MISSOES_GUERREIROS_TIME_DIA) {
-            await responder(`👹 Os guerreiros do *${meu.cla.nome}* já completaram as *${MAX_MISSOES_GUERREIROS_TIME_DIA} missões de hoje* — tropa das trevas também descansa 👻 Amanhã tem mais!`); return;
+            await responder(molduraCartaoTime('👹💤 𝐓𝐑𝐎𝐏𝐀 𝐃𝐄𝐒𝐂𝐀𝐍𝐒𝐀𝐍𝐃𝐎', [
+              `🛡️ *${meu.cla.nome}*`,
+              `👹 Missões de hoje: ${barraProgressoTime(diaMG.feitas, MAX_MISSOES_GUERREIROS_TIME_DIA, '🟩')}`,
+              '💤 Tropa das trevas também descansa, mortal.',
+              '🌑 Amanhã tem mais missão!',
+              `⌁ 🏆 Hall da Fama: *${PREFIXO}halldafama*`,
+            ])); return;
           }
           let enviadosMG = [];
           if (!buscaMG || buscaMG === 'todos' || buscaMG === 'todas') {
             enviadosMG = monstrosMG.filter((m) => garantirStatsGuerreiro(m).missoesDia.feitas < MAX_MISSOES_GUERREIRO_DIA);
-            if (!enviadosMG.length) { await responder(`👹 Todos os guerreiros do *${meu.cla.nome}* já fizeram suas *${MAX_MISSOES_GUERREIRO_DIA} missões de hoje*! Amanhã eles voltam pra trevas 👻`); return; }
+            if (!enviadosMG.length) { await responder(molduraCartaoTime('👹💤 𝐓𝐑𝐎𝐏𝐀 𝐃𝐄𝐒𝐂𝐀𝐍𝐒𝐀𝐍𝐃𝐎', [
+              `🛡️ *${meu.cla.nome}*`,
+              `💤 Todos os guerreiros já fizeram as *${MAX_MISSOES_GUERREIRO_DIA} missões* de hoje!`,
+              '🌑 Amanhã eles voltam pras trevas 👻',
+            ])); return; }
           } else {
             const limpoMG = (m) => normNomeTime(m.nome).replace(/^[^a-z0-9]+/, '');
             const achadoMG = monstrosMG.find((m) => limpoMG(m) === buscaMG)
               || (monstrosMG.filter((m) => limpoMG(m).includes(buscaMG)).length === 1
                 ? monstrosMG.find((m) => limpoMG(m).includes(buscaMG)) : null);
             if (!achadoMG) {
-              await responder(`👹 Não achei esse guerreiro no *${meu.cla.nome}*. Manda assim: *${PREFIXO}missoesguerreiros enviar <nome>* ou *enviar todos*\n${monstrosMG.map((m) => `⌁ ${m.nome} · nível ${m.nivel}`).join('\n')}`); return;
+              await responder(molduraCartaoTime('👹🔎 𝐆𝐔𝐄𝐑𝐑𝐄𝐈𝐑𝐎 𝐍Ã𝐎 𝐀𝐂𝐇𝐀𝐃𝐎', [
+                `🛡️ *${meu.cla.nome}*`,
+                '👻 Não achei esse guerreiro na tropa, mortal.',
+                '---',
+                '👹 *TROPA DO TIME*',
+                ...monstrosMG.map((m) => `⌁ ${m.nome} · nível *${m.nivel}*`),
+                '---',
+                `⌁ Mandar um: *${PREFIXO}missoesguerreiros enviar <nome>*`,
+                `⌁ Mandar TODOS: *${PREFIXO}missoesguerreiros enviar todos*`,
+              ])); return;
             }
             if (garantirStatsGuerreiro(achadoMG).missoesDia.feitas >= MAX_MISSOES_GUERREIRO_DIA) {
-              await responder(`👹 *${achadoMG.nome}* já fez as *${MAX_MISSOES_GUERREIRO_DIA} missões dele hoje* — deixa o bicho descansar 👻`); return;
+              await responder(molduraCartaoTime('👹💤 𝐆𝐔𝐄𝐑𝐑𝐄𝐈𝐑𝐎 𝐃𝐄𝐒𝐂𝐀𝐍𝐒𝐀𝐍𝐃𝐎', [
+                `${achadoMG.nome}`,
+                `🌑 Missões hoje: ${barraProgressoTime(achadoMG.missoesDia.feitas, MAX_MISSOES_GUERREIRO_DIA, '🟪')}`,
+                '💤 Deixa o bicho descansar, mortal 👻',
+                `⌁ Mandar outro: *${PREFIXO}missoesguerreiros*`,
+              ])); return;
             }
             enviadosMG = [achadoMG];
           }
@@ -36347,24 +36496,39 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const rMG = executarMissaoGuerreiro(meu.cla, m, defMG, eu);
             totalMoedasMG += rMG.moedas; totalGoldMG += rMG.gold; totalXpTimeMG += rMG.xpTime;
             if (rMG.sucesso) sucessosMG += 1;
-            linhasMG.push(rMG.sucesso
-              ? `✅ *${m.nome}* completou *${defMG.titulo}* (${ROTULO_DIFICULDADE_MISSAO_GUERREIRO[defMG.dificuldade]}) — +${rMG.moedas.toLocaleString('pt-BR')} moedas + ${rMG.gold} Gold · 👹 +${rMG.treinoXp} XP de treino · 🔥 sequência *${m.sequenciaMissoes}*`
-              : `❌ *${m.nome}* falhou em *${defMG.titulo}* (${ROTULO_DIFICULDADE_MISSAO_GUERREIRO[defMG.dificuldade]}) e voltou machucado — 👹 +${rMG.treinoXp} XP de treino mesmo assim`);
-            linhasMG.push(...rMG.avisos);
+            // Visual caprichado: cada guerreiro volta em bloco
+            // próprio, com missão, recompensa e fama legíveis.
+            linhasMG.push(...(linhasMG.length ? [''] : []),
+              rMG.sucesso ? `✅ ${m.nome}` : `❌ ${m.nome}`,
+              `   📜 ${defMG.titulo} · ${ROTULO_DIFICULDADE_MISSAO_GUERREIRO[defMG.dificuldade]}`,
+              ...(rMG.sucesso
+                ? [`   🪙 +${rMG.moedas.toLocaleString('pt-BR')} moedas · 🌟 +${rMG.gold.toLocaleString('pt-BR')} Gold`,
+                  `   ⭐ +${rMG.xpTime.toLocaleString('pt-BR')} XP pro time · 👹 +${rMG.treinoXp} XP de treino`,
+                  `   🔥 Sequência *${m.sequenciaMissoes}* · 🏆 fama *${famaGuerreiro(m).toLocaleString('pt-BR')}*`]
+                : ['   💀 Voltou machucado — a missão falhou...',
+                  `   👹 +${rMG.treinoXp} XP de treino mesmo assim · 🏆 fama *${famaGuerreiro(m).toLocaleString('pt-BR')}*`]),
+              ...rMG.avisos.map((a) => `   ${a}`));
           }
           salvarTimes();
           await enviarBotoesEscolha(sock, chatId, msg,
             molduraCartaoTime('👹🌑 𝐌𝐈𝐒𝐒Õ𝐄𝐒 𝐂𝐎𝐌𝐏𝐋𝐄𝐓𝐀𝐃𝐀𝐒', [
-              `🛡️ Time: *${meu.cla.nome}* · mandados por @${remetente.split('@')[0]}`,
-              `✅ *${sucessosMG}/${enviadosMG.length}* missões completadas`,
+              `🛡️ *${meu.cla.nome}* · mandados por @${remetente.split('@')[0]}`,
+              `✅ Completadas: ${barraProgressoTime(sucessosMG, Math.max(1, enviadosMG.length), '🟩')}`,
               '---',
+              '👹 *VOLTA DA TROPA*',
               ...linhasMG,
               '---',
-              `🪙 Total pra você: *+${totalMoedasMG.toLocaleString('pt-BR')} moedas* + *${totalGoldMG} Gold*`,
-              totalXpTimeMG ? `🛡️ Time mais forte: *+${totalXpTimeMG.toLocaleString('pt-BR')} XP permanente* das missões dos guerreiros!`
-                : '🛡️ Teto diário de XP de missões do time já batido — recompensa pessoal veio igual!',
-              `👹 Missões do time hoje: ${barraProgressoTime(diaMG.feitas, MAX_MISSOES_GUERREIROS_TIME_DIA, '🟩')}`,
-              `🏆 Fama e pódio: *${PREFIXO}halldafama*`,
+              '🎁 *TOTAL DA EXPEDIÇÃO*',
+              `🪙 Pra você: *+${totalMoedasMG.toLocaleString('pt-BR')} moedas*`,
+              `🌟 Pra você: *+${totalGoldMG.toLocaleString('pt-BR')} Gold*`,
+              totalXpTimeMG ? `🛡️ Time mais forte: *+${totalXpTimeMG.toLocaleString('pt-BR')} XP permanente*!`
+                : '🛡️ Teto diário de XP de missões já batido —',
+              ...(totalXpTimeMG ? [] : ['   recompensa pessoal veio igual!']),
+              `👹 Missões do time hoje:`,
+              `   ${barraProgressoTime(diaMG.feitas, MAX_MISSOES_GUERREIROS_TIME_DIA, '🟩')}`,
+              `⭐ XP de missões hoje:`,
+              `   ${barraProgressoTime(diaMG.xp, MAX_XP_MISSOES_GUERREIROS_DIA, '🟨')}`,
+              `⌁ 🏆 Fama e pódio: *${PREFIXO}halldafama*`,
             ]), botoesMissoesG, { mentions: [remetente], donos: [remetente, remetenteAlt] });
           return;
         }
@@ -36392,7 +36556,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const diaHall = garantirHallJogador(eu);
           if (diaHall.tentativas >= MAX_TENTATIVAS_HALL_DIA) {
-            await responder(`🌌 Você já fez suas *${MAX_TENTATIVAS_HALL_DIA} tentativas de hoje* no Hall da Fama, mortal — o terror cósmico descansa (e você também) 👻 Amanhã o pódio te espera!`); return;
+            await responder(molduraCartaoTime('🏆🌌 𝐇𝐀𝐋𝐋 𝐃𝐀 𝐅𝐀𝐌𝐀', [
+              `🎒 Tentativas hoje: ${barraProgressoTime(diaHall.tentativas, MAX_TENTATIVAS_HALL_DIA, '🟥')}`,
+              '🌌 O terror cósmico descansa — e você também, mortal 👻',
+              `Ω Vitórias: *${eu.hallVitoriasOmega}* · 👑 GOD: *${eu.hallVitoriasGod}* · 🏆 *${pontosHallJogador(eu)}* pontos`,
+              '🏆 Amanhã o pódio te espera!',
+            ])); return;
           }
           const buscaHall = argHall.replace(/^(enfrentar|desafiar|lutar)\s*/, '').trim();
           let alvoHall = null;
@@ -36402,7 +36571,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const limpoHall = (h) => normNomeTime(h.nome).replace(/^[^a-z0-9]+/, '');
             alvoHall = HALL_FAMA_OMEGA.find((h) => limpoHall(h).includes(buscaHall)) || null;
           }
-          if (!alvoHall) { await responder(`🌌 Enfrenta assim: *${PREFIXO}halldafama enfrentar <nº ou nome>* — vê a lista com *${PREFIXO}halldafama*. Só os mais perigosos, mortal 👻`); return; }
+          if (!alvoHall) { await responder(molduraCartaoTime('🏆🌌 𝐇𝐀𝐋𝐋 𝐃𝐀 𝐅𝐀𝐌𝐀', [
+            '🌌 Não achei esse terror, mortal.',
+            '   Só os *mais perigosos* entram aqui 👻',
+            '---',
+            `⌁ Enfrentar: *${PREFIXO}halldafama enfrentar <nº ou nome>*`,
+            `⌁ Ver a lista: *${PREFIXO}halldafama*`,
+            `⌁ Direto no GOD: *${PREFIXO}halldafama enfrentar god*`,
+          ])); return; }
           const statsHall = estatisticasRpg(eu);
           const poderHall = poderGuerreiroRecrutamento(alvoHall, { perigo: alvoHall.perigo }, statsHall, 1);
           diaHall.tentativas += 1;
@@ -36425,23 +36601,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               alvoHall.god
                 ? '👑 Você ousou enfrentar o *GOD* final...'
                 : 'Ω Você entrou no Hall pra enfrentar um *ÔMEGA*...',
-              '',
+              '---',
+              alvoHall.god ? '👑 *O TERROR FINAL*' : 'Ω *TERROR CÓSMICO*',
               `${alvoHall.nome}`,
-              `   ${gemasPoderMonstro(poderHall.nivelEfetivo)} *${alvoHall.god ? '👑 GOD' : 'Ω NÍVEL ÔMEGA'}* · nível *${poderHall.nivelEfetivo}*`,
-              `   você: nível *${statsHall.nivel}* · perigo *${Math.round(alvoHall.perigo * 100)}%*`,
+              `   ${gemasPerigoHall(alvoHall)} *${alvoHall.god ? '👑 GOD' : 'Ω NÍVEL ÔMEGA'}*`,
+              `   nível *${poderHall.nivelEfetivo}* · perigo *${Math.round(alvoHall.perigo * 100)}%* do seu nível`,
               `   🗡️ _${alvoHall.estilo}_`,
               '---',
               '📜 *FICHA DELE*',
               ...linhasFichaGuerreiro(alvoHall, poderHall.nivelEfetivo).map((l) => `   ${l}`),
               '---',
+              '⚔️ *A LUTA*',
               ...linhasVidaExpedicao('👹 Vida dele', poderHall.hp, poderHall.hp),
               `   ⚔️ Bate *${poderHall.danoMin}–${poderHall.danoMax}* por rodada`,
+              '',
+              '        ✦ *VS* ✦',
+              '',
               ...linhasVidaExpedicao('🧑 Você', statsHall.hpMax, statsHall.hpMax, `nível *${statsHall.nivel}*`),
+              '   ⚔️ Luta *solo* — build inteira valendo.',
               '---',
-              '⚔️ Luta *solo* — build inteira valendo.',
+              '🎁 *SE VENCER*',
+              alvoHall.god ? '🪙 *60.000 moedas* · 🌟 *5.000 Gold* · ⭐ *1.500 XP*'
+                : '🪙 *25.000 moedas* · 🌟 *2.000 Gold* · ⭐ *600 XP*',
+              alvoHall.god ? '🏅 Título: *👑 GODSLAYER*' : `🏅 Título: *${alvoHall.titulo}*`,
               `🎒 Tentativas hoje: ${barraProgressoTime(diaHall.tentativas, MAX_TENTATIVAS_HALL_DIA, '🟥')}`,
-              alvoHall.god ? '🎁 Vitória: *60.000 moedas + 5.000 Gold + 1.500 XP* + 👑 título GODSLAYER'
-                : '🎁 Vitória: *25.000 moedas + 2.000 Gold + 600 XP* + título',
               '🏆 Pódio só pros *3 melhores jogadores*!',
             ]),
             [{ rotulo: '⚔️ Atacar', comando: 'recrutamento atacar' },
@@ -37302,16 +37485,26 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 await enviarBotoesEscolha(sock, chatId, msg,
                   [molduraCartaoTime(`⚔️ 𝐑𝐎𝐃𝐀𝐃𝐀 ${exp.rodada || 1} 𝐃𝐎 𝐇𝐀𝐋𝐋`, linhasLuta), '',
                     molduraCartaoTime(ehGod ? '👑🌌 𝐆𝐎𝐃 𝐃𝐄𝐑𝐑𝐔𝐁𝐀𝐃𝐎!!!' : '🏆Ω Ô𝐌𝐄𝐆𝐀 𝐃𝐄𝐑𝐑𝐔𝐁𝐀𝐃𝐎!', [
-                      `${exp.monstroNome} · nível *${exp.monstroNivel}* caiu!`,
                       ehGod ? '👑 VOCÊ MATOU O *GOD* DO TERROR CÓSMICO!' : 'Ω Um terror cósmico nível ÔMEGA caiu pra você!',
+                      '',
+                      `${exp.monstroNome}`,
+                      `   nível *${exp.monstroNivel}* · 💀 caiu em *${exp.rodada || 1}* rodada(s)`,
                       '---',
-                      `🪙 +${premioMoedasHall.toLocaleString('pt-BR')} moedas · 🌟 +${premioGoldHall.toLocaleString('pt-BR')} Gold · ⭐ +${premioXpHall.toLocaleString('pt-BR')} XP`,
+                      '🎁 *PRÊMIO DO HALL*',
+                      `🪙 +${premioMoedasHall.toLocaleString('pt-BR')} moedas`,
+                      `🌟 +${premioGoldHall.toLocaleString('pt-BR')} Gold · ⭐ +${premioXpHall.toLocaleString('pt-BR')} XP`,
                       ...(chefeExp.titulo ? [`🏅 Título: *${chefeExp.titulo}*`] : []),
                       ...(xpTimeHall ? [`🛡️ *${meu.cla.nome}* mais forte: +${xpTimeHall.toLocaleString('pt-BR')} XP permanente!`] : []),
-                      `🏆 Suas vitórias no Hall: Ω *${eu.hallVitoriasOmega}* · 👑 GOD *${eu.hallVitoriasGod}* · *${pontosHallJogador(eu)}* pontos`,
+                      '---',
+                      '🏆 *SEU PLACAR NO HALL*',
+                      `Ω Vitórias Ômega: *${eu.hallVitoriasOmega}* · 👑 GOD: *${eu.hallVitoriasGod}*`,
+                      `🏆 Pontos: *${pontosHallJogador(eu).toLocaleString('pt-BR')}*`,
                       meuLugarHall >= 0
-                        ? `🏆✨ VOCÊ TÁ NO PÓDIO: *${['🥇', '🥈', '🥉'][meuLugarHall]} ${meuLugarHall + 1}º lugar* — só os 3 melhores entram!`
-                        : '👻 Ainda fora do pódio — só os *3 melhores jogadores* entram. Derruba mais Ômega!',
+                        ? `✨ VOCÊ TÁ NO PÓDIO: *${['🥇', '🥈', '🥉'][meuLugarHall]} ${meuLugarHall + 1}º lugar*!`
+                        : '👻 Ainda fora do pódio — derruba mais Ômega!',
+                      '---',
+                      '🏆 *PÓDIO — SÓ OS 3 MELHORES*',
+                      ...podioDepois.map((pp, i) => `${['🥇', '🥈', '🥉'][i]} @${String(pp.jid).split('@')[0]} · *${pp.pontos.toLocaleString('pt-BR')}* pts · Ω ${pp.omega} · 👑 ${pp.god}`),
                     ])].join('\n'),
                   [{ rotulo: '🏆 Hall da Fama', comando: 'halldafama' }, { rotulo: '👹 Missões dos guerreiros', comando: 'missoesguerreiros' }],
                   { mentions: [remetente], donos: [remetente, remetenteAlt] });
@@ -37696,7 +37889,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   molduraCartaoTime(exp.hall ? '💀🌌 𝐂𝐀𝐈𝐔 𝐍𝐎 𝐇𝐀𝐋𝐋' : '💀 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎 𝐃𝐄𝐑𝐑𝐎𝐓𝐀𝐃𝐀', [
                     `💀 Você caiu em ${exp.localNome}`,
                     `👹 *${exp.monstroNome}* · nível *${exp.monstroNivel}* venceu essa.`,
-                    exp.hall ? '🌌 O terror cósmico continua no Hall... pódio não é pra qualquer um.' : '👻 Acordou de volta no grupo, sem recrutar ninguém.',
+                    exp.hall ? '🌌 O terror cósmico continua no Hall...' : '👻 Acordou de volta no grupo, sem recrutar ninguém.',
+                    ...(exp.hall ? [
+                      `🎒 Tentativas hoje: ${barraProgressoTime(garantirHallJogador(eu).tentativas, MAX_TENTATIVAS_HALL_DIA, '🟥')}`,
+                      `Ω Vitórias: *${eu.hallVitoriasOmega}* · 👑 GOD: *${eu.hallVitoriasGod}* · 🏆 *${pontosHallJogador(eu).toLocaleString('pt-BR')}* pontos`,
+                      '🏆 Pódio não é pra qualquer um — evolui e volta!',
+                    ] : []),
                     ...(notaAsasExp ? ['---', notaAsasExp] : []),
                     '---',
                     `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'venceu', dadosFalaExp())}_`,
