@@ -19259,6 +19259,7 @@ async function iniciar() {
             || /^arcana [a-z0-9-]+$/.test(comandoBotao)
             || /^inventario( (categorias|tudo|item [a-z0-9-]+|(equipaveis|consumiveis|pets)( \d+)?))?$/.test(comandoBotao)
             || /^(equipar|usar|ativarpet|desativarpet) [a-z0-9-]+$/.test(comandoBotao)
+            || /^rolarclasse$/.test(comandoBotao)
             || /^arena (entrar|iniciar|cancelar|sair|acao (forte|rapido|atacar|defender)|alvo \d{1,2})$/.test(comandoBotao)
             || /^dupla (aceitar|recusar|cancelar|forte|rapido|atacar|defender|avancar|descansar|sair|investigar|deixar)$/.test(comandoBotao);
           if (comandoClicavelPermitido) {
@@ -20333,7 +20334,10 @@ async function iniciar() {
           limparAchado();
           salvarRpgAgora();
           const cD = CLASSES_RPG[rol.id];
-          await sock.sendMessage(chatId, { text: `🗑️ Você jogou fora ${cD.emoji} *${cD.nome}*. Sua classe atual continua a mesma. (O valor não volta.)` }, { quoted: msg }).catch(() => {});
+          // Botão pra roletar de novo sem digitar o comando (pedido do
+          // Lucas): o clique reemite #rolarclasse amarrado a quem jogou
+          // fora; o preço vai no texto/rótulo pra ninguém gastar sem ver.
+          await enviarBotoesEscolha(sock, chatId, msg, `🗑️ Você jogou fora ${cD.emoji} *${cD.nome}*. Sua classe atual continua a mesma. (O valor não volta.)\n\n🎲 Quer tentar de novo? Toca no botão — o próximo rolê custa *25.000 moedas*.`, [{ rotulo: '🎲 Rolar de novo 25k', comando: 'rolarclasse' }], { donos: [remetente, remetenteAlt] });
           return;
         } else if (escolha === 'ficar') {
           const cN = CLASSES_RPG[rol.id];
@@ -25246,7 +25250,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           carimbarRpg(jogR);
           if (idR === jogR.classe) {
             salvarRpgAgora();
-            await responder(`🎲 Veio a MESMA classe que você já usa: ${cR.emoji} *${cR.nome}*! Nada mudou — o valor não volta.\n\n${textoPityAposRole(rolR, jogR)}`);
+            await enviarBotoesEscolha(sock, chatId, msg, `🎲 Veio a MESMA classe que você já usa: ${cR.emoji} *${cR.nome}*! Nada mudou — o valor não volta.\n\n${textoPityAposRole(rolR, jogR)}\n\n🎲 Quer tentar de novo? Toca no botão — o próximo rolê custa *25.000 moedas*.`, [{ rotulo: '🎲 Rolar de novo 25k', comando: 'rolarclasse' }], { donos: [remetente, remetenteAlt] });
             return;
           }
           // Um só objeto pra rolagem: registro do jogador + as 2 chaves do mapa
@@ -31696,6 +31700,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🎲✨ *BOTÃO PRA ROLETAR DE NOVO!* Jogou a classe fora no #rolarclasse (ou veio a mesma que você já usa)? Agora aparece o botão *🎲 Rolar de novo 25k* — toca nele e rola outra vez sem digitar o comando de novo! O preço tá no botão pra ninguém gastar sem ver 👻' },
           { data: '2026-12-16', texto: '🖤💥 *HABILIDADE DO ESQUADRÃO MAIS FREQUENTE!* A habilidade temática dos bosses capturados do Necromante subiu de *22% pra 30% de proc por rodada* — um deles age por vez (fogo, gelo, medo, dreno, escudo...), mas agora aparece bem mais na luta! *Ergam-se!* 👻' },
           { data: '2026-12-16', texto: '🖤👑👑 *ESQUADRÃO DO NECROMANTE AGORA USA 5 BOSSES DE UMA VEZ!* Eram 3 ativos, agora são *5 bosses capturados lutando ao seu lado* ao mesmo tempo — ativa os novos com *#esquadrao ativar <nº/nome>* (quem já tinha 3 só chamar mais 2; boss novo capturado já entra ativo se tiver vaga). O dano do esquadrão sobe com retorno decrescente (teto *+11/rodada*) e a habilidade temática fica com *30% de proc de um deles* por rodada — exército maior, mas drena um pouquinho mais de mana. *Ergam-se, todos vocês!* 👻' },
           { data: '2026-12-16', texto: '🖤⚔️ *SOLDADOS DO NECROMANTE BUFFADOS contra monstros e chefes!* O dano deles agora *escala com o seu nível* (antes parava de crescer no nível 12, mas o HP do chefe não): no nível 60, com a Aura do Monarca, os soldados saem de *~31 pra ~88 de dano por rodada* — e a Aura agora entrega os *+30%* que a loja sempre prometeu! Vale no *#chefe*, nas *#ondas*, na *#masmorra* e na *#dupla*; no PvP/arena fica como estava, pra não quebrar o equilíbrio entre classes. *Ergam-se!* 👻' },
