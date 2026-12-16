@@ -195,7 +195,7 @@ export const CLASSES_RPG = {
   // sangramento que escala com o ATAQUE e cura proporcional ao que sangra.
   // É o counter desenhado pro Accelerator (sangramento interno ignora
   // reflexão/redução/escudo), mas fica abaixo dele em stats e no duelo.
-  carmilla: { nome: 'Carmilla, a Rainha Carmesim', emoji: '🦇', hp: 162, mana: 130, ataque: 23, defesa: 12, critico: 19, habilidade: 'Banquete de Sangue', hab: { tipo: 'sangramento', valor: 22, desc: 'A primeira vampira não morde pra matar de uma vez — ela abre a veia e deixa o banquete escorrer. Cada golpe próprio que acerta rasga o inimigo e deixa um SANGRAMENTO de 22% do seu ATAQUE por rodada, por 3 rodadas, acumulando até 3 vezes: quanto maior seu ataque (nível, arma, raça), mais ele sangra. E ela BEBE o que escorre: regenera 60% de todo o dano de sangramento que o inimigo sofre. Sangramento é interno — ignora escudo, redução e até a Reflexão de Vetores do Accelerator, que não tem vetor pra devolver no sangue que já tá vazando por dentro (teto de 8,5% do seu HP máximo de sangramento por rodada). O corpo dela ainda se desfaz em névoa de sangue: 10% de chance de desviar de qualquer ataque. Vale no chefe, nas ondas, no PvP e na arena.', extra: [{ tipo: 'esquiva', valor: 10 }] }, raridade: 'mitico' },
+  carmilla: { nome: 'Carmilla, a Rainha Carmesim', emoji: '🦇', hp: 162, mana: 130, ataque: 23, defesa: 12, critico: 19, habilidade: 'Banquete de Sangue', hab: { tipo: 'sangramento', valor: 22, desc: 'A primeira vampira não morde pra matar de uma vez — ela abre a veia e deixa o banquete escorrer. Cada golpe próprio que acerta rasga o inimigo e deixa um SANGRAMENTO de 22% do seu ATAQUE por rodada, por 3 rodadas, acumulando até 3 vezes: quanto maior seu ataque (nível, arma, raça), mais ele sangra. E ela BEBE o que escorre: regenera 60% de todo o dano de sangramento que o inimigo sofre. Sangramento é interno — ignora escudo, redução e até a Reflexão de Vetores do Accelerator, que não tem vetor pra devolver no sangue que já tá vazando por dentro (teto de 8,5% do seu HP máximo de sangramento por rodada). O corpo dela ainda se desfaz em névoa de sangue: 10% de chance de desviar de qualquer ataque. E quanto mais a luta dura, mais o sangue ferve: ela tem uma BARRA DE FÚRIA (0-100) que enche lutando — +18 atacando, +6 quando o sangramento drena, +8 quando ela apanha, +4 em crítico e +6 defendendo. Com a barra cheia ela abre a EXPANSÃO DE SANGUE — o domínio carmesim dela, igual expansão de domínio misturada com a Bankai de sangue da Unohana: por 3 rodadas o sangramento drena +40% (teto sobe pra 12% do HP máximo dela), ela bebe 90% do que escorre, o sangramento acumula até 4 vezes, o golpe dela causa +10% de dano e dentro do domínio não tem esquiva nem escudo que salve da veia aberta (acerto garantido do sangramento). Abrir o domínio cobra 15% da mana máxima dela e a barra zera — luta longa de verdade abre de novo. Vale no chefe, nas ondas/masmorra, na dupla, no PvP, na arena e no #bater do chefe mundial (lá o domínio dá +10% de dano no golpe).', extra: [{ tipo: 'esquiva', valor: 10 }, { tipo: 'furia-sangue', valor: 100 }] }, raridade: 'mitico' },
   // 💀 Classes de Skullgirls Mobile — New Meridian, parasitas vivos e o
   // Coração de Caveira que concede um desejo e transforma a dona na Skullgirl.
   // Marie mítica fica abaixo do Accelerator em tudo (sem reflexão/redução).
@@ -260,7 +260,9 @@ export const CLASSES_RPG = {
 // por rodada), asas-negras (Accelerator: +valor% de dano SÓ contra
 // chefe/monstro — PvE, não entra no PvP/arena), asas-brancas (Accelerator:
 // ao cair em luta, valor% de chance de reviver 1x por luta com 50% do HP —
-// motor em index.js, só com a habilidade ligada/mana ativa).
+// motor em index.js, só com a habilidade ligada/mana ativa),
+// furia-sangue (Carmilla: barra de fúria de valor pontos que enche lutando
+// e no máximo abre a Expansão de Sangue por 3 rodadas — motor em index.js).
 // Ids antigos de classe que viraram outra classe (migração sem perder
 // progressão): o Yuu de Charlotte virou o Ceifador Caolho (id 'ceifador').
 export const ALIAS_CLASSE_RPG = { 'charlotte-yuu': 'ceifador' };
@@ -293,7 +295,7 @@ export function bonusHabilidadeClasse(jogador, tipo) {
 // defesa), descansando/fonte na masmorra e vencendo onda/sala devolvem
 // um pedaço, e fora de luta a mana volta inteira em ~30 min
 // (regenerarRpg). Poção de Mana restaura 50 ou 30% da máxima (o maior).
-const PESOS_CUSTO_MANA = { dano: 0.38, esquiva: 0.70, reducao: 0.35, reflexao: 0.38, regen: 0.90, execucao: 0.20, sombras: 1.10, 'dominio-sombras': 0.18, plunder: 0.35, sangramento: 1.20, 'asas-negras': 0.20, 'asas-brancas': 0.06 };
+const PESOS_CUSTO_MANA = { dano: 0.38, esquiva: 0.70, reducao: 0.35, reflexao: 0.38, regen: 0.90, execucao: 0.20, sombras: 1.10, 'dominio-sombras': 0.18, plunder: 0.35, sangramento: 1.20, 'asas-negras': 0.20, 'asas-brancas': 0.06, 'furia-sangue': 0.05 };
 export function poderHabilidadeMana(jogador) {
   let poder = efeitosHabilidadeClasse(jogador)
     .reduce((soma, e) => soma + (PESOS_CUSTO_MANA[e.tipo] || 0) * (e.valor || 0), 0);
