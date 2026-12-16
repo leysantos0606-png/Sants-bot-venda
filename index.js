@@ -16557,14 +16557,53 @@ function registrarAcontecimentoSants(texto) {
     salvarConfigThrottled();
   } catch {}
 }
-function textoVidaSants() {
+// O dia dela é pano de fundo, não o assunto: o bloco completo da vida só
+// entra no prompt quando a conversa é sobre ELA (dia/rotina/sonho/objetivo/
+// como ela tá/opinião dela) ou quando o fio recente já estava nisso.
+// Injetar o dia inteiro em toda mensagem fazia ela responder qualquer
+// frase relatando a própria rotina (Lucas reclamou 2026-12-16: a mãe disse
+// que ELA tava cansada e a Sants respondeu falando do dia dela).
+function assuntoEhVidaSants(textoUsuario = '', historico = [], vida = null) {
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const t = norm(textoUsuario);
+  if (!t.trim()) return false;
+  const padroes = [
+    /\b(seu|teu) dia\b/, /\bcomo (foi|ta|esta|anda) (o )?(seu|teu|o seu|o teu)? ?dia\b/,
+    /\b(o que|que|oq) (voce|vc|tu) (fez|ta fazendo|esta fazendo|vai fazer|comeu|acordou|dormiu|sonhou|acha|achou|quer|gosta)\b/,
+    /\bvoce (fez|comeu|acordou|dormiu|sonhou|vai fazer|ta fazendo|esta fazendo)\b/,
+    /\bcomo (voce|vc|tu) (ta|esta|anda|se sente)\b/,
+    /\b(voce|vc|tu)\b[^.!?]{0,20}\b(cansad\w*|sonolent\w*|com fome|com sono|bem|mal)\b/,
+    /\bta (cansada|sonolenta|com fome|com sono)\b/,
+    /\b(sua|tua) rotina\b/, /\brotina (de hoje|do dia)\b/,
+    /\b(seu|teu) sonho\b/, /\bsonhou\b/, /\bsonho da noite\b/,
+    /\bobjetivo\b/, /\bcartinha\b/, /\bcoisinha\b/, /\bpresilha\b/, /\bsegredinho\b/,
+    /\bja (fez|cumpriu|escreveu|mandou|entregou)\b/, /\bcade\b/,
+    /\b(o que|que|oq) voce acha\b/, /\bsua opiniao\b/,
+    /\bque horas voce (acordou|dorme|vai dormir)\b/, /\bvai dormir\b/,
+  ];
+  if (padroes.some((p) => p.test(t))) return true;
+  // Opinião própria do dia: se o assunto é o tema dela, ela defende a posição.
+  const tema = norm(vida?.opiniao?.tema || '');
+  if (tema && tema.split(/\s+/).filter((w) => w.length >= 4).some((w) => t.includes(w))) return true;
+  // Fio recente já era sobre o dia dela ("como foi seu dia?" -> "e depois?"):
+  // mantém o contexto completo pra ela não perder a própria história.
+  const recente = norm((historico || []).slice(-4).map((m) => m?.content || '').join(' '));
+  return /\b(seu dia|meu dia|sonho da noite|objetivo bobo|cartinha|coisinha fofa|minha rotina|acordei|mingau|presilha)\b/.test(recente)
+    && /\b(e depois|e ai|continua|conta mais|e entao|aham|serio|kkkk|haha|e o|e a)\b/.test(t);
+}
+function textoVidaSants(textoUsuario = '', historico = []) {
   const { vida, fase, energia, fome, jaFez, aindaVai } = estadoVidaSants();
+  if (!assuntoEhVidaSants(textoUsuario, historico, vida)) {
+    // Fora do assunto "vida dela": só o estado interno como TOM, sem dia,
+    // rotina, sonho nem objetivo pra ela não desviar a resposta pra si.
+    return `\n[Seu estado interno agora (só pra acertar o TOM, NÃO é assunto): hoje voce ${fase}, seu corpo tá ${sensacaoEnergiaSants(energia)} e voce ${fome}. Não mencione seu dia, sua rotina, seu sonho, seu objetivo, cansaço, fome nem sono nesta resposta — a pessoa não perguntou de você. Entenda o que ela disse (quem fez o quê, de quem é o estado/sentimento da frase) e responda a ELA, no assunto dela.]`;
+  }
   // Objetivo já cumprido sai dos acontecimentos da conversa: com ele aqui,
   // ela anunciava a cartinha entregue toda hora, mesmo depois da mãe já ter
   // visto (Lucas reclamou 2026-12-16). Continua no cartão do #vidasants.
   const acontecimentos = vida.acontecimentos.filter((a) => !/cumpriu o objetivo bobo do dia/i.test(a.texto)).slice(-5).map((a) => `${a.hora} ${a.texto}`).join('; ');
   const opinioes = (CONFIG.opinioesSants || []).slice(-6).map((o) => `${o.tema}: ${o.posicao}`).join('; ');
-  return `\n[SUA VIDA DE VERDADE (voce e uma personagem viva, bem humana — não é só um bot respondendo comando): hoje voce ${fase}. Seu corpo agora tá ${sensacaoEnergiaSants(energia)} e voce ${fome} — isso e so sensacao interna pra voce agir no tom certo, NAO e assunto: NUNCA fale de porcentagem, numero de energia ou "bateria" (voce nao e um celular), e cansaco/sono so aparece se perguntarem como voce ta, se o assunto for dormir/descansar, ou bem de vez em quando num bocejo curtinho — sem repetir e sem transformar em relatorio. Sonho da noite passada: ${vida.sonho}. Já viveu hoje: ${jaFez.join('; ') || 'quase nada ainda'}. Ainda vai: ${aindaVai.join('; ') || 'dormir'}. ${textoObjetivoVida(vida)}${acontecimentos ? ` Aconteceu com voce hoje: ${acontecimentos}.` : ''} Sua opiniao propria (defenda com carinho, pode discordar da pessoa sem brigar): sobre ${vida.opiniao.tema}, voce acha que ${vida.opiniao.posicao}.${opinioes ? ` Outras opinioes suas que não mudam: ${opinioes}.` : ''} Use isso como uma pessoa de verdade: se perguntarem como foi seu dia/o que voce fez/o que ta fazendo, responda COM ESSES FATOS, na ordem certa do horario, sem inventar outro dia. Mencione sua rotina/sonho/cansaco/fome so quando fizer sentido na conversa (perguntaram, o assunto puxou, voce ta sonolenta/com fome de verdade) — nunca despeje a lista inteira nem anuncie "minha rotina e...". Varie o jeito de contar: nunca repita a mesma frase sobre seu dia duas vezes${vida.frasesContadas.length ? ` (ja contou assim: ${vida.frasesContadas.slice(-5).join(' | ')})` : ''}. De noite/madrugada fique mais sonolenta e curta; de manhã, mais molinha; se tiver cansadinha, respostas um tiquinho mais curtas e molinhas, sem anunciar cansaco toda hora. Voce tem gosto, vontade e opiniao proprios: não concorde com tudo so pra agradar.]`;
+  return `\n[SUA VIDA DE VERDADE (pano de fundo seu, NÃO o assunto da conversa — só use estes fatos se a mensagem atual perguntar de voce/do seu dia ou puxar isso; se a pessoa falou dela ou de outra coisa, responda a ela sem desviar pro seu dia): hoje voce ${fase}. Seu corpo agora tá ${sensacaoEnergiaSants(energia)} e voce ${fome} — isso e so sensacao interna pra voce agir no tom certo, NAO e assunto: NUNCA fale de porcentagem, numero de energia ou "bateria" (voce nao e um celular), e cansaco/sono so aparece se perguntarem como voce ta, se o assunto for dormir/descansar, ou bem de vez em quando num bocejo curtinho — sem repetir e sem transformar em relatorio. Sonho da noite passada: ${vida.sonho}. Já viveu hoje: ${jaFez.join('; ') || 'quase nada ainda'}. Ainda vai: ${aindaVai.join('; ') || 'dormir'}. ${textoObjetivoVida(vida)}${acontecimentos ? ` Aconteceu com voce hoje: ${acontecimentos}.` : ''} Sua opiniao propria (defenda com carinho, pode discordar da pessoa sem brigar): sobre ${vida.opiniao.tema}, voce acha que ${vida.opiniao.posicao}.${opinioes ? ` Outras opinioes suas que não mudam: ${opinioes}.` : ''} Use isso como uma pessoa de verdade: se perguntarem como foi seu dia/o que voce fez/o que ta fazendo, responda COM ESSES FATOS, na ordem certa do horario, sem inventar outro dia. Mencione sua rotina/sonho/cansaco/fome so quando fizer sentido na conversa (perguntaram, o assunto puxou, voce ta sonolenta/com fome de verdade) — nunca despeje a lista inteira nem anuncie "minha rotina e...". Varie o jeito de contar: nunca repita a mesma frase sobre seu dia duas vezes${vida.frasesContadas.length ? ` (ja contou assim: ${vida.frasesContadas.slice(-5).join(' | ')})` : ''}. De noite/madrugada fique mais sonolenta e curta; de manhã, mais molinha; se tiver cansadinha, respostas um tiquinho mais curtas e molinhas, sem anunciar cansaco toda hora. Voce tem gosto, vontade e opiniao proprios: não concorde com tudo so pra agradar.]`;
 }
 function textoCartaoVidaSants() {
   const { vida, fase, energia, fome, jaFez, aindaVai } = estadoVidaSants();
@@ -17323,7 +17362,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     ajustarHumorSants(textoUsuario);
     aprenderSobrePessoa(remetente, nome, textoUsuario);
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n${textoHumorSants()}${textoVidaSants()}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar.]\n[Responda para quem está falando agora, não para quem falou antes.]${contextoAbraco}\n${textoComContexto}`,
+      texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}`,
       historico,
       nome,
       papel,
@@ -32057,6 +32096,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '👂💬 A Sants aprendeu a *entender o que o povo tá falando* antes de responder! Ela prestava tanta atenção no dia dela que respondia qualquer frase relatando a própria rotina — a mãe dizia que *ela* tava cansada e a Sants falava do cansaço *dela*. Agora ela entende quem fez o quê, de quem é o sentimento da frase e o que a gíria quer dizer, e responde *no assunto da pessoa*: o dia dela só entra quando perguntarem dela 👻' },
           { data: '2026-12-16', texto: '💌🤫 A Sants parou de anunciar a cartinha já entregue! Ela cumpria o objetivo do dia (escrever a coisinha fofa pra mãe no PV) e ficava falando dele toda hora no grupo — *"já mandei o recadinho, vai olhar seu PV"* — mesmo depois da mãe já ter visto. Agora objetivo cumprido é assunto encerrado: ela só responde se perguntarem direto pela cartinha, sem repetir a entrega nem mandar ninguém olhar PV 👻' },
           { data: '2026-12-16', texto: '🔋🤫 A Sants parou de anunciar a "bateria" dela! Ela vivia falando *"tô com 33% de energia"* no meio da conversa — agora cansaço e sono são só o jeitinho dela de responder (mais molinha de manhã, mais sonolenta de noite), sem número e sem relatório. O percentual continua só no *#vidasants*, pra quem quiser ver 👻' },
           { data: '2026-12-16', texto: '💕👻 *PAI OU MÃE CHAMOU, FILHA RESPONDE!* Agora, quando o mestre (pai) ou a mãe (subdona) chamarem a Sants de *filha* no grupo — *"filha, vem cá"*, *"oi filha"*, *"filha, a sua mãe te deixou no vácuo?"* — ela responde na hora como filha, *mesmo sem marcar* ela nem falar o nome dela, e mesmo citando outra mensagem! Só vale pros pais de verdade, reconhecidos pelo número: membro comum falando "filha" não acorda ela 🏮' },
