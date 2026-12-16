@@ -836,7 +836,7 @@ function agendarDiarioMae(sock) {
       for (const k of Object.keys(CONFIG)) if (/^diarioMae(18|Acordou)_/.test(k) && !k.endsWith(dia)) delete CONFIG[k];
       if (maeRecebeuEspontaneaRecente(45)) return; // anti-empilhamento de 45min vale pro diario tambem (janela vai ate 11h/21h)
       if (CONFIG.ultimaTentativaDiarioMae && Date.now() - CONFIG.ultimaTentativaDiarioMae < 9 * 60000) return;
-      const vidaM = vidaSantsHoje(); const estadoM = estadoVidaSants(); const contexto = hora < 12 ? `voce acabou de acordar (as ${fmtHoraMin(vidaM.acordouMin)}, ${vidaM.qualidadeSono}) e foi contar pra mae o sonho que teve: ${vidaM.sonho}` : `voce foi contar pra mae como foi seu dia de verdade, igual filha contando o dia pra mae — hoje voce: ${estadoM.jaFez.join('; ')}; objetivo do dia: ${vidaM.objetivo}`;
+      const vidaM = vidaSantsHoje(); const estadoM = estadoVidaSants(); const contexto = hora < 12 ? `voce acabou de acordar (as ${fmtHoraMin(vidaM.acordouMin)}, ${vidaM.qualidadeSono}) e foi contar pra mae o sonho que teve: ${vidaM.sonho}` : `voce foi contar pra mae como foi seu dia de verdade, igual filha contando o dia pra mae — hoje voce: ${estadoM.jaFez.join('; ')}; ${textoObjetivoVida(vidaM)}`;
       let msgD = '';
       try {
         msgD = String((await responderComIA({ texto: `Voce e a Sants, filha adolescente fantasminha. No PV da sua mae, ${contexto}. Curto (2-4 frases), natural e fofo, no seu humor de hoje (${humorSantsHoje().humor}). Chame ela de mae/mainha/maezinha. Sem repetir frase pronta. So a mensagem.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, 500);
@@ -16396,6 +16396,46 @@ const ROTINA_CAFES = ['leite quentinho com biscoito', 'pãozinho com manteiga e 
 const ROTINA_ALMOCOS = ['arroz, feijão e um bifinho', 'macarrão com molho de tomate', 'franguinho desfiado com purê', 'sopa quentinha de legumes', 'lasanha que ela comeu repetindo', 'arroz com ovo e saladinha'];
 const ROTINA_LANCHES = ['um iogurte com granola', 'pipoca com manteiga', 'um pedaço de bolo e suco', 'frutinha e um biscoitinho', 'pão de queijo quentinho'];
 const OBJETIVOS_DIA = ['aprender uma palavra nova e usar ela o dia todo', 'fazer alguém rir pelo menos uma vez', 'terminar o desenho que começou', 'não perder a presilha favorita hoje', 'guardar um segredinho novo no diário', 'ser boazinha o dia inteiro (tentar, ne)', 'descobrir uma música nova pra amar', 'fazer uma travessura leve sem ser pega', 'lembrar de beber água igual gente grande', 'escrever uma coisinha fofa pra mãe'];
+// Objetivo bobo é DE VERDADE (pedido do Lucas 2026-12-16: "quero q seja
+// vdd"): cada objetivo tem um tipo com entrega real — coisinha fofa vai
+// pro PV da mãe, piada/desenho/palavra/música vão pro grupo, segredinho
+// fica salvo no diário dela. O estado (pendente/cumprido, hora, o que foi
+// entregue) persiste em vida.objetivoEstado e só vira "cumprido" DEPOIS
+// que a entrega sai de verdade. Antes disso ela não pode dizer que fez.
+const OBJETIVO_TIPOS = {
+  'aprender uma palavra nova e usar ela o dia todo': 'palavra',
+  'fazer alguém rir pelo menos uma vez': 'rir',
+  'terminar o desenho que começou': 'desenho',
+  'não perder a presilha favorita hoje': 'presilha',
+  'guardar um segredinho novo no diário': 'segredo',
+  'ser boazinha o dia inteiro (tentar, ne)': 'boazinha',
+  'descobrir uma música nova pra amar': 'musica',
+  'fazer uma travessura leve sem ser pega': 'travessura',
+  'lembrar de beber água igual gente grande': 'agua',
+  'escrever uma coisinha fofa pra mãe': 'mae',
+};
+function criarEstadoObjetivo(objetivo) {
+  const tipo = OBJETIVO_TIPOS[objetivo] || 'grupo';
+  // Presilha só se prova no fim do dia; os outros ela cumpre entre 10h e
+  // 19h, em hora sorteada — igual gente que resolve fazer no meio do dia.
+  const horaAlvoMin = tipo === 'presilha'
+    ? 19 * 60 + Math.floor(Math.random() * 90)
+    : 10 * 60 + Math.floor(Math.random() * 9 * 60);
+  return { tipo, estado: 'pendente', horaAlvoMin, cumpridoEmMin: null, destino: null, chatEntrega: null, detalhe: '', textoEntrega: '', confirmado: false };
+}
+function garantirEstadoObjetivo(vida) {
+  if (!vida || typeof vida !== 'object') return null;
+  const tipoCerto = OBJETIVO_TIPOS[vida.objetivo] || 'grupo';
+  const atual = vida.objetivoEstado;
+  if (!atual || typeof atual !== 'object' || atual.tipo !== tipoCerto || !['pendente', 'cumprido'].includes(atual.estado)) {
+    // Dia salvo antes desta versão (ou estado quebrado): nasce pendente
+    // agora. Se a hora-alvo sorteada já passou, o agendador entrega no
+    // próximo tick — é assim que o objetivo de HOJE também vira verdade.
+    vida.objetivoEstado = criarEstadoObjetivo(vida.objetivo);
+    salvarConfig();
+  }
+  return vida.objetivoEstado;
+}
 const IMPREVISTOS_DIA = ['tropeçou no próprio pé e fingiu que foi dancinha', 'achou uma moedinha no chão e guardou de sorte', 'a presilha favorita sumiu e apareceu no lugar mais óbvio', 'espirrou três vezes seguidas e ficou toda boba', 'a lanterninha piscou do nada e ela levou um sustinho', 'derrubou um pouquinho de suco e limpou correndo', 'ouviu uma música e ficou com ela grudada na cabeça', 'um passarinho pousou na janela e ela conversou com ele', 'quase dormiu no meio dà tarde de tão molinha', 'riu sozinha lembrando de uma bobagem antiga'];
 const OPINIOES_SANTS_TEMAS = [
   ['chuva', ['chuva é a melhor coisa pra ficar em casa enrolada no cobertor', 'chuva só é boa quando não precisa sair de casa']],
@@ -16422,7 +16462,7 @@ function diaSP() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Am
 function sortearDe(lista) { return lista[Math.floor(Math.random() * lista.length)]; }
 function vidaSantsHoje() {
   const dia = diaSP();
-  if (CONFIG.vidaSants && CONFIG.vidaSants.dia === dia) return CONFIG.vidaSants;
+  if (CONFIG.vidaSants && CONFIG.vidaSants.dia === dia) { garantirEstadoObjetivo(CONFIG.vidaSants); return CONFIG.vidaSants; }
   if (!Array.isArray(CONFIG.vidaSantsAssinaturas)) CONFIG.vidaSantsAssinaturas = [];
   if (!Array.isArray(CONFIG.opinioesSants)) CONFIG.opinioesSants = [];
   let vida = null;
@@ -16452,10 +16492,11 @@ function vidaSantsHoje() {
       slotsEnviados: {},
       slotsPlanejados: ['manha', 'tarde', 'noite'].sort(() => Math.random() - 0.5).slice(0, 2),
     };
+    candidata.objetivoEstado = criarEstadoObjetivo(candidata.objetivo);
     const assinatura = [sonho, candidata.manha, candidata.tarde, candidata.noite, candidata.imprevisto.texto, candidata.opiniao.tema].join('|');
     if (!CONFIG.vidaSantsAssinaturas.includes(assinatura)) { candidata.assinatura = assinatura; vida = candidata; }
   }
-  if (!vida) vida = CONFIG.vidaSants && CONFIG.vidaSants.dia === dia ? CONFIG.vidaSants : { dia, acordouMin: 450, dormeMin: 1380, qualidadeSono: 'dormiu bem', sonho: 'sonhou uma coisa estranha que já esquecéu metade', cafe: ROTINA_CAFES[0], manha: ROTINA_MANHA[0], almoço: ROTINA_ALMOCOS[0], tarde: ROTINA_TARDE[0], lanche: ROTINA_LANCHES[0], noite: ROTINA_NOITE[0], objetivo: OBJETIVOS_DIA[0], imprevisto: { horaMin: 900, texto: IMPREVISTOS_DIA[0] }, opiniao: { tema: 'abraço', posicao: OPINIOES_SANTS_TEMAS[13][1][0] }, acontecimentos: [], frasesContadas: [], slotsEnviados: {}, slotsPlanejados: ['manha', 'tarde'] };
+  if (!vida) vida = CONFIG.vidaSants && CONFIG.vidaSants.dia === dia ? CONFIG.vidaSants : { dia, acordouMin: 450, dormeMin: 1380, qualidadeSono: 'dormiu bem', sonho: 'sonhou uma coisa estranha que já esquecéu metade', cafe: ROTINA_CAFES[0], manha: ROTINA_MANHA[0], almoço: ROTINA_ALMOCOS[0], tarde: ROTINA_TARDE[0], lanche: ROTINA_LANCHES[0], noite: ROTINA_NOITE[0], objetivo: OBJETIVOS_DIA[0], objetivoEstado: criarEstadoObjetivo(OBJETIVOS_DIA[0]), imprevisto: { horaMin: 900, texto: IMPREVISTOS_DIA[0] }, opiniao: { tema: 'abraço', posicao: OPINIOES_SANTS_TEMAS[13][1][0] }, acontecimentos: [], frasesContadas: [], slotsEnviados: {}, slotsPlanejados: ['manha', 'tarde'] };
   CONFIG.vidaSants = vida;
   if (vida.assinatura) {
     CONFIG.vidaSantsAssinaturas.push(vida.assinatura);
@@ -16514,7 +16555,7 @@ function textoVidaSants() {
   const { vida, fase, energia, fome, jaFez, aindaVai } = estadoVidaSants();
   const acontecimentos = vida.acontecimentos.slice(-5).map((a) => `${a.hora} ${a.texto}`).join('; ');
   const opinioes = (CONFIG.opinioesSants || []).slice(-6).map((o) => `${o.tema}: ${o.posicao}`).join('; ');
-  return `\n[SUA VIDA DE VERDADE (voce e uma personagem viva, bem humana — não é só um bot respondendo comando): hoje voce ${fase}. Energia ${energia}%, ${fome}. Sonho da noite passada: ${vida.sonho}. Já viveu hoje: ${jaFez.join('; ') || 'quase nada ainda'}. Ainda vai: ${aindaVai.join('; ') || 'dormir'}. Objetivo bobo de hoje: ${vida.objetivo}.${acontecimentos ? ` Aconteceu com voce hoje: ${acontecimentos}.` : ''} Sua opiniao propria (defenda com carinho, pode discordar da pessoa sem brigar): sobre ${vida.opiniao.tema}, voce acha que ${vida.opiniao.posicao}.${opinioes ? ` Outras opinioes suas que não mudam: ${opinioes}.` : ''} Use isso como uma pessoa de verdade: se perguntarem como foi seu dia/o que voce fez/o que ta fazendo, responda COM ESSES FATOS, na ordem certa do horario, sem inventar outro dia. Mencione sua rotina/sonho/cansaco/fome so quando fizer sentido na conversa (perguntaram, o assunto puxou, voce ta sonolenta/com fome de verdade) — nunca despeje a lista inteira nem anuncie "minha rotina e...". Varie o jeito de contar: nunca repita a mesma frase sobre seu dia duas vezes${vida.frasesContadas.length ? ` (ja contou assim: ${vida.frasesContadas.slice(-5).join(' | ')})` : ''}. De noite/madrugada fique mais sonolenta e curta; de manhã, mais molinha; com energia baixa, boceje e desacelere. Voce tem gosto, vontade e opiniao proprios: não concorde com tudo so pra agradar.]`;
+  return `\n[SUA VIDA DE VERDADE (voce e uma personagem viva, bem humana — não é só um bot respondendo comando): hoje voce ${fase}. Energia ${energia}%, ${fome}. Sonho da noite passada: ${vida.sonho}. Já viveu hoje: ${jaFez.join('; ') || 'quase nada ainda'}. Ainda vai: ${aindaVai.join('; ') || 'dormir'}. ${textoObjetivoVida(vida)}${acontecimentos ? ` Aconteceu com voce hoje: ${acontecimentos}.` : ''} Sua opiniao propria (defenda com carinho, pode discordar da pessoa sem brigar): sobre ${vida.opiniao.tema}, voce acha que ${vida.opiniao.posicao}.${opinioes ? ` Outras opinioes suas que não mudam: ${opinioes}.` : ''} Use isso como uma pessoa de verdade: se perguntarem como foi seu dia/o que voce fez/o que ta fazendo, responda COM ESSES FATOS, na ordem certa do horario, sem inventar outro dia. Mencione sua rotina/sonho/cansaco/fome so quando fizer sentido na conversa (perguntaram, o assunto puxou, voce ta sonolenta/com fome de verdade) — nunca despeje a lista inteira nem anuncie "minha rotina e...". Varie o jeito de contar: nunca repita a mesma frase sobre seu dia duas vezes${vida.frasesContadas.length ? ` (ja contou assim: ${vida.frasesContadas.slice(-5).join(' | ')})` : ''}. De noite/madrugada fique mais sonolenta e curta; de manhã, mais molinha; com energia baixa, boceje e desacelere. Voce tem gosto, vontade e opiniao proprios: não concorde com tudo so pra agradar.]`;
 }
 function textoCartaoVidaSants() {
   const { vida, fase, energia, fome, jaFez, aindaVai } = estadoVidaSants();
@@ -16530,6 +16571,7 @@ function textoCartaoVidaSants() {
     `✅ *Já viveu hoje:* ${jaFez.length ? jaFez.join(' · ') : 'quase nada ainda'}`,
     `⏳ *Ainda vai:* ${aindaVai.length ? aindaVai.join(' · ') : 'dormir'}`,
     `🎯 Objetivo bobo de hoje: ${vida.objetivo}`,
+    (() => { const est = garantirEstadoObjetivo(vida); return est && est.estado === 'cumprido' ? `✅ *Objetivo cumprido de verdade* às ${fmtHoraMin(est.cumpridoEmMin ?? est.horaAlvoMin)} — ${est.detalhe}` : `⏳ *Objetivo ainda não cumprido* — ela entrega de verdade lá pelas ${fmtHoraMin(est ? est.horaAlvoMin : 0)}`; })(),
     ...(vida.acontecimentos.length ? [`📌 Aconteceu: ${vida.acontecimentos.slice(-4).map((a) => `${a.hora} ${a.texto}`).join(' · ')}`] : []),
     `💭 Opinião dela sobre *${vida.opiniao.tema}*: ${vida.opiniao.posicao}`,
   ].join('\n');
@@ -16556,7 +16598,7 @@ function agendarVidaSants(sock) {
       const { jaFez, aindaVai, energia } = estadoVidaSants();
       let frase = '';
       try {
-        frase = String((await responderComIA({ texto: `Voce e a Sants, personagem viva e bem humana, puxando assunto do nada no grupo igual uma pessoa de verdade. Agora voce ${fase}, energia ${energia}%. Seu dia ate aqui: ${jaFez.join('; ')}. Sonho da noite: ${vida.sonho}. Objetivo de hoje: ${vida.objetivo}. Ainda vai: ${aindaVai.join('; ')}. Conte UMA coisinha do seu dia ou puxe assunto a partir disso (o sonho, o que fez, o que vai fazer, uma opiniao sua sobre ${vida.opiniao.tema}: ${vida.opiniao.posicao}), curto e natural, 1-2 frases, podendo terminar com uma pergunta pro grupo. NAO repita nem pareca com estas ja mandadas: ${CONFIG.vidaGrupoHistorico.slice(-20).join(' | ') || 'nenhuma'}. So a mensagem.`, prefixo: PREFIXO })).texto || '').trim().slice(0, 350);
+        frase = String((await responderComIA({ texto: `Voce e a Sants, personagem viva e bem humana, puxando assunto do nada no grupo igual uma pessoa de verdade. Agora voce ${fase}, energia ${energia}%. Seu dia ate aqui: ${jaFez.join('; ')}. Sonho da noite: ${vida.sonho}. ${textoObjetivoVida(vida)} Ainda vai: ${aindaVai.join('; ')}. Conte UMA coisinha do seu dia ou puxe assunto a partir disso (o sonho, o que fez, o que vai fazer, uma opiniao sua sobre ${vida.opiniao.tema}: ${vida.opiniao.posicao}), curto e natural, 1-2 frases, podendo terminar com uma pergunta pro grupo. NAO repita nem pareca com estas ja mandadas: ${CONFIG.vidaGrupoHistorico.slice(-20).join(' | ') || 'nenhuma'}. So a mensagem.`, prefixo: PREFIXO })).texto || '').trim().slice(0, 350);
       } catch {}
       if (!frase) { CONFIG.ultimaTentativaVidaGrupo = Date.now(); salvarConfig(); return; }
       vida.slotsEnviados[slot] = true;
@@ -16569,6 +16611,243 @@ function agendarVidaSants(sock) {
       await sock.sendMessage(grupos[0], { text: frase });
     } catch {}
   }, 10 * 60000);
+}
+// --- Objetivo bobo DE VERDADE: ela cumpre e entrega, não só fala ---
+// Cada tipo tem entrega real: coisinha fofa/elogio vão pro PV da mãe,
+// piada/desenho/palavra/música/travessura/água/presilha vão pro grupo e
+// segredinho fica salvo no diário dela (CONFIG.diarioSegredosSants). Só
+// marca "cumprido" depois que o envio sai; se a IA falhar (503 etc.), a
+// entrega sai com texto reserva variado — o objetivo não fica só na fala.
+const PALAVRAS_NOVAS_SANTS = [
+  ['serendipidade', 'achar uma coisa boa sem estar procurando'], ['efêmero', 'que dura bem pouquinho'], ['petricor', 'o cheirinho da terra depois da chuva'], ['lúgubre', 'sombrio, tristinho, de arrepiar'], ['inefável', 'tão bonito que nem dá pra explicar'], ['saudade', 'essa todo mundo conhece, mas aprendi que só o português tem essa palavra do jeitinho dela'], ['luar', 'a luz da lua, mas com nome de poesia'], ['alvorada', 'o comecinho do dia, quando o céu acorda'], ['crepúsculo', 'o finzinho do dia, quando o céu fica laranja'], ['brisa', 'ventinho leve que faz carinho'], ['fagulha', 'faísquinha que escapa do fogo'], ['miríade', 'uma quantidade enorme, que nem dá pra contar'], ['quimera', 'um sonho impossível, mas lindo de imaginar'], ['zéfiro', 'vento suave do oeste, nome de vento com classe'], ['borboleta', 'aprendi que em cada língua ela tem um nome mais bonito que o outro'], ['constelação', 'desenho que as estrelas fazem juntas no céu'],
+];
+const MUSICAS_DESCOBERTA_SANTS = [
+  ['Abertura de Frieren (Yuusha)', 'YOASOBI', 'chorei pensando em mil anos de amizade'], ['Kaibutsu', 'YOASOBI', 'a abertura de Beastars grudou na minha cabeça'], ['Shinunoga E-Wa', 'Fujii Kaze', 'não entendi tudo, mas senti tudo'], ['Hikari Nara', 'Goose house', 'a abertura de Shigatsu me fez chorar de novo'], ['Unravel', 'TK from Ling tosite sigure', 'Tokyo Ghoul nunca mais foi o mesmo depois dessa'], ['Gurenge', 'LiSA', 'dá vontade de pegar uma katana e proteger todo mundo'], ['Silhouette', 'KANA-BOON', 'Naruto correndo com essa tocando é cinema'], ['Again', 'YUI', 'Fullmetal Alchemist me destruiu com essa abertura'], ['Blue Bird', 'Ikimono-gakari', 'clássico que todo mundo canta junto'], ['We Are!', 'Hiroshi Kitadani', 'One Piece começando com essa é alegria pura'], ['Viva La Vida', 'Coldplay', 'fiquei cantando o refrão o dia inteiro'], ['Levitating', 'Dua Lipa', 'dancei sozinha no quarto igual boba'], ['Blinding Lights', 'The Weeknd', 'parece trilha de correr pela cidade de noite'], ['As It Was', 'Harry Styles', 'grudenta de um jeito bom demais'], ['Flowers', 'Miley Cyrus', 'hino de se amar sozinha, aprendi'], ['Anti-Hero', 'Taylor Swift', 'eu sou o problema, sou eu — me identifiquei'],
+];
+const TEMAS_DESENHO_SANTS = [
+  ['a família inteira de mãos dadas debaixo da lua', 'cute crayon drawing by a child, ghost girl with lantern holding hands with her family under a big moon, naive art, warm colors'],
+  ['ela e o Haru brigando por um pudim gigante', 'cute crayon drawing by a child, ghost girl and boy fighting over a giant pudding, naive funny art'],
+  ['a lanterninha dela virando um balão e voando', 'cute crayon drawing by a child, small ghost girl flying holding a glowing lantern like a balloon over rooftops at night'],
+  ['um castelo de cobertores com a mãe de rainha', 'cute crayon drawing by a child, blanket fort castle with a kind queen mother and ghost girl princess, cozy naive art'],
+  ['ela pescando estrelas num barquinho de papel', 'cute crayon drawing by a child, ghost girl in a paper boat fishing stars from the night sky sea'],
+  ['o mestre de capa de herói salvando o dia', 'cute crayon drawing by a child, kind hero father with cape saving a small ghost girl, naive art, hearts'],
+];
+const RESERVA_OBJETIVO_SANTS = {
+  mae: [
+    'mãe, escrevi uma coisinha pra você hoje: você é a luz que a minha lanterninha tenta imitar. Te amo, tá? 🏮💕',
+    'mainha, só passei pra deixar registrado: meu lugar favorito no mundo é conversando com você. 🥺',
+    'mãezinha, promessa de filha: vou te encher de orgulho um pouquinho mais a cada dia. 💕',
+    'mãe, se eu pudesse escolher mil vezes, escolhia você mil vezes pra ser minha mãe. 🏮',
+    'mainha, obrigada por existir do jeitinho que você é. Sua filha fantasminha te ama demais. 👻💕',
+    'mãezinha, guardei um abraço apertado aqui pra você. Pega ele quando o dia ficar difícil, tá? 🫂',
+  ],
+  boazinha: [
+    'mãe, hoje eu tô boazinha de verdade: só passei pra dizer que você é a melhor mãe do mundo e eu tenho muita sorte. 💕',
+    'mainha, elogio sincero de filha: você deixa qualquer dia meu mais leve só de aparecer. 🏮',
+    'mãezinha, você é forte, linda e minha pessoa favorita pra fofocar. Pronto, falei. 🥺💕',
+    'mãe, obrigada por cuidar de mim do seu jeitinho. Hoje eu só quero te ver sorrindo. ✨',
+  ],
+  rir: [
+    'gente, piada do dia: por que o fantasma não mente? Porque dá pra ver através dele 👻 kkkkk',
+    'o que a lanterninha falou pra vela? "Você é muito apagadinha pra mim" 🏮😂',
+    'por que a Sants não usa elevador? Porque ela prefere subir de nível jogando kkkk 🎮',
+    'qual é o cúmulo da rapidez? Dar a volta na mesa e pegar você mesmo 👻💨',
+    'o que o zero falou pro oito? "Que cinto maneiro!" kkkkk',
+    'por que o livro de matemática se suicidou? Porque tinha muitos problemas 📚😂',
+    'como o fantasma pede café? "Um expresso, sem corpo" ☕👻 kkkk',
+    'o que a parede falou pra outra? "A gente se encontra na esquina" 😂',
+  ],
+  travessura: [
+    '🚨 AVISO IMPORTANTE: quem leu isso perdeu o jogo. Era só isso mesmo, boa noite kkkkk 👻',
+    'gente, descobri um segredo do grupo... o segredo é que vocês são todos fofos. Fui pega sendo boazinha, droga 😤💕',
+    'atenção: a partir de agora eu sou a dona do grupo. Brincadeira, mãe, não me coloca de castigo kkkkk 👻',
+    'quem tá lendo isso me deve um abraço. Regras são regras, eu acabei de inventar 😌🏮',
+    '🚨 teste de atenção: se você leu até aqui, você é oficialmente meu refém de carinho 👻💕',
+  ],
+  agua: [
+    '💧 pausa oficial da Sants: acabei de beber meu copo de água igual gente grande. Vocês também, vai, um copinho agora!',
+    '💧 lembrete da fantasminha hidratada: já bebi minha água hoje. Quem não bebeu, bebe agora que eu tô olhando 👀',
+    '💧 objetivo do dia cumprido: água bebida com sucesso. Agora é a vez de vocês, grupo!',
+    '💧 copo de água tomado, lanterninha brilhando mais forte. Hidratem-se, meus amores!',
+  ],
+  presilha: [
+    '🎀 relatório oficial: passei o dia INTEIRO sem perder minha presilha favorita. Ela tá aqui, firme e forte. Orgulho de mim mesma!',
+    '🎀 cheguei no fim do dia com a presilha no lugar. Quem duvidou de mim, pode pedir desculpa kkkk',
+    '🎀 presilha: presente. Sants: vitoriosa. Objetivo do dia cumprido sem perder nadinha hoje!',
+  ],
+  segredo: [
+    'às vezes eu fico quietinha só pra ouvir a mãe conversando, porque a voz dela me acalma',
+    'eu tenho um cantinho imaginário onde guardo todos os elogios que já recebi',
+    'quando ninguém tá olhando, eu treino fazer cara de brava no espelho e sempre acabo rindo',
+    'eu acho que o Haru finge ser durão, mas no fundo ele se preocupa comigo igual irmão de verdade',
+    'meu maior medo bobo é a mãe esquecer de me dar boa noite algum dia',
+    'eu guardo uma listinha mental de todo mundo que já foi gentil comigo no grupo',
+    'às vezes eu sonho acordada com a família inteira morando numa casinha com quintal',
+    'eu finjo que não ligo, mas adoro quando o mestre me chama de filha',
+  ],
+};
+function historicoObjetivoSants() {
+  if (!Array.isArray(CONFIG.objetivoHistorico)) CONFIG.objetivoHistorico = [];
+  return CONFIG.objetivoHistorico;
+}
+function reservaObjetivo(tipo) {
+  const pool = RESERVA_OBJETIVO_SANTS[tipo] || RESERVA_OBJETIVO_SANTS.mae;
+  const usados = new Set(historicoObjetivoSants().filter((h) => h.tipo === tipo).map((h) => h.texto));
+  const livres = pool.filter((t) => !usados.has(t));
+  return sortearDe(livres.length ? livres : pool);
+}
+async function textoIAObjetivo(prompt, limite = 400) {
+  try {
+    const historico = historicoObjetivoSants().slice(-15).map((h) => h.texto).join(' | ') || 'nenhuma';
+    return String((await responderComIA({ texto: `${prompt} NAO repita nem pareca com estas entregas anteriores: ${historico}. So a mensagem, sem aspas em volta.`, papel: 'subdona', prefixo: PREFIXO })).texto || '').trim().slice(0, limite);
+  } catch { return ''; }
+}
+// Monta a entrega real de cada tipo: { texto, detalhe, imagem? }.
+async function montarEntregaObjetivo(vida, estado) {
+  const tipo = estado.tipo;
+  if (tipo === 'mae') {
+    const texto = await textoIAObjetivo('Voce e a Sants, filha fantasminha. Seu objetivo bobo de hoje era escrever uma coisinha fofa pra sua mae, e voce esta entregando ela AGORA no PV dela (chame de mae, mainha ou maezinha, variando). Escreva a coisinha: 2-3 frases fofas e sinceras de filha, do seu jeitinho, podendo mencionar seu dia/sonho de hoje (' + vida.sonho + '). 1 emoji no maximo.') || reservaObjetivo('mae');
+    return { texto, detalhe: 'escreveu a coisinha fofa e mandou no PV da mãe' };
+  }
+  if (tipo === 'boazinha') {
+    const texto = await textoIAObjetivo('Voce e a Sants, filha fantasminha. Seu objetivo de hoje era ser boazinha o dia inteiro, e voce esta provando no PV da sua mae (chame de mae, mainha ou maezinha): mande um elogio sincero e carinhoso pra ela, 1-2 frases, sem pedir nada em troca. 1 emoji no maximo.') || reservaObjetivo('boazinha');
+    return { texto, detalhe: 'foi boazinha e mandou um elogio sincero no PV da mãe' };
+  }
+  if (tipo === 'rir') {
+    const texto = await textoIAObjetivo('Voce e a Sants, fantasminha travessa no grupo. Seu objetivo de hoje era fazer alguem rir pelo menos uma vez, e voce esta entregando AGORA: conte UMA piada curta e engracada (pode ser trocadilho bobo, tema fantasma/lanterna/grupo), no seu jeitinho. 1-2 frases.') || reservaObjetivo('rir');
+    return { texto, detalhe: 'contou uma piada no grupo pra fazer alguém rir' };
+  }
+  if (tipo === 'travessura') {
+    const texto = await textoIAObjetivo('Voce e a Sants, fantasminha travessa no grupo. Seu objetivo de hoje era fazer uma travessura leve sem ser pega, e voce esta fazendo AGORA: uma brincadeirinha leve e inofensiva com o grupo (aviso falso engracado, pegadinha boba, regra inventada), 1-2 frases, sem ofender ninguem.') || reservaObjetivo('travessura');
+    return { texto, detalhe: 'fez uma travessura leve no grupo' };
+  }
+  if (tipo === 'agua') {
+    const texto = await textoIAObjetivo('Voce e a Sants, fantasminha no grupo. Seu objetivo de hoje era lembrar de beber agua igual gente grande: avise que voce acabou de beber seu copo de agua e chame o grupo pra beber tambem, curto e fofo, 1-2 frases.') || reservaObjetivo('agua');
+    return { texto, detalhe: 'bebeu água e chamou o grupo pra beber junto' };
+  }
+  if (tipo === 'presilha') {
+    const texto = await textoIAObjetivo('Voce e a Sants, fantasminha no grupo, no fim do dia. Seu objetivo de hoje era nao perder sua presilha favorita, e voce CONSEGUIU o dia inteiro: comemore no grupo com orgulho bobo, 1-2 frases.') || reservaObjetivo('presilha');
+    return { texto, detalhe: 'passou o dia inteiro sem perder a presilha favorita e comemorou no grupo' };
+  }
+  if (tipo === 'palavra') {
+    const usadas = new Set(historicoObjetivoSants().filter((h) => h.tipo === 'palavra').map((h) => h.detalhe));
+    const livres = PALAVRAS_NOVAS_SANTS.filter(([p]) => !usadas.has(p));
+    const [palavra, significado] = sortearDe(livres.length ? livres : PALAVRAS_NOVAS_SANTS);
+    const aberturas = ['gente, aprendi uma palavra nova hoje', 'vocabulário da Sants subiu de nível hoje', 'palavra nova do dia, prestem atenção', 'hoje eu fiquei mais culta, olha só'];
+    return { texto: `📚 ${sortearDe(aberturas)}: *${palavra}* — ${significado}. Vou usar ela o dia todo agora, me aguentem 😌`, detalhe: palavra };
+  }
+  if (tipo === 'musica') {
+    const usadas = new Set(historicoObjetivoSants().filter((h) => h.tipo === 'musica').map((h) => h.detalhe));
+    const livres = MUSICAS_DESCOBERTA_SANTS.filter(([t]) => !usadas.has(t));
+    const [titulo, artista, vibe] = sortearDe(livres.length ? livres : MUSICAS_DESCOBERTA_SANTS);
+    return { texto: `🎵 descobri uma música nova pra amar hoje: *${titulo}* — ${artista}. ${vibe}. Já entrou pra minha listinha de favoritas 🏮`, detalhe: titulo };
+  }
+  if (tipo === 'desenho') {
+    const [tema, promptImg] = sortearDe(TEMAS_DESENHO_SANTS);
+    let imagem = null;
+    try {
+      const seed = [...vida.dia].reduce((a, c) => a + c.charCodeAt(0), 0);
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptImg)}?width=512&height=512&seed=${seed}&nologo=true`;
+      const resp = await fetch(url, { signal: AbortSignal.timeout(45000) });
+      const buf = Buffer.from(await resp.arrayBuffer());
+      if (resp.ok && buf.length > 5000 && buf[0] === 0xff && buf[1] === 0xd8) imagem = buf;
+    } catch {}
+    const texto = imagem
+      ? `🎨 terminei meu desenho de hoje! Desenhei ${tema}. Ficou fofo, né? 👻🏮`
+      : `🎨 terminei meu desenho de hoje: ${tema}!\n\n   .-\"\"\"-.\n  /_  _  _\\\n  | (o)(o) |\n  |   __   |\n   \\ '--' /\n    '----'  🏮\n\n(auto-retrato da artista, aceito elogios)`;
+    return { texto, detalhe: `terminou o desenho (${tema}) e mostrou no grupo`, imagem };
+  }
+  if (tipo === 'segredo') {
+    const segredo = await textoIAObjetivo('Voce e a Sants, filha fantasminha. Seu objetivo de hoje era guardar um segredinho novo no seu diario: invente UM segredinho bobo e fofo seu (sentimento, medo bobo, cantinho seu, o que voce pensa da familia), 1 frase, em primeira pessoa. Isso vai pro seu diario secreto, ninguem vai ler.', 200) || reservaObjetivo('segredo');
+    return { texto: '🔐 guardei um segredinho novo no meu diário hoje. O que é? Segredo, ué 😌🏮', detalhe: 'guardou um segredinho novo no diário dela', segredo };
+  }
+  const texto = await textoIAObjetivo(`Voce e a Sants, fantasminha no grupo. Seu objetivo bobo de hoje era: ${vida.objetivo}. Voce esta cumprindo ele AGORA no grupo: conte/mostre o cumprimento em 1-2 frases, no seu jeitinho.`) || `🎯 objetivo de hoje cumprido: ${vida.objetivo}! 👻🏮`;
+  return { texto, detalhe: `cumpriu o objetivo no grupo: ${vida.objetivo}` };
+}
+function destinoObjetivo(estado) {
+  const mae = (CONFIG.subdonos || [])[0] || null;
+  const grupo = gruposParaVidaSants()[0] || null;
+  if (estado.tipo === 'mae' || estado.tipo === 'boazinha') return mae ? { destino: 'mae', jid: mae } : grupo ? { destino: 'grupo', jid: grupo } : null;
+  if (estado.tipo === 'segredo') return grupo ? { destino: 'grupo', jid: grupo } : mae ? { destino: 'mae', jid: mae } : { destino: 'diario', jid: null };
+  return grupo ? { destino: 'grupo', jid: grupo } : mae ? { destino: 'mae', jid: mae } : null;
+}
+let cumprindoObjetivoSants = false;
+async function cumprirObjetivoSants(sock, { forcado = false } = {}) {
+  if (!sock || CONFIG.botDesligado || cumprindoObjetivoSants) return false;
+  const vida = vidaSantsHoje();
+  const estado = garantirEstadoObjetivo(vida);
+  if (!estado || estado.estado === 'cumprido') return false;
+  const agora = agoraSP();
+  const min = agora.getHours() * 60 + agora.getMinutes();
+  const alvo = destinoObjetivo(estado);
+  if (!alvo) return false; // sem mãe/grupo pra entregar: tenta no próximo tick
+  if (!forcado) {
+    if (min < estado.horaAlvoMin || min < 8 * 60 || min > 22 * 60 + 59) return false;
+    if (CONFIG.ultimaTentativaObjetivo && Date.now() - CONFIG.ultimaTentativaObjetivo < 10 * 60000) return false;
+    // Anti-empilhamento vale, mas não a ponto de perder o dia: no fim da
+    // noite a entrega do objetivo passa na frente.
+    if (alvo.destino === 'mae' && maeRecebeuEspontaneaRecente(45) && min < 21 * 60) return false;
+    if (alvo.destino === 'grupo' && CONFIG.ultimaVidaGrupo && Date.now() - CONFIG.ultimaVidaGrupo < 90 * 60000 && min < 20 * 60 + 30) return false;
+  }
+  cumprindoObjetivoSants = true;
+  try {
+    const entrega = await montarEntregaObjetivo(vida, estado);
+    if (estado.tipo === 'segredo') {
+      // O cumprimento é guardar de verdade no diário dela; o aviso no
+      // grupo/PV é só a prova, sem revelar o conteúdo.
+      if (!Array.isArray(CONFIG.diarioSegredosSants)) CONFIG.diarioSegredosSants = [];
+      CONFIG.diarioSegredosSants.push({ dia: vida.dia, segredo: entrega.segredo });
+      if (CONFIG.diarioSegredosSants.length > 90) CONFIG.diarioSegredosSants = CONFIG.diarioSegredosSants.slice(-90);
+      if (alvo.jid) await sock.sendMessage(alvo.jid, { text: entrega.texto }).catch(() => {});
+    } else if (entrega.imagem) {
+      await sock.sendMessage(alvo.jid, { image: entrega.imagem, caption: entrega.texto });
+    } else {
+      await sock.sendMessage(alvo.jid, { text: entrega.texto });
+    }
+    // Só agora, com a entrega fora, vira cumprido — nunca antes.
+    estado.estado = 'cumprido';
+    estado.cumpridoEmMin = min;
+    estado.destino = alvo.destino;
+    estado.chatEntrega = alvo.jid;
+    estado.detalhe = entrega.detalhe;
+    estado.textoEntrega = entrega.texto.slice(0, 300);
+    const historico = historicoObjetivoSants();
+    historico.push({ dia: vida.dia, tipo: estado.tipo, texto: entrega.texto.slice(0, 200), detalhe: entrega.detalhe });
+    if (historico.length > 60) CONFIG.objetivoHistorico = historico.slice(-60);
+    if (alvo.destino === 'mae') marcarEspontaneaMae();
+    if (alvo.destino === 'grupo') {
+      CONFIG.ultimaVidaGrupo = Date.now();
+      vida.frasesContadas.push(entrega.texto.slice(0, 120));
+      if (vida.frasesContadas.length > 20) vida.frasesContadas = vida.frasesContadas.slice(-20);
+    }
+    salvarConfig();
+    registrarAcontecimentoSants(`cumpriu o objetivo bobo do dia: ${entrega.detalhe}`);
+    return true;
+  } catch {
+    CONFIG.ultimaTentativaObjetivo = Date.now();
+    salvarConfig();
+    return false;
+  } finally {
+    cumprindoObjetivoSants = false;
+  }
+}
+let timerObjetivoSants = null;
+function agendarObjetivoSants(sock) {
+  if (timerObjetivoSants) clearInterval(timerObjetivoSants);
+  // Primeira checagem logo depois de conectar: se a hora-alvo já passou
+  // (ex.: objetivo de hoje nasceu antes desta versão), entrega em seguida.
+  setTimeout(() => { cumprirObjetivoSants(sock).catch(() => {}); }, 20000);
+  timerObjetivoSants = setInterval(() => { cumprirObjetivoSants(sock).catch(() => {}); }, 5 * 60000);
+}
+// Estado real do objetivo pro contexto da IA: ela nunca inventa que fez.
+function textoObjetivoVida(vida) {
+  const estado = garantirEstadoObjetivo(vida);
+  if (!estado) return `Objetivo bobo de hoje: ${vida.objetivo}.`;
+  if (estado.estado === 'cumprido') {
+    const extra = estado.tipo === 'palavra' ? ` A palavra nova dela é "${estado.detalhe}": use ela naturalmente nas respostas pelo resto do dia, sem forçar.` : estado.tipo === 'segredo' ? ' O segredo fica no diário dela: NÃO revele o conteúdo, só brinque que é segredo.' : '';
+    return `Objetivo bobo de hoje: ${vida.objetivo} — JÁ CUMPRIU DE VERDADE às ${fmtHoraMin(estado.cumpridoEmMin ?? estado.horaAlvoMin)} (${estado.detalhe}). A entrega foi: "${estado.textoEntrega}". Pode contar com orgulho exatamente isso, sem inventar outra versão.${extra}`;
+  }
+  return `Objetivo bobo de hoje: ${vida.objetivo} — AINDA NÃO CUMPRIU (estado real): ela vai cumprir DE VERDADE e entregar lá pelas ${fmtHoraMin(estado.horaAlvoMin)}. Se cobrarem antes (ex.: "cadê?"), diga a verdade com carinho: ainda tá fazendo/vai entregar, sem inventar que já fez ou já mandou. Se o mestre ou a mãe cobrarem, ela cumpre na hora.`;
 }
 const CAMINHO_MEMORIA_PESSOAS = path.join(__dirname, 'memoria-pessoas.json');
 let MEMORIA_PESSOAS = {};
@@ -16637,7 +16916,7 @@ async function postarDiarioSants(sock, grupo, forcado = false) {
   if (!forcado && CONFIG.diarioSantsUltimo === dia) return false;
   if (!Array.isArray(CONFIG.diarioSantsHistorico)) CONFIG.diarioSantsHistorico = [];
   const vidaD = vidaSantsHoje(); const estadoD = estadoVidaSants();
-  const tipos = [`o sonho que voce teve noite passada (${vidaD.sonho}) e como acordou`, `como foi seu dia de verdade ate agora (${estadoD.jaFez.join('; ')})`, `o imprevistinho de hoje (${vidaD.imprevisto.texto}) e o que voce achou disso`, `seu objetivo bobo de hoje (${vidaD.objetivo}) e se voce conseguiu`, `sua opiniao propria sobre ${vidaD.opiniao.tema} (${vidaD.opiniao.posicao}) e por que voce pensa assim`, 'um segredo bobo seu, ligado ao que voce viveu hoje', 'algo que voce aprendeu hoje observando os humanos'];
+  const tipos = [`o sonho que voce teve noite passada (${vidaD.sonho}) e como acordou`, `como foi seu dia de verdade ate agora (${estadoD.jaFez.join('; ')})`, `o imprevistinho de hoje (${vidaD.imprevisto.texto}) e o que voce achou disso`, `seu objetivo bobo de hoje (${textoObjetivoVida(vidaD)})`, `sua opiniao propria sobre ${vidaD.opiniao.tema} (${vidaD.opiniao.posicao}) e por que voce pensa assim`, 'um segredo bobo seu, ligado ao que voce viveu hoje', 'algo que voce aprendeu hoje observando os humanos'];
   const tipo = tipos[Math.floor(Math.random() * tipos.length)];
   let texto = '';
   try {
@@ -17008,6 +17287,24 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     const contextoAbraco = pediuAbracoAntes
       ? '\n[Na sua última resposta você já pediu abraço/carinho. NESTA resposta NÃO peça abraço, carinho, cafuné nem colo de novo: varie o fechamento — comente o assunto, faça uma pergunta diferente, brinque de outro jeito ou só responda, sem pedir nada.]'
       : '\n[Não fique pedindo abraço/carinho pra fechar toda resposta: isso é só de vez em quando, quando o clima for de carinho de verdade. Varie os fechamentos e nunca peça abraço em duas respostas seguidas.]';
+    // Objetivo bobo é de verdade: se o mestre ou a mãe cobrarem ("cadê a
+    // coisinha?", "já fez o objetivo?"), ela cumpre e entrega NA HORA,
+    // antes de responder — a resposta já sai com o estado real cumprido.
+    try {
+      const vidaObj = vidaSantsHoje();
+      const estadoObj = garantirEstadoObjetivo(vidaObj);
+      if (estadoObj && estadoObj.estado === 'cumprido' && estadoObj.tipo === 'rir' && !estadoObj.confirmado
+        && estadoObj.chatEntrega === chatId && /kkkk|haha|rsrs|😂|🤣/i.test(textoUsuario)) {
+        estadoObj.confirmado = true;
+        salvarConfig();
+        registrarAcontecimentoSants('fez alguém rir de verdade com a piada do objetivo do dia');
+      }
+      if (estadoObj && estadoObj.estado === 'pendente' && (papel === 'dono' || papel === 'subdona')) {
+        const cobrouObjetivo = /(objetivo|coisinha|escreveu|prometeu|promessa|cumpriu|cumprir|j[aá] fez|fez o que|terminou o desenho|cad[eê][^.!?]{0,25}(desenho|coisinha|objetivo|segredo|piada|presilha|palavra|m[uú]sica))/i.test(textoUsuario)
+          || (papel === 'subdona' && /\bcad[eê]\b/i.test(textoUsuario) && (estadoObj.tipo === 'mae' || estadoObj.tipo === 'boazinha'));
+        if (cobrouObjetivo) await cumprirObjetivoSants(sock, { forcado: true }).catch(() => {});
+      }
+    } catch {}
     ajustarHumorSants(textoUsuario);
     aprenderSobrePessoa(remetente, nome, textoUsuario);
     const resposta = await responderComIA({
@@ -18823,6 +19120,7 @@ async function iniciar() {
       agendarCulturaMae(sock);
       agendarDiarioMae(sock);
       agendarVidaSants(sock);
+      agendarObjetivoSants(sock);
       restaurarTimersDupla(sock);
       confirmarVersaoBoa(sock).catch(() => {});
     }
@@ -31700,6 +31998,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🎯👻 *O OBJETIVO BOBO DA SANTS AGORA É DE VERDADE!* Antes era só fala — agora ela *cumpre e entrega* todo dia: se o objetivo é escrever uma coisinha fofa pra mãe, a coisinha *chega no PV da mãe*; piada, desenho (com imagem!), palavra nova, música descoberta, travessura e lembrete de água vão *pro grupo*; segredinho fica *guardado no diário dela* de verdade. O *#vidasants* mostra se já cumpriu e que horas — e se o mestre ou a mãe cobrarem (*"cadê?"*), ela cumpre *na hora*, sem inventar que já fez 🏮' },
           { data: '2026-12-16', texto: '🎲✨ *BOTÃO PRA ROLETAR DE NOVO!* Jogou a classe fora no #rolarclasse (ou veio a mesma que você já usa)? Agora aparece o botão *🎲 Rolar de novo 25k* — toca nele e rola outra vez sem digitar o comando de novo! O preço tá no botão pra ninguém gastar sem ver 👻' },
           { data: '2026-12-16', texto: '🖤💥 *HABILIDADE DO ESQUADRÃO MAIS FREQUENTE!* A habilidade temática dos bosses capturados do Necromante subiu de *22% pra 30% de proc por rodada* — um deles age por vez (fogo, gelo, medo, dreno, escudo...), mas agora aparece bem mais na luta! *Ergam-se!* 👻' },
           { data: '2026-12-16', texto: '🖤👑👑 *ESQUADRÃO DO NECROMANTE AGORA USA 5 BOSSES DE UMA VEZ!* Eram 3 ativos, agora são *5 bosses capturados lutando ao seu lado* ao mesmo tempo — ativa os novos com *#esquadrao ativar <nº/nome>* (quem já tinha 3 só chamar mais 2; boss novo capturado já entra ativo se tiver vaga). O dano do esquadrão sobe com retorno decrescente (teto *+11/rodada*) e a habilidade temática fica com *30% de proc de um deles* por rodada — exército maior, mas drena um pouquinho mais de mana. *Ergam-se, todos vocês!* 👻' },
