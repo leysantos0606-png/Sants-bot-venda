@@ -99,7 +99,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Enigma em dupla · 1.500 + 500 moedas',
       '┃',
       '┃ ⌁ !chefe',
-      '┃   ↳ O chefe do dia · 1x por dia · lutar ou fugir',
+      '┃   ↳ Chefe da anomalia · 3 lutas por dia · escala com seu nível',
       '┃',
       '┃ ⌁ !ondas',
       '┃   ↳ 🌊 Ondas de anomalias: XP seu e dos pets, chefe a cada 5 ondas · 6 corridas por dia',

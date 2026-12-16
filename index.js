@@ -4530,6 +4530,56 @@ function masmorraDia(jog) {
   jog.masmorraDia.usados = Math.max(0, Math.floor(Number(jog.masmorraDia.usados) || 0));
   return jog.masmorraDia;
 }
+// #chefe: 3 lutas por dia por pessoa (pedido do Lucas em 16/12/2026;
+// era 1). Conta ao COMECAR a luta (fugir na escolha nao gasta; morrer
+// gasta, igual antes). Premio com retorno decrescente pra nao virar farm:
+// 1a luta 100%, 2a 50%, 3a 25% (moedas/Gold/XP). Migracao: quem ja
+// lutou hoje na regra antiga (anomaliaChefeDia = hoje, sem contador)
+// entra com 1 usado e ganha as outras 2.
+const LIMITE_CHEFE_DIA = 3;
+const FATOR_PREMIO_CHEFE = [1, 0.5, 0.25];
+function chefeDia(jog) {
+  const hoje = dataHojeAnomalia();
+  if (!jog.chefeDia || jog.chefeDia.dia !== hoje || !Number.isFinite(Number(jog.chefeDia.usados))) {
+    jog.chefeDia = { dia: hoje, usados: jog.anomaliaChefeDia === hoje ? 1 : 0 };
+  }
+  jog.chefeDia.usados = Math.max(0, Math.min(LIMITE_CHEFE_DIA, Math.floor(Number(jog.chefeDia.usados) || 0)));
+  return jog.chefeDia;
+}
+// Escala do chefe pelo nivel do jogador (Lucas nv40, 16/12/2026: chefe
+// de 117 HP "sem graca" e chefes absurdamente fracos). A tabela vai so
+// ate o nivel 13 e a escala linear antiga (+15% HP/+10% dano por nivel
+// acima) ficava pra tras do poder do jogador (ataque +3/nivel, HP
+// +15/nivel, fora equipamento/pets/raca/arcanas): no nv40 o chefe das
+// #ondas caia em ~2 rodadas batendo ~23 liquido. Agora a escala tem
+// termo quadratico: no nivel recomendado nada muda (base da tabela),
+// e quanto mais acima, mais o chefe acompanha — sem teto, nv50/60
+// continua encontrando chefe de verdade. Premio cresce mais devagar
+// que HP/dano de proposito (anti-farm, ainda mais com 3 lutas/dia).
+function escalaChefeNivel(boss, nivelJogador) {
+  const acima = Math.max(0, (nivelJogador || 1) - (boss?.nivel || 1));
+  return {
+    acima,
+    hp: 1 + acima * 0.14 + acima * acima * 0.005,
+    dano: 1 + acima * 0.11 + acima * acima * 0.003,
+    premioBonusPct: acima * 8,
+  };
+}
+// Valores JA escalados pra mostrar na apresentacao do chefe — antes a
+// tela mostrava o HP base da tabela (117) e a escala so aparecia ao
+// comecar a luta, entao o chefe parecia fraco mesmo fortalecido.
+function chefeEscalado(boss, nivelJogador, fatorPremio = 1) {
+  const esc = escalaChefeNivel(boss, nivelJogador);
+  return {
+    ...esc,
+    hp: Math.round(boss.hp * esc.hp),
+    escudo: Math.round((boss.escudo || 0) * esc.hp),
+    danoMin: Math.max(1, Math.round(boss.danoMin * esc.dano)),
+    danoMax: Math.max(2, Math.round(boss.danoMax * esc.dano)),
+    premioMoedas: Math.round(boss.premioMoedas * (1 + esc.premioBonusPct / 100) * fatorPremio),
+    premioGold: Math.round(boss.premioGold * (1 + esc.premioBonusPct / 100) * fatorPremio),
+  };
+}
 // Teto diario de premios dos jogos de sala/PvP (anti-farm, decisao Lucas
 // 14/12/2026): depois do limite a pessoa continua jogando pela diversao,
 // mas nao cunha moeda/XP repetindo a mesma partida com NPC/alt. Vira a
@@ -4807,18 +4857,23 @@ function gerarInimigoOnda(onda, nivelJogador, chefesUsados = [], jog = null) {
     if (!pool.length) pool = base.filter((b) => Math.abs((b.nivel || 1) - nivel) <= 4);
     if (!pool.length) pool = base;
     const boss = sortearChefeAnomalia(jog, pool);
-    const acima = Math.max(0, nivel - (boss.nivel || 1));
-    const escalaHp = 1 + (ciclo - 1) * 0.55 + acima * 0.12;
-    const escalaDano = 1 + (ciclo - 1) * 0.30 + acima * 0.07;
+    // Escala pelo nivel do jogador (escalaChefeNivel) + reforco por
+    // ciclo ADITIVO: chefe da onda 25 e mais forte que o da onda 5 sem
+    // multiplicar a escala inteira de novo (viraria parede impossivel).
+    const escChefe = escalaChefeNivel(boss, nivel);
+    const escalaHp = escChefe.hp + (ciclo - 1) * 0.35;
+    const escalaDano = escChefe.dano + (ciclo - 1) * 0.20;
     const hp = Math.round(boss.hp * escalaHp);
     return {
-      nome: boss.nome, chefe: true, titulo: boss.titulo, nivel: boss.nivel || 1, amaldicoado: !!boss.amaldicoado, semFuga: !!boss.semFuga,
-      hp, hpMax: hp, escudo: boss.escudo || 0,
+      nome: boss.nome, chefe: true, titulo: boss.titulo, nivel: Math.max(boss.nivel || 1, nivel), amaldicoado: !!boss.amaldicoado, semFuga: !!boss.semFuga,
+      hp, hpMax: hp, escudo: Math.round((boss.escudo || 0) * escalaHp),
       danoMin: Math.max(1, Math.round(boss.danoMin * escalaDano)),
       danoMax: Math.max(2, Math.round(boss.danoMax * escalaDano)),
-      premioXp: 70 + onda * 9 + nivel * 3,
-      premioMoedas: Math.round((1000 + onda * 180) * (1 + (ciclo - 1) * 0.2)),
-      premioGold: 100 + onda * 20,
+      // Premio acompanha so um pouco: chefao de onda se repete a cada
+      // 5 ondas e 6 corridas/dia, bonus cheio viraria farm.
+      premioXp: Math.round((70 + onda * 9 + nivel * 3) * (1 + escChefe.acima * 0.02)),
+      premioMoedas: Math.round((1000 + onda * 180) * (1 + (ciclo - 1) * 0.2) * (1 + escChefe.acima * 0.015)),
+      premioGold: Math.round((100 + onda * 20) * (1 + escChefe.acima * 0.015)),
       premioPetXp: 15 + onda,
     };
   }
@@ -4882,8 +4937,10 @@ function escalaMasmorra(nivel, chefe) {
   const n = Math.max(1, nivel || 1);
   const excesso = Math.max(0, n - 10);
   return {
-    hp: chefe ? 1 + Math.max(0, n - 15) * 0.035 : 1 + excesso * 0.06,
-    dano: chefe ? 1 + Math.max(0, n - 15) * 0.02 : 1 + excesso * 0.025,
+    // Chefe/elite ja escalam forte na base (escalaChefeNivel no
+    // gerarInimigoOnda); aqui e so um empurrao extra da masmorra.
+    hp: chefe ? 1 + Math.max(0, n - 15) * 0.008 : 1 + excesso * 0.06,
+    dano: chefe ? 1 + Math.max(0, n - 15) * 0.005 : 1 + excesso * 0.025,
     moedas: 1 + excesso * 0.03,
     gold: 1 + excesso * 0.015,
     xp: 1 + excesso * 0.02,
@@ -12876,7 +12933,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro e o título Explorador da Masmorra; a DIFICULDADE ESCALA com o nível de quem entra (Normal até o 9, Profunda 10-19, Abissal 20-29, Pesadelo 30-39, Infernal 40+): monstros, elite, chefe e recompensas ficam mais fortes a cada nível acima do 10, sem teto — nível alto não passeia mais na masmorra, mas o loot acompanha; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 1x/dia, morrer não perde moedas nem Gold): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 60% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
+      linhas.push('COMBO CHEFE (#chefe 3 lutas/dia com prêmio 100%/50%/25%, morrer não perde moedas nem Gold; o chefe ESCALA forte com o nível de quem luta — no nível 40 ele vem com HP na casa dos milhares e dano bruto acima de 100, nada de chefe de 117 HP): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto e extraindo a sombra do chefe, Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 60% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +25, Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 75%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +10.000 fixo, Mini Sants +8.000; classe Misaki (+30%), Frieren (+20%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha/Mimic/Umbra somam fixo; aura Arco-Íris +1.000 ou Aura dos Mil Anos +900. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -12895,7 +12952,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const linhaChefe = (c) => `- ${c.nome} (nível recomendado ${c.nivel}): HP ${fmtNumIA(c.hp)}${c.escudo ? ` + escudo ${fmtNumIA(c.escudo)}` : ''}, dano ${c.danoMin}–${c.danoMax} por rodada, prêmio base ${fmtMoedasIA(c.premioMoedas)} + ${fmtNumIA(c.premioGold)} Gold, título ${c.titulo}${c.semFuga ? ', SEM FUGA' : ''}${c.amaldicoado ? ', amaldiçoado' : ''}`;
       const fortes = [...CHEFES_ANOMALIA].sort((a, b) => (b.nivel - a.nivel) || (b.hp - a.hp) || (b.danoMax - a.danoMax)).slice(0, 5);
       const fracos = [...CHEFES_ANOMALIA].sort((a, b) => (a.nivel - b.nivel) || (a.hp - b.hp)).slice(0, 3);
-      linhas.push(`CHEFES REAIS (${CHEFES_ANOMALIA.length} no total; ${PREFIXO}chefe 1x/dia é o chefe do dia, encontro aleatório na ${PREFIXO}anomalia é 8% se ainda não lutou o do dia; o chefe ESCALA com o nível do jogador, então HP/dano/prêmio finais variam — os valores abaixo são a BASE da tabela; morrer pra chefe não perde moedas nem Gold):\n`
+      linhas.push(`CHEFES REAIS (${CHEFES_ANOMALIA.length} no total; ${PREFIXO}chefe são 3 lutas/dia (prêmio 100%/50%/25% na 1ª/2ª/3ª, chefe diferente a cada luta), encontro aleatório na ${PREFIXO}anomalia é 8% se ainda resta luta do dia e conta igual; o chefe ESCALA com o nível do jogador, então HP/dano/prêmio finais variam — os valores abaixo são a BASE da tabela; morrer pra chefe não perde moedas nem Gold):\n`
         + `${chefesCitados.length ? `Citados na pergunta:\n${chefesCitados.slice(0, 3).map(linhaChefe).join('\n')}\n` : ''}`
         + `Mais fortes da tabela:\n${fortes.map(linhaChefe).join('\n')}\nMais fracos da tabela:\n${fracos.map(linhaChefe).join('\n')}`);
     }
@@ -12908,7 +12965,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       linhas.push(`ECONOMIA E CHANCES REAIS (valores base, sem bônus de pet/classe/item; nunca invente outro número):\n`
         + `- ${PREFIXO}anomalia: sem cooldown, +30 XP base ao jogar. Lendária base 5% (bônus de pet/classe/item somam; Olho da Sorte/Poção de Sorte deixam a próxima com 25%, Passe do Portal Dourado garante). Encontro aleatório de chefe 8% (se ainda não lutou o chefe do dia). Passadas essas checagens, o sorteio é labirinto 25%, enigma 30%, cursed 25%, acontecimento 20% (percentuais condicionais, não absolutos). Acontecimento comum paga 150–400 moedas base. Enigma certo paga 2.500–10.000 moedas base. Drop: 25% base por anomalia (32% com Mini Sants em uso, 35% com Sombra Eterna); dentro do drop: 35% bolsa de moedas, 20% Gold, 15% consumível, 12% Poção de XP, 10% amuleto/arma da loja que ela não tem, 5% item drop-only ou pet (metade dessa faixa é equipamento drop-only, ou seja ~0,63% por anomalia no base), 3% aura. Além disso, a anomalia LENDÁRIA tem 20% de chance de dropar uma espada/equipamento drop-only que a pessoa ainda não tem.\n`
         + `- Classes no ${PREFIXO}rolarclasse: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1% (1º rolê grátis uma única vez, depois 25.000 moedas; ${Object.keys(CLASSES_RPG).length} classes no total, lista em ${PREFIXO}classes). Raça ao nascer: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão 1%; troca de raça é sorteada (${PREFIXO}trocarrera), 1ª grátis, depois 500.000 moedas. Pet shiny: 5% ao comprar (15% com Shiny Charm), efeito x1,5.\n`
-        + `- Ganhar moedas/Gold: ${PREFIXO}daily 300–600 moedas base + bônus de sequência até +300 e +30 XP (fim de semana multiplica); ${PREFIXO}dailygold paga Gold com base multiplicada por 300, sequência e bônus de fim de semana; ${PREFIXO}trabalhar 10 turnos/dia, 5–10 ondas por turno; ${PREFIXO}pescar a cada 30 min, ${PREFIXO}minerar a cada 45 min; ${PREFIXO}ondas 6 corridas/dia; ${PREFIXO}chefe 1x/dia; chefe mundial 1x/semana/grupo. Câmbio: comprar Gold custa 10 moedas por Gold, vender Gold rende 8 moedas por Gold. Moedas NÃO são Gold: ${PREFIXO}menuanomalia é moedas, ${PREFIXO}menugold é Gold.\n`
+        + `- Ganhar moedas/Gold: ${PREFIXO}daily 300–600 moedas base + bônus de sequência até +300 e +30 XP (fim de semana multiplica); ${PREFIXO}dailygold paga Gold com base multiplicada por 300, sequência e bônus de fim de semana; ${PREFIXO}trabalhar 10 turnos/dia, 5–10 ondas por turno; ${PREFIXO}pescar a cada 30 min, ${PREFIXO}minerar a cada 45 min; ${PREFIXO}ondas 6 corridas/dia; ${PREFIXO}chefe 3 lutas/dia (prêmio 100%/50%/25%); chefe mundial 1x/semana/grupo. Câmbio: comprar Gold custa 10 moedas por Gold, vender Gold rende 8 moedas por Gold. Moedas NÃO são Gold: ${PREFIXO}menuanomalia é moedas, ${PREFIXO}menugold é Gold.\n`
         + `- Preços: ${PREFIXO}lojaanomalia tem ${LOJA_ANOMALIA.length} itens de ${fmtMoedasIA(Math.min(...precosLoja))} a ${fmtMoedasIA(Math.max(...precosLoja))} (pets, amuletos, armas, poções, raras e exclusivos); auras de ${fmtMoedasIA(Math.min(...Object.values(AURAS).map((a) => a.preco)))} a ${fmtMoedasIA(Math.max(...Object.values(AURAS).map((a) => a.preco)))} em ${PREFIXO}auras; equipamento drop-only NÃO vende em loja, só cai de drop na anomalia.`);
     }
     if (topicos.comando) {
@@ -16882,7 +16939,7 @@ function fundirRegistrosRpg(principal, outro) {
   // na raspadinha) — o mesmo ressuscitar vale pra ela, so reportado.
   const contadoresDia = {
     trabalhosDia: ['usados'], batalhaPetDia: ['premios'],
-    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'],
+    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'],
   };
   const diaValido = (v) => v && typeof v === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(v.dia || '')) ? v : null;
   for (const [campo, numericos] of Object.entries(contadoresDia)) {
@@ -19280,16 +19337,22 @@ async function iniciar() {
           let hpMaxInicio = 100;
           let nivelJogCh = 1;
           try { const stCh = estatisticasRpg(jogadorRpg(RPG, remetente)); hpMaxInicio = stCh.hpMax; nivelJogCh = stCh.nivel; } catch {}
-          // Chefe escala com o nivel do jogador: quem e forte nao atropela chefe fraco.
-          const niveisAcimaCh = Math.max(0, nivelJogCh - (chf.boss.nivel || 8));
-          chf.bossHpTotal = Math.round(chf.boss.hp * (1 + niveisAcimaCh * 0.15));
-          chf.bossDanoMin = Math.round(chf.boss.danoMin * (1 + niveisAcimaCh * 0.10));
-          chf.bossDanoMax = Math.round(chf.boss.danoMax * (1 + niveisAcimaCh * 0.10));
-          chf.bonusPremioCh = niveisAcimaCh * 10; // % a mais de premio
-          chf.escolha = false; chf.hpBoss = chf.bossHpTotal; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = chf.boss.escudo || 0; chf.habChefe = novoEstadoHabChefe(chf.boss); try { chf.habChefe.escudoJogador = escudoInicialArcana(jogadorRpg(RPG, remetente), hpMaxInicio); } catch {} chf.ts = Date.now();
-          try { const jogE = jogadorRpg(RPG, remetente); jogE.anomaliaChefeDia = dataHojeAnomalia(); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          // Chefe escala com o nivel do jogador (escalaChefeNivel):
+          // quem e forte nao atropela chefe fraco. Comecar a luta conta
+          // 1 das 3 do dia; o fator de premio cai a cada luta (100/50/25%).
+          const jogInicioCh = jogadorRpg(RPG, remetente);
+          const cdInicioCh = chefeDia(jogInicioCh);
+          chf.chefeNumero = Math.min(LIMITE_CHEFE_DIA, cdInicioCh.usados + 1);
+          chf.fatorPremioChefe = FATOR_PREMIO_CHEFE[chf.chefeNumero - 1] || 0.25;
+          const escInicioCh = chefeEscalado(chf.boss, nivelJogCh, chf.fatorPremioChefe);
+          chf.bossHpTotal = escInicioCh.hp;
+          chf.bossDanoMin = escInicioCh.danoMin;
+          chf.bossDanoMax = escInicioCh.danoMax;
+          chf.bonusPremioCh = escInicioCh.premioBonusPct; // % a mais de premio
+          chf.escolha = false; chf.hpBoss = chf.bossHpTotal; chf.hpJog = hpMaxInicio; chf.hpMax = hpMaxInicio; chf.escudo = escInicioCh.escudo; chf.habChefe = novoEstadoHabChefe(chf.boss); try { chf.habChefe.escudoJogador = escudoInicialArcana(jogInicioCh, hpMaxInicio); } catch {} chf.ts = Date.now();
+          try { cdInicioCh.usados = chf.chefeNumero; jogInicioCh.anomaliaChefeDia = dataHojeAnomalia(); salvarRpg(CAMINHO_RPG, RPG); } catch {}
           let habInicio = null; try { habInicio = textoHabilidadeClasse(jogadorRpg(RPG, remetente)); } catch {}
-          await enviarBotoesEscolha(sock, chatId, msg, `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*${chf.bonusPremioCh ? ` (ele sentiu seu poder e ficou mais forte! Prêmio +${chf.bonusPremioCh}%)` : ''}. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n👹 *Habilidade dele:* ${textoHabilidadesChefe(chf.boss)}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!`, OPCOES_BOTOES_CHEFE_LUTA, { donos: [remetente, remetenteAlt] });
+          await enviarBotoesEscolha(sock, chatId, msg, `👹 *VOCÊ FOI PRA CIMA DE ${chf.boss.nome}!* 👹\n\nHP dele: *${chf.hpBoss}*${chf.bonusPremioCh ? ` (ele sentiu seu poder e ficou mais forte! Prêmio +${chf.bonusPremioCh}%)` : ''} · 👹 Luta *${chf.chefeNumero}/${LIMITE_CHEFE_DIA}* de hoje${chf.fatorPremioChefe < 1 ? ` (prêmio ${Math.round(chf.fatorPremioChefe * 100)}%)` : ''}. Seu HP: *${hpMaxInicio}*.${habInicio ? `\n${habInicio}` : ''}\n👹 *Habilidade dele:* ${textoHabilidadesChefe(chf.boss)}\n\n*1)* ⚔️ Golpe forte (18-30 de dano)\n*2)* 🗡️ Golpe rápido (10-16, ele pode errar)\n*3)* 🛡️ Defender (dano -70% e +5 HP)\n\nResponde *1*, *2* ou *3*!`, OPCOES_BOTOES_CHEFE_LUTA, { donos: [remetente, remetenteAlt] });
           return;
         }
         if (tCh === '2') {
@@ -19442,11 +19505,12 @@ async function iniciar() {
         if (chf.hpBoss <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
           const mitPremioCh = bonusMiticosExclusivos(jogadorRpg(RPG, remetente));
-          const moedasChefeCh = Math.round(chf.boss.premioMoedas * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct)) + (chf.boss.amaldicoado ? Math.round(chf.boss.premioMoedas * 0.5) : 0);
-          const goldChefeCh = Math.round(chf.boss.premioGold * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct)) + (chf.boss.amaldicoado ? 500 : 0);
+          const fatorPremioCh = chf.fatorPremioChefe || 1;
+          const moedasChefeCh = Math.round((chf.boss.premioMoedas * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct) + (chf.boss.amaldicoado ? chf.boss.premioMoedas * 0.5 : 0)) * fatorPremioCh);
+          const goldChefeCh = Math.round((chf.boss.premioGold * (1 + (chf.bonusPremioCh || 0) / 100) * (1 + mitPremioCh.chefePremioPct) + (chf.boss.amaldicoado ? 500 : 0)) * fatorPremioCh);
           const extracaoCh = extrairSombraChefe(jogCh, chf.boss.nome, chf.boss.nivel);
-          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + moedasChefeCh + extracaoCh.moedas; jV.gold = (jV.gold || 0) + goldChefeCh; jV.xp = (jV.xp || 0) + 400 + extracaoCh.xp; if (chf.boss.amaldicoado) { if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, 50); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
-          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${moedasChefeCh.toLocaleString('pt-BR')} moedas*\n🌟 *${goldChefeCh} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}${mitPremioCh.chefePremioPct > 0 ? `\n${mitPremioCh.nomes.join(' + ')} exigiu tributo do chefe: prêmio +${Math.round(mitPremioCh.chefePremioPct * 100)}%!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +500 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}${extracaoCh.texto}` }, { quoted: msg }).catch(() => {});
+          try { const jV = jogadorRpg(RPG, remetente); jV.moedas = (jV.moedas || 0) + moedasChefeCh + extracaoCh.moedas; jV.gold = (jV.gold || 0) + goldChefeCh; jV.xp = (jV.xp || 0) + Math.round(400 * (chf.fatorPremioChefe || 1)) + extracaoCh.xp; if (chf.boss.amaldicoado) { if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes('☠️ Caçador Amaldiçoado')) jV.titulos.push('☠️ Caçador Amaldiçoado'); } if (!Array.isArray(jV.titulos)) jV.titulos = []; if (!jV.titulos.includes(chf.boss.titulo)) jV.titulos.push(chf.boss.titulo); jV.anomaliaChefeVitorias = (jV.anomaliaChefeVitorias || 0) + 1; ganharXpPetsAtivos(jV, Math.round(50 * (chf.fatorPremioChefe || 1))); progressoMissaoDiaria(jV, 'chefe', 1); salvarRpg(CAMINHO_RPG, RPG); } catch {}
+          await sock.sendMessage(chatId, { text: `🏆 *CHEFE DERROTADO!* 🏆\n\n${textoCh}\n\n${chf.boss.nome} se desfez em fumaça preta... e deixou um tesouro!\n\n🪙 *${moedasChefeCh.toLocaleString('pt-BR')} moedas*\n🌟 *${goldChefeCh} Gold*${chf.bonusPremioCh ? `\n📈 *Bônus de nível:* +${chf.bonusPremioCh}% por enfrentar chefe fortalecido!` : ''}${(chf.fatorPremioChefe || 1) < 1 ? `\n👹 Luta ${chf.chefeNumero}/${LIMITE_CHEFE_DIA} de hoje: prêmio de ${Math.round(chf.fatorPremioChefe * 100)}% (a 1ª vale 100%, a 2ª 50%, a 3ª 25%).` : `\n👹 Luta ${chf.chefeNumero || 1}/${LIMITE_CHEFE_DIA} de hoje${(chf.chefeNumero || 1) < LIMITE_CHEFE_DIA ? ' — ainda tem chefe hoje, manda #chefe de novo!' : ''}`}${mitPremioCh.chefePremioPct > 0 ? `\n${mitPremioCh.nomes.join(' + ')} exigiu tributo do chefe: prêmio +${Math.round(mitPremioCh.chefePremioPct * 100)}%!` : ''}\n👑 Título: *${chf.boss.titulo}*${chf.boss.amaldicoado ? '\n☠️ *Bônus amaldiçoado:* +50% de moedas e +500 Gold por derrotar um chefe amaldiçoado! Título: *☠️ Caçador Amaldiçoado*' : ''}${extracaoCh.texto}` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (chf.hpJog <= 0) {
@@ -21525,14 +21589,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (audioAn) { try { await enviarVozSants(sock, chatId, msg, `${lendAn.titulo}. ${lendAn.texto}`); } catch {} }
           return;
         }
-        // Encontro aleatorio de chefe: 8% de chance no #anomalia (só se ainda não lutou o chefe do dia).
-        if (Math.random() < 0.08 && jogAn.anomaliaChefeDia !== dataHojeAnomalia() && !chefesAnomalia.has(chaveEn)) {
+        // Encontro aleatorio de chefe: 8% de chance no #anomalia (se
+        // ainda resta luta das 3 do dia; conta igual ao #chefe).
+        if (Math.random() < 0.08 && chefeDia(jogAn).usados < LIMITE_CHEFE_DIA && !chefesAnomalia.has(chaveEn)) {
           const bossAn = sortearChefeAnomalia(jogAn);
           const nivelAn = nivelRpg(jogAn.xp);
+          const cdAn = chefeDia(jogAn);
+          const fatorAn = FATOR_PREMIO_CHEFE[cdAn.usados] || 0.25;
+          const escAn = chefeEscalado(bossAn, nivelAn, fatorAn);
           let statsAn = null; try { statsAn = estatisticasRpg(jogAn); } catch {}
           const fracoAn = nivelAn < (bossAn.nivel || 1);
           guardarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, { boss: bossAn, escolha: true, ts: Date.now(), aleatorio: true });
-          await enviarBotoesEscolha(sock, chatId, msg, `🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${bossAn.hp}* · 💥 Dano: *${bossAn.danoMin}-${bossAn.danoMax}* por golpe${bossAn.escudo ? ` · 🌑 Escudo de trevas: *${bossAn.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${bossAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${bossAn.premioGold} Gold* · 👑 Título: *${bossAn.titulo}*\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(bossAn)}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${bossAn.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`, bossAn.semFuga ? [{ rotulo: '1 ⚔️ Lutar', valor: '1' }] : [{ rotulo: '1 ⚔️ Ir pra cima', valor: '1' }, { rotulo: '2 🏃 Fugir', valor: '2' }], { donos: [remetente, remetenteAlt] });
+          await enviarBotoesEscolha(sock, chatId, msg, `🌀 *ANOMALIA DETECTADA* 🌀${avisoEntidadeAn}\n\n👹 *UM CHEFE APARECEU DO NADA!* 👹\n\n*${bossAn.nome}* saiu da escuridão e tá na sua frente!\n\n💀 HP: *${escAn.hp.toLocaleString('pt-BR')}* · 💥 Dano: *${escAn.danoMin}-${escAn.danoMax}* por golpe${escAn.escudo ? ` · 🌑 Escudo de trevas: *${escAn.escudo.toLocaleString('pt-BR')}*` : ''}${escAn.acima > 0 ? `\n📈 Ele sentiu seu poder e ficou *MUITO mais forte* que o chefe comum (nível ${bossAn.nivel || 1} → enfrentando um nível ${nivelAn})!` : ''}\n🏆 Prêmio: 🪙 *${escAn.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${escAn.premioGold.toLocaleString('pt-BR')} Gold* · 👑 Título: *${bossAn.titulo}*\n👹 Luta *${cdAn.usados + 1}/${LIMITE_CHEFE_DIA}* de hoje${fatorAn < 1 ? ` (prêmio de ${Math.round(fatorAn * 100)}%)` : ''}\n📊 Recomendado: *nível ${bossAn.nivel || 1}* — você tá no *nível ${nivelAn}*${statsAn ? ` (⚔️ ${statsAn.ataque} atk · 🛡️ ${statsAn.defesa} def · ❤️ ${statsAn.hpMax} HP)` : ''}${fracoAn ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(bossAn.nivel || 1) - nivelAn} nível(is)* abaixo do recomendado.` : `\n\n💪 Você tá pronto pra ele!`}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(bossAn)}${bossAn.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${bossAn.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${bossAn.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${bossAn.semFuga ? '' : ' ou *2*'}!`, bossAn.semFuga ? [{ rotulo: '1 ⚔️ Lutar', valor: '1' }] : [{ rotulo: '1 ⚔️ Ir pra cima', valor: '1' }, { rotulo: '2 🏃 Fugir', valor: '2' }], { donos: [remetente, remetenteAlt] });
           return;
         }
         const sorteioAn = Math.random();
@@ -22537,24 +22605,31 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         ].join('\n'), opcoesBotoesMasmorra(novoEstMs), { donos: [remetente, remetenteAlt] });
         return;
       }
-      // #chefe — chefe da anomalia, 1x por dia.
+      // #chefe — chefe da anomalia, 3 lutas por dia (premio 100/50/25%).
       if (comando === 'chefe') {
         const jogB = jogadorRpg(RPG, remetente);
         const hojeB = dataHojeAnomalia();
-        if (jogB.anomaliaChefeDia === hojeB) { await responder('👹 Você já enfrentou o chefe hoje. Ele volta amanhã...'); return; }
+        const cdB = chefeDia(jogB);
+        if (cdB.usados >= LIMITE_CHEFE_DIA) { await responder(`👹 Você já fez as *${LIMITE_CHEFE_DIA}/${LIMITE_CHEFE_DIA} lutas* contra chefe de hoje. Eles voltam amanhã...`); return; }
         if (ondasAnomalia.has(`${chatId}:${remetente}`) || (remetenteAlt && ondasAnomalia.has(`${chatId}:${remetenteAlt}`))) { await responder('🌊 Você tá no meio das ondas! Sai com *3* ou termina a corrida antes do chefe.'); return; }
         if (masmorrasAnomalia.has(`${chatId}:${remetente}`) || (remetenteAlt && masmorrasAnomalia.has(`${chatId}:${remetenteAlt}`))) { await responder('🏰 Você tá no meio da masmorra! Sai com *3* ou termina a exploração antes do chefe.'); return; }
         const chaveB = `${chatId}:${remetente}`;
         const chaveBAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
         if (chefesAnomalia.has(chaveB) || (chaveBAlt && chefesAnomalia.has(chaveBAlt))) { const stB = chefesAnomalia.get(chaveB) || chefesAnomalia.get(chaveBAlt); await enviarBotoesEscolha(sock, chatId, msg, stB?.escolha ? '👹 Você já tá escolhendo! Responde *1* pra ir pra cima ou *2* pra fugir.' : '👹 Você já tá lutando! Responde 1, 2 ou 3 — ou escreve fugir pra correr!', stB?.escolha ? [{ rotulo: '1 ⚔️ Ir pra cima', valor: '1' }, { rotulo: '2 🏃 Fugir', valor: '2' }] : OPCOES_BOTOES_CHEFE_LUTA, { donos: [remetente, remetenteAlt] }); return; }
-        const boss = CHEFES_ANOMALIA[[...dataHojeAnomalia()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % CHEFES_ANOMALIA.length];
+        // Um chefe pra cada luta do dia (semente data + numero da luta),
+        // pulando quem a pessoa ja derrotou pra colecao andar.
+        let idxBossB = [...`${hojeB}:${cdB.usados}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % CHEFES_ANOMALIA.length;
+        for (let t = 0; t < CHEFES_ANOMALIA.length && (jogB.titulos || []).includes(CHEFES_ANOMALIA[idxBossB].titulo); t++) idxBossB = (idxBossB + 1) % CHEFES_ANOMALIA.length;
+        const boss = CHEFES_ANOMALIA[idxBossB];
         const nivelB = nivelRpg(jogB.xp);
+        const fatorB = FATOR_PREMIO_CHEFE[cdB.usados] || 0.25;
+        const escB = chefeEscalado(boss, nivelB, fatorB);
         let statsB = null; try { statsB = estatisticasRpg(jogB); } catch {}
         const fracoB = nivelB < (boss.nivel || 1);
         const bEqB = bonusEquipRpgAnomalia(jogB);
         let habB = null; try { habB = textoHabilidadeClasse(jogB); } catch {}
         guardarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, { boss, escolha: true, ts: Date.now() });
-        await enviarBotoesEscolha(sock, chatId, msg, `👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${boss.hp}* · 💥 Dano: *${boss.danoMin}-${boss.danoMax}* por golpe${boss.escudo ? ` · 🌑 Escudo de trevas: *${boss.escudo}*` : ''}\n🏆 Prêmio: 🪙 *${boss.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${boss.premioGold} Gold* · 👑 Título: *${boss.titulo}*\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${habB ? `\n${habB}` : ''}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(boss)}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`, boss.semFuga ? [{ rotulo: '1 ⚔️ Lutar', valor: '1' }] : [{ rotulo: '1 ⚔️ Ir pra cima', valor: '1' }, { rotulo: '2 🏃 Fugir', valor: '2' }], { donos: [remetente, remetenteAlt] });
+        await enviarBotoesEscolha(sock, chatId, msg, `👹 *${boss.nome} APARECEU!* 👹\n\n💀 HP: *${escB.hp.toLocaleString('pt-BR')}* · 💥 Dano: *${escB.danoMin}-${escB.danoMax}* por golpe${escB.escudo ? ` · 🌑 Escudo de trevas: *${escB.escudo.toLocaleString('pt-BR')}*` : ''}${escB.acima > 0 ? `\n📈 Ele sentiu seu poder e ficou *MUITO mais forte* que o chefe comum (nível ${boss.nivel || 1} → enfrentando um nível ${nivelB})!` : ''}\n🏆 Prêmio: 🪙 *${escB.premioMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${escB.premioGold.toLocaleString('pt-BR')} Gold* · 👑 Título: *${boss.titulo}*\n👹 Luta *${cdB.usados + 1}/${LIMITE_CHEFE_DIA}* de hoje${fatorB < 1 ? ` (prêmio de ${Math.round(fatorB * 100)}% — a 1ª vale 100%, a 2ª 50%, a 3ª 25%)` : ''}\n📊 Recomendado: *nível ${boss.nivel || 1}* — você tá no *nível ${nivelB}*${statsB ? ` (⚔️ ${statsB.ataque} atk · 🛡️ ${statsB.defesa} def · ❤️ ${statsB.hpMax} HP)` : ''}${bEqB.danoChefe > 0 || bEqB.reducaoChefe > 0 ? `\n⚔️ Seu equipamento: +${bEqB.danoChefe} dano no chefe · -${bEqB.reducaoChefe} dano sofrido` : ''}${habB ? `\n${habB}` : ''}\n👹 *Habilidade do chefe:* ${textoHabilidadesChefe(boss)}${fracoB ? `\n\n⚠️ *VOCÊ TÁ FRACO PRA ESSE CHEFE!* Ele bate forte e você tá *${(boss.nivel || 1) - nivelB} nível(is)* abaixo do recomendado. Vai pra cima mesmo assim ou foge?` : `\n\n💪 Você tá pronto pra ele!`}${boss.semFuga ? `\n\n🔒 *ESSE CHEFE NÃO DEIXA FUGIR!* Não tem saída — você vai ter que lutar!` : ''}${boss.amaldicoado ? `\n\n☠️ *CHEFE AMALDIÇOADO!* Ele tem aura de maldição (pode te tirar HP ou se curar no meio da luta) e, se te derrotar, te marca com uma maldição de 3 dias! Mas derrotar ele dá +50% de moedas e +50 Gold!` : ''}\n\n*1)* ⚔️ Ir pra cima!${boss.semFuga ? '' : '\n*2)* 🏃 Fugir'}\n\nResponde *1*${boss.semFuga ? '' : ' ou *2*'}!`, boss.semFuga ? [{ rotulo: '1 ⚔️ Lutar', valor: '1' }] : [{ rotulo: '1 ⚔️ Ir pra cima', valor: '1' }, { rotulo: '2 🏃 Fugir', valor: '2' }], { donos: [remetente, remetenteAlt] });
         return;
       }
       // #anomaliadupla — enigma em dupla.
@@ -29854,6 +29929,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '👹🔥 *CHEFES DE VERDADE + 3 LUTAS POR DIA!* O #chefe agora escala FORTE com o seu nível — acabou o chefe de *117 HP* sem graça: no nível 40 ele vem com *HP na casa dos milhares* e dano bruto acima de 100 por golpe, e a tela já mostra os valores reais fortalecidos! Vale pro #chefe, pro chefe que aparece na #anomalia e pros chefões das #ondas a cada 5 (a #masmorra acompanha). E agora são *3 lutas contra chefe por dia* (um chefe diferente a cada luta), com prêmio de *100% na 1ª, 50% na 2ª e 25% na 3ª* — fugir na escolha não gasta a luta 👻' },
           { data: '2026-12-16', texto: '🌊 #ondas agora é *6 corridas por dia* por pessoa (era 3)! O contador aparece ao começar (*1/6 até 6/6*) e vira à meia-noite 👻' },
           { data: '2026-12-16', texto: '🏰🔥 A *#masmorra* agora *ESCALA com o seu nível*! Dificuldade Normal, Profunda, Abissal, Pesadelo e *Infernal* (nível 40+): monstros, elite e chefe final ficam bem mais fortes quanto maior o nível — e as recompensas acompanham. Nível alto não passeia mais lá dentro 👻' },
           { data: '2026-12-15', texto: '👻💭 *A SANTS VIROU PERSONAGEM VIVA!* Agora ela tem um dia de verdade: acorda num horário, sonha toda noite (cada sonho é único), toma café, vive a manhã/tarde/noite, tem imprevistinho, objetivo bobo, energia que cai ao longo do dia, fome, sono e *opinião própria* que ela defende sem mudar de um dia pro outro! Ela conta o dia dela no grupo, no diário das 20h e pra mãe no PV — sempre do dia real dela, sem repetir frase. Pergunta pra ela *como foi seu dia* ou vê tudo com *#vidasants* e o sonho da noite com *#sonho* 🏮' },
