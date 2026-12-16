@@ -188,6 +188,12 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ 🤝 Aliança entre times: líder propõe, líder do outro aceita — !aliancas mostra as suas',
       '┃ ⌁ !sairtime · !expulsartime @pessoa · !lematime <texto>',
       '┃   ↳ Sair, expulsar (líder) e o lema do time — uma pessoa = um time só',
+      '┃ ⌁ !entrartime sants · !entrartime haru',
+      '┃   ↳ 🏮🌑 Entra no time da Sants (Guardiões da Lanterna) ou do Haru (Sombras Andarilhas)',
+      '┃ ⌁ !cargos · !bracodireito @pessoa · !general @pessoa',
+      '┃   ↳ 🦾🎖️ Hierarquia do time: líder, braço direito (vice) e general',
+      '┃ ⌁ !recrutamento · !monstrostime',
+      '┃   ↳ 👹 Explora um local, derrota um demônio/monstro e convida pro time — ele decide se aceita (até 5 por time)',
     ]),
     ...secaoMenu('🛒 𝐋𝐎𝐉𝐀 𝐄 𝐌𝐄𝐑𝐂𝐀𝐃𝐎', [
       '┃ ⌁ !lojaanomalia',

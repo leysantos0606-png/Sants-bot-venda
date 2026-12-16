@@ -14393,8 +14393,9 @@ function progressarNpcsOcultos() {
 function agendarNpcsOcultos(sock) {
   aprenderIdsSants(sock);
   progressarNpcsOcultos();
+  garantirTimesNpc();
   if (timerNpcOculto) clearInterval(timerNpcOculto);
-  timerNpcOculto = setInterval(() => { try { progressarNpcsOcultos(); } catch {} }, 15 * 60 * 1000);
+  timerNpcOculto = setInterval(() => { try { progressarNpcsOcultos(); garantirTimesNpc(); } catch {} }, 15 * 60 * 1000);
   timerNpcOculto.unref?.();
 }
 // Pet real do NPC pra corrida: o primeiro em uso, com velocidade pela
@@ -14947,11 +14948,12 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       linhas.push('MANA DE VERDADE: a habilidade de COMBATE da classe gasta mana por rodada de luta (#chefe, #ondas/#masmorra, #pvp/#arena e #bater no chefe mundial) — custo nasce do poder dos efeitos e sobe com o nível (Accelerator nível 40 gasta 43/rodada, Ceifador Caolho nível 60 gasta 37, Carmilla nível 40 gasta 37; classe só de utilidade tipo Index/Rimuru não gasta). Sem mana pra pagar, os efeitos de combate da classe (dano/esquiva/redução/reflexão/regen/execução/soldados do Necromante/Plunder/sangramento novo) desligam naquela rodada; raça, pets, arcanas, aura e equipamento continuam. Regen: um pouco por rodada de luta, defender desliga a habilidade na rodada e devolve regen + 15% da mana máxima, vencer onda/sala devolve 10% (chefe 15%), descansar/fonte na masmorra devolve 40%, entre confrontos da arena restaura 50% e fora de luta a mana enche em ~30 min. Entrar na luta tem piso de 20% da máxima (50% no PvP/arena). Poção de Mana (#loja, 3.000 moedas) restaura 50 ou 30% da máxima. Mana alta na classe = habilidade ligada por mais rodadas: é pra isso que o stat mana serve. Custo atual da pessoa aparece no #statusrpg e no #classes.');
     }
     if (topicos.time || geral) {
+      garantirTimesNpc();
       sanearTimes();
       const listaTimesIA = Object.values(CONFIG.clas || {})
-        .map((c) => ({ nome: c.nome, membros: c.membros.length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
+        .map((c) => ({ nome: c.nome, membros: c.membros.length, monstros: (c.monstros || []).length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
         .sort((a, b) => b.xp - a.xp).slice(0, 5);
-      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder, 🦾 braço direito e 🎖️ general (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa, braço direito é vice e general comanda a tropa); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 3 expedições por dia por pessoa; lista em ${PREFIXO}monstrostime). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -20186,6 +20188,7 @@ function chavePessoaRpg(jid, registro = null) {
 // dois times ao mesmo tempo). Aliança é entre TIMES: líder propõe,
 // líder do outro aceita, fica simétrica pros dois lados.
 const MAX_MEMBROS_TIME = 20;
+const MAX_MONSTROS_TIME = 5; // demônios/monstros recrutados (fora das vagas de pessoa)
 function normNomeTime(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/\s+/g, ' ').trim();
@@ -20223,6 +20226,16 @@ function sanearTimes() {
     cla.membros.sort((a, b) => (mesmoMembroTime(b, cla.dono) ? 1 : 0) - (mesmoMembroTime(a, cla.dono) ? 1 : 0));
     cla.aberto = cla.aberto !== false;
     cla.lema = typeof cla.lema === 'string' ? cla.lema.slice(0, 80) : '';
+    // Time fundado por NPC (Sants/Haru): marcador sobrevive ao saneamento.
+    if (!['sants', 'haru'].includes(cla.npcDono)) delete cla.npcDono;
+    // Demônios/monstros recrutados pro time (não são pessoas, não ocupam
+    // vaga de membro): lista própria, sem duplicar nome, teto de 5.
+    cla.monstros = Array.isArray(cla.monstros)
+      ? cla.monstros.filter((m) => m && typeof m.nome === 'string' && m.nome.trim())
+          .map((m) => ({ nome: String(m.nome).slice(0, 60), nivel: Math.max(1, Math.min(30, Math.floor(Number(m.nivel) || 1))), recrutadoEm: Number(m.recrutadoEm) || 0 }))
+          .filter((m, i, arr) => arr.findIndex((q) => normNomeTime(q.nome) === normNomeTime(m.nome)) === i)
+          .slice(0, MAX_MONSTROS_TIME)
+      : [];
     cla.criadoEm = Number(cla.criadoEm) || 0;
     cla.aliados = Array.isArray(cla.aliados) ? [...new Set(cla.aliados.filter((k) => k !== chave))] : [];
     cla.pedidosAlianca = Array.isArray(cla.pedidosAlianca) ? [...new Set(cla.pedidosAlianca.filter((k) => k !== chave))] : [];
@@ -20250,6 +20263,13 @@ function sanearTimes() {
   // pra quem já é aliado some. Convite vencido (7 dias) ou pra time
   // que acabou some junto.
   for (const [chave, cla] of Object.entries(CONFIG.clas)) {
+    // Cargos: braço direito e general são membros (nunca o líder, nunca
+    // a mesma pessoa nos dois). Cargo de quem saiu some no saneamento.
+    const cargoValido = (jid) => jid && cla.membros.some((m) => mesmoMembroTime(m, jid)) && !mesmoMembroTime(cla.dono, jid)
+      ? cla.membros.find((m) => mesmoMembroTime(m, jid)) : null;
+    cla.bracoDireito = cargoValido(cla.bracoDireito);
+    cla.general = cargoValido(cla.general);
+    if (cla.bracoDireito && cla.general && mesmoMembroTime(cla.bracoDireito, cla.general)) cla.general = null;
     cla.aliados = cla.aliados.filter((k) => CONFIG.clas[k] && (CONFIG.clas[k].aliados || []).includes(chave));
     cla.pedidosAlianca = cla.pedidosAlianca.filter((k) => CONFIG.clas[k] && !cla.aliados.includes(k));
     cla.pedidos = cla.pedidos.filter((p) => !cla.membros.some((m) => mesmoMembroTime(m, p.jid)));
@@ -20289,7 +20309,50 @@ function xpTime(cla) {
     vistos.add(k);
     total += Number(RPG[m]?.xp) || 0;
   }
+  // Monstro recrutado empresta o poder dele pro time: bônus de XP fixo
+  // pelo nível do chefe (não gera moeda, só nível/rank do time).
+  for (const monstro of cla.monstros || []) total += xpBonusMonstroTime(monstro.nivel);
   return total;
+}
+function xpBonusMonstroTime(nivel) {
+  const n = Math.max(1, Math.min(30, Math.floor(Number(nivel) || 1)));
+  return n * n * 400;
+}
+function custoOfertaMonstro(chefe, cla) {
+  // Oferta em moedas pra convencer quem recusou: prêmio do chefe x2,
+  // encarecendo a cada monstro que o time já tem (+50% por vaga).
+  // Só cobra se ele aceitar — recusou, nada sai do bolso.
+  return Math.round((chefe.premioMoedas || 10000) * 2 * (1 + (cla.monstros || []).length * 0.5));
+}
+// O monstro DECIDE se entra: base 40%, sobe se quem convida é mais
+// forte que ele, se tem cargo no time e se o time é de nível alto;
+// oferta de moedas convence mais. Nunca é garantido nem impossível.
+function chanceAceitarMonstro(jog, cla, chefe, comOferta = false, jidConvida = null) {
+  const nivelJog = nivelRpg(jog?.xp || 0);
+  const cargo = cla && jidConvida ? cargoNoTime(cla, jidConvida) : null;
+  const bonusCargo = { lider: 0.10, braco: 0.07, general: 0.05, membro: 0 }[cargo] || 0;
+  const bonusTime = Math.min(0.10, Math.max(0, nivelTime(xpTime(cla)).nivel - 1) * 0.02);
+  const diferenca = Math.max(-0.15, Math.min(0.20, (nivelJog - (chefe.nivel || 1)) * 0.01));
+  const chance = 0.40 + diferenca + bonusCargo + bonusTime + (comOferta ? 0.25 : 0);
+  return Math.max(0.10, Math.min(0.92, chance));
+}
+function timeDoMonstro(nome) {
+  const alvo = normNomeTime(nome);
+  for (const [chave, cla] of Object.entries(CONFIG.clas || {})) {
+    if ((cla.monstros || []).some((m) => normNomeTime(m.nome) === alvo)) return { chave, cla };
+  }
+  return null;
+}
+// Acha chefe recrutável pelo nome (sem emoji/acento, parcial único).
+function encontrarChefeRecrutavel(busca) {
+  const b = normNomeTime(busca).replace(/^[^a-z0-9]+/, '');
+  if (!b) return null;
+  const limpo = (c) => normNomeTime(c.nome).replace(/^[^a-z0-9]+/, '');
+  const exato = CHEFES_ANOMALIA.find((c) => limpo(c) === b);
+  if (exato) return { chefe: exato, ambiguos: [] };
+  const parciais = CHEFES_ANOMALIA.filter((c) => limpo(c).includes(b));
+  if (parciais.length === 1) return { chefe: parciais[0], ambiguos: [] };
+  return { chefe: null, ambiguos: parciais.slice(0, 8) };
 }
 function nivelTime(xp) {
   const nivel = Math.floor(Math.sqrt(Math.max(0, xp) / 50000)) + 1;
@@ -20297,11 +20360,39 @@ function nivelTime(xp) {
     : nivel >= 3 ? '⚔️ Ordem' : nivel >= 2 ? '🛡️ Companhia' : '🏮 Bando da Lanterna';
   return { nivel, titulo };
 }
+// Hierarquia do time: 👑 líder > 🦾 braço direito > 🎖️ general > membro.
+// Braço direito é o vice: convida, decide pedidos, abre/fecha, expulsa
+// general/membro, fecha aliança e recruta monstro. General comanda a
+// tropa: convida, expulsa membro comum e recruta/expulsa monstro.
+// Só o líder nomeia cargos, muda lema, passa liderança e desfaz o time.
+// Sucessão quando o líder sai: braço direito, depois general, depois o
+// membro mais antigo.
+function cargoNoTime(cla, jid) {
+  if (!cla || !jid) return null;
+  if (mesmoMembroTime(cla.dono, jid)) return 'lider';
+  if (cla.bracoDireito && mesmoMembroTime(cla.bracoDireito, jid)) return 'braco';
+  if (cla.general && mesmoMembroTime(cla.general, jid)) return 'general';
+  return (cla.membros || []).some((m) => mesmoMembroTime(m, jid)) ? 'membro' : null;
+}
+const ROTULO_CARGO_TIME = { lider: '👑 Líder', braco: '🦾 Braço direito', general: '🎖️ General', membro: '👻 Membro' };
+// Locais de exploração do #recrutamento: cada um atrai um tipo de
+// monstro/demônio (termos no nome do chefe) numa faixa de nível.
+const LOCAIS_RECRUTAMENTO = [
+  { id: 'cemiterio', nome: '🏮 Cemitério da Lanterna', min: 5, max: 8, termos: ['entidade da casa', 'boneco', 'ceifador', 'sachiko', 'kirie', 'fantasma'] },
+  { id: 'backrooms', nome: '🟨 Backrooms', min: 5, max: 9, termos: ['backrooms', 'entidade', 'sombra', 'figure', 'thin man'] },
+  { id: 'floresta', nome: '🌲 Floresta Sombria', min: 6, max: 10, termos: ['wendigo', 'morcego', 'bracken', 'lobo', 'reaper'] },
+  { id: 'cidade', nome: '🏚️ Cidade Abandonada', min: 7, max: 11, termos: ['springtrap', 'nemesis', 'michael', 'ghost face', 'jeff', 'chris walker'] },
+  { id: 'castelo', nome: '🏰 Castelo Amaldiçoado', min: 8, max: 12, termos: ['dimitrescu', 'pyramid', 'marta', 'dama', 'pintor', 'signora'] },
+  { id: 'demonios', nome: '😈 Reino dos Demônios', min: 9, max: 13, termos: ['demônio', 'demonio', 'lucifer', 'lúcifer', 'makima', 'jaldabaoth', 'baran'] },
+  { id: 'vazio', nome: '🌀 Dimensão do Vazio', min: 10, max: 13, termos: ['entidade suprema', 'olho do vazio', 'scp', '682', 'escuridão', 'hiss'] },
+  { id: 'arena', nome: '⚔️ Arena dos Caídos', min: 8, max: 13, termos: [] },
+];
 function textoTime(chave, cla) {
   const xp = xpTime(cla);
   const { nivel, titulo } = nivelTime(xp);
   const aliados = (cla.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean);
-  const membros = cla.membros.map((m) => `${mesmoMembroTime(m, cla.dono) ? '👑' : '👻'} @${m.split('@')[0]}`).join('\n┃ ');
+  const iconeCargo = { lider: '👑', braco: '🦾', general: '🎖️', membro: '👻' };
+  const membros = cla.membros.map((m) => `${iconeCargo[cargoNoTime(cla, m)] || '👻'} @${m.split('@')[0]}`).join('\n┃ ');
   return [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
     `┃ 🛡️ 𝐓𝐈𝐌𝐄 *${cla.nome}*`,
@@ -20309,8 +20400,12 @@ function textoTime(chave, cla) {
     ...(cla.lema ? [`┃ ✨ _${cla.lema}_`] : []),
     `┃ ${titulo} · nível *${nivel}* · ⭐ ${xp.toLocaleString('pt-BR')} XP do time`,
     `┃ 👑 Líder: @${String(cla.dono).split('@')[0]}`,
+    `┃ 🦾 Braço direito: ${cla.bracoDireito ? `@${String(cla.bracoDireito).split('@')[0]}` : 'vago'}`,
+    `┃ 🎖️ General: ${cla.general ? `@${String(cla.general).split('@')[0]}` : 'vago'}`,
     `┃ 👥 Membros: *${cla.membros.length}/${MAX_MEMBROS_TIME}* · ${cla.aberto ? '🔓 aberto (entra direto)' : '🔒 fechado (líder aprova)'}`,
     `┃ 🤝 Aliados: ${aliados.length ? aliados.map((n) => `*${n}*`).join(' · ') : 'nenhum ainda'}`,
+    ...((cla.monstros || []).length ? [`┃ 👹 Monstros recrutados: *${cla.monstros.length}/${MAX_MONSTROS_TIME}* (+${(cla.monstros || []).reduce((a, m) => a + xpBonusMonstroTime(m.nivel), 0).toLocaleString('pt-BR')} XP pro time)`,
+      ...(cla.monstros || []).map((m) => `┃ 👹 ${m.nome} · nível ${m.nivel}`)] : []),
     '┣┄┄┅┄┅┄┄┅┄┅┄┄┫',
     `┃ ${membros}`,
     '┣┄┄┅┄┄┅┄┅┄┄┫',
@@ -20326,6 +20421,8 @@ function sairDoTimeAtual(jid) {
   if (!atual) return null;
   const { chave, cla } = atual;
   const eraLider = mesmoMembroTime(cla.dono, jid);
+  if (cla.bracoDireito && mesmoMembroTime(cla.bracoDireito, jid)) cla.bracoDireito = null;
+  if (cla.general && mesmoMembroTime(cla.general, jid)) cla.general = null;
   cla.membros = cla.membros.filter((m) => !mesmoMembroTime(m, jid));
   cla.pedidos = (cla.pedidos || []).filter((p) => !mesmoMembroTime(p.jid, jid));
   let novoLider = null;
@@ -20338,8 +20435,18 @@ function sairDoTimeAtual(jid) {
       outro.pedidosAlianca = (outro.pedidosAlianca || []).filter((k) => k !== chave);
     }
   } else if (eraLider) {
-    cla.dono = cla.membros[0];
-    novoLider = cla.dono;
+    // Sucessão: braço direito assume, general vira braço direito;
+    // sem cargos, o membro mais antigo assume.
+    const sucessor = cla.bracoDireito || cla.general || cla.membros[0];
+    cla.dono = sucessor;
+    novoLider = sucessor;
+    if (cla.bracoDireito && mesmoMembroTime(cla.bracoDireito, sucessor)) {
+      cla.bracoDireito = cla.general || null;
+      cla.general = null;
+    } else if (cla.general && mesmoMembroTime(cla.general, sucessor)) {
+      cla.general = null;
+    }
+    cla.membros.sort((a, b) => (mesmoMembroTime(b, cla.dono) ? 1 : 0) - (mesmoMembroTime(a, cla.dono) ? 1 : 0));
   }
   for (const id of [jid, ...(RPG[jid]?.idsEquivalentesRpg || [])]) {
     if (RPG[id]?.cla === chave) RPG[id].cla = null;
@@ -20359,6 +20466,117 @@ function entrarNoTime(jid, chave) {
   jog.cla = chave;
   carimbarRpg(jog);
   return { cla, saiu };
+}
+
+// ===== Times da Sants e do Haru (pedido do Lucas, 16/12/2026) =====
+// Cada irmão funda o próprio time e vira líder dele: a Sants com os
+// Guardiões da Lanterna, o Haru com as Sombras Andarilhas. São times
+// REAIS e abertos: qualquer pessoa entra com #entrartime @Sants,
+// #entrartime sants, #entrartime haru ou pelo nome, e eles aparecem em
+// #times/#ranktime (o XP do NPC conta igual o de qualquer membro).
+// Rivalidade de irmãos: NÃO são aliados por padrão. Se um líder propor
+// aliança, a Sants aceita na hora (boazinha) e o Haru recusa na hora
+// (rebelde) — decidido no comando #alianca, sem pedido esperando um
+// líder que nunca digita. Convite pra eles também é recusado na hora:
+// eles não saem do time que fundaram.
+// Cada um começa com um monstro recrutado de estimação e, com o tempo,
+// recruta mais demônios/monstros dos chefes que já derrotou (pagando
+// do próprio bolso, no máximo 1 por dia, até o teto de 5) — igual um
+// líder player faria com #recrutarmonstro.
+const TIMES_NPC = {
+  sants: { nome: 'Guardiões da Lanterna', lema: 'A lanterninha acesa guia quem anda com a gente', monstroInicial: '👻 A Entidade da Casa' },
+  haru: { nome: 'Sombras Andarilhas', lema: 'Quem anda comigo, anda na sombra. Sem choro.', monstroInicial: '🦇 O Morcego Ancião do Haru' },
+};
+function timeNpcDe(quem) {
+  const entrada = Object.entries(CONFIG.clas || {}).find(([, cla]) => cla.npcDono === quem);
+  return entrada ? { chave: entrada[0], cla: entrada[1] } : null;
+}
+// Garante os dois times de pé: cria se não existe, devolve a liderança
+// pro NPC se algo mexeu, mantém aberto (pra dar pra entrar) e o NPC
+// como membro/líder. Idempotente e silencioso: pode chamar toda hora.
+// Sem número/LID conhecido do NPC, espera (cria quando aprender).
+function garantirTimesNpc() {
+  try {
+    sanearTimes();
+    let mudou = false;
+    for (const quem of ['sants', 'haru']) {
+      const ids = idsNpcOculto(quem);
+      if (!ids.length) continue;
+      const canonico = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0];
+      const jog = jogadorNpcOculto(quem);
+      let time = timeNpcDe(quem);
+      if (!time) {
+        // Se o NPC caiu em outro time, sai dele pra fundar o próprio.
+        if (timeDePessoa(canonico)) { sairDoTimeAtual(canonico); mudou = true; }
+        let nome = TIMES_NPC[quem].nome;
+        let chave = normNomeTime(nome);
+        if (CONFIG.clas[chave]) { nome = `${nome} ${quem === 'sants' ? 'da Sants' : 'do Haru'}`; chave = normNomeTime(nome); }
+        if (CONFIG.clas[chave]) { nome = `${nome} ${quem === 'sants' ? '🏮' : '🌑'}`.replace(/[^a-zA-ZÀ-ÿ0-9 ]/g, '').trim() + ' Original'; chave = normNomeTime(nome); }
+        const chefeInicial = CHEFES_ANOMALIA.find((c) => c.nome === TIMES_NPC[quem].monstroInicial);
+        CONFIG.clas[chave] = {
+          nome, dono: canonico, membros: [canonico], aberto: true,
+          lema: TIMES_NPC[quem].lema, aliados: [], pedidosAlianca: [], pedidos: [],
+          monstros: chefeInicial && !timeDoMonstro(chefeInicial.nome)
+            ? [{ nome: chefeInicial.nome, nivel: chefeInicial.nivel || 1, recrutadoEm: Date.now() }] : [],
+          npcDono: quem, criadoEm: Date.now(),
+        };
+        time = { chave, cla: CONFIG.clas[chave] };
+        mudou = true;
+      }
+      const { chave, cla } = time;
+      if (!mesmoMembroTime(cla.dono, canonico)) { cla.dono = canonico; mudou = true; }
+      if (!cla.membros.some((m) => mesmoMembroTime(m, canonico))) {
+        // Tava em outro time: sai de lá (liderança de lá passa adiante).
+        const outro = timeDePessoa(canonico);
+        if (outro && outro.chave !== chave) sairDoTimeAtual(canonico);
+        cla.membros.unshift(canonico);
+        mudou = true;
+      }
+      // Líder sempre primeiro; time do NPC sempre aberto pra entrarem.
+      cla.membros.sort((a, b) => (mesmoMembroTime(b, cla.dono) ? 1 : 0) - (mesmoMembroTime(a, cla.dono) ? 1 : 0));
+      if (!cla.aberto) { cla.aberto = true; mudou = true; }
+      if (!cla.lema) { cla.lema = TIMES_NPC[quem].lema; mudou = true; }
+      // Nos times dos irmãos, os cargos são por mérito: o membro (que
+      // não é o NPC) com mais XP é o braço direito, o segundo é o
+      // general. Entrou gente mais forte, os cargos sobem sozinhos.
+      const porXp = cla.membros
+        .filter((m) => !mesmoMembroTime(m, canonico))
+        .sort((a, b) => (Number(RPG[b]?.xp) || 0) - (Number(RPG[a]?.xp) || 0));
+      const bracoNovo = porXp[0] || null;
+      const generalNovo = porXp[1] || null;
+      if (cla.bracoDireito !== bracoNovo) { cla.bracoDireito = bracoNovo; mudou = true; }
+      if (cla.general !== generalNovo) { cla.general = generalNovo; mudou = true; }
+      if (jog && jog.cla !== chave) { jog.cla = chave; carimbarRpg(jog); mudou = true; }
+      // Recrutamento silencioso: 1 monstro por dia, dos chefes que o
+      // NPC já derrotou (título), pagando do bolso e deixando reserva.
+      const hoje = dataHojeAnomalia();
+      if (jog && (cla.monstros || []).length < MAX_MONSTROS_TIME && cla.ultimoRecrutamentoNpc !== hoje) {
+        const titulos = new Set(jog.titulos || []);
+        const candidato = CHEFES_ANOMALIA
+          .filter((c) => titulos.has(c.titulo) && !timeDoMonstro(c.nome))
+          .sort((a, b) => (b.nivel || 0) - (a.nivel || 0))[0];
+        if (candidato) {
+          const oferta = custoOfertaMonstro(candidato, cla);
+          if ((jog.moedas || 0) > oferta + 120000) {
+            // O monstro decide igual no #recrutamento: recusou, só
+            // tenta outro amanhã (e não gasta moeda nenhuma).
+            cla.ultimoRecrutamentoNpc = hoje;
+            if (Math.random() < chanceAceitarMonstro(jog, cla, candidato, true, canonico)) {
+              jog.moedas -= oferta;
+              cla.monstros = [...(cla.monstros || []), { nome: candidato.nome, nivel: candidato.nivel || 1, recrutadoEm: Date.now() }];
+              carimbarRpg(jog);
+            }
+            mudou = true;
+          }
+        }
+      }
+    }
+    if (mudou) { salvarConfig(); salvarRpgAgora(); }
+    return mudou;
+  } catch (erro) {
+    console.error('garantirTimesNpc falhou:', erro.message);
+    return false;
+  }
 }
 
 // A mesma pessoa pode ter registro no RPG pelo número E pelo LID
@@ -20975,7 +21193,8 @@ async function iniciar() {
             || /^waifus( \d{1,3}| (comum|rara|epica|lendaria|mitica)( \d{1,3})?)?$/.test(comandoBotao)
             || /^arena (entrar|iniciar|cancelar|sair|acao (forte|rapido|atacar|defender)|alvo \d{1,2})$/.test(comandoBotao)
             || /^dupla (aceitar|recusar|cancelar|forte|rapido|atacar|defender|avancar|descansar|sair|investigar|deixar)$/.test(comandoBotao)
-            || /^(time|times|ranktime|aceitartime|recusartime)$/.test(comandoBotao)
+            || /^(time|times|ranktime|aceitartime|recusartime|monstrostime|cargos)$/.test(comandoBotao)
+            || /^recrutamento( (atacar|defender|fugir|convidar|oferecer|deixar|aleatorio|cemiterio|backrooms|floresta|cidade|castelo|demonios|vazio|arena))?$/.test(comandoBotao)
             || /^entrartime \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao);
           if (comandoClicavelPermitido) {
             textoReemitido = `${PREFIXO}${comandoBotao}`;
@@ -26992,9 +27211,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           regenerarRpg(jogador);
           salvarRpgAgora();
           const progStatus = progressoAnomalia(jogador);
+          garantirTimesNpc();
           sanearTimes();
           const timeStatus = timeDePessoa(alvo);
-          const textoStatus = textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : '') + (timeStatus ? `\n🛡️ Time: *${timeStatus.cla.nome}*${mesmoMembroTime(timeStatus.cla.dono, alvo) ? ' 👑 (líder)' : ''} · nível ${nivelTime(xpTime(timeStatus.cla)).nivel} · ${timeStatus.cla.membros.length} membros${(timeStatus.cla.aliados || []).length ? ` · 🤝 aliado de ${(timeStatus.cla.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean).join(', ')}` : ''} — detalhe no #time` : '') + `\n🌀 Anomalias vistas: *${fmtPctAnomalia(progStatus.pct)}* (${progStatus.vistos}/${progStatus.total}) — detalhe no #progressoanomalia`;
+          const textoStatus = textoPersonagemRpg(jogador, alvo) + (auraAtiva(jogador) ? `\n✨ Aura: *${auraAtiva(jogador).nome}* — ${auraAtiva(jogador).desc}` : '') + (timeStatus ? `\n🛡️ Time: *${timeStatus.cla.nome}*${cargoNoTime(timeStatus.cla, alvo) && cargoNoTime(timeStatus.cla, alvo) !== 'membro' ? ` ${ROTULO_CARGO_TIME[cargoNoTime(timeStatus.cla, alvo)]}` : ''} · nível ${nivelTime(xpTime(timeStatus.cla)).nivel} · ${timeStatus.cla.membros.length} membros${(timeStatus.cla.aliados || []).length ? ` · 🤝 aliado de ${(timeStatus.cla.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean).join(', ')}` : ''} — detalhe no #time` : '') + `\n🌀 Anomalias vistas: *${fmtPctAnomalia(progStatus.pct)}* (${progStatus.vistos}/${progStatus.total}) — detalhe no #progressoanomalia`;
           const nomeStatus = npcStatus ? npcStatus.nome : (alvo === remetente ? String(msg.pushName || 'jogador') : `@${alvo.split('@')[0]}`);
           const imgStatus = await cardStatusRpg(jogador, nomeStatus).catch(() => null);
           if (imgStatus) {
@@ -33000,7 +33220,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🤖 Use: !criarcomando nome | o que ele faz\nEx.: !criarcomando sorte | manda uma frase de sorte do dia');
           return;
         }
-        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca').split(' '));
+        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo').split(' '));
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -33750,6 +33970,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🏮🌑👹 *A SANTS E O HARU CRIARAM TIME — E DÁ PRA RECRUTAR DEMÔNIO!* Eu fundei os *Guardiões da Lanterna* 🏮 e o Haru fundou as *Sombras Andarilhas* 🌑 — times rivais, abertos pra quem quiser entrar: *#entrartime sants* ou *#entrartime haru* (ou marcando a gente). Cada time agora tem hierarquia: 👑 *líder*, 🦾 *braço direito* (vice: convida, decide pedidos, abre/fecha, fecha aliança, expulsa general/membro) e 🎖️ *general* (comanda a tropa: convida, expulsa membro, cuida dos monstros) — líder nomeia com *#bracodireito @pessoa* e *#general @pessoa*, vê tudo em *#cargos*; nos times meu e do Haru, os cargos são dos membros com mais XP, por mérito! E chegou o *#recrutamento*: explora um local (🏮 cemitério, 🟨 backrooms, 🌲 floresta, 🏚️ cidade, 🏰 castelo, 😈 *Reino dos Demônios*, 🌀 vazio, ⚔️ arena), encontra um demônio/monstro, *derrota ele em luta* e convida pro seu time — *ele decide se aceita ou recusa* (recusou, dá pra oferecer moedas pra convencer)! Até *5 monstros por time*, cada um dá bônus de XP pro time, 3 expedições por dia. Eu já recrutei a Entidade da Casa e o Haru o Morcego Ancião dele 👻' },
           { data: '2026-12-16', texto: '⚔️✨ *PVP MAIS BONITO E CAPRICHADO!* O cartão do duelo ganhou visual novo: *barra de vida colorida* (🟩 saudável, 🟨 machucado, 🟥 por um fio) com *percentual*, barra de *mana* azul, cartão dos lutadores organizado com classe, raça, aura, arcanas, arma, armadura, pets e atributos separados, *placar* no fim de cada rodada mostrando HP, mana, escudo, fúria da Carmilla e horda do Rei Demônio — e no final, *estatísticas da luta*: HP restante, rodadas, maior golpe e *dano total dos dois*! Vale no *#pvp* e na *#arena* 🏮' },
           { data: '2026-12-16', texto: '🛡️🤝 *TIMES E ALIANÇAS!* Agora dá pra ter time de verdade na Sants: *#criartime <nome>* cria o seu e você vira líder 👑, e quem quiser se juntar entra com *#entrartime @pessoa* (marcando alguém do time!) ou *#entrartime <nome do time>* — até *20 membros*, uma pessoa = um time só. Líder convida direto com *#convidartime @pessoa*, pode *#fechartime* pra aprovar quem pede pra entrar (*#pedidostime*), expulsar, passar a liderança e botar lema. E tem *ALIANÇA ENTRE TIMES*: líder propõe com *#alianca <nome do outro time>* e o líder de lá aceita com *#aceitaralianca <nome>* 🤝 O nível do time sobe com o XP dos membros — vê tudo em *#time*, *#times* e *#ranktime*! Quem já tinha clã antigo mantém o time, os membros e o nome 👻' },
           { data: '2026-12-16', texto: '🪽⚪ *ASAS BRANCAS MAIS FORTES!* A chance do *Accelerator REVIVER* ao cair em luta subiu de 50% pra *60%* — continua *1x por luta*, voltando com *50% do HP*, limpando efeitos negativos e com *todos os atributos +2,5%* na forma branca até o fim da luta, só com a habilidade ligada (defendendo ou sem mana, não revive). O custo de mana acompanhou: nível 40 agora gasta *43/rodada* (era 42) 👻' },
@@ -34016,7 +34237,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'expulsartime', 'expulsarcla', 'passarlideranca', 'lideranca', 'abrirtime',
         'fechartime', 'lematime', 'lemacla', 'desfazertime', 'desfazercla',
         'ranktime', 'rankcla', 'alianca', 'aliancas', 'aceitaralianca',
-        'recusaralianca', 'desfazeralianca'].includes(comando)) {
+        'recusaralianca', 'desfazeralianca', 'recrutarmonstro', 'recrutardemonio',
+        'recrutamento', 'monstrostime', 'demoniosdotime', 'expulsarmonstro', 'soltarmonstro',
+        'cargos', 'cargostime', 'bracodireito', 'general', 'removercargo'].includes(comando)) {
+        garantirTimesNpc(); // Sants e Haru têm time próprio, sempre de pé
         const mudouSaneamento = sanearTimes();
         const eu = jogadorRpg(RPG, remetente);
         const meu = timeDePessoa(remetente);
@@ -34025,6 +34249,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const salvarTimes = () => { salvarConfig(); carimbarRpg(eu); salvarRpgAgora(); };
         if (mudouSaneamento) salvarConfig();
         const souLider = meu && mesmoMembroTime(meu.cla.dono, remetente);
+        const meuCargo = meu ? cargoNoTime(meu.cla, remetente) : null;
         const argTexto = args.join(' ').trim();
         // Alvo marcado/citado ou jid vindo de botão (entrartime 123@lid).
         const alvoBotao = /^\d+@(s\.whatsapp\.net|lid)$/.test(args[0] || '') ? args[0] : null;
@@ -34039,6 +34264,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `⌁ *${PREFIXO}time* / *${PREFIXO}time @pessoa* / *${PREFIXO}time <nome>* — vê o time`,
           `⌁ *${PREFIXO}times* — todos os times · *${PREFIXO}ranktime* — ranking por XP`,
           `⌁ *${PREFIXO}sairtime* — sai do seu time`,
+          `🏮 Eu tenho meu time (*Guardiões da Lanterna*) e o Haru tem o dele (*Sombras Andarilhas*) — entra com *${PREFIXO}entrartime sants* ou *${PREFIXO}entrartime haru* 👻`,
+          '',
+          '👹 *Recrutamento de demônios/monstros (até 5 por time):*',
+          `⌁ *${PREFIXO}recrutamento* — explora um local, encontra um monstro, derrota ele e convida pro time (ele decide se aceita!)`,
+          `⌁ *${PREFIXO}recrutamento demonios* — explora direto o Reino dos Demônios (tem cemitério, backrooms, floresta, cidade, castelo, vazio e arena)`,
+          `⌁ *${PREFIXO}monstrostime* · *${PREFIXO}expulsarmonstro <nome>* (líder/braço direito/general)`,
+          '',
+          '🦾🎖️ *Cargos do time (líder nomeia):*',
+          `⌁ *${PREFIXO}bracodireito @pessoa* — vice-líder: convida, decide pedidos, abre/fecha, fecha aliança, expulsa general/membro`,
+          `⌁ *${PREFIXO}general @pessoa* — comanda a tropa: convida, expulsa membro comum, recruta/expulsa monstro`,
+          `⌁ *${PREFIXO}cargos* · *${PREFIXO}removercargo @pessoa* — nos times da Sants/Haru, os cargos são dos membros com mais XP`,
           '',
           '👑 *Só o líder:*',
           `⌁ *${PREFIXO}convidartime @pessoa* · *${PREFIXO}expulsartime @pessoa*`,
@@ -34082,7 +34318,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             destino = timeDePessoa(alvo);
             if (!destino) { await responder(`🛡️ @${alvo.split('@')[0]} não tá em nenhum time ainda! Convida essa pessoa pro seu com *${PREFIXO}convidartime @pessoa* ou cria um time com *${PREFIXO}criartime <nome>*.`, { mentions: [alvo] }); return; }
           } else if (argTexto) {
-            destino = encontrarTime(argTexto);
+            destino = ['sants', 'haru'].includes(normNomeTime(argTexto)) ? timeNpcDe(normNomeTime(argTexto)) : encontrarTime(argTexto);
             if (!destino) { await responder(`🛡️ Não achei o time *${argTexto}*. Vê todos com *${PREFIXO}times* ou entra marcando alguém do time: *${PREFIXO}entrartime @pessoa*.`); return; }
           } else {
             await responder(ajudaTime); return;
@@ -34123,9 +34359,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
         if (['convidartime', 'convidarcla'].includes(comando)) {
           if (!meu) { await responder(`🛡️ Você precisa ter um time pra convidar! Cria com *${PREFIXO}criartime <nome>* ou entra num com *${PREFIXO}entrartime @pessoa*.`); return; }
-          if (!souLider) { await responder(`👑 Só o líder @${String(meu.cla.dono).split('@')[0]} convida pro *${meu.cla.nome}*. Quem quiser entrar usa *${PREFIXO}entrartime @líder*.`, { mentions: [meu.cla.dono] }); return; }
+          if (!['lider', 'braco', 'general'].includes(meuCargo)) { await responder(`👑 Só líder, braço direito e general convidam pro *${meu.cla.nome}*. Quem quiser entrar usa *${PREFIXO}entrartime @líder*.`, { mentions: [meu.cla.dono] }); return; }
           if (!alvo || mesmoMembroTime(alvo, remetente)) { await responder(`🛡️ Convida assim: *${PREFIXO}convidartime @pessoa*`); return; }
           if (timeDePessoa(alvo)?.chave === meu.chave) { await responder(`🛡️ @${alvo.split('@')[0]} já tá no seu time! 👻`, { mentions: [alvo] }); return; }
+          if (ehSantsNpc(alvo) || ehIrmao(alvo)) {
+            const quemNpc = ehSantsNpc(alvo) ? 'sants' : 'haru';
+            const timeNpc = timeNpcDe(quemNpc);
+            await responder(quemNpc === 'sants'
+              ? `🏮 Awn, obrigada pelo convite! Mas eu sou a líder do meu time, o *${timeNpc?.cla.nome || 'Guardiões da Lanterna'}* — não posso abandonar meus guardiões 👻 Se quiser, entra no meu com *${PREFIXO}entrartime sants*!`
+              : `🌑 O Haru recusou o convite na hora: _"Tenho meu próprio time, as *${timeNpc?.cla.nome || 'Sombras Andarilhas'}*. Não sigo ninguém."_ Se quiser andar na sombra dele: *${PREFIXO}entrartime haru*.`,
+              { mentions: [alvo] });
+            return;
+          }
           if (meu.cla.membros.length >= MAX_MEMBROS_TIME) { await responder(`🛡️ Seu time tá lotado (${MAX_MEMBROS_TIME}/${MAX_MEMBROS_TIME})!`); return; }
           CONFIG.convitesTime[alvo] = { cla: meu.chave, de: remetente, quando: Date.now() };
           salvarTimes();
@@ -34158,7 +34403,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
 
         if (comando === 'pedidostime' || comando === 'aceitarpedido' || comando === 'recusarpedido') {
-          if (!meu || !souLider) { await responder(`👑 Só líder de time vê e decide pedidos. ${meu ? `O líder do seu time é @${String(meu.cla.dono).split('@')[0]}.` : `Cria seu time com *${PREFIXO}criartime <nome>*.`}`,
+          if (!meu || !['lider', 'braco'].includes(meuCargo)) { await responder(`👑 Só líder e braço direito veem e decidem pedidos. ${meu ? `O líder do seu time é @${String(meu.cla.dono).split('@')[0]}.` : `Cria seu time com *${PREFIXO}criartime <nome>*.`}`,
             meu ? { mentions: [meu.cla.dono] } : {}); return; }
           const pedidos = meu.cla.pedidos || [];
           if (comando === 'pedidostime') {
@@ -34185,9 +34430,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
 
         if (['expulsartime', 'expulsarcla'].includes(comando)) {
-          if (!meu || !souLider) { await responder('👑 Só o líder expulsa do time.'); return; }
+          if (!meu || !['lider', 'braco', 'general'].includes(meuCargo)) { await responder('👑 Só líder, braço direito e general expulsam do time.'); return; }
           if (!alvo || mesmoMembroTime(alvo, remetente)) { await responder(`🛡️ Expulsa assim: *${PREFIXO}expulsartime @pessoa* (pra sair você mesmo é *${PREFIXO}sairtime*)`); return; }
           if (!meu.cla.membros.some((m) => mesmoMembroTime(m, alvo))) { await responder(`🛡️ @${alvo.split('@')[0]} não tá no *${meu.cla.nome}*.`, { mentions: [alvo] }); return; }
+          const cargoAlvo = cargoNoTime(meu.cla, alvo);
+          const podeExpulsar = meuCargo === 'lider'
+            || (meuCargo === 'braco' && ['general', 'membro'].includes(cargoAlvo))
+            || (meuCargo === 'general' && cargoAlvo === 'membro');
+          if (!podeExpulsar) { await responder(`🛡️ @${alvo.split('@')[0]} é ${ROTULO_CARGO_TIME[cargoAlvo]} — seu cargo (${ROTULO_CARGO_TIME[meuCargo]}) não expulsa quem tá acima de você.`, { mentions: [alvo] }); return; }
           sairDoTimeAtual(alvo);
           salvarTimes();
           await responder(`🛡️ @${alvo.split('@')[0]} foi expulso do time *${meu.cla.nome}*. 👻`, { mentions: [alvo] });
@@ -34199,15 +34449,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (!alvo || mesmoMembroTime(alvo, remetente)) { await responder(`👑 Passa assim: *${PREFIXO}passarlideranca @pessoa* (precisa ser do seu time)`); return; }
           const membro = meu.cla.membros.find((m) => mesmoMembroTime(m, alvo));
           if (!membro) { await responder(`🛡️ @${alvo.split('@')[0]} não tá no *${meu.cla.nome}* — liderança só passa pra membro do time.`, { mentions: [alvo] }); return; }
+          const eraBraco = meu.cla.bracoDireito && mesmoMembroTime(meu.cla.bracoDireito, membro);
+          const eraGeneral = meu.cla.general && mesmoMembroTime(meu.cla.general, membro);
           meu.cla.dono = membro;
+          if (eraGeneral) meu.cla.general = null;
+          if (eraBraco || !meu.cla.bracoDireito) meu.cla.bracoDireito = remetente;
           meu.cla.membros.sort((a, b) => (mesmoMembroTime(b, membro) ? 1 : 0) - (mesmoMembroTime(a, membro) ? 1 : 0));
           salvarTimes();
-          await responder(`👑 A liderança do *${meu.cla.nome}* passou pra @${membro.split('@')[0]}! Você continua no time como membro.`, { mentions: [membro, remetente] });
+          await responder(`👑 A liderança do *${meu.cla.nome}* passou pra @${membro.split('@')[0]}!${meu.cla.bracoDireito && mesmoMembroTime(meu.cla.bracoDireito, remetente) ? ' Você virou o 🦾 braço direito.' : ' Você continua no time como membro.'}`, { mentions: [membro, remetente] });
           return;
         }
 
         if (comando === 'abrirtime' || comando === 'fechartime') {
-          if (!meu || !souLider) { await responder('👑 Só o líder abre/fecha o time.'); return; }
+          if (!meu || !['lider', 'braco'].includes(meuCargo)) { await responder('👑 Só líder e braço direito abrem/fecham o time.'); return; }
           meu.cla.aberto = comando === 'abrirtime';
           salvarTimes();
           await responder(meu.cla.aberto
@@ -34250,14 +34504,316 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
 
+        // ===== Cargos: braço direito e general =====
+        if (['cargos', 'cargostime', 'bracodireito', 'general', 'removercargo'].includes(comando)) {
+          if (!meu) { await responder(`🦾 Você não tá em nenhum time. Cria com *${PREFIXO}criartime <nome>* ou entra no meu (*${PREFIXO}entrartime sants*) ou no do Haru (*${PREFIXO}entrartime haru*).`); return; }
+          if (comando === 'cargos' || comando === 'cargostime') {
+            await responder([
+              `🦾🎖️ *CARGOS DO ${meu.cla.nome}*`,
+              '',
+              `👑 Líder: @${String(meu.cla.dono).split('@')[0]}`,
+              `🦾 Braço direito: ${meu.cla.bracoDireito ? `@${String(meu.cla.bracoDireito).split('@')[0]}` : 'vago'}`,
+              `🎖️ General: ${meu.cla.general ? `@${String(meu.cla.general).split('@')[0]}` : 'vago'}`,
+              `👻 Membros: ${meu.cla.membros.length}/${MAX_MEMBROS_TIME} · 👹 Monstros: ${(meu.cla.monstros || []).length}/${MAX_MONSTROS_TIME}`,
+              '',
+              meu.cla.npcDono
+                ? '🏮 Nesse time os cargos são por mérito: os membros com mais XP viram braço direito e general automaticamente!'
+                : souLider
+                  ? `Nomeia com *${PREFIXO}bracodireito @pessoa* e *${PREFIXO}general @pessoa* · tira com *${PREFIXO}removercargo @pessoa*`
+                  : 'Só o líder nomeia os cargos.',
+              '🦾 Braço direito: convida, decide pedidos, abre/fecha, fecha aliança, expulsa general/membro, recruta/expulsa monstro.',
+              '🎖️ General: convida, expulsa membro comum, recruta/expulsa monstro.',
+              '👑 Se o líder sair, o braço direito assume (depois o general).',
+            ].join('\n'), { mentions: [meu.cla.dono, meu.cla.bracoDireito, meu.cla.general].filter(Boolean) });
+            return;
+          }
+          if (!souLider) { await responder(meu.cla.npcDono
+            ? '🏮 Nesse time os cargos são automáticos por XP — joga, sobe seu XP e o cargo vem sozinho 👻'
+            : `👑 Só o líder nomeia cargos. O líder do *${meu.cla.nome}* é @${String(meu.cla.dono).split('@')[0]}.`,
+            { mentions: [meu.cla.dono] }); return; }
+          if (!alvo) { await responder(`🦾 Usa assim: *${PREFIXO}${comando} @pessoa* (precisa ser do seu time)`); return; }
+          const membroCargo = meu.cla.membros.find((m) => mesmoMembroTime(m, alvo));
+          if (!membroCargo) { await responder(`🛡️ @${alvo.split('@')[0]} não tá no *${meu.cla.nome}* — cargo só pra membro do time.`, { mentions: [alvo] }); return; }
+          if (mesmoMembroTime(meu.cla.dono, alvo)) { await responder('👑 O líder já é o líder, mortal 👻'); return; }
+          if (comando === 'removercargo') {
+            const cargoAtual = cargoNoTime(meu.cla, alvo);
+            if (!['braco', 'general'].includes(cargoAtual)) { await responder(`🦾 @${alvo.split('@')[0]} não tem cargo no *${meu.cla.nome}*.`, { mentions: [alvo] }); return; }
+            if (cargoAtual === 'braco') meu.cla.bracoDireito = null; else meu.cla.general = null;
+            salvarTimes();
+            await responder(`🦾 @${alvo.split('@')[0]} perdeu o cargo de ${ROTULO_CARGO_TIME[cargoAtual]} no *${meu.cla.nome}* e voltou a ser membro comum.`, { mentions: [alvo] });
+            return;
+          }
+          const campo = comando === 'bracodireito' ? 'bracoDireito' : 'general';
+          const outroCampo = comando === 'bracodireito' ? 'general' : 'bracoDireito';
+          const anterior = meu.cla[campo];
+          if (meu.cla[outroCampo] && mesmoMembroTime(meu.cla[outroCampo], alvo)) meu.cla[outroCampo] = null;
+          meu.cla[campo] = membroCargo;
+          salvarTimes();
+          await responder(`${comando === 'bracodireito' ? '🦾' : '🎖️'} @${membroCargo.split('@')[0]} agora é o *${comando === 'bracodireito' ? 'braço direito' : 'general'}* do *${meu.cla.nome}*!${anterior && !mesmoMembroTime(anterior, alvo) ? `\n👻 @${String(anterior).split('@')[0]} perdeu o cargo.` : ''}`,
+            { mentions: [membroCargo, anterior].filter(Boolean) });
+          return;
+        }
+
+        // ===== Recrutamento: explorar, derrotar, convidar =====
+        if (['recrutamento', 'recrutarmonstro', 'recrutardemonio', 'monstrostime', 'demoniosdotime', 'expulsarmonstro', 'soltarmonstro'].includes(comando)) {
+          if (comando === 'monstrostime' || comando === 'demoniosdotime') {
+            if (!meu) { await responder(`👹 Você não tá em nenhum time. Cria com *${PREFIXO}criartime <nome>* ou entra no meu (*${PREFIXO}entrartime sants*) ou no do Haru (*${PREFIXO}entrartime haru*).`); return; }
+            const monstros = meu.cla.monstros || [];
+            await responder(monstros.length
+              ? [`👹 *MONSTROS DO ${meu.cla.nome}* (${monstros.length}/${MAX_MONSTROS_TIME})`, '',
+                ...monstros.map((m, i) => `${i + 1}. ${m.nome} · nível ${m.nivel} · +${xpBonusMonstroTime(m.nivel).toLocaleString('pt-BR')} XP pro time`),
+                '', `Recrutar outro: *${PREFIXO}recrutamento* (explora um local, derrota e convida — ele decide se aceita!)`].join('\n')
+              : `👹 O *${meu.cla.nome}* ainda não tem monstro recrutado! Explora um local com *${PREFIXO}recrutamento*, derrota o monstro que aparecer e convida ele pro time — ele decide se aceita 👻`);
+            return;
+          }
+          if (comando === 'expulsarmonstro' || comando === 'soltarmonstro') {
+            if (!meu || !['lider', 'braco', 'general'].includes(meuCargo)) { await responder('👹 Só líder, braço direito e general expulsam monstro do time.'); return; }
+            const busca = normNomeTime(argTexto).replace(/^[^a-z0-9]+/, '');
+            const alvoMonstro = (meu.cla.monstros || []).find((m) => normNomeTime(m.nome).replace(/^[^a-z0-9]+/, '').includes(busca) && busca);
+            if (!alvoMonstro) { await responder(`👹 Não achei esse monstro no *${meu.cla.nome}*. Vê a lista com *${PREFIXO}monstrostime* e expulsa com *${PREFIXO}expulsarmonstro <nome>*.`); return; }
+            meu.cla.monstros = meu.cla.monstros.filter((m) => m !== alvoMonstro);
+            salvarTimes();
+            await responder(`👹💨 *${alvoMonstro.nome}* foi expulso do *${meu.cla.nome}* e voltou pra natureza. Outro time pode recrutar ele agora.`);
+            return;
+          }
+          // #recrutamento: expedição com estado salvo no registro (sobrevive
+          // a restart, expira em 15 min). 3 expedições por dia por pessoa.
+          const acao = normNomeTime(args[0] || '');
+          let exp = eu.expedicaoRecrutamento && typeof eu.expedicaoRecrutamento === 'object' ? eu.expedicaoRecrutamento : null;
+          if (exp && Date.now() > (exp.expiraEm || 0)) { eu.expedicaoRecrutamento = null; exp = null; salvarTimes(); }
+          const botoesLuta = [
+            { rotulo: '⚔️ Atacar', comando: 'recrutamento atacar' },
+            { rotulo: '🛡️ Defender', comando: 'recrutamento defender' },
+            { rotulo: '🏃 Fugir', comando: 'recrutamento fugir' },
+          ];
+          const textoExpedicao = () => [
+            `👹 *${exp.monstroNome}* · nível ${exp.monstroNivel} — ${exp.localNome}`,
+            `❤️ Monstro: *${Math.max(0, exp.hpMonstro)}/${exp.hpMaxMonstro}* · ❤️ Você: *${Math.max(0, exp.hpJogador)}/${exp.hpMaxJogador}*`,
+            `🛡️ Time: *${CONFIG.clas[exp.timeChave]?.nome || 'seu time'}*`,
+          ].join('\n');
+          if (['atacar', 'defender', 'fugir', 'convidar', 'oferecer', 'deixar'].includes(acao)) {
+            if (!exp) { await responder(`👹 Você não tá em expedição nenhuma. Começa com *${PREFIXO}recrutamento* — explora um local e encontra um monstro!`); return; }
+            if (!meu || meu.chave !== exp.timeChave) {
+              eu.expedicaoRecrutamento = null; salvarTimes();
+              await responder('👹 Você saiu do time no meio da expedição — o monstro perdeu o interesse e sumiu na névoa 👻');
+              return;
+            }
+            const chefeExp = CHEFES_ANOMALIA.find((c) => c.nome === exp.monstroNome) || { nome: exp.monstroNome, nivel: exp.monstroNivel, premioMoedas: 10000, titulo: null };
+            if (acao === 'deixar') {
+              eu.expedicaoRecrutamento = null; salvarTimes();
+              await responder(`👋 Você deixou *${exp.monstroNome}* ir embora. Ele some na névoa de ${exp.localNome}...`);
+              return;
+            }
+            if (acao === 'convidar' || acao === 'oferecer') {
+              if (exp.fase !== (acao === 'convidar' ? 'convite' : 'oferta')) {
+                await responder(exp.fase === 'luta'
+                  ? `👹 Primeiro derrota *${exp.monstroNome}*! Ele só ouve convite depois de cair.`
+                  : `👹 Ele já recusou o convite seco — agora é oferecer moedas (*${PREFIXO}recrutamento oferecer*) ou deixar ele ir.`);
+                return;
+              }
+              if ((meu.cla.monstros || []).length >= MAX_MONSTROS_TIME) {
+                eu.expedicaoRecrutamento = null; salvarTimes();
+                await responder(`👹 O *${meu.cla.nome}* já tá com ${MAX_MONSTROS_TIME} monstros — não cabe mais nenhum! Expulsa um com *${PREFIXO}expulsarmonstro <nome>* antes de recrutar outro.`);
+                return;
+              }
+              const donoMonstro = timeDoMonstro(exp.monstroNome);
+              if (donoMonstro) {
+                eu.expedicaoRecrutamento = null; salvarTimes();
+                await responder(`👹 Tarde demais: *${exp.monstroNome}* acabou de ser recrutado pelo time *${donoMonstro.cla.nome}*!`);
+                return;
+              }
+              const comOferta = acao === 'oferecer';
+              const oferta = custoOfertaMonstro(chefeExp, meu.cla);
+              if (comOferta && (eu.moedas || 0) < oferta) {
+                await responder(`🪙 Pra oferecer precisa de *${oferta.toLocaleString('pt-BR')} moedas* e você tem *${(eu.moedas || 0).toLocaleString('pt-BR')}*. Deixa ele ir com *${PREFIXO}recrutamento deixar* ou junta a grana e oferece de novo.`);
+                return;
+              }
+              const chance = chanceAceitarMonstro(eu, meu.cla, chefeExp, comOferta, remetente);
+              if (Math.random() < chance) {
+                if (comOferta) eu.moedas -= oferta;
+                meu.cla.monstros = [...(meu.cla.monstros || []), { nome: chefeExp.nome, nivel: chefeExp.nivel || exp.monstroNivel, recrutadoEm: Date.now() }];
+                eu.expedicaoRecrutamento = null;
+                salvarTimes();
+                await enviarBotoesEscolha(sock, chatId, msg,
+                  `👹🎉 *${chefeExp.nome} ACEITOU!*${comOferta ? ` As ${oferta.toLocaleString('pt-BR')} moedas convenceram o bicho.` : ' Ele respeitou quem derrotou ele e topou andar com vocês!'} Agora ele luta pelo *${meu.cla.nome}* (${meu.cla.monstros.length}/${MAX_MONSTROS_TIME} monstros, +${xpBonusMonstroTime(chefeExp.nivel).toLocaleString('pt-BR')} XP pro time) 👻`,
+                  [{ rotulo: '👹 Monstros do time', comando: 'monstrostime' }, { rotulo: '🏆 Rank de times', comando: 'ranktime' }],
+                  { mentions: [remetente], donos: [remetente, remetenteAlt] });
+                return;
+              }
+              if (!comOferta) {
+                exp.fase = 'oferta';
+                exp.expiraEm = Date.now() + 15 * 60 * 1000;
+                salvarTimes();
+                const chanceOferta = Math.round(chanceAceitarMonstro(eu, meu.cla, chefeExp, true, remetente) * 100);
+                await enviarBotoesEscolha(sock, chatId, msg,
+                  `👹 *${exp.monstroNome} RECUSOU* o convite! _"Não sigo qualquer um..."_\n\n💰 Dá pra tentar convencer com *${oferta.toLocaleString('pt-BR')} moedas* (chance sobe pra ~${chanceOferta}% — só cobra se ele aceitar) ou deixar ele ir.`,
+                  [{ rotulo: `💰 Oferecer ${oferta.toLocaleString('pt-BR')}`, comando: 'recrutamento oferecer' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }],
+                  { mentions: [remetente], donos: [remetente, remetenteAlt] });
+                return;
+              }
+              eu.expedicaoRecrutamento = null; salvarTimes();
+              await responder(`👹💨 *${exp.monstroNome} recusou até as moedas* e sumiu na névoa. Nada foi cobrado — monstro orgulhoso é assim. Tenta outro local com *${PREFIXO}recrutamento*!`);
+              return;
+            }
+            // Luta: atacar / defender / fugir
+            if (exp.fase !== 'luta') {
+              await responder(`👹 *${exp.monstroNome}* já caiu! Agora convida ele pro time: *${PREFIXO}recrutamento convidar* — ele decide se aceita.`);
+              return;
+            }
+            const statsExp = estatisticasRpg(eu);
+            const linhasLuta = [];
+            if (acao === 'fugir') {
+              if (Math.random() < 0.7) {
+                eu.expedicaoRecrutamento = null; salvarTimes();
+                await responder(`🏃 Você fugiu de *${exp.monstroNome}* e voltou de ${exp.localNome} sem recrutar ninguém.`);
+                return;
+              }
+              linhasLuta.push(`🏃 Você tentou fugir, mas *${exp.monstroNome}* cortou seu caminho!`);
+            } else {
+              const critico = Math.random() * 100 < (statsExp.critico || 0);
+              const baseDano = acao === 'atacar' ? statsExp.ataque * 1.6 : statsExp.ataque * 0.6;
+              const dano = Math.max(1, Math.round(baseDano * (0.85 + Math.random() * 0.3) * (critico ? 1.6 : 1)));
+              exp.hpMonstro -= dano;
+              linhasLuta.push(`${acao === 'atacar' ? '⚔️' : '🛡️'} Você ${acao === 'atacar' ? 'atacou' : 'defendeu e contra-atacou'}: *-${dano} HP*${critico ? ' 💥 *CRÍTICO!*' : ''}`);
+              if (acao === 'defender') {
+                const cura = Math.round(exp.hpMaxJogador * 0.05);
+                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + cura);
+                linhasLuta.push(`💚 Você recuperou *+${cura} HP* atrás da guarda.`);
+              }
+            }
+            if (exp.hpMonstro <= 0) {
+              exp.hpMonstro = 0;
+              exp.fase = 'convite';
+              exp.expiraEm = Date.now() + 15 * 60 * 1000;
+              eu.xp = (eu.xp || 0) + 150;
+              if (chefeExp.titulo) {
+                if (!Array.isArray(eu.titulos)) eu.titulos = [];
+                if (!eu.titulos.includes(chefeExp.titulo)) eu.titulos.push(chefeExp.titulo);
+              }
+              salvarTimes();
+              const chanceConvite = Math.round(chanceAceitarMonstro(eu, meu.cla, chefeExp, false, remetente) * 100);
+              await enviarBotoesEscolha(sock, chatId, msg,
+                [...linhasLuta, '', `💀 *${exp.monstroNome} CAIU!* (+150 XP)`, '',
+                  `👹 Ele tá no chão, te encarando. Convida ele pra lutar pelo *${meu.cla.nome}*? A decisão é DELE — chance de aceitar ~${chanceConvite}%.`].join('\n'),
+                [{ rotulo: '👹 Convidar pro time', comando: 'recrutamento convidar' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }],
+                { mentions: [remetente], donos: [remetente, remetenteAlt] });
+              return;
+            }
+            const danoMonstroBruto = exp.danoMin + Math.random() * Math.max(1, exp.danoMax - exp.danoMin);
+            let danoMonstro = Math.max(5, Math.round(danoMonstroBruto - (statsExp.defesa || 0) * 0.25));
+            if (acao === 'defender') danoMonstro = Math.max(1, Math.round(danoMonstro / 2));
+            exp.hpJogador -= danoMonstro;
+            linhasLuta.push(`👹 *${exp.monstroNome}* revidou: *-${danoMonstro} HP* em você!`);
+            if (exp.hpJogador <= 0) {
+              eu.expedicaoRecrutamento = null; salvarTimes();
+              await responder([...linhasLuta, '', `💀 Você caiu em ${exp.localNome} e acordou de volta no grupo, sem recrutar ninguém. *${exp.monstroNome}* continua livre por lá...`].join('\n'));
+              return;
+            }
+            exp.expiraEm = Date.now() + 15 * 60 * 1000;
+            salvarTimes();
+            await enviarBotoesEscolha(sock, chatId, msg,
+              [...linhasLuta, '', textoExpedicao()].join('\n'), botoesLuta,
+              { mentions: [remetente], donos: [remetente, remetenteAlt] });
+            return;
+          }
+          // Começar expedição / listar locais
+          if (exp) {
+            await enviarBotoesEscolha(sock, chatId, msg,
+              `👹 Você já tá em expedição!\n\n${textoExpedicao()}\n${exp.fase === 'luta' ? 'Continua a luta:' : exp.fase === 'convite' ? 'Ele caiu — convida ele pro time!' : 'Ele recusou o convite seco — oferece moedas ou deixa ir.'}`,
+              exp.fase === 'luta' ? botoesLuta
+                : exp.fase === 'convite'
+                  ? [{ rotulo: '👹 Convidar pro time', comando: 'recrutamento convidar' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }]
+                  : [{ rotulo: '💰 Oferecer moedas', comando: 'recrutamento oferecer' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }],
+              { mentions: [remetente], donos: [remetente, remetenteAlt] });
+            return;
+          }
+          if (!meu) { await responder(`👹 Recrutar monstro é pro TIME — primeiro entra num: *${PREFIXO}criartime <nome>*, o meu (*${PREFIXO}entrartime sants*) ou o do Haru (*${PREFIXO}entrartime haru*).`); return; }
+          if ((meu.cla.monstros || []).length >= MAX_MONSTROS_TIME) {
+            await responder(`👹 O *${meu.cla.nome}* já tá com ${MAX_MONSTROS_TIME} monstros recrutados — lotado! Expulsa um com *${PREFIXO}expulsarmonstro <nome>* pra abrir vaga.`);
+            return;
+          }
+          if (acao === 'locais' || acao === 'ajuda') {
+            await responder([
+              '👹🗺️ *LOCAIS DE RECRUTAMENTO*',
+              '',
+              ...LOCAIS_RECRUTAMENTO.map((l) => `${l.nome} — monstros nível ${l.min}–${l.max} · *${PREFIXO}recrutamento ${l.id}*`),
+              '',
+              `Ou só *${PREFIXO}recrutamento* pra explorar um local aleatório. São 3 expedições por dia: encontra o monstro, derrota ele e convida — ele decide se entra pro time!`,
+            ].join('\n'));
+            return;
+          }
+          const hojeRec = dataHojeAnomalia();
+          if (!eu.recrutamentoDia || eu.recrutamentoDia.dia !== hojeRec) eu.recrutamentoDia = { dia: hojeRec, usados: 0 };
+          if (eu.recrutamentoDia.usados >= 3) {
+            await responder(`👹 Você já fez suas *3 expedições de recrutamento* de hoje, mortal. Os monstros tão descansando — amanhã tem mais! Vê os do time com *${PREFIXO}monstrostime*.`);
+            return;
+          }
+          let local = null;
+          if (acao && acao !== 'aleatorio') {
+            local = LOCAIS_RECRUTAMENTO.find((l) => l.id === acao || normNomeTime(l.nome).includes(acao));
+            if (!local) {
+              await responder(`🗺️ Não conheço esse local. Vê os lugares com *${PREFIXO}recrutamento locais* ou explora um aleatório com *${PREFIXO}recrutamento*.`);
+              return;
+            }
+          } else {
+            local = LOCAIS_RECRUTAMENTO[Math.floor(Math.random() * LOCAIS_RECRUTAMENTO.length)];
+          }
+          const livres = (c) => !timeDoMonstro(c.nome);
+          let pool = CHEFES_ANOMALIA.filter((c) => livres(c)
+            && (c.nivel || 1) >= local.min && (c.nivel || 1) <= local.max
+            && (!local.termos.length || local.termos.some((t) => normNomeTime(c.nome).includes(normNomeTime(t)))));
+          if (!pool.length) pool = CHEFES_ANOMALIA.filter((c) => livres(c) && (c.nivel || 1) >= local.min && (c.nivel || 1) <= local.max);
+          if (!pool.length) pool = CHEFES_ANOMALIA.filter(livres);
+          if (!pool.length) { await responder('👹 Todos os monstros já foram recrutados por algum time! Expulsa um do seu com *' + PREFIXO + 'expulsarmonstro <nome>* ou espera alguém soltar um.'); return; }
+          const chefeEnc = pool[Math.floor(Math.random() * pool.length)];
+          const statsEnc = estatisticasRpg(eu);
+          const acimaEnc = Math.min(50, Math.max(0, statsEnc.nivel - (chefeEnc.nivel || 1))); // teto: nv95 não apanha mais que nv65 do mesmo monstro
+          const hpMonstro = Math.round((chefeEnc.hp || 150) * (2 + acimaEnc * 0.08 + acimaEnc * acimaEnc * 0.002));
+          const multDano = 3 + acimaEnc * 0.08 + acimaEnc * acimaEnc * 0.0012;
+          eu.recrutamentoDia.usados++;
+          eu.expedicaoRecrutamento = {
+            localId: local.id, localNome: local.nome, monstroNome: chefeEnc.nome, monstroNivel: chefeEnc.nivel || 1,
+            hpMonstro, hpMaxMonstro: hpMonstro, hpJogador: statsEnc.hpMax, hpMaxJogador: statsEnc.hpMax,
+            danoMin: Math.max(1, Math.round((chefeEnc.danoMin || 10) * multDano)),
+            danoMax: Math.max(2, Math.round((chefeEnc.danoMax || 20) * multDano)),
+            fase: 'luta', timeChave: meu.chave, criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
+          };
+          exp = eu.expedicaoRecrutamento;
+          salvarTimes();
+          await enviarBotoesEscolha(sock, chatId, msg,
+            [`🗺️ Você explorou *${local.nome}* pelo time *${meu.cla.nome}*...`, '',
+              `👹 Um *${chefeEnc.nome}* (nível ${chefeEnc.nivel}) apareceu na sua frente!`,
+              `❤️ Monstro: *${hpMonstro} HP* · ❤️ Você: *${statsEnc.hpMax} HP*`,
+              '',
+              'Derrota ele pra poder convidar pro time — e mesmo caído, ELE decide se aceita entrar 👻',
+              `Expedições hoje: ${eu.recrutamentoDia.usados}/3`].join('\n'),
+            botoesLuta, { mentions: [remetente], donos: [remetente, remetenteAlt] });
+          return;
+        }
+
         if (['alianca', 'aceitaralianca', 'recusaralianca', 'desfazeralianca'].includes(comando)) {
           if (!meu) { await responder(`🤝 Aliança é entre times! Primeiro entra ou cria um: *${PREFIXO}criartime <nome>* ou *${PREFIXO}entrartime @pessoa*.`); return; }
-          if (!souLider) { await responder(`👑 Só o líder @${String(meu.cla.dono).split('@')[0]} fecha aliança pelo *${meu.cla.nome}*.`, { mentions: [meu.cla.dono] }); return; }
+          if (!['lider', 'braco'].includes(meuCargo)) { await responder(`👑 Só líder e braço direito fecham aliança pelo *${meu.cla.nome}*.`, { mentions: [meu.cla.dono] }); return; }
           const outro = argTexto ? encontrarTime(argTexto) : null;
           if (!outro) { await responder(`🤝 Usa assim: *${PREFIXO}${comando} <nome do outro time>* — vê os times em *${PREFIXO}times*.`); return; }
           if (outro.chave === meu.chave) { await responder('🤝 Aliança consigo mesmo não vale, mortal 👻'); return; }
           if (comando === 'alianca') {
             if ((meu.cla.aliados || []).includes(outro.chave)) { await responder(`🤝 O *${meu.cla.nome}* já é aliado do *${outro.cla.nome}*!`); return; }
+            if (outro.cla.npcDono === 'haru') {
+              await responder(`🌑 O Haru recusou a aliança na hora: _"Aliança é pra quem tem medo de andar sozinho. As *${outro.cla.nome}* não precisam do *${meu.cla.nome}*."_ 👻`,
+                { mentions: [outro.cla.dono] });
+              return;
+            }
+            if (outro.cla.npcDono === 'sants') {
+              meu.cla.pedidosAlianca = (meu.cla.pedidosAlianca || []).filter((k) => k !== outro.chave);
+              outro.cla.pedidosAlianca = (outro.cla.pedidosAlianca || []).filter((k) => k !== meu.chave);
+              meu.cla.aliados = [...new Set([...(meu.cla.aliados || []), outro.chave])];
+              outro.cla.aliados = [...new Set([...(outro.cla.aliados || []), meu.chave])];
+              salvarTimes();
+              await responder(`🤝🏮 *ALIANÇA FECHADA!* Eu aceitei na hora, mortal — o *${meu.cla.nome}* agora é aliado dos meus *${outro.cla.nome}*! A lanterninha protege os aliados 👻`,
+                { mentions: [outro.cla.dono, remetente] });
+              return;
+            }
             if ((outro.cla.pedidosAlianca || []).includes(meu.chave)) {
               await responder(`🤝 Seu pedido de aliança pro *${outro.cla.nome}* já tá esperando o líder @${String(outro.cla.dono).split('@')[0]} aceitar com *${PREFIXO}aceitaralianca ${meu.cla.nome}*.`,
                 { mentions: [outro.cla.dono] }); return;
@@ -34338,7 +34894,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             ...lista.slice(0, 20).map(({ cla, xp }, i) => {
               const { nivel } = nivelTime(xp);
               const aliados = (cla.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean);
-              return `${i + 1}. *${cla.nome}* ${cla.aberto ? '🔓' : '🔒'} — nível ${nivel} · 👥 ${cla.membros.length}/${MAX_MEMBROS_TIME} · 👑 @${String(cla.dono).split('@')[0]}${aliados.length ? ` · 🤝 ${aliados.join(', ')}` : ''}`;
+              return `${i + 1}. *${cla.nome}* ${cla.aberto ? '🔓' : '🔒'} — nível ${nivel} · 👥 ${cla.membros.length}/${MAX_MEMBROS_TIME} · 👹 ${(cla.monstros || []).length}/${MAX_MONSTROS_TIME} · 👑 @${String(cla.dono).split('@')[0]}${aliados.length ? ` · 🤝 ${aliados.join(', ')}` : ''}`;
             }),
             '',
             `Entrar num time: *${PREFIXO}entrartime <nome>* ou *${PREFIXO}entrartime @pessoa do time*`,
@@ -34356,7 +34912,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder([
             '🏆🛡️ *RANK DE TIMES* — XP somado dos membros',
             '',
-            ...lista.map(({ cla, xp }, i) => `${medalhas[i] || `${i + 1}.`} *${cla.nome}* — nível ${nivelTime(xp).nivel} · ⭐ ${xp.toLocaleString('pt-BR')} XP · 👥 ${cla.membros.length} membros · 🤝 ${(cla.aliados || []).length} aliado(s)`),
+            ...lista.map(({ cla, xp }, i) => `${medalhas[i] || `${i + 1}.`} *${cla.nome}* — nível ${nivelTime(xp).nivel} · ⭐ ${xp.toLocaleString('pt-BR')} XP · 👥 ${cla.membros.length} membros · 👹 ${(cla.monstros || []).length} monstros · 🤝 ${(cla.aliados || []).length} aliado(s)`),
             '',
             `Seu time sobe de nível conforme os membros ganham XP na anomalia 👻`,
           ].join('\n'));
@@ -34372,7 +34928,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               { mentions: [alvo] }); return;
           }
         } else if (argTexto && !['ajuda', 'help', 'menu'].includes(normNomeTime(argTexto))) {
-          destino = encontrarTime(argTexto);
+          destino = ['sants', 'haru'].includes(normNomeTime(argTexto)) ? timeNpcDe(normNomeTime(argTexto)) : encontrarTime(argTexto);
           if (!destino) { await responder(`🛡️ Não achei o time *${argTexto}*. Vê todos com *${PREFIXO}times*.`); return; }
         } else if (argTexto) {
           await responder(ajudaTime); return;
@@ -34473,6 +35029,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'card') {
         const alvo = extrairAlvo(msg, partes) || remetente;
         const j = jogadorRpg(RPG, alvo);
+        garantirTimesNpc();
         sanearTimes();
         const timeCard = timeDePessoa(alvo);
         const textoCard = [
