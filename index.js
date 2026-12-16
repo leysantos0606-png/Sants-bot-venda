@@ -5157,7 +5157,7 @@ function textoHabilidadesChefe(boss) {
   return habilidadesDoChefe(boss).map((id) => `${HABILIDADES_CHEFE[id].nome} (${HABILIDADES_CHEFE[id].desc})`).join(' · ');
 }
 function novoEstadoHabChefe(boss) {
-  return { habilidades: habilidadesDoChefe(boss), turno: 0, efeitos: {}, furiaAvisada: false, minionsHp: 0, minionsQtd: 0, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false };
+  return { habilidades: habilidadesDoChefe(boss), turno: 0, efeitos: {}, furiaAvisada: false, minionsHp: 0, minionsQtd: 0, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, furiaDragaoRodadas: 0, furiaDragaoValor: 0 };
 }
 function estadoHabChefe(luta, boss) {
   if (!luta.habChefe || !Array.isArray(luta.habChefe.habilidades)) luta.habChefe = novoEstadoHabChefe(boss);
@@ -5177,6 +5177,7 @@ function textoEfeitosAtivosChefe(estado) {
   if ((estado?.minionsHp || 0) > 0) partes.push(`💀 Mortos invocados (${estado.minionsQtd}, ${estado.minionsHp} HP de escudo)`);
   if ((estado?.escudoJogador || 0) > 0) partes.push(`🛡️ Escudo dos seus pets (${estado.escudoJogador})`);
   if (estado?.sangramentoClasse?.length) partes.push(`🦇 Sangramento da Carmilla x${estado.sangramentoClasse.length} (-${tickAtualSangramentoClasse(estado.sangramentoClasse, estado.sangramentoHpMaxFonte)} HP/rodada, ela bebe ${SANGRAMENTO_CLASSE_CURA_PCT}%)`);
+  if ((estado?.furiaDragaoRodadas || 0) > 0) partes.push(`🐉🔥 Fúria Ancestral do Dragão (ataque +${estado.furiaDragaoValor || 35}% por ${estado.furiaDragaoRodadas} rodada(s))`);
   return partes.length ? `\n☠️ *Efeitos em você:* ${partes.join(' · ')}` : '';
 }
 // Protecao que cancela/cura efeito negativo do chefe. Rola da mais forte pra
@@ -5609,6 +5610,45 @@ function defesaRacaAoReceber(jog, dano) {
     }
   } catch {}
   return vazio;
+}
+
+// ===== Passiva do Dragão — Fúria Ancestral =====
+// Pedido do Lucas: todo dano que o Dragão sofre, ele ganha +35% de ataque.
+// Balanceamento: NÃO acumula (teto de +35% no total) e dura 3 rodadas do
+// próprio Dragão — apanhar de novo só RENOVA a duração. Só dano de verdade
+// no HP acorda a fúria (desviar, atravessar ou o escudo absorver tudo não
+// conta) e o primeiro golpe da luta entra sem o bônus. O estado vive no
+// estado da luta (chefe/ondas/masmorra/PvP/arena) e zera entre inimigos e
+// confrontos, então não carrega fúria de uma luta pra outra.
+function passivaDragao(jog) {
+  try { const rj = racaDoJogador(jog); return rj?.id === 'dragao' ? (rj.passiva || null) : null; } catch { return null; }
+}
+function bonusFuriaDragao(estado) {
+  return (estado?.furiaDragaoRodadas || 0) > 0 ? (estado.furiaDragaoValor || 35) : 0;
+}
+// Sofreu dano no HP: acorda/renova a fúria. Só anuncia a ativação (a
+// renovação é silenciosa pra não virar spam a cada golpe; o restante
+// aparece nos efeitos ativos da luta).
+function ativarFuriaDragao(jog, estado, danoSofrido) {
+  try {
+    if (!estado || !(danoSofrido > 0)) return '';
+    const p = passivaDragao(jog);
+    if (!p) return '';
+    const jaAtiva = (estado.furiaDragaoRodadas || 0) > 0;
+    estado.furiaDragaoRodadas = p.rodadas || 3;
+    estado.furiaDragaoValor = p.valor || 35;
+    if (jaAtiva) return '';
+    const rj = racaDoJogador(jog);
+    return `\n${p.emoji} *${p.nome}!* O dano acordou a fúria de ${rj.raca.emoji} *${rj.nomeEstagio}* — ataque *+${estado.furiaDragaoValor}%* por ${estado.furiaDragaoRodadas} rodadas (apanhar renova, não acumula)!`;
+  } catch { return ''; }
+}
+// Uma rodada do Dragão passou (atacou, defendeu ou perdeu o golpe): a
+// fúria queima 1 rodada. Chamar DEPOIS de aplicar o bônus no dano, pra
+// ativação que acontece no meio da rodada (espinhos/reflexão) valer cheia.
+function consumirFuriaDragao(estado) {
+  if (!estado || !(estado.furiaDragaoRodadas > 0)) return;
+  estado.furiaDragaoRodadas--;
+  if (estado.furiaDragaoRodadas <= 0) { estado.furiaDragaoRodadas = 0; estado.furiaDragaoValor = 0; }
 }
 
 // ===== Carmilla, a Rainha Carmesim — Banquete de Sangue =====
@@ -6054,7 +6094,7 @@ function montarLutadorPvp(jog, jid, canto) {
     raca: racaDoJogador(jog),
     aura: auraAtiva(jog),
     hp: stats.hpMax, hpMax: stats.hpMax,
-    estado: { efeitos: {}, escudoJogador: escudoInicialArcana(jog, stats.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false },
+    estado: { efeitos: {}, escudoJogador: escudoInicialArcana(jog, stats.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false, furiaDragaoRodadas: 0, furiaDragaoValor: 0 },
     dot: null, fracoProximo: 0, perdeProximo: false,
     sangramentoClasse: [],
     danoTotal: 0, maiorGolpe: 0, jaQuaseMorte: false,
@@ -6108,15 +6148,18 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
       }
       linhas.push(`┃ 🩸 O *sangramento* drenou ${atk.rotulo}: *-${tickSang.dano} HP*${textoCuraSang}`);
       if (atk.hp <= 0) return;
+      linhas.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, tickSang.dano), atk.canto));
     }
   }
   // Sangramento/queimadura que o defensor deixou no atacante machuca antes.
   if (atk.dot && atk.hp > 0) {
     atk.hp -= atk.dot.dano;
     linhas.push(...linhasPvp(`${atk.dot.icone || '🩸'} ${atk.dot.nome} machucou ${atk.rotulo}: *-${atk.dot.dano} HP*!`, def.canto));
+    const danoDotPvp = atk.dot.dano;
     atk.dot.turnos--;
     if (atk.dot.turnos <= 0) atk.dot = null;
     if (atk.hp <= 0) return;
+    linhas.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, danoDotPvp), atk.canto));
   }
   const perdeuGolpe = !!atk.perdeProximo; atk.perdeProximo = false;
   // Ação manual da arena: golpe forte bate mais mas pode errar; rápido
@@ -6136,7 +6179,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     dano += bonusMiticosExclusivos(atk.jog).danoOndas;
     if (atk.aura?.danoChefe) dano += atk.aura.danoChefe;
     dano += bonusEquipRpgAnomalia(atk.jog).danoChefe;
-    const habDano = bonusClasseLutadorPvp(atk, 'dano') + bonusRaca(atk.jog, 'dano') + bonusArcana(atk.jog, 'dano');
+    const habDano = bonusClasseLutadorPvp(atk, 'dano') + bonusRaca(atk.jog, 'dano') + bonusArcana(atk.jog, 'dano') + bonusFuriaDragao(atk.estado);
     if (habDano !== 0) dano = Math.max(1, dano + Math.round(dano * habDano / 100));
     const habExec = efeitosHabilidadeClasse(atk.jog).find((e) => e.tipo === 'execucao');
     if (habExec && def.hp > 0 && def.hp / def.hpMax <= (habExec.limiar || 25) / 100) {
@@ -6152,6 +6195,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     }
     if (fraco) dano = Math.max(1, Math.round(dano * fraco));
   }
+  consumirFuriaDragao(atk.estado); // a rodada do atacante passou (mesmo errando/perdendo o golpe)
   // Esquiva do defensor (classe + raça, teto igual ao das ondas) e dos pets.
   let esquivou = false; let textoEsquiva = '';
   if (dano > 0) {
@@ -6186,14 +6230,16 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     danoFinal = absEscudo.dano;
     notasDefesa.push(...linhasPvp(absEscudo.texto, def.canto));
     def.hp -= danoFinal;
+    if (def.hp > 0 && danoFinal > 0) notasDefesa.push(...linhasPvp(ativarFuriaDragao(def.jog, def.estado, danoFinal), def.canto));
     atk.danoTotal += danoFinal;
     atk.maiorGolpe = Math.max(atk.maiorGolpe, danoFinal);
     if (defRaca.cura > 0) def.hp = Math.min(def.hpMax, def.hp + Math.round(defRaca.cura * multCuraArcana(def.jog, atk.jog)));
-    if (defRaca.refletido > 0) atk.hp -= defRaca.refletido;
+    if (defRaca.refletido > 0) { atk.hp -= defRaca.refletido; if (atk.hp > 0) notasDefesa.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, defRaca.refletido), atk.canto)); }
     const habReflexao = bonusClasseLutadorPvp(def, 'reflexao') + bonusArcana(def.jog, 'reflexao');
     if (habReflexao > 0 && danoFinal > 0) {
       const refletido = Math.max(1, Math.round(danoFinal * habReflexao / 100));
       atk.hp -= refletido;
+      if (atk.hp > 0) notasDefesa.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, refletido), atk.canto));
       notasDefesa.push(`┃ ⚫ *${bonusClasseLutadorPvp(def, 'reflexao') > 0 ? (def.classe?.habilidade || 'Reflexão') : nomeArcanaEfeito(def.jog, 'reflexao')}!* O golpe voltou pra ${atk.rotulo}: *-${refletido} HP*!`);
     }
     const multCuraAtkPvp = multCuraArcana(atk.jog, def.jog);
@@ -6578,7 +6624,7 @@ async function enviarVezArena(jogo, texto, msg = null) {
 }
 function prepararLutadorConfrontoArena(lut) {
   lut.hp = lut.hpMax;
-  lut.estado = { efeitos: {}, escudoJogador: escudoInicialArcana(lut.jog, lut.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false };
+  lut.estado = { efeitos: {}, escudoJogador: escudoInicialArcana(lut.jog, lut.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false, furiaDragaoRodadas: 0, furiaDragaoValor: 0 };
   lut.dot = null;
   lut.sangramentoClasse = [];
   lut.fracoProximo = 0;
@@ -6838,6 +6884,7 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
       if (atk.dot && atk.hp > 0) {
         atk.hp -= atk.dot.dano;
         linhas.push(...linhasPvp(`${atk.dot.icone || '🩸'} ${atk.dot.nome} machucou ${atk.rotulo}: *-${atk.dot.dano} HP*!`));
+        if (atk.hp > 0) linhas.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, atk.dot.dano), atk.canto));
         atk.dot.turnos--;
         if (atk.dot.turnos <= 0) atk.dot = null;
       }
@@ -6853,9 +6900,11 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
             textoCuraSangArena = ` e ${oponente.rotulo} bebeu o sangue: *+${tickSangArena.cura} HP*!`;
           }
           linhas.push(`┃ 🩸 O *sangramento* drenou ${atk.rotulo}: *-${tickSangArena.dano} HP*${textoCuraSangArena}`);
+          if (atk.hp > 0) linhas.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, tickSangArena.dano), atk.canto));
         }
       }
       atk.fracoProximo = 0;
+      consumirFuriaDragao(atk.estado); // defender tambem queima 1 rodada da furia
       if (atk.hp > 0) {
         const escudo = Math.max(10, Math.round(atk.hpMax * 0.10));
         const cura = Math.max(5, Math.round(atk.hpMax * 0.05));
@@ -6889,12 +6938,12 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
 // (veneno/queimadura nao somem so porque o monstro caiu), habilidades trocam
 // a cada inimigo. Monstro normal tem habilidade leve pelo tema.
 function estadoHabOndas(est) {
-  if (!est.habBatalha) est.habBatalha = { turno: 0, efeitos: {}, furiaAvisada: false, minionsHp: 0, minionsQtd: 0, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, inimigoNome: null, habilidades: [], sangramentoClasse: [] };
+  if (!est.habBatalha) est.habBatalha = { turno: 0, efeitos: {}, furiaAvisada: false, minionsHp: 0, minionsQtd: 0, escudoJogador: 0, chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, inimigoNome: null, habilidades: [], sangramentoClasse: [], furiaDragaoRodadas: 0, furiaDragaoValor: 0 };
   const e = est.habBatalha;
   if (e.inimigoNome !== est.inimigo.nome || e.ondaHab !== est.onda) {
     e.inimigoNome = est.inimigo.nome; e.ondaHab = est.onda;
     e.habilidades = est.inimigo.chefe ? habilidadesDoChefe(est.inimigo) : [habilidadeMonstroOnda(est.inimigo.nome)];
-    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false; e.sombrasInvocadas = false; e.plunder = null; e.plunderRecarga = 0; e.sangramentoClasse = [];
+    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false; e.sombrasInvocadas = false; e.plunder = null; e.plunderRecarga = 0; e.sangramentoClasse = []; e.furiaDragaoRodadas = 0; e.furiaDragaoValor = 0;
   }
   if (!Array.isArray(e.sangramentoClasse)) e.sangramentoClasse = [];
   if (!e.efeitos) e.efeitos = {};
@@ -6971,8 +7020,9 @@ function executarTurnoOndas(jog, est, acao) {
     if (mitOd.danoOndas > 0) dano += mitOd.danoOndas;
     if (auraAtiva(jog)?.danoChefe) dano += auraAtiva(jog).danoChefe;
     dano += bonusEquipRpgAnomalia(jog).danoChefe;
-    const habDano = bonusHabilidadeClasse(jog, 'dano') + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano');
+    const habDano = bonusHabilidadeClasse(jog, 'dano') + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estadoHabOd);
     if (habDano !== 0) dano = Math.max(1, dano + Math.round(dano * habDano / 100));
+    consumirFuriaDragao(estadoHabOd);
     const arcExecOd = arcanasAtivasRpg(jog).map((id) => ARCANAS_RPG[id]).filter((a) => a.execucao).sort((a, b) => b.execucao - a.execucao)[0];
     if (arcExecOd && est.inimigo.hp > 0 && est.inimigo.hp / est.inimigo.hpMax <= (arcExecOd.limiar || 30) / 100) dano += Math.round(dano * arcExecOd.execucao / 100);
     let notaEfeitoOd = '';
@@ -7006,6 +7056,7 @@ function executarTurnoOndas(jog, est, acao) {
       const espinhosOd = Math.min(30, Math.max(1, Math.round(dano * 0.25)));
       est.hpJog -= espinhosOd;
       texto += `\n🌵 Os *Espinhos* de ${est.inimigo.nome} devolveram *${espinhosOd}* de dano em você!`;
+      if (est.hpJog > 0) texto += ativarFuriaDragao(jog, estadoHabOd, espinhosOd);
     }
     if (LOJA_RPG[jog.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && est.hpJog > 0) {
       const rouboOd = Math.max(1, Math.round(8 * multCuraOd));
@@ -7024,6 +7075,7 @@ function executarTurnoOndas(jog, est, acao) {
       texto += `\n🧛 Sua *${nomeArcanaEfeito(jog, 'roubaVida')}* bebeu do golpe (+${sedeOd} HP)!`;
     }
   } else {
+    consumirFuriaDragao(estadoHabOd); // defender tambem queima 1 rodada da furia
     const cura = Math.max(3, Math.round(est.hpMax * 0.06 * multCuraOd));
     est.hpJog = Math.min(est.hpMax, est.hpJog + cura);
     texto += `${texto ? '\n' : ''}🛡️ Você se defendeu e recuperou *${cura} HP*!${multCuraOd < 1 ? ' (💀 Maldição cortou sua cura pela metade)' : ''}`;
@@ -7058,6 +7110,7 @@ function executarTurnoOndas(jog, est, acao) {
       const defRacaOd = defesaRacaAoReceber(jog, danoIni); danoIni = defRacaOd.dano; texto += defRacaOd.texto;
       const absEscOd = absorverEscudoJogador(estadoHabOd, danoIni); danoIni = absEscOd.dano; texto += absEscOd.texto;
       est.hpJog -= danoIni; danoCausadoOd = danoIni;
+      if (est.hpJog > 0 && danoIni > 0) texto += ativarFuriaDragao(jog, estadoHabOd, danoIni);
       if (defRacaOd.cura > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + Math.round(defRacaOd.cura * multCuraOd));
       if (defRacaOd.refletido > 0) est.inimigo.hp -= defRacaOd.refletido;
       texto += `\n💥 ${est.inimigo.nome} revidou com *${danoIni}* de dano!`;
@@ -7078,9 +7131,10 @@ function executarTurnoOndas(jog, est, acao) {
     if (est.inimigo.hp > 0 && est.hpJog > 0) {
       const habOd = habilidadeChefeRodada(jog, est.inimigo, estadoHabOd, { hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, danoCausado: danoCausadoOd, hpJogMax: est.hpMax, intensidade: est.inimigo.chefe ? 1 : 0.45 });
       est.inimigo.hp = habOd.hpBoss; est.inimigo.escudo = habOd.escudo; texto += habOd.texto;
-      if (habOd.danoJogador > 0) { const absHabOd = absorverEscudoJogador(estadoHabOd, habOd.danoJogador); texto += absHabOd.texto; est.hpJog -= absHabOd.dano; }
+      if (habOd.danoJogador > 0) { const absHabOd = absorverEscudoJogador(estadoHabOd, habOd.danoJogador); texto += absHabOd.texto; est.hpJog -= absHabOd.dano; if (est.hpJog > 0 && absHabOd.dano > 0) texto += ativarFuriaDragao(jog, estadoHabOd, absHabOd.dano); }
       const tickOd = tickEfeitosChefe(estadoHabOd, est.hpJog);
       est.hpJog -= tickOd.dano; texto += tickOd.texto;
+      if (est.hpJog > 0 && tickOd.dano > 0) texto += ativarFuriaDragao(jog, estadoHabOd, tickOd.dano);
     }
   }
   if (est.hpJog <= 0) return { texto, morreu: true, venceu: false };
@@ -12765,7 +12819,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     for (const entrada of Object.entries(LOJA_RPG)) checarCitados(entrada[1].nome, linhaEquipIA(entrada));
     for (const [id, a] of Object.entries(AURAS)) checarCitados(a.nome, `- ${a.nome} (${fmtMoedasIA(a.preco)}, em #auras/#aura): ${a.desc}`);
     for (const c of Object.values(CLASSES_RPG)) checarCitados(c.nome, `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}, classe só por #rolarclasse): HP ${c.hp}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`);
-    for (const r of Object.values(RACAS_RPG)) checarCitados(r.nome, `- ${r.emoji} Raça ${r.nome} (${RARIDADE_IA[r.raridade]}, chance de nascer ${String(Math.round(chanceNascimentoRaca(Object.keys(RACAS_RPG).find((k) => RACAS_RPG[k] === r)) * 10) / 10).replace('.', ',')}%; troca de raça é SORTEADA em #trocarrera, não dá pra escolher esta raça): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades por estágio (cumulativas): ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`);
+    for (const r of Object.values(RACAS_RPG)) checarCitados(r.nome, `- ${r.emoji} Raça ${r.nome} (${RARIDADE_IA[r.raridade]}, chance de nascer ${String(Math.round(chanceNascimentoRaca(Object.keys(RACAS_RPG).find((k) => RACAS_RPG[k] === r)) * 10) / 10).replace('.', ',')}%; troca de raça é SORTEADA em #trocarrera, não dá pra escolher esta raça): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades por estágio (cumulativas): ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}${r.passiva ? `; PASSIVA da raça (qualquer estágio): ${r.passiva.nome} — ${r.passiva.desc}` : ''}`);
     // Chefe citado pelo nome ("qual o HP do Nemesis?").
     const chefesCitados = CHEFES_ANOMALIA.filter((c) => {
       const n = nomeLimpoJogoIA(c.nome);
@@ -12883,7 +12937,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     }
     if (topicos.raca || geral) {
       const racasIA = Object.values(RACAS_RPG);
-      linhas.push(`RAÇAS (jogador novo NASCE com raça SORTEADA entre todas, ponderada por raridade: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão mítico 1%; na estreia oficial, quem já existia no Humano padrão sem ter escolhido também recebeu a sua uma vez, e quem já escolheu/trocou/evoluiu manteve; trocar de raça também é ALEATÓRIO em #trocarrera — NÃO dá pra escolher a nova raça: sorteia outra com as mesmas chances do nascimento reponderadas sem a raça atual (nunca cai na mesma; ex. saindo de Humano, Dragão passa de 1% pra ~1,7%); a 1ª troca é GRÁTIS, as seguintes custam 500.000 moedas, e trocar volta pro estágio 1 perdendo a evolução; #raca <nome> não escolhe nada, só explica o sorteio; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus E desbloqueia uma habilidade temática nova da raça, cumulativa (no estágio 4 são 4: ex. vampiro drena sangue, lobisomem fúria da lua cheia, dragão sopro de fogo, demônio chamas infernais, fantasma atravessa o golpe, slime absorve); o último estágio é uma ENTIDADE ÚNICA com nome próprio (Arthur, Fenrir, Thanatos, Grommash, Centopeia, Drácula, Tamamo, Azathoth, Shuten, The God, Lúcifer, Bahamut — só Demônio vira REI DEMÔNIO e Elfo vira REI ELFO); bônus e habilidades valem no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}, nascer ${String(Math.round(chanceNascimentoRaca(Object.keys(RACAS_RPG).find((k) => RACAS_RPG[k] === r)) * 10) / 10).replace('.', ',')}%): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades: ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}`).join('\n')}`);
+      linhas.push(`RAÇAS (jogador novo NASCE com raça SORTEADA entre todas, ponderada por raridade: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão mítico 1%; na estreia oficial, quem já existia no Humano padrão sem ter escolhido também recebeu a sua uma vez, e quem já escolheu/trocou/evoluiu manteve; trocar de raça também é ALEATÓRIO em #trocarrera — NÃO dá pra escolher a nova raça: sorteia outra com as mesmas chances do nascimento reponderadas sem a raça atual (nunca cai na mesma; ex. saindo de Humano, Dragão passa de 1% pra ~1,7%); a 1ª troca é GRÁTIS, as seguintes custam 500.000 moedas, e trocar volta pro estágio 1 perdendo a evolução; #raca <nome> não escolhe nada, só explica o sorteio; EVOLUI em 4 estágios com #evoluirraca: estágio 2 nível 10 + 50.000 moedas, estágio 3 nível 20 + 200.000, estágio 4 nível 35 + 750.000; cada estágio multiplica TODOS os bônus E desbloqueia uma habilidade temática nova da raça, cumulativa (no estágio 4 são 4: ex. vampiro drena sangue, lobisomem fúria da lua cheia, dragão sopro de fogo, demônio chamas infernais, fantasma atravessa o golpe, slime absorve); o último estágio é uma ENTIDADE ÚNICA com nome próprio (Arthur, Fenrir, Thanatos, Grommash, Centopeia, Drácula, Tamamo, Azathoth, Shuten, The God, Lúcifer, Bahamut — só Demônio vira REI DEMÔNIO e Elfo vira REI ELFO); bônus e habilidades valem no #chefe/#ondas, enigma, lendária, final bom e anulação de cursed; aparece no #statusrpg):\n${racasIA.map((r) => `- ${r.emoji} ${r.nome} (${RARIDADE_IA[r.raridade]}, nascer ${String(Math.round(chanceNascimentoRaca(Object.keys(RACAS_RPG).find((k) => RACAS_RPG[k] === r)) * 10) / 10).replace('.', ',')}%): ${r.estagios.join(' → ')}; estágio 1: ${textoBonusRaca(r, 1)}; estágio 4: ${textoBonusRaca(r, ESTAGIOS_RACA[3].mult)}; habilidades: ${habilidadesRaca(r, 4).map((h, i) => `${i + 1}) ${h.nome} — ${h.desc}`).join('; ')}${r.passiva ? `; PASSIVA da raça (qualquer estágio): ${r.passiva.nome} — ${r.passiva.desc}` : ''}`).join('\n')}`);
     }
     if (topicos.classe || topicos.ondas || geral) {
       const rank = { mitico: 5, lendario: 4, epico: 3, raro: 2, incomum: 1, comum: 0 };
@@ -19405,7 +19459,8 @@ async function iniciar() {
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
         // Habilidade da classe: +dano e execução (chefe com pouco HP toma mais dano).
-        const habDanoCh = bonusHabilidadeClasse(jogCh, 'dano') + bonusRaca(jogCh, 'dano') + bonusArcana(jogCh, 'dano');
+        const habDanoCh = bonusHabilidadeClasse(jogCh, 'dano') + bonusRaca(jogCh, 'dano') + bonusArcana(jogCh, 'dano') + bonusFuriaDragao(estadoHabCh);
+        consumirFuriaDragao(estadoHabCh); // a rodada passou (atacando ou defendendo)
         if (danoCh > 0 && habDanoCh !== 0) { const addHabD = Math.round(danoCh * habDanoCh / 100); danoCh = Math.max(1, danoCh + addHabD); textoCh += ` ✨ Sua habilidade somou +${addHabD} de dano!`; }
         const habExecCh = efeitosHabilidadeClasse(jogCh).find((e) => e.tipo === 'execucao');
         if (danoCh > 0 && habExecCh && chf.hpBoss > 0 && chf.hpBoss / (chf.bossHpTotal || chf.boss.hp) <= (habExecCh.limiar || 25) / 100) { const addHabE = Math.round(danoCh * (habExecCh.valor || 50) / 100); danoCh += addHabE; textoCh += ` 💀 *${CLASSES_RPG[jogCh.classe]?.habilidade || 'Execução'}!* +${addHabE} de dano!`; }
@@ -19438,7 +19493,7 @@ async function iniciar() {
           const aplicSangCh = aplicarSangramentoClasse(estadoHabCh.sangramentoClasse, jogCh);
           if (aplicSangCh) textoCh += `\n🦇 *BANQUETE DE SANGUE!* Suas garras abriram a veia de ${chf.boss.nome}: sangramento x${aplicSangCh.acumulos} (*-${tickAtualSangramentoClasse(estadoHabCh.sangramentoClasse, chf.hpMax || 100)} HP*/rodada por ${SANGRAMENTO_CLASSE_TURNOS} rodadas) — e você bebe ${SANGRAMENTO_CLASSE_CURA_PCT}% do que escorrer!`;
         }
-        if (estadoHabCh.habilidades.includes('espinhos') && chf.hpBoss > 0 && danoCh > 0) { const espinhosCh = Math.min(30, Math.max(1, Math.round(danoCh * 0.25))); chf.hpJog -= espinhosCh; textoCh += `\n🌵 Os *Espinhos* do chefe devolveram *${espinhosCh}* de dano em você!`; }
+        if (estadoHabCh.habilidades.includes('espinhos') && chf.hpBoss > 0 && danoCh > 0) { const espinhosCh = Math.min(30, Math.max(1, Math.round(danoCh * 0.25))); chf.hpJog -= espinhosCh; textoCh += `\n🌵 Os *Espinhos* do chefe devolveram *${espinhosCh}* de dano em você!`; if (chf.hpJog > 0) textoCh += ativarFuriaDragao(jogCh, estadoHabCh, espinhosCh); }
         if (chf.hpJog > 0) {
           const habPetsCh = habilidadePetsRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3', multCura: multCuraCh });
           chf.hpJog = habPetsCh.hpJog; chf.hpBoss = habPetsCh.hpBoss; chf.escudo = habPetsCh.escudo; textoCh += habPetsCh.texto;
@@ -19471,6 +19526,7 @@ async function iniciar() {
               const defRacaCh = defesaRacaAoReceber(jogCh, danoBoss); danoBoss = defRacaCh.dano; textoCh += defRacaCh.texto;
               const absEscCh = absorverEscudoJogador(estadoHabCh, danoBoss); danoBoss = absEscCh.dano; textoCh += absEscCh.texto;
               chf.hpJog -= danoBoss;
+              if (chf.hpJog > 0 && danoBoss > 0) textoCh += ativarFuriaDragao(jogCh, estadoHabCh, danoBoss);
               if (defRacaCh.cura > 0) chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + Math.round(defRacaCh.cura * multCuraCh));
               if (defRacaCh.refletido > 0) chf.hpBoss -= defRacaCh.refletido;
               textoCh += `\n💥 O chefe revidou com *${danoBoss}* de dano!`;
@@ -19498,9 +19554,10 @@ async function iniciar() {
         if (chf.hpBoss > 0 && chf.hpJog > 0) {
           const habCh = habilidadeChefeRodada(jogCh, chf.boss, estadoHabCh, { hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, danoCausado: danoBoss, hpJogMax: chf.hpMax || 100 });
           chf.hpBoss = habCh.hpBoss; chf.escudo = habCh.escudo; textoCh += habCh.texto;
-          if (habCh.danoJogador > 0) { const absHabCh = absorverEscudoJogador(estadoHabCh, habCh.danoJogador); textoCh += absHabCh.texto; chf.hpJog -= absHabCh.dano; }
+          if (habCh.danoJogador > 0) { const absHabCh = absorverEscudoJogador(estadoHabCh, habCh.danoJogador); textoCh += absHabCh.texto; chf.hpJog -= absHabCh.dano; if (chf.hpJog > 0 && absHabCh.dano > 0) textoCh += ativarFuriaDragao(jogCh, estadoHabCh, absHabCh.dano); }
           const tickCh = tickEfeitosChefe(estadoHabCh, chf.hpJog);
           chf.hpJog -= tickCh.dano; textoCh += tickCh.texto;
+          if (chf.hpJog > 0 && tickCh.dano > 0) textoCh += ativarFuriaDragao(jogCh, estadoHabCh, tickCh.dano);
         }
         if (chf.hpBoss <= 0) {
           apagarPendenteAnomalia(chefesAnomalia, chatId, remetente, remetenteAlt, chaveCh);
@@ -29929,6 +29986,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🐉🔥 *PASSIVA DO DRAGÃO — FÚRIA ANCESTRAL!* Quem é da raça *Dragão* agora tem passiva em qualquer estágio: *todo dano de verdade que sofre* acorda a fúria e o *ataque sobe +35% por 3 rodadas*! Apanhar de novo *renova* a duração (não acumula — teto de +35%), golpe desviado ou absorvido pelo escudo não acorda, e vale no *#chefe*, nas *#ondas/#masmorra* e no *#pvp/#arena*. Quanto mais bate num Dragão, mais perigoso ele fica 👻' },
           { data: '2026-12-16', texto: '👹🔥 *CHEFES DE VERDADE + 3 LUTAS POR DIA!* O #chefe agora escala FORTE com o seu nível — acabou o chefe de *117 HP* sem graça: no nível 40 ele vem com *HP na casa dos milhares* e dano bruto acima de 100 por golpe, e a tela já mostra os valores reais fortalecidos! Vale pro #chefe, pro chefe que aparece na #anomalia e pros chefões das #ondas a cada 5 (a #masmorra acompanha). E agora são *3 lutas contra chefe por dia* (um chefe diferente a cada luta), com prêmio de *100% na 1ª, 50% na 2ª e 25% na 3ª* — fugir na escolha não gasta a luta 👻' },
           { data: '2026-12-16', texto: '🌊 #ondas agora é *6 corridas por dia* por pessoa (era 3)! O contador aparece ao começar (*1/6 até 6/6*) e vira à meia-noite 👻' },
           { data: '2026-12-16', texto: '🏰🔥 A *#masmorra* agora *ESCALA com o seu nível*! Dificuldade Normal, Profunda, Abissal, Pesadelo e *Infernal* (nível 40+): monstros, elite e chefe final ficam bem mais fortes quanto maior o nível — e as recompensas acompanham. Nível alto não passeia mais lá dentro 👻' },
