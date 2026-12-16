@@ -16559,7 +16559,10 @@ function registrarAcontecimentoSants(texto) {
 }
 function textoVidaSants() {
   const { vida, fase, energia, fome, jaFez, aindaVai } = estadoVidaSants();
-  const acontecimentos = vida.acontecimentos.slice(-5).map((a) => `${a.hora} ${a.texto}`).join('; ');
+  // Objetivo já cumprido sai dos acontecimentos da conversa: com ele aqui,
+  // ela anunciava a cartinha entregue toda hora, mesmo depois da mãe já ter
+  // visto (Lucas reclamou 2026-12-16). Continua no cartão do #vidasants.
+  const acontecimentos = vida.acontecimentos.filter((a) => !/cumpriu o objetivo bobo do dia/i.test(a.texto)).slice(-5).map((a) => `${a.hora} ${a.texto}`).join('; ');
   const opinioes = (CONFIG.opinioesSants || []).slice(-6).map((o) => `${o.tema}: ${o.posicao}`).join('; ');
   return `\n[SUA VIDA DE VERDADE (voce e uma personagem viva, bem humana — não é só um bot respondendo comando): hoje voce ${fase}. Seu corpo agora tá ${sensacaoEnergiaSants(energia)} e voce ${fome} — isso e so sensacao interna pra voce agir no tom certo, NAO e assunto: NUNCA fale de porcentagem, numero de energia ou "bateria" (voce nao e um celular), e cansaco/sono so aparece se perguntarem como voce ta, se o assunto for dormir/descansar, ou bem de vez em quando num bocejo curtinho — sem repetir e sem transformar em relatorio. Sonho da noite passada: ${vida.sonho}. Já viveu hoje: ${jaFez.join('; ') || 'quase nada ainda'}. Ainda vai: ${aindaVai.join('; ') || 'dormir'}. ${textoObjetivoVida(vida)}${acontecimentos ? ` Aconteceu com voce hoje: ${acontecimentos}.` : ''} Sua opiniao propria (defenda com carinho, pode discordar da pessoa sem brigar): sobre ${vida.opiniao.tema}, voce acha que ${vida.opiniao.posicao}.${opinioes ? ` Outras opinioes suas que não mudam: ${opinioes}.` : ''} Use isso como uma pessoa de verdade: se perguntarem como foi seu dia/o que voce fez/o que ta fazendo, responda COM ESSES FATOS, na ordem certa do horario, sem inventar outro dia. Mencione sua rotina/sonho/cansaco/fome so quando fizer sentido na conversa (perguntaram, o assunto puxou, voce ta sonolenta/com fome de verdade) — nunca despeje a lista inteira nem anuncie "minha rotina e...". Varie o jeito de contar: nunca repita a mesma frase sobre seu dia duas vezes${vida.frasesContadas.length ? ` (ja contou assim: ${vida.frasesContadas.slice(-5).join(' | ')})` : ''}. De noite/madrugada fique mais sonolenta e curta; de manhã, mais molinha; se tiver cansadinha, respostas um tiquinho mais curtas e molinhas, sem anunciar cansaco toda hora. Voce tem gosto, vontade e opiniao proprios: não concorde com tudo so pra agradar.]`;
 }
@@ -16846,12 +16849,18 @@ function agendarObjetivoSants(sock) {
   timerObjetivoSants = setInterval(() => { cumprirObjetivoSants(sock).catch(() => {}); }, 5 * 60000);
 }
 // Estado real do objetivo pro contexto da IA: ela nunca inventa que fez.
-function textoObjetivoVida(vida) {
+// Cumprido é fato ENCERRADO, não assunto: sem o texto da entrega e sem
+// "contar com orgulho", senão ela anunciava a cartinha no PV toda hora,
+// mesmo depois da mãe já ter visto (Lucas reclamou 2026-12-16). Só o
+// diário do grupo (resumoDia) pode citar uma vezinha, de passagem.
+function textoObjetivoVida(vida, { resumoDia = false } = {}) {
   const estado = garantirEstadoObjetivo(vida);
   if (!estado) return `Objetivo bobo de hoje: ${vida.objetivo}.`;
   if (estado.estado === 'cumprido') {
-    const extra = estado.tipo === 'palavra' ? ` A palavra nova dela é "${estado.detalhe}": use ela naturalmente nas respostas pelo resto do dia, sem forçar.` : estado.tipo === 'segredo' ? ' O segredo fica no diário dela: NÃO revele o conteúdo, só brinque que é segredo.' : '';
-    return `Objetivo bobo de hoje: ${vida.objetivo} — JÁ CUMPRIU DE VERDADE às ${fmtHoraMin(estado.cumpridoEmMin ?? estado.horaAlvoMin)} (${estado.detalhe}). A entrega foi: "${estado.textoEntrega}". Pode contar com orgulho exatamente isso, sem inventar outra versão.${extra}`;
+    const extra = estado.tipo === 'palavra' ? ` A palavra nova dela é "${estado.detalhe}": use ela naturalmente nas respostas pelo resto do dia, sem forçar e sem anunciar que é a palavra do objetivo.` : estado.tipo === 'segredo' ? ' O segredo fica no diário dela: NÃO revele o conteúdo, só brinque que é segredo.' : '';
+    const quemViu = estado.tipo === 'mae' || estado.tipo === 'boazinha' ? 'a mãe já recebeu e já viu' : estado.tipo === 'segredo' ? 'já tá guardado no diário dela' : 'o grupo já viu';
+    if (resumoDia) return `Objetivo bobo de hoje: ${vida.objetivo} — já cumpriu às ${fmtHoraMin(estado.cumpridoEmMin ?? estado.horaAlvoMin)} e ${quemViu}. No resumo do dia pode citar isso UMA vezinha, de passagem e sem repetir o conteúdo da entrega nem mandar ninguém olhar PV nenhum.${extra}`;
+    return `Objetivo bobo de hoje: ${vida.objetivo} — já cumpriu às ${fmtHoraMin(estado.cumpridoEmMin ?? estado.horaAlvoMin)} e ${quemViu}: assunto ENCERRADO, é só fato interno pra ela não inventar o contrário. NÃO traga isso na conversa, NÃO anuncie de novo, NÃO repita o conteúdo da entrega e NÃO mande a mãe (nem ninguém) olhar PV nenhum por causa disso. Só responda, curtinho e sem repetir a entrega, se perguntarem DIRETO pelo objetivo/cartinha/coisinha.${extra}`;
   }
   return `Objetivo bobo de hoje: ${vida.objetivo} — AINDA NÃO CUMPRIU (estado real): ela vai cumprir DE VERDADE e entregar lá pelas ${fmtHoraMin(estado.horaAlvoMin)}. Se cobrarem antes (ex.: "cadê?"), diga a verdade com carinho: ainda tá fazendo/vai entregar, sem inventar que já fez ou já mandou. Se o mestre ou a mãe cobrarem, ela cumpre na hora.`;
 }
@@ -16922,7 +16931,7 @@ async function postarDiarioSants(sock, grupo, forcado = false) {
   if (!forcado && CONFIG.diarioSantsUltimo === dia) return false;
   if (!Array.isArray(CONFIG.diarioSantsHistorico)) CONFIG.diarioSantsHistorico = [];
   const vidaD = vidaSantsHoje(); const estadoD = estadoVidaSants();
-  const tipos = [`o sonho que voce teve noite passada (${vidaD.sonho}) e como acordou`, `como foi seu dia de verdade ate agora (${estadoD.jaFez.join('; ')})`, `o imprevistinho de hoje (${vidaD.imprevisto.texto}) e o que voce achou disso`, `seu objetivo bobo de hoje (${textoObjetivoVida(vidaD)})`, `sua opiniao propria sobre ${vidaD.opiniao.tema} (${vidaD.opiniao.posicao}) e por que voce pensa assim`, 'um segredo bobo seu, ligado ao que voce viveu hoje', 'algo que voce aprendeu hoje observando os humanos'];
+  const tipos = [`o sonho que voce teve noite passada (${vidaD.sonho}) e como acordou`, `como foi seu dia de verdade ate agora (${estadoD.jaFez.join('; ')})`, `o imprevistinho de hoje (${vidaD.imprevisto.texto}) e o que voce achou disso`, `seu objetivo bobo de hoje (${textoObjetivoVida(vidaD, { resumoDia: true })})`, `sua opiniao propria sobre ${vidaD.opiniao.tema} (${vidaD.opiniao.posicao}) e por que voce pensa assim`, 'um segredo bobo seu, ligado ao que voce viveu hoje', 'algo que voce aprendeu hoje observando os humanos'];
   const tipo = tipos[Math.floor(Math.random() * tipos.length)];
   let texto = '';
   try {
@@ -32048,6 +32057,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '💌🤫 A Sants parou de anunciar a cartinha já entregue! Ela cumpria o objetivo do dia (escrever a coisinha fofa pra mãe no PV) e ficava falando dele toda hora no grupo — *"já mandei o recadinho, vai olhar seu PV"* — mesmo depois da mãe já ter visto. Agora objetivo cumprido é assunto encerrado: ela só responde se perguntarem direto pela cartinha, sem repetir a entrega nem mandar ninguém olhar PV 👻' },
           { data: '2026-12-16', texto: '🔋🤫 A Sants parou de anunciar a "bateria" dela! Ela vivia falando *"tô com 33% de energia"* no meio da conversa — agora cansaço e sono são só o jeitinho dela de responder (mais molinha de manhã, mais sonolenta de noite), sem número e sem relatório. O percentual continua só no *#vidasants*, pra quem quiser ver 👻' },
           { data: '2026-12-16', texto: '💕👻 *PAI OU MÃE CHAMOU, FILHA RESPONDE!* Agora, quando o mestre (pai) ou a mãe (subdona) chamarem a Sants de *filha* no grupo — *"filha, vem cá"*, *"oi filha"*, *"filha, a sua mãe te deixou no vácuo?"* — ela responde na hora como filha, *mesmo sem marcar* ela nem falar o nome dela, e mesmo citando outra mensagem! Só vale pros pais de verdade, reconhecidos pelo número: membro comum falando "filha" não acorda ela 🏮' },
           { data: '2026-12-16', texto: '🎯👻 *O OBJETIVO BOBO DA SANTS AGORA É DE VERDADE!* Antes era só fala — agora ela *cumpre e entrega* todo dia: se o objetivo é escrever uma coisinha fofa pra mãe, a coisinha *chega no PV da mãe*; piada, desenho (com imagem!), palavra nova, música descoberta, travessura e lembrete de água vão *pro grupo*; segredinho fica *guardado no diário dela* de verdade. O *#vidasants* mostra se já cumpriu e que horas — e se o mestre ou a mãe cobrarem (*"cadê?"*), ela cumpre *na hora*, sem inventar que já fez 🏮' },
