@@ -137,7 +137,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Classe amaldiçoada, habilidade, HP, mana, ataque, defesa e equipamentos',
       '┃',
       '┃ ⌁ !classes',
-      '┃   ↳ Ver as classes amaldiçoadas (tem Academy City ⚡), chances e habilidades',
+      '┃   ↳ Ver as classes amaldiçoadas (tem Academy City ⚡ e Genshin Impact 🌟), chances e habilidades',
       '┃',
       '┃ ⌁ !rolarclasse',
       '┃   ↳ Rolar sua classe (1º grátis, depois 25.000) — 1 ficar, 2 jogar fora · 🌌 PITY igual Genshin: soft pity no rolê 74, mítico GARANTIDO no 90, épico+ garantido a cada 10',
