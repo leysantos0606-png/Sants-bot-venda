@@ -259,6 +259,42 @@ export function efeitosHabilidadeClasse(jogador) {
 export function bonusHabilidadeClasse(jogador, tipo) {
   return efeitosHabilidadeClasse(jogador).filter((e) => e.tipo === tipo).reduce((s, e) => s + (e.valor || 0), 0);
 }
+// ===== MANA DE VERDADE (pedido do Lucas em 16/12/2026: "faça ela servir") =====
+// A habilidade de COMBATE da classe gasta mana por rodada de luta
+// (#chefe, #ondas/#masmorra, #pvp/#arena e #bater no chefe mundial).
+// Sem mana pra pagar o custo da rodada, os efeitos de combate da classe
+// NÃO valem naquela rodada (dano/esquiva/redução/reflexão/regen/execução/
+// soldados do Necromante/Plunder/sangramento da Carmilla) — raça, pets,
+// arcanas e equipamento continuam valendo, eles não são a habilidade.
+// Efeitos de utilidade (enigma, lendária, anulacursed, crítico) NÃO
+// gastam: são passiva fora do golpe. O custo nasce do PODER dos efeitos
+// (peso por tipo) e sobe com o nível, porque a mana máxima também sobe
+// (+6/nível): classe forte paga mais, classe com mana alta sustenta mais
+// rodadas — é aí que o stat mana finalmente diferencia as classes.
+// Regen: por rodada de luta (regenManaRodada), defendendo recupera
+// +15% da mana máxima (mas a habilidade fica desligada na rodada da
+// defesa), descansando/fonte na masmorra e vencendo onda/sala devolvem
+// um pedaço, e fora de luta a mana volta inteira em ~30 min
+// (regenerarRpg). Poção de Mana restaura 50 ou 30% da máxima (o maior).
+const PESOS_CUSTO_MANA = { dano: 0.38, esquiva: 0.70, reducao: 0.35, reflexao: 0.38, regen: 0.90, execucao: 0.20, sombras: 1.10, 'dominio-sombras': 0.18, plunder: 0.35, sangramento: 1.20 };
+export function poderHabilidadeMana(jogador) {
+  return efeitosHabilidadeClasse(jogador)
+    .reduce((soma, e) => soma + (PESOS_CUSTO_MANA[e.tipo] || 0) * (e.valor || 0), 0);
+}
+// Custo de mana por rodada pra manter a habilidade da classe ligada.
+// 0 = habilidade só de utilidade, não gasta nada.
+export function custoManaRodada(jogador, nivel = null) {
+  const poder = poderHabilidadeMana(jogador);
+  if (poder <= 0) return 0;
+  const nv = Math.max(1, Math.floor(nivel ?? nivelRpg(jogador?.xp || 0)));
+  return Math.max(2, Math.round(poder * 0.35 * (1 + (nv - 1) * 0.045)));
+}
+// Mana que volta sozinha a cada rodada de luta (antes de pagar o custo
+// da rodada seguinte): cresce devagar com o nível, sempre abaixo do
+// custo de uma classe forte — lutar sem parar drena, defender recarrega.
+export function regenManaRodada(nivel = 1) {
+  return 3 + Math.floor((Math.max(1, Math.floor(nivel)) - 1) / 4);
+}
 export function textoHabilidadeClasse(jogador) {
   const c = CLASSES_RPG[idClasseRpg(jogador?.classe)];
   if (!c?.hab) return null;
@@ -670,7 +706,7 @@ export const PROFISSOES_RPG = {
 export const LOJA_RPG = {
   pocao: { nome: 'Poção de XP', emoji: '🧪', preco: 750, raridade: 'comum', descricao: '+100 XP ao usar', tipo: 'consumivel' },
   pecaovida: { nome: 'Poção de Vida', emoji: '❤️', preco: 600, raridade: 'comum', descricao: 'restaura 60 de HP', tipo: 'consumivel', cura: 60 },
-  pecaomana: { nome: 'Poção de Mana', emoji: '🔵', preco: 500, raridade: 'comum', descricao: 'restaura 50 de mana', tipo: 'consumivel', mana: 50 },
+  pecaomana: { nome: 'Poção de Mana', emoji: '🔵', preco: 3000, raridade: 'comum', descricao: 'restaura 50 de mana ou 30% da mana máxima (o maior) — pra manter a habilidade da classe ligada na luta', tipo: 'consumivel', mana: 50 },
   espadamadeira: { nome: 'Espada de Madeira', emoji: '🗡️', preco: 1500, raridade: 'comum', descricao: '+5 de ataque', tipo: 'arma', ataque: 5 },
   espadaferro: { nome: 'Espada de Ferro', emoji: '⚔️', preco: 4500, raridade: 'incomum', descricao: '+12 de ataque', tipo: 'arma', ataque: 12 },
   cajado: { nome: 'Cajado Fantasma', emoji: '🪄', preco: 5000, raridade: 'incomum', descricao: '+14 de ataque e +30 de mana', tipo: 'arma', ataque: 14, mana: 30 },
@@ -1247,7 +1283,10 @@ export function regenerarRpg(jogador, agora = Date.now()) {
   const minutos = Math.max(0, Math.floor((agora - (jogador.ultimoRegen || agora)) / 60000));
   if (minutos > 0) {
     jogador.hpAtual = Math.min(stats.hpMax, jogador.hpAtual + minutos * 2);
-    jogador.manaAtual = Math.min(stats.manaMax, jogador.manaAtual + minutos * 2);
+    // Mana fora de luta volta inteira em ~30 min (era 2/min: uma classe
+    // de 431 de mana levava 3h30 pra encher e ficava sem habilidade o
+    // dia inteiro depois de uma corrida de ondas).
+    jogador.manaAtual = Math.min(stats.manaMax, jogador.manaAtual + minutos * Math.max(2, Math.ceil(stats.manaMax / 30)));
     jogador.ultimoRegen = agora;
   }
   jogador.hpAtual = Math.max(0, Math.min(stats.hpMax, jogador.hpAtual));
@@ -1294,7 +1333,7 @@ export function textoPersonagemRpg(jogador, jid) {
     `┃ 🟨 Backrooms nível ${(stAn.nivelBR || 0)} · 👁️ ${(stAn.vigias || 0)} identificações certas · 🏅 ${insAn}/6 insígnias`,
     `┃ ❤️ HP ${Math.floor(jogador.hpAtual)}/${stats.hpMax}`,
     `┃ ${barraRpg(jogador.hpAtual, stats.hpMax, '❤️')}`,
-    `┃ 🔵 Mana ${Math.floor(jogador.manaAtual)}/${stats.manaMax}`,
+    `┃ 🔵 Mana ${Math.floor(jogador.manaAtual)}/${stats.manaMax}${custoManaRodada(jogador, stats.nivel) > 0 ? ` · habilidade gasta ${custoManaRodada(jogador, stats.nivel)}/rodada de luta` : ' · habilidade não gasta mana'}`,
     `┃ ${barraRpg(jogador.manaAtual, stats.manaMax, '🔵')}`,
     `┃ ⚔️ Ataque ${stats.ataque} | 🛡️ Defesa ${stats.defesa} | 💥 Crítico ${stats.critico}%`,
     `┃ 🪙 Carteira ${formatarMoedas(jogador.moedas || 0)} | 🏦 Banco ${formatarMoedas(jogador.banco || 0)}`,
@@ -1325,7 +1364,8 @@ export function textoClassesRpg(natal = false) {
     const chance = CHANCES_CLASSE.find(([n]) => n === rar)[1];
     linhas.push(`*${textoRaridade(rar).toUpperCase()}* (${chance}%)`);
     for (const [id, c] of Object.entries(CLASSES_RPG).filter(([, x]) => x.raridade === rar && (natal || !x.natal))) {
-      linhas.push(`${c.emoji} *${c.nome}*${c.natal ? ' 🎄' : ''}\nHP ${c.hp} | Mana ${c.mana} | Ataque ${c.ataque} | Defesa ${c.defesa} | Crítico ${c.critico}%\nHabilidade: ${c.habilidade}${c.hab?.desc ? ` — ${c.hab.desc}` : ''}`);
+      const custoManaClasse = custoManaRodada({ classe: id, xp: 0 }, 1);
+      linhas.push(`${c.emoji} *${c.nome}*${c.natal ? ' 🎄' : ''}\nHP ${c.hp} | Mana ${c.mana} | Ataque ${c.ataque} | Defesa ${c.defesa} | Crítico ${c.critico}%${custoManaClasse > 0 ? ` | 🔵 habilidade gasta ~${custoManaClasse} mana/rodada (sobe com o nível)` : ' | 🔵 habilidade não gasta mana'}\nHabilidade: ${c.habilidade}${c.hab?.desc ? ` — ${c.hab.desc}` : ''}`);
     }
     linhas.push('');
   }
