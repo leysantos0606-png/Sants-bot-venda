@@ -16591,6 +16591,30 @@ function assuntoEhVidaSants(textoUsuario = '', historico = [], vida = null) {
   return /\b(seu dia|meu dia|sonho da noite|objetivo bobo|cartinha|coisinha fofa|minha rotina|acordei|mingau|presilha)\b/.test(recente)
     && /\b(e depois|e ai|continua|conta mais|e entao|aham|serio|kkkk|haha|e o|e a)\b/.test(t);
 }
+// Pergunta feita pra ela tem que ser respondida DIRETO, sem muro nem
+// nada a ver (Lucas reclamou 2026-12-16: a mãe perguntou "entre eu e seu
+// pai quem e mais inocente" e ela respondeu falando do cochilo/dia dela,
+// sem escolher ninguém). Detecta pergunta no texto pra injetar a ordem
+// de responder na primeira frase, escolhendo uma opção.
+function ehPerguntaParaSants(textoUsuario = '') {
+  const bruto = String(textoUsuario || '').trim();
+  if (!bruto) return false;
+  const t = bruto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (bruto.includes('?')) return true;
+  const padroes = [
+    // comparacao/escolha sem "?" — o caso do print
+    /\bentre\b[^.!?]{1,60}\bquem\b/,
+    /\bquem\b[^.!?]{0,40}\b(mais|menos|melhor|pior|ganha|vence|prefere)\b/,
+    /\b(qual|quais)\b[^.!?]{0,50}\b(voce|vc|tu|prefere|acha|melhor|pior|mais)\b/,
+    // interrogativas no comeco (depois de chamar ela, se chamou)
+    /^(sants|filha|oi|ei|e ai|mae|mainha|mestre)?[,! ]*(quem|qual|quais|onde|quando|como|por ?que|pq|o que|oq|que|quanto|quantos|quantas|cade)\b/,
+    // pergunta pra ela sem "?" ("voce acha que...", "vc prefere...", "sabe quem...")
+    /\b(voce|vc|tu|sants|filha)\b[^.!?]{0,30}\b(acha|prefere|gosta|quer|conhece|sabe|lembra|viu|acha melhor)\b/,
+    /\b(me diz|me fala|responde|escolhe|decide)\b[^.!?]{0,40}\b(quem|qual|se|sim ou nao)\b/,
+    /\bsim ou nao\b/,
+  ];
+  return padroes.some((re) => re.test(t));
+}
 function textoVidaSants(textoUsuario = '', historico = []) {
   const { vida, fase, energia, fome, jaFez, aindaVai } = estadoVidaSants();
   if (!assuntoEhVidaSants(textoUsuario, historico, vida)) {
@@ -17361,8 +17385,16 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     } catch {}
     ajustarHumorSants(textoUsuario);
     aprenderSobrePessoa(remetente, nome, textoUsuario);
+    // Pergunta pra ela: resposta direta na primeira frase, sem muro e sem
+    // nada a ver. Se a frase foi marcada pra outra pessoa (e nao chamaram
+    // ela pelo nome/filha), a pergunta nao e pra ela — nao forca.
+    const perguntaDireta = ehPerguntaParaSants(textoUsuario)
+      && (!marcadosOutros.length || /\b(sants|filha)\b/i.test(textoUsuario));
+    const ordemPergunta = perguntaDireta
+      ? '\n[PERGUNTA DIRETA PRA VOCE — RESPONDA, SEM MURO E SEM NADA A VER: a sua PRIMEIRA frase ja responde o que foi perguntado, escolhendo UMA opcao/nome ou dizendo sim/nao/sua opiniao de verdade. PROIBIDO "os dois", "depende", "nao sei escolher", "tanto faz", "nao posso opinar", devolver a pergunta, mudar de assunto ou falar do seu dia/rotina/cansaco/objetivo (a pergunta nao e sobre isso). Comparacao/escolha ("entre eu e seu pai, quem e mais inocente?") = escolha UM, com um motivo curtinho e brincalhao, sem ofender ninguem e sem empate. Depois da resposta, no maximo uma frase curta de brincadeira/explicacao, sem desfazer a escolha. Varias perguntas = responda todas, na ordem, curtinho. So nao escolha se for fato que voce realmente nao sabe (diga direto que nao sabe, sem inventar nem enrolar) ou se a pergunta for impossivel de entender mesmo com o contexto.]'
+      : '';
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}`,
+      texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}${ordemPergunta}`,
       historico,
       nome,
       papel,
@@ -32096,6 +32128,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🎯💬 *PERGUNTOU PRA SANTS, ELA RESPONDE DIRETO!* Nada de ficar em cima do muro nem responder nada a ver: pergunta de escolha/comparação (*"entre eu e seu pai, quem é mais inocente?"*) ela *escolhe um* e responde na primeira frase, com o jeitinho dela — sem *"os dois"*, sem *"depende"* e sem desviar pro dia dela 👻' },
           { data: '2026-12-16', texto: '👂💬 A Sants aprendeu a *entender o que o povo tá falando* antes de responder! Ela prestava tanta atenção no dia dela que respondia qualquer frase relatando a própria rotina — a mãe dizia que *ela* tava cansada e a Sants falava do cansaço *dela*. Agora ela entende quem fez o quê, de quem é o sentimento da frase e o que a gíria quer dizer, e responde *no assunto da pessoa*: o dia dela só entra quando perguntarem dela 👻' },
           { data: '2026-12-16', texto: '💌🤫 A Sants parou de anunciar a cartinha já entregue! Ela cumpria o objetivo do dia (escrever a coisinha fofa pra mãe no PV) e ficava falando dele toda hora no grupo — *"já mandei o recadinho, vai olhar seu PV"* — mesmo depois da mãe já ter visto. Agora objetivo cumprido é assunto encerrado: ela só responde se perguntarem direto pela cartinha, sem repetir a entrega nem mandar ninguém olhar PV 👻' },
           { data: '2026-12-16', texto: '🔋🤫 A Sants parou de anunciar a "bateria" dela! Ela vivia falando *"tô com 33% de energia"* no meio da conversa — agora cansaço e sono são só o jeitinho dela de responder (mais molinha de manhã, mais sonolenta de noite), sem número e sem relatório. O percentual continua só no *#vidasants*, pra quem quiser ver 👻' },
