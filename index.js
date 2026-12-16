@@ -15090,7 +15090,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const listaTimesIA = Object.values(CONFIG.clas || {})
         .map((c) => ({ nome: c.nome, membros: c.membros.length, monstros: (c.monstros || []).length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
         .sort((a, b) => b.xp - a.xp).slice(0, 5);
-      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 10 expedições por dia por pessoa; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); lista em ${PREFIXO}monstrostime). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 10 expedições por dia por pessoa; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -20911,10 +20911,171 @@ function textoFichaGuerreiro(chefe, nivel, patente = null, extra = []) {
     `${chefe.nome}`,
     `   ${gemasPoderMonstro(nivel)} ${patente ? `*${patente}* · ` : ''}nível *${nivel}*`,
     ...(chefe.estilo ? [`   🗡️ _${chefe.estilo}_`] : []),
+    `💬 _"${falaGuerreiroRecrutamento(chefe, 'encontro', { assinatura: true })}"_`,
     '---',
     ...linhasFichaGuerreiro(chefe, nivel),
     ...extra,
   ]);
+}
+
+// ===== Falas dos guerreiros (pedido do Lucas, 16/12/2026) =====
+// Nada de frase repetida: cada guerreiro fala com a própria voz em cada
+// contexto do recrutamento (encontro, caiu, aceita, recusa, recusa até
+// as moedas, venceu você, você fugiu, você deixou ele ir). Os 40 novos
+// têm falas escritas à mão; os chefes de elite falam a partir da ficha
+// única deles (arma, poder, habilidade, fraqueza, classe), então a frase
+// de um nunca é igual à de outro. Anti-repetição: a última fala daquele
+// guerreiro naquele contexto nunca sai duas vezes seguidas.
+const FALAS_GUERREIROS_EXPLICITAS = {
+  // [encontro, caiu, aceita, recusa, recusou até as moedas]
+  samael: ['A luz que você carrega fede a céu. Apaga ela, ou eu apago você.', 'Meu veneno... falhou? Interessante, mortal.', 'Servirei às trevas do seu time. O céu que se vire.', 'Não me ajoelho pra quem ainda cheira a inocência.', 'Moedas? Guarda. Meu preço é uma alma, não ouro.'],
+  lilith: ['Veio caçar a Rainha da Noite? Que fofo. Que fatal.', 'A noite... perdeu pra você? Não conta pra ninguém.', 'Seu time ganhou uma rainha. Tratem-me como tal.', 'Rainha não segue bandeira que não conhece.', 'Ouro não compra a primeira noite do mundo, querido.'],
+  andras: ['Meu lobo já sentiu seu medo. Eu também.', 'A ira... baixou. Você luta sem ódio. Estranho.', 'Minha espada e meu lobo marcham com vocês.', 'Discórdia não obedece líder que não provou nada.', 'Tentou comprar a ira? Ela não tem preço, tem alvo.'],
+  dantalion: ['Você pensou em atacar pela esquerda. Eu já vi.', 'Não consegui ler seu último golpe... como?', 'Suas mentes inimigas serão meu livro aberto.', 'Li seu time inteiro. Ainda não me convenceu.', 'Moedas não compram quem lê o seu pensamento, mortal.'],
+  stolas: ['As estrelas disseram que você viria. Não disseram que voltaria.', 'O mapa celeste errou... ou você dobrou o destino?', 'Lerei as estrelas a favor do seu time, então.', 'Meu destino não está escrito no seu time. Ainda.', 'Ouro não altera constelação nenhuma.'],
+  raum: ['Seu bolso tá pesado. Meu corvo já notou.', 'Roubaram meu fôlego... justo eu, o ladrão.', 'Tesouros dos inimigos serão nossos. Combinado?', 'Corvo não pousa em ombro qualquer.', 'Oferecer ouro pra quem rouba ouro? Que piada boa.'],
+  marchosias: ['Sente o vento? São minhas asas decidindo seu fim.', 'O lobo alado... caído. Você tem presas também.', 'Uivo pelo seu time a partir de hoje.', 'Lobo não usa coleira de time pequeno.', 'Moeda não amansa fera, mortal.'],
+  phenex: ['Queime comigo ou vire cinza. Escolhe rápido.', 'Renascerei... mas hoje, você venceu a chama.', 'Minhas cinzas lutarão ao lado de vocês.', 'Fênix não renasce sob bandeira fraca.', 'Ouro derrete na minha chama. Literalmente.'],
+  naberius: ['Três bocas. Três chances de você fugir. Perdeu todas.', 'As três cabeças... concordam: você venceu.', 'Guardarei a porta do seu time com as três bocas.', 'Cão de guarda escolhe o dono. Não foi você.', 'Osso de ouro não me compra, mortal.'],
+  sukuna: ['Que tédio. Espero que você pelo menos sangre bonito.', 'Hmph. Você não é tão lixo quanto parecia.', 'Tá. Ando com vocês. Mas quem manda no meu corte sou eu.', 'Eu não sigo ninguém. Principalmente você.', 'Moedas? Eu corto moeda, líder e orgulho com o mesmo corte.'],
+  muzan: ['Você ousou me procurar. Coragem ou burrice?', 'Meu sangue... não se regenerou a tempo? Impossível.', 'Meu sangue agora corre pelo seu time. Não desperdicem.', 'Você ainda é qualquer um pra mim. Some da minha frente.', 'Tentou me comprar? Humanos e suas moedas patéticas.'],
+  naraku: ['Respire fundo. O miasma já entrou em você.', 'Meu corpo se remonta... mas a derrota ficou.', 'Meu miasma envenenará os inimigos do seu time.', 'Aranha não tece teia pra líder sem plano.', 'Ouro não compra quem já tem mil corpos.'],
+  astaroth: ['Ajoelhe-se diante do Duque, ou vire oferenda.', 'O Duque... de joelhos? Guarde esse segredo.', 'Meu dragão e minha serpente servem ao seu time.', 'Duque não serve a quem não tem corte.', 'Moedas pra um duque do inferno? Insulto com juros.'],
+  belial: ['Tudo que eu disser pode ser mentira. Inclusive isso.', 'A verdade é: você venceu. Que chato admitir.', 'Minhas mentiras agora protegem o seu time.', 'Não acreditei no seu time. E olha que eu invento bem.', 'Ouro de verdade não compra mentira de rei.'],
+  gremory: ['Minha lança já decidiu: você não passa daqui.', 'A duquesa caiu... com elegância, pelo menos.', 'Minhas legiões marcham com o seu time.', 'Duquesa não segue estandarte sem glória.', 'Moedas não compram honra de guerra, mortal.'],
+  raizen: ['Faz séculos que não como. Você parece temperado.', 'A fome... perdeu pra um mortal? Hahaha! Que dia!', 'Luto com vocês. E se tiver banquete, melhor ainda.', 'Rei faminto não segue quem não alimenta a guerra.', 'Ouro não mata minha fome. Nada mata.'],
+  milim: ['Oii! Veio brincar comigo? Eu quebro brinquedo fácil, tá?', 'Você me derrubou?! De novo, de novo! Quero revanche!', 'Tá bom, entro pro time! Vai ter doce e destruição?', 'Não quero! Seu time parece chato!', 'Moedas não compram a Milim! Só doce compra!'],
+  dabura: ['Um passo errado e você vira estátua do meu reino.', 'O rei de pedra... rachou. Você é duro também.', 'Meu reino reconhece o seu time. Luto com vocês.', 'Rei não segue quem não tem reino.', 'Ouro petrifica igual pedra. Não me convence.'],
+  anos: ['Você acha que pode me recrutar? Que pensamento adorável.', 'Interessante. Poucos me fazem cair. Você conseguiu.', 'Aceito. Mas saiba: quem anda comigo, anda com a tirania.', 'Não. Seu time ainda não merece o Rei Demônio.', 'Moedas? Eu poderia criar um mundo de ouro com um estalo.'],
+  bael: ['Três cabeças te julgam. Nenhuma gostou de você.', 'O imperador... caiu. As três cabeças estão quietas.', 'O império infernal reconhece seu time. Luto por ele.', 'Imperador não serve. Imperador é servido.', 'Tentou comprar um imperador? A audácia me diverte.'],
+  azazel: ['Minhas asas queimaram no céu. As suas vão queimar aqui.', 'Um anjo caído, caído de novo. Poético, mortal.', 'Forjarei lâminas pro seu time. O céu que chore.', 'Não sigo bandeira que o céu aprovaria.', 'Ouro não compra asa queimada.'],
+  ahriman: ['Eu apaguei mundos. Você é só um nome a apagar.', 'A destruição... foi destruída? Que ironia antiga.', 'As trevas antigas andam com seu time, então.', 'O fim de tudo não segue time nenhum.', 'Moedas são matéria. Eu apago matéria.'],
+  'guy crimson': ['O primordial vermelho não recebe visita. Recebe oferenda.', 'Você me derrubou... poucos podem dizer isso e viver.', 'Aceito. Mas o orgulho primordial continua meu.', 'Não me interessa seu time. Me interessa ser temido.', 'Ouro pra um primordial? Você é engraçado, mortal.'],
+  void: ['O destino já decidiu essa luta. Você só não sabe o final.', 'A causalidade... rachou. Você não devia ter vencido.', 'A mão do destino agora aponta pros seus inimigos.', 'O destino não assinou seu time. Ainda.', 'Moedas não mudam o destino de ninguém.'],
+  artorias: ['O abismo me tomou o braço. Não vai tomar minha espada.', 'Sif... me perdoa. Caí de novo.', 'Minha espada quebrada lutará pelo seu time.', 'Cavaleiro não segue quem não tem juramento.', 'Ouro não compra honra de cavaleiro.'],
+  sauron: ['Um olhar meu basta pra você se ajoelhar.', 'O olho... piscou. Você ousou e venceu.', 'Meu olho vigiará os inimigos do seu time.', 'O Senhor dos Anéis não serve. Ele governa.', 'Moedas? Eu forjo anéis que escravizam reis.'],
+  vader: ['Sua falta de fé no meu poder é perturbadora.', 'Impressionante. A maioria não sobrevive ao primeiro golpe.', 'A Força do seu time agora tem um lado sombrio.', 'Não sigo ordens de quem não sente a Força.', 'Créditos não me compram. Nada me compra.'],
+  't-800': ['Alvo identificado. Probabilidade de você fugir: baixa.', 'Danos críticos. Você lutou acima do calculado.', 'Missão atualizada: proteger e lutar pelo seu time.', 'Recrutamento recusado. Parâmetros insuficientes.', 'Moedas não alteram minha programação.'],
+  malenia: ['Eu sou Malenia, lâmina de Miquella. E nunca conheci a derrota.', 'Então... conheci a derrota. Você é digno de ouvir meu nome.', 'Minha lâmina e minha podridão lutam pelo seu time.', 'Não sigo quem não conhece a podridão.', 'Ouro não cura podridão, mortal.'],
+  'rainha alien': ['A colmeia sentiu seu cheiro. Eu vim pessoalmente.', 'A rainha... ferida. A colmeia vai lembrar de você.', 'Minha colmeia agora caça pelos seus inimigos.', 'Rainha não entra em colmeia alheia.', 'Moedas não alimentam larva nenhuma.'],
+  wesker: ['Sete minutos. É tudo que você tem de vida.', 'Você... me superou? O vírus não previu isso.', 'Meu vírus e minha velocidade servem ao seu time.', 'Não sigo quem não entende evolução.', 'Dinheiro? Eu já tive impérios. Não me interessa.'],
+  predador: ['Você é presa digna. Por isso eu desci pra caçar.', 'Caçador caçado... troféu seu, por hoje.', 'Minha caça agora é pelos inimigos do seu time.', 'Caçador não segue presa que virou líder.', 'Moedas não são troféu. Crânios são.'],
+  sephiroth: ['Conte até três. É o tempo que sua vida ainda tem.', 'Você me fez cair... mãe, está vendo isso?', 'Minha asa negra cobre o seu time agora.', 'Não sigo ninguém. O planeta é que me segue.', 'Ouro não compra um anjo de uma asa.'],
+  radahn: ['As estrelas pararam pra mim. Você vai parar também.', 'O flagelo das estrelas... caiu. Que festival glorioso!', 'Minha gravidade esmaga os inimigos do seu time.', 'Semideus não segue bandeira sem festival.', 'Moedas não movem estrela nenhuma.'],
+  akuma: ['Seu punho é fraco. Prove o contrário ou morra.', 'O Satsui no Hado... respeita seu punho, mortal.', 'Meu punho demoníaco luta pelo seu time. Sem piedade.', 'Não sigo punho que ainda hesita.', 'Ouro não compra o caminho do guerreiro.'],
+  'shao kahn': ['Você desafia o imperador? Sua alma será minha!', 'Impossível! O imperador não cai pra mortal!', 'Tá! Seu time ganhou um imperador. Não me decepcione!', 'Imperador não entra em time. Time entra no império!', 'Moedas?! Eu conquisto reinos, não vendo minha alma!'],
+  vergil: ['Você está no meu caminho. Saia, ou seja cortado.', 'Hmph. Você tem poder. Poucos têm.', 'Aceito. Mas meu poder continua sendo meu, não do time.', 'Não sigo quem não busca poder de verdade.', 'Moedas não compram poder, mortal.'],
+  dante: ['E aí! Veio apanhar com estilo ou sem estilo?', 'Opa! Você derrubou o caçador. Tá contratado meu respeito.', 'Fechado! Entro pro time. Tem pizza na comemoração?', 'Nah, seu time não tem estilo suficiente ainda.', 'Moedas? Eu tô devendo pra todo mundo, mas não me vendo.'],
+  thanos: ['Eu sou inevitável. Você é só mais um obstáculo.', 'Você me fez cair... o equilíbrio tremeu hoje.', 'O equilíbrio agora pende pro seu time.', 'Titã não segue time. Titã equilibra universos.', 'Ouro? Eu já tive as joias do infinito, mortal.'],
+  bayonetta: ['Quer dançar, querido? Eu piso com pistola.', 'Você me derrubou... que atrevido. Gostei.', 'Entro pro time, querido. Mas o palco continua meu.', 'Não sigo bandeira sem glamour, querido.', 'Moedas não compram uma bruxa Umbra.'],
+};
+const FALAS_GUERREIRO_MODELOS = {
+  encontro: [
+    '{curto} ergue {arma} e mede você sem piscar: "Então é você que veio me caçar?"',
+    '"{classe} não recebe visita", rosna {curto}. "Recebe desafio."',
+    'O ar muda com {elemento}: {curto} sorri. "Errou o caminho, ou veio morrer com estilo?"',
+    '{curto} aponta {arma} pro seu peito: "Mostra se merece sair vivo de {local}."',
+    '"Sinto cheiro de time em você", diz {curto}. "Primeiro, sobrevive a mim."',
+    '{curto} ri baixo, {armadura} rangendo: "Venha. {habilidade} tá com fome."',
+  ],
+  caiu: [
+    '{curto} cai de joelhos, {arma} no chão: "...Você luta como quem já perdeu tudo. Gostei."',
+    '"Para", cospe {curto}. "{poder} não foi feito pra ser desperdiçado num treino."',
+    '{curto} encara você do chão: "Derrotar é fácil. Convencer é outra guerra."',
+    '"Hmph. {fraqueza} seria menos humilhante", murmura {curto}. "Fala logo o que quer."',
+    '{curto} limpa o sangue e sorri torto: "Tá. Você ganhou o direito de ser ouvido."',
+    '"Se eu levantar, a gente recomeça", avisa {curto}. "Então escolhe bem as palavras."',
+  ],
+  aceita: [
+    '"{time}... nome decente", decide {curto}. "Minha {arma} anda com vocês agora."',
+    '{curto} se levanta e estende a mão: "Derrotou, convenceu. {habilidade} é do time."',
+    '"Não me faça me arrepender", diz {curto}, já ao seu lado. "Quem é o próximo alvo?"',
+    '{curto} ri: "Um {classe} no seu time. Os outros vão tremer."',
+    '"Aceito. Mas {poder} eu só uso quando valer a pena", avisa {curto}.',
+    '{curto} guarda {arma}: "Luto por {time}. Traição, eu cobro em dobro."',
+  ],
+  recusa: [
+    '{curto} cospe no chão: "{time} ainda é pequeno demais pra {poder}."',
+    '"Você venceu a luta, não meu respeito", diz {curto}, virando as costas.',
+    '{curto} balança a cabeça: "Um {classe} não segue qualquer bandeira."',
+    '"Volta quando seu time tiver nome que assuste", provoca {curto}.',
+    '{curto} encara {arma} e nega: "Ainda não reconheceu você como líder."',
+    '"Não. E não insista, ou {habilidade} responde por mim", rosna {curto}.',
+  ],
+  moedas: [
+    '{curto} olha as moedas e ri: "Ouro não compra {poder}. Some."',
+    '"Tentou me comprar?", sibila {curto}. "Isso me ofendeu mais que a derrota."',
+    '{curto} some na névoa: "Guarda seu tesouro. Meu orgulho custa mais."',
+    '"Nem por dez vezes isso", diz {curto}, e {elemento} engole o rastro dele.',
+    '{curto} nega com a cabeça: "{time} que conquiste guerreiro, não que compre."',
+    '"Moeda é pra mercador. Eu sou {classe}", e {curto} desaparece.',
+  ],
+  venceu: [
+    '{curto} olha você caído: "Volta quando {habilidade} não te assustar mais."',
+    '"{time} mandou o melhor que tinha?", provoca {curto}. "Que pena."',
+    '{curto} guarda {arma}: "Você lutou bem. Bem não basta contra {poder}."',
+    '"Levanta e some de {local}", rosna {curto}. "Hoje eu tô misericordioso."',
+    '{curto} ri sobre você: "Conta pro seu time quem te derrubou."',
+    '"Quase", diz {curto}. "Quase não recruta ninguém."',
+  ],
+  fuga: [
+    '{curto} ri atrás de você: "Corre! {habilidade} adora alvo em movimento!"',
+    '"Fugiu?", grita {curto}. "Então {time} não merece meu nome!"',
+    '{curto} deixa você ir, debochado: "Conta que viu {poder} e tremeu."',
+    '"Covarde esperto", murmura {curto}. "Vivo, pelo menos."',
+  ],
+  deixar: [
+    '{curto} observa você partir: "Misericórdia... ou medo de ouvir meu não?"',
+    '"Me derrotou e me soltou?", estranha {curto}. "Estranho. Não vou esquecer."',
+    '{curto} some em {local}: "Quando {time} crescer, talvez eu ouça."',
+    '"Vai", diz {curto}. "{arma} continua livre hoje."',
+  ],
+};
+const ULTIMAS_FALAS_GUERREIRO = new Map();
+const INDICE_FALA_EXPLICITA = { encontro: 0, caiu: 1, aceita: 2, recusa: 3, moedas: 4 };
+function falaGuerreiroRecrutamento(chefe, contexto, dados = {}) {
+  if (!chefe?.nome) return '';
+  const ficha = chefe.ficha || fichaGuerreiroRecrutavel(chefe) || {};
+  const curto = nomeCurtoGuerreiro(chefe.nome);
+  const nomeNorm = normNomeTime(chefe.nome);
+  const chave = Object.keys(FALAS_GUERREIROS_EXPLICITAS)
+    .find((k) => new RegExp(`(^| )${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |,|$)`).test(nomeNorm));
+  const valores = {
+    curto, arma: ficha.arma || 'minha arma', armadura: ficha.armadura || 'minha armadura',
+    habilidade: ficha.habilidade || 'minha habilidade', poder: ficha.poder || 'meu poder',
+    fraqueza: ficha.fraqueza || 'minha fraqueza', elemento: ficha.elemento || 'trevas',
+    classe: ficha.classe || 'guerreiro', raca: ficha.raca || 'guerreiro',
+    time: dados.nomeTime || 'seu time', local: dados.localNome || 'esse lugar',
+    nivelDele: dados.nivelDele || chefe.nivel || '?',
+  };
+  const render = (modelo) => modelo.replace(/\{(\w+)\}/g, (_, k) => valores[k] ?? '');
+  const modelos = [...(FALAS_GUERREIRO_MODELOS[contexto] || FALAS_GUERREIRO_MODELOS.encontro)];
+  // Contexto de verdade muda a fala: quase aceitou, é mais forte que
+  // você, ou o ouro pesou na decisão.
+  if (contexto === 'recusa' && Number(dados.chance) >= 0.65) {
+    modelos.push(`{curto} hesita — quase aceitou — mas o orgulho fala mais alto: "...Não. Ainda não, {time}."`);
+  }
+  if (contexto === 'recusa' && Number(dados.nivelDele) > Number(dados.nivelJogador || 0)) {
+    modelos.push(`"Eu sou nível {nivelDele}. Você ainda tá abaixo de mim", diz {curto}. "Não sigo quem tá abaixo."`);
+  }
+  if (contexto === 'aceita' && dados.comOferta) {
+    modelos.push(`"O ouro ajudou, não vou mentir", admite {curto}. "Mas foi a luta que me convenceu."`);
+  }
+  const explicita = chave && INDICE_FALA_EXPLICITA[contexto] !== undefined
+    ? FALAS_GUERREIROS_EXPLICITAS[chave][INDICE_FALA_EXPLICITA[contexto]] : null;
+  if (dados.assinatura) return explicita || render(modelos[hashNomeGuerreiro(chefe.nome) % modelos.length]);
+  // Explícita entra com peso dobrado (voz do personagem), modelos dão
+  // variedade — e a última fala dele nesse contexto nunca repete.
+  const candidatas = [...(explicita ? [explicita, explicita] : []), ...modelos.map(render)];
+  const semente = dados.seed ?? Date.now();
+  let indice = hashNomeGuerreiro(`${chefe.nome}|${contexto}|${semente}`) % candidatas.length;
+  const chaveMemoria = `${nomeNorm}|${contexto}`;
+  const ultima = ULTIMAS_FALAS_GUERREIRO.get(chaveMemoria);
+  for (let tentativas = 0; tentativas < candidatas.length && candidatas[indice] === ultima; tentativas++) {
+    indice = (indice + 1) % candidatas.length;
+  }
+  ULTIMAS_FALAS_GUERREIRO.set(chaveMemoria, candidatas[indice]);
+  return candidatas[indice];
 }
 
 // ===== Visual caprichado: recrutamento + promoção (pedido do Lucas) =====
@@ -34742,6 +34903,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '💬👹 *GUERREIRO AGORA FALA COM VOZ PRÓPRIA!* Acabou a frase repetida no *#recrutamento*: cada guerreiro tem *falas dele* em cada momento — quando aparece, quando cai, quando *aceita*, quando *recusa*, quando recusa até as moedas e quando *te derruba*! O Muzan recusa do jeito dele, o Sukuna debocha do jeito dele, a Milim quer doce, o Vergil quer poder — e os chefes de elite falam a partir da ficha única deles (arma, poder, habilidade). E a última fala dele *nunca repete* duas vezes seguidas 👻' },
           { data: '2026-12-16', texto: '👑🦾👹 *RECRUTAMENTO SÓ DA LIDERANÇA!* Agora *somente o líder e o braço direito* podem usar o *#recrutamento* pra explorar, derrotar e convidar guerreiro pro time. 🎖️ General continua supervisionando tudo, decidindo pedidos e podendo expulsar monstro, mas *não recruta*; 👻 membro comum segue nas missões e na cota diária das trevas. Quem já tava numa expedição e perdeu o cargo só consegue fugir/deixar o guerreiro ir — convidar e oferecer moedas ficam barrados 👻' },
           { data: '2026-12-16', texto: '👑🦾🎖️ *HIERARQUIA DO TIME FECHADA!* 👑 *Líder manda em TUDO* — a palavra final é sempre dele. 🦾 *Braço direito decide enquanto o líder não está*: pedidos, aliança, nome/lema, abre/fecha e até nomeia/remove o general. 🎖️ *General supervisiona TUDO* com o novo *#supervisionar*: membros, pedidos esperando, cotas e missões dos membros comuns, monstros e alianças — tudo de uma vez. 👻 E o membro comum executa as missões e a cota diária das trevas. Cada um no seu posto, o time das trevas organizado 😈' },
           { data: '2026-12-16', texto: '🌑👻 *MISSÕES DAS TREVAS PRO MEMBRO COMUM!* Membro comum agora tem função de verdade: *#missoestime* traz *3 missões diárias* tema trevas — 👻 coletar almas perdidas, 🩸 servir ao pacto, ⚔️ derrubar o guardião da luz, 🎣 pescar no lago negro... Completou, pagou na hora: moedas + Gold + XP (e o XP fortalece o time)! Somos time das trevas, ninguém aqui é bonzinho 😈 Líder, braço direito e general comandam — quem executa a missão é o membro comum! E tem a *COTA DIÁRIA DAS TREVAS* 🩸: cada membro comum junta *100 pontos* jogando (anomalia +10, enigma +15, chefe +30, trabalhar/pescar +10...) — bateu a cota, o *time fica mais forte de verdade*: +2.500 XP permanente pro time (teto de 5 cotas premiadas por dia) e bônus pro membro!' },
@@ -35529,6 +35691,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             { rotulo: '🏃 Fugir', comando: 'recrutamento fugir' },
           ];
           const textoExpedicao = () => textoExpedicaoRecrutamento(exp, CONFIG.clas[exp.timeChave]?.nome || 'seu time');
+          const chefeDaExp = () => ({ nome: exp.monstroNome, nivel: exp.monstroNivel, ficha: exp.ficha || null, estilo: exp.estilo || null });
+          const dadosFalaExp = (extra = {}) => ({ seed: exp.criadoEm, nomeTime: meu?.cla?.nome, localNome: exp.localNome, nivelJogador: nivelRpg(eu.xp || 0), nivelDele: exp.monstroNivel, ...extra });
           if (['atacar', 'defender', 'fugir', 'convidar', 'oferecer', 'deixar'].includes(acao)) {
             if (!exp) { await responder(`👹 Você não tá em expedição nenhuma. Começa com *${PREFIXO}recrutamento* — explora um local e encontra um monstro!`); return; }
             if (!meu || meu.chave !== exp.timeChave) {
@@ -35540,7 +35704,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const chefeExp = { ...chefeBaseExp, nivel: exp.monstroNivel, nivelBase: chefeBaseExp.nivel };
             if (acao === 'deixar') {
               eu.expedicaoRecrutamento = null; salvarTimes();
-              await responder(`👋 Você deixou *${exp.monstroNome}* ir embora. Ele some na névoa de ${exp.localNome}...`);
+              await responder(`👋 Você deixou *${exp.monstroNome}* ir embora.\n💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'deixar', dadosFalaExp())}_`);
               return;
             }
             if (acao === 'convidar' || acao === 'oferecer') {
@@ -35581,6 +35745,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                     comOferta
                       ? `💰 As *${oferta.toLocaleString('pt-BR')} moedas* convenceram o bicho!`
                       : '⚔️ Ele respeitou quem derrotou ele e topou andar com vocês!',
+                    `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'aceita', dadosFalaExp({ chance, comOferta }))}_`,
                     `🛡️ Agora ele luta pelo *${meu.cla.nome}*!`,
                     '---',
                     ...linhasFichaGuerreiro(chefeBaseExp, exp.monstroNivel, exp.ficha || null),
@@ -35600,7 +35765,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   molduraCartaoTime('👹💢 𝐄𝐋𝐄 𝐑𝐄𝐂𝐔𝐒𝐎𝐔!', [
                     `${exp.monstroNome} ${gemasPoderMonstro(exp.monstroNivel)} · nível *${exp.monstroNivel}*`,
                     '',
-                    '💢 _"Não sigo qualquer um..."_',
+                    `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'recusa', dadosFalaExp({ chance }))}_`,
                     '---',
                     `💰 Oferecer *${oferta.toLocaleString('pt-BR')} moedas* pra convencer?`,
                     `🎲 Chance com a oferta: ${barraChanceRecrutamento(chanceAceitarMonstro(eu, meu.cla, chefeExp, true, remetente, exp.monstroNivel))}`,
@@ -35614,7 +35779,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               await responder(molduraCartaoTime('👹💨 𝐑𝐄𝐂𝐔𝐒𝐎𝐔 𝐀𝐓É 𝐀𝐒 𝐌𝐎𝐄𝐃𝐀𝐒', [
                 `${exp.monstroNome} ${gemasPoderMonstro(exp.monstroNivel)} · nível *${exp.monstroNivel}*`,
                 '',
-                '💨 Sumiu na névoa. Monstro orgulhoso é assim...',
+                `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'moedas', dadosFalaExp({ chance, comOferta: true }))}_`,
                 '🪙 Nada foi cobrado.',
                 '---',
                 `⌁ Tenta outro local: *${PREFIXO}recrutamento locais*`,
@@ -35632,7 +35797,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (acao === 'fugir') {
               if (Math.random() < 0.7) {
                 eu.expedicaoRecrutamento = null; salvarTimes();
-                await responder(`🏃 Você fugiu de *${exp.monstroNome}* e voltou de ${exp.localNome} sem recrutar ninguém.`);
+                await responder(`🏃 Você fugiu de *${exp.monstroNome}* e voltou de ${exp.localNome} sem recrutar ninguém.\n💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'fuga', dadosFalaExp())}_`);
                 return;
               }
               linhasLuta.push(`🏃 Você tentou fugir, mas *${exp.monstroNome}* cortou seu caminho!`);
@@ -35671,7 +35836,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                     `${exp.monstroNome} ${gemasPoderMonstro(exp.monstroNivel)} · nível *${exp.monstroNivel}*`,
                     '⭐ Você ganhou *+150 XP* pela vitória!',
                     '---',
-                    '👹 Ele tá no chão, te encarando...',
+                    `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'caiu', dadosFalaExp())}_`,
                     `🛡️ Convida ele pra lutar pelo *${meu.cla.nome}*?`,
                     '⚖️ A decisão é *DELE*.',
                     `🎲 Chance de aceitar: ${barraChanceRecrutamento(chanceAceitarMonstro(eu, meu.cla, chefeExp, false, remetente, exp.monstroNivel))}`,
@@ -35734,7 +35899,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             } else if (exp.habCooldown > 0) exp.habCooldown--;
             if (exp.hpJogador <= 0) {
               eu.expedicaoRecrutamento = null; salvarTimes();
-              await responder([...linhasLuta, '', `💀 Você caiu em ${exp.localNome} e acordou de volta no grupo, sem recrutar ninguém. *${exp.monstroNome}* continua livre por lá...`].join('\n'));
+              await responder([...linhasLuta, '', `💀 Você caiu em ${exp.localNome} e acordou de volta no grupo, sem recrutar ninguém.`, `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'venceu', dadosFalaExp())}_`].join('\n'));
               return;
             }
             exp.expiraEm = Date.now() + 15 * 60 * 1000;
@@ -35821,6 +35986,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               `${chefeEnc.nome}`,
               `   ${gemasPoderMonstro(poderEnc.nivelEfetivo)} *${poderEnc.patente}* · nível *${poderEnc.nivelEfetivo}* (você: nível *${statsEnc.nivel}*)`,
               ...(chefeEnc.estilo ? [`   🗡️ _${chefeEnc.estilo}_`] : []),
+              `💬 _${falaGuerreiroRecrutamento(chefeEnc, 'encontro', { seed: exp.criadoEm, nomeTime: meu.cla.nome, localNome: local.nome, nivelJogador: statsEnc.nivel, nivelDele: poderEnc.nivelEfetivo })}_`,
               ...linhasFichaGuerreiro(chefeEnc, poderEnc.nivelEfetivo).map((l) => `   ${l}`),
               `   ❤️ *${hpMonstro}/${hpMonstro}* ${barraHpPvp(hpMonstro, hpMonstro)}`,
               `   ⚔️ bate *${poderEnc.danoMin}–${poderEnc.danoMax}* por rodada`,
