@@ -43,7 +43,7 @@ export const CLASSES_RPG = {
   baek: { nome: 'Baek Yoonho', emoji: '🐯', hp: 140, mana: 80, ataque: 18, defesa: 10, critico: 15, habilidade: 'Transformação Bestial', hab: { tipo: 'dano', valor: 15, desc: '+15% de dano no chefe/ondas e regenera 4 HP por rodada — a fera branca desperta.', extra: { tipo: 'regen', valor: 4 } }, raridade: 'raro' },
   choi: { nome: 'Choi Jong-In', emoji: '🔥', hp: 128, mana: 140, ataque: 21, defesa: 8, critico: 17, habilidade: 'Chamas do Caçador', hab: { tipo: 'dano', valor: 18, desc: '+18% de dano no chefe/ondas e +5% de crítico — o mago de fogo mais forte da Coreia.', extra: { tipo: 'critico', valor: 5 } }, raridade: 'epico' },
   cha: { nome: 'Cha Hae-In', emoji: '🌸', hp: 150, mana: 110, ataque: 22, defesa: 10, critico: 20, habilidade: 'Dança da Espada', hab: { tipo: 'esquiva', valor: 18, desc: '18% de chance de desviar do golpe e +12% de dano no chefe/ondas — ela sente o cheiro da mana e dança entre os ataques.', extra: { tipo: 'dano', valor: 12 } }, raridade: 'lendario' },
-  necromante: { nome: 'Necromante — Monarca das Sombras', emoji: '🖤', hp: 162, mana: 165, ataque: 23, defesa: 12, critico: 19, habilidade: 'Ergam-se!', hab: { tipo: 'sombras', valor: 14, desc: 'Invoca soldados das sombras que atacam junto toda rodada no #chefe/#ondas/#masmorra/#dupla/#pvp/#arena — contra monstros e chefes o dano deles ESCALA com o seu nível (nível 60 com a Aura do Monarca ≈88/rodada; no PvP é menor) — e levantam um escudo que absorve dano; 45% de um soldado interceptar efeito negativo do chefe. Ao derrotar um BOSS, ele entra de verdade pro seu ESQUADRÃO DAS SOMBRAS: a coleção é permanente, até 3 chefes capturados lutam ativos ao mesmo tempo (vê e escolhe em #esquadrao), cada um com poder próprio e chance de usar a habilidade temática dele na rodada. Derrotar o mesmo boss de novo absorve essência e fortalece aquela sombra (teto). +10% de dano. E com o Domínio do Monarca, o exército inteiro luta sob a autoridade dele: 25% de chance por rodada do marechal das sombras desferir o golpe final junto — soldados e esquadrão causam +50% de dano naquela rodada.', extra: [{ tipo: 'dano', valor: 10 }, { tipo: 'dominio-sombras', valor: 25 }] }, raridade: 'mitico' },
+  necromante: { nome: 'Necromante — Monarca das Sombras', emoji: '🖤', hp: 162, mana: 165, ataque: 23, defesa: 12, critico: 19, habilidade: 'Ergam-se!', hab: { tipo: 'sombras', valor: 14, desc: 'Invoca soldados das sombras que atacam junto toda rodada no #chefe/#ondas/#masmorra/#dupla/#pvp/#arena — contra monstros e chefes o dano deles ESCALA com o seu nível (nível 60 com a Aura do Monarca ≈88/rodada; no PvP é menor) — e levantam um escudo que absorve dano; 45% de um soldado interceptar efeito negativo do chefe. Ao derrotar um BOSS, ele entra de verdade pro seu ESQUADRÃO DAS SOMBRAS: a coleção é permanente, até 5 chefes capturados lutam ativos ao mesmo tempo (vê e escolhe em #esquadrao), cada um com poder próprio e chance de usar a habilidade temática dele na rodada. Derrotar o mesmo boss de novo absorve essência e fortalece aquela sombra (teto). +10% de dano. E com o Domínio do Monarca, o exército inteiro luta sob a autoridade dele: 25% de chance por rodada do marechal das sombras desferir o golpe final junto — soldados e esquadrão causam +50% de dano naquela rodada.', extra: [{ tipo: 'dano', valor: 10 }, { tipo: 'dominio-sombras', valor: 25 }] }, raridade: 'mitico' },
   // 🎌 Classes de Mob Psycho 100 — só por rolagem, como as outras.
   'mob-reigen': { nome: 'Reigen Arataka', emoji: '🕴️', hp: 112, mana: 70, ataque: 12, defesa: 7, critico: 10, habilidade: 'Charme do Mestre do Século XXI', hab: { tipo: 'enigma', valor: 10, desc: 'Com lábia e confiança inabalável, Reigen convence até o destino: +10% de prêmio em enigmas.' }, raridade: 'comum' },
   'mob-teruki': { nome: 'Teruki Hanazawa', emoji: '✨', hp: 136, mana: 105, ataque: 18, defesa: 9, critico: 16, habilidade: 'Barreira Psíquica Dourada', hab: { tipo: 'reducao', valor: 12, desc: 'Uma barreira psíquica brilhante envolve Teruki e reduz em 12% todo o dano sofrido.' }, raridade: 'raro' },
@@ -284,11 +284,11 @@ export function poderHabilidadeMana(jogador) {
   // rodada (poder dele entra com desconto e teto) — exército maior drena
   // mais, sem transformar a classe numa bateria impossível de sustentar.
   if (idClasseRpg(jogador?.classe) === 'necromante' && Array.isArray(jogador?.esquadraoSombras)) {
-    const nomesAtivos = new Set((Array.isArray(jogador.sombrasAtivas) ? jogador.sombrasAtivas : []).slice(0, 3));
+    const nomesAtivos = new Set((Array.isArray(jogador.sombrasAtivas) ? jogador.sombrasAtivas : []).slice(0, 5));
     const poderEsquadrao = jogador.esquadraoSombras
       .filter((s) => s && nomesAtivos.has(s.nome))
       .reduce((soma, s) => soma + Math.max(0, Math.min(10, Number(s.poder) || 0)), 0);
-    poder += Math.min(24, poderEsquadrao) * 0.15;
+    poder += Math.min(36, poderEsquadrao) * 0.15; // 5 ativos drenam mais que 3 (teto 24→36)
   }
   return poder;
 }
@@ -1244,7 +1244,7 @@ export function jogadorRpg(dados, jid) {
   j.arcanas = [...new Set(j.arcanas.filter((id) => ARCANAS_RPG[id]))];
   j.arcanasEquipadas = arcanasAtivasRpg(j).filter((id) => j.arcanas.includes(id));
   // Esquadrão das Sombras do Necromante: coleção permanente de bosses
-  // capturados + até 3 ativos. Saneia forma/tetos aqui; index.js valida a
+  // capturados + até 5 ativos. Saneia forma/tetos aqui; index.js valida a
   // habilidade temática e migra extrações antigas pelos títulos de chefe.
   j.sombrasExtraidas = Math.max(0, Math.floor(Number(j.sombrasExtraidas) || 0));
   if (!Array.isArray(j.esquadraoSombras)) j.esquadraoSombras = [];
@@ -1270,7 +1270,7 @@ export function jogadorRpg(dados, jid) {
     .slice(0, 220);
   if (!Array.isArray(j.sombrasAtivas)) j.sombrasAtivas = [];
   const nomesEsquadrao = new Set(j.esquadraoSombras.map((s) => s.nome));
-  j.sombrasAtivas = [...new Set(j.sombrasAtivas.filter((nome) => nomesEsquadrao.has(nome)))].slice(0, 3);
+  j.sombrasAtivas = [...new Set(j.sombrasAtivas.filter((nome) => nomesEsquadrao.has(nome)))].slice(0, 5);
   j.sombrasAtivasDefinidas = j.sombrasAtivasDefinidas === true;
   if (!RACAS_RPG[j.raca]) { j.raca = RACA_INICIAL_RPG; j.racaEstagio = 1; j.racaNascimentoPendente = false; }
   if (!RACAS_RPG[j.racaNascimento]) j.racaNascimento = null;
@@ -1550,7 +1550,7 @@ export function textoPersonagemRpg(jogador, jid) {
     ...(racaJog.passiva ? [`┃ ${racaJog.passiva.emoji} Passiva da raça: ${racaJog.passiva.nome} — ${racaJog.passiva.desc}`] : []),
     ...racaJog.habilidades.map((h, i) => `┃ ✨ Habilidade da raça ${i + 1}: ${h.emoji} ${h.nome} — ${h.desc}`),
     ...(textoArcanasEquipadas(jogador) ? [`┃ 🃏 Arcanas: ${textoArcanasEquipadas(jogador)}`] : []),
-    ...((jogador.classe === 'necromante' || (jogador.esquadraoSombras || []).length) ? [`┃ 🖤 Esquadrão das Sombras: ${(() => { const ativas = (jogador.sombrasAtivas || []).slice(0, 3); return ativas.length ? ativas.join(' · ') : 'nenhum boss ativo'; })()} (${(jogador.esquadraoSombras || []).length} capturado(s) · ${jogador.sombrasExtraidas || 0} extrações — #esquadrao)`] : []),
+    ...((jogador.classe === 'necromante' || (jogador.esquadraoSombras || []).length) ? [`┃ 🖤 Esquadrão das Sombras: ${(() => { const ativas = (jogador.sombrasAtivas || []).slice(0, 5); return ativas.length ? ativas.join(' · ') : 'nenhum boss ativo'; })()} (${(jogador.esquadraoSombras || []).length} capturado(s) · ${jogador.sombrasExtraidas || 0} extrações — #esquadrao)`] : []),
     `┃ ${profissao ? `${profissao.emoji} Profissão: ${profissao.nome}` : '💼 Profissão: use !profissoes'}`,
     `┃ ⭐ Level ${stats.nivel} — ${jogador.xp || 0} XP`,
     `┃ 🌀 ANOMALIA — ${(stAn.jogadas || 0)} jogadas · 🟨 ${(stAn.escapes || 0)} escapes · 🧠 ${(stAn.enigmas || 0)} enigmas · 🌟 ${(stAn.lendarias || 0)} lendárias`,
