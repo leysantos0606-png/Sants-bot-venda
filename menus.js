@@ -102,7 +102,7 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃   ↳ Chefe da anomalia · 3 lutas por dia · escala com seu nível · 🔵 habilidade da classe gasta mana/rodada (defender recarrega!)',
       '┃',
       '┃ ⌁ !ondas',
-      '┃   ↳ 🌊 Ondas de anomalias: XP seu e dos pets, chefe a cada 5 ondas · 6 corridas por dia',
+      '┃   ↳ 🌊 Ondas de anomalias: XP seu e dos pets, chefe a cada 5 ondas · 7 corridas por dia',
       '┃ ⌁ !masmorra',
       '┃   ↳ 🏰 Masmorra: 10 salas, baú/fonte, elite na 5 e chefe final na 10 · 2 entradas por dia',
       '┃ ⌁ !dupla @parceiro',
