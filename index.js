@@ -6949,10 +6949,24 @@ function criarNarracaoPvp() {
     impactosUsados: 0,
   };
 }
+// Barra de HP caprichada (pedido do Lucas: PvP bonito): blocos coloridos
+// pela faixa de vida — verde saudável, amarelo machucado, vermelho por
+// um fio — com o percentual do lado, pra ler o estado da luta num olhar.
 function barraHpPvp(hp, hpMax) {
   const pct = Math.max(0, Math.min(1, hp / Math.max(1, hpMax)));
   const cheios = hp <= 0 ? 0 : Math.max(1, Math.min(10, Math.round(pct * 10)));
-  return '❤️'.repeat(cheios) + '🤍'.repeat(10 - cheios);
+  const bloco = pct > 0.5 ? '🟩' : pct > 0.25 ? '🟨' : '🟥';
+  return `${bloco.repeat(cheios)}${'⬛'.repeat(10 - cheios)} ${Math.round(pct * 100)}%`;
+}
+function barraManaPvp(estado) {
+  if (!estado || !Number.isFinite(estado.manaJog) || !estado.manaMax) return '';
+  const pct = Math.max(0, Math.min(1, estado.manaJog / estado.manaMax));
+  const cheios = Math.round(pct * 10);
+  return `${'🟦'.repeat(cheios)}${'⬛'.repeat(10 - cheios)}`;
+}
+// Separador de seção dentro da moldura do duelo.
+function separadorPvp(rotulo = '') {
+  return rotulo ? `┃ ── ${rotulo} ──` : '┃ ─────────────────';
 }
 // Textos dos motores de batalha falam "chefe" — no duelo é o oponente.
 function linhasPvp(texto, canto = '') {
@@ -6988,20 +7002,28 @@ function linhasCartaoLutadorPvp(lut) {
   const arma = LOJA_RPG[eq.arma]; const armadura = LOJA_RPG[eq.armadura];
   const pets = ataquePetsBatalha(lut.jog);
   const linhas = [
-    `┃ ${lut.canto} ${lut.rotulo} — ⭐ Nível ${lut.stats.nivel}`,
-    `┃ ${lut.classe ? `${lut.classe.emoji} ${lut.classe.nome}` : '❔ Sem classe'} · ${lut.raca.raca.emoji} ${lut.raca.nomeEstagio} (estágio ${lut.raca.estagio}/4)`,
+    `┃ ${lut.canto} ${lut.rotulo} · ⭐ Nível *${lut.stats.nivel}*`,
+    `┃    ${lut.classe ? `${lut.classe.emoji} *${lut.classe.nome}*` : '❔ *Sem classe*'} · ${lut.raca.raca.emoji} ${lut.raca.nomeEstagio} (estágio ${lut.raca.estagio}/4)`,
   ];
-  if (lut.classe?.hab) linhas.push(`┃ ✨ ${lut.classe.habilidade}`);
-  if (lut.aura) linhas.push(`┃ ${lut.aura.nome}${lut.aura.danoChefe ? ` (+${lut.aura.danoChefe} de dano por rodada)` : ''}`);
-  if (textoArcanasEquipadas(lut.jog)) linhas.push(`┃ 🃏 Arcanas: ${textoArcanasEquipadas(lut.jog)}`);
-  if (arma || armadura) linhas.push(`┃ ${arma ? `🗡️ ${arma.nome}` : '🗡️ Sem arma'} · ${armadura ? `🛡️ ${armadura.nome}` : '🛡️ Sem armadura'}`);
-  if (armadura?.habArmadura) linhas.push(`┃ 🛡️ Habilidade da armadura: ${textoHabArmadura(armadura)}`);
-  linhas.push(pets.dano > 0 ? `┃ 🐾 Pets em uso: ${pets.texto}` : '┃ 🐾 Sem pets em uso');
-  linhas.push(`┃ ❤️ HP ${lut.hpMax} · ⚔️ Ataque ${lut.stats.ataque} · 🛡️ Defesa ${lut.stats.defesa} · 💥 Crítico ${lut.stats.critico}%${textoManaEstado(lut.estado) ? ` · ${textoManaEstado(lut.estado)}` : ''}`);
+  if (lut.classe?.hab) linhas.push(`┃    ✨ ${lut.classe.habilidade}`);
+  if (lut.aura) linhas.push(`┃    ${lut.aura.nome}${lut.aura.danoChefe ? ` (+${lut.aura.danoChefe} de dano por rodada)` : ''}`);
+  if (textoArcanasEquipadas(lut.jog)) linhas.push(`┃    🃏 ${textoArcanasEquipadas(lut.jog)}`);
+  if (arma || armadura) linhas.push(`┃    ${arma ? `🗡️ ${arma.nome}` : '🗡️ Sem arma'} · ${armadura ? `🛡️ ${armadura.nome}` : '🛡️ Sem armadura'}`);
+  if (armadura?.habArmadura) linhas.push(`┃    🛡️ ${textoHabArmadura(armadura)}`);
+  linhas.push(pets.dano > 0 ? `┃    🐾 ${pets.texto}` : '┃    🐾 Sem pets em uso');
+  linhas.push(`┃    ⚔️ Ataque *${lut.stats.ataque}* · 🛡️ Defesa *${lut.stats.defesa}* · 💥 Crítico *${lut.stats.critico}%*`);
+  linhas.push(`┃    ❤️ *${lut.hpMax}* ${barraHpPvp(lut.hpMax, lut.hpMax)}${textoManaEstado(lut.estado) ? `\n┃    ${barraManaPvp(lut.estado)} ${textoManaEstado(lut.estado)}` : ''}`);
   return linhas;
 }
 function linhaHpPvp(lut) {
-  return `┃ ${lut.canto} ${lut.rotulo} — ❤️ *${Math.max(0, Math.round(lut.hp))}/${lut.hpMax}* ${barraHpPvp(lut.hp, lut.hpMax)}${Number.isFinite(lut.estado?.manaJog) ? ` · 🔵 *${Math.floor(lut.estado.manaJog)}/${lut.estado.manaMax}*` : ''}${barraFuriaCarmillaTexto(lut.estado) ? ` · ${barraFuriaCarmillaTexto(lut.estado)}` : ''}${(lut.estado?.hordaDemonios?.rodadas || 0) > 0 ? ` · 😈👑 Horda devota x${lut.estado.hordaDemonios.qtd} (${lut.estado.hordaDemonios.rodadas} rodada(s))` : ''}`;
+  if (lut.hp <= 0) return `┃ ${lut.canto} ${lut.rotulo} — 💀 *CAIU* ${barraHpPvp(0, lut.hpMax)}`;
+  const extras = [
+    Number.isFinite(lut.estado?.manaJog) ? `🔵 *${Math.floor(lut.estado.manaJog)}/${lut.estado.manaMax}*` : '',
+    barraFuriaCarmillaTexto(lut.estado),
+    (lut.estado?.hordaDemonios?.rodadas || 0) > 0 ? `😈👑 Horda x${lut.estado.hordaDemonios.qtd} (${lut.estado.hordaDemonios.rodadas} rodada(s))` : '',
+    (lut.estado?.escudoJogador || 0) > 0 ? `🛡️ escudo *${Math.round(lut.estado.escudoJogador)}*` : '',
+  ].filter(Boolean).join(' · ');
+  return `┃ ${lut.canto} ${lut.rotulo}\n┃    ❤️ *${Math.max(0, Math.round(lut.hp))}/${lut.hpMax}* ${barraHpPvp(lut.hp, lut.hpMax)}${extras ? `\n┃    ${extras}` : ''}`;
 }
 // Um ataque completo de atk em def, com todos os sistemas de batalha.
 // Empurra as linhas da rodada em `linhas` (já com a moldura ┃).
@@ -7262,15 +7284,17 @@ function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro, opcoes = {}) {
   });
   const linhas = [
     '┏╾═╼♡╾═╼⟡╾═╼♡╾═╼┓',
-    '┃ ⚔️ 𝐃𝐔𝐄𝐋𝐎 𝐏𝐯𝐏 🏮',
+    '┃        ⚔️ 𝐃𝐔𝐄𝐋𝐎 𝐏𝐯𝐏 🏮',
     '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
-    `┃ 🔵 ${eu.rotulo}  ×  🔴 ${outro.rotulo}`,
-    '┃',
+    `┃ 🔵 ${eu.rotulo}`,
+    '┃              ✦ 𝐕𝐒 ✦',
+    `┃ 🔴 ${outro.rotulo}`,
+    separadorPvp('🃏 𝐋𝐔𝐓𝐀𝐃𝐎𝐑𝐄𝐒'),
     ...linhasCartaoLutadorPvp(eu),
     '┃',
     ...linhasCartaoLutadorPvp(outro),
     '┃',
-    '┃ 🎬 *ENTRADA DOS LUTADORES*',
+    separadorPvp('🎬 𝐄𝐍𝐓𝐑𝐀𝐃𝐀 𝐃𝐎𝐒 𝐋𝐔𝐓𝐀𝐃𝐎𝐑𝐄𝐒'),
     `┃ 🔵 ${fraseEntrada(eu)}`,
     `┃ 🔴 ${fraseEntrada(outro)}`,
     '┃',
@@ -7279,10 +7303,10 @@ function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro, opcoes = {}) {
   let rodada = 0;
   while (rodada < 20 && eu.hp > 0 && outro.hp > 0) {
     rodada++;
-    linhas.push('┣┄┄┅┄┅┄┅┄┅┄┄┫', `┃ 🔥 *RODADA ${rodada}*`);
+    linhas.push('┣┄┄┅┄┅┄┅┄┅┄┄┫', `┃        🔥 𝐑𝐎𝐃𝐀𝐃𝐀 ${rodada} 🔥`);
     turnoPvp(primeiro, segundo, linhas, narracao);
     if (eu.hp > 0 && outro.hp > 0) turnoPvp(segundo, primeiro, linhas, narracao);
-    linhas.push('┃', linhaHpPvp(eu), linhaHpPvp(outro));
+    linhas.push(separadorPvp('❤️ 𝐏𝐋𝐀𝐂𝐀𝐑'), linhaHpPvp(eu), linhaHpPvp(outro));
     if (rodada % 5 === 0 && eu.hp > 0 && outro.hp > 0) linhas.push(`┃ ${narracao.arena()}`);
   }
   let vencedor = null;
@@ -7306,11 +7330,15 @@ function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro, opcoes = {}) {
       rodadas: rodada, maiorGolpe: vencedor.maiorGolpe, hp: hpRestante,
     });
     linhas.push(
-      '┃ 💥 *FINALIZAÇÃO!*',
+      '┃        💥 𝐅𝐈𝐍𝐀𝐋𝐈𝐙𝐀ÇÃ𝐎 💥',
       `┃ ${fraseFinal}`,
       '┃',
-      `┃ 🏆 *${vencedor.rotulo} VENCEU O DUELO!* 🏆`,
-      `┃ ❤️ HP restante: *${hpRestante}/${vencedor.hpMax}* · 🔥 Rodadas: *${rodada}* · 💥 Maior golpe: *${vencedor.maiorGolpe}*`,
+      `┃        🏆 *${vencedor.rotulo}* 🏆`,
+      '┃        *VENCEU O DUELO!*',
+      separadorPvp('📊 𝐄𝐒𝐓𝐀𝐓Í𝐒𝐓𝐈𝐂𝐀𝐒'),
+      `┃ ❤️ HP restante: *${hpRestante}/${vencedor.hpMax}* ${barraHpPvp(vencedor.hp, vencedor.hpMax)}`,
+      `┃ 🔥 Rodadas: *${rodada}* · 💥 Maior golpe: *${vencedor.maiorGolpe}*`,
+      `┃ ⚔️ Dano total: ${vencedor.canto} *${Math.round(vencedor.danoTotal || 0)}* × ${perdedor.canto} *${Math.round(perdedor.danoTotal || 0)}*`,
     );
     if (premio.pago) {
       linhas.push(`┃ 🪙 ${vencedor.rotulo} levou *+${PREMIO_PVP_MOEDAS.toLocaleString('pt-BR')} moedas* e ⭐ *+20 XP*! (prêmio do PvP ${premio.usados}/${LIMITE_PREMIO_PVP_DIA} de hoje)`);
@@ -7325,10 +7353,10 @@ function simularDueloPvp(jogEu, jidEu, jogOutro, jidOutro, opcoes = {}) {
       vencedor: eu.rotulo, perdedor: outro.rotulo, rodadas: rodada,
     });
     linhas.push(
-      '┃ 💥 *FINALIZAÇÃO!*',
+      '┃        💥 𝐅𝐈𝐍𝐀𝐋𝐈𝐙𝐀ÇÃ𝐎 💥',
       `┃ ${fraseFinal}`,
       '┃',
-      '┃ 🤝 *EMPATE!*',
+      '┃        🤝 *EMPATE!*',
       `┃ 🔥 Rodadas: *${rodada}* · 💥 Maiores golpes: ${eu.rotulo} *${eu.maiorGolpe}* · ${outro.rotulo} *${outro.maiorGolpe}*`,
       '┃ ⭐ Os dois levam *+5 XP* (empate não paga os 50 mil). Revanche em 10 min 👻',
     );
@@ -7463,9 +7491,7 @@ function linhasChaveamentoArena(jogo) {
   return linhas;
 }
 function linhasConfrontoAtualArena(jogo) {
-  return participantesConfrontoArena(jogo).map((lut) => (lut.hp > 0
-    ? `┃ ${lut.canto} ${lut.rotulo} — ❤️ *${Math.max(0, Math.round(lut.hp))}/${lut.hpMax}* ${barraHpPvp(lut.hp, lut.hpMax)}`
-    : `┃ ${lut.canto} ${lut.rotulo} — 💀 *caiu*`));
+  return participantesConfrontoArena(jogo).map((lut) => linhaHpPvp(lut));
 }
 // Placar completo (status da sala): chaveamento + HP do confronto atual.
 function linhasPlacarArena(jogo) {
@@ -7641,7 +7667,8 @@ async function iniciarProximoConfrontoArena(jogo, linhasBase = []) {
       '┃',
       `┃ ⏱️ ${Math.round(TEMPO_TURNO_ARENA_MS / 1000)}s por turno — demorou, ataca no automático!`,
       '┣┄┄┅┄┅┄┅┄┅┄┄┫',
-      `┃ 🔥 *RODADA 1* — vez de ${vez.canto} ${vez.rotulo}! Escolhe a ação 👇`,
+      `┃        🔥 𝐑𝐎𝐃𝐀𝐃𝐀 𝟏 🔥`,
+      `┃ 👉 Vez de ${vez.canto} ${vez.rotulo}! Escolhe a ação 👇`,
       '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
     );
     armarTimerTurnoArena(jogo);
@@ -7753,13 +7780,13 @@ async function avancarTurnoArena(jogo, linhas, vencedorForcado = null) {
     jogo.turnoPos = 0;
     jogo.rodada++;
     if (jogo.rodada > MAX_RODADAS_ARENA) return avancarTurnoArena(jogo, linhas, vencedorForcado);
-    linhas.push(`┃ 🔥 *RODADA ${jogo.rodada}* do confronto!`);
+    linhas.push(`┃        🔥 𝐑𝐎𝐃𝐀𝐃𝐀 ${jogo.rodada} 🔥`);
   }
   jogo.turnoSeq++;
   jogo.acaoEscolhida = null;
   const vez = lutadorDaVezArena(jogo);
   const oponente = oponenteArena(jogo, vez);
-  linhas.push('┃', ...linhasConfrontoAtualArena(jogo), '┃', `┃ 👉 Vez de ${vez.canto} ${vez.rotulo} contra ${oponente.rotulo}! Escolhe a ação 👇`, '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
+  linhas.push(separadorPvp('❤️ 𝐏𝐋𝐀𝐂𝐀𝐑'), ...linhasConfrontoAtualArena(jogo), '┃', `┃ 👉 Vez de ${vez.canto} ${vez.rotulo} contra ${oponente.rotulo}! Escolhe a ação 👇`, '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛');
   armarTimerTurnoArena(jogo);
   await enviarVezArena(jogo, linhas.join('\n'));
   return false;
@@ -33723,6 +33750,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '⚔️✨ *PVP MAIS BONITO E CAPRICHADO!* O cartão do duelo ganhou visual novo: *barra de vida colorida* (🟩 saudável, 🟨 machucado, 🟥 por um fio) com *percentual*, barra de *mana* azul, cartão dos lutadores organizado com classe, raça, aura, arcanas, arma, armadura, pets e atributos separados, *placar* no fim de cada rodada mostrando HP, mana, escudo, fúria da Carmilla e horda do Rei Demônio — e no final, *estatísticas da luta*: HP restante, rodadas, maior golpe e *dano total dos dois*! Vale no *#pvp* e na *#arena* 🏮' },
           { data: '2026-12-16', texto: '🛡️🤝 *TIMES E ALIANÇAS!* Agora dá pra ter time de verdade na Sants: *#criartime <nome>* cria o seu e você vira líder 👑, e quem quiser se juntar entra com *#entrartime @pessoa* (marcando alguém do time!) ou *#entrartime <nome do time>* — até *20 membros*, uma pessoa = um time só. Líder convida direto com *#convidartime @pessoa*, pode *#fechartime* pra aprovar quem pede pra entrar (*#pedidostime*), expulsar, passar a liderança e botar lema. E tem *ALIANÇA ENTRE TIMES*: líder propõe com *#alianca <nome do outro time>* e o líder de lá aceita com *#aceitaralianca <nome>* 🤝 O nível do time sobe com o XP dos membros — vê tudo em *#time*, *#times* e *#ranktime*! Quem já tinha clã antigo mantém o time, os membros e o nome 👻' },
           { data: '2026-12-16', texto: '🪽⚪ *ASAS BRANCAS MAIS FORTES!* A chance do *Accelerator REVIVER* ao cair em luta subiu de 50% pra *60%* — continua *1x por luta*, voltando com *50% do HP*, limpando efeitos negativos e com *todos os atributos +2,5%* na forma branca até o fim da luta, só com a habilidade ligada (defendendo ou sem mana, não revive). O custo de mana acompanhou: nível 40 agora gasta *43/rodada* (era 42) 👻' },
           { data: '2026-12-16', texto: '🛡️✨ *TODA ARMADURA TEM HABILIDADE!* As *50 armaduras* ganharam uma habilidade própria e temática, escalada pela raridade — nada de armadura ser só defesa e HP! Exemplos: *Armadura do Doom Slayer* = 😈 *Rip and Tear* (35% de chance de drenar o inimigo, curando 15% do dano que você causa), *Uniforme Claymore* = ⚔️ *Despertar Yoma* (inimigo com HP abaixo de 35% toma +40% de dano), *Armadura Berserk do Guts* = Berserk (HP abaixo de 60% seu dano sobe +35%), *Armadura da Maldição Eterna* anula efeito negativo com 45%, *Manto Dourado do Guardião* levanta escudo de 12% do HP máximo e a *Armadura de Couro* já te tira do golpe com 8%! Tem dreno, escudo, reflexão, esquiva, absorção, queimadura, mana, cura, atordoamento e mais — vale no *#chefe, #ondas, #masmorra, #dupla, #pvp e #arena* (e a ofensiva soma no *#bater* do chefe mundial), sem gastar mana. A habilidade aparece na descrição da loja, no inventário, no #statusrpg e no cartão do duelo 👻' },
