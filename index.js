@@ -5965,7 +5965,8 @@ function consumirFuriaDragao(estado) {
 // estado da luta (habChefe do #chefe, habBatalha das #ondas/#masmorra =
 // 1x por corrida/exploração, estado do lutador na #dupla = 1x por
 // dungeon, estado do lutador no PvP/arena = 1x por duelo/confronto, e a
-// arena recria o estado a cada confronto). Só com a habilidade LIGADA:
+// arena recria o estado a cada confronto; na expedição do #recrutamento
+// a flag vive em exp.estadoHab = 1x por expedição). Só com a habilidade LIGADA:
 // defendendo ou sem mana na rodada da morte não revive (e não gasta a
 // tentativa — na dupla, se o descanso levantar ele, a chance continua
 // valendo pra próxima queda). Na forma branca, TODOS os atributos dele
@@ -15215,7 +15216,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const listaTimesIA = Object.values(CONFIG.clas || {})
         .map((c) => ({ nome: c.nome, membros: c.membros.length, monstros: (c.monstros || []).length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
         .sort((a, b) => b.xp - a.xp).slice(0, 5);
-      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 10 expedições por dia por pessoa; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); até 5 monstros por time, cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -20562,7 +20563,7 @@ function chavePessoaRpg(jid, registro = null) {
 // líder do outro aceita, fica simétrica pros dois lados.
 const MAX_MEMBROS_TIME = 20;
 const MAX_MONSTROS_TIME = 5; // demônios/monstros recrutados (fora das vagas de pessoa)
-const MAX_EXPEDICOES_RECRUTAMENTO_DIA = 10; // pedido do Lucas: 10 expedições por dia
+const MAX_EXPEDICOES_RECRUTAMENTO_DIA = 15; // pedido do Lucas: 15 expedições por dia (era 10, antes 3)
 function normNomeTime(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/\s+/g, ' ').trim();
@@ -21436,6 +21437,10 @@ function textoExpedicaoRecrutamento(exp, nomeTime) {
     ] : []),
     ...(exp.escudoMonstro > 0 ? [`   🛡️ Escudo dele ativo: *${exp.escudoMonstro}* de absorção`] : []),
     `🧑 Você: ❤️ *${Math.max(0, exp.hpJogador)}/${exp.hpMaxJogador}* ${barraHpPvp(exp.hpJogador, exp.hpMaxJogador)}`,
+    ...(exp.estadoHab && textoManaEstado(exp.estadoHab) ? [`   ${textoManaEstado(exp.estadoHab)}`] : []),
+    ...(exp.estadoHab?.asasBrancasForma ? ['   🪽⚪ *Forma das Asas Brancas ativa* — atributos +2,5% até o fim da expedição!'] : []),
+    ...(exp.estadoHab?.escudoJogador > 0 ? [`   🛡️ Seu escudo ativo: *${exp.estadoHab.escudoJogador}* de absorção`] : []),
+    ...(exp.estadoHab?.furiaCarmilla > 0 || exp.estadoHab?.dominioCarmillaRodadas > 0 ? [`   ${barraFuriaCarmillaTexto(exp.estadoHab)}`] : []),
     '---',
     fase,
   ]);
@@ -35046,6 +35051,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '⚔️👹🔥 *NO RECRUTAMENTO AGORA TUDO FUNCIONA — PRA QUALQUER JOGADOR!* A luta da expedição do *#recrutamento* era simplificada demais: o Accelerator morria sem rolar as *Asas Brancas* e a build de ninguém entrava! Agora vale *igual #chefe/#ondas*: mana por rodada, habilidade da classe (reflexão, redução, esquiva, regen, execução), *Asas Negras e Asas Brancas* (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa), *sangramento + Expansão de Sangue da Carmilla*, *soldados + esquadrão do Necromante*, *Plunder do Ceifador Caolho*, habilidade da *raça* (horda do Rei Demônio, sopro, fúria do Dragão), os *3 pets em uso* atacando e com habilidade própria (Sombra Eterna absorvendo 35%), *arcanas, aura, habilidade da armadura* e rouba-vida da arma — sua build inteira luta junto contra o guerreiro! E as expedições subiram pra *15 por dia* 👻' },
           { data: '2026-12-16', texto: '🏋️🌑 *TREINO, TRABALHO E EVOLUÇÃO DO TIME!* Agora os membros *trabalham, completam missões e treinam pra evoluir eles, os guerreiros e o time inteiro*: *#treinartime* é o centro — *#treinartime treinar* (você ganha XP, o time ganha XP permanente e os guerreiros aprendem junto), *#treinartime guerreiro <nome>* (o guerreiro recrutado ganha XP de treino, *sobe de nível* e *EVOLUI de estágio* a cada 3 níveis: Recruta das Trevas → Guerreiro → Veterano → Elite → Lendário → 👑 Lenda das Trevas) e *#treinartime trabalhar* (turno de trabalho pro time: moedas + Gold + XP). E completar *missão das trevas/cota* também dá XP de treino pros guerreiros — todo mundo evolui junto! São 5 sessões de treino e 2 turnos de trabalho por dia, com teto diário de XP permanente do time pra não virar farm 👻' },
         { data: '2026-12-16', texto: '💬👹 *GUERREIRO AGORA FALA COM VOZ PRÓPRIA!* Acabou a frase repetida no *#recrutamento*: cada guerreiro tem *falas dele* em cada momento — quando aparece, quando cai, quando *aceita*, quando *recusa*, quando recusa até as moedas e quando *te derruba*! O Muzan recusa do jeito dele, o Sukuna debocha do jeito dele, a Milim quer doce, o Vergil quer poder — e os chefes de elite falam a partir da ficha única deles (arma, poder, habilidade). E a última fala dele *nunca repete* duas vezes seguidas 👻' },
           { data: '2026-12-16', texto: '👑🦾👹 *RECRUTAMENTO SÓ DA LIDERANÇA!* Agora *somente o líder e o braço direito* podem usar o *#recrutamento* pra explorar, derrotar e convidar guerreiro pro time. 🎖️ General continua supervisionando tudo, decidindo pedidos e podendo expulsar monstro, mas *não recruta*; 👻 membro comum segue nas missões e na cota diária das trevas. Quem já tava numa expedição e perdeu o cargo só consegue fugir/deixar o guerreiro ir — convidar e oferecer moedas ficam barrados 👻' },
@@ -35373,7 +35379,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `🏮 Eu tenho meu time (*Guardiões da Lanterna*) e o Haru tem o dele (*Sombras Andarilhas*) — entra com *${PREFIXO}entrartime sants* ou *${PREFIXO}entrartime haru* 👻`,
           '---',
           '👹 *𝐑𝐄𝐂𝐑𝐔𝐓𝐀𝐌𝐄𝐍𝐓𝐎* — demônios/monstros (até 5 por time):',
-          `⌁ *${PREFIXO}recrutamento* — *só líder e braço direito*: explora um local e encara um *guerreiro de elite* perto do seu nível (Sukuna, Anos, Astaroth...): derrota ele e convida pro time, ele decide se aceita! *10 expedições por dia*`,
+          `⌁ *${PREFIXO}recrutamento* — *só líder e braço direito*: explora um local e encara um *guerreiro de elite* perto do seu nível (Sukuna, Anos, Astaroth...): derrota ele e convida pro time, ele decide se aceita! *15 expedições por dia* — e sua build inteira luta junto (classe, raça, pets, arcanas, aura, armadura)!`,
           `⌁ *${PREFIXO}recrutamento locais* — os 8 locais pra explorar, com botão pra escolher`,
           `⌁ *${PREFIXO}recrutamento demonios* — direto pro Reino dos Demônios 😈`,
           `⌁ *${PREFIXO}monstrostime* — os monstros do time, com a *ficha completa* de cada um`,
@@ -35930,7 +35936,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           // #recrutamento: expedição com estado salvo no registro (sobrevive
-          // a restart, expira em 15 min). 10 expedições por dia por pessoa.
+          // a restart, expira em 15 min). 15 expedições por dia por pessoa.
           // Permissão (pedido do Lucas): SOMENTE líder e braço direito
           // recrutam. General/membro não começam expedição nem lutam,
           // convidam ou oferecem moedas numa expedição já aberta; só
@@ -36050,40 +36056,40 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               await responder(`👹 *${exp.monstroNome}* já caiu! Agora convida ele pro time: *${PREFIXO}recrutamento convidar* — ele decide se aceita.`);
               return;
             }
-            const statsExp = estatisticasRpg(eu);
-            exp.rodada = (exp.rodada || 0) + 1;
+            // TUDO funciona na expedição, pra qualquer jogador/classe
+            // (pedido do Lucas em 16/12/2026, depois de morrer pro Sukuna
+            // sem reviver): o motor simplificado antigo ignorava a build
+            // inteira — só ataque/defesa/crítico crus. Agora a rodada usa
+            // os MESMOS sistemas do #chefe/#ondas: mana por rodada,
+            // habilidade da classe (dano/esquiva/redução/reflexão/regen/
+            // execução), Asas Negras/Brancas do Accelerator, sangramento
+            // + Expansão de Sangue da Carmilla, soldados + esquadrão do
+            // Necromante, Plunder do Ceifador, habilidade da raça (horda
+            // do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em
+            // uso atacando e com habilidade própria, arcanas, aura,
+            // habilidade da armadura, rouba-vida da arma e exclusivos
+            // míticos. O estado da luta vive em exp.estadoHab (salvo na
+            // expedição, sobrevive a restart): revive 1x por expedição,
+            // sangramento/escudo/horda/plunder/fúria persistem entre
+            // rodadas igual nos outros modos.
+            if (!exp.estadoHab || typeof exp.estadoHab !== 'object') exp.estadoHab = {};
+            const estadoHabExp = exp.estadoHab;
+            if (!estadoHabExp.efeitos || typeof estadoHabExp.efeitos !== 'object') estadoHabExp.efeitos = {};
+            if (!Array.isArray(estadoHabExp.sangramentoClasse)) estadoHabExp.sangramentoClasse = [];
+            // Habilidades temáticas do guerreiro = pool do Plunder (ele
+            // fica sem a roubada enquanto durar, igual chefe/ondas). A
+            // habilidade da ficha dele continua procando do jeito dela.
+            if (!Array.isArray(estadoHabExp.habilidades)) estadoHabExp.habilidades = habilidadesDoChefe(chefeBaseExp);
             const linhasLuta = [];
-            if (acao === 'fugir') {
-              if (Math.random() < 0.7) {
-                eu.expedicaoRecrutamento = null; salvarTimes();
-                await responder(`🏃 Você fugiu de *${exp.monstroNome}* e voltou de ${exp.localNome} sem recrutar ninguém.\n💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'fuga', dadosFalaExp())}_`);
-                return;
-              }
-              linhasLuta.push(`🏃 Você tentou fugir, mas *${exp.monstroNome}* cortou seu caminho!`);
-            } else {
-              const critico = Math.random() * 100 < (statsExp.critico || 0);
-              const baseDano = acao === 'atacar' ? statsExp.ataque * 1.6 : statsExp.ataque * 0.6;
-              let dano = Math.max(1, Math.round(baseDano * (0.85 + Math.random() * 0.3) * (critico ? 1.6 : 1)));
-              if (exp.jogadorAtordoado) { dano = Math.max(1, Math.round(dano / 2)); exp.jogadorAtordoado = false; linhasLuta.push('💫 Você ainda tava atordoado pela habilidade dele — seu golpe saiu pela metade!'); }
-              if (exp.enfraquecidoTurnos > 0) { dano = Math.max(1, Math.round(dano * 0.75)); exp.enfraquecidoTurnos--; }
-              if (exp.escudoMonstro > 0) {
-                const absorvido = Math.min(exp.escudoMonstro, dano);
-                exp.escudoMonstro -= absorvido; dano -= absorvido;
-                linhasLuta.push(`🛡️ O escudo da habilidade dele absorveu *${absorvido}* do seu golpe!`);
-              }
-              exp.hpMonstro -= dano;
-              linhasLuta.push(`${acao === 'atacar' ? '⚔️' : '🛡️'} Você ${acao === 'atacar' ? 'atacou' : 'defendeu e contra-atacou'}: *-${dano} HP*${critico ? ' 💥 *CRÍTICO!*' : ''}`);
-              if (acao === 'defender') {
-                const cura = Math.round(exp.hpMaxJogador * 0.05);
-                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + cura);
-                linhasLuta.push(`💚 Você recuperou *+${cura} HP* atrás da guarda.`);
-              }
-            }
-            if (exp.hpMonstro <= 0) {
+            // Vitória: guerreiro caiu (golpe, pets, soldados, horda,
+            // sangramento, reflexão...) — fase de convite, ele decide.
+            const vitoriaExpedicao = async () => {
               exp.hpMonstro = 0;
               exp.fase = 'convite';
               exp.expiraEm = Date.now() + 15 * 60 * 1000;
               eu.xp = (eu.xp || 0) + 150;
+              ganharXpPetsAtivos(eu, 25);
+              progressoMissaoDiaria(eu, 'chefe', 1);
               if (chefeExp.titulo) {
                 if (!Array.isArray(eu.titulos)) eu.titulos = [];
                 if (!eu.titulos.includes(chefeExp.titulo)) eu.titulos.push(chefeExp.titulo);
@@ -36093,7 +36099,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 [...linhasLuta, '',
                   molduraCartaoTime('💀👹 𝐄𝐋𝐄 𝐂𝐀𝐈𝐔!', [
                     `${exp.monstroNome} ${gemasPoderMonstro(exp.monstroNivel)} · nível *${exp.monstroNivel}*`,
-                    '⭐ Você ganhou *+150 XP* pela vitória!',
+                    '⭐ Você ganhou *+150 XP* pela vitória (pets em uso +25 XP)!',
                     '---',
                     `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'caiu', dadosFalaExp())}_`,
                     `🛡️ Convida ele pra lutar pelo *${meu.cla.nome}*?`,
@@ -36102,19 +36108,208 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   ])].join('\n'),
                 [{ rotulo: '👹 Convidar pro time', comando: 'recrutamento convidar' }, { rotulo: '👋 Deixar ir', comando: 'recrutamento deixar' }],
                 { mentions: [remetente], donos: [remetente, remetenteAlt] });
+            };
+            // Fugir com sucesso encerra antes de pagar mana da rodada.
+            if (acao === 'fugir' && Math.random() < 0.7) {
+              eu.expedicaoRecrutamento = null; salvarTimes();
+              await responder(`🏃 Você fugiu de *${exp.monstroNome}* e voltou de ${exp.localNome} sem recrutar ninguém.\n💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'fuga', dadosFalaExp())}_`);
               return;
             }
-            const danoMonstroBruto = exp.danoMin + Math.random() * Math.max(1, exp.danoMax - exp.danoMin);
-            let danoMonstro = Math.max(5, Math.round(danoMonstroBruto - (statsExp.defesa || 0) * 0.25));
-            if (acao === 'defender') danoMonstro = Math.max(1, Math.round(danoMonstro / 2));
-            // Fúria do guerreiro: luta longa demais e ele perde a
-            // paciência — defender pra sempre não ganha de guerreiro.
-            if (exp.rodada > 7) {
-              danoMonstro = Math.round(danoMonstro * (1 + (exp.rodada - 7) * 0.15));
-              linhasLuta.push(`🔥 *FÚRIA DO GUERREIRO!* ${exp.monstroNome} perdeu a paciência — dano dele subindo!`);
+            const manaExp = prepararManaRodada(eu, estadoHabExp, { defendendo: acao === 'defender' });
+            const statsExp = statsFormaAsasBrancas(estatisticasRpg(eu), estadoHabExp);
+            exp.rodada = (exp.rodada || 0) + 1;
+            if (manaExp.texto) linhasLuta.push(manaExp.texto.replace(/^\n/, ''));
+            const multCuraExp = 1 + bonusArcana(eu, 'curaPropria') / 100;
+            if (!exp.arcanaEscudoAplicado) {
+              exp.arcanaEscudoAplicado = true;
+              const escArcExp = escudoInicialArcana(eu, exp.hpMaxJogador);
+              if (escArcExp > 0) {
+                estadoHabExp.escudoJogador = (estadoHabExp.escudoJogador || 0) + escArcExp;
+                linhasLuta.push(`🛡️ Sua *Arcana da Casca Arcana* levantou um escudo inicial (*+${escArcExp}* de absorção)!`);
+              }
             }
-            exp.hpJogador -= danoMonstro;
-            linhasLuta.push(`👹 *${exp.monstroNome}* revidou: *-${danoMonstro} HP* em você!`);
+            // Começo da rodada: poder roubado do Plunder, dot no
+            // guerreiro (pets/raça/armadura) e sangramento da Carmilla.
+            const plunderInicioExp = avancarPlunderChefe(estadoHabExp, { nomeBoss: exp.monstroNome, hpBossMax: exp.hpMaxMonstro, hpJogMax: exp.hpMaxJogador });
+            if (plunderInicioExp.texto) linhasLuta.push(plunderInicioExp.texto.replace(/^\n/, ''));
+            exp.hpMonstro -= plunderInicioExp.danoBoss || 0;
+            if (plunderInicioExp.curaJog > 0) exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + plunderInicioExp.curaJog);
+            if (estadoHabExp.chefeDot && estadoHabExp.chefeDot.turnos > 0 && exp.hpMonstro > 0) {
+              exp.hpMonstro -= estadoHabExp.chefeDot.dano;
+              linhasLuta.push(`${estadoHabExp.chefeDot.icone || '🩸'} ${estadoHabExp.chefeDot.nome} machucou ${exp.monstroNome}: *-${estadoHabExp.chefeDot.dano} HP*!`);
+              estadoHabExp.chefeDot.turnos--;
+              if (estadoHabExp.chefeDot.turnos <= 0) estadoHabExp.chefeDot = null;
+            }
+            if (estadoHabExp.sangramentoClasse.length && exp.hpMonstro > 0 && exp.hpJogador > 0) {
+              const tickSangExp = tickSangramentoClasse(estadoHabExp.sangramentoClasse, exp.hpMaxJogador, estadoHabExp.manaAtiva === false ? 0 : multCuraExp, dominioCarmillaAtivo(estadoHabExp));
+              if (tickSangExp.dano > 0 && temFuriaCarmilla(eu)) estadoHabExp.furiaTickPendente = true;
+              if (tickSangExp.dano > 0) {
+                exp.hpMonstro -= tickSangExp.dano;
+                if (tickSangExp.cura > 0) exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + tickSangExp.cura);
+                linhasLuta.push(`🦇 O *sangramento* drenou ${exp.monstroNome}: *-${tickSangExp.dano} HP*${tickSangExp.cura > 0 ? ` — e você bebeu o sangue: *+${tickSangExp.cura} HP*!` : '!'}`);
+              }
+            }
+            if (exp.hpMonstro <= 0) { await vitoriaExpedicao(); return; }
+            let danoCausadoExp = 0;
+            let criticoExp = false;
+            if (acao === 'fugir') {
+              linhasLuta.push(`🏃 Você tentou fugir, mas *${exp.monstroNome}* cortou seu caminho!`);
+              consumirFuriaDragao(estadoHabExp);
+            } else {
+              criticoExp = Math.random() * 100 < (statsExp.critico || 0);
+              const baseDano = acao === 'atacar' ? statsExp.ataque * 1.6 : statsExp.ataque * 0.6;
+              let golpeProprio = Math.max(1, Math.round(baseDano * (0.85 + Math.random() * 0.3) * (criticoExp ? 1.6 : 1)));
+              if (exp.jogadorAtordoado) { golpeProprio = Math.max(1, Math.round(golpeProprio / 2)); exp.jogadorAtordoado = false; linhasLuta.push('💫 Você ainda tava atordoado pela habilidade dele — seu golpe saiu pela metade!'); }
+              if (exp.enfraquecidoTurnos > 0) { golpeProprio = Math.max(1, Math.round(golpeProprio * 0.75)); exp.enfraquecidoTurnos--; }
+              const petsExp = bonusPetsOndas(eu);
+              const mitExp = bonusMiticosExclusivos(eu);
+              let dano = golpeProprio + petsExp.dano + (mitExp.danoOndas || 0)
+                + (auraAtiva(eu)?.danoChefe || 0) + (bonusEquipRpgAnomalia(eu).danoChefe || 0);
+              const habDanoExp = bonusClasseMana(eu, estadoHabExp, 'dano') + bonusAsasNegrasPvE(eu, estadoHabExp)
+                + bonusRaca(eu, 'dano') + bonusArcana(eu, 'dano') + bonusFuriaDragao(estadoHabExp)
+                + bonusDanoDominioCarmilla(estadoHabExp);
+              if (habDanoExp !== 0) dano = Math.max(1, dano + Math.round(dano * habDanoExp / 100));
+              consumirFuriaDragao(estadoHabExp);
+              const arcExecExp = arcanasAtivasRpg(eu).map((id) => ARCANAS_RPG[id]).filter((a) => a?.execucao).sort((a, b) => b.execucao - a.execucao)[0];
+              if (arcExecExp && exp.hpMonstro > 0 && exp.hpMonstro / exp.hpMaxMonstro <= (arcExecExp.limiar || 30) / 100) dano += Math.round(dano * arcExecExp.execucao / 100);
+              danoCausadoExp = dano;
+              const hpMonstroAntesExp = exp.hpMonstro;
+              let danoEntrou = dano;
+              if (exp.escudoMonstro > 0) {
+                const absorvido = Math.min(exp.escudoMonstro, danoEntrou);
+                exp.escudoMonstro -= absorvido; danoEntrou -= absorvido;
+                linhasLuta.push(`🛡️ O escudo da habilidade dele absorveu *${absorvido}* do seu golpe!`);
+              }
+              exp.hpMonstro -= danoEntrou;
+              linhasLuta.push(`${acao === 'atacar' ? '⚔️' : '🛡️'} Você ${acao === 'atacar' ? 'atacou' : 'defendeu e contra-atacou'}: *-${danoEntrou} HP*${criticoExp ? ' 💥 *CRÍTICO!*' : ''}${petsExp.dano > 0 ? `\n🐾 Seus pets atacaram junto: ${petsExp.texto} (total +${petsExp.dano})` : ''}${mitExp.nomes?.length && mitExp.danoOndas > 0 ? `\n${mitExp.nomes.join(' + ')} lutou junto: +${mitExp.danoOndas} de dano!` : ''}`);
+              if (golpeProprio > 0 && exp.hpMonstro > 0 && exp.hpMonstro < hpMonstroAntesExp) {
+                const plunderExp = tentarPlunderChefe(eu, estadoHabExp, { nomeBoss: exp.monstroNome, hpBossMax: exp.hpMaxMonstro, hpJogMax: exp.hpMaxJogador });
+                if (plunderExp.texto) linhasLuta.push(plunderExp.texto.replace(/^\n/, ''));
+                exp.hpMonstro -= plunderExp.danoBoss || 0;
+                if (plunderExp.curaJog > 0) exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + plunderExp.curaJog);
+              }
+              if (exp.hpMonstro > 0 && exp.hpMonstro < hpMonstroAntesExp && exp.hpJogador > 0) {
+                estadoHabExp.sangramentoHpMaxFonte = exp.hpMaxJogador;
+                const aplicSangExp = aplicarSangramentoClasse(estadoHabExp.sangramentoClasse, eu, statsExp.ataque, estadoHabExp.manaAtiva, dominioCarmillaAtivo(estadoHabExp));
+                if (aplicSangExp) linhasLuta.push(`🦇 *BANQUETE DE SANGUE!* Suas garras abriram a veia de ${exp.monstroNome}: sangramento x${aplicSangExp.acumulos} (*-${tickAtualSangramentoClasse(estadoHabExp.sangramentoClasse, exp.hpMaxJogador, dominioCarmillaAtivo(estadoHabExp))} HP*/rodada por ${SANGRAMENTO_CLASSE_TURNOS} rodadas) — e você bebe ${dominioCarmillaAtivo(estadoHabExp) ? DOMINIO_CARMILLA_CURA_PCT : SANGRAMENTO_CLASSE_CURA_PCT}% do que escorrer!`);
+              }
+              if (LOJA_RPG[eu.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && exp.hpJogador > 0) {
+                const rouboExp = Math.max(1, Math.round(8 * multCuraExp));
+                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + rouboExp);
+                linhasLuta.push(`🩸 Sua espada roubou vida (+${rouboExp} HP)!`);
+              }
+              if (temLojaAnomalia(eu, 'exclusivos', 'lamina') && exp.hpJogador > 0) {
+                const rouboLamExp = Math.max(1, Math.round(12 * multCuraExp));
+                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + rouboLamExp);
+                linhasLuta.push(`🗡️ Sua *Lâmina da Entidade* bebeu o sangue do guerreiro (+${rouboLamExp} HP)!`);
+              }
+              const arcSedeExp = bonusArcana(eu, 'roubaVida');
+              if (arcSedeExp > 0 && exp.hpJogador > 0 && danoCausadoExp > 0) {
+                const sedeExp = Math.max(1, Math.round(danoCausadoExp * arcSedeExp / 100 * multCuraExp));
+                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + sedeExp);
+                linhasLuta.push(`🧛 Sua *${nomeArcanaEfeito(eu, 'roubaVida')}* bebeu do golpe (+${sedeExp} HP)!`);
+              }
+              if (acao === 'defender') {
+                const cura = Math.round(exp.hpMaxJogador * 0.05 * multCuraExp);
+                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + cura);
+                linhasLuta.push(`💚 Você recuperou *+${cura} HP* atrás da guarda.`);
+              }
+            }
+            if (exp.hpJogador > 0) {
+              const textoFuriaExp = avancarFuriaCarmilla(eu, estadoHabExp, { atacou: acao === 'atacar', defendendo: acao === 'defender', crit: criticoExp, hpAtual: exp.hpJogador });
+              if (textoFuriaExp) linhasLuta.push(textoFuriaExp);
+            }
+            // Pets, soldados/esquadrão, raça e armadura na rodada —
+            // mesmos helpers do #chefe/#ondas. Defendendo, os ofensivos
+            // descansam e os de proteção/cura trabalham (igual ondas);
+            // a horda do Rei Demônio espera na defesa.
+            if (exp.hpJogador > 0 && exp.hpMonstro > 0) {
+              const lutaExp = () => ({ hpJog: exp.hpJogador, hpJogMax: exp.hpMaxJogador, hpBoss: exp.hpMonstro, hpBossMax: exp.hpMaxMonstro, escudo: exp.escudoMonstro || 0, atacou: acao === 'atacar', danoCausado: danoCausadoExp, multCura: multCuraExp, contraMonstro: true });
+              const aplicarSistemaExp = (r) => {
+                if (!r) return;
+                if (Number.isFinite(r.hpJog)) exp.hpJogador = r.hpJog;
+                if (Number.isFinite(r.hpBoss)) exp.hpMonstro = r.hpBoss;
+                if (Number.isFinite(r.escudo)) exp.escudoMonstro = r.escudo;
+                if (r.texto) linhasLuta.push(r.texto.replace(/^\n/, ''));
+              };
+              aplicarSistemaExp(habilidadePetsRodada(eu, estadoHabExp, lutaExp()));
+              aplicarSistemaExp(soldadosSombrasRodada(eu, estadoHabExp, lutaExp()));
+              aplicarSistemaExp(habilidadeRacaRodada(eu, estadoHabExp, lutaExp()));
+              aplicarSistemaExp(habilidadeArmaduraRodada(eu, estadoHabExp, lutaExp()));
+            }
+            if (exp.hpMonstro <= 0 && exp.hpJogador > 0) { await vitoriaExpedicao(); return; }
+            // Contra-ataque do guerreiro, com a defesa da build inteira:
+            // esquiva (classe/raça/arcana/pets), redução, Sombra Eterna,
+            // exclusivos, defesa da raça/armadura, escudo e reflexão.
+            let danoMonstro = 0;
+            if (exp.hpMonstro > 0 && exp.hpJogador > 0) {
+              const habEsquivaExp = Math.min(75, bonusClasseMana(eu, estadoHabExp, 'esquiva') + bonusRaca(eu, 'esquiva') + bonusArcana(eu, 'esquiva'));
+              const esquivaPetExp = esquivaPetsBatalha(eu);
+              if (estadoHabExp.chefePerdeTurno) {
+                estadoHabExp.chefePerdeTurno = false;
+                linhasLuta.push(`🎩 ${exp.monstroNome} travou e *perdeu o ataque*!`);
+              } else if (habEsquivaExp > 0 && Math.random() < habEsquivaExp / 100) {
+                linhasLuta.push(`💨 Você desviou do golpe de ${exp.monstroNome}!`);
+              } else if (esquivaPetExp) {
+                linhasLuta.push(esquivaPetExp.replace(/^\n/, ''));
+              } else {
+                const danoMonstroBruto = exp.danoMin + Math.random() * Math.max(1, exp.danoMax - exp.danoMin);
+                danoMonstro = Math.max(5, Math.round(danoMonstroBruto - (statsExp.defesa || 0) * 0.25));
+                // Fúria do guerreiro: luta longa demais e ele perde a
+                // paciência — defender pra sempre não ganha de guerreiro.
+                if (exp.rodada > 7) {
+                  danoMonstro = Math.round(danoMonstro * (1 + (exp.rodada - 7) * 0.15));
+                  linhasLuta.push(`🔥 *FÚRIA DO GUERREIRO!* ${exp.monstroNome} perdeu a paciência — dano dele subindo!`);
+                }
+                if (acao === 'defender') danoMonstro = Math.max(1, Math.round(danoMonstro / 2));
+                const habReducaoExp = Math.min(70, bonusClasseMana(eu, estadoHabExp, 'reducao') + bonusRaca(eu, 'reducao') + bonusArcana(eu, 'reducao'));
+                if (habReducaoExp !== 0) danoMonstro = Math.max(1, Math.round(danoMonstro * (1 - habReducaoExp / 100)));
+                if (estadoHabExp.chefeFraco) { danoMonstro = Math.max(1, Math.round(danoMonstro * estadoHabExp.chefeFraco)); estadoHabExp.chefeFraco = 0; }
+                if (temPetAtivoAnomalia(eu, 'sombra-eterna')) {
+                  const absorvidoSombraExp = Math.floor(danoMonstro * 0.35);
+                  if (absorvidoSombraExp > 0) { danoMonstro = Math.max(1, danoMonstro - absorvidoSombraExp); linhasLuta.push(`👤 Sua *Sombra Eterna* absorveu *${absorvidoSombraExp}* do golpe!`); }
+                }
+                const mitAbsExp = bonusMiticosExclusivos(eu);
+                if (mitAbsExp.absorcao > 0) {
+                  const absorvidoMitExp = Math.floor(danoMonstro * mitAbsExp.absorcao);
+                  if (absorvidoMitExp > 0) { danoMonstro = Math.max(1, danoMonstro - absorvidoMitExp); linhasLuta.push(`${mitAbsExp.nomes.join(' + ')} absorveu *${absorvidoMitExp}* do golpe!`); }
+                }
+                const defRacaExp = defesaRacaAoReceber(eu, danoMonstro); danoMonstro = defRacaExp.dano;
+                if (defRacaExp.texto) linhasLuta.push(defRacaExp.texto.replace(/^\n/, ''));
+                const defArmaduraExp = defesaArmaduraAoReceber(eu, danoMonstro); danoMonstro = defArmaduraExp.dano;
+                if (defArmaduraExp.texto) linhasLuta.push(defArmaduraExp.texto.replace(/^\n/, ''));
+                const absEscExp = absorverEscudoJogador(estadoHabExp, danoMonstro); danoMonstro = absEscExp.dano;
+                if (absEscExp.texto) linhasLuta.push(absEscExp.texto.replace(/^\n/, ''));
+                exp.hpJogador -= danoMonstro;
+                if (exp.hpJogador > 0 && danoMonstro > 0) {
+                  const furiaDragaoExp = ativarFuriaDragao(eu, estadoHabExp, danoMonstro);
+                  if (furiaDragaoExp) linhasLuta.push(furiaDragaoExp.replace(/^\n/, ''));
+                }
+                if (defRacaExp.cura > 0 && exp.hpJogador > 0) exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + Math.round(defRacaExp.cura * multCuraExp));
+                if (defRacaExp.refletido > 0) exp.hpMonstro -= defRacaExp.refletido;
+                if (defArmaduraExp.cura > 0 && exp.hpJogador > 0) exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + Math.round(defArmaduraExp.cura * multCuraExp));
+                if (defArmaduraExp.refletido > 0) exp.hpMonstro -= defArmaduraExp.refletido;
+                linhasLuta.push(danoMonstro > 0
+                  ? `👹 *${exp.monstroNome}* revidou: *-${danoMonstro} HP* em você!`
+                  : `👹 *${exp.monstroNome}* revidou, mas o golpe não entrou em você!`);
+                const habReflexaoExp = bonusClasseMana(eu, estadoHabExp, 'reflexao') + bonusArcana(eu, 'reflexao');
+                if (habReflexaoExp > 0 && danoMonstro > 0) {
+                  const refletidoExp = Math.max(1, Math.round(danoMonstro * habReflexaoExp / 100));
+                  exp.hpMonstro -= refletidoExp;
+                  linhasLuta.push(`⚫ *${bonusClasseMana(eu, estadoHabExp, 'reflexao') > 0 ? 'Reflexão de Vetores' : nomeArcanaEfeito(eu, 'reflexao')}!* O golpe voltou pra ${exp.monstroNome}: *-${refletidoExp} HP*!`);
+                }
+                const espinhosExp = espinhosRoubados(estadoHabExp, danoMonstro);
+                if (espinhosExp > 0) {
+                  exp.hpMonstro -= espinhosExp;
+                  linhasLuta.push(`🌵 Os *Espinhos roubados* sangraram ${exp.monstroNome}: *-${espinhosExp} HP*!`);
+                }
+              }
+              const habRegenExp = Math.round((bonusClasseMana(eu, estadoHabExp, 'regen') + bonusRaca(eu, 'regen') + bonusArcana(eu, 'regen')) * multCuraExp);
+              if (habRegenExp > 0 && exp.hpJogador > 0) {
+                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + habRegenExp);
+                linhasLuta.push(`💚 Sua habilidade regenerou *${habRegenExp} HP*!`);
+              }
+            }
             // Veneno/maldição da habilidade dele drenando você.
             if (exp.dotJogador && exp.dotJogador.turnos > 0 && exp.hpJogador > 0) {
               exp.hpJogador -= exp.dotJogador.dano;
@@ -36125,7 +36320,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // Habilidade própria do guerreiro (ficha dele): proca na luta,
             // com respiro de 1 rodada entre um proc e outro.
             const fichaExp = exp.ficha || fichaGuerreiroRecrutavel(chefeBaseExp);
-            if (fichaExp && exp.hpJogador > 0 && !(exp.habCooldown > 0) && Math.random() < 0.28) {
+            if (fichaExp && exp.hpJogador > 0 && exp.hpMonstro > 0 && !(exp.habCooldown > 0) && Math.random() < 0.28) {
               exp.habCooldown = 2;
               const extraHab = Math.max(5, Math.round(danoMonstro * 0.35));
               if (fichaExp.efeito === 'critico') {
@@ -36157,10 +36352,41 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               }
             } else if (exp.habCooldown > 0) exp.habCooldown--;
             if (exp.hpJogador <= 0) {
-              eu.expedicaoRecrutamento = null; salvarTimes();
-              await responder([...linhasLuta, '', `💀 Você caiu em ${exp.localNome} e acordou de volta no grupo, sem recrutar ninguém.`, `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'venceu', dadosFalaExp())}_`].join('\n'));
-              return;
+              // ASAS BRANCAS na expedição: Accelerator caindo atacando
+              // (habilidade ligada/mana ativa) rola os 60% de reviver
+              // 1x por expedição com 50% do HP, limpando veneno/
+              // atordoamento/enfraquecimento e com +2,5% nos atributos
+              // até o fim dela — igual #chefe/#ondas/#dupla/#pvp.
+              // Defendendo ou sem mana não revive (e não gasta a
+              // tentativa), como em todos os outros modos.
+              const revExp = tentarReviveAsasBrancas(eu, estadoHabExp, exp.hpMaxJogador);
+              if (revExp) {
+                exp.hpJogador = revExp.hp;
+                exp.hpMaxJogador = revExp.hpMax;
+                exp.dotJogador = null;
+                exp.jogadorAtordoado = false;
+                exp.enfraquecidoTurnos = 0;
+                linhasLuta.push(textoReviveAsasBrancas().replace(/^\n/, ''));
+              } else {
+                // Conta o porquê pra não parecer bug: rolou e falhou,
+                // já tinha revivido nessa expedição, ou a habilidade
+                // tava descansando/sem mana.
+                let notaAsasExp = '';
+                if (bonusHabilidadeClasse(eu, 'asas-brancas') > 0) {
+                  if (estadoHabExp.asasBrancasForma) notaAsasExp = '🪽 Asas Brancas já tinham revivido você nessa expedição (é 1x por luta) — dessa vez não tinha segunda chance.';
+                  else if (estadoHabExp.manaAtiva === false) notaAsasExp = acao === 'defender'
+                    ? '🪽 Asas Brancas não abriram: defendendo a habilidade descansa — o revive é atacando, com a mana ativa.'
+                    : '🪽 Asas Brancas não abriram: sem mana pra manter a habilidade ligada nessa rodada.';
+                  else notaAsasExp = '🪽 Asas Brancas tentaram abrir (60% de chance)... mas dessa vez o cálculo falhou.';
+                }
+                eu.expedicaoRecrutamento = null; salvarTimes();
+                await responder([...linhasLuta, '', `💀 Você caiu em ${exp.localNome} e acordou de volta no grupo, sem recrutar ninguém.`, ...(notaAsasExp ? [notaAsasExp] : []), `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'venceu', dadosFalaExp())}_`].join('\n'));
+                return;
+              }
             }
+            // Guerreiro caiu no contra (reflexão/espinhos/defesa da
+            // raça/armadura) e você tá de pé (ou reviveu): vitória vale.
+            if (exp.hpMonstro <= 0) { await vitoriaExpedicao(); return; }
             exp.expiraEm = Date.now() + 15 * 60 * 1000;
             salvarTimes();
             await enviarBotoesEscolha(sock, chatId, msg,
@@ -36232,6 +36458,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             patente: poderEnc.patente, estilo: chefeEnc.estilo || null, ficha: fichaGuerreiroRecrutavel(chefeEnc), rodada: 0,
             hpMonstro, hpMaxMonstro: hpMonstro, hpJogador: statsEnc.hpMax, hpMaxJogador: statsEnc.hpMax,
             danoMin: poderEnc.danoMin, danoMax: poderEnc.danoMax,
+            estadoHab: {}, // mana da rodada + Asas Brancas (1x por expedição)
             fase: 'luta', timeChave: meu.chave, criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
           };
           exp = eu.expedicaoRecrutamento;
