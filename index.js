@@ -136,7 +136,7 @@ import {
 } from './downloads.js';
 import { pedidoMusicaNatural, rankearCandidatos } from './musica.js';
 import {
-  CLASSES_RPG, DESAFIOS, LOJA_RPG, MISSOES_RPG, MONSTROS_RPG, PALAVRAS_FORCA, PROFISSOES_RPG, VERDADES, rolarClasseAmaldicoada,
+  CLASSES_RPG, DESAFIOS, LOJA_RPG, MISSOES_RPG, MONSTROS_RPG, PALAVRAS_FORCA, PROFISSOES_RPG, VERDADES, rolarClasseComPity, textoPityClasse, chanceMiticoNoRole, normalizarPityClasse, PITY_CLASSE,
   baixarImagemUrl, buscarAnime, buscarFutebol, buscarSerie, buscarWeb,
   calcularExpressao, carregarRpg, climaCidade, formatarMoedas,
   estatisticasRpg, formatarGold, girarSlots, jogadorRpg, letraMusica, nivelRpg, regenerarRpg, salvarRpg, svgLogo,
@@ -12677,6 +12677,24 @@ function classesGuardadas(jog) {
   jog.classesGuardadas = jog.classesGuardadas.filter((id) => CLASSES_RPG[id] && !vistos.has(id) && vistos.add(id) && id !== jog.classe);
   return jog.classesGuardadas;
 }
+// Linha(s) de pity mostradas logo depois de rolar: onde o contador parou,
+// soft/hard pity e o resultado do 50/50 do destaque.
+function textoPityAposRole(rol, jog) {
+  const destaque = jog.classeDestaque ? CLASSES_RPG[jog.classeDestaque] : null;
+  const linhas = [];
+  if (rol.raridade === 'mitico') {
+    linhas.push(`🌌 *Pity mítico resetou* — veio no rolê ${rol.pityMiticoAntes + 1}/${PITY_CLASSE.miticoHard}${rol.hardPity ? ' (HARD PITY: era garantido! 👑)' : rol.softPity ? ` (soft pity: a chance já era ${rol.chanceMitico}% 🔥)` : ''}.`);
+    if (rol.destaqueResultado === 'venceu-5050') linhas.push(`⭐ *VOCÊ VENCEU O 50/50!* Veio a classe do seu destaque!`);
+    else if (rol.destaqueResultado === 'garantido') linhas.push(`👑 *GARANTIDO DO DESTAQUE!* Era a vez dela — sem 50/50.`);
+    else if (rol.destaqueResultado === 'perdeu-5050' && destaque) linhas.push(`💔 Perdeu o 50/50... mas agora o *PRÓXIMO mítico é GARANTIDO* ${destaque.emoji} *${destaque.nome}*!`);
+    else if (rol.destaqueResultado === 'destaque-indisponivel') linhas.push(`⭐ Seu destaque tava indisponível nesse mítico (já tem ela ou é de Natal fora da época) — veio outra mítica e seu garantido *não* foi gasto.`);
+    else if (rol.destaqueResultado === 'sem-destaque') linhas.push(`⭐ Sem destaque escolhido — da próxima, escolhe uma mítica com *#destaqueclasse <nome>* pra ter 50/50 nela.`);
+  } else {
+    linhas.push(`🎲 Pity: 🌌 mítico *${jog.pityMitico}/${PITY_CLASSE.miticoHard}* (próximo rolê ${chanceMiticoNoRole(jog.pityMitico)}%${jog.pityMitico + 1 >= PITY_CLASSE.miticoSoftInicio ? ' — SOFT PITY 🔥' : ''}, garantido em até ${PITY_CLASSE.miticoHard - jog.pityMitico} rolê(s)) · 🟣 épico+ *${jog.pityEpico}/${PITY_CLASSE.epicoHard}*${rol.forcouEpico ? ' (esse foi o épico+ garantido!)' : ''}`);
+    if (destaque) linhas.push(`⭐ Destaque: ${destaque.emoji} *${destaque.nome}* — ${jog.garantidoDestaque ? 'próximo mítico *GARANTIDO* dela 👑' : '50/50 quando o mítico vier'}`);
+  }
+  return linhas.join('\n');
+}
 function textoMinhasClasses(jog) {
   const guardadas = classesGuardadas(jog);
   const linhas = ['📦 *MINHAS CLASSES* 📦', ''];
@@ -12688,6 +12706,7 @@ function textoMinhasClasses(jog) {
     linhas.push(`📦 *Guardadas (${guardadas.length}/${limiteClassesGuardadas(jog)}):*`);
     guardadas.forEach((id, i) => { const c = CLASSES_RPG[id]; linhas.push(`${i + 1}. ${c.emoji} *${c.nome}* 〔${textoRaridade(c.raridade)}〕${c.natal ? ' 🎄' : ''}`); });
   }
+  linhas.push('', textoPityClasse(jog));
   linhas.push('', '🔄 Trocar: #trocarclasse <nº ou nome> · 🗑️ Descartar: #descartarclasse <nº ou nome>');
   if (limiteClassesGuardadas(jog) < 15) linhas.push('📚 Quer guardar 15 classes? Compra o *Grimório de Classes Eternas* na #lojaanomalia (250.000 moedas).');
   return linhas.join('\n');
@@ -13465,7 +13484,7 @@ function jogadorNpcOculto(quem, criar = true) {
     jog.npcOculto = { quem, criadoEm: Date.now(), ultimoTick: Date.now() - NPC_OCULTO_BLOCO_MS + 10 * 60 * 1000, sessoes: 0, chefeDia: null };
     jog.profissao = quem === 'haru' ? 'cacador' : 'alquimista';
     // 1º rolê de classe grátis, igual todo player novo.
-    jog.classe = rolarClasseAmaldicoada(eventoNatalAtivo());
+    jog.classe = rolarClasseComPity(jog, eventoNatalAtivo()).id;
     jog.roleGratisClasseUsado = true;
     const stats0 = estatisticasRpg(jog);
     jog.hpAtual = stats0.hpMax;
@@ -13498,7 +13517,7 @@ function gastarNpcOculto(jog, quem) {
   const rarAtual = ordemRar[CLASSES_RPG[jog.classe]?.raridade] ?? -1;
   if (rarAtual <= 1 && (jog.moedas || 0) > 160000 && chanceNpc(0.35)) {
     jog.moedas -= 25000;
-    const nova = rolarClasseAmaldicoada(eventoNatalAtivo());
+    const nova = rolarClasseComPity(jog, eventoNatalAtivo()).id;
     if ((ordemRar[CLASSES_RPG[nova]?.raridade] ?? -1) > rarAtual) {
       const guardadas = classesGuardadas(jog);
       if (jog.classe && guardadas.length < limiteClassesGuardadas(jog)) guardadas.push(jog.classe);
@@ -14238,7 +14257,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const todasClasses = /todas|lista|quais/.test(t)
         ? `\nTodas as ${Object.keys(CLASSES_RPG).length} classes por raridade (chances: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1%): ${['comum', 'incomum', 'raro', 'epico', 'lendario', 'mitico'].map((r) => `${RARIDADE_IA[r]}: ${Object.values(CLASSES_RPG).filter((c) => c.raridade === r).map((c) => c.nome).join(', ')}`).join(' | ')}`
         : '';
-      linhas.push(`CLASSES (${Object.keys(CLASSES_RPG).length} no total; só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis uma única vez (mesmo se descartar a classe), depois 25.000 moedas por rolê, sem escolher qual vem; chances: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1%; dá pra guardar até 5 em #minhasclasses (15 com o 📚 Grimório de Classes Eternas, 250.000 moedas na #lojaanomalia); classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}${todasClasses}`);
+      linhas.push(`CLASSES (${Object.keys(CLASSES_RPG).length} no total; só dá pra conseguir rolando com #rolarclasse — 1º rolê grátis uma única vez (mesmo se descartar a classe), depois 25.000 moedas por rolê, sem escolher qual vem (só a mítica em destaque do pity, abaixo); chances: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1%; PITY igual Genshin: mítico base 1% até o rolê 73, soft pity do rolê 74 (+6% por rolê: 74=7%, 89=97%) e mítico GARANTIDO no rolê 90 sem mítico (esperado ~54 rolês); épico ou melhor garantido a cada 10 rolês; com #destaqueclasse <nome> a pessoa escolhe uma classe mítica em destaque e quando o mítico vem é 50/50 dela — perdeu, o próximo mítico é GARANTIDO dela (teto 180 rolês = 4.500.000 moedas pra classe escolhida, esperado ~81 rolês); #pity mostra os contadores da pessoa; dá pra guardar até 5 em #minhasclasses (15 com o 📚 Grimório de Classes Eternas, 250.000 moedas na #lojaanomalia); classes de Natal só rolam até 25/12 e quem pegou fica pra sempre; lista completa em #classes):\n${classes.map((c) => `- ${c.emoji} ${c.nome} (${RARIDADE_IA[c.raridade]}): HP ${c.hp}, mana ${c.mana}, ataque ${c.ataque}, defesa ${c.defesa}, crítico ${c.critico}% — ${c.habilidade}: ${c.hab?.desc || ''}`).join('\n')}${todasClasses}`);
     }
     const secaoEquip = (tipo, titulo) => {
       const todos = Object.entries(LOJA_RPG).filter(([, i]) => i.tipo === tipo);
@@ -14312,7 +14331,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const precosLoja = LOJA_ANOMALIA.map((i) => i.preco).filter(Boolean);
       linhas.push(`ECONOMIA E CHANCES REAIS (valores base, sem bônus de pet/classe/item; nunca invente outro número):\n`
         + `- ${PREFIXO}anomalia: sem cooldown, +30 XP base ao jogar. Lendária base 5% (bônus de pet/classe/item somam; Olho da Sorte/Poção de Sorte deixam a próxima com 25%, Passe do Portal Dourado garante). Encontro aleatório de chefe 8% (se ainda não lutou o chefe do dia). Passadas essas checagens, o sorteio é labirinto 25%, enigma 30%, cursed 25%, acontecimento 20% (percentuais condicionais, não absolutos). Acontecimento comum paga 150–400 moedas base. Enigma certo paga 2.500–10.000 moedas base. Drop: 25% base por anomalia (32% com Mini Sants em uso, 40% com Sombra Eterna); dentro do drop: 35% bolsa de moedas, 20% Gold, 15% consumível, 12% Poção de XP, 10% amuleto/arma da loja que ela não tem, 5% item drop-only ou pet (metade dessa faixa é equipamento drop-only, ou seja ~0,63% por anomalia no base), 3% aura. Além disso, a anomalia LENDÁRIA tem 20% de chance de dropar uma espada/equipamento drop-only que a pessoa ainda não tem.\n`
-        + `- Classes no ${PREFIXO}rolarclasse: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1% (1º rolê grátis uma única vez, depois 25.000 moedas; ${Object.keys(CLASSES_RPG).length} classes no total, lista em ${PREFIXO}classes). Raça ao nascer: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão 1%; troca de raça é sorteada (${PREFIXO}trocarrera), 1ª grátis, depois 500.000 moedas. Pet shiny: 5% ao comprar (15% com Shiny Charm), efeito x1,5.\n`
+        + `- Classes no ${PREFIXO}rolarclasse: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1%, com pity igual Genshin (soft pity do rolê 74, mítico garantido no 90, épico+ garantido a cada 10, destaque 50/50 com ${PREFIXO}destaqueclasse e próximo mítico garantido se perder — teto 180 rolês pra classe escolhida; contadores em ${PREFIXO}pity) (1º rolê grátis uma única vez, depois 25.000 moedas; ${Object.keys(CLASSES_RPG).length} classes no total, lista em ${PREFIXO}classes). Raça ao nascer: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão 1%; troca de raça é sorteada (${PREFIXO}trocarrera), 1ª grátis, depois 500.000 moedas. Pet shiny: 5% ao comprar (15% com Shiny Charm), efeito x1,5.\n`
         + `- Ganhar moedas/Gold: ${PREFIXO}daily 300–600 moedas base + bônus de sequência até +300 e +30 XP (fim de semana multiplica); ${PREFIXO}dailygold paga Gold com base multiplicada por 300, sequência e bônus de fim de semana; ${PREFIXO}trabalhar 10 turnos/dia, 5–10 ondas por turno; ${PREFIXO}pescar a cada 30 min, ${PREFIXO}minerar a cada 45 min; ${PREFIXO}ondas 6 corridas/dia; ${PREFIXO}chefe 3 lutas/dia (prêmio 100%/50%/25%); chefe mundial 1x/semana/grupo. Câmbio: comprar Gold custa 10 moedas por Gold, vender Gold rende 8 moedas por Gold. Moedas NÃO são Gold: ${PREFIXO}menuanomalia é moedas, ${PREFIXO}menugold é Gold.\n`
         + `- Preços: ${PREFIXO}lojaanomalia tem ${LOJA_ANOMALIA.length} itens de ${fmtMoedasIA(Math.min(...precosLoja))} a ${fmtMoedasIA(Math.max(...precosLoja))} (pets, amuletos, armas, poções, raras e exclusivos); auras de ${fmtMoedasIA(Math.min(...Object.values(AURAS).map((a) => a.preco)))} a ${fmtMoedasIA(Math.max(...Object.values(AURAS).map((a) => a.preco)))} em ${PREFIXO}auras; equipamento drop-only NÃO vende em loja, só cai de drop na anomalia.`);
     }
@@ -18380,6 +18399,28 @@ function fundirRegistrosRpg(principal, outro) {
   // sem duplicar); ativos valem do lado mais recente pra sombra guardada
   // numa chave não ressuscitar pela cópia velha da outra.
   mesclarEsquadraoSombras(principal, outro, outroMaisRecente, principalMaisRecente);
+  // Pity/destaque da classe: vale o lado mais recente — o genérico pegaria
+  // o MAIOR contador e ressuscitaria pity já resetado por um mítico gasto
+  // na outra chave (mítico de graça). Sem carimbo (legado), preserva o
+  // maior contador e o garantido, que apagar progressão é pior.
+  const camposPity = new Set(['pityMitico', 'pityEpico', 'classeDestaque', 'garantidoDestaque']);
+  {
+    const pityDe = (r) => ({
+      pityMitico: Math.max(0, Math.min(PITY_CLASSE.miticoHard - 1, Math.floor(Number(r?.pityMitico) || 0))),
+      pityEpico: Math.max(0, Math.min(PITY_CLASSE.epicoHard - 1, Math.floor(Number(r?.pityEpico) || 0))),
+      classeDestaque: CLASSES_RPG[r?.classeDestaque]?.raridade === 'mitico' ? r.classeDestaque : null,
+      garantidoDestaque: r?.garantidoDestaque === true,
+    });
+    if (outroMaisRecente) Object.assign(principal, pityDe(outro));
+    else if (principalMaisRecente) Object.assign(principal, pityDe(principal));
+    else {
+      const a = pityDe(principal); const b = pityDe(outro);
+      principal.pityMitico = Math.max(a.pityMitico, b.pityMitico);
+      principal.pityEpico = Math.max(a.pityEpico, b.pityEpico);
+      principal.classeDestaque = a.classeDestaque || b.classeDestaque;
+      principal.garantidoDestaque = a.garantidoDestaque || b.garantidoDestaque;
+    }
+  }
   // Arcanas equipadas: vale o lado mais recente (sem carimbo, o principal)
   // — união genérica ressuscitaria arcana desequipada e passaria de 3.
   // As arcanas POSSUÍDAS unem normalmente pelo genérico abaixo.
@@ -18388,7 +18429,7 @@ function fundirRegistrosRpg(principal, outro) {
   // Divida paga nao ressuscita: com carimbo, vale o lado mais recente.
   const camposRecente = new Set(['dividaGold', 'dividaGoldPara', 'dividasGold', 'hpAtual', 'manaAtual']);
   for (const [chave, valor] of Object.entries(outro || {})) {
-    if (chavesPar.has(chave) || camposRaca.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia' || chave === 'arcanasEquipadas' || chave === 'esquadraoSombras' || chave === 'sombrasAtivas' || chave === 'sombrasAtivasDefinidas' || chave === 'sombrasExtraidas') continue;
+    if (chavesPar.has(chave) || camposRaca.has(chave) || camposPity.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia' || chave === 'arcanasEquipadas' || chave === 'esquadraoSombras' || chave === 'sombrasAtivas' || chave === 'sombrasAtivasDefinidas' || chave === 'sombrasExtraidas') continue;
     if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
     if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
       if (outroMaisRecente) principal[chave] = valor;
@@ -24999,7 +25040,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // ---- Pacote completo: RPG, relacionamento, jogos, utilidades e mídia ----
       const comandosExtras = [
-        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','minhasclasses','esquadrao','esquadrão','sombras','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
+        'carteira','saldo','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','destaqueclasse','pity','minhasclasses','esquadrao','esquadrão','sombras','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
@@ -25067,7 +25108,45 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'classes') {
-          await responder(textoClassesRpg(eventoNatalAtivo()) + '\n\n' + textoMinhasClasses(jogadorRpg(RPG, remetente)));
+          await responder(textoClassesRpg(eventoNatalAtivo()) + '\n\n' + textoPityClasse(jogadorRpg(RPG, remetente)) + '\n\n' + textoMinhasClasses(jogadorRpg(RPG, remetente)));
+          return;
+        }
+        if (['destaqueclasse', 'pity'].includes(comando)) {
+          const jogD = jogadorRpg(RPG, remetente);
+          normalizarPityClasse(jogD);
+          const argD = (args || []).join(' ').trim();
+          const normD = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+          const miticasD = Object.entries(CLASSES_RPG).filter(([, c]) => c.raridade === 'mitico' && (eventoNatalAtivo() || !c.natal));
+          if (!argD) {
+            await responder(`🌌 *PITY DA CLASSE — igual Genshin!* 🌌\n\n${textoPityClasse(jogD)}\n\n🎲 Como funciona: mítico base *1%* até o rolê 73 · *soft pity* do rolê 74 (+6% por rolê) · mítico *GARANTIDO no rolê 90* · 🟣 épico+ garantido a cada 10 rolês.\n⭐ Escolhe sua mítica em destaque: *#destaqueclasse <nome>* — quando o mítico vier é *50/50* dela; perdeu, o próximo mítico é *GARANTIDO* dela (teto total: 180 rolês).\n\n🌌 Míticas em destaque agora: ${miticasD.map(([, c]) => c.nome).join(' · ')}`);
+            return;
+          }
+          if (['remover', 'limpar', 'nenhuma', 'nenhum', 'tirar'].includes(normD(argD))) {
+            jogD.classeDestaque = null;
+            carimbarRpg(jogD); salvarRpgAgora();
+            await responder(`⭐ Destaque removido.${jogD.garantidoDestaque ? ' Seu *garantido continua guardado* pro próximo destaque que você escolher 👑' : ''}\n\n${textoPityClasse(jogD)}`);
+            return;
+          }
+          const buscaD = normD(argD);
+          let candidatosD = miticasD.filter(([id, c]) => id === buscaD || normD(c.nome) === buscaD);
+          if (!candidatosD.length) candidatosD = miticasD.filter(([id, c]) => normD(c.nome).includes(buscaD) || id.includes(buscaD));
+          if (!candidatosD.length) {
+            const outraD = Object.entries(CLASSES_RPG).find(([id, c]) => id === buscaD || normD(c.nome) === buscaD || normD(c.nome).includes(buscaD));
+            await responder(outraD
+              ? (outraD[1].raridade === 'mitico'
+                ? `🎄 ${outraD[1].emoji} *${outraD[1].nome}* é classe de Natal — só dá pra pôr em destaque durante o evento (até 25/12).`
+                : `⭐ Só classe *MÍTICA* pode ficar em destaque — ${outraD[1].emoji} *${outraD[1].nome}* é ${textoRaridade(outraD[1].raridade)}. Míticas: ${miticasD.map(([, c]) => c.nome).join(' · ')}`)
+              : `❓ Não achei essa classe mítica. Míticas em destaque agora: ${miticasD.map(([, c]) => c.nome).join(' · ')}\nUsa assim: *#destaqueclasse Necromante*`);
+            return;
+          }
+          if (candidatosD.length > 1) { await responder(`❓ Achei mais de uma: ${candidatosD.map(([, c]) => `*${c.nome}*`).join(' · ')}\nEscreve o nome mais completo pra eu saber qual é.`); return; }
+          const [idDestaque, cDestaque] = candidatosD[0];
+          if (jogD.classe === idDestaque || classesGuardadas(jogD).includes(idDestaque)) { await responder(`⭐ Você já tem ${cDestaque.emoji} *${cDestaque.nome}*! Escolhe uma mítica que você ainda não tem pro destaque.`); return; }
+          jogD.classeDestaque = idDestaque;
+          carimbarRpg(jogD); salvarRpgAgora();
+          const faltamD = PITY_CLASSE.miticoHard - jogD.pityMitico;
+          const tetoD = jogD.garantidoDestaque ? faltamD : faltamD + PITY_CLASSE.miticoHard;
+          await responder(`⭐ *DESTAQUE ESCOLHIDO:* ${cDestaque.emoji} *${cDestaque.nome}*\n\n${textoPityClasse(jogD)}\n\n👑 No pior caso ela vem em *${tetoD} rolê(s)* (${(tetoD * 25000).toLocaleString('pt-BR')} moedas) — ${jogD.garantidoDestaque ? 'seu garantido já tá ativo, sem 50/50' : 'mítico garantido em até ' + faltamD + ' rolê(s), 50/50 nela, e se perder o seguinte é garantido dela'}.`);
           return;
         }
         if (comando === 'rolarclasse') {
@@ -25088,14 +25167,22 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // Quem ja tem classe guardada ja rolou antes: nao ganha outro gratis.
           const roleGratis = !temClasseValida && !jogR.roleGratisClasseUsado && !classesGuardadas(jogR).length;
           const precoRoleta = roleGratis ? 0 : 25000;
-          if (precoRoleta && (jogR.moedas || 0) < precoRoleta) { await responder(`🪙 Faltam moedas! Rolar ${temClasseValida ? 'de novo' : 'outra vez (o grátis já foi usado)'} custa *${precoRoleta.toLocaleString('pt-BR')} moedas* e você tem *${(jogR.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
+          if (precoRoleta && (jogR.moedas || 0) < precoRoleta) { await responder(`🪙 Faltam moedas! Rolar ${temClasseValida ? 'de novo' : 'outra vez (o grátis já foi usado)'} custa *${precoRoleta.toLocaleString('pt-BR')} moedas* e você tem *${(jogR.moedas || 0).toLocaleString('pt-BR')}*.\n\n${textoPityClasse(jogR)}`); return; }
           if (roleGratis) jogR.roleGratisClasseUsado = true;
           if (precoRoleta) jogR.moedas -= precoRoleta;
-          const idR = rolarClasseAmaldicoada(eventoNatalAtivo());
+          const rolR = rolarClasseComPity(jogR, eventoNatalAtivo());
+          const idR = rolR.id;
           const cR = CLASSES_RPG[idR];
+          // Pity sincroniza na chave alt (número/LID) e carimba: a fusão
+          // pega o lado mais recente e o contador resetado não ressuscita.
+          if (jogRAlt && jogRAlt !== jogR) {
+            jogRAlt.pityMitico = jogR.pityMitico; jogRAlt.pityEpico = jogR.pityEpico;
+            jogRAlt.classeDestaque = jogR.classeDestaque; jogRAlt.garantidoDestaque = jogR.garantidoDestaque;
+          }
+          carimbarRpg(jogR);
           if (idR === jogR.classe) {
             salvarRpgAgora();
-            await responder(`🎲 Veio a MESMA classe que você já usa: ${cR.emoji} *${cR.nome}*! Nada mudou — o valor não volta.`);
+            await responder(`🎲 Veio a MESMA classe que você já usa: ${cR.emoji} *${cR.nome}*! Nada mudou — o valor não volta.\n\n${textoPityAposRole(rolR, jogR)}`);
             return;
           }
           // Um só objeto pra rolagem: registro do jogador + as 2 chaves do mapa
@@ -25108,7 +25195,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           rolagemClassePendente.set(chaveR, rolObjR);
           if (chaveRAlt && chaveRAlt !== chaveR) rolagemClassePendente.set(chaveRAlt, rolObjR);
           salvarRpgAgora(); // o desconto e a rolagem ficam salvos mesmo se não responder (nem se reiniciar)
-          await enviarBotoesEscolha(sock, chatId, msg, `🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}${cR.hab?.desc ? ` — ${cR.hab.desc}` : ''}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 30 min pra decidir — ou escreve ficar/jogar fora.`, [{ rotulo: '1 ✅ Ficar', valor: '1' }, { rotulo: '2 🗑️ Jogar fora', valor: '2' }], { donos: [remetente, remetenteAlt] });
+          await enviarBotoesEscolha(sock, chatId, msg, `🎲 *VOCÊ ROLOU!* 🎲\n\n${cR.emoji} *${cR.nome}* 〔${textoRaridade(cR.raridade)}〕${cR.natal ? ' 🎄 *CLASSE DE NATAL!* Só dava pra rolar ela até 25/12 — e é sua pra sempre se ficar!' : ''}\nHP ${cR.hp} | Mana ${cR.mana} | Ataque ${cR.ataque} | Defesa ${cR.defesa} | Crítico ${cR.critico}%\nHabilidade: ${cR.habilidade}${cR.hab?.desc ? ` — ${cR.hab.desc}` : ''}\n\n${textoPityAposRole(rolR, jogR)}\n\nQuer ficar com ela ou jogar fora?\n*1)* ✅ Ficar com ela\n*2)* 🗑️ Jogar fora\n\n💰 O valor já foi descontado e não volta. Você tem 30 min pra decidir — ou escreve ficar/jogar fora.`, [{ rotulo: '1 ✅ Ficar', valor: '1' }, { rotulo: '2 🗑️ Jogar fora', valor: '2' }], { donos: [remetente, remetenteAlt] });
           return;
         }
         if (comando === 'classe') {
@@ -31545,6 +31632,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🌌⭐ *PITY IGUAL GENSHIN NO #rolarclasse!* Acabou o "nunca garantido": mítico base *1%* até o rolê 73, *SOFT PITY* do rolê 74 (+6% por rolê — no 89 já são 97%!) e mítico *GARANTIDO no rolê 90* sem mítico! 🟣 Épico ou melhor garantido a cada *10 rolês*. E tem *DESTAQUE 50/50*: escolhe uma classe mítica com *#destaqueclasse <nome>* (Necromante? Accelerator? Carmilla?) — quando o mítico vier, 50% é ela; *perdeu o 50/50, o próximo mítico é GARANTIDO dela* 👑 Teto pra classe escolhida: *180 rolês* no pior caso. Vê seus contadores com *#pity* — eles ficam salvos pra sempre, não resetam no #atualizar 👻' },
           { data: '2026-12-16', texto: '🖤👑 *ESQUADRÃO DAS SOMBRAS DO NECROMANTE!* Agora boss derrotado entra *DE VERDADE* pro seu esquadrão: *#chefe*, chefões das *#ondas*, elite/final da *#masmorra*, elite/final/mimic da *#dupla*, *chefe mundial* e *#boss* — a coleção é *permanente* (vê tudo em *#esquadrao*), até *3 bosses ativos* lutam ao seu lado com dano próprio e *22% de chance* de usar a habilidade temática que tinham em vida (fogo, gelo, medo, dreno...)! Derrotar o mesmo boss de novo absorve *essência* (até x3) e fortalece aquela sombra. Troca os ativos com *#esquadrao ativar <nº/nome>* — *Ergam-se!* 👻' },
           { data: '2026-12-16', texto: '👥🏰 Agora são *4 DUNGEONS EM DUPLA POR DIA* por pessoa (eram 2)! O prêmio cai a cada uma — *100% na 1ª, 75% na 2ª, 50% na 3ª e 25% na 4ª* (moedas, Gold e chance de drop) — então dá pra jogar bem mais com o parceiro sem virar farm infinito. Quem já fez as 2 de hoje ganha as outras 2 na hora 👻' },
           { data: '2026-12-16', texto: '👥🏰🎲 Agora *VOCÊS ESCOLHEM a raridade da dungeon em dupla*! *#dupla @parceiro lendaria* (ou *epica*, *mitica*, *nivel 5*, só *5*) — sem escolher, continua *sorteada*. Raridade escolhida pede *nível médio da dupla* (Épica 20, Lendária 30, Mítica 40) e sair antes de zerar leva loot *proporcional às salas limpas*. Quem convidou pode trocar a raridade antes do parceiro aceitar 👻' },

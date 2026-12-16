@@ -322,6 +322,131 @@ export function rolarClasseAmaldicoada(natal = false) {
 }
 
 // ---------------------------------------------------------------------------
+// PITY estilo Genshin Impact no #rolarclasse (pedido do Lucas: "sistema
+// igual do genshin impact", depois de perguntar quantos rolês garantem o
+// Necromante — sem pity era 0,05%/rolê e NUNCA garantido).
+// Mapeamento: MÍTICO = 5★, ÉPICO+ = 4★, classe em DESTAQUE = featured.
+// - Mítico: base 1% até o rolê 73; SOFT PITY do rolê 74 em diante
+//   (+6 pontos percentuais por rolê: 74=7%, 75=13%, ..., 89=97%);
+//   HARD PITY no rolê 90 = mítico GARANTIDO. Esperado ~54 rolês/mítico
+//   (antes 100), teto 90 rolês = 2.250.000 moedas.
+// - Épico ou melhor: garantido a cada 10 rolês sem épico+ (o 10º força
+//   épico/lendário na proporção 10:4; mítico continua podendo vir e
+//   reseta os dois contadores, igual o 5★ resetar o pity de 4★).
+// - Destaque: o jogador ESCOLHE uma classe mítica (#destaqueclasse).
+//   Quando o mítico vem, é 50/50: metade vem a do destaque, metade vem
+//   outra mítica sorteada — e aí o PRÓXIMO mítico é GARANTIDO do destaque
+//   (igual perder o 50/50 no Genshin). Teto pra classe escolhida:
+//   180 rolês (90+90) = 4.500.000 moedas; esperado ~81 rolês.
+//   Trocar de destaque não apaga o garantido (carrega, igual banner novo).
+// - Contadores persistem no registro (pityMitico/pityEpico/
+//   classeDestaque/garantidoDestaque), sobrevivem a reinício/#atualizar
+//   e fundem número/LID pelo lado mais recente (index.js). Contam no
+//   rolê em si: ficar, jogar fora, expirar ou vir duplicada não devolve
+//   pity — igual pull gasto no Genshin.
+// - Destaque já possuído (em uso/guardada) ou de Natal fora da época fica
+//   INDISPONÍVEL naquele mítico: vem mítica sorteada e o garantido NÃO é
+//   consumido (não queima o garantido numa duplicada).
+export const PITY_CLASSE = {
+  miticoHard: 90, miticoSoftInicio: 74, miticoSoftPasso: 6,
+  epicoHard: 10, chanceDestaque: 50,
+};
+// Chance (%) de mítico no PRÓXIMO rolê, dado quantos rolês já foram
+// desde o último mítico (0 = acabou de vir um).
+export function chanceMiticoNoRole(pityMiticoAntes = 0) {
+  const antes = Math.max(0, Math.min(PITY_CLASSE.miticoHard - 1, Math.floor(Number(pityMiticoAntes) || 0)));
+  const role = antes + 1;
+  if (role >= PITY_CLASSE.miticoHard) return 100;
+  if (role >= PITY_CLASSE.miticoSoftInicio) return 1 + PITY_CLASSE.miticoSoftPasso * (role - (PITY_CLASSE.miticoSoftInicio - 1));
+  return 1;
+}
+export function normalizarPityClasse(jogador) {
+  if (!jogador || typeof jogador !== 'object') return jogador;
+  jogador.pityMitico = Math.max(0, Math.min(PITY_CLASSE.miticoHard - 1, Math.floor(Number(jogador.pityMitico) || 0)));
+  jogador.pityEpico = Math.max(0, Math.min(PITY_CLASSE.epicoHard - 1, Math.floor(Number(jogador.pityEpico) || 0)));
+  const destaque = idClasseRpg(jogador.classeDestaque);
+  jogador.classeDestaque = CLASSES_RPG[destaque]?.raridade === 'mitico' ? destaque : null;
+  jogador.garantidoDestaque = jogador.garantidoDestaque === true;
+  return jogador;
+}
+export function textoPityClasse(jogador) {
+  normalizarPityClasse(jogador);
+  const destaque = jogador.classeDestaque ? CLASSES_RPG[jogador.classeDestaque] : null;
+  const faltamMitico = PITY_CLASSE.miticoHard - jogador.pityMitico;
+  const linhas = [
+    `🌌 *Pity mítico:* ${jogador.pityMitico}/${PITY_CLASSE.miticoHard} — próximo rolê com ${chanceMiticoNoRole(jogador.pityMitico)}% de mítico${jogador.pityMitico + 1 >= PITY_CLASSE.miticoSoftInicio ? ' (SOFT PITY ativo! 🔥)' : ''}; garantido em no máximo ${faltamMitico} rolê(s)`,
+    `🟣 *Pity épico+:* ${jogador.pityEpico}/${PITY_CLASSE.epicoHard} — épico ou melhor garantido em no máximo ${PITY_CLASSE.epicoHard - jogador.pityEpico} rolê(s)`,
+    destaque
+      ? `⭐ *Destaque:* ${destaque.emoji} *${destaque.nome}* — ${jogador.garantidoDestaque ? 'o PRÓXIMO mítico é GARANTIDO dela! 👑' : '50/50 quando o mítico vier (perder = próximo mítico garantido dela)'}`
+      : '⭐ *Destaque:* nenhum — escolhe uma classe mítica com *#destaqueclasse <nome>* pra ter 50/50 nela (perder = próximo mítico garantido dela)',
+  ];
+  return linhas.join('\n');
+}
+// Rola UMA classe já aplicando e atualizando o pity do jogador (muta o
+// registro; quem chama salva). aleatorio injetável pra teste/simulação.
+export function rolarClasseComPity(jogador, natal = false, aleatorio = Math.random) {
+  normalizarPityClasse(jogador);
+  const pityMiticoAntes = jogador.pityMitico;
+  const pityEpicoAntes = jogador.pityEpico;
+  const chanceMitico = chanceMiticoNoRole(pityMiticoAntes);
+  const poolRaridade = (rar, excluirId = null) => Object.entries(CLASSES_RPG)
+    .filter(([id, c]) => c.raridade === rar && (natal || !c.natal) && id !== excluirId)
+    .map(([id]) => id);
+  const sortear = (pool) => pool[Math.min(pool.length - 1, Math.floor(aleatorio() * pool.length))];
+  const resultado = {
+    id: null, raridade: null, pityMiticoAntes, pityEpicoAntes, chanceMitico,
+    softPity: pityMiticoAntes + 1 >= PITY_CLASSE.miticoSoftInicio && pityMiticoAntes + 1 < PITY_CLASSE.miticoHard,
+    hardPity: pityMiticoAntes + 1 >= PITY_CLASSE.miticoHard,
+    forcouEpico: false, destaqueResultado: null,
+  };
+  if (aleatorio() * 100 < chanceMitico) {
+    // Veio MÍTICO (5★): reseta os dois pities e resolve o 50/50.
+    resultado.raridade = 'mitico';
+    const destaqueId = jogador.classeDestaque;
+    const destaque = destaqueId ? CLASSES_RPG[destaqueId] : null;
+    const jaTem = destaqueId && (idClasseRpg(jogador.classe) === destaqueId
+      || (Array.isArray(jogador.classesGuardadas) && jogador.classesGuardadas.map((id) => idClasseRpg(id)).includes(destaqueId)));
+    const destaqueValido = destaque && !jaTem && (natal || !destaque.natal);
+    if (destaqueValido && jogador.garantidoDestaque) {
+      resultado.id = destaqueId;
+      resultado.destaqueResultado = 'garantido';
+      jogador.garantidoDestaque = false;
+    } else if (destaqueValido && aleatorio() * 100 < PITY_CLASSE.chanceDestaque) {
+      resultado.id = destaqueId;
+      resultado.destaqueResultado = 'venceu-5050';
+    } else if (destaqueValido) {
+      resultado.id = sortear(poolRaridade('mitico', destaqueId));
+      resultado.destaqueResultado = 'perdeu-5050';
+      jogador.garantidoDestaque = true;
+    } else {
+      resultado.id = sortear(poolRaridade('mitico'));
+      resultado.destaqueResultado = destaqueId ? 'destaque-indisponivel' : 'sem-destaque';
+    }
+    jogador.pityMitico = 0;
+    jogador.pityEpico = 0;
+    return resultado;
+  }
+  // Não veio mítico: raridade entre as outras, proporcional às chances
+  // base (40/30/15/10/4) — ou épico+ forçado no 10º rolê sem épico+.
+  let rar;
+  if (pityEpicoAntes + 1 >= PITY_CLASSE.epicoHard) {
+    resultado.forcouEpico = true;
+    rar = aleatorio() * 14 < 10 ? 'epico' : 'lendario';
+  } else {
+    const naoMiticas = CHANCES_CLASSE.filter(([nome]) => nome !== 'mitico');
+    const total = naoMiticas.reduce((soma, [, chance]) => soma + chance, 0);
+    let r = aleatorio() * total;
+    rar = 'comum';
+    for (const [nome, chance] of naoMiticas) { if (r < chance) { rar = nome; break; } r -= chance; }
+  }
+  resultado.raridade = rar;
+  resultado.id = sortear(poolRaridade(rar));
+  jogador.pityMitico = pityMiticoAntes + 1;
+  jogador.pityEpico = (rar === 'epico' || rar === 'lendario') ? 0 : pityEpicoAntes + 1;
+  return resultado;
+}
+
+// ---------------------------------------------------------------------------
 // RAÇAS do RPG: a pessoa ESCOLHE quem ela é (demônio, vampiro, elfo...) e
 // EVOLUI a raça em 4 estágios — o último estágio é uma ENTIDADE ÚNICA com
 // nome próprio (Fenrir, Drácula, Lúcifer, Bahamut...); só Demônio (Rei
@@ -1042,6 +1167,7 @@ export function novoJogadorRpg(aleatorio = Math.random) {
     casadoCom: null, pedidoCasamentoDe: null,
     relacionamento: null, pedidoNamoroDe: null, antiRouboAte: 0,
     classe: null, profissao: null, hpAtual: null, manaAtual: null,
+    pityMitico: 0, pityEpico: 0, classeDestaque: null, garantidoDestaque: false,
     raca: racaNascimento, racaNascimento, racaNascimentoPendente: true, racaEstagio: 1, trocasRaca: 0,
     equipamentos: { arma: null, armadura: null, acessorio: null },
     arcanas: [], arcanasEquipadas: [],
@@ -1113,6 +1239,7 @@ export function jogadorRpg(dados, jid) {
       .filter((id) => CLASSES_RPG[id] && id !== j.classe && !vistasGuardadas.has(id) && vistasGuardadas.add(id));
   }
   if (j.rolagemPendente && ALIAS_CLASSE_RPG[j.rolagemPendente.id]) j.rolagemPendente.id = ALIAS_CLASSE_RPG[j.rolagemPendente.id];
+  normalizarPityClasse(j);
   if (!Array.isArray(j.arcanas)) j.arcanas = [];
   j.arcanas = [...new Set(j.arcanas.filter((id) => ARCANAS_RPG[id]))];
   j.arcanasEquipadas = arcanasAtivasRpg(j).filter((id) => j.arcanas.includes(id));
@@ -1362,6 +1489,7 @@ export function textoPersonagemRpg(jogador, jid) {
     ...((jogador.anomaliaLoja?.exclusivos || []).includes('dragao') ? ['┃ 🐉 *DOMADOR DE DRAGÃO* — um dos 3 donos do Dragão Sombrio'] : []),
     ...Object.entries(jogador.anomaliaCopias || {}).filter(([, n]) => n === 1).map(([id]) => `┃ 🥇 *PRIMEIRA CÓPIA DO MUNDO* — ${{ 'coroa-rei': 'Coroa do Rei Amaldiçoado', lamina: 'Lâmina da Entidade', dragao: 'Dragão Sombrio', abobora: 'Abóbora de Ouro', coracao: 'Coração Amaldiçoado', pedra: 'Pedra da Lua Negra', vela: 'Vela Eterna', cristal: 'Cristal Sombrio', carta: 'Carta Amaldiçoada', 'vela-negra': 'Vela Negra', 'olho-gato': 'Olho de Gato' }[id] || id} (#1)`),
     `┃ ${classe ? `${classe.emoji} Classe: ${classe.nome}` : '❔ Classe: use !classes'}`,
+    `┃ 🌌 Pity: mítico ${Math.max(0, Math.min(89, Math.floor(Number(jogador.pityMitico) || 0)))}/90 · épico+ ${Math.max(0, Math.min(9, Math.floor(Number(jogador.pityEpico) || 0)))}/10${jogador.classeDestaque && CLASSES_RPG[jogador.classeDestaque] ? ` · ⭐ destaque ${CLASSES_RPG[jogador.classeDestaque].nome}${jogador.garantidoDestaque ? ' (GARANTIDO no próximo mítico!)' : ' (50/50)'}` : ''}`,
     ...(classe?.hab ? [`┃ ✨ Habilidade: ${classe.habilidade} — ${classe.hab.desc}`] : []),
     `┃ ${racaJog.raca.emoji} Raça: ${racaJog.nomeEstagio} (estágio ${racaJog.estagio}/4)`,
     `┃ 🧬 Bônus da raça: ${textoBonusRaca(racaJog.raca, racaJog.mult)}`,
@@ -1399,6 +1527,8 @@ export function textoClassesRpg(natal = false) {
     'Só dá pra conseguir rolando: *!rolarclasse*',
     '🎲 Primeiro rolê é *GRÁTIS* (uma vez só, mesmo se jogar fora)! Depois: 25.000 moedas por rolê.',
     'Chances: ⚪ Comum 40% · 🟢 Incomum 30% · 🔵 Raro 15% · 🟣 Épico 10% · 🟡 Lendário 4% · 🌌 Mítico 1%',
+    '🌌 *PITY igual Genshin:* mítico base 1%, *soft pity* do rolê 74 (+6% por rolê) e *GARANTIDO no rolê 90* sem mítico! 🟣 Épico ou melhor garantido a cada 10 rolês.',
+    '⭐ *Destaque 50/50:* escolhe uma classe mítica com *#destaqueclasse <nome>* — quando o mítico vier, 50% é ela; se perder, o *próximo mítico é GARANTIDO dela* (teto: 180 rolês). Vê seu pity com *#pity*.',
     '',
   ];
   if (natal) linhas.push('🎄 *CLASSES DE NATAL!* 🎄 — dá pra rolar elas só até 25/12! Quem rolou, fica com ela pra sempre.', '');
