@@ -17392,6 +17392,40 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
  * quando não é um comando — nesse caso o bot ignora a mensagem
  * em silêncio, sem responder "comando desconhecido" no meio da conversa.
  */
+// Mãe chamando de "filha" no grupo (pedido do Lucas 2026-12-16): a
+// subdona chama a Sants de filha e ela responde mesmo sem marcar,
+// citar ou falar o nome dela — igual filha de verdade ouvindo a mãe.
+// Só o VOCATIVO vale ("filha", "oi filha", "minha filha, vem cá",
+// "vem cá, filha", "tá de castigo, filha!"); falar DA filha de outro
+// ("filha da puta", "filha dela", "sua filha") não chama. Quem pode
+// disparar é decidido fora daqui: SÓ a subdona reconhecida por
+// número+LID — membro comum falando "filha" nunca acorda a Sants.
+function maeChamouDeFilha(texto) {
+  const t = String(texto || '')
+    .replace(/@\d{5,20}\b/g, ' ')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!t) return false;
+  // "filha da puta/mãe", "filha dela/dele": xingamento ou descrição,
+  // não é a mãe chamando ela.
+  if (/^(?:minha\s+)?filh(?:a+|inha+)\s+(?:da|do|de|dela|dele)\b/.test(t)) return false;
+  const FILHA = '(?:minha\\s+)?filh(?:a+|inha+)';
+  // No começo: "filha", "filha vem cá", "oi filha", "minha filha..."
+  if (new RegExp(`^(?:(?:oi|ola|oie|ei|eai|opa|o)\\s+)?${FILHA}(?=$|[^\\p{L}])`, 'u').test(t)) return true;
+  // Vocativo depois de vírgula: "vem cá, filha, olha isso"
+  if (new RegExp(`,\\s*${FILHA}(?=$|[^\\p{L}])`, 'u').test(t)) return true;
+  // Saudação no meio: "... oi filha, vem ver"
+  if (new RegExp(`\\b(?:oi|ola|ei|eai|o)\\s+${FILHA}(?=$|[^\\p{L}])`, 'u').test(t)) return true;
+  // Vocativo no fim: "vem cá filha", "tá de castigo filha!"
+  // ("sua/tua filha" é a filha de outra pessoa; "ela é filha" descreve)
+  if (new RegExp(`(?<!\\b(?:sua|tua)\\s)${FILHA}\\s*[.!?…]*$`, 'u').test(t)
+    && !/\b(?:e|era|foi)\s+(?:a\s+)?filh(?:a+|inha+)\s*[.!?…]*$/.test(t)) return true;
+  return false;
+}
+
 function interpretarComando(texto) {
   if (!texto) return null;
   const prefixoUsado = texto.startsWith(PREFIXO) ? PREFIXO : (Array.isArray(CONFIG.multiprefix) ? CONFIG.multiprefix.find((pf) => texto.startsWith(pf)) : null);
@@ -22670,12 +22704,27 @@ async function iniciar() {
     // Conversa com IA: no privado ela responde; no grupo, só quando é
     // marcada, respondida ou chamada pelo nome. Comando sempre tem
     // prioridade, e o modo só dono / !ia off continuam valendo.
+    // Exceção de família: a MÃE (subdona, reconhecida por número+LID)
+    // chamando de "filha" no grupo também acorda ela, mesmo sem
+    // marcar — só ela, nunca membro comum nem o dono por esse gatilho.
+    // Se a mãe marcou ou citou OUTRA pessoa, o "filha" é pra aquela
+    // pessoa, não pra Sants: o gatilho não vale.
     if (!interpretado && texto) {
       const ctx = contextoDaMensagem(msg);
       const idsBot = [sock.user?.id, sock.user?.lid].filter(Boolean);
       const mencionadoBot = (ctx?.mentionedJid || []).some((jid) => idsBot.some((id) => mesmoJid(jid, id)));
       const respondeuBot = !!ctx?.participant && idsBot.some((id) => mesmoJid(ctx.participant, id));
-      const chamada = detectarChamadaIA({ texto, ehGrupo: ehGrupoMsg, mencionadoBot, respondeuBot });
+      const souSubdona = souDonoOuSub && !souDono;
+      const marcouOutraPessoa = (ctx?.mentionedJid || []).some((jid) => !idsBot.some((id) => mesmoJid(jid, id)));
+      const citouOutraPessoa = !!ctx?.participant && !respondeuBot;
+      const maeChamouFilha = ehGrupoMsg && souSubdona && !marcouOutraPessoa && !citouOutraPessoa
+        && maeChamouDeFilha(texto);
+      const chamadaNome = detectarChamadaIA({ texto, ehGrupo: ehGrupoMsg, mencionadoBot, respondeuBot });
+      const chamada = chamadaNome.chamar
+        ? chamadaNome
+        : maeChamouFilha
+          ? { chamar: true, textoLimpo: texto.trim() }
+          : chamadaNome;
       const iaLigada = !ehGrupoMsg || configGrupo(chatId).ia !== false;
       let respeitaModoDono = !(ehGrupoMsg && configGrupo(chatId).soDono && !souDono);
       if (respeitaModoDono && ehGrupoMsg && configGrupo(chatId).soAdm && !souDonoOuSub) {
@@ -22690,9 +22739,11 @@ async function iniciar() {
         const citada = textoDaMensagemCitada(msg);
         const textoParaIA = pedidoVigiar && !chamada.chamar
           ? texto
-          : citada && !respondeuBot
-            ? `[Mensagem citada: ${citada.slice(0, 500)}]\n${chamada.textoLimpo}`
-            : chamada.textoLimpo;
+          : maeChamouFilha && !chamadaNome.chamar
+            ? `[Sua mãe te chamou de filha no grupo, sem te marcar — ela tá falando com você, Sants, igual mãe chamando a filha. Responda como filha, chamando ela de mãe/mãezinha/mainha (variando), e atenda o que ela pediu ou perguntou; se ela só chamou, responda que tá aqui e pergunte o que foi, sem frase pronta repetida.]\n${chamada.textoLimpo}`
+            : citada && !respondeuBot
+              ? `[Mensagem citada: ${citada.slice(0, 500)}]\n${chamada.textoLimpo}`
+              : chamada.textoLimpo;
         await conversarComIA({
           sock,
           msg,
@@ -31998,6 +32049,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '💕👻 *MÃE CHAMOU, FILHA RESPONDE!* Agora, quando a mãe (a subdona) chamar a Sants de *filha* no grupo — *"filha, vem cá"*, *"oi filha"*, *"tá de castigo, filha!"* — ela responde na hora como filha, *mesmo sem marcar* ela nem falar o nome dela! Só vale pra mãe de verdade, reconhecida pelo número: membro comum falando "filha" não acorda ela 🏮' },
           { data: '2026-12-16', texto: '🎯👻 *O OBJETIVO BOBO DA SANTS AGORA É DE VERDADE!* Antes era só fala — agora ela *cumpre e entrega* todo dia: se o objetivo é escrever uma coisinha fofa pra mãe, a coisinha *chega no PV da mãe*; piada, desenho (com imagem!), palavra nova, música descoberta, travessura e lembrete de água vão *pro grupo*; segredinho fica *guardado no diário dela* de verdade. O *#vidasants* mostra se já cumpriu e que horas — e se o mestre ou a mãe cobrarem (*"cadê?"*), ela cumpre *na hora*, sem inventar que já fez 🏮' },
           { data: '2026-12-16', texto: '🎲✨ *BOTÃO PRA ROLETAR DE NOVO!* Jogou a classe fora no #rolarclasse (ou veio a mesma que você já usa)? Agora aparece o botão *🎲 Rolar de novo 25k* — toca nele e rola outra vez sem digitar o comando de novo! O preço tá no botão pra ninguém gastar sem ver 👻' },
           { data: '2026-12-16', texto: '🖤💥 *HABILIDADE DO ESQUADRÃO MAIS FREQUENTE!* A habilidade temática dos bosses capturados do Necromante subiu de *22% pra 30% de proc por rodada* — um deles age por vez (fogo, gelo, medo, dreno, escudo...), mas agora aparece bem mais na luta! *Ergam-se!* 👻' },
