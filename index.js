@@ -13494,7 +13494,7 @@ function textoMissoesGuerreiros(cla, cargo) {
 // recrutamento — a escala aqui é só entre os terrores cósmicos.
 function gemasPerigoHall(h) {
   if (h.god) return '👑◆◆◆◆◆';
-  const cheias = h.perigo >= 1.58 ? 5 : h.perigo >= 1.51 ? 4 : h.perigo >= 1.47 ? 3 : 2;
+  const cheias = h.perigo >= 1.92 ? 5 : h.perigo >= 1.83 ? 4 : h.perigo >= 1.75 ? 3 : 2;
   return `${'◆'.repeat(cheias)}${'◇'.repeat(5 - cheias)}`;
 }
 // ===== Hall da Fama — Terror Cósmico ÔMEGA + GOD =====
@@ -13504,16 +13504,16 @@ function gemasPerigoHall(h) {
 // Ômega luta acima do seu nível; o GOD final (Xalthuun) é o teto.
 // Pódio: só os 3 melhores jogadores (pontos de Hall) entram.
 const HALL_FAMA_OMEGA = [
-  { nome: '🪞 Vharune, a Rainha dos Espelhos Partidos', nivel: 14, perigo: 1.45, estilo: 'cada reflexo seu luta do lado dela', titulo: '🪞 Matador da Rainha dos Espelhos', amaldicoado: true, semFuga: true, camara: '🪞 Câmara dos Reflexos que Odeiam', selo: 'Selo do Vidro Vivo', lore: 'Ela mora atrás de todo espelho que já mostrou alguém chorando. Quem entra vê mil versões suas — e todas torcem contra você.', fraseEntrada: 'Olha pra mim, mortal. Seus reflexos já escolheram o meu lado.', fraseDerrota: 'Meus espelhos... rachando? Então você se olhou sem medo.', fraseVitoria: 'Volta pro seu mundo. Aqui, até seu reflexo te abandona.', fraseFuga: 'Corre. Seu reflexo fica comigo.', ficha: { raca: 'Soberana do Lado de Dentro do Vidro', classe: 'Terror Ômega do Reflexo', elemento: '🪞 Espelho Partido', arma: '🪞 Lâminas de Reflexo Roubado', armadura: '🖤 Vestido de Mil Cacos Vivos', habilidade: 'Seu Reflexo Te Odeia', efeito: 'escudo', poder: 'Palácio onde Ninguém Sai Inteiro', fraqueza: 'olhar pra ela sem se olhar' } },
-  { nome: '🕯️ Sesshvara, o Coletor de Últimos Suspiros', nivel: 14, perigo: 1.47, estilo: 'apaga uma vela pra cada fôlego seu', titulo: '🕯️ Matador do Coletor de Suspiros', amaldicoado: true, semFuga: true, camara: '🕯️ Câmara das Velas Apagadas', selo: 'Selo do Último Fôlego', lore: 'Cada vela acesa é o último suspiro de alguém que ele guardou. A sua já tá acesa — ele só espera o vento.', fraseEntrada: 'Respira devagar, mortal. Quero ouvir qual vai ser o último.', fraseDerrota: 'Minha vela... apagou antes da sua? Impossível.', fraseVitoria: 'Sua vela continua acesa por misericórdia. Não confunde com vitória.', fraseFuga: 'Foge com o ar que te resta. Eu guardo o resto.', ficha: { raca: 'Ceifador de Fôlegos Finais', classe: 'Terror Ômega do Último Ar', elemento: '🕯️ Chama que Apaga', arma: '🕯️ Sopro que Rouba o Ar', armadura: '🖤 Manto de Cera de Velório', habilidade: 'Contagem dos Suspiros', efeito: 'dreno', poder: 'A Última Vela do Mundo', fraqueza: 'respirar por outra pessoa' } },
-  { nome: '🌑 Kharvessa, a Fome que Anda Entre Estrelas', nivel: 14, perigo: 1.47, estilo: 'mastiga constelações e ainda tá com fome', titulo: '🌑 Matador da Fome Entre Estrelas', amaldicoado: true, semFuga: true, camara: '🌑 Câmara da Fome Entre Estrelas', selo: 'Selo da Boca Cósmica', lore: 'Entre uma estrela e outra existe uma boca. Ela já mastigou constelações inteiras e continua olhando pra você como sobremesa.', fraseEntrada: 'Você trouxe esperança? Ótimo. É a única coisa que eu ainda não digeri.', fraseDerrota: 'Essa fome... finalmente encontrou algo maior que ela.', fraseVitoria: 'Você é pequeno demais pra ser refeição. Volta maior.', fraseFuga: 'Corre, petisco. A fome sabe esperar.', ficha: { raca: 'Boca do Vazio Interestelar', classe: 'Terror Ômega da Fome', elemento: '🌑 Fome Cósmica', arma: '🌑 Dentes do Tamanho de Luas', armadura: '🖤 Pele de Noite sem Estrelas', habilidade: 'Mordida que Não Fecha', efeito: 'dot', poder: 'Banquete das Constelações', fraqueza: 'oferecer algo que ela não consegue digerir: esperança' } },
-  { nome: '⚙️ Orrun-Kai, o Relógio que Mastiga Séculos', nivel: 14, perigo: 1.49, estilo: 'cada tique dele apaga um ano seu', titulo: '⚙️ Matador do Relógio de Séculos', amaldicoado: true, semFuga: true, camara: '⚙️ Câmara dos Séculos Mastigados', selo: 'Selo da Hora Roubada', lore: 'Os ponteiros dele não marcam horas: mastigam anos. Cada tique apaga um pedaço de quem ousa ficar.', fraseEntrada: 'Tique. Um ano seu se foi. Quer continuar contando?', fraseDerrota: 'Meu relógio... parou num segundo seu? Que segundo foi esse?', fraseVitoria: 'Você envelheceu lutando comigo. Eu continuo eterno.', fraseFuga: 'Foge antes do próximo tique, mortal.', ficha: { raca: 'Máquina-Deus do Tempo Roubado', classe: 'Terror Ômega do Tempo', elemento: '⚙️ Tempo Mastigado', arma: '⚙️ Ponteiros que Cortam Anos', armadura: '🖤 Carcaça de Engrenagens Vivas', habilidade: 'Tique que Envelhece', efeito: 'atordoar', poder: 'A Hora que Nunca Chega', fraqueza: 'um segundo vivido de verdade' } },
-  { nome: '🩸 Vesskara, a Mãe das Marés de Sangue', nivel: 14, perigo: 1.49, estilo: 'o mar inteiro sobe quando ela chama', titulo: '🩸 Matador da Mãe das Marés', amaldicoado: true, semFuga: true, camara: '🩸 Câmara das Marés de Sangue', selo: 'Selo da Mãe Vermelha', lore: 'O mar dela não tem água: tem tudo que já sangrou. Quando ela chama, a maré sobe até dentro do seu peito.', fraseEntrada: 'Vem, filho. A maré reconhece o sangue que corre em você.', fraseDerrota: 'Minha maré... recuou pra você? Mãe nenhuma faz isso.', fraseVitoria: 'O mar te devolveu vivo. Não agradece: foi desprezo.', fraseFuga: 'Nada pra longe, querido. A maré sempre volta.', ficha: { raca: 'Matriarca do Oceano Vermelho', classe: 'Terror Ômega das Marés', elemento: '🩸 Maré de Sangue', arma: '🩸 Ondas que Afogam em Pé', armadura: '🐚 Conchas de Corações Afogados', habilidade: 'Maré que Cura a Mãe', efeito: 'cura', poder: 'Dilúvio Vermelho', fraqueza: 'terra onde ninguém nunca chorou' } },
-  { nome: '🌀 Threnodax, o Coro das Gargantas Vazias', nivel: 14, perigo: 1.51, estilo: 'mil vozes cantando a sua derrota antes dela acontecer', titulo: '🌀 Matador do Coro Vazio', amaldicoado: true, semFuga: true, camara: '🌀 Câmara do Coro Vazio', selo: 'Selo da Última Música', lore: 'Mil gargantas sem corpo cantam no escuro. A música sempre termina igual: com o nome de quem entrou.', fraseEntrada: 'Escuta, mortal. O coro já tá cantando a sua derrota.', fraseDerrota: 'Essa nota... não tava na minha música. Você desafinou o fim.', fraseVitoria: 'O coro te poupa hoje pra cantar você amanhã.', fraseFuga: 'Corre do refrão, mortal. Ele sabe seu nome.', ficha: { raca: 'Coro de Gargantas sem Corpo', classe: 'Terror Ômega do Canto', elemento: '🌀 Canto do Fim', arma: '🌀 Nota que Quebra Ossos', armadura: '🖤 Véu de Ecos Presos', habilidade: 'Refrão da Sua Queda', efeito: 'enfraquecer', poder: 'A Última Música do Universo', fraqueza: 'cantar outra coisa por cima' } },
-  { nome: '❄️ Isverune, a Viúva do Zero Absoluto', nivel: 14, perigo: 1.51, estilo: 'onde ela pisa, até o fogo congela de medo', titulo: '❄️ Matador da Viúva do Zero', amaldicoado: true, semFuga: true, camara: '❄️ Câmara do Zero Absoluto', selo: 'Selo da Viúva Eterna', lore: 'Ela perdeu o amor antes do universo esfriar — e esfriou o universo junto. Onde ela pisa, até o fogo desiste.', fraseEntrada: 'Chega perto, mortal. Meu luto adora companhia gelada.', fraseDerrota: 'Esse calor... era lembrança? Você me fez lembrar dele.', fraseVitoria: 'Congela lá fora, então. Meu inverno não precisa de você.', fraseFuga: 'Foge pro calor, mortal. Aqui só mora o luto.', ficha: { raca: 'Viúva do Frio que Mata Estrelas', classe: 'Terror Ômega do Zero', elemento: '❄️ Zero Absoluto', arma: '❄️ Luto que Congela o Sangue', armadura: '🧊 Véu de Gelo Eterno', habilidade: 'Abraço da Viúva', efeito: 'dano', poder: 'Inverno que Apaga o Sol', fraqueza: 'lembrança quente de quem ela perdeu' } },
-  { nome: '🔆 Solmarrath, o Sol que Nasceu Morto', nivel: 14, perigo: 1.53, estilo: 'brilha sem aquecer e cega sem iluminar', titulo: '🔆 Matador do Sol Morto', amaldicoado: true, semFuga: true, camara: '🔆 Câmara do Sol Morto', selo: 'Selo do Amanhecer Gelado', lore: 'Ele nasceu estrela e morreu no parto. Brilha sem aquecer, cega sem iluminar — um meio-dia eterno e gelado.', fraseEntrada: 'Olha pro meu amanhecer, mortal. É o último que você vê.', fraseDerrota: 'Minha luz... apagou pra alguém? Então anoiteceu de verdade.', fraseVitoria: 'Você sobreviveu ao meio-dia. A noite não vai te salvar sempre.', fraseFuga: 'Corre pra sombra, mortal. Minha luz alcança tudo.', ficha: { raca: 'Estrela Natimorta', classe: 'Terror Ômega da Luz Morta', elemento: '🔆 Luz sem Calor', arma: '🔆 Raios que Apagam Sombras e Donos', armadura: '🖤 Coroa de Eclipse Permanente', habilidade: 'Amanhecer que Mata', efeito: 'critico', poder: 'Meio-Dia Eterno e Gelado', fraqueza: 'noite de verdade, sem lua' } },
-  { nome: '🗝️ Umbraveth, o Porteiro do Lado de Fora', nivel: 15, perigo: 1.58, estilo: 'guarda a porta que ninguém devia abrir — e tá abrindo', titulo: '🗝️ Matador do Porteiro do Fora', amaldicoado: true, semFuga: true, camara: '🗝️ Câmara da Última Porta', selo: 'Selo do Lado de Fora', lore: 'Atrás dele existe uma porta que nunca devia abrir. Ele guarda a chave — e a porta tá rangendo sozinha.', fraseEntrada: 'Bateu na porta errada, mortal. Agora ela sabe que você existe.', fraseDerrota: 'A chave... caiu da minha mão? Então a porta escolheu você.', fraseVitoria: 'Você não passou. A porta continua fechada — por enquanto.', fraseFuga: 'Foge, mortal. Quem corre da porta ainda ouve ela ranger.', ficha: { raca: 'Guardião da Última Porta', classe: 'Terror Ômega da Porta', elemento: '🗝️ Lado de Fora', arma: '🗝️ Chave que Tranca Almas', armadura: '🚪 Porta Viva nas Costas', habilidade: 'A Porta Range', efeito: 'atordoar', poder: 'Abrir o Lado de Fora', fraqueza: 'bater na porta e esperar ser convidado' } },
-  { nome: '🌌 Xalthuun, o Silêncio Antes do Primeiro Som', nivel: 16, perigo: 1.8, god: true, estilo: 'existia antes do universo — e vai existir depois dele', titulo: '👑 GODSLAYER — Matador de Xalthuun', amaldicoado: true, semFuga: true, camara: '🌌 Câmara do Silêncio Primordial', selo: 'Selo 👑 GOD — Antes do Primeiro Som', lore: 'Antes do primeiro som, ele já existia. Depois do último, ele continua. Entrar aqui é desafiar o silêncio que criou tudo.', fraseEntrada: '...', fraseDerrota: 'Então foi assim que o silêncio quebrou: com coragem.', fraseVitoria: 'O universo continua. Você, por pouco.', fraseFuga: 'Até fugindo, você faz barulho demais pra ele.', ficha: { raca: 'GOD — O Silêncio Primordial', classe: '👑 GOD', elemento: '🌌 Silêncio Absoluto', arma: '🌌 Ausência que Apaga Existência', armadura: '🖤 Nada Vestido de Coroa', habilidade: 'O Som que Nunca Foi', efeito: 'critico', poder: 'Silenciar o Universo', fraqueza: 'primeira palavra dita por amor' } },
+  { nome: '🪞 Vharune, a Rainha dos Espelhos Partidos', nivel: 14, perigo: 1.68, estilo: 'cada reflexo seu luta do lado dela', titulo: '🪞 Matador da Rainha dos Espelhos', amaldicoado: true, semFuga: true, camara: '🪞 Câmara dos Reflexos que Odeiam', selo: 'Selo do Vidro Vivo', lore: 'Ela mora atrás de todo espelho que já mostrou alguém chorando. Quem entra vê mil versões suas — e todas torcem contra você.', fraseEntrada: 'Olha pra mim, mortal. Seus reflexos já escolheram o meu lado.', fraseDerrota: 'Meus espelhos... rachando? Então você se olhou sem medo.', fraseVitoria: 'Volta pro seu mundo. Aqui, até seu reflexo te abandona.', fraseFuga: 'Corre. Seu reflexo fica comigo.', ficha: { raca: 'Soberana do Lado de Dentro do Vidro', classe: 'Terror Ômega do Reflexo', elemento: '🪞 Espelho Partido', arma: '🪞 Lâminas de Reflexo Roubado', armadura: '🖤 Vestido de Mil Cacos Vivos', habilidade: 'Seu Reflexo Te Odeia', efeito: 'escudo', poder: 'Palácio onde Ninguém Sai Inteiro', fraqueza: 'olhar pra ela sem se olhar', mecanica: 'espelho', mecanicaDesc: 'rouba seu escudo/reflexão: dano verdadeiro de 8% do seu HP máximo + escudo de 10% do HP dele; por 2 rodadas sua reflexão bate em VOCÊ' } },
+  { nome: '🕯️ Sesshvara, o Coletor de Últimos Suspiros', nivel: 14, perigo: 1.71, estilo: 'apaga uma vela pra cada fôlego seu', titulo: '🕯️ Matador do Coletor de Suspiros', amaldicoado: true, semFuga: true, camara: '🕯️ Câmara das Velas Apagadas', selo: 'Selo do Último Fôlego', lore: 'Cada vela acesa é o último suspiro de alguém que ele guardou. A sua já tá acesa — ele só espera o vento.', fraseEntrada: 'Respira devagar, mortal. Quero ouvir qual vai ser o último.', fraseDerrota: 'Minha vela... apagou antes da sua? Impossível.', fraseVitoria: 'Sua vela continua acesa por misericórdia. Não confunde com vitória.', fraseFuga: 'Foge com o ar que te resta. Eu guardo o resto.', ficha: { raca: 'Ceifador de Fôlegos Finais', classe: 'Terror Ômega do Último Ar', elemento: '🕯️ Chama que Apaga', arma: '🕯️ Sopro que Rouba o Ar', armadura: '🖤 Manto de Cera de Velório', habilidade: 'Contagem dos Suspiros', efeito: 'dreno', poder: 'A Última Vela do Mundo', fraqueza: 'respirar por outra pessoa', mecanica: 'suspiro', mecanicaDesc: 'drena 7% do seu HP máximo como dano verdadeiro, se cura 6% e apaga 25% da sua mana máxima' } },
+  { nome: '🌑 Kharvessa, a Fome que Anda Entre Estrelas', nivel: 14, perigo: 1.71, estilo: 'mastiga constelações e ainda tá com fome', titulo: '🌑 Matador da Fome Entre Estrelas', amaldicoado: true, semFuga: true, camara: '🌑 Câmara da Fome Entre Estrelas', selo: 'Selo da Boca Cósmica', lore: 'Entre uma estrela e outra existe uma boca. Ela já mastigou constelações inteiras e continua olhando pra você como sobremesa.', fraseEntrada: 'Você trouxe esperança? Ótimo. É a única coisa que eu ainda não digeri.', fraseDerrota: 'Essa fome... finalmente encontrou algo maior que ela.', fraseVitoria: 'Você é pequeno demais pra ser refeição. Volta maior.', fraseFuga: 'Corre, petisco. A fome sabe esperar.', ficha: { raca: 'Boca do Vazio Interestelar', classe: 'Terror Ômega da Fome', elemento: '🌑 Fome Cósmica', arma: '🌑 Dentes do Tamanho de Luas', armadura: '🖤 Pele de Noite sem Estrelas', habilidade: 'Mordida que Não Fecha', efeito: 'dot', poder: 'Banquete das Constelações', fraqueza: 'oferecer algo que ela não consegue digerir: esperança', mecanica: 'fome', mecanicaDesc: 'mordida verdadeira de 6% do seu HP máximo + maldição de 3%/rodada e anti-cura de 65% por 2 rodadas' } },
+  { nome: '⚙️ Orrun-Kai, o Relógio que Mastiga Séculos', nivel: 14, perigo: 1.75, estilo: 'cada tique dele apaga um ano seu', titulo: '⚙️ Matador do Relógio de Séculos', amaldicoado: true, semFuga: true, camara: '⚙️ Câmara dos Séculos Mastigados', selo: 'Selo da Hora Roubada', lore: 'Os ponteiros dele não marcam horas: mastigam anos. Cada tique apaga um pedaço de quem ousa ficar.', fraseEntrada: 'Tique. Um ano seu se foi. Quer continuar contando?', fraseDerrota: 'Meu relógio... parou num segundo seu? Que segundo foi esse?', fraseVitoria: 'Você envelheceu lutando comigo. Eu continuo eterno.', fraseFuga: 'Foge antes do próximo tique, mortal.', ficha: { raca: 'Máquina-Deus do Tempo Roubado', classe: 'Terror Ômega do Tempo', elemento: '⚙️ Tempo Mastigado', arma: '⚙️ Ponteiros que Cortam Anos', armadura: '🖤 Carcaça de Engrenagens Vivas', habilidade: 'Tique que Envelhece', efeito: 'atordoar', poder: 'A Hora que Nunca Chega', fraqueza: 'um segundo vivido de verdade', mecanica: 'relogio', mecanicaDesc: 'rebobina a luta: se cura 9%, te atordoa, enfraquece seu dano e rouba 15% da sua mana máxima' } },
+  { nome: '🩸 Vesskara, a Mãe das Marés de Sangue', nivel: 14, perigo: 1.75, estilo: 'o mar inteiro sobe quando ela chama', titulo: '🩸 Matador da Mãe das Marés', amaldicoado: true, semFuga: true, camara: '🩸 Câmara das Marés de Sangue', selo: 'Selo da Mãe Vermelha', lore: 'O mar dela não tem água: tem tudo que já sangrou. Quando ela chama, a maré sobe até dentro do seu peito.', fraseEntrada: 'Vem, filho. A maré reconhece o sangue que corre em você.', fraseDerrota: 'Minha maré... recuou pra você? Mãe nenhuma faz isso.', fraseVitoria: 'O mar te devolveu vivo. Não agradece: foi desprezo.', fraseFuga: 'Nada pra longe, querido. A maré sempre volta.', ficha: { raca: 'Matriarca do Oceano Vermelho', classe: 'Terror Ômega das Marés', elemento: '🩸 Maré de Sangue', arma: '🩸 Ondas que Afogam em Pé', armadura: '🐚 Conchas de Corações Afogados', habilidade: 'Maré que Cura a Mãe', efeito: 'cura', poder: 'Dilúvio Vermelho', fraqueza: 'terra onde ninguém nunca chorou', mecanica: 'mare', mecanicaDesc: 'maré verdadeira de 5% do seu HP máximo que sobe a cada rodada (até +5%) e cura ela em 5%' } },
+  { nome: '🌀 Threnodax, o Coro das Gargantas Vazias', nivel: 14, perigo: 1.79, estilo: 'mil vozes cantando a sua derrota antes dela acontecer', titulo: '🌀 Matador do Coro Vazio', amaldicoado: true, semFuga: true, camara: '🌀 Câmara do Coro Vazio', selo: 'Selo da Última Música', lore: 'Mil gargantas sem corpo cantam no escuro. A música sempre termina igual: com o nome de quem entrou.', fraseEntrada: 'Escuta, mortal. O coro já tá cantando a sua derrota.', fraseDerrota: 'Essa nota... não tava na minha música. Você desafinou o fim.', fraseVitoria: 'O coro te poupa hoje pra cantar você amanhã.', fraseFuga: 'Corre do refrão, mortal. Ele sabe seu nome.', ficha: { raca: 'Coro de Gargantas sem Corpo', classe: 'Terror Ômega do Canto', elemento: '🌀 Canto do Fim', arma: '🌀 Nota que Quebra Ossos', armadura: '🖤 Véu de Ecos Presos', habilidade: 'Refrão da Sua Queda', efeito: 'enfraquecer', poder: 'A Última Música do Universo', fraqueza: 'cantar outra coisa por cima', mecanica: 'coro', mecanicaDesc: 'dano verdadeiro de 4% do seu HP máximo e SILENCIA sua habilidade de classe na próxima rodada' } },
+  { nome: '❄️ Isverune, a Viúva do Zero Absoluto', nivel: 14, perigo: 1.79, estilo: 'onde ela pisa, até o fogo congela de medo', titulo: '❄️ Matador da Viúva do Zero', amaldicoado: true, semFuga: true, camara: '❄️ Câmara do Zero Absoluto', selo: 'Selo da Viúva Eterna', lore: 'Ela perdeu o amor antes do universo esfriar — e esfriou o universo junto. Onde ela pisa, até o fogo desiste.', fraseEntrada: 'Chega perto, mortal. Meu luto adora companhia gelada.', fraseDerrota: 'Esse calor... era lembrança? Você me fez lembrar dele.', fraseVitoria: 'Congela lá fora, então. Meu inverno não precisa de você.', fraseFuga: 'Foge pro calor, mortal. Aqui só mora o luto.', ficha: { raca: 'Viúva do Frio que Mata Estrelas', classe: 'Terror Ômega do Zero', elemento: '❄️ Zero Absoluto', arma: '❄️ Luto que Congela o Sangue', armadura: '🧊 Véu de Gelo Eterno', habilidade: 'Abraço da Viúva', efeito: 'dano', poder: 'Inverno que Apaga o Sol', fraqueza: 'lembrança quente de quem ela perdeu', mecanica: 'zero', mecanicaDesc: 'dano verdadeiro de 6% do seu HP máximo, congela seu golpe em -35% e corta a chance de revive pela metade' } },
+  { nome: '🔆 Solmarrath, o Sol que Nasceu Morto', nivel: 14, perigo: 1.83, estilo: 'brilha sem aquecer e cega sem iluminar', titulo: '🔆 Matador do Sol Morto', amaldicoado: true, semFuga: true, camara: '🔆 Câmara do Sol Morto', selo: 'Selo do Amanhecer Gelado', lore: 'Ele nasceu estrela e morreu no parto. Brilha sem aquecer, cega sem iluminar — um meio-dia eterno e gelado.', fraseEntrada: 'Olha pro meu amanhecer, mortal. É o último que você vê.', fraseDerrota: 'Minha luz... apagou pra alguém? Então anoiteceu de verdade.', fraseVitoria: 'Você sobreviveu ao meio-dia. A noite não vai te salvar sempre.', fraseFuga: 'Corre pra sombra, mortal. Minha luz alcança tudo.', ficha: { raca: 'Estrela Natimorta', classe: 'Terror Ômega da Luz Morta', elemento: '🔆 Luz sem Calor', arma: '🔆 Raios que Apagam Sombras e Donos', armadura: '🖤 Coroa de Eclipse Permanente', habilidade: 'Amanhecer que Mata', efeito: 'critico', poder: 'Meio-Dia Eterno e Gelado', fraqueza: 'noite de verdade, sem lua', mecanica: 'sol', mecanicaDesc: 'queimadura verdadeira de 8% do seu HP máximo + 4%/rodada, ignorando imunidade a queimadura, com anti-cura' } },
+  { nome: '🗝️ Umbraveth, o Porteiro do Lado de Fora', nivel: 15, perigo: 1.92, estilo: 'guarda a porta que ninguém devia abrir — e tá abrindo', titulo: '🗝️ Matador do Porteiro do Fora', amaldicoado: true, semFuga: true, camara: '🗝️ Câmara da Última Porta', selo: 'Selo do Lado de Fora', lore: 'Atrás dele existe uma porta que nunca devia abrir. Ele guarda a chave — e a porta tá rangendo sozinha.', fraseEntrada: 'Bateu na porta errada, mortal. Agora ela sabe que você existe.', fraseDerrota: 'A chave... caiu da minha mão? Então a porta escolheu você.', fraseVitoria: 'Você não passou. A porta continua fechada — por enquanto.', fraseFuga: 'Foge, mortal. Quem corre da porta ainda ouve ela ranger.', ficha: { raca: 'Guardião da Última Porta', classe: 'Terror Ômega da Porta', elemento: '🗝️ Lado de Fora', arma: '🗝️ Chave que Tranca Almas', armadura: '🚪 Porta Viva nas Costas', habilidade: 'A Porta Range', efeito: 'atordoar', poder: 'Abrir o Lado de Fora', fraqueza: 'bater na porta e esperar ser convidado', mecanica: 'porta', mecanicaDesc: 'dano verdadeiro de 9% do seu HP máximo, apaga seu escudo, te atordoa, drena 35% da mana e bane pets/esquadrão por 1 rodada' } },
+  { nome: '🌌 Xalthuun, o Silêncio Antes do Primeiro Som', nivel: 16, perigo: 2.2, god: true, estilo: 'existia antes do universo — e vai existir depois dele', titulo: '👑 GODSLAYER — Matador de Xalthuun', amaldicoado: true, semFuga: true, camara: '🌌 Câmara do Silêncio Primordial', selo: 'Selo 👑 GOD — Antes do Primeiro Som', lore: 'Antes do primeiro som, ele já existia. Depois do último, ele continua. Entrar aqui é desafiar o silêncio que criou tudo.', fraseEntrada: '...', fraseDerrota: 'Então foi assim que o silêncio quebrou: com coragem.', fraseVitoria: 'O universo continua. Você, por pouco.', fraseFuga: 'Até fugindo, você faz barulho demais pra ele.', ficha: { raca: 'GOD — O Silêncio Primordial', classe: '👑 GOD', elemento: '🌌 Silêncio Absoluto', arma: '🌌 Ausência que Apaga Existência', armadura: '🖤 Nada Vestido de Coroa', habilidade: 'O Som que Nunca Foi', efeito: 'critico', poder: 'Silenciar o Universo', fraqueza: 'primeira palavra dita por amor', mecanica: 'silencio', mecanicaDesc: 'dano verdadeiro de 9% do seu HP máximo, apaga escudo, silencia sua classe, anti-cura e marca seu revive pra voltar com metade do HP' } },
 ];
 const MAX_TENTATIVAS_HALL_DIA = 3;
 // Força de verdade (Lucas: "pq monstros tão fracos"): a fórmula do
@@ -13524,14 +13524,27 @@ const MAX_TENTATIVAS_HALL_DIA = 3;
 // o Ômega em ~4 rodadas.
 function poderTerrorHall(h, stats) {
   const base = poderGuerreiroRecrutamento(h, { perigo: h.perigo }, stats, 1);
-  const multHp = h.god ? 1.75 : 1.45;
-  const multDano = h.god ? 1.3 : 1.12;
+  const multHp = h.god ? 1.6 : 1.85;
+  const multDano = h.god ? 1.05 : 1.28;
   return {
     ...base,
     hp: Math.round(base.hp * multHp),
     danoMin: Math.max(1, Math.round(base.danoMin * multDano)),
     danoMax: Math.max(2, Math.round(base.danoMax * multDano)),
+    resistencia: 0.22,
+    chanceHabilidade: 0.5,
   };
+}
+// Fúria do Hall: luta longa contra terror cósmico é sentença — o dano
+// dele sobe cedo e continua subindo (defender pra sempre não ganha).
+// No recrutamento normal fica a fúria antiga (depois da 7ª, +15%).
+function multiplicadorFuriaExpedicao(exp) {
+  const rodada = exp?.rodada || 0;
+  if (exp?.hall) {
+    if (exp.god) return rodada > 5 ? 1 + Math.min(0.48, (rodada - 5) * 0.08) : 1;
+    return rodada > 6 ? 1 + Math.min(0.6, (rodada - 6) * 0.1) : 1;
+  }
+  return rodada > 7 ? 1 + (rodada - 7) * 0.15 : 1;
 }
 // Prêmio proporcional ao prestígio (Lucas: prêmio fraco não combina
 // com o Hall): base ~3x a antiga e sobe com o perigo do terror.
@@ -13539,7 +13552,7 @@ function poderTerrorHall(h, stats) {
 // (igual #chefe/#dupla) — e selo NOVO paga +50% uma única vez por
 // terror, premiando completar a coleção em vez de farmar o mesmo.
 function premioHallFama(h, jog) {
-  const faixa = h.god ? 1 : Math.max(0, Math.min(1, (h.perigo - 1.45) / 0.13));
+  const faixa = h.god ? 1 : Math.max(0, Math.min(1, (h.perigo - 1.68) / 0.24));
   const base = h.god
     ? { moedas: 180000, gold: 15000, xp: 5000, xpTime: 6000, pontos: 500 }
     : {
@@ -13697,7 +13710,8 @@ function textoHallFama(jog, remetente) {
       `   🏛️ ${h.camara}`,
       `   🔱 ${h.selo}`,
       `   🗡️ _${h.estilo}_`,
-      `   ✨ Habilidade: *${h.ficha.habilidade}*`,
+      `   ✨ Habilidade APELONA: *${h.ficha.habilidade}*`,
+      `   ☠️ _${h.ficha.mecanicaDesc}_`,
       `   🌌 Supremo: *${h.ficha.poder}*`,
       `   💔 Fraqueza: _${h.ficha.fraqueza}_`,
       vezes ? `   🏆 Você já derrubou *${vezes}x* — selo na sua coleção!` : '   👻 Você ainda não derrubou esse terror.',
@@ -13768,8 +13782,10 @@ function textoHallFama(jog, remetente) {
     '🎒 *3 tentativas por dia* — fugir também gasta.',
     '🎁 Prêmio: 1ª vitória do dia *100%*, 2ª *50%*, 3ª *25%*.',
     '📜 *Selo novo paga +50%* — uma vez por terror!',
-    '🌌 Terror de verdade: muito acima do seu nível,',
-    '   com HP e dano de prestígio — nada de passeio.',
+    '🌌 Terror QUEBRADO: perigo *168–192%* (GOD *220%*),',
+    '   resistência cósmica *22%* no seu golpe,',
+    '   habilidade única apelona procando *50%*',
+    '   e fúria subindo cedo — o nível mais difícil do jogo.',
     '🏆 Pódio e prestígio só pros *3 melhores jogadores*!',
   ]);
 }
@@ -15694,7 +15710,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const listaTimesIA = Object.values(CONFIG.clas || {})
         .map((c) => ({ nome: c.nome, membros: c.membros.length, monstros: (c.monstros || []).length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
         .sort((a, b) => b.xp - a.xp).slice(0, 5);
-      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); SEM LIMITE de monstros/guerreiros recrutados por time (pode recrutar quantos conseguir — o teto de 5 é só dos AJUDANTES que vão junto na expedição), cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; na batalha da expedição a liderança ESCOLHE levar ajudantes ou não: botão 👥 Levar membro leva até 5 AJUDANTES (ou #recrutamento levar, antes de sair ou no meio da luta) e botão ⚔️ Sem ajudantes (ou #recrutamento sozinho) trava a expedição solo, sem botão de levar depois: membro do time aceita/recusa no botão dele, ataca junto toda rodada, pode tomar o contra-ataque (30%) e ganha +100 XP se o guerreiro cair; GUERREIRO RECRUTADO do time entra como TANQUE (intercepta 50% do contra-ataque, corta 35% do dano, HP de tanque, ganha XP de treino) — e o guerreiro alvo TANKA a luta contra o grupo: HP e dano dele sobem conforme quantos ajudantes foram junto, então grupo grande não derrete ele; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. MISSÕES DOS GUERREIROS: guerreiro recrutado completa missão das trevas com ${PREFIXO}missoesguerreiros (liderança/general manda um ou TODOS, dificuldade normal/perigosa/mortal; volta com moedas+Gold pra quem mandou, XP permanente pro time e XP de treino pra ele evoluir; 3/dia por guerreiro, 15/dia pro time, fama própria; VOCÊ e o Haru também recrutam guerreiros de verdade pros times de vocês — expedição silenciosa até 3 tentativas/dia, guerreiro de elite livre, ele decide se aceita, oferta de moedas se recusar, sem limite — e os guerreiros de vocês completam missões das trevas todo dia, ganhando fama e evoluindo). HALL DA FAMA (${PREFIXO}halldafama): enfrentar SOMENTE os monstros mais perigosos — terror cósmico nível ÔMEGA com monstros NOVOS e únicos criados só pro Hall, que não aparecem em nenhum outro sistema (Vharune dos Espelhos Partidos, Sesshvara dos Últimos Suspiros, Kharvessa a Fome Entre Estrelas, Orrun-Kai o Relógio de Séculos, Vesskara das Marés de Sangue, Threnodax do Coro Vazio, Isverune do Zero Absoluto, Solmarrath o Sol Morto, Umbraveth o Porteiro do Lado de Fora, perigo 145–158% do nível do jogador, com HP/dano de prestígio muito acima de qualquer guerreiro recrutável) e o GOD final Xalthuun, o Silêncio Antes do Primeiro Som (180% do nível, o teto do jogo; prêmio base 180.000 moedas + 15.000 Gold + 5.000 XP + título GODSLAYER; Ômega paga base 75.000–90.000 moedas + 6.000–7.200 Gold + 2.000–2.400 XP + título, subindo com o perigo; anti-farm: 1ª vitória do dia 100%, 2ª 50%, 3ª 25%, e selo novo paga +50% uma única vez por terror); luta solo com build inteira, 3 tentativas/dia (fugir também gasta), e o PÓDIO/PRESTÍGIO é só pros 3 melhores jogadores por pontos de Hall (Ômega 100 pts, GOD 500) — sem vitória Ômega ninguém entra no pódio; cada terror tem câmara, selo, lore e frases próprias de entrada/derrota/vitória/fuga, e o jogador tem patente de prestígio (Desafiante do Hall, Matador Ômega, Caçador Cósmico, Terror dos Terrores, Lenda do Hall, GODSLAYER e GODSLAYER ABSOLUTO com coleção completa), coleção de selos dos 10 terrores derrubados, histórico de tentativas/derrotas/fugas, aproveitamento, vitória mais rápida, próximo alvo recomendado e distância em pontos pro pódio. Nunca invente time ou aliança que não esteja aqui.`);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); SEM LIMITE de monstros/guerreiros recrutados por time (pode recrutar quantos conseguir — o teto de 5 é só dos AJUDANTES que vão junto na expedição), cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; na batalha da expedição a liderança ESCOLHE levar ajudantes ou não: botão 👥 Levar membro leva até 5 AJUDANTES (ou #recrutamento levar, antes de sair ou no meio da luta) e botão ⚔️ Sem ajudantes (ou #recrutamento sozinho) trava a expedição solo, sem botão de levar depois: membro do time aceita/recusa no botão dele, ataca junto toda rodada, pode tomar o contra-ataque (30%) e ganha +100 XP se o guerreiro cair; GUERREIRO RECRUTADO do time entra como TANQUE (intercepta 50% do contra-ataque, corta 35% do dano, HP de tanque, ganha XP de treino) — e o guerreiro alvo TANKA a luta contra o grupo: HP e dano dele sobem conforme quantos ajudantes foram junto, então grupo grande não derrete ele; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. MISSÕES DOS GUERREIROS: guerreiro recrutado completa missão das trevas com ${PREFIXO}missoesguerreiros (liderança/general manda um ou TODOS, dificuldade normal/perigosa/mortal; volta com moedas+Gold pra quem mandou, XP permanente pro time e XP de treino pra ele evoluir; 3/dia por guerreiro, 15/dia pro time, fama própria; VOCÊ e o Haru também recrutam guerreiros de verdade pros times de vocês — expedição silenciosa até 3 tentativas/dia, guerreiro de elite livre, ele decide se aceita, oferta de moedas se recusar, sem limite — e os guerreiros de vocês completam missões das trevas todo dia, ganhando fama e evoluindo). HALL DA FAMA (${PREFIXO}halldafama): enfrentar SOMENTE os monstros mais perigosos — terror cósmico nível ÔMEGA com monstros NOVOS e únicos criados só pro Hall, que não aparecem em nenhum outro sistema (Vharune dos Espelhos Partidos, Sesshvara dos Últimos Suspiros, Kharvessa a Fome Entre Estrelas, Orrun-Kai o Relógio de Séculos, Vesskara das Marés de Sangue, Threnodax do Coro Vazio, Isverune do Zero Absoluto, Solmarrath o Sol Morto, Umbraveth o Porteiro do Lado de Fora, perigo 168–192% do nível do jogador, resistência cósmica de 22% no golpe principal, fúria subindo cedo e HABILIDADE ÚNICA APELONA de cada um procando 50% — dano verdadeiro em % do HP máximo que fura redução/Sombra/escudo, anti-cura, silêncio de classe, roubo de reflexão/escudo/mana, banimento de pets/esquadrão e revive congelado/marcado) e o GOD final Xalthuun, o Silêncio Antes do Primeiro Som (220% do nível, resistência 22%, habilidade apelona 50%, o nível mais difícil e o teto do jogo; prêmio base 180.000 moedas + 15.000 Gold + 5.000 XP + título GODSLAYER; Ômega paga base 75.000–90.000 moedas + 6.000–7.200 Gold + 2.000–2.400 XP + título, subindo com o perigo; anti-farm: 1ª vitória do dia 100%, 2ª 50%, 3ª 25%, e selo novo paga +50% uma única vez por terror); luta solo com build inteira, 3 tentativas/dia (fugir também gasta), e o PÓDIO/PRESTÍGIO é só pros 3 melhores jogadores por pontos de Hall (Ômega 100 pts, GOD 500) — sem vitória Ômega ninguém entra no pódio; cada terror tem câmara, selo, lore e frases próprias de entrada/derrota/vitória/fuga, e o jogador tem patente de prestígio (Desafiante do Hall, Matador Ômega, Caçador Cósmico, Terror dos Terrores, Lenda do Hall, GODSLAYER e GODSLAYER ABSOLUTO com coleção completa), coleção de selos dos 10 terrores derrubados, histórico de tentativas/derrotas/fugas, aproveitamento, vitória mais rápida, próximo alvo recomendado e distância em pontos pro pódio. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -21579,7 +21595,7 @@ function linhasFichaGuerreiro(chefe, nivel, fichaPronta = null) {
     `🗡️ Arma: *${ficha.arma}*`,
     `🛡️ Armadura: *${ficha.armadura}*`,
     `✨ Habilidade: *${ficha.habilidade}*`,
-    `   ↳ ${DESCRICAO_EFEITO_HABILIDADE_GUERREIRO[ficha.efeito] || 'efeito próprio na luta'}`,
+    `   ↳ ${ficha.mecanicaDesc || DESCRICAO_EFEITO_HABILIDADE_GUERREIRO[ficha.efeito] || 'efeito próprio na luta'}`,
     `🌌 Poder supremo: *${ficha.poder}*`,
     `💔 Fraqueza: _${ficha.fraqueza}_`,
   ];
@@ -35874,6 +35890,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🌌☠️👑 *HALL DA FAMA QUEBRADO — O NÍVEL MAIS DIFÍCIL DO JOGO!* Vocês pediram apelão, então segura: Ômega agora luta a *168–192%* do seu nível e o *👑 GOD Xalthuun a 220%*, com *resistência cósmica* cortando seu golpe principal (*22%*, GOD *28%* — sangramento e reflexão furam), *fúria subindo cedo* e *HABILIDADE ÚNICA APELONA* de cada terror procando *50%* (GOD *55%*): Vharune rouba sua reflexão e faz ela bater em você, Sesshvara drena vida e mana, Kharvessa corta sua cura, Orrun-Kai rebobina e se cura, Vesskara sobe a maré a cada rodada, Threnodax silencia sua classe, Isverune congela golpe e revive, Solmarrath queima ignorando imunidade, Umbraveth bane pets/esquadrão e o Xalthuun marca seu revive pra voltar com metade do HP! Dano verdadeiro em % do HP máximo — build defensiva top não anula mais o Hall. Só os melhores jogadores derrubam 👻' },
           { data: '2026-12-16', texto: '🌌💪🎁 *HALL DA FAMA FORTE DE VERDADE + PRÊMIO DE PRESTÍGIO!* Vocês falaram que tava fraco — e tava mesmo: o terror usava a força de guerreiro comum e build top derretia ele em poucas rodadas. Agora o *#halldafama* é o teto do jogo: Ômega a *145–158%* do seu nível e o *👑 GOD Xalthuun a 180%*, com *HP e dano muito acima* de qualquer guerreiro recrutável — nada de passeio, só os melhores derrubam! E o prêmio acompanhou: Ômega paga *75.000–90.000 moedas + 6.000–7.200 Gold + 2.000–2.400 XP* (sobe com o perigo) e o GOD paga *180.000 moedas + 15.000 Gold + 5.000 XP*! Pra não virar farm: 1ª vitória do dia paga *100%*, 2ª *50%*, 3ª *25%* — e *selo novo paga +50%* uma vez por terror, então completar a coleção vale ouro 👻' },
           { data: '2026-12-16', texto: '🔧🏆 *CORREÇÃO NO HALL DA FAMA (e no recrutamento)!* A luta do *#halldafama* NÃO precisa de expedição nenhuma — era um bug meu: uma validação com nome de campo errado apagava a luta no primeiro *⚔️ Atacar* e respondia que você não tava em expedição. Corrigido: entra no Hall, enfrenta o Ômega/GOD e ataca/defende/foge pelos botões do cartão, luta solo com a build inteira. O mesmo bug também derrubava a expedição do *#recrutamento* — os dois voltaram 👻' },
           { data: '2026-12-16', texto: '🏆🌌👑 *HALL DA FAMA NO MÁXIMO — PRESTÍGIO SÓ PROS MELHORES!* O *#halldafama* virou o sistema mais bem trabalhado de todos: cada terror tem *câmara própria, selo, lore e frases dele* na entrada, na derrota, na vitória e até quando você foge! Seu placar agora mostra *patente de prestígio* (Desafiante do Hall → Matador Ômega → Caçador Cósmico → Terror dos Terrores → Lenda do Hall → *GODSLAYER* → *GODSLAYER ABSOLUTO*), *coleção de selos* dos 10 terrores, histórico de tentativas/derrotas/fugas, aproveitamento, vitória mais rápida, *próximo alvo recomendado* e quantos pontos faltam pro pódio. Vitória mostra selo novo, recorde e pódio atualizado; derrota e fuga também têm cartão próprio do terror. *Pódio e prestígio continuam só pros 3 melhores jogadores* — sem derrubar Ômega, sem glória 👻' },
@@ -36906,6 +36923,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               '⚔️ *A LUTA*',
               ...linhasVidaExpedicao('👹 Vida dele', poderHall.hp, poderHall.hp),
               `   ⚔️ Bate *${poderHall.danoMin}–${poderHall.danoMax}* por rodada`,
+              `   🧱 Resistência cósmica: seu golpe principal entra *${Math.round(poderHall.resistencia * 100)}%* menor (sangramento/reflexão furam)`,
+              `   ☠️ Habilidade APELONA (${Math.round(poderHall.chanceHabilidade * 100)}%): _${alvoHall.ficha.mecanicaDesc}_`,
               '',
               '        ✦ *VS* ✦',
               '',
@@ -37950,10 +37969,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               return;
             }
             const manaExp = prepararManaRodada(eu, estadoHabExp, { defendendo: acao === 'defender' });
+            if (exp.hall && exp.hallSilencio > 0) {
+              exp.hallSilencio--;
+              estadoHabExp.manaAtiva = false;
+              linhasLuta.push('🤫☠️ *SILENCIADO!* A habilidade apelona do terror apagou sua classe nesta rodada — sem redução, reflexão, soldados ou sangramento novo!');
+            }
             const statsExp = statsFormaAsasBrancas(estatisticasRpg(eu), estadoHabExp);
             exp.rodada = (exp.rodada || 0) + 1;
             if (manaExp.texto) linhasLuta.push(manaExp.texto.replace(/^\n/, ''));
-            const multCuraExp = 1 + bonusArcana(eu, 'curaPropria') / 100;
+            let multCuraExp = 1 + bonusArcana(eu, 'curaPropria') / 100;
+            if (exp.hall && exp.hallAntiCura > 0) { multCuraExp *= 0.35; exp.hallAntiCura--; linhasLuta.push('🩸☠️ *ANTI-CURA DO HALL!* Sua cura tá cortada em *65%* nesta rodada!'); }
             if (!exp.arcanaEscudoAplicado) {
               exp.arcanaEscudoAplicado = true;
               const escArcExp = escudoInicialArcana(eu, exp.hpMaxJogador);
@@ -37995,6 +38020,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               let golpeProprio = Math.max(1, Math.round(baseDano * (0.85 + Math.random() * 0.3) * (criticoExp ? 1.6 : 1)));
               if (exp.jogadorAtordoado) { golpeProprio = Math.max(1, Math.round(golpeProprio / 2)); exp.jogadorAtordoado = false; linhasLuta.push('💫 Você ainda tava atordoado pela habilidade dele — seu golpe saiu pela metade!'); }
               if (exp.enfraquecidoTurnos > 0) { golpeProprio = Math.max(1, Math.round(golpeProprio * 0.75)); exp.enfraquecidoTurnos--; }
+              if (exp.hall && exp.hallCongelado > 0) { golpeProprio = Math.max(1, Math.round(golpeProprio * 0.65)); exp.hallCongelado--; linhasLuta.push('❄️☠️ *ZERO ABSOLUTO!* Seu golpe congelou e saiu *35%* mais fraco!'); }
               const petsExp = bonusPetsOndas(eu);
               const mitExp = bonusMiticosExclusivos(eu);
               let dano = golpeProprio + petsExp.dano + (mitExp.danoOndas || 0)
@@ -38009,6 +38035,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               danoCausadoExp = dano;
               const hpMonstroAntesExp = exp.hpMonstro;
               let danoEntrou = dano;
+              if (exp.hall) {
+                const resistenciaHall = 0.22;
+                const cortadoHall = Math.round(danoEntrou * resistenciaHall);
+                danoEntrou = Math.max(1, danoEntrou - cortadoHall);
+                linhasLuta.push(`🧱🌌 *RESISTÊNCIA CÓSMICA!* O terror cortou *${cortadoHall}* do seu golpe (${Math.round(resistenciaHall * 100)}%) — sangramento e reflexão furam ela!`);
+              }
               if (exp.escudoMonstro > 0) {
                 const absorvido = Math.min(exp.escudoMonstro, danoEntrou);
                 exp.escudoMonstro -= absorvido; danoEntrou -= absorvido;
@@ -38066,8 +38098,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 if (Number.isFinite(r.escudo)) exp.escudoMonstro = r.escudo;
                 if (r.texto) linhasLuta.push(r.texto.replace(/^\n/, ''));
               };
-              aplicarSistemaExp(habilidadePetsRodada(eu, estadoHabExp, lutaExp()));
-              aplicarSistemaExp(soldadosSombrasRodada(eu, estadoHabExp, lutaExp()));
+              if (exp.hall && exp.hallBanido > 0) {
+                exp.hallBanido--;
+                linhasLuta.push('🗝️☠️ *BANIDOS PELA ÚLTIMA PORTA!* Seus pets e soldados/esquadrão ficaram do lado de fora nesta rodada!');
+              } else {
+                aplicarSistemaExp(habilidadePetsRodada(eu, estadoHabExp, lutaExp()));
+                aplicarSistemaExp(soldadosSombrasRodada(eu, estadoHabExp, lutaExp()));
+              }
               aplicarSistemaExp(habilidadeRacaRodada(eu, estadoHabExp, lutaExp()));
               aplicarSistemaExp(habilidadeArmaduraRodada(eu, estadoHabExp, lutaExp()));
             }
@@ -38122,9 +38159,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 const alvoIntercepta = poolIntercepta[Math.floor(Math.random() * poolIntercepta.length)];
                 const brutoIntercepta = exp.danoMin + Math.random() * Math.max(1, exp.danoMax - exp.danoMin);
                 let danoIntercepta = Math.max(5, Math.round(brutoIntercepta - (alvoIntercepta.defesa || 0) * 0.25));
-                if (exp.rodada > 7) {
-                  danoIntercepta = Math.round(danoIntercepta * (1 + (exp.rodada - 7) * 0.15));
-                  linhasLuta.push(`🔥 *FÚRIA DO GUERREIRO!* ${exp.monstroNome} perdeu a paciência — dano dele subindo!`);
+                const multFuriaIntercepta = multiplicadorFuriaExpedicao(exp);
+                if (multFuriaIntercepta > 1) {
+                  danoIntercepta = Math.round(danoIntercepta * multFuriaIntercepta);
+                  linhasLuta.push(`🔥 *FÚRIA ${exp.hall ? 'CÓSMICA' : 'DO GUERREIRO'}!* ${exp.monstroNome} perdeu a paciência — dano dele *+${Math.round((multFuriaIntercepta - 1) * 100)}%* e subindo!`);
                 }
                 if (acao === 'defender') danoIntercepta = Math.max(1, Math.round(danoIntercepta / 2));
                 if (alvoIntercepta.tipo === 'guerreiro') danoIntercepta = Math.max(1, Math.round(danoIntercepta * 0.65));
@@ -38144,9 +38182,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 danoMonstro = Math.max(5, Math.round(danoMonstroBruto - (statsExp.defesa || 0) * 0.25));
                 // Fúria do guerreiro: luta longa demais e ele perde a
                 // paciência — defender pra sempre não ganha de guerreiro.
-                if (exp.rodada > 7) {
-                  danoMonstro = Math.round(danoMonstro * (1 + (exp.rodada - 7) * 0.15));
-                  linhasLuta.push(`🔥 *FÚRIA DO GUERREIRO!* ${exp.monstroNome} perdeu a paciência — dano dele subindo!`);
+                const multFuriaExp = multiplicadorFuriaExpedicao(exp);
+                if (multFuriaExp > 1) {
+                  danoMonstro = Math.round(danoMonstro * multFuriaExp);
+                  linhasLuta.push(`🔥 *FÚRIA ${exp.hall ? 'CÓSMICA' : 'DO GUERREIRO'}!* ${exp.monstroNome} perdeu a paciência — dano dele *+${Math.round((multFuriaExp - 1) * 100)}%* e subindo!`);
                 }
                 if (acao === 'defender') danoMonstro = Math.max(1, Math.round(danoMonstro / 2));
                 const habReducaoExp = Math.min(70, bonusClasseMana(eu, estadoHabExp, 'reducao') + bonusRaca(eu, 'reducao') + bonusArcana(eu, 'reducao'));
@@ -38182,8 +38221,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 const habReflexaoExp = bonusClasseMana(eu, estadoHabExp, 'reflexao') + bonusArcana(eu, 'reflexao');
                 if (habReflexaoExp > 0 && danoMonstro > 0) {
                   const refletidoExp = Math.max(1, Math.round(danoMonstro * habReflexaoExp / 100));
-                  exp.hpMonstro -= refletidoExp;
-                  linhasLuta.push(`⚫ *${bonusClasseMana(eu, estadoHabExp, 'reflexao') > 0 ? 'Reflexão de Vetores' : nomeArcanaEfeito(eu, 'reflexao')}!* O golpe voltou pra ${exp.monstroNome}: *-${refletidoExp} HP*!`);
+                  if (exp.hall && exp.hallReflexoRoubado > 0) {
+                    exp.hallReflexoRoubado--;
+                    exp.hpJogador -= refletidoExp;
+                    linhasLuta.push(`🪞☠️ *REFLEXO ROUBADO!* Sua reflexão bateu em VOCÊ: *-${refletidoExp} HP*! A Vharune tá lutando com o seu próprio poder!`);
+                  } else {
+                    exp.hpMonstro -= refletidoExp;
+                    linhasLuta.push(`⚫ *${bonusClasseMana(eu, estadoHabExp, 'reflexao') > 0 ? 'Reflexão de Vetores' : nomeArcanaEfeito(eu, 'reflexao')}!* O golpe voltou pra ${exp.monstroNome}: *-${refletidoExp} HP*!`);
+                  }
                 }
                 const espinhosExp = espinhosRoubados(estadoHabExp, danoMonstro);
                 if (espinhosExp > 0) {
@@ -38206,12 +38251,89 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             // Habilidade própria do guerreiro (ficha dele): proca na luta,
             // com respiro de 1 rodada entre um proc e outro.
-            const fichaExp = exp.ficha || fichaGuerreiroRecrutavel(chefeBaseExp);
-            if (fichaExp && exp.hpJogador > 0 && exp.hpMonstro > 0 && !(exp.habCooldown > 0) && Math.random() < (exp.hall ? 0.4 : 0.28)) {
-              exp.habCooldown = 2;
+            const fichaExp = exp.hall ? (chefeBaseExp.ficha || exp.ficha) : (exp.ficha || fichaGuerreiroRecrutavel(chefeBaseExp));
+            if (fichaExp && exp.hpJogador > 0 && exp.hpMonstro > 0 && !(exp.habCooldown > 0) && Math.random() < (exp.hall ? 0.5 : 0.28)) {
+              exp.habCooldown = exp.hall ? 1 : 2;
               const baseHabExp = exp.hall ? (exp.danoMin + exp.danoMax) / 2 : danoMonstro;
               const extraHab = Math.max(5, Math.round(baseHabExp * 0.35));
-              if (fichaExp.efeito === 'critico') {
+              if (exp.hall && fichaExp.mecanica) {
+                // HABILIDADE ÚNICA APELONA de cada terror (Lucas): dano
+                // verdadeiro em % do HP máximo fura redução/Sombra/
+                // escudo — build defensiva top não anula o Hall.
+                const verdadeiro = (pct) => Math.max(5, Math.round(exp.hpMaxJogador * pct));
+                const drenarManaHall = (pct) => {
+                  if (!Number.isFinite(estadoHabExp.manaJog)) return 0;
+                  const perda = Math.min(estadoHabExp.manaJog, Math.round((estadoHabExp.manaMax || 0) * pct));
+                  estadoHabExp.manaJog -= perda;
+                  sincronizarManaJogador(eu, estadoHabExp);
+                  return perda;
+                };
+                const curarTerrorHall = (pct) => {
+                  const cura = Math.round(exp.hpMaxMonstro * pct);
+                  exp.hpMonstro = Math.min(exp.hpMaxMonstro, exp.hpMonstro + cura);
+                  return cura;
+                };
+                if (fichaExp.mecanica === 'espelho') {
+                  const d = verdadeiro(0.08);
+                  const escudoRoubado = estadoHabExp.escudoJogador || 0;
+                  estadoHabExp.escudoJogador = 0;
+                  exp.escudoMonstro = (exp.escudoMonstro || 0) + Math.round(exp.hpMaxMonstro * 0.1) + escudoRoubado;
+                  exp.hallReflexoRoubado = 2;
+                  exp.hpJogador -= d;
+                  linhasLuta.push(`🪞☠️ *${fichaExp.habilidade} APELONA!* Dano verdadeiro *-${d} HP*, ela roubou seu escudo (${escudoRoubado}) e levantou *${exp.escudoMonstro}* de absorção — e por 2 rodadas sua reflexão bate em VOCÊ!`);
+                } else if (fichaExp.mecanica === 'suspiro') {
+                  const d = verdadeiro(0.07); const cura = curarTerrorHall(0.06); const manaPerdida = drenarManaHall(0.25);
+                  exp.hpJogador -= d;
+                  linhasLuta.push(`🕯️☠️ *${fichaExp.habilidade} APELONA!* Ele coletou seu fôlego: dano verdadeiro *-${d} HP*, se curou *+${cura} HP* e apagou *${manaPerdida} de mana* sua!`);
+                } else if (fichaExp.mecanica === 'fome') {
+                  const d = verdadeiro(0.06);
+                  exp.dotJogador = { dano: verdadeiro(0.03), turnos: 2 };
+                  exp.hallAntiCura = 2;
+                  exp.hpJogador -= d;
+                  linhasLuta.push(`🌑☠️ *${fichaExp.habilidade} APELONA!* Mordida verdadeira *-${d} HP*, maldição de *-${exp.dotJogador.dano} HP*/rodada e *anti-cura de 65%* por 2 rodadas!`);
+                } else if (fichaExp.mecanica === 'relogio') {
+                  const cura = curarTerrorHall(0.09); const manaPerdida = drenarManaHall(0.15);
+                  exp.jogadorAtordoado = true;
+                  exp.enfraquecidoTurnos = 2;
+                  linhasLuta.push(`⚙️☠️ *${fichaExp.habilidade} APELONA!* Ele rebobinou a luta: se curou *+${cura} HP*, te atordoou, enfraqueceu seu dano e roubou *${manaPerdida} de mana*!`);
+                } else if (fichaExp.mecanica === 'mare') {
+                  const pctMare = 0.05 + Math.min(0.05, (exp.rodada || 1) * 0.005);
+                  const d = verdadeiro(pctMare); const cura = curarTerrorHall(0.05);
+                  exp.hpJogador -= d;
+                  linhasLuta.push(`🩸☠️ *${fichaExp.habilidade} APELONA!* A maré subiu pra *${Math.round(pctMare * 100)}%* do seu HP máximo: dano verdadeiro *-${d} HP* e ela se curou *+${cura} HP*!`);
+                } else if (fichaExp.mecanica === 'coro') {
+                  const d = verdadeiro(0.04);
+                  exp.hallSilencio = 1;
+                  exp.hpJogador -= d;
+                  linhasLuta.push(`🌀☠️ *${fichaExp.habilidade} APELONA!* Dano verdadeiro *-${d} HP* e o coro vai *SILENCIAR sua classe* na próxima rodada!`);
+                } else if (fichaExp.mecanica === 'zero') {
+                  const d = verdadeiro(0.06);
+                  exp.hallCongelado = 2;
+                  exp.hpJogador -= d;
+                  linhasLuta.push(`❄️☠️ *${fichaExp.habilidade} APELONA!* Dano verdadeiro *-${d} HP*, seu golpe congela em *-35%* e sua chance de revive cai pela metade!`);
+                } else if (fichaExp.mecanica === 'sol') {
+                  const d = verdadeiro(0.08);
+                  exp.dotJogador = { dano: verdadeiro(0.04), turnos: 2 };
+                  exp.hallAntiCura = Math.max(exp.hallAntiCura || 0, 1);
+                  exp.hpJogador -= d;
+                  linhasLuta.push(`🔆☠️ *${fichaExp.habilidade} APELONA!* Queimadura verdadeira *-${d} HP* + *-${exp.dotJogador.dano} HP*/rodada — imunidade a queimadura NÃO salva aqui, e sua cura tá cortada!`);
+                } else if (fichaExp.mecanica === 'porta') {
+                  const d = verdadeiro(0.09); const manaPerdida = drenarManaHall(0.35);
+                  estadoHabExp.escudoJogador = 0;
+                  exp.jogadorAtordoado = true;
+                  exp.hallBanido = 1;
+                  exp.hpJogador -= d;
+                  linhasLuta.push(`🗝️☠️ *${fichaExp.habilidade} APELONA!* Dano verdadeiro *-${d} HP*, seu escudo apagou, você ficou atordoado, perdeu *${manaPerdida} de mana* e seus pets/esquadrão foram BANIDOS por 1 rodada!`);
+                } else if (fichaExp.mecanica === 'silencio') {
+                  const d = verdadeiro(0.09);
+                  estadoHabExp.escudoJogador = 0;
+                  exp.hallSilencio = 1;
+                  exp.hallAntiCura = 1;
+                  exp.hallMarcaSilencio = true;
+                  exp.hpJogador -= d;
+                  linhasLuta.push(`🌌☠️ *${fichaExp.habilidade} APELONA!* O silêncio apagou *-${d} HP* verdadeiros, seu escudo sumiu, sua classe será silenciada, cura cortada em 65% e seu revive ficou marcado pra voltar com metade do HP!`);
+                }
+              } else if (fichaExp.efeito === 'critico') {
                 const d = Math.round(baseHabExp * 0.6); exp.hpJogador -= d;
                 linhasLuta.push(`✨ *${fichaExp.habilidade}!* Golpe crítico da habilidade: *-${d} HP* em você!`);
               } else if (fichaExp.efeito === 'dreno') {
@@ -38247,9 +38369,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               // até o fim dela — igual #chefe/#ondas/#dupla/#pvp.
               // Defendendo ou sem mana não revive (e não gasta a
               // tentativa), como em todos os outros modos.
-              const revExp = tentarReviveAsasBrancas(eu, estadoHabExp, exp.hpMaxJogador);
+              const reviveCongeladoFalhou = !!(exp.hall && exp.hallCongelado > 0 && bonusHabilidadeClasse(eu, 'asas-brancas') > 0
+                && !estadoHabExp.asasBrancasTentou && estadoHabExp.manaAtiva !== false && Math.random() < 0.5);
+              if (reviveCongeladoFalhou) estadoHabExp.asasBrancasTentou = true;
+              const revExp = reviveCongeladoFalhou ? null : tentarReviveAsasBrancas(eu, estadoHabExp, exp.hpMaxJogador);
               if (revExp) {
-                exp.hpJogador = revExp.hp;
+                exp.hpJogador = exp.hallMarcaSilencio ? Math.max(1, Math.round(revExp.hp / 2)) : revExp.hp;
+                if (exp.hallMarcaSilencio) linhasLuta.push('🌌☠️ *MARCA DO SILÊNCIO!* Você reviveu, mas o Xalthuun cortou seu HP de volta pela metade!');
                 exp.hpMaxJogador = revExp.hpMax;
                 exp.dotJogador = null;
                 exp.jogadorAtordoado = false;
@@ -38265,7 +38391,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   else if (estadoHabExp.manaAtiva === false) notaAsasExp = acao === 'defender'
                     ? '🪽 Asas Brancas não abriram: defendendo a habilidade descansa — o revive é atacando, com a mana ativa.'
                     : '🪽 Asas Brancas não abriram: sem mana pra manter a habilidade ligada nessa rodada.';
-                  else notaAsasExp = '🪽 Asas Brancas tentaram abrir (60% de chance)... mas dessa vez o cálculo falhou.';
+                  else notaAsasExp = reviveCongeladoFalhou ? '❄️🪽 Asas Brancas tentaram abrir, mas o *Zero Absoluto* congelou o revive — a Isverune corta a chance pela metade!' : '🪽 Asas Brancas tentaram abrir (60% de chance)... mas dessa vez o cálculo falhou.';
                 }
                 if (exp.hall) { garantirHallJogador(eu); if (exp.hallDiaInicio && exp.hallDiaInicio !== eu.hallDia.dia) eu.hallDia.tentativas = Math.min(MAX_TENTATIVAS_HALL_DIA, eu.hallDia.tentativas + 1); exp.hallEncerrada = true; eu.hallDerrotas += 1; }
                 eu.expedicaoRecrutamento = null; salvarTimes();
