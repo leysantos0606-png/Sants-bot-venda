@@ -283,6 +283,8 @@ export function textoMenuAnomalia(prefixo = '!', dono = null) {
       '┃',
       '┃ ⌁ !meuspets / !ativarpet <nº> / !desativarpet <nº>',
       '┃   ↳ Seus pets: até 3 em uso, até 10 no total (20 com a Casinha Ampliada da Matilha)',
+      '┃ ⌁ !evoluirpet <nome>',
+      '┃   ↳ Evolução do pet: 4 formas (nv 1/3/6/10), bônus até +45% no efeito/ataque/habilidade',
     ]),
     ...secaoMenu('📊 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒𝐎', [
       '┃ ⌁ !rankanomalia',

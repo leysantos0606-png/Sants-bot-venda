@@ -5173,7 +5173,7 @@ function ataquePetsBatalha(jog, escala = 1) {
       const rar = String(it.raridade || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       const base = Math.max(baseRaridade[rar] || 4, especial[id] || 0);
       const dano = Math.max(1, Math.round(bonusPetAnomalia(jog, id, base) * escala));
-      detalhes.push({ id, nome: it.nome, dano });
+      detalhes.push({ id, nome: nomePetEvoluido(jog, id), dano });
     }
   } catch {}
   return {
@@ -7246,7 +7246,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     const habReducao = Math.min(70, bonusClasseLutadorPvp(def, 'reducao') + bonusRaca(def.jog, 'reducao') + bonusArcana(def.jog, 'reducao'));
     if (habReducao !== 0) danoFinal = Math.max(1, Math.round(danoFinal * (1 - habReducao / 100))); // cursed: reducao negativa = sofre mais
     if (temPetAtivoAnomalia(def.jog, 'sombra-eterna')) {
-      const absorvido = Math.floor(danoFinal * 0.35);
+      const absorvido = Math.floor(danoFinal * absorcaoSombraEterna(def.jog));
       if (absorvido > 0) { danoFinal = Math.max(1, danoFinal - absorvido); notasDefesa.push(`┃ 👤 A *Sombra Eterna* de ${def.rotulo} absorveu *${absorvido}* do golpe!`); }
     }
     const mitDef = bonusMiticosExclusivos(def.jog);
@@ -8635,7 +8635,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
         if (defendendo) danoIni = Math.max(1, Math.floor(danoIni * 0.3));
         if (estado.chefeFraco) { danoIni = Math.max(1, Math.round(danoIni * estado.chefeFraco)); estado.chefeFraco = 0; }
         if (temPetAtivoAnomalia(jog, 'sombra-eterna')) {
-          const absorvidoSombra = Math.floor(danoIni * 0.35);
+          const absorvidoSombra = Math.floor(danoIni * absorcaoSombraEterna(jog));
           if (absorvidoSombra > 0) { danoIni = Math.max(1, danoIni - absorvidoSombra); linhas.push(`┃ 👤 A *Sombra Eterna* de ${lut.rotulo} absorveu *${absorvidoSombra}* do golpe!`); }
         }
         const mitAbs = bonusMiticosExclusivos(jog);
@@ -9055,7 +9055,7 @@ function executarTurnoOndas(jog, est, acao) {
       if (habReducao !== 0) danoIni = Math.max(1, Math.round(danoIni * (1 - habReducao / 100))); // cursed: reducao negativa = sofre mais
       if (acao === '2') danoIni = Math.max(1, Math.floor(danoIni * 0.3));
       if (estadoHabOd.chefeFraco) { danoIni = Math.max(1, Math.round(danoIni * estadoHabOd.chefeFraco)); estadoHabOd.chefeFraco = 0; }
-      if (temPetAtivoAnomalia(jog, 'sombra-eterna')) { const absorvidoSombra = Math.floor(danoIni * 0.35); if (absorvidoSombra > 0) { danoIni = Math.max(1, danoIni - absorvidoSombra); texto += `\n👤 Sua *Sombra Eterna* absorveu *${absorvidoSombra}* do golpe!`; } }
+      if (temPetAtivoAnomalia(jog, 'sombra-eterna')) { const absorvidoSombra = Math.floor(danoIni * absorcaoSombraEterna(jog)); if (absorvidoSombra > 0) { danoIni = Math.max(1, danoIni - absorvidoSombra); texto += `\n👤 Sua *Sombra Eterna* absorveu *${absorvidoSombra}* do golpe!`; } }
       const mitAbsOd = bonusMiticosExclusivos(jog);
       if (mitAbsOd.absorcao > 0) { const absorvidoMit = Math.floor(danoIni * mitAbsOd.absorcao); if (absorvidoMit > 0) { danoIni = Math.max(1, danoIni - absorvidoMit); texto += `\n${mitAbsOd.nomes.join(' + ')} absorveu *${absorvidoMit}* do golpe!`; } }
       const defRacaOd = defesaRacaAoReceber(jog, danoIni); danoIni = defRacaOd.dano; texto += defRacaOd.texto;
@@ -12999,11 +12999,12 @@ function textoMeusPets(jog) {
   const linhas = ['🐾 *MEUS PETS* 🐾', ''];
   linhas.push(`⚔️ *Em uso (${ativos.length}/3):*`);
   if (!ativos.length) linhas.push('  nenhum — ativa com #ativarpet <nº ou nome>');
-  else ativos.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕 Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
+  else ativos.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); const ev = evolucaoPet(jog, id); linhas.push(`  ${i + 1}. ${ev.nomeCompleto} 〔${textoRaridade(it.raridade)}〕 Nv ${ev.nivel} · ${ev.emoji} ${ev.titulo} (${ev.estagio}/4)${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}${ev.proxima ? `\n     ↳ evolui pra *${ev.proxima.nomeForma}* no nível ${ev.proxima.nivel} (faltam ${Math.max(0, ev.xpProximaEvolucao - ev.xp).toLocaleString('pt-BR')} XP de pet)` : '\n     ↳ 👑 FORMA FINAL!'}`); });
   linhas.push('', `📦 *Guardados (${todos.length}/${limitePetsGuardados(jog)} no total):*`);
   if (!guardados.length) linhas.push('  nenhum guardado.');
-  else guardados.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); linhas.push(`  ${i + 1}. ${it.nome} 〔${textoRaridade(it.raridade)}〕 Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
-  linhas.push('', '✅ Ativar um guardado: #ativarpet <nº ou nome> · 💤 Desativar um em uso: #desativarpet <nº ou nome>');
+  else guardados.forEach((id, i) => { const it = LOJA_ANOMALIA.find((x) => x.id === id); const ev = evolucaoPet(jog, id); linhas.push(`  ${i + 1}. ${ev.nomeCompleto} 〔${textoRaridade(it.raridade)}〕 Nv ${ev.nivel} · ${ev.emoji} ${ev.titulo} (${ev.estagio}/4)${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`); });
+  linhas.push('', '🌌 Evolução: #evoluirpet <nome> · evolui sozinho nos níveis 3, 6 e 10');
+  linhas.push('✅ Ativar um guardado: #ativarpet <nº ou nome> · 💤 Desativar um em uso: #desativarpet <nº ou nome>');
   linhas.push('🛒 Comprar mais: #lojaanomalia (só o efeito dos 3 em uso vale!)');
   if (limitePetsGuardados(jog) < 20) linhas.push('🏠 Quer caber 20 pets no total? Compra a *Casinha Ampliada da Matilha* na #lojaanomalia (250.000 moedas).');
   return linhas.join('\n');
@@ -13110,14 +13111,15 @@ async function cardPetsAtivos(jog, nomeJogador) {
     if (!id) return `<g transform="translate(${x} 190)"><rect width="330" height="400" rx="28" fill="#1f2937" stroke="#374151" stroke-width="3" stroke-dasharray="10 8"/><text x="165" y="185" text-anchor="middle" font-size="90" fill="#4b5563">?</text><text x="165" y="255" text-anchor="middle" font-size="26" fill="#9ca3af" font-family="sans-serif">slot vazio</text><text x="165" y="295" text-anchor="middle" font-size="20" fill="#6b7280" font-family="sans-serif">#ativarpet pra por um aqui</text></g>`;
     const it = LOJA_ANOMALIA.find((p) => p.id === id) || { nome: id, raridade: 'comum', desc: '' };
     const cor = cores[String(it.raridade || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')] || '#9ca3af';
-    const nomeLimpo = it.nome.replace(/^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*/u, '');
+    const evPet = evolucaoPet(jog, id);
+    const nomeLimpo = evPet.nomeForma;
     const inicial = (nomeLimpo.trim()[0] || 'P').toUpperCase();
     const shiny = ehShinyAnomalia(jog, id);
     const desc = String(it.desc || '').replace(/^🐾 PET[^:]*:\s*/i, '');
     const palavras = desc.split(/\s+/); const linhas = []; let linha = '';
     for (const p of palavras) { if ((linha + ' ' + p).trim().length > 30) { linhas.push(linha.trim()); linha = p; } else linha += ' ' + p; }
     if (linha.trim()) linhas.push(linha.trim());
-    return `<g transform="translate(${x} 190)"><rect width="330" height="400" rx="28" fill="#111827" stroke="${cor}" stroke-width="5"/><circle cx="165" cy="130" r="88" fill="#1f2937" stroke="${cor}" stroke-width="3"/>${imagensPets[id] ? `<clipPath id="clip-${id}"><circle cx="165" cy="130" r="84"/></clipPath><image href="data:image/jpeg;base64,${imagensPets[id].toString('base64')}" x="81" y="46" width="168" height="168" clip-path="url(#clip-${id})" preserveAspectRatio="xMidYMid slice"/>` : ''}${shiny ? '<text x="165" y="52" text-anchor="middle" font-size="30" fill="#fde68a" font-family="sans-serif" font-weight="bold">★ SHINY ★</text>' : ''}${imagensPets[id] ? '' : `<text x="165" y="168" text-anchor="middle" font-size="96" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(inicial)}</text>`}<g fill="${cor}" opacity="0.85"><ellipse cx="165" cy="205" rx="16" ry="12"/><circle cx="138" cy="188" r="7"/><circle cx="156" cy="180" r="7"/><circle cx="176" cy="180" r="7"/><circle cx="193" cy="188" r="7"/></g><text x="165" y="272" text-anchor="middle" font-size="30" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 24))}</text><text x="165" y="306" text-anchor="middle" font-size="22" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(textoRaridade(it.raridade).replace(/[^A-Za-zÀ-ÿ ]/g, '').trim().toUpperCase())} - NV ${nivelPet(jog, id)}</text>${linhas.slice(0, 2).map((l, j) => `<text x="165" y="${340 + j * 26}" text-anchor="middle" font-size="19" fill="#d1d5db" font-family="sans-serif">${esc(l.slice(0, 34))}</text>`).join('')}</g>`;
+    return `<g transform="translate(${x} 190)"><rect width="330" height="400" rx="28" fill="#111827" stroke="${cor}" stroke-width="5"/><circle cx="165" cy="130" r="88" fill="#1f2937" stroke="${cor}" stroke-width="3"/>${imagensPets[id] ? `<clipPath id="clip-${id}"><circle cx="165" cy="130" r="84"/></clipPath><image href="data:image/jpeg;base64,${imagensPets[id].toString('base64')}" x="81" y="46" width="168" height="168" clip-path="url(#clip-${id})" preserveAspectRatio="xMidYMid slice"/>` : ''}${shiny ? '<text x="165" y="52" text-anchor="middle" font-size="30" fill="#fde68a" font-family="sans-serif" font-weight="bold">★ SHINY ★</text>' : ''}${imagensPets[id] ? '' : `<text x="165" y="168" text-anchor="middle" font-size="96" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(inicial)}</text>`}<g fill="${cor}" opacity="0.85"><ellipse cx="165" cy="205" rx="16" ry="12"/><circle cx="138" cy="188" r="7"/><circle cx="156" cy="180" r="7"/><circle cx="176" cy="180" r="7"/><circle cx="193" cy="188" r="7"/></g><text x="165" y="272" text-anchor="middle" font-size="${nomeLimpo.length > 22 ? 23 : 30}" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 30))}</text><text x="165" y="306" text-anchor="middle" font-size="20" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(textoRaridade(it.raridade).replace(/[^A-Za-zÀ-ÿ ]/g, '').trim().toUpperCase())} - NV ${evPet.nivel} - ${esc(evPet.titulo.toUpperCase())} ${evPet.estagio}/4</text>${linhas.slice(0, 2).map((l, j) => `<text x="165" y="${340 + j * 26}" text-anchor="middle" font-size="19" fill="#d1d5db" font-family="sans-serif">${esc(l.slice(0, 34))}</text>`).join('')}</g>`;
   }).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="92" text-anchor="middle" font-size="44" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="4">MEUS PETS</text><text x="600" y="140" text-anchor="middle" font-size="28" fill="#e5e7eb" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 30))} · em uso ${ativos.length}/3</text>${slots}<text x="600" y="665" text-anchor="middle" font-size="22" fill="#9ca3af" font-family="sans-serif">só o efeito dos 3 em uso vale · #meuspets pra ver todos</text></svg>`;
   try { const { default: sharp } = await import('sharp'); return await sharp(Buffer.from(svg)).png().toBuffer(); } catch {}
@@ -13128,22 +13130,171 @@ async function cardPetsAtivos(jog, nomeJogador) {
   catch { return null; }
   finally { fs.rmSync(inp, { force: true }); fs.rmSync(out, { force: true }); }
 }
-// ===== Evolução de pet: XP por uso, nível até 10, efeito +5%/nível =====
+// ===== Evolução de pet: XP por uso, nível até 10 e 4 FORMAS =====
+// Pedido do Lucas em 17/12/2026: "coloca os pet pra evoluir agora".
+// Antes pet só subia de nível (efeito +5%/nível). Agora ele EVOLUI de
+// verdade, com forma/nome próprio em 4 estágios, automático pelo nível:
+//   estágio 1 Forma Inicial (nv 1)  -> bônus de evolução x1,00
+//   estágio 2 Forma Desperta (nv 3) -> x1,10
+//   estágio 3 Forma Suprema (nv 6)  -> x1,25
+//   estágio 4 Forma Final (nv 10)   -> x1,45
+// O multiplicador entra em bonusPetAnomalia, então vale pra efeito
+// passivo, ataque junto, habilidade de batalha, esquiva e prêmios da
+// anomalia; poderPet (#batalhapet) e a absorção da Sombra Eterna também
+// acompanham (absorção com teto, pra não virar imunidade). Pet que já
+// tinha nível acorda evoluído na hora — evolução é derivada do XP salvo
+// (petsXp), sem campo novo pra migrar/perder na fusão número/LID.
+const ESTAGIOS_EVOLUCAO_PET = [
+  { estagio: 1, nivel: 1, titulo: 'Forma Inicial', emoji: '🐾', mult: 1 },
+  { estagio: 2, nivel: 3, titulo: 'Forma Desperta', emoji: '✨', mult: 1.10 },
+  { estagio: 3, nivel: 6, titulo: 'Forma Suprema', emoji: '🌟', mult: 1.25 },
+  { estagio: 4, nivel: 10, titulo: 'Forma Final', emoji: '👑', mult: 1.45 },
+];
+// Nome de cada forma evoluída (estágios 2/3/4), um por pet, nada repetido.
+const FORMAS_EVOLUCAO_PET = {
+  gato: ['Gato Preto de Olhos de Lua', 'Pantera Negra da Meia-Noite', 'Bastet, a Gata do Eclipse'],
+  morcego: ['Morcego Vigia Noturno', 'Morcego Vampiro Ancião', 'Camazotz, o Deus Morcego'],
+  haruzinho: ['Haruzinho das Correntes', 'Haruzinho, Guardião das Sombras', 'Haruzinho, Herdeiro das Sombras'],
+  pavao: ['Pavão Real Hipnótico', 'Pavão Celestial', 'Argos, o Pavão de Mil Olhos'],
+  dino: ['Dino Ancestral Colossal', 'Tiranossauro Primordial', 'Rex Primordial, o Rei dos Dinossauros'],
+  polvo: ['Polvo do Abismo Profundo', 'Kraken Jovem', 'Kraken, o Terror dos Mares'],
+  fantasminha: ['Fantasminha Travesso', 'Espírito da Lanterna', 'Boo, o Rei dos Fantasmas'],
+  lobo: ['Lobo Sombrio Alfa', 'Lobo Lunar', 'Lobo do Eclipse'],
+  'entidade-br': ['Entidade dos Backrooms Nível 3', 'Entidade Sem Rosto', 'A Entidade Primordial das Backrooms'],
+  scp173: ['SCP-173 Desperto', 'SCP-173, a Estátua Imparável', 'SCP-173 Ômega'],
+  scp096: ['SCP-096 Enfurecido', 'SCP-096, o Choro da Morte', 'SCP-096 Ômega'],
+  slender: ['Slender Man Alto', 'Slender, o Coletor de Páginas', 'O Homem Sem Rosto Primordial'],
+  seek: ['Seek Acelerado', 'Seek, o Perseguidor do Hotel', 'Seek Supremo das Mil Portas'],
+  freddy: ['Freddy Dourado', 'Freddy Pesadelo', 'Freddy Supremo da Pizzaria Assombrada'],
+  huggy: ['Huggy Wuggy Faminto', 'Huggy, o Abraço da Morte', 'Huggy Supremo da Fábrica'],
+  enderman: ['Enderman Ancião', 'Enderman do Vazio', 'Rei Enderman do Fim'],
+  pyramid: ['Pyramid Head Julgador', 'Pyramid Head, o Carrasco', 'Pyramid Head, Deus do Julgamento'],
+  herobrine: ['Herobrine Desperto', 'Herobrine, o Olho Branco', 'Herobrine, o Deus do Mundo Quadrado'],
+  'sombra-eterna': ['Sombra Eterna Viva', 'Sombra Eterna, a Devoradora de Luz', 'Sombra Eterna, o Eclipse Vivo'],
+  'mini-sants': ['Mini Sants da Lanterninha', 'Sants Jovem, Guardiã da Lanterna', 'Sants, a Dona da Anomalia'],
+  bullet: ['Bullet Farejador', 'Bullet, o Cão Guardião', 'Bullet, o Lobo de Blair'],
+  xeno: ['Xenomorfo Guerreiro', 'Xenomorfo Praetoriano', 'Rainha Xenomorfa'],
+  'peixe-abissal': ['Peixe Abissal Luminoso', 'Leviatã Jovem das Profundezas', 'Leviatã Abissal Primordial'],
+  leshy: ['Leshy, Mestre das Cartas', 'Leshy, o Deus da Floresta', 'Leshy, o Jogador Eterno'],
+  wendigo: ['Wendigo Faminto', 'Wendigo do Inverno Eterno', 'Wendigo Primordial, o Espírito da Fome'],
+  'demonio-fome': ['Demônio da Fome Insaciável', 'Belzebu Jovem', 'Belzebu, o Senhor das Moscas e da Fome'],
+  ceifador: ['Ceifador Sombrio Ancião', 'Ceifador das Almas', 'Morte, a Ceifadora Suprema'],
+  'olho-vazio': ['Olho do Vazio Aberto', 'Olho Cósmico', 'O Olho que Tudo Vê no Vazio'],
+  boneco: ['Boneco Amaldiçoado Vivo', 'Boneco do Pesadelo', 'Boneco Primordial da Maldição'],
+  pochita: ['Pochita Motosserra', 'Pochita, o Demônio Motosserra', 'Pochita, o Herói do Inferno'],
+  hawk: ['Hawk Capitão', 'Hawk, o Porco da Taverna', 'Hawk Mama, a Mãe do Caos'],
+  ranga: ['Ranga da Tempestade', 'Ranga, Lobo da Tempestade Negra', 'Ranga, o Lobo Celestial de Tempest'],
+  covinhas: ['Covinhas Possuidor', 'Covinhas, o Espírito Verde', 'Covinhas, o Espírito que Virou Deus'],
+  mokke: ['Mokke Doceiro', 'Rei Mokke', 'Mokke Supremo dos Doces'],
+  puck: ['Puck Curandeiro', 'Puck, o Elfo da Floresta', 'Puck, o Espírito da Primavera Eterna'],
+  baskerville: ['Baskerville Infernal', 'Baskerville, Cão do Inferno', 'Baskerville, o Cérbero das Sombras'],
+  hamsuke: ['Hamsuke Gigante', 'Hamsuke, o Hamster de Nazarick', 'Hamsuke, o Rei Hamster Supremo'],
+  mahoraga: ['Mahoraga Adaptado', 'Mahoraga, o General Divino', 'Mahoraga, o Shikigami Imparável'],
+  pakkun: ['Pakkun Ninja', 'Pakkun, o Farejador Lendário', 'Pakkun, o Cão Ninja Supremo'],
+  gamabunta: ['Gamabunta Chefe', 'Gamabunta, o Sapo Rei', 'Gamabunta, o Rei do Monte Myoboku'],
+  kurama: ['Kurama de Chakra Dourado', 'Kurama, Modo Bijuu', 'Kurama, a Raposa Divina de Nove Caudas'],
+  'delta-loba': ['Delta, a Fera Desperta', 'Delta, a Loba Alfa do Shadow Garden', 'Delta, a Predadora Suprema das Sete Sombras'],
+  'nu-sombra': ['Nu, a Espiã Invisível', 'Nu, a Sombra da Mitsugoshi', 'Nu, a Espiã que Tudo Sabe'],
+  'yukime-raposa': ['Yukime da Nevasca', 'Yukime, Rainha da Neve', 'Yukime, a Deusa Raposa do Inverno'],
+  'victoria-cacadora': ['Victoria, a Caçadora Desperta', 'Victoria, a Vampira Suprema', 'Victoria, a Foice que Mata Reis'],
+  mimic: ['Mimic Faminto', 'Mimic Rei dos Baús', 'Mimic, o Tesouro Vivo Primordial'],
+  'charlotte-ayumi': ['Ayumi do Molho Secreto', 'Ayumi, a Irmãzinha Protetora', 'Ayumi, a Estrela da Família Otosaka'],
+  'sense-umbra': ['Umbra, Olhos Abertos', 'Umbra, a Combatente Tática Suprema', 'Umbra, a que Enxerga Todos os Olhos'],
+  'skull-leviathan': ['Leviathan de Chamas Azuis', 'Leviathan, o Dragão Parasita', 'Leviathan, o Dragão Primordial das Chamas Azuis'],
+  'moba-poro': ['Poro Rei', 'Poro, o Fofo Supremo do Abismo', 'Poro, o Deus Fofo dos Biscoitos'],
+  'genshin-paimon': ['Paimon Desperta', 'Paimon, a Guia Celestial', 'Paimon, a Deusa Guia de Teyvat'],
+};
+function xpPet(jog, petId) {
+  const xp = Number(jog?.petsXp?.[petId]);
+  return Number.isFinite(xp) && xp > 0 ? Math.floor(xp) : 0;
+}
 function nivelPet(jog, petId) {
-  const xp = (jog && jog.petsXp && jog.petsXp[petId]) || 0;
-  return Math.min(10, Math.floor(Math.sqrt(xp / 100)) + 1);
+  return Math.min(10, Math.floor(Math.sqrt(xpPet(jog, petId) / 100)) + 1);
+}
+function xpParaNivelPet(nivel) { return Math.max(0, (Math.max(1, nivel) - 1) ** 2 * 100); }
+function estagioEvolucaoPetPorNivel(nivel) {
+  let atual = ESTAGIOS_EVOLUCAO_PET[0];
+  for (const e of ESTAGIOS_EVOLUCAO_PET) if (nivel >= e.nivel) atual = e;
+  return atual;
+}
+function nomeBasePet(item) {
+  return String(item?.nome || '').replace(/^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*/u, '').trim();
+}
+function emojiBasePet(item) {
+  const m = String(item?.nome || '').match(/^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*/u);
+  return m ? m[1] : '🐾';
+}
+function formasEvolucaoPet(petId) {
+  const item = LOJA_ANOMALIA.find((x) => x.id === petId);
+  const base = item ? nomeBasePet(item) : petId;
+  const evoluidas = FORMAS_EVOLUCAO_PET[petId] || [`${base} Desperto`, `${base} Supremo`, `${base} Final`];
+  return ESTAGIOS_EVOLUCAO_PET.map((e, i) => ({ ...e, nomeForma: i === 0 ? base : evoluidas[i - 1] }));
+}
+function evolucaoPet(jog, petId) {
+  const item = LOJA_ANOMALIA.find((x) => x.id === petId) || { id: petId, nome: petId, raridade: 'comum' };
+  const xp = xpPet(jog, petId);
+  const nivel = nivelPet(jog, petId);
+  const formas = formasEvolucaoPet(petId);
+  const atual = formas[estagioEvolucaoPetPorNivel(nivel).estagio - 1];
+  const proxima = formas[atual.estagio] || null;
+  return {
+    ...atual,
+    item,
+    xp,
+    nivel,
+    formas,
+    nomeCompleto: `${emojiBasePet(item)} ${atual.nomeForma}`,
+    proxima,
+    xpProximoNivel: nivel < 10 ? xpParaNivelPet(nivel + 1) : null,
+    xpProximaEvolucao: proxima ? xpParaNivelPet(proxima.nivel) : null,
+  };
+}
+function nomePetEvoluido(jog, petId) { return evolucaoPet(jog, petId).nomeCompleto; }
+function multEvolucaoPet(jog, petId) { return evolucaoPet(jog, petId).mult; }
+// Absorção da Sombra Eterna acompanha a evolução sem virar imunidade:
+// 35% na forma inicial -> ~43% na Forma Final (teto 45%).
+function absorcaoSombraEterna(jog) {
+  return Math.min(0.45, 0.35 * (1 + (multEvolucaoPet(jog, 'sombra-eterna') - 1) * 0.5));
+}
+function textoEvolucaoPet(jog, petId, possui = true) {
+  const ev = evolucaoPet(jog, petId);
+  const item = ev.item;
+  const linhas = [
+    `🌌🐾 *EVOLUÇÃO DO PET* 🐾🌌`,
+    '',
+    `${ev.nomeCompleto} 〔${textoRaridade(item.raridade)}〕${ehShinyAnomalia(jog, petId) ? ' ✨ SHINY' : ''}`,
+    possui
+      ? `⭐ Nível *${ev.nivel}/10* · ${ev.emoji} *${ev.titulo}* (estágio ${ev.estagio}/4) · XP de pet: *${ev.xp.toLocaleString('pt-BR')}*`
+      : `📦 Você ainda não tem esse pet — ele entra na *Forma Inicial* e evolui jogando com você.`,
+    `💪 Bônus de evolução atual: *+${Math.round((ev.mult - 1) * 100)}%* no efeito, no ataque junto e na habilidade de batalha${petId === 'sombra-eterna' ? ` · absorção *${Math.round(absorcaoSombraEterna(jog) * 100)}%*` : ''}`,
+    '',
+    '*🧬 FORMAS:*',
+  ];
+  for (const f of ev.formas) {
+    const marca = possui && f.estagio === ev.estagio ? '👉' : possui && f.estagio < ev.estagio ? '✅' : '🔒';
+    linhas.push(`${marca} ${f.emoji} Estágio ${f.estagio}/4 — *${f.nomeForma}* · ${f.titulo} (nível ${f.nivel}, bônus +${Math.round((f.mult - 1) * 100)}%)`);
+  }
+  linhas.push('');
+  if (!possui) linhas.push('🛒 Compra na *#lojaanomalia*, ativa com *#ativarpet* e usa em batalha/anomalia pra ele ganhar XP.');
+  else if (ev.proxima) linhas.push(`⏭️ Próxima evolução: *${ev.proxima.nomeForma}* no nível ${ev.proxima.nivel} — faltam *${Math.max(0, ev.xpProximaEvolucao - ev.xp).toLocaleString('pt-BR')} XP de pet*. Pet em uso ganha XP na #anomalia, #chefe, #ondas, #masmorra, #dupla, #recrutamento e batalhas.`);
+  else linhas.push('👑 *FORMA FINAL!* Esse pet já evoluiu até o teto — efeito, ataque e habilidade no máximo da evolução.');
+  linhas.push('📋 Todos os seus: *#meuspets* · outra evolução: *#evoluirpet <nome>*');
+  return linhas.join('\n');
 }
 function ganharXpPetsAtivos(jog, qtd) {
   const subiu = [];
   try {
-    if (!jog.petsXp || typeof jog.petsXp !== 'object') jog.petsXp = {};
+    const ganho = Math.floor(Number(qtd) || 0);
+    if (!jog || ganho <= 0) return subiu;
+    if (!jog.petsXp || typeof jog.petsXp !== 'object' || Array.isArray(jog.petsXp)) jog.petsXp = {};
     for (const id of petsAtivosAnomalia(jog)) {
-      const antes = nivelPet(jog, id);
-      jog.petsXp[id] = (jog.petsXp[id] || 0) + qtd;
-      const depois = nivelPet(jog, id);
-      if (depois > antes) {
-        const it = LOJA_ANOMALIA.find((x) => x.id === id);
-        subiu.push(`⭐ *${it ? it.nome : id}* subiu pro *nível ${depois}*! Efeito +${(depois - 1) * 5}% mais forte.`);
+      const antes = evolucaoPet(jog, id);
+      jog.petsXp[id] = xpPet(jog, id) + ganho;
+      const depois = evolucaoPet(jog, id);
+      if (depois.estagio > antes.estagio) {
+        subiu.push(`🌌✨ *EVOLUÇÃO DE PET!* ${antes.nomeCompleto} evoluiu pra *${depois.nomeCompleto}*! ${depois.emoji} *${depois.titulo}* (estágio ${depois.estagio}/4, nível ${depois.nivel}) — efeito, ataque junto e habilidade agora têm bônus de evolução de *+${Math.round((depois.mult - 1) * 100)}%*!${depois.estagio >= 4 ? ' 👑 FORMA FINAL!' : ` Próxima forma no nível ${depois.proxima.nivel}: *${depois.proxima.nomeForma}*.`}`);
+      } else if (depois.nivel > antes.nivel) {
+        subiu.push(`⭐ *${depois.nomeCompleto}* subiu pro *nível ${depois.nivel}*! Efeito +${(depois.nivel - 1) * 5}% mais forte${depois.proxima ? ` · evolui pra *${depois.proxima.nomeForma}* no nível ${depois.proxima.nivel}` : ''}.`);
       }
     }
   } catch {}
@@ -13186,8 +13337,9 @@ async function cardStatusRpg(jog, nomeJogador) {
     const it = LOJA_ANOMALIA.find((p) => p.id === id) || { nome: id, raridade: 'comum' };
     const cor = cores[String(it.raridade || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')] || '#9ca3af';
     const img = imagemPetCache(id);
-    const nomeLimpo = semEmoji(it.nome);
-    return `<g transform="translate(${x} 250)"><circle cx="65" cy="65" r="60" fill="#1f2937" stroke="${cor}" stroke-width="4"/>${img ? `<clipPath id="st-${id}"><circle cx="65" cy="65" r="56"/></clipPath><image href="data:image/jpeg;base64,${img.toString('base64')}" x="9" y="9" width="112" height="112" clip-path="url(#st-${id})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="65" y="86" text-anchor="middle" font-size="56" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc((nomeLimpo[0] || 'P').toUpperCase())}</text>`}<text x="65" y="152" text-anchor="middle" font-size="19" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 15))}</text><text x="65" y="176" text-anchor="middle" font-size="17" fill="${cor}" font-family="sans-serif">Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' SHINY' : ''}</text></g>`;
+    const evPetSt = evolucaoPet(jog, id);
+    const nomeLimpo = evPetSt.nomeForma;
+    return `<g transform="translate(${x} 250)"><circle cx="65" cy="65" r="60" fill="#1f2937" stroke="${cor}" stroke-width="4"/>${img ? `<clipPath id="st-${id}"><circle cx="65" cy="65" r="56"/></clipPath><image href="data:image/jpeg;base64,${img.toString('base64')}" x="9" y="9" width="112" height="112" clip-path="url(#st-${id})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="65" y="86" text-anchor="middle" font-size="56" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc((nomeLimpo[0] || 'P').toUpperCase())}</text>`}<text x="65" y="152" text-anchor="middle" font-size="19" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(nomeLimpo.slice(0, 15))}</text><text x="65" y="176" text-anchor="middle" font-size="16" fill="${cor}" font-family="sans-serif">Nv ${evPetSt.nivel} · Evo ${evPetSt.estagio}/4${ehShinyAnomalia(jog, id) ? ' SHINY' : ''}</text></g>`;
   }).join('');
   const linha = (y, rotulo, valor, cor = '#ffffff') => `<text x="320" y="${y}" font-size="26" fill="#9ca3af" font-family="sans-serif">${rotulo}</text><text x="490" y="${y}" font-size="28" font-weight="bold" fill="${cor}" font-family="sans-serif">${esc(valor)}</text>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#030712"/></linearGradient></defs><rect width="1200" height="720" fill="url(#bg)"/><rect x="24" y="24" width="1152" height="672" rx="32" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="600" y="88" text-anchor="middle" font-size="42" font-weight="bold" fill="#fbbf24" font-family="sans-serif" letter-spacing="6">STATUS</text><circle cx="175" cy="300" r="105" fill="#111827" stroke="${corClasse}" stroke-width="6"/><text x="175" y="268" text-anchor="middle" font-size="26" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">NIVEL</text><text x="175" y="348" text-anchor="middle" font-size="84" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${stats.nivel}</text><text x="175" y="465" text-anchor="middle" font-size="34" font-weight="bold" fill="#ffffff" font-family="sans-serif">${esc(String(nomeJogador || 'jogador').slice(0, 18))}</text><text x="175" y="508" text-anchor="middle" font-size="24" font-weight="bold" fill="${corClasse}" font-family="sans-serif">${esc(classe ? semEmoji(classe.nome) : 'sem classe')}</text><text x="175" y="540" text-anchor="middle" font-size="20" fill="#9ca3af" font-family="sans-serif">${esc(classe ? semEmoji(textoRaridade(classe.raridade)).toUpperCase() : '#rolarclasse')}</text><text x="175" y="578" text-anchor="middle" font-size="22" font-weight="bold" fill="#e9d5ff" font-family="sans-serif">${esc(racaCard ? semEmoji(racaCard.nomeEstagio).slice(0, 24) : 'Humano')}</text><text x="175" y="606" text-anchor="middle" font-size="18" fill="#9ca3af" font-family="sans-serif">${esc(racaCard ? `RACA ESTAGIO ${racaCard.estagio}/4` : '#racas')}</text>${linha(235, 'HP / Mana', `${stats.hpMax} / ${stats.manaMax}`)}${linha(290, 'Ataque', String(stats.ataque))}${linha(345, 'Defesa', String(stats.defesa))}${linha(400, 'Critico', `${stats.critico}%`)}${linha(470, 'Aura', aura ? semEmoji(aura.nome).slice(0, 22) : 'nenhuma')}${linha(525, 'Espada', arma ? semEmoji(arma.nome).slice(0, 22) : 'nenhuma')}${linha(595, 'Moedas', (jog.moedas || 0).toLocaleString('pt-BR'), '#fde68a')}${linha(650, 'Gold', (jog.gold || 0).toLocaleString('pt-BR'), '#fbbf24')}<text x="955" y="215" text-anchor="middle" font-size="24" fill="#9ca3af" font-family="sans-serif" letter-spacing="3">PETS EM USO</text>${petsSvg}<text x="955" y="540" text-anchor="middle" font-size="21" fill="#6b7280" font-family="sans-serif">#pet pra ver de perto</text></svg>`;
@@ -14080,14 +14232,14 @@ function poderPet(jog, petId) {
   const rar = String(it.raridade || 'comum').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   let poder = (baseRar[rar] || 20) + Math.floor((it.preco || 0) / 10000);
   if (jog && ehShinyAnomalia(jog, petId)) poder *= 1.5;
-  if (jog) poder *= 1 + 0.08 * (nivelPet(jog, petId) - 1);
+  if (jog) poder *= (1 + 0.08 * (nivelPet(jog, petId) - 1)) * multEvolucaoPet(jog, petId);
   return Math.round(poder);
 }
 function timeBatalhaPet(jog) {
   return petsAtivosAnomalia(jog).slice(0, 3).map((id) => {
     const it = LOJA_ANOMALIA.find((x) => x.id === id);
     const poder = poderPet(jog, id);
-    return { id, nome: it ? it.nome : id, poder, hp: 80 + poder * 2 };
+    return { id, nome: nomePetEvoluido(jog, id), poder, hp: 80 + poder * 2 };
   });
 }
 function simularBatalhaPets(timeA, timeB, nomeA, nomeB) {
@@ -14232,7 +14384,7 @@ function verificarInsigniasAnomalia(jog) {
 }
 function raridadeAnomalia(item) { return textoRaridade(item.raridade); }
 function ehShinyAnomalia(jog, petId) { return Array.isArray(jog.anomaliaShiny) && jog.anomaliaShiny.includes(petId); }
-function bonusPetAnomalia(jog, petId, base) { return base * (ehShinyAnomalia(jog, petId) ? 1.5 : 1) * (1 + 0.05 * (nivelPet(jog, petId) - 1)); }
+function bonusPetAnomalia(jog, petId, base) { return base * (ehShinyAnomalia(jog, petId) ? 1.5 : 1) * (1 + 0.05 * (nivelPet(jog, petId) - 1)) * multEvolucaoPet(jog, petId); }
 function bonusEquipRpgAnomalia(jog) {
   // Equipamento do RPG (espada/armadura/acessorio da #loja) tambem vale na #anomalia.
   try {
@@ -14551,6 +14703,7 @@ async function enviarLojaAnomaliaClicavel(sock, chatId, msg, jog, args = [], don
       `🪙 Preço: *${formatarMoedas(item.preco)}* · você tem *${formatarMoedas(jog.moedas || 0)}*`,
       '',
       item.desc,
+      item.cat === 'Pets' ? `\n🌌 *Evolução:* ${formasEvolucaoPet(item.id).map((f) => `${f.nomeForma} (nv ${f.nivel})`).join(' → ')} — bônus de evolução até *+45%* no efeito/ataque/habilidade. Vê com *#evoluirpet ${nomeBasePet(item)}*.` : '',
       status.motivo ? `\n${status.motivo}` : '',
       dono,
       status.podeComprar ? '\nToca em *Comprar agora* pra confirmar. Nada é cobrado antes disso.' : '\nEsse item não dá pra comprar agora — volta pra categoria e escolhe outro 👻',
@@ -14873,11 +15026,11 @@ async function enviarInventarioClicavel(sock, chatId, msg, jog, args = [], donos
       `🐾 *PETS* — página ${pag.pagina}/${pag.totalPaginas} · ${ativos.length}/3 em uso`,
       pets.length ? 'Toca num pet pra ativar ou desativar 👇' : 'Você ainda não tem pet. Vê na #lojaanomalia 👻',
       '',
-      ...pag.visiveis.map(({ id, item, ativo }) => `${item.nome} — ${ativo ? '⚔️ em uso' : '📦 guardado'} · Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`),
+      ...pag.visiveis.map(({ id, item, ativo }) => { const ev = evolucaoPet(jog, id); return `${ev.nomeCompleto} — ${ativo ? '⚔️ em uso' : '📦 guardado'} · Nv ${ev.nivel} · ${ev.titulo} ${ev.estagio}/4${ehShinyAnomalia(jog, id) ? ' ✨ SHINY' : ''}`; }),
     ].filter(Boolean);
     opcoesItens = pag.visiveis.map(({ id, item, ativo }) => ({
       rotulo: item.nome,
-      descricao: `${ativo ? '⚔️ em uso · tocar pra desativar' : ativos.length >= 3 ? '📦 guardado · time cheio (3/3)' : '📦 guardado · tocar pra ativar'} · Nv ${nivelPet(jog, id)}${ehShinyAnomalia(jog, id) ? ' ✨' : ''}`,
+      descricao: `${ativo ? '⚔️ em uso · tocar pra desativar' : ativos.length >= 3 ? '📦 guardado · time cheio (3/3)' : '📦 guardado · tocar pra ativar'} · Nv ${evolucaoPet(jog, id).nivel} · Evo ${evolucaoPet(jog, id).estagio}/4${ehShinyAnomalia(jog, id) ? ' ✨' : ''}`,
       comando: `${ativo ? 'desativarpet' : 'ativarpet'} ${id}`,
       secao: cat.titulo,
     }));
@@ -15326,8 +15479,8 @@ function corredorNpcOculto(quem) {
   const shiny = (jog.anomaliaShiny || []).includes(petId);
   return {
     dono,
-    petNome: `${shiny ? '✨' : ''}${pet.nome}`,
-    velocidade: 18 + Math.min(12, (pet.preco || 0) / 25000) + (shiny ? 4 : 0) + Math.min(5, nivelPet(jog, petId) - 1) + Math.random() * 6,
+    petNome: `${shiny ? '✨' : ''}${nomePetEvoluido(jog, petId)}`,
+    velocidade: 18 + Math.min(12, (pet.preco || 0) / 25000) + (shiny ? 4 : 0) + Math.min(5, nivelPet(jog, petId) - 1) + (evolucaoPet(jog, petId).estagio - 1) * 1.5 + Math.random() * 6,
     progresso: 0,
   };
 }
@@ -15743,7 +15896,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     if (citados.length) linhas.push(`ITENS CITADOS NA PERGUNTA (dados reais):\n${[...new Set(citados)].slice(0, 4).join('\n')}`);
     if (topicos.pet || geral) {
       const pets = LOJA_ANOMALIA.filter((i) => i.cat === 'Pets').sort((a, b) => b.preco - a.preco);
-      linhas.push(`PETS (${pets.length} no total; os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total (20 com a 🏠 Casinha Ampliada da Matilha, 250.000 moedas na #lojaanomalia), SÓ os em uso dão efeito; shiny = efeito x1,5; pet evolui até nível 10, +5% de efeito por nível; os 3 em uso ATACAM JUNTO em toda batalha — #ondas, #chefe, chefe mundial (#bater), dungeon, boss e duelo PvP — com dano próprio por raridade/nível/shiny, mostrado na mensagem da luta):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}${/todos|lista|quais/.test(t) ? `\nTodos os pets (nome — preço): ${pets.map((p) => `${p.nome} — ${fmtMoedasIA(p.preco)}`).join('; ')}` : ''}`);
+      linhas.push(`PETS (${pets.length} no total; os mais fortes/carinhos primeiro; comprar na #lojaanomalia com #compraranomalia <número>; até 3 em uso e 10 no total (20 com a 🏠 Casinha Ampliada da Matilha, 250.000 moedas na #lojaanomalia), SÓ os em uso dão efeito; shiny = efeito x1,5; pet sobe até nível 10 (+5% de efeito por nível) e EVOLUI de verdade em 4 formas com nome próprio — Forma Inicial (nv1), Forma Desperta (nv3, bônus de evolução +10%), Forma Suprema (nv6, +25%) e Forma Final (nv10, +45%) — automático pelo XP de pet, valendo pra efeito passivo, ataque junto, habilidade de batalha, esquiva, #batalhapet e prêmios da anomalia (absorção da Sombra Eterna sobe de 35% pra ~43% na Forma Final, teto 45%); vê a evolução de qualquer pet com #evoluirpet <nome> e a dos seus no #meuspets; ex.: Mini Sants vira Sants, a Dona da Anomalia e Sombra Eterna vira Sombra Eterna, o Eclipse Vivo; os 3 em uso ATACAM JUNTO em toda batalha — #ondas, #chefe, chefe mundial (#bater), dungeon, boss e duelo PvP — com dano próprio por raridade/nível/shiny, mostrado na mensagem da luta):\n${pets.slice(0, 6).map(linhaItemLojaIA).join('\n')}${/todos|lista|quais/.test(t) ? `\nTodos os pets (nome — preço): ${pets.map((p) => `${p.nome} — ${fmtMoedasIA(p.preco)}`).join('; ')}` : ''}`);
       if (orcamento) {
         const cabem = pets.filter((p) => p.preco <= orcamento && !petsQueTem.has(p.id));
         const proximo = [...pets].reverse().find((p) => p.preco > orcamento && !petsQueTem.has(p.id));
@@ -25015,7 +25168,7 @@ async function iniciar() {
               if (estadoHabCh.asasBrancasForma) { const defBaseCh = estatisticasRpg(jogCh).defesa; danoBoss = Math.max(1, danoBoss - Math.floor((Math.round(defBaseCh * (1 + ASAS_BRANCAS_ATRIBUTOS_PCT / 100)) - defBaseCh) * 0.35)); } // forma branca: defesa +2,5%
               const habReducaoCh = Math.min(70, bonusClasseMana(jogCh, estadoHabCh, 'reducao') + bonusRaca(jogCh, 'reducao') + bonusArcana(jogCh, 'reducao'));
               if (habReducaoCh !== 0) { danoBoss = Math.max(1, Math.round(danoBoss * (1 - habReducaoCh / 100))); if (habReducaoCh > 0) textoCh += ` ✨ Sua habilidade reduziu o dano!`; }
-              if (temPetAtivoAnomalia(jogCh, 'sombra-eterna')) { const absorvidoSombraCh = Math.floor(danoBoss * 0.35); if (absorvidoSombraCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoSombraCh); textoCh += ` 👤 Sua *Sombra Eterna* absorveu *${absorvidoSombraCh}* do golpe do chefe!`; } }
+              if (temPetAtivoAnomalia(jogCh, 'sombra-eterna')) { const absorvidoSombraCh = Math.floor(danoBoss * absorcaoSombraEterna(jogCh)); if (absorvidoSombraCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoSombraCh); textoCh += ` 👤 Sua *Sombra Eterna* absorveu *${absorvidoSombraCh}* do golpe do chefe!`; } }
               if (mitCh.absorcao > 0) { const absorvidoMitCh = Math.floor(danoBoss * mitCh.absorcao); if (absorvidoMitCh > 0) { danoBoss = Math.max(1, danoBoss - absorvidoMitCh); textoCh += ` ${mitCh.nomes.join(' + ')} absorveu *${absorvidoMitCh}* do golpe do chefe!`; } }
               if (tCh === '3') { danoBoss = Math.floor(danoBoss * 0.3); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + Math.max(2, Math.round(5 * multCuraCh))); }
               if (estadoHabCh.chefeFraco) { danoBoss = Math.max(1, Math.round(danoBoss * estadoHabCh.chefeFraco)); estadoHabCh.chefeFraco = 0; }
@@ -27558,6 +27711,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         } else {
           await responder(textoMeusPets(jogPet));
         }
+        return;
+      }
+      if (['evoluirpet', 'evolucaopet', 'evoluirpets', 'evolucaopets'].includes(comando)) {
+        const jogEv = jogadorRpg(RPG, remetente);
+        const lojaEv = lojaAnomalia(jogEv);
+        const argEv = (args || []).join(' ').trim();
+        const normEv = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        if (!argEv) {
+          const meusEv = lojaEv.pets.filter((id) => LOJA_ANOMALIA.some((it) => it.id === id && it.cat === 'Pets'));
+          if (!meusEv.length) { await responder('🐾 Você ainda não tem pet pra evoluir! Compra um na *#lojaanomalia* — pet evolui sozinho nos níveis *3, 6 e 10*, ganhando forma nova e bônus de até *+45%*. Vê a evolução de qualquer pet com *#evoluirpet <nome>* (ex.: #evoluirpet Kurama).'); return; }
+          await responder(['🌌🐾 *EVOLUÇÃO DOS SEUS PETS* 🐾🌌', '', ...meusEv.map((id) => { const ev = evolucaoPet(jogEv, id); return `${ev.nomeCompleto} · Nv ${ev.nivel} · ${ev.emoji} ${ev.titulo} (${ev.estagio}/4)${ev.proxima ? ` → *${ev.proxima.nomeForma}* no nv ${ev.proxima.nivel} (faltam ${Math.max(0, ev.xpProximaEvolucao - ev.xp).toLocaleString('pt-BR')} XP)` : ' 👑 FORMA FINAL'}`; }), '', 'Detalhe de um: *#evoluirpet <nome>* · pet em uso ganha XP jogando junto com você.'].join('\n'));
+          return;
+        }
+        const catalogoEv = LOJA_ANOMALIA.filter((it) => it.cat === 'Pets');
+        let alvoEv = catalogoEv.find((it) => normEv(it.nome) === normEv(argEv) || normEv(nomeBasePet(it)) === normEv(argEv) || it.id === normEv(argEv)
+          || formasEvolucaoPet(it.id).some((f) => normEv(f.nomeForma) === normEv(argEv)));
+        if (!alvoEv) {
+          const candsEv = catalogoEv.filter((it) => normEv(it.nome).includes(normEv(argEv)) || normEv(nomeBasePet(it)).includes(normEv(argEv))
+            || formasEvolucaoPet(it.id).some((f) => normEv(f.nomeForma).includes(normEv(argEv))));
+          if (candsEv.length === 1) alvoEv = candsEv[0];
+          else if (candsEv.length > 1) { await responder(`🤔 Qual pet? ${candsEv.map((it) => it.nome).join(', ')} — escreve o nome completo.`); return; }
+        }
+        if (!alvoEv) { await responder('❓ Não achei esse pet. Vê os seus com *#meuspets* ou a evolução de qualquer um com *#evoluirpet <nome>* (ex.: #evoluirpet Mini Sants).'); return; }
+        await responder(textoEvolucaoPet(jogEv, alvoEv.id, lojaEv.pets.includes(alvoEv.id)));
         return;
       }
       if (comando === 'ativarpet' || comando === 'desativarpet') {
@@ -32702,8 +32879,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const shiny = (eu.anomaliaShiny || []).includes(petId);
             return {
               dono: { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false, vivo: true },
-              petNome: `${shiny ? '✨' : ''}${pet.nome}`,
-              velocidade: 18 + Math.min(12, (pet.preco || 0) / 25000) + (shiny ? 4 : 0) + Math.random() * 6,
+              petNome: `${shiny ? '✨' : ''}${nomePetEvoluido(eu, petId)}`,
+              velocidade: 18 + Math.min(12, (pet.preco || 0) / 25000) + (shiny ? 4 : 0) + Math.min(5, nivelPet(eu, petId) - 1) + (evolucaoPet(eu, petId).estagio - 1) * 1.5 + Math.random() * 6,
               progresso: 0,
             };
           };
@@ -35377,7 +35554,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🤖 Use: !criarcomando nome | o que ele faz\nEx.: !criarcomando sorte | manda uma frase de sorte do dia');
           return;
         }
-        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama').split(' '));
+        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet').split(' '));
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -36127,6 +36304,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-17', texto: '🌌🐾👑 *PETS EVOLUINDO DE VERDADE!* Agora pet não só sobe de nível — ele *EVOLUI em 4 formas com nome próprio*, automático pelo XP de pet: *Forma Inicial* (nível 1) → *Forma Desperta* (nível 3, bônus de evolução *+10%*) → *Forma Suprema* (nível 6, *+25%*) → *Forma Final* (nível 10, *+45%*)! O bônus vale no *efeito passivo, no ataque junto, na habilidade de batalha, na esquiva, no #batalhapet e nos prêmios da anomalia* — e a absorção da Sombra Eterna sobe de *35%* pra *~43%* na Forma Final. Cada pet tem a evolução dele: a *Mini Sants* vira *Sants, a Dona da Anomalia*, a *Sombra Eterna* vira *o Eclipse Vivo*, o *Pochita* vira *o Herói do Inferno*, a *Kurama* vira *a Raposa Divina de Nove Caudas*... Pet que já tinha nível *acorda evoluído* — confere no *#meuspets* e vê a evolução completa de qualquer pet com *#evoluirpet <nome>* 👻' },
           { data: '2026-12-17', texto: '🦇🩸⚔️ *CARMILLA — SEDE CRESCENTE!* Agora quanto mais vida a Rainha Carmesim *RECUPERA* na luta, mais forte ela bate: *+1% de ataque pra cada 5% do HP máximo curado de verdade* — sangue bebido do Banquete, defender, rouba-vida, pets, raça, armadura e regeneração, tudo conta (cura que transborda no HP cheio não conta)! Acumula até o *TETO de +20% de ataque* (precisa curar 100% do HP máximo pra lotar) e vale no *golpe e no sangramento novo* até o fim da luta — dá pra ver o bônus junto da barra de fúria. Luta longa contra ela agora é luta perdida: ela se cura, fica mais forte, sangra mais e se cura de novo 👻' },
           { data: '2026-12-16', texto: '👹⭐ *RECRUTAMENTO PAGANDO XP DE VERDADE!* Vocês falaram que tava pouco — e tava: era *150 XP fixo* pra qualquer nível e local. Agora o XP da vitória do *#recrutamento* é *proporcional ao nível do guerreiro e ao perigo do local*: nível 65 na Cidade leva *~670 XP*, no Vazio *~1.140 XP*; nível 95 leva *~910* na Cidade e *~1.560* no Vazio! Se ele *aceitar entrar pro time*, ainda tem *+25% de bônus* pra liderança. Ajudante ganha *XP proporcional* também (45% da base), tanque leva *+45 XP de treino* e os pets em uso aprendem junto. Pra não virar farm: as *5 primeiras vitórias do dia* pagam *100%*, da 6ª à 10ª *60%* e da 11ª em diante *30%* — caçar guerreiro forte no local perigoso agora vale a pena 👻' },
           { data: '2026-12-16', texto: '🦇🩸💀 *CARMILLA — FÚRIA DESESPERADA AOS 20% DE VIDA!* Encurralar a Rainha Carmesim agora é perigoso: quando ela cai pra *20% ou menos de vida*, a *barra de fúria EXPLODE direto pra 100/100* e a *EXPANSÃO DE SANGUE abre na hora* — sangramento drenando *+40%*, ela bebendo *115%* do que escorre e golpe *+10%* por 3 rodadas, bem quando ela tá quase caindo! Se ela tiver defendendo ou sem mana, a barra fica *guardada em 100* e o domínio abre no próximo ataque com mana; se cruzar os 20% com o domínio já aberto, a fúria fica guardada pra reabrir assim que ele fechar. É *1x por queda* — só dispara de novo depois que ela se recuperar pra acima de *35% de vida* e cair outra vez, nada de domínio infinito. Achou que ela tava morta? Ela tava só fervendo 👻' },
@@ -38454,7 +38632,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 if (habReducaoExp !== 0) danoMonstro = Math.max(1, Math.round(danoMonstro * (1 - habReducaoExp / 100)));
                 if (estadoHabExp.chefeFraco) { danoMonstro = Math.max(1, Math.round(danoMonstro * estadoHabExp.chefeFraco)); estadoHabExp.chefeFraco = 0; }
                 if (temPetAtivoAnomalia(eu, 'sombra-eterna')) {
-                  const absorvidoSombraExp = Math.floor(danoMonstro * 0.35);
+                  const absorvidoSombraExp = Math.floor(danoMonstro * absorcaoSombraEterna(eu));
                   if (absorvidoSombraExp > 0) { danoMonstro = Math.max(1, danoMonstro - absorvidoSombraExp); linhasLuta.push(`👤 Sua *Sombra Eterna* absorveu *${absorvidoSombraExp}* do golpe!`); }
                 }
                 const mitAbsExp = bonusMiticosExclusivos(eu);
