@@ -6168,9 +6168,10 @@ function danoAcumuloSangramentoClasse(jog, ataque = null) {
   return Math.max(1, Math.round(atk * pct / 100));
 }
 // Aplica um acúmulo na lista do alvo. Devolve { dano, acumulos } ou null.
-function aplicarSangramentoClasse(lista, jog, ataque = null, manaAtiva = true, dominio = false) {
+function aplicarSangramentoClasse(lista, jog, ataque = null, manaAtiva = true, dominio = false, bonusAtaquePct = 0) {
   if (manaAtiva === false) return null; // sem mana, a Carmilla nao rasga veia nova
-  const dano = danoAcumuloSangramentoClasse(jog, ataque);
+  const atkBase = ataque ?? estatisticasRpg(jog).ataque;
+  const dano = danoAcumuloSangramentoClasse(jog, atkBase * (1 + Math.max(0, bonusAtaquePct) / 100));
   if (!dano || !Array.isArray(lista)) return null;
   lista.push({ dano, turnos: SANGRAMENTO_CLASSE_TURNOS });
   while (lista.length > (dominio ? DOMINIO_CARMILLA_MAX_ACUMULOS : SANGRAMENTO_CLASSE_MAX_ACUMULOS)) lista.shift();
@@ -6255,12 +6256,53 @@ function dominioCarmillaAtivo(estado) {
 function bonusDanoDominioCarmilla(estado) {
   return dominioCarmillaAtivo(estado) ? DOMINIO_CARMILLA_DANO_PCT : 0;
 }
+// SEDE CRESCENTE (pedido do Lucas em 17/12/2026: "coloca a Carmilla pra
+// aumentar 1% do ataque quanto mais cura ela recebe"): quanto mais vida
+// ela RECUPERA na luta, mais o ataque dela sobe — +1% de ataque pra cada
+// 5% do HP máximo curado DE VERDADE (cura que transborda no HP cheio não
+// conta), acumulando até o TETO de +20% (precisa curar 100% do HP máximo
+// pra lotar). Conta TODA cura que ela recebe na luta: sangue bebido do
+// Banquete, defender, rouba-vida de arma/arcana, pets, raça, armadura e
+// regeneração. Vale no golpe próprio E no sangramento novo (22% do
+// ataque já com o bônus — o tick continua com teto de 8,5%/12% do HP
+// máximo dela, então o ciclo cura->ataque->sangramento não explode).
+// Zera a cada luta/inimigo novo (ondas/dupla resetam por inimigo/sala;
+// PvP/arena/chefe/expedição nascem com estado novo). Sem mana a
+// habilidade apaga e o bônus some junto, igual ao resto da classe —
+// mas o acumulado fica guardado e volta quando a mana voltar.
+const SEDE_CARMILLA_CURA_PCT_POR_BONUS = 5;
+const SEDE_CARMILLA_TETO_PCT = 20;
+function bonusAtaqueCuraCarmilla(estado) {
+  if (!estado || estado.manaAtiva === false) return 0;
+  const acumulado = Math.max(0, Number(estado.curaCarmillaAcumuladaPct) || 0);
+  return Math.min(SEDE_CARMILLA_TETO_PCT, Math.floor(acumulado / SEDE_CARMILLA_CURA_PCT_POR_BONUS));
+}
+// Registra cura REAL recebida (já limitada ao HP que faltava). Devolve
+// texto só nos marcos de 5% de bônus e no teto, pra não virar spam.
+function registrarCuraCarmilla(jog, estado, curaReal, hpMax, nome = null) {
+  try {
+    if (!estado || !temFuriaCarmilla(jog) || !(curaReal > 0) || !(hpMax > 0)) return '';
+    const antes = bonusAtaqueCuraCarmilla({ ...estado, manaAtiva: true });
+    const tetoAcumulado = SEDE_CARMILLA_TETO_PCT * SEDE_CARMILLA_CURA_PCT_POR_BONUS;
+    estado.curaCarmillaAcumuladaPct = Math.min(tetoAcumulado, Math.max(0, Number(estado.curaCarmillaAcumuladaPct) || 0) + (curaReal / hpMax) * 100);
+    const depois = bonusAtaqueCuraCarmilla({ ...estado, manaAtiva: true });
+    if (depois > antes && (depois % 5 === 0 || depois >= SEDE_CARMILLA_TETO_PCT)) {
+      return `🦇🩸 *SEDE CRESCENTE!* Quanto mais ${nome ? `${nome} se cura` : 'você se cura'}, mais forte ${nome ? 'ela bate' : 'você bate'}: ataque *+${depois}%*${depois >= SEDE_CARMILLA_TETO_PCT ? ' (TETO!)' : ''} até o fim da luta!`;
+    }
+    return '';
+  } catch { return ''; }
+}
+function textoSedeCarmilla(estado) {
+  const bonus = bonusAtaqueCuraCarmilla(estado);
+  return bonus > 0 ? `🦇⚔️ Sede Crescente +${bonus}% de ataque` : '';
+}
 function barraFuriaCarmillaTexto(estado) {
-  if ((estado?.dominioCarmillaRodadas || 0) > 0) return `🩸🌑 *EXPANSÃO DE SANGUE ativa* (${estado.dominioCarmillaRodadas} rodada(s))`;
+  const sede = textoSedeCarmilla(estado);
+  if ((estado?.dominioCarmillaRodadas || 0) > 0) return `🩸🌑 *EXPANSÃO DE SANGUE ativa* (${estado.dominioCarmillaRodadas} rodada(s))${sede ? ` · ${sede}` : ''}`;
   const furia = Math.max(0, Math.min(FURIA_CARMILLA_MAX, Math.floor(estado?.furiaCarmilla || 0)));
-  if (!furia) return '';
+  if (!furia) return sede;
   const cheios = Math.round(furia / 10);
-  return `🩸🔥 Fúria da Carmilla [${'█'.repeat(cheios)}${'░'.repeat(10 - cheios)}] ${furia}/${FURIA_CARMILLA_MAX}`;
+  return `🩸🔥 Fúria da Carmilla [${'█'.repeat(cheios)}${'░'.repeat(10 - cheios)}] ${furia}/${FURIA_CARMILLA_MAX}${sede ? ` · ${sede}` : ''}`;
 }
 // Abre a Expansão de Sangue consumindo a barra cheia (cobra a mana).
 // motivo: '' (barra encheu lutando), 'desespero' (caiu pra 20% ou menos
@@ -7126,8 +7168,9 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
       def.maiorGolpe = Math.max(def.maiorGolpe, tickSang.dano);
       let textoCuraSang = '';
       if (tickSang.cura > 0 && def.hp > 0) {
+        const tSedeSang = registrarCuraCarmilla(def.jog, def.estado, Math.min(def.hpMax, def.hp + tickSang.cura) - def.hp, def.hpMax, def.rotulo);
         def.hp = Math.min(def.hpMax, def.hp + tickSang.cura);
-        textoCuraSang = ` e ${def.rotulo} bebeu o sangue: *+${tickSang.cura} HP*!`;
+        textoCuraSang = ` e ${def.rotulo} bebeu o sangue: *+${tickSang.cura} HP*!${tSedeSang ? `\n┃ ${tSedeSang}` : ''}`;
       }
       linhas.push(`┃ 🩸 O *sangramento* drenou ${atk.rotulo}: *-${tickSang.dano} HP*${textoCuraSang}`);
       if (atk.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0) return; }
@@ -7167,7 +7210,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     dano += bonusMiticosExclusivos(atk.jog).danoOndas;
     if (atk.aura?.danoChefe) dano += atk.aura.danoChefe;
     dano += bonusEquipRpgAnomalia(atk.jog).danoChefe;
-    const habDano = bonusClasseLutadorPvp(atk, 'dano') + bonusRaca(atk.jog, 'dano') + bonusArcana(atk.jog, 'dano') + bonusFuriaDragao(atk.estado) + bonusDanoDominioCarmilla(atk.estado);
+    const habDano = bonusClasseLutadorPvp(atk, 'dano') + bonusRaca(atk.jog, 'dano') + bonusArcana(atk.jog, 'dano') + bonusFuriaDragao(atk.estado) + bonusDanoDominioCarmilla(atk.estado) + bonusAtaqueCuraCarmilla(atk.estado);
     if (habDano !== 0) dano = Math.max(1, dano + Math.round(dano * habDano / 100));
     const habExec = atk.estado?.manaAtiva === false ? null : efeitosHabilidadeClasse(atk.jog).find((e) => e.tipo === 'execucao');
     if (habExec && def.hp > 0 && def.hp / def.hpMax <= (habExec.limiar || 25) / 100) {
@@ -7224,9 +7267,9 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     if (def.hp > 0 && danoFinal > 0) notasDefesa.push(...linhasPvp(ativarFuriaDragao(def.jog, def.estado, danoFinal), def.canto));
     atk.danoTotal += danoFinal;
     atk.maiorGolpe = Math.max(atk.maiorGolpe, danoFinal);
-    if (defRaca.cura > 0) def.hp = Math.min(def.hpMax, def.hp + Math.round(defRaca.cura * multCuraArcana(def.jog, atk.jog)));
+    if (defRaca.cura > 0) { registrarCuraCarmilla(def.jog, def.estado, Math.min(def.hpMax, def.hp + Math.round(defRaca.cura * multCuraArcana(def.jog, atk.jog))) - def.hp, def.hpMax, def.rotulo); def.hp = Math.min(def.hpMax, def.hp + Math.round(defRaca.cura * multCuraArcana(def.jog, atk.jog))); }
     if (defRaca.refletido > 0) { atk.hp -= defRaca.refletido; if (atk.hp > 0) notasDefesa.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, defRaca.refletido), atk.canto)); }
-    if (defArmadura.cura > 0 && def.hp > 0) def.hp = Math.min(def.hpMax, def.hp + Math.round(defArmadura.cura * multCuraArcana(def.jog, atk.jog)));
+    if (defArmadura.cura > 0 && def.hp > 0) { registrarCuraCarmilla(def.jog, def.estado, Math.min(def.hpMax, def.hp + Math.round(defArmadura.cura * multCuraArcana(def.jog, atk.jog))) - def.hp, def.hpMax, def.rotulo); def.hp = Math.min(def.hpMax, def.hp + Math.round(defArmadura.cura * multCuraArcana(def.jog, atk.jog))); }
     if (defArmadura.refletido > 0) { atk.hp -= defArmadura.refletido; if (atk.hp > 0) notasDefesa.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, defArmadura.refletido), atk.canto)); }
     const habReflexao = bonusClasseLutadorPvp(def, 'reflexao') + bonusArcana(def.jog, 'reflexao');
     if (habReflexao > 0 && danoFinal > 0) {
@@ -7238,18 +7281,18 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     const multCuraAtkPvp = multCuraArcana(atk.jog, def.jog);
     if (LOJA_RPG[atk.jog.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && atk.hp > 0) {
       const rouboPvp = Math.max(1, Math.round(8 * multCuraAtkPvp));
-      atk.hp = Math.min(atk.hpMax, atk.hp + rouboPvp);
+      registrarCuraCarmilla(atk.jog, atk.estado, Math.min(atk.hpMax, atk.hp + rouboPvp) - atk.hp, atk.hpMax, atk.rotulo); atk.hp = Math.min(atk.hpMax, atk.hp + rouboPvp);
       notasDefesa.push(`┃ 🩸 A espada de ${atk.rotulo} roubou vida (+${rouboPvp} HP)!`);
     }
     if (temLojaAnomalia(atk.jog, 'exclusivos', 'lamina') && atk.hp > 0) {
       const rouboLamPvp = Math.max(1, Math.round(12 * multCuraAtkPvp));
-      atk.hp = Math.min(atk.hpMax, atk.hp + rouboLamPvp);
+      registrarCuraCarmilla(atk.jog, atk.estado, Math.min(atk.hpMax, atk.hp + rouboLamPvp) - atk.hp, atk.hpMax, atk.rotulo); atk.hp = Math.min(atk.hpMax, atk.hp + rouboLamPvp);
       notasDefesa.push(`┃ 🗡️ A *Lâmina da Entidade* de ${atk.rotulo} bebeu sangue (+${rouboLamPvp} HP)!`);
     }
     const arcSede = bonusArcana(atk.jog, 'roubaVida');
     if (arcSede > 0 && atk.hp > 0 && danoFinal > 0) {
       const sedePvp = Math.max(1, Math.round(danoFinal * arcSede / 100 * multCuraAtkPvp));
-      atk.hp = Math.min(atk.hpMax, atk.hp + sedePvp);
+      registrarCuraCarmilla(atk.jog, atk.estado, Math.min(atk.hpMax, atk.hp + sedePvp) - atk.hp, atk.hpMax, atk.rotulo); atk.hp = Math.min(atk.hpMax, atk.hp + sedePvp);
       notasDefesa.push(`┃ 🧛 A *${nomeArcanaEfeito(atk.jog, 'roubaVida')}* de ${atk.rotulo} bebeu do golpe (+${sedePvp} HP)!`);
     }
   }
@@ -7267,7 +7310,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   const dominioAtkPvp = dominioCarmillaAtivo(atk.estado);
   if (!perdeuGolpe && !errouAcao && (danoFinal > 0 || dominioAtkPvp) && atk.hp > 0 && def.hp > 0) {
     if (!Array.isArray(def.sangramentoClasse)) def.sangramentoClasse = [];
-    const aplicSang = aplicarSangramentoClasse(def.sangramentoClasse, atk.jog, atk.stats.ataque, atk.estado?.manaAtiva, dominioAtkPvp);
+    const aplicSang = aplicarSangramentoClasse(def.sangramentoClasse, atk.jog, atk.stats.ataque, atk.estado?.manaAtiva, dominioAtkPvp, bonusAtaqueCuraCarmilla(atk.estado));
     if (aplicSang) linhas.push(`┃ 🦇 *BANQUETE DE SANGUE!* ${dominioAtkPvp && (esquivou || danoFinal <= 0) ? `Dentro da *Expansão de Sangue* não tem esquiva: o sangue de ${def.rotulo} abriu sozinho` : `As garras de ${atk.rotulo} abriram a veia de ${def.rotulo}`}: sangramento x${aplicSang.acumulos} (*-${tickAtualSangramentoClasse(def.sangramentoClasse, atk.hpMax, dominioAtkPvp)} HP*/rodada por ${SANGRAMENTO_CLASSE_TURNOS} rodadas) — e ela bebe ${dominioAtkPvp ? DOMINIO_CARMILLA_CURA_PCT : SANGRAMENTO_CLASSE_CURA_PCT}% do que escorrer!`);
   }
   // Barra de fúria da Carmilla avança 1 rodada dela (pode abrir/fechar
@@ -7289,6 +7332,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   if (atk.hp <= 0 || def.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0 || def.hp <= 0) return; }
   // Habilidades dos pets, soldados do Necromante e habilidade da raça.
   const habPets = habilidadePetsRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, multCura: multCuraArcana(atk.jog, def.jog) });
+  registrarCuraCarmilla(atk.jog, atk.estado, habPets.hpJog - atk.hp, atk.hpMax, atk.rotulo);
   atk.hp = habPets.hpJog; def.hp = habPets.hpBoss;
   linhas.push(...linhasPvp(habPets.texto, atk.canto));
   if (atk.hp <= 0 || def.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0 || def.hp <= 0) return; }
@@ -7297,9 +7341,11 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   linhas.push(...linhasPvp(sombras.texto, atk.canto));
   if (atk.hp <= 0 || def.hp <= 0) { reviverCaidosPvp(atk, def, linhas); if (atk.hp <= 0 || def.hp <= 0) return; }
   const habRaca = habilidadeRacaRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, danoCausado: esquivou ? 0 : dano, multCura: multCuraArcana(atk.jog, def.jog) });
+  registrarCuraCarmilla(atk.jog, atk.estado, habRaca.hpJog - atk.hp, atk.hpMax, atk.rotulo);
   atk.hp = habRaca.hpJog; def.hp = habRaca.hpBoss;
   linhas.push(...linhasPvp(habRaca.texto, atk.canto));
   const habArmaduraPvp = habilidadeArmaduraRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: def.hp, hpBossMax: def.hpMax, escudo: 0, atacou: !esquivou, danoCausado: esquivou ? 0 : dano, multCura: multCuraArcana(atk.jog, def.jog) });
+  registrarCuraCarmilla(atk.jog, atk.estado, habArmaduraPvp.hpJog - atk.hp, atk.hpMax, atk.rotulo);
   atk.hp = habArmaduraPvp.hpJog; def.hp = habArmaduraPvp.hpBoss;
   linhas.push(...linhasPvp(habArmaduraPvp.texto, atk.canto));
   // Enfraquecer/atordoar/sangramento impostos valem no turno do defensor —
@@ -7334,6 +7380,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   }
   const habRegen = Math.round((bonusClasseLutadorPvp(atk, 'regen') + bonusRaca(atk.jog, 'regen') + bonusArcana(atk.jog, 'regen')) * multCuraArcana(atk.jog, def.jog));
   if (habRegen > 0 && atk.hp > 0) {
+    registrarCuraCarmilla(atk.jog, atk.estado, Math.min(atk.hpMax, atk.hp + habRegen) - atk.hp, atk.hpMax, atk.rotulo);
     atk.hp = Math.min(atk.hpMax, atk.hp + habRegen);
     linhas.push(`┃ 💚 ${atk.rotulo} regenerou *+${habRegen} HP*!`);
   }
@@ -7928,8 +7975,9 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
           oponente.danoTotal += tickSangArena.dano;
           let textoCuraSangArena = '';
           if (tickSangArena.cura > 0 && oponente.hp > 0) {
+            const tSedeArena = registrarCuraCarmilla(oponente.jog, oponente.estado, Math.min(oponente.hpMax, oponente.hp + tickSangArena.cura) - oponente.hp, oponente.hpMax, oponente.rotulo);
             oponente.hp = Math.min(oponente.hpMax, oponente.hp + tickSangArena.cura);
-            textoCuraSangArena = ` e ${oponente.rotulo} bebeu o sangue: *+${tickSangArena.cura} HP*!`;
+            textoCuraSangArena = ` e ${oponente.rotulo} bebeu o sangue: *+${tickSangArena.cura} HP*!${tSedeArena ? `\n┃ ${tSedeArena}` : ''}`;
           }
           linhas.push(`┃ 🩸 O *sangramento* drenou ${atk.rotulo}: *-${tickSangArena.dano} HP*${textoCuraSangArena}`);
           if (atk.hp > 0) linhas.push(...linhasPvp(ativarFuriaDragao(atk.jog, atk.estado, tickSangArena.dano), atk.canto));
@@ -7943,16 +7991,19 @@ async function executarAcaoArena(jogo, atk, acao, alvo = null, opcoes = {}) {
         const escudo = Math.max(10, Math.round(atk.hpMax * 0.10));
         const cura = Math.max(5, Math.round(atk.hpMax * 0.05));
         atk.estado.escudoJogador = (atk.estado.escudoJogador || 0) + escudo;
+        registrarCuraCarmilla(atk.jog, atk.estado, Math.min(atk.hpMax, atk.hp + cura) - atk.hp, atk.hpMax, atk.rotulo);
         atk.hp = Math.min(atk.hpMax, atk.hp + cura);
         linhas.push(`┃ 🛡️ ${atk.canto} ${atk.rotulo} *defendeu*: escudo de *${escudo}* e recuperou *+${cura} HP*!${manaDefArena.texto ? ` ${manaDefArena.texto.replace(/^\n/, '')}` : ''}`);
         avancarPlunderPvp(atk, linhas);
         const habRegen = Math.round(bonusClasseLutadorPvp(atk, 'regen') + bonusRaca(atk.jog, 'regen'));
         if (habRegen > 0) {
+          registrarCuraCarmilla(atk.jog, atk.estado, Math.min(atk.hpMax, atk.hp + habRegen) - atk.hp, atk.hpMax, atk.rotulo);
           atk.hp = Math.min(atk.hpMax, atk.hp + habRegen);
           linhas.push(`┃ 💚 ${atk.rotulo} regenerou *+${habRegen} HP*!`);
         }
         // Armadura de sustento (cura/escudo/mana) tambem age defendendo.
         const habArmaduraArenaDef = habilidadeArmaduraRodada(atk.jog, atk.estado, { hpJog: atk.hp, hpJogMax: atk.hpMax, hpBoss: oponente.hp, hpBossMax: oponente.hpMax, escudo: 0, atacou: false, danoCausado: 0, multCura: multCuraArcana(atk.jog, oponente.jog) });
+        registrarCuraCarmilla(atk.jog, atk.estado, habArmaduraArenaDef.hpJog - atk.hp, atk.hpMax, atk.rotulo);
         atk.hp = habArmaduraArenaDef.hpJog;
         linhas.push(...linhasPvp(habArmaduraArenaDef.texto, atk.canto));
       }
@@ -8211,6 +8262,7 @@ function novaSalaDupla(jogo) {
     for (const lut of jogo.lutadores) {
       lut.estado.plunder = null; lut.estado.plunderRecarga = 0;
       lut.estado.sangramentoClasse = [];
+      lut.estado.curaCarmillaAcumuladaPct = 0;
       lut.estado.furiaDragaoRodadas = 0; lut.estado.furiaDragaoValor = 0;
       lut.estado.hordaDemonios = null;
       lut.estado.sombrasInvocadas = false;
@@ -8430,7 +8482,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
     if (plunderInicio.texto) {
       linhas.push(...linhasPvp(plunderInicio.texto.replace(/^\n/, ''), lut.canto));
       ini.hp -= plunderInicio.danoBoss;
-      if (plunderInicio.curaJog > 0) lut.hp = Math.min(lut.hpMax, lut.hp + plunderInicio.curaJog);
+      if (plunderInicio.curaJog > 0) { registrarCuraCarmilla(jog, estado, Math.min(lut.hpMax, lut.hp + plunderInicio.curaJog) - lut.hp, lut.hpMax, lut.rotulo); lut.hp = Math.min(lut.hpMax, lut.hp + plunderInicio.curaJog); }
     }
     if (!Array.isArray(estado.sangramentoClasse)) estado.sangramentoClasse = [];
     if (estado.sangramentoClasse.length && ini.hp > 0 && lut.hp > 0) {
@@ -8438,8 +8490,10 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
       if (tickSang.dano > 0 && temFuriaCarmilla(jog)) estado.furiaTickPendente = true;
       if (tickSang.dano > 0) {
         ini.hp -= tickSang.dano;
+        const tSedeDupla = tickSang.cura > 0 ? registrarCuraCarmilla(jog, estado, Math.min(lut.hpMax, lut.hp + tickSang.cura) - lut.hp, lut.hpMax, lut.rotulo) : '';
         if (tickSang.cura > 0) lut.hp = Math.min(lut.hpMax, lut.hp + tickSang.cura);
         linhas.push(`┃ 🦇 O *sangramento* de ${lut.rotulo} drenou ${ini.nome}: *-${tickSang.dano} HP*${tickSang.cura > 0 ? ` — e bebeu o sangue: *+${tickSang.cura} HP*!` : '!'}`);
+        if (tSedeDupla) linhas.push(...linhasPvp(tSedeDupla, lut.canto));
       }
     }
     let danoCausado = 0;
@@ -8448,6 +8502,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
       const escudo = Math.max(10, Math.round(lut.hpMax * 0.10));
       const cura = Math.max(5, Math.round(lut.hpMax * 0.06 * multCura));
       estado.escudoJogador = (estado.escudoJogador || 0) + escudo;
+      registrarCuraCarmilla(jog, estado, Math.min(lut.hpMax, lut.hp + cura) - lut.hp, lut.hpMax, lut.rotulo);
       lut.hp = Math.min(lut.hpMax, lut.hp + cura);
       let textoDef = `┃ 🛡️ ${lut.canto} ${lut.rotulo} *defendeu*: escudo de *${escudo}* e *+${cura} HP*!`;
       if (parceiro && parceiro.hp > 0) {
@@ -8471,7 +8526,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
         dano += bonusMiticosExclusivos(jog).danoOndas;
         if (lut.aura?.danoChefe) dano += lut.aura.danoChefe;
         dano += bonusEquipRpgAnomalia(jog).danoChefe;
-        const habDano = bonusClasseMana(jog, estado, 'dano') + bonusAsasNegrasPvE(jog, estado) + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estado) + bonusDanoDominioCarmilla(estado);
+        const habDano = bonusClasseMana(jog, estado, 'dano') + bonusAsasNegrasPvE(jog, estado) + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estado) + bonusDanoDominioCarmilla(estado) + bonusAtaqueCuraCarmilla(estado);
         if (habDano !== 0) dano = Math.max(1, dano + Math.round(dano * habDano / 100));
         const habExec = estado.manaAtiva === false ? null : efeitosHabilidadeClasse(jog).find((e) => e.tipo === 'execucao');
         if (habExec && ini.hp > 0 && ini.hp / ini.hpMax <= (habExec.limiar || 25) / 100) dano += Math.round(dano * (habExec.valor || 50) / 100);
@@ -8500,7 +8555,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
           if (plunder.texto) {
             linhas.push(...linhasPvp(plunder.texto.replace(/^\n/, ''), lut.canto));
             ini.hp -= plunder.danoBoss;
-            if (plunder.curaJog > 0) lut.hp = Math.min(lut.hpMax, lut.hp + plunder.curaJog);
+            if (plunder.curaJog > 0) { registrarCuraCarmilla(jog, estado, Math.min(lut.hpMax, lut.hp + plunder.curaJog) - lut.hp, lut.hpMax, lut.rotulo); lut.hp = Math.min(lut.hpMax, lut.hp + plunder.curaJog); }
           }
         }
         const hpIniAntes = ini.hp;
@@ -8514,7 +8569,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
         } else ini.hp -= dano;
         if (danoCausado > pets.dano && ini.hp > 0 && ini.hp < hpIniAntes && lut.hp > 0) {
           estado.sangramentoHpMaxFonte = lut.hpMax;
-          const aplicSang = aplicarSangramentoClasse(estado.sangramentoClasse, jog, lut.stats.ataque, estado.manaAtiva, dominioCarmillaAtivo(estado));
+          const aplicSang = aplicarSangramentoClasse(estado.sangramentoClasse, jog, lut.stats.ataque, estado.manaAtiva, dominioCarmillaAtivo(estado), bonusAtaqueCuraCarmilla(estado));
           if (aplicSang) linhas.push(`┃ 🦇 *BANQUETE DE SANGUE!* ${lut.rotulo} abriu a veia de ${ini.nome}: sangramento x${aplicSang.acumulos} (*-${tickAtualSangramentoClasse(estado.sangramentoClasse, lut.hpMax, dominioCarmillaAtivo(estado))} HP*/rodada)!`);
         }
         if (estado.habilidades?.includes('espinhos') && ini.hp > 0 && dano > 0) {
@@ -8526,6 +8581,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
         const arcSede = bonusArcana(jog, 'roubaVida');
         if (arcSede > 0 && lut.hp > 0 && danoCausado > pets.dano) {
           const sede = Math.max(1, Math.round(danoCausado * arcSede / 100 * multCura));
+          registrarCuraCarmilla(jog, estado, Math.min(lut.hpMax, lut.hp + sede) - lut.hp, lut.hpMax, lut.rotulo);
           lut.hp = Math.min(lut.hpMax, lut.hp + sede);
           linhas.push(`┃ 🧛 A *${nomeArcanaEfeito(jog, 'roubaVida')}* de ${lut.rotulo} bebeu do golpe (+${sede} HP)!`);
         }
@@ -8540,15 +8596,18 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
     }
     if (lut.hp > 0 && ini.hp > 0) {
       const habPets = habilidadePetsRodada(jog, estado, { hpJog: lut.hp, hpJogMax: lut.hpMax, hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, atacou: !defendendo, multCura });
+      registrarCuraCarmilla(jog, estado, habPets.hpJog - lut.hp, lut.hpMax, lut.rotulo);
       lut.hp = habPets.hpJog; ini.hp = habPets.hpBoss; ini.escudo = habPets.escudo;
       if (habPets.texto) linhas.push(...linhasPvp(habPets.texto.replace(/^\n/, ''), lut.canto));
       const sombras = soldadosSombrasRodada(jog, estado, { hpJogMax: lut.hpMax, hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, atacou: !defendendo, contraMonstro: true });
       ini.hp = sombras.hpBoss; ini.escudo = sombras.escudo;
       if (sombras.texto) linhas.push(...linhasPvp(sombras.texto.replace(/^\n/, ''), lut.canto));
       const habRaca = habilidadeRacaRodada(jog, estado, { hpJog: lut.hp, hpJogMax: lut.hpMax, hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, atacou: !defendendo, danoCausado, multCura });
+      registrarCuraCarmilla(jog, estado, habRaca.hpJog - lut.hp, lut.hpMax, lut.rotulo);
       lut.hp = habRaca.hpJog; ini.hp = habRaca.hpBoss; ini.escudo = habRaca.escudo;
       if (habRaca.texto) linhas.push(...linhasPvp(habRaca.texto.replace(/^\n/, ''), lut.canto));
       const habArmaduraDupla = habilidadeArmaduraRodada(jog, estado, { hpJog: lut.hp, hpJogMax: lut.hpMax, hpBoss: ini.hp, hpBossMax: ini.hpMax, escudo: ini.escudo || 0, atacou: !defendendo, danoCausado, multCura });
+      registrarCuraCarmilla(jog, estado, habArmaduraDupla.hpJog - lut.hp, lut.hpMax, lut.rotulo);
       lut.hp = habArmaduraDupla.hpJog; ini.hp = habArmaduraDupla.hpBoss; ini.escudo = habArmaduraDupla.escudo;
       if (habArmaduraDupla.texto) linhas.push(...linhasPvp(habArmaduraDupla.texto.replace(/^\n/, ''), lut.canto));
     }
@@ -8608,6 +8667,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
       }
       const habRegen = Math.round((bonusClasseMana(jog, estado, 'regen') + bonusRaca(jog, 'regen') + bonusArcana(jog, 'regen')) * multCura);
       if (habRegen > 0 && lut.hp > 0) {
+        registrarCuraCarmilla(jog, estado, Math.min(lut.hpMax, lut.hp + habRegen) - lut.hp, lut.hpMax, lut.rotulo);
         lut.hp = Math.min(lut.hpMax, lut.hp + habRegen);
         linhas.push(`┃ 💚 ${lut.rotulo} regenerou *+${habRegen} HP*!`);
       }
@@ -8817,7 +8877,7 @@ function estadoHabOndas(est) {
   if (est.inimigo && (e.inimigoNome !== est.inimigo.nome || e.ondaHab !== est.onda)) {
     e.inimigoNome = est.inimigo.nome; e.ondaHab = est.onda;
     e.habilidades = est.inimigo.chefe ? habilidadesDoChefe(est.inimigo) : [habilidadeMonstroOnda(est.inimigo.nome)];
-    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false; e.sombrasInvocadas = false; e.plunder = null; e.plunderRecarga = 0; e.sangramentoClasse = []; e.furiaDragaoRodadas = 0; e.furiaDragaoValor = 0; e.hordaDemonios = null;
+    e.turno = 0; e.furiaAvisada = false; e.minionsHp = 0; e.minionsQtd = 0; e.chefeDot = null; e.chefeFraco = 0; e.chefePerdeTurno = false; e.sombrasInvocadas = false; e.plunder = null; e.plunderRecarga = 0; e.sangramentoClasse = []; e.curaCarmillaAcumuladaPct = 0; e.furiaDragaoRodadas = 0; e.furiaDragaoValor = 0; e.hordaDemonios = null;
   }
   if (!Array.isArray(e.sangramentoClasse)) e.sangramentoClasse = [];
   if (!e.efeitos) e.efeitos = {};
@@ -8875,7 +8935,7 @@ function executarTurnoOndas(jog, est, acao) {
   if (manaOd.texto) texto += manaOd.texto.replace(/^\n/, '');
   texto += curarEfeitoChefe(jog, estadoHabOd).replace(/^\n/, '');
   const plunderInicioOd = avancarPlunderChefe(estadoHabOd, { nomeBoss: est.inimigo.nome, hpBossMax: est.inimigo.hpMax, hpJogMax: est.hpMax });
-  if (plunderInicioOd.texto) { texto += `${texto ? '\n' : ''}${plunderInicioOd.texto.replace(/^\n/, '')}`; est.inimigo.hp -= plunderInicioOd.danoBoss; if (plunderInicioOd.curaJog > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + plunderInicioOd.curaJog); }
+  if (plunderInicioOd.texto) { texto += `${texto ? '\n' : ''}${plunderInicioOd.texto.replace(/^\n/, '')}`; est.inimigo.hp -= plunderInicioOd.danoBoss; if (plunderInicioOd.curaJog > 0) { registrarCuraCarmilla(jog, estadoHabOd, Math.min(est.hpMax, est.hpJog + plunderInicioOd.curaJog) - est.hpJog, est.hpMax); est.hpJog = Math.min(est.hpMax, est.hpJog + plunderInicioOd.curaJog); } }
   const multCuraOd = (estadoHabOd?.efeitos?.maldicao ? 0.5 : 1) * (1 + bonusArcana(jog, 'curaPropria') / 100);
   if (!est.arcanaEscudoAplicado) { est.arcanaEscudoAplicado = true; const escArcOd = escudoInicialArcana(jog, est.hpMax); if (escArcOd > 0) { estadoHabOd.escudoJogador = (estadoHabOd.escudoJogador || 0) + escArcOd; texto += `${texto ? '\n' : ''}🛡️ Sua *Arcana da Casca Arcana* levantou um escudo inicial (*+${escArcOd}* de absorção)!`; } }
   // Sangramento da Carmilla cobra no começo da rodada e ela bebe o que
@@ -8885,8 +8945,10 @@ function executarTurnoOndas(jog, est, acao) {
     if (tickSangOd.dano > 0 && temFuriaCarmilla(jog)) estadoHabOd.furiaTickPendente = true;
     if (tickSangOd.dano > 0) {
       est.inimigo.hp -= tickSangOd.dano;
+      const tSedeOd = tickSangOd.cura > 0 ? registrarCuraCarmilla(jog, estadoHabOd, Math.min(est.hpMax, est.hpJog + tickSangOd.cura) - est.hpJog, est.hpMax) : '';
       if (tickSangOd.cura > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + tickSangOd.cura);
       texto += `${texto ? '\n' : ''}🦇 O *sangramento* drenou ${est.inimigo.nome}: *-${tickSangOd.dano} HP*${tickSangOd.cura > 0 ? ` — e você bebeu o sangue: *+${tickSangOd.cura} HP*!` : '!'}`;
+      if (tSedeOd) texto += `\n${tSedeOd}`;
     }
   }
   let danoCausadoRacaOd = 0;
@@ -8902,7 +8964,7 @@ function executarTurnoOndas(jog, est, acao) {
     if (mitOd.danoOndas > 0) dano += mitOd.danoOndas;
     if (auraAtiva(jog)?.danoChefe) dano += auraAtiva(jog).danoChefe;
     dano += bonusEquipRpgAnomalia(jog).danoChefe;
-    const habDano = bonusClasseMana(jog, estadoHabOd, 'dano') + bonusAsasNegrasPvE(jog, estadoHabOd) + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estadoHabOd) + bonusDanoDominioCarmilla(estadoHabOd);
+    const habDano = bonusClasseMana(jog, estadoHabOd, 'dano') + bonusAsasNegrasPvE(jog, estadoHabOd) + bonusRaca(jog, 'dano') + bonusArcana(jog, 'dano') + bonusFuriaDragao(estadoHabOd) + bonusDanoDominioCarmilla(estadoHabOd) + bonusAtaqueCuraCarmilla(estadoHabOd);
     if (habDano !== 0) dano = Math.max(1, dano + Math.round(dano * habDano / 100));
     consumirFuriaDragao(estadoHabOd);
     const arcExecOd = arcanasAtivasRpg(jog).map((id) => ARCANAS_RPG[id]).filter((a) => a.execucao).sort((a, b) => b.execucao - a.execucao)[0];
@@ -8918,7 +8980,7 @@ function executarTurnoOndas(jog, est, acao) {
     danoCausadoRacaOd = dano;
     if (dano > pets.dano && est.inimigo.hp > 0) {
       const plunderOd = tentarPlunderChefe(jog, estadoHabOd, { nomeBoss: est.inimigo.nome, hpBossMax: est.inimigo.hpMax, hpJogMax: est.hpMax });
-      if (plunderOd.texto) { texto += plunderOd.texto; est.inimigo.hp -= plunderOd.danoBoss; if (plunderOd.curaJog > 0) est.hpJog = Math.min(est.hpMax, est.hpJog + plunderOd.curaJog); }
+      if (plunderOd.texto) { texto += plunderOd.texto; est.inimigo.hp -= plunderOd.danoBoss; if (plunderOd.curaJog > 0) { registrarCuraCarmilla(jog, estadoHabOd, Math.min(est.hpMax, est.hpJog + plunderOd.curaJog) - est.hpJog, est.hpMax); est.hpJog = Math.min(est.hpMax, est.hpJog + plunderOd.curaJog); } }
     }
     const hpIniAntesOd = est.inimigo.hp;
     const absMinOd = absorverMinions(estadoHabOd, dano); dano = absMinOd.dano; texto += absMinOd.texto;
@@ -8931,7 +8993,7 @@ function executarTurnoOndas(jog, est, acao) {
     // Banquete de Sangue: golpe próprio que entrou no HP rasga a veia.
     if (danoCausadoRacaOd > pets.dano && est.inimigo.hp > 0 && est.inimigo.hp < hpIniAntesOd && est.hpJog > 0) {
       estadoHabOd.sangramentoHpMaxFonte = est.hpMax;
-      const aplicSangOd = aplicarSangramentoClasse(estadoHabOd.sangramentoClasse, jog, stats.ataque, estadoHabOd.manaAtiva, dominioCarmillaAtivo(estadoHabOd));
+      const aplicSangOd = aplicarSangramentoClasse(estadoHabOd.sangramentoClasse, jog, stats.ataque, estadoHabOd.manaAtiva, dominioCarmillaAtivo(estadoHabOd), bonusAtaqueCuraCarmilla(estadoHabOd));
       if (aplicSangOd) texto += `\n🦇 *BANQUETE DE SANGUE!* Suas garras abriram a veia de ${est.inimigo.nome}: sangramento x${aplicSangOd.acumulos} (*-${tickAtualSangramentoClasse(estadoHabOd.sangramentoClasse, est.hpMax, dominioCarmillaAtivo(estadoHabOd))} HP*/rodada por ${SANGRAMENTO_CLASSE_TURNOS} rodadas) — e você bebe ${dominioCarmillaAtivo(estadoHabOd) ? DOMINIO_CARMILLA_CURA_PCT : SANGRAMENTO_CLASSE_CURA_PCT}% do que escorrer!`;
     }
     if (estadoHabOd?.habilidades?.includes('espinhos') && est.inimigo.hp > 0 && dano > 0) {
@@ -8942,23 +9004,24 @@ function executarTurnoOndas(jog, est, acao) {
     }
     if (LOJA_RPG[jog.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && est.hpJog > 0) {
       const rouboOd = Math.max(1, Math.round(8 * multCuraOd));
-      est.hpJog = Math.min(est.hpMax, est.hpJog + rouboOd);
+      registrarCuraCarmilla(jog, estadoHabOd, Math.min(est.hpMax, est.hpJog + rouboOd) - est.hpJog, est.hpMax); est.hpJog = Math.min(est.hpMax, est.hpJog + rouboOd);
       texto += `\n🩸 Sua espada roubou vida (+${rouboOd} HP)!`;
     }
     if (temLojaAnomalia(jog, 'exclusivos', 'lamina') && est.hpJog > 0) {
       const rouboLamOd = Math.max(1, Math.round(12 * multCuraOd));
-      est.hpJog = Math.min(est.hpMax, est.hpJog + rouboLamOd);
+      registrarCuraCarmilla(jog, estadoHabOd, Math.min(est.hpMax, est.hpJog + rouboLamOd) - est.hpJog, est.hpMax); est.hpJog = Math.min(est.hpMax, est.hpJog + rouboLamOd);
       texto += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue da anomalia (+${rouboLamOd} HP)!`;
     }
     const arcSedeOd = bonusArcana(jog, 'roubaVida');
     if (arcSedeOd > 0 && est.hpJog > 0 && danoCausadoRacaOd > pets.dano) {
       const sedeOd = Math.max(1, Math.round(danoCausadoRacaOd * arcSedeOd / 100 * multCuraOd));
-      est.hpJog = Math.min(est.hpMax, est.hpJog + sedeOd);
+      registrarCuraCarmilla(jog, estadoHabOd, Math.min(est.hpMax, est.hpJog + sedeOd) - est.hpJog, est.hpMax); est.hpJog = Math.min(est.hpMax, est.hpJog + sedeOd);
       texto += `\n🧛 Sua *${nomeArcanaEfeito(jog, 'roubaVida')}* bebeu do golpe (+${sedeOd} HP)!`;
     }
   } else {
     consumirFuriaDragao(estadoHabOd); // defender tambem queima 1 rodada da furia
     const cura = Math.max(3, Math.round(est.hpMax * 0.06 * multCuraOd));
+    registrarCuraCarmilla(jog, estadoHabOd, Math.min(est.hpMax, est.hpJog + cura) - est.hpJog, est.hpMax);
     est.hpJog = Math.min(est.hpMax, est.hpJog + cura);
     texto += `${texto ? '\n' : ''}🛡️ Você se defendeu e recuperou *${cura} HP*!${multCuraOd < 1 ? ' (💀 Maldição cortou sua cura pela metade)' : ''}`;
   }
@@ -8968,13 +9031,13 @@ function executarTurnoOndas(jog, est, acao) {
   }
   if (est.hpJog > 0) {
     const habPetsOd = habilidadePetsRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1', multCura: multCuraOd });
-    est.hpJog = habPetsOd.hpJog; est.inimigo.hp = habPetsOd.hpBoss; est.inimigo.escudo = habPetsOd.escudo; texto += habPetsOd.texto;
+    registrarCuraCarmilla(jog, estadoHabOd, habPetsOd.hpJog - est.hpJog, est.hpMax); est.hpJog = habPetsOd.hpJog; est.inimigo.hp = habPetsOd.hpBoss; est.inimigo.escudo = habPetsOd.escudo; texto += habPetsOd.texto;
     const sombrasOd = soldadosSombrasRodada(jog, estadoHabOd, { hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1', contraMonstro: true });
     est.inimigo.hp = sombrasOd.hpBoss; est.inimigo.escudo = sombrasOd.escudo; texto += sombrasOd.texto;
     const habRacaOd = habilidadeRacaRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1', danoCausado: danoCausadoRacaOd, multCura: multCuraOd });
-    est.hpJog = habRacaOd.hpJog; est.inimigo.hp = habRacaOd.hpBoss; est.inimigo.escudo = habRacaOd.escudo; texto += habRacaOd.texto;
+    registrarCuraCarmilla(jog, estadoHabOd, habRacaOd.hpJog - est.hpJog, est.hpMax); est.hpJog = habRacaOd.hpJog; est.inimigo.hp = habRacaOd.hpBoss; est.inimigo.escudo = habRacaOd.escudo; texto += habRacaOd.texto;
     const habArmaduraOd = habilidadeArmaduraRodada(jog, estadoHabOd, { hpJog: est.hpJog, hpJogMax: est.hpMax, hpBoss: est.inimigo.hp, hpBossMax: est.inimigo.hpMax, escudo: est.inimigo.escudo || 0, atacou: acao === '1', danoCausado: danoCausadoRacaOd, multCura: multCuraOd });
-    est.hpJog = habArmaduraOd.hpJog; est.inimigo.hp = habArmaduraOd.hpBoss; est.inimigo.escudo = habArmaduraOd.escudo; texto += habArmaduraOd.texto;
+    registrarCuraCarmilla(jog, estadoHabOd, habArmaduraOd.hpJog - est.hpJog, est.hpMax); est.hpJog = habArmaduraOd.hpJog; est.inimigo.hp = habArmaduraOd.hpBoss; est.inimigo.escudo = habArmaduraOd.escudo; texto += habArmaduraOd.texto;
   }
   let danoCausadoOd = 0;
   if (est.inimigo.hp > 0 && est.hpJog > 0) {
@@ -9016,6 +9079,7 @@ function executarTurnoOndas(jog, est, acao) {
     }
     const habRegen = Math.round((bonusClasseMana(jog, estadoHabOd, 'regen') + bonusRaca(jog, 'regen') + bonusArcana(jog, 'regen')) * multCuraOd);
     if (habRegen > 0 && est.hpJog > 0) {
+      registrarCuraCarmilla(jog, estadoHabOd, Math.min(est.hpMax, est.hpJog + habRegen) - est.hpJog, est.hpMax);
       est.hpJog = Math.min(est.hpMax, est.hpJog + habRegen);
       texto += `\n💚 Sua habilidade regenerou *${habRegen} HP*!`;
     }
@@ -15738,7 +15802,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const sombra = LOJA_ANOMALIA.find((i) => i.id === 'sombra-eterna');
       const lamina = LOJA_ANOMALIA.find((i) => i.id === 'lamina');
       const coroa = LOJA_ANOMALIA.find((i) => i.id === 'coroa-rei');
-      linhas.push(`COMBO ONDAS (#ondas: só 7 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano, sofre 35% menos, Controle Vetorial Ofensivo +5% de dano, ASAS NEGRAS +15% de dano só contra chefe/monstro — total +20% PvE, no PvP não entra —, ASAS BRANCAS com 60% de chance de REVIVER 1x por luta/corrida com 50% do HP ao cair e TODOS os atributos +2,5% na forma branca até o fim da luta, só com a habilidade ligada/mana ativa, e passivas Campo Vetorial Automático com 25% de anular efeito negativo/cursed e Fluxo Vetorial Interno regenerando 5 HP por rodada), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada com dano que ESCALA com o nível contra monstro/chefe — nível 60 com Aura do Monarca ≈88/rodada, nível 40 ≈65, sem aura ≈68/50; no PvP o dano dos soldados é menor e não escala assim — escudo ao invocar, interceptam efeito, boss derrotado entra DE VERDADE pro ESQUADRÃO DAS SOMBRAS (coleção permanente em #esquadrao, até 5 bosses ativos lutando junto com dano próprio de retorno decrescente teto +11/rodada e 30% de proc de UM deles da habilidade temática do boss; derrotar de novo absorve essência até x3 e fortalece aquela sombra), e o Domínio do Monarca dá 25% de chance de soldados+esquadrão causarem +50% de dano na rodada), Carmilla, a Rainha Carmesim (MÍTICA de sangramento: cada golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, e ela regenera 80% do dano de sangramento — quanto maior o ataque, mais sangra e mais cura; sangramento ignora escudo/redução/reflexão, é o counter do Accelerator; BARRA DE FÚRIA 0-100 enche lutando (+24 atacando, +10 quando o sangramento drena, +12 apanhando, +6 crítico, +10 defendendo — abre o domínio já na 3ª rodada de luta típica; e se ela cair pra 20% ou menos de vida, a FÚRIA DESESPERADA explode a barra direto pra 100/100 e abre o domínio na hora — 1x por queda, só rearma depois que ela recuperar acima de 35% de vida, defendendo/sem mana fica guardada em 100 pro próximo ataque) e cheia abre a EXPANSÃO DE SANGUE por 3 rodadas: tick +40% acumulando até 4x, bebe 115%, golpe +10% e acerto garantido do sangramento sem esquiva/escudo salvar, cobrando 15% da mana máxima ao abrir) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+38, até +55 no nível 10) e ainda absorve 35% do dano, com a habilidade Devorar a Luz; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 85%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, a PASSIVA Campo Vetorial Automático tem 25% de anular efeito negativo/cursed sozinha (mas não é garantia igual Touma/Rimuru) e a PASSIVA Fluxo Vetorial Interno regenera 5 HP por rodada controlando o sangue e o oxigênio do corpo.`);
+      linhas.push(`COMBO ONDAS (#ondas: só 7 corridas por dia por pessoa, contador vira à meia-noite de SP; inimigo mais forte a cada onda, chefe diferente a cada 5, XP seu e dos pets; sair leva tudo acumulado, morrer leva metade — sair na hora certa vale mais que ganância): classe Accelerator (reflete 50% do dano, sofre 35% menos, Controle Vetorial Ofensivo +5% de dano, ASAS NEGRAS +15% de dano só contra chefe/monstro — total +20% PvE, no PvP não entra —, ASAS BRANCAS com 60% de chance de REVIVER 1x por luta/corrida com 50% do HP ao cair e TODOS os atributos +2,5% na forma branca até o fim da luta, só com a habilidade ligada/mana ativa, e passivas Campo Vetorial Automático com 25% de anular efeito negativo/cursed e Fluxo Vetorial Interno regenerando 5 HP por rodada), Necromante/Monarca das Sombras (soldados das sombras atacam junto toda rodada com dano que ESCALA com o nível contra monstro/chefe — nível 60 com Aura do Monarca ≈88/rodada, nível 40 ≈65, sem aura ≈68/50; no PvP o dano dos soldados é menor e não escala assim — escudo ao invocar, interceptam efeito, boss derrotado entra DE VERDADE pro ESQUADRÃO DAS SOMBRAS (coleção permanente em #esquadrao, até 5 bosses ativos lutando junto com dano próprio de retorno decrescente teto +11/rodada e 30% de proc de UM deles da habilidade temática do boss; derrotar de novo absorve essência até x3 e fortalece aquela sombra), e o Domínio do Monarca dá 25% de chance de soldados+esquadrão causarem +50% de dano na rodada), Carmilla, a Rainha Carmesim (MÍTICA de sangramento: cada golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, e ela regenera 80% do dano de sangramento — quanto maior o ataque, mais sangra e mais cura; sangramento ignora escudo/redução/reflexão, é o counter do Accelerator; BARRA DE FÚRIA 0-100 enche lutando (+24 atacando, +10 quando o sangramento drena, +12 apanhando, +6 crítico, +10 defendendo — abre o domínio já na 3ª rodada de luta típica; e se ela cair pra 20% ou menos de vida, a FÚRIA DESESPERADA explode a barra direto pra 100/100 e abre o domínio na hora — 1x por queda, só rearma depois que ela recuperar acima de 35% de vida, defendendo/sem mana fica guardada em 100 pro próximo ataque) e cheia abre a EXPANSÃO DE SANGUE por 3 rodadas: tick +40% acumulando até 4x, bebe 115%, golpe +10% e acerto garantido do sangramento sem esquiva/escudo salvar, cobrando 15% da mana máxima ao abrir; e SEDE CRESCENTE: +1% de ataque pra cada 5% do HP máximo que ela curar de verdade na luta, teto +20%, valendo no golpe e no sangramento novo) ou Kakine/Krampus; TODOS os 3 pets em uso atacam junto em toda batalha (#ondas, #chefe, chefe mundial, dungeon, boss e duelo) com dano próprio por raridade/nível/shiny — ${sombra?.nome} (${fmtMoedasIA(sombra?.preco)}) é o que mais bate (+38, até +55 no nível 10) e ainda absorve 35% do dano, com a habilidade Devorar a Luz; aura de dano (Aura do Monarca das Sombras 400 mil é a mais forte: +25 de dano e soldados do Necromante 30% mais fortes; Sangue/Cósmica também servem); melhor armadura/espada que tiver (Kamish's Wrath é a arma drop-only mais forte); exclusivos ${lamina?.nome} (+45 de dano nas ondas roubando vida) e ${coroa?.nome} (+35) são o topo. No manual: defender/recuperar quando o HP baixar; no automático ela defende sozinha. ATENÇÃO: TODO monstro das ondas tem habilidade pelo tema (chefe forte tem duas): magia negra, necromancia (invoca mortos que absorvem dano e atacam junto), fogo (queimando), gelo (congelado), veneno que acumula, vampirismo (drena vida), raio, maldição, medo, escudo, fúria, regeneração, espinhos — monstro normal é versão leve, chefe é versão cheia. Sem pet/classe/item que CANCELE ou CURE o efeito, a chance de cair é alta. E cada PET tem habilidade de batalha própria: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke com docinho/Puck com pó de fada/Pochita serrando), escudo (Haruzinho/Freddy/Hamsuke com escudo gigante), esquiva (Morcego/Seek/Enderman/Bullet/Nu sumindo nas sombras), distrair o chefe (Pavão/Boneco/Slender/Hawk reclamando), dano elemental (Wendigo gelo/Herobrine raio/Ranga Tempestade Negra +15), sangramento/ácido (Lobo/Xenomorfo/Pochita +14/Delta com Faro da Fera), área nos mortos invocados (Dino/Leshy/Ceifador/Haruzinho/Baskerville +17/Gamabunta com Óleo e Fogo/Kurama com Bomba Bijuu/Victoria com a Foice da Caçadora quebrando escudo), gelo da Yukime que pode congelar, execução (Ceifador/Pyramid/SCP-096), cancelar efeito (Covinhas 40%/Gato 50%/Mahoraga 55% com a Roda da Adaptação +18/SCP-173 60%/Mini Sants 65%/Sombra 85%/Bullet 25%/Pakkun fareja genjutsu medo/maldição 35%), luz da lanterninha da Mini Sants (cega o chefe, cura e limpa efeito). Contra-efeito: Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno, Touma anula tudo, Amuleto de Sal cancela 1 efeito. Accelerator reflete golpe direto, a PASSIVA Campo Vetorial Automático tem 25% de anular efeito negativo/cursed sozinha (mas não é garantia igual Touma/Rimuru) e a PASSIVA Fluxo Vetorial Interno regenera 5 HP por rodada controlando o sangue e o oxigênio do corpo.`);
     }
     if (topicos.masmorra || topicos.combo) {
       linhas.push('MASMORRA (#masmorra: 2 entradas por dia por pessoa, contador vira à meia-noite de SP; 10 salas com tema sorteado — cripta, esgoto, castelo de espelhos, mina, templo afundado ou biblioteca — monstros nas salas comuns, baú/fonte nas salas 3 e 7, ELITE na sala 5 e CHEFE FINAL na sala 10 guardando o tesouro e o título Explorador da Masmorra; a DIFICULDADE ESCALA com o nível de quem entra (Normal até o 9, Profunda 10-19, Abissal 20-29, Pesadelo 30-39, Infernal 40+): monstros, elite, chefe e recompensas ficam mais fortes a cada nível acima do 10, sem teto — nível alto não passeia mais na masmorra, mas o loot acompanha; entre as salas escolhe avançar, descansar curando 25% do HP (só 2 descansos) ou sair com o loot; XP seu e dos pets entra na hora, moedas/Gold acumulam: sair leva tudo, morrer leva metade do acumulado; a luta usa o mesmo motor das #ondas, então classe/raça/pets/arcanas/aura/equipamento valem igual; #masmorra recorde mostra recorde/zeradas/entradas do dia).');
@@ -15747,7 +15811,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     }
     }
     if (topicos.chefe || topicos.combo) {
-      linhas.push('COMBO CHEFE (#chefe 3 lutas/dia com prêmio 100%/50%/25%, morrer não perde moedas nem Gold; o chefe ESCALA forte com o nível de quem luta — no nível 40 ele vem com HP na casa dos milhares e dano bruto acima de 100, nada de chefe de 117 HP): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto (dano escala com o nível contra chefe: nível 60 com Aura do Monarca ≈88/rodada, nível 40 ≈65) e capturando o boss derrotado pro esquadrão dele (#esquadrao, até 5 bosses ativos), Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 80% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão; barra de fúria enche lutando, cheia abre a Expansão de Sangue por 3 rodadas com tick +40%, bebe 115%, até 4 acúmulos, golpe +10% e acerto garantido do sangramento; e com 20% ou menos de vida a Fúria Desesperada enche a barra pra 100/100 na hora e abre o domínio — 1x por queda, rearma só recuperando acima de 35% de vida), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +38 (o maior dano de pet, absorve 35% do dano sofrido e a habilidade Devorar a Luz morde ignorando escudo, enfraquece o chefe e limpa efeito), Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 85%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, as ASAS NEGRAS dão +15% de dano só contra chefe/monstro (total +20% PvE com o Controle Vetorial Ofensivo; no PvP/arena não entra), as ASAS BRANCAS têm 60% de chance de REVIVER ele 1x por luta com 50% do HP ao cair e TODOS os atributos +2,5% na forma branca até o fim da luta (só com a habilidade ligada/mana ativa, defendendo ou sem mana não revive), a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
+      linhas.push('COMBO CHEFE (#chefe 3 lutas/dia com prêmio 100%/50%/25%, morrer não perde moedas nem Gold; o chefe ESCALA forte com o nível de quem luta — no nível 40 ele vem com HP na casa dos milhares e dano bruto acima de 100, nada de chefe de 117 HP): classe de dano/reflexão (Accelerator, Necromante com soldados das sombras atacando junto (dano escala com o nível contra chefe: nível 60 com Aura do Monarca ≈88/rodada, nível 40 ≈65) e capturando o boss derrotado pro esquadrão dele (#esquadrao, até 5 bosses ativos), Mikoto, Kanzaki, Carmilla, a Rainha Carmesim (mítica de sangramento: golpe que acerta deixa sangramento de 22% do ATAQUE por rodada por 3 rodadas, até 3 acúmulos, regenerando 80% do que o chefe sangra — sustenta a luta inteira e ignora escudo/redução/reflexão; barra de fúria enche lutando, cheia abre a Expansão de Sangue por 3 rodadas com tick +40%, bebe 115%, até 4 acúmulos, golpe +10% e acerto garantido do sangramento; e com 20% ou menos de vida a Fúria Desesperada enche a barra pra 100/100 na hora e abre o domínio — 1x por queda, rearma só recuperando acima de 35% de vida; e SEDE CRESCENTE: +1% de ataque pra cada 5% do HP máximo curado de verdade na luta, teto +20%), Ceifador Caolho (Yuu de Charlotte, mítico) com o Plunder de verdade: 30% de chance ao acertar de possuir o inimigo por 5 segundos e roubar uma habilidade dele por 3 rodadas (chefe fica sem a habilidade e ele usa contra o chefe; no PvP/arena copia um efeito da classe do oponente com metade da força e o oponente fica sem ele) + Colheita Final executando chefe com HP baixo; os 3 pets em uso atacam o chefe junto (dano por raridade/nível/shiny; Sombra Eterna +38 (o maior dano de pet, absorve 35% do dano sofrido e a habilidade Devorar a Luz morde ignorando escudo, enfraquece o chefe e limpa efeito), Mini Sants +22, Kurama +19, Dino Ancestral +18, Gamabunta +16, Haruzinho +12, Xenomorfo +10 são os que mais batem) + aura do Monarca das Sombras/Sangue/Cósmica; espada forte equipada soma dano; Lâmina da Entidade é o item mais forte pra chefe (+60 de dano roubando vida). TODO chefe tem HABILIDADE pelo tema (nível 12+ ou sem fuga tem duas): 🖤 Magia Negra (HP/rodada), 💀 Necromancia (invoca mortos que absorvem seu dano e atacam junto), 🔥 Fogo (queimando), ❄️ Gelo (congelado, dano -30%), ☠️ Veneno que acumula, 🧛 Vampirismo (drena vida), ⚡ Raio (choque), 💀 Maldição (dano -40%), 😱 Medo (perde o golpe), 🌑 Escudo, 🔥 Fúria, 💚 Regeneração, 🌵 Espinhos. Sem proteção que cancele/cure, a chance de perder é alta: Touma anula tudo, Sombra Eterna 85%, Mini Sants 65% (lanterninha cega o chefe, cura e limpa efeito), SCP-173 60%, Mahoraga 55% (adaptação), Gato Preto 50%, Covinhas 40%, Máscara 50%, Bullet 25%, Amuleto de Sal 1 efeito, Coroa sempre, Lâmina 90%, Dragão 85%; Peixe/Wendigo/Aura de Gelo apagam fogo, Aura de Chamas/Stiyl derretem gelo, Polvo cura veneno. E cada PET tem habilidade de batalha própria mostrada na luta: cura (Fantasminha/Huggy/Polvo/Peixe/Mokke/Puck/Pochita), escudo (Haruzinho/Freddy/Hamsuke), esquiva (Morcego/Seek/Enderman/Bullet), distrair (Pavão/Boneco/Slender/Hawk/Mini Sants cegando com a lanterninha), elemental (Wendigo/Herobrine/Ranga), sangramento/ácido (Lobo/Xenomorfo/Pochita), área nos mortos (Dino/Leshy/Ceifador/Baskerville), execução (Ceifador/Pyramid/SCP-096), adaptação do Mahoraga, vampirismo do Demônio da Fome. Accelerator reflete golpe, as ASAS NEGRAS dão +15% de dano só contra chefe/monstro (total +20% PvE com o Controle Vetorial Ofensivo; no PvP/arena não entra), as ASAS BRANCAS têm 60% de chance de REVIVER ele 1x por luta com 50% do HP ao cair e TODOS os atributos +2,5% na forma branca até o fim da luta (só com a habilidade ligada/mana ativa, defendendo ou sem mana não revive), a passiva Campo Vetorial Automático anula efeito negativo com 25% de chance e o Fluxo Vetorial Interno regenera 5 HP por rodada.');
     }
     if (topicos.enigma || topicos.combo) {
       linhas.push('COMBO ENIGMA (prêmio base 2.500–10.000 moedas): Coroa do Rei Amaldiçoado multiplica o prêmio por 4 e dá +1 tentativa; Sombra Eterna +12.000 fixo, Mini Sants +8.000; classe Misaki (+30%), Frieren (+20%) ou Index (+20%); pets Pavão Real/Demônio da Fome/Fantasminha/Mimic/Umbra somam fixo; aura Arco-Íris +1.000 ou Aura dos Mil Anos +900. Amuleto da Lua dá 4 tentativas em vez de 3.');
@@ -24858,7 +24922,7 @@ async function iniciar() {
         let danoCh = 0, petsDanoCh = 0, textoCh = curarEfeitoChefe(jogCh, estadoHabCh).replace(/^\n/, '');
         if (manaCh.texto) textoCh += `${textoCh ? '\n' : ''}${manaCh.texto.replace(/^\n/, '')}`;
         const plunderInicioCh = avancarPlunderChefe(estadoHabCh, { nomeBoss: chf.boss.nome, hpBossMax: chf.bossHpTotal || chf.boss.hp, hpJogMax: chf.hpMax || 100 });
-        if (plunderInicioCh.texto) { textoCh += `${textoCh ? '\n' : ''}${plunderInicioCh.texto.replace(/^\n/, '')}`; chf.hpBoss -= plunderInicioCh.danoBoss; if (plunderInicioCh.curaJog > 0) chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + plunderInicioCh.curaJog); }
+        if (plunderInicioCh.texto) { textoCh += `${textoCh ? '\n' : ''}${plunderInicioCh.texto.replace(/^\n/, '')}`; chf.hpBoss -= plunderInicioCh.danoBoss; if (plunderInicioCh.curaJog > 0) { registrarCuraCarmilla(jogCh, estadoHabCh, Math.min(chf.hpMax || 100, chf.hpJog + plunderInicioCh.curaJog) - chf.hpJog, chf.hpMax || 100); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + plunderInicioCh.curaJog); } }
         // Sangramento da Carmilla cobra no começo da rodada e ela bebe o
         // que escorreu (cura proporcional; Maldição corta a cura).
         if (!Array.isArray(estadoHabCh.sangramentoClasse)) estadoHabCh.sangramentoClasse = [];
@@ -24867,8 +24931,10 @@ async function iniciar() {
           if (tickSangCh.dano > 0 && temFuriaCarmilla(jogCh)) estadoHabCh.furiaTickPendente = true;
           if (tickSangCh.dano > 0) {
             chf.hpBoss -= tickSangCh.dano;
+            const tSedeCh = tickSangCh.cura > 0 ? registrarCuraCarmilla(jogCh, estadoHabCh, Math.min(chf.hpMax || 100, chf.hpJog + tickSangCh.cura) - chf.hpJog, chf.hpMax || 100) : '';
             if (tickSangCh.cura > 0) chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + tickSangCh.cura);
             textoCh += `${textoCh ? '\n' : ''}🦇 O *sangramento* drenou ${chf.boss.nome}: *-${tickSangCh.dano} HP*${tickSangCh.cura > 0 ? ` — e você bebeu o sangue: *+${tickSangCh.cura} HP*!` : '!'}`;
+            if (tSedeCh) textoCh += `\n${tSedeCh}`;
           }
         }
         if (tCh === '1') { danoCh = 18 + Math.floor(Math.random() * 13) + bonusCh; textoCh += `${textoCh ? '\n' : ''}⚔️ *Golpe forte!* Você acertou *${danoCh}* de dano!`; }
@@ -24881,7 +24947,7 @@ async function iniciar() {
         const bEqCh = bonusEquipRpgAnomalia(jogCh);
         if (danoCh > 0 && bEqCh.danoChefe > 0) { danoCh += bEqCh.danoChefe; textoCh += ` ⚔️ Sua ${bEqCh.nomeArma} cortou junto (+${bEqCh.danoChefe})!`; }
         // Habilidade da classe: +dano e execução (chefe com pouco HP toma mais dano).
-        const habDanoCh = bonusClasseMana(jogCh, estadoHabCh, 'dano') + bonusAsasNegrasPvE(jogCh, estadoHabCh) + bonusRaca(jogCh, 'dano') + bonusArcana(jogCh, 'dano') + bonusFuriaDragao(estadoHabCh) + bonusDanoDominioCarmilla(estadoHabCh);
+        const habDanoCh = bonusClasseMana(jogCh, estadoHabCh, 'dano') + bonusAsasNegrasPvE(jogCh, estadoHabCh) + bonusRaca(jogCh, 'dano') + bonusArcana(jogCh, 'dano') + bonusFuriaDragao(estadoHabCh) + bonusDanoDominioCarmilla(estadoHabCh) + bonusAtaqueCuraCarmilla(estadoHabCh);
         consumirFuriaDragao(estadoHabCh); // a rodada passou (atacando ou defendendo)
         if (danoCh > 0 && habDanoCh !== 0) { const addHabD = Math.round(danoCh * habDanoCh / 100); danoCh = Math.max(1, danoCh + addHabD); textoCh += ` ✨ Sua habilidade somou +${addHabD} de dano!`; }
         if (danoCh > petsDanoCh && estadoHabCh.asasBrancasForma) danoCh = petsDanoCh + Math.max(1, Math.round((danoCh - petsDanoCh) * (1 + ASAS_BRANCAS_ATRIBUTOS_PCT / 100))); // forma branca: ataque +2,5%
@@ -24897,7 +24963,7 @@ async function iniciar() {
         }
         if (danoCh > petsDanoCh && chf.hpBoss > 0) {
           const plunderCh = tentarPlunderChefe(jogCh, estadoHabCh, { nomeBoss: chf.boss.nome, hpBossMax: chf.bossHpTotal || chf.boss.hp, hpJogMax: chf.hpMax || 100 });
-          if (plunderCh.texto) { textoCh += plunderCh.texto; chf.hpBoss -= plunderCh.danoBoss; if (plunderCh.curaJog > 0) chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + plunderCh.curaJog); }
+          if (plunderCh.texto) { textoCh += plunderCh.texto; chf.hpBoss -= plunderCh.danoBoss; if (plunderCh.curaJog > 0) { registrarCuraCarmilla(jogCh, estadoHabCh, Math.min(chf.hpMax || 100, chf.hpJog + plunderCh.curaJog) - chf.hpJog, chf.hpMax || 100); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + plunderCh.curaJog); } }
         }
         const hpBossAntesCh = chf.hpBoss;
         const golpeProprioCh = danoCh > petsDanoCh;
@@ -24913,7 +24979,7 @@ async function iniciar() {
         // (stack escala com o ATAQUE real, não com o dano fixo do golpe).
         if (golpeProprioCh && chf.hpBoss > 0 && chf.hpBoss < hpBossAntesCh && chf.hpJog > 0) {
           estadoHabCh.sangramentoHpMaxFonte = chf.hpMax || 100;
-          const aplicSangCh = aplicarSangramentoClasse(estadoHabCh.sangramentoClasse, jogCh, null, estadoHabCh.manaAtiva, dominioCarmillaAtivo(estadoHabCh));
+          const aplicSangCh = aplicarSangramentoClasse(estadoHabCh.sangramentoClasse, jogCh, null, estadoHabCh.manaAtiva, dominioCarmillaAtivo(estadoHabCh), bonusAtaqueCuraCarmilla(estadoHabCh));
           if (aplicSangCh) textoCh += `\n🦇 *BANQUETE DE SANGUE!* Suas garras abriram a veia de ${chf.boss.nome}: sangramento x${aplicSangCh.acumulos} (*-${tickAtualSangramentoClasse(estadoHabCh.sangramentoClasse, chf.hpMax || 100, dominioCarmillaAtivo(estadoHabCh))} HP*/rodada por ${SANGRAMENTO_CLASSE_TURNOS} rodadas) — e você bebe ${dominioCarmillaAtivo(estadoHabCh) ? DOMINIO_CARMILLA_CURA_PCT : SANGRAMENTO_CLASSE_CURA_PCT}% do que escorrer!`;
         }
         if (estadoHabCh.habilidades.includes('espinhos') && chf.hpBoss > 0 && danoCh > 0) { const espinhosCh = Math.min(30, Math.max(1, Math.round(danoCh * 0.25))); chf.hpJog -= espinhosCh; textoCh += `\n🌵 Os *Espinhos* do chefe devolveram *${espinhosCh}* de dano em você!`; if (chf.hpJog > 0) textoCh += ativarFuriaDragao(jogCh, estadoHabCh, espinhosCh); }
@@ -24923,13 +24989,13 @@ async function iniciar() {
         }
         if (chf.hpJog > 0) {
           const habPetsCh = habilidadePetsRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3', multCura: multCuraCh });
-          chf.hpJog = habPetsCh.hpJog; chf.hpBoss = habPetsCh.hpBoss; chf.escudo = habPetsCh.escudo; textoCh += habPetsCh.texto;
+          registrarCuraCarmilla(jogCh, estadoHabCh, habPetsCh.hpJog - chf.hpJog, chf.hpMax || 100); chf.hpJog = habPetsCh.hpJog; chf.hpBoss = habPetsCh.hpBoss; chf.escudo = habPetsCh.escudo; textoCh += habPetsCh.texto;
           const sombrasCh = soldadosSombrasRodada(jogCh, estadoHabCh, { hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3', contraMonstro: true });
           chf.hpBoss = sombrasCh.hpBoss; chf.escudo = sombrasCh.escudo; textoCh += sombrasCh.texto;
           const habRacaCh = habilidadeRacaRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3', danoCausado: danoCh, multCura: multCuraCh });
-          chf.hpJog = habRacaCh.hpJog; chf.hpBoss = habRacaCh.hpBoss; chf.escudo = habRacaCh.escudo; textoCh += habRacaCh.texto;
+          registrarCuraCarmilla(jogCh, estadoHabCh, habRacaCh.hpJog - chf.hpJog, chf.hpMax || 100); chf.hpJog = habRacaCh.hpJog; chf.hpBoss = habRacaCh.hpBoss; chf.escudo = habRacaCh.escudo; textoCh += habRacaCh.texto;
           const habArmaduraCh = habilidadeArmaduraRodada(jogCh, estadoHabCh, { hpJog: chf.hpJog, hpJogMax: chf.hpMax || 100, hpBoss: chf.hpBoss, hpBossMax: chf.bossHpTotal || chf.boss.hp, escudo: chf.escudo || 0, atacou: tCh !== '3', danoCausado: danoCh, multCura: multCuraCh });
-          chf.hpJog = habArmaduraCh.hpJog; chf.hpBoss = habArmaduraCh.hpBoss; chf.escudo = habArmaduraCh.escudo; textoCh += habArmaduraCh.texto;
+          registrarCuraCarmilla(jogCh, estadoHabCh, habArmaduraCh.hpJog - chf.hpJog, chf.hpMax || 100); chf.hpJog = habArmaduraCh.hpJog; chf.hpBoss = habArmaduraCh.hpBoss; chf.escudo = habArmaduraCh.escudo; textoCh += habArmaduraCh.texto;
         }
         let danoBoss = 0;
         if (chf.hpBoss > 0 && chf.hpJog > 0) {
@@ -24975,12 +25041,12 @@ async function iniciar() {
           }
         }
         // Habilidade da classe: regeneração por rodada (só enquanto os dois estão de pé).
-        if (LOJA_RPG[jogCh.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboCh = Math.max(1, Math.round(8 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboCh); textoCh += `\n🩸 Sua ${LOJA_RPG[jogCh.equipamentos.arma].nome} roubou vida do chefe (+${rouboCh} HP)!`; }
-        if (temLojaAnomalia(jogCh, 'exclusivos', 'lamina') && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboLamCh = Math.max(1, Math.round(15 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboLamCh); textoCh += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue do chefe (+${rouboLamCh} HP)!`; }
+        if (LOJA_RPG[jogCh.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboCh = Math.max(1, Math.round(8 * multCuraCh)); registrarCuraCarmilla(jogCh, estadoHabCh, Math.min(chf.hpMax || 100, chf.hpJog + rouboCh) - chf.hpJog, chf.hpMax || 100); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboCh); textoCh += `\n🩸 Sua ${LOJA_RPG[jogCh.equipamentos.arma].nome} roubou vida do chefe (+${rouboCh} HP)!`; }
+        if (temLojaAnomalia(jogCh, 'exclusivos', 'lamina') && chf.hpJog > 0 && chf.hpBoss > 0) { const rouboLamCh = Math.max(1, Math.round(15 * multCuraCh)); registrarCuraCarmilla(jogCh, estadoHabCh, Math.min(chf.hpMax || 100, chf.hpJog + rouboLamCh) - chf.hpJog, chf.hpMax || 100); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + rouboLamCh); textoCh += `\n🗡️ Sua *Lâmina da Entidade* bebeu o sangue do chefe (+${rouboLamCh} HP)!`; }
         const arcSedeCh = bonusArcana(jogCh, 'roubaVida');
-        if (arcSedeCh > 0 && danoCh > petsDanoCh && chf.hpJog > 0 && chf.hpBoss > 0) { const sedeCh = Math.max(1, Math.round(danoCh * arcSedeCh / 100 * multCuraCh)); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + sedeCh); textoCh += `\n🧛 Sua *${nomeArcanaEfeito(jogCh, 'roubaVida')}* bebeu do golpe (+${sedeCh} HP)!`; }
+        if (arcSedeCh > 0 && danoCh > petsDanoCh && chf.hpJog > 0 && chf.hpBoss > 0) { const sedeCh = Math.max(1, Math.round(danoCh * arcSedeCh / 100 * multCuraCh)); registrarCuraCarmilla(jogCh, estadoHabCh, Math.min(chf.hpMax || 100, chf.hpJog + sedeCh) - chf.hpJog, chf.hpMax || 100); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + sedeCh); textoCh += `\n🧛 Sua *${nomeArcanaEfeito(jogCh, 'roubaVida')}* bebeu do golpe (+${sedeCh} HP)!`; }
         const habRegenCh = Math.round((bonusClasseMana(jogCh, estadoHabCh, 'regen') + bonusRaca(jogCh, 'regen') + bonusArcana(jogCh, 'regen')) * multCuraCh);
-        if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
+        if (habRegenCh > 0 && chf.hpJog > 0 && chf.hpBoss > 0) { registrarCuraCarmilla(jogCh, estadoHabCh, Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh) - chf.hpJog, chf.hpMax || 100); chf.hpJog = Math.min(chf.hpMax || 100, chf.hpJog + habRegenCh); textoCh += `\n💚 Sua habilidade regenerou *${habRegenCh} HP*!`; }
         // Habilidade do chefe (magia negra/maldicao/medo/dreno/escudo/
         // regeneracao) + tick dos efeitos ativos. Substitui a aura antiga
         // de chefe amaldiçoado pra nao empilhar dois sistemas.
@@ -27777,7 +27843,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // a mana da rodada; sem mana, o golpe sai sem o bônus da classe.
         const custoManaB = custoManaRodada(jogB, statsB.nivel);
         const asasNegrasB = bonusHabilidadeClasse(jogB, 'asas-negras'); // chefe mundial é boss: asas negras entram
-        const habDanoB = bonusHabilidadeClasse(jogB, 'dano') + asasNegrasB + (estadoFuriaB ? DOMINIO_CARMILLA_DANO_PCT * ((estadoFuriaB.dominioCarmillaRodadas || 0) > 0 ? 1 : 0) : 0);
+        const habDanoB = bonusHabilidadeClasse(jogB, 'dano') + asasNegrasB + (estadoFuriaB ? DOMINIO_CARMILLA_DANO_PCT * ((estadoFuriaB.dominioCarmillaRodadas || 0) > 0 ? 1 : 0) + bonusAtaqueCuraCarmilla(estadoFuriaB) : 0);
         let textoManaB = '';
         let manaAtivaB = true;
         if ((habDanoB > 0 || estadoFuriaB) && custoManaB > 0) {
@@ -27862,6 +27928,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             textoArmaduraB = `\n${hB.emoji} *${hB.nome}!* ${itemArmaduraB.emoji} ${itemArmaduraB.nome} travou o chefe mundial por um instante: *+${bonusB.toLocaleString('pt-BR')}* de dano!`;
           } else if (condicaoB && ['cura', 'dreno'].includes(hB.tipo)) {
             const curaB = Math.max(3, Math.round(statsB.hpMax * (hB.tipo === 'cura' ? hB.valor : 5) / 100));
+            if (estadoFuriaB) registrarCuraCarmilla(jogB, estadoFuriaB, Math.min(statsB.hpMax, (jogB.hpAtual || statsB.hpMax) + curaB) - (jogB.hpAtual || statsB.hpMax), statsB.hpMax);
             jogB.hpAtual = Math.min(statsB.hpMax, (jogB.hpAtual || statsB.hpMax) + curaB);
             textoArmaduraB = `\n${hB.emoji} *${hB.nome}!* ${itemArmaduraB.emoji} ${itemArmaduraB.nome} te curou *+${curaB} HP*!`;
           } else if (condicaoB && ['mana', 'escudo', 'limpa'].includes(hB.tipo)) {
@@ -36060,6 +36127,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-17', texto: '🦇🩸⚔️ *CARMILLA — SEDE CRESCENTE!* Agora quanto mais vida a Rainha Carmesim *RECUPERA* na luta, mais forte ela bate: *+1% de ataque pra cada 5% do HP máximo curado de verdade* — sangue bebido do Banquete, defender, rouba-vida, pets, raça, armadura e regeneração, tudo conta (cura que transborda no HP cheio não conta)! Acumula até o *TETO de +20% de ataque* (precisa curar 100% do HP máximo pra lotar) e vale no *golpe e no sangramento novo* até o fim da luta — dá pra ver o bônus junto da barra de fúria. Luta longa contra ela agora é luta perdida: ela se cura, fica mais forte, sangra mais e se cura de novo 👻' },
           { data: '2026-12-16', texto: '👹⭐ *RECRUTAMENTO PAGANDO XP DE VERDADE!* Vocês falaram que tava pouco — e tava: era *150 XP fixo* pra qualquer nível e local. Agora o XP da vitória do *#recrutamento* é *proporcional ao nível do guerreiro e ao perigo do local*: nível 65 na Cidade leva *~670 XP*, no Vazio *~1.140 XP*; nível 95 leva *~910* na Cidade e *~1.560* no Vazio! Se ele *aceitar entrar pro time*, ainda tem *+25% de bônus* pra liderança. Ajudante ganha *XP proporcional* também (45% da base), tanque leva *+45 XP de treino* e os pets em uso aprendem junto. Pra não virar farm: as *5 primeiras vitórias do dia* pagam *100%*, da 6ª à 10ª *60%* e da 11ª em diante *30%* — caçar guerreiro forte no local perigoso agora vale a pena 👻' },
           { data: '2026-12-16', texto: '🦇🩸💀 *CARMILLA — FÚRIA DESESPERADA AOS 20% DE VIDA!* Encurralar a Rainha Carmesim agora é perigoso: quando ela cai pra *20% ou menos de vida*, a *barra de fúria EXPLODE direto pra 100/100* e a *EXPANSÃO DE SANGUE abre na hora* — sangramento drenando *+40%*, ela bebendo *115%* do que escorre e golpe *+10%* por 3 rodadas, bem quando ela tá quase caindo! Se ela tiver defendendo ou sem mana, a barra fica *guardada em 100* e o domínio abre no próximo ataque com mana; se cruzar os 20% com o domínio já aberto, a fúria fica guardada pra reabrir assim que ele fechar. É *1x por queda* — só dispara de novo depois que ela se recuperar pra acima de *35% de vida* e cair outra vez, nada de domínio infinito. Achou que ela tava morta? Ela tava só fervendo 👻' },
           { data: '2026-12-16', texto: '🦇🩸🔥 *CARMILLA BUFFADA — FÚRIA FERVE MAIS RÁPIDO E ELA BEBE MAIS!* A *barra de fúria* da Rainha Carmesim agora enche bem mais rápido: *+24 atacando, +10 quando o sangramento drena, +12 apanhando, +6 em crítico e +10 defendendo* (era 18/6/8/4/6) — em luta típica a *EXPANSÃO DE SANGUE abre já na 3ª rodada* (era na 4ª) e luta longa abre *duas vezes*! E o *Banquete de Sangue* recupera muito mais vida: ela bebe *80%* de todo o sangramento que o inimigo sofre (era 60%) e dentro do domínio bebe *115%* do que escorre (era 90%) — mais do que escorre, é o sangue fervendo de volta pra ela! O dano do sangramento e o teto por rodada não mudaram, o custo de mana também não — só ela enche a fúria voando e se cura igual rainha vampira de verdade 👻' },
@@ -38183,7 +38251,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const plunderInicioExp = avancarPlunderChefe(estadoHabExp, { nomeBoss: exp.monstroNome, hpBossMax: exp.hpMaxMonstro, hpJogMax: exp.hpMaxJogador });
             if (plunderInicioExp.texto) linhasLuta.push(plunderInicioExp.texto.replace(/^\n/, ''));
             exp.hpMonstro -= plunderInicioExp.danoBoss || 0;
-            if (plunderInicioExp.curaJog > 0) exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + plunderInicioExp.curaJog);
+            if (plunderInicioExp.curaJog > 0) { registrarCuraCarmilla(eu, estadoHabExp, Math.min(exp.hpMaxJogador, exp.hpJogador + plunderInicioExp.curaJog) - exp.hpJogador, exp.hpMaxJogador); exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + plunderInicioExp.curaJog); }
             if (estadoHabExp.chefeDot && estadoHabExp.chefeDot.turnos > 0 && exp.hpMonstro > 0) {
               exp.hpMonstro -= estadoHabExp.chefeDot.dano;
               linhasLuta.push(`${estadoHabExp.chefeDot.icone || '🩸'} ${estadoHabExp.chefeDot.nome} machucou ${exp.monstroNome}: *-${estadoHabExp.chefeDot.dano} HP*!`);
@@ -38195,8 +38263,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               if (tickSangExp.dano > 0 && temFuriaCarmilla(eu)) estadoHabExp.furiaTickPendente = true;
               if (tickSangExp.dano > 0) {
                 exp.hpMonstro -= tickSangExp.dano;
+                const tSedeExp = tickSangExp.cura > 0 ? registrarCuraCarmilla(eu, estadoHabExp, Math.min(exp.hpMaxJogador, exp.hpJogador + tickSangExp.cura) - exp.hpJogador, exp.hpMaxJogador) : '';
                 if (tickSangExp.cura > 0) exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + tickSangExp.cura);
                 linhasLuta.push(`🦇 O *sangramento* drenou ${exp.monstroNome}: *-${tickSangExp.dano} HP*${tickSangExp.cura > 0 ? ` — e você bebeu o sangue: *+${tickSangExp.cura} HP*!` : '!'}`);
+                if (tSedeExp) linhasLuta.push(tSedeExp);
               }
             }
             if (exp.hpMonstro <= 0) { await vitoriaExpedicao(); return; }
@@ -38218,7 +38288,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 + (auraAtiva(eu)?.danoChefe || 0) + (bonusEquipRpgAnomalia(eu).danoChefe || 0);
               const habDanoExp = bonusClasseMana(eu, estadoHabExp, 'dano') + bonusAsasNegrasPvE(eu, estadoHabExp)
                 + bonusRaca(eu, 'dano') + bonusArcana(eu, 'dano') + bonusFuriaDragao(estadoHabExp)
-                + bonusDanoDominioCarmilla(estadoHabExp);
+                + bonusDanoDominioCarmilla(estadoHabExp) + bonusAtaqueCuraCarmilla(estadoHabExp);
               if (habDanoExp !== 0) dano = Math.max(1, dano + Math.round(dano * habDanoExp / 100));
               consumirFuriaDragao(estadoHabExp);
               const arcExecExp = arcanasAtivasRpg(eu).map((id) => ARCANAS_RPG[id]).filter((a) => a?.execucao).sort((a, b) => b.execucao - a.execucao)[0];
@@ -38243,31 +38313,32 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 const plunderExp = tentarPlunderChefe(eu, estadoHabExp, { nomeBoss: exp.monstroNome, hpBossMax: exp.hpMaxMonstro, hpJogMax: exp.hpMaxJogador });
                 if (plunderExp.texto) linhasLuta.push(plunderExp.texto.replace(/^\n/, ''));
                 exp.hpMonstro -= plunderExp.danoBoss || 0;
-                if (plunderExp.curaJog > 0) exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + plunderExp.curaJog);
+                if (plunderExp.curaJog > 0) { registrarCuraCarmilla(eu, estadoHabExp, Math.min(exp.hpMaxJogador, exp.hpJogador + plunderExp.curaJog) - exp.hpJogador, exp.hpMaxJogador); exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + plunderExp.curaJog); }
               }
               if (exp.hpMonstro > 0 && exp.hpMonstro < hpMonstroAntesExp && exp.hpJogador > 0) {
                 estadoHabExp.sangramentoHpMaxFonte = exp.hpMaxJogador;
-                const aplicSangExp = aplicarSangramentoClasse(estadoHabExp.sangramentoClasse, eu, statsExp.ataque, estadoHabExp.manaAtiva, dominioCarmillaAtivo(estadoHabExp));
+                const aplicSangExp = aplicarSangramentoClasse(estadoHabExp.sangramentoClasse, eu, statsExp.ataque, estadoHabExp.manaAtiva, dominioCarmillaAtivo(estadoHabExp), bonusAtaqueCuraCarmilla(estadoHabExp));
                 if (aplicSangExp) linhasLuta.push(`🦇 *BANQUETE DE SANGUE!* Suas garras abriram a veia de ${exp.monstroNome}: sangramento x${aplicSangExp.acumulos} (*-${tickAtualSangramentoClasse(estadoHabExp.sangramentoClasse, exp.hpMaxJogador, dominioCarmillaAtivo(estadoHabExp))} HP*/rodada por ${SANGRAMENTO_CLASSE_TURNOS} rodadas) — e você bebe ${dominioCarmillaAtivo(estadoHabExp) ? DOMINIO_CARMILLA_CURA_PCT : SANGRAMENTO_CLASSE_CURA_PCT}% do que escorrer!`);
               }
               if (LOJA_RPG[eu.equipamentos?.arma]?.cursedBoa === 'rouba-vida' && exp.hpJogador > 0) {
                 const rouboExp = Math.max(1, Math.round(8 * multCuraExp));
-                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + rouboExp);
+                registrarCuraCarmilla(eu, estadoHabExp, Math.min(exp.hpMaxJogador, exp.hpJogador + rouboExp) - exp.hpJogador, exp.hpMaxJogador); exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + rouboExp);
                 linhasLuta.push(`🩸 Sua espada roubou vida (+${rouboExp} HP)!`);
               }
               if (temLojaAnomalia(eu, 'exclusivos', 'lamina') && exp.hpJogador > 0) {
                 const rouboLamExp = Math.max(1, Math.round(12 * multCuraExp));
-                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + rouboLamExp);
+                registrarCuraCarmilla(eu, estadoHabExp, Math.min(exp.hpMaxJogador, exp.hpJogador + rouboLamExp) - exp.hpJogador, exp.hpMaxJogador); exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + rouboLamExp);
                 linhasLuta.push(`🗡️ Sua *Lâmina da Entidade* bebeu o sangue do guerreiro (+${rouboLamExp} HP)!`);
               }
               const arcSedeExp = bonusArcana(eu, 'roubaVida');
               if (arcSedeExp > 0 && exp.hpJogador > 0 && danoCausadoExp > 0) {
                 const sedeExp = Math.max(1, Math.round(danoCausadoExp * arcSedeExp / 100 * multCuraExp));
-                exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + sedeExp);
+                registrarCuraCarmilla(eu, estadoHabExp, Math.min(exp.hpMaxJogador, exp.hpJogador + sedeExp) - exp.hpJogador, exp.hpMaxJogador); exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + sedeExp);
                 linhasLuta.push(`🧛 Sua *${nomeArcanaEfeito(eu, 'roubaVida')}* bebeu do golpe (+${sedeExp} HP)!`);
               }
               if (acao === 'defender') {
                 const cura = Math.round(exp.hpMaxJogador * 0.05 * multCuraExp);
+                registrarCuraCarmilla(eu, estadoHabExp, Math.min(exp.hpMaxJogador, exp.hpJogador + cura) - exp.hpJogador, exp.hpMaxJogador);
                 exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + cura);
                 linhasLuta.push(`💚 Você recuperou *+${cura} HP* atrás da guarda.`);
               }
@@ -38284,7 +38355,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               const lutaExp = () => ({ hpJog: exp.hpJogador, hpJogMax: exp.hpMaxJogador, hpBoss: exp.hpMonstro, hpBossMax: exp.hpMaxMonstro, escudo: exp.escudoMonstro || 0, atacou: acao === 'atacar', danoCausado: danoCausadoExp, multCura: multCuraExp, contraMonstro: true });
               const aplicarSistemaExp = (r) => {
                 if (!r) return;
-                if (Number.isFinite(r.hpJog)) exp.hpJogador = r.hpJog;
+                if (Number.isFinite(r.hpJog)) { registrarCuraCarmilla(eu, estadoHabExp, r.hpJog - exp.hpJogador, exp.hpMaxJogador); exp.hpJogador = r.hpJog; }
                 if (Number.isFinite(r.hpBoss)) exp.hpMonstro = r.hpBoss;
                 if (Number.isFinite(r.escudo)) exp.escudoMonstro = r.escudo;
                 if (r.texto) linhasLuta.push(r.texto.replace(/^\n/, ''));
@@ -38429,6 +38500,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               }
               const habRegenExp = Math.round((bonusClasseMana(eu, estadoHabExp, 'regen') + bonusRaca(eu, 'regen') + bonusArcana(eu, 'regen')) * multCuraExp);
               if (habRegenExp > 0 && exp.hpJogador > 0) {
+                registrarCuraCarmilla(eu, estadoHabExp, Math.min(exp.hpMaxJogador, exp.hpJogador + habRegenExp) - exp.hpJogador, exp.hpMaxJogador);
                 exp.hpJogador = Math.min(exp.hpMaxJogador, exp.hpJogador + habRegenExp);
                 linhasLuta.push(`💚 Sua habilidade regenerou *${habRegenExp} HP*!`);
               }
