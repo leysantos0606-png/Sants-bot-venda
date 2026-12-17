@@ -4062,8 +4062,30 @@ const choicesPendentes = new Map();
 const CAMINHO_CHOICES = path.join(__dirname, 'choices.json');
 const CAMINHO_EXCLUSIVOS_ANOMALIA = path.join(__dirname, 'exclusivos-anomalia.json');
 let exclusivosAnomalia = { 'coroa-rei': null, 'lamina': null, 'dragao': [], limitados: {} };
+// Saneamento do registro global de exclusivos: unico no mundo = dono
+// (string) ou null; poucas copias = array de donos; limitados = mapa
+// id -> array de donos. Chave nova (item futuro) NAO e descartada no
+// reload — era o furo que faria um unico novo voltar a ficar disponivel
+// depois do restart.
+function sanitizarExclusivosAnomalia(d) {
+  const base = { 'coroa-rei': null, 'lamina': null, 'dragao': [], limitados: {} };
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return base;
+  for (const [chave, valor] of Object.entries(d)) {
+    if (chave === 'limitados') {
+      if (valor && typeof valor === 'object' && !Array.isArray(valor)) {
+        for (const [id, lista] of Object.entries(valor)) {
+          if (Array.isArray(lista)) base.limitados[id] = lista.filter((x) => typeof x === 'string');
+        }
+      }
+    } else if (Array.isArray(valor)) base[chave] = valor.filter((x) => typeof x === 'string');
+    else if (typeof valor === 'string') base[chave] = valor;
+    else if (valor === null && !(chave in base)) base[chave] = null;
+  }
+  if (!Array.isArray(base.dragao)) base.dragao = [];
+  return base;
+}
 function carregarExclusivosAnomalia() {
-  try { const d = JSON.parse(fs.readFileSync(CAMINHO_EXCLUSIVOS_ANOMALIA, 'utf8')); if (d && typeof d === 'object') exclusivosAnomalia = { 'coroa-rei': d['coroa-rei'] || null, 'lamina': d['lamina'] || null, 'dragao': Array.isArray(d.dragao) ? d.dragao : [], limitados: (d.limitados && typeof d.limitados === 'object') ? d.limitados : {} }; } catch {}
+  try { exclusivosAnomalia = sanitizarExclusivosAnomalia(JSON.parse(fs.readFileSync(CAMINHO_EXCLUSIVOS_ANOMALIA, 'utf8'))); } catch {}
 }
 function copiasLimitadoAnomalia(id) { if (!Array.isArray(exclusivosAnomalia.limitados[id])) exclusivosAnomalia.limitados[id] = []; return exclusivosAnomalia.limitados[id]; }
 function salvarExclusivosAnomalia() { try { escreverJsonAtomico(CAMINHO_EXCLUSIVOS_ANOMALIA, exclusivosAnomalia); } catch {} }
@@ -5159,7 +5181,7 @@ function textoEstadoMasmorra(est) {
       prox > SALAS_MASMORRA ? '🏆 *Você limpou a masmorra inteira!*' : `🚪 Próxima: *sala ${prox}/${SALAS_MASMORRA}*${tipoProx === 'chefe' ? ' — 👹 *o CHEFE FINAL te espera!*' : tipoProx === 'elite' ? ' — ⚔️ *um ELITE guarda essa sala!*' : tipoProx === 'evento' ? ' — ✨ *algo brilha lá dentro...*' : ''}`,
       '',
       '*1)* 🚪 Avançar pra próxima sala',
-      `*2)* 😴 Descansar e recuperar 25% do HP (restam ${est.descansos})`,
+      `*2)* 😴 Descansar e recuperar ${est.chaveMasmorra ? 40 : 25}% do HP (restam ${est.descansos})`,
       '*3)* 🏃 Sair com o loot acumulado',
     );
   }
@@ -5168,8 +5190,9 @@ function textoEstadoMasmorra(est) {
 function finalizarMasmorra(jog, est, fracao) {
   if (est.finalizado) return { moedas: 0, gold: 0 };
   est.finalizado = true;
-  const moedas = Math.floor(est.acumuladoMoedas * fracao);
-  const gold = Math.floor(est.acumuladoGold * fracao);
+  const multChaveMs = est.chaveMasmorra ? 1.2 : 1; // 🏰 Chave da Masmorra Profunda: loot +20%
+  const moedas = Math.floor(est.acumuladoMoedas * fracao * multChaveMs);
+  const gold = Math.floor(est.acumuladoGold * fracao * multChaveMs);
   jog.moedas = (jog.moedas || 0) + moedas;
   jog.gold = (jog.gold || 0) + gold;
   jog.masmorraRecorde = Math.max(jog.masmorraRecorde || 0, est.salasLimpas || 0);
@@ -6103,11 +6126,17 @@ function sincronizarManaJogador(jog, estado) {
 function prepararManaRodada(jog, estado, { defendendo = false, cobertura = 1, pisoPct = 0.2 } = {}) {
   const stats = inicializarManaEstado(jog, estado, pisoPct);
   if (!estado) return { ativa: true, custo: 0, texto: '' };
-  const custo = custoManaRodada(jog, stats.nivel);
+  // 🔮 Coração de Mana Primordial: custo -15% e regen +2% da mana maxima
+  // por rodada. Snapshot da luta (estado.exclusivosNovos) manda quando
+  // existe — comprar no meio do PvP/expedicao nao entra na rodada.
+  const temCoracaoMana = estado.exclusivosNovos ? !!estado.exclusivosNovos.coracaoMana : bonusExclusivosNovos(jog).coracaoMana;
+  const custoBaseMana = custoManaRodada(jog, stats.nivel);
+  const custo = custoBaseMana > 0 && temCoracaoMana ? Math.max(1, Math.round(custoBaseMana * 0.85)) : custoBaseMana;
+  const regenRodadaMana = regenManaRodada(stats.nivel) + (temCoracaoMana ? Math.round((estado.manaMax || 0) * 0.02) : 0);
   estado.manaCusto = custo;
   if (defendendo) {
     const antes = estado.manaJog;
-    estado.manaJog = Math.min(estado.manaMax, estado.manaJog + regenManaRodada(stats.nivel) + Math.round(estado.manaMax * 0.15));
+    estado.manaJog = Math.min(estado.manaMax, estado.manaJog + regenRodadaMana + Math.round(estado.manaMax * 0.15));
     estado.manaAtiva = false;
     estado.manaCobertura = 0;
     sincronizarManaJogador(jog, estado);
@@ -6126,7 +6155,7 @@ function prepararManaRodada(jog, estado, { defendendo = false, cobertura = 1, pi
     return { ativa: estado.manaAtiva !== false, custo, texto: '' };
   }
   if ((estado.manaRodadas || 0) > 0) {
-    estado.manaJog = Math.min(estado.manaMax, estado.manaJog + regenManaRodada(stats.nivel));
+    estado.manaJog = Math.min(estado.manaMax, estado.manaJog + regenRodadaMana);
   }
   estado.manaRodadas = (estado.manaRodadas || 0) + 1;
   if (estado.manaJog >= custo) {
@@ -7122,6 +7151,7 @@ function linhasPvp(texto, canto = '') {
 }
 function montarLutadorPvp(jog, jid, canto) {
   const stats = estatisticasRpg(jog);
+  const exclusivosNovosPvp = bonusExclusivosNovos(jog); // snapshot: comprar no meio da arena nao entra
   const estadoManaPvp = {};
   inicializarManaEstado(jog, estadoManaPvp, 0.5);
   estadoManaPvp.manaCusto = custoManaRodada(jog, stats.nivel);
@@ -7133,7 +7163,8 @@ function montarLutadorPvp(jog, jid, canto) {
     raca: racaDoJogador(jog),
     aura: auraAtiva(jog),
     hp: stats.hpMax, hpMax: stats.hpMax,
-    estado: { efeitos: {}, escudoJogador: escudoInicialArcana(jog, stats.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false, furiaDragaoRodadas: 0, furiaDragaoValor: 0, manaJog: estadoManaPvp.manaJog, manaMax: estadoManaPvp.manaMax, manaCusto: estadoManaPvp.manaCusto },
+    exclusivosNovos: exclusivosNovosPvp,
+    estado: { efeitos: {}, escudoJogador: escudoInicialArcana(jog, stats.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false, furiaDragaoRodadas: 0, furiaDragaoValor: 0, exclusivosNovos: exclusivosNovosPvp, manaJog: estadoManaPvp.manaJog, manaMax: estadoManaPvp.manaMax, manaCusto: estadoManaPvp.manaCusto },
     dot: null, fracoProximo: 0, perdeProximo: false,
     sangramentoClasse: [],
     danoTotal: 0, maiorGolpe: 0, jaQuaseMorte: false,
@@ -7238,7 +7269,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
     dano += bonusMiticosExclusivos(atk.jog).danoOndas;
     if (atk.aura?.danoChefe) dano += atk.aura.danoChefe;
     dano += bonusEquipRpgAnomalia(atk.jog).danoChefe;
-    const habDano = bonusClasseLutadorPvp(atk, 'dano') + bonusRaca(atk.jog, 'dano') + bonusArcana(atk.jog, 'dano') + bonusFuriaDragao(atk.estado) + bonusDanoDominioCarmilla(atk.estado) + bonusAtaqueCuraCarmilla(atk.estado);
+    const habDano = bonusClasseLutadorPvp(atk, 'dano') + bonusRaca(atk.jog, 'dano') + bonusArcana(atk.jog, 'dano') + bonusFuriaDragao(atk.estado) + bonusDanoDominioCarmilla(atk.estado) + bonusAtaqueCuraCarmilla(atk.estado) + tronoDanoPct(atk.exclusivosNovos, atk.stats.nivel, def.stats.nivel);
     if (habDano !== 0) dano = Math.max(1, dano + Math.round(dano * habDano / 100));
     const habExec = atk.estado?.manaAtiva === false ? null : efeitosHabilidadeClasse(atk.jog).find((e) => e.tipo === 'execucao');
     if (habExec && def.hp > 0 && def.hp / def.hpMax <= (habExec.limiar || 25) / 100) {
@@ -7271,7 +7302,7 @@ function turnoPvp(atk, def, linhas, narracao = criarNarracaoPvp(), opcoesTurno =
   const notasDefesa = [];
   if (dano > 0 && !esquivou) {
     danoFinal = Math.max(1, dano - Math.floor(def.stats.defesa * 0.35));
-    const habReducao = Math.min(70, bonusClasseLutadorPvp(def, 'reducao') + bonusRaca(def.jog, 'reducao') + bonusArcana(def.jog, 'reducao'));
+    const habReducao = Math.min(70, bonusClasseLutadorPvp(def, 'reducao') + bonusRaca(def.jog, 'reducao') + bonusArcana(def.jog, 'reducao') + tronoReducaoPct(def.exclusivosNovos, def.stats.nivel, atk.stats.nivel));
     if (habReducao !== 0) danoFinal = Math.max(1, Math.round(danoFinal * (1 - habReducao / 100))); // cursed: reducao negativa = sofre mais
     if (temPetAtivoAnomalia(def.jog, 'sombra-eterna')) {
       const absorvido = Math.floor(danoFinal * absorcaoSombraEterna(def.jog));
@@ -7720,7 +7751,7 @@ async function enviarVezArena(jogo, texto, msg = null) {
 function prepararLutadorConfrontoArena(lut) {
   lut.hp = lut.hpMax;
   const manaAntesArena = Number.isFinite(lut.estado?.manaJog) ? lut.estado.manaJog : null;
-  lut.estado = { efeitos: {}, escudoJogador: escudoInicialArcana(lut.jog, lut.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false, furiaDragaoRodadas: 0, furiaDragaoValor: 0 };
+  lut.estado = { efeitos: {}, escudoJogador: escudoInicialArcana(lut.jog, lut.hpMax), chefeDot: null, chefeFraco: 0, chefePerdeTurno: false, minionsHp: 0, minionsQtd: 0, sombrasInvocadas: false, furiaDragaoRodadas: 0, furiaDragaoValor: 0, exclusivosNovos: lut.exclusivosNovos || bonusExclusivosNovos(lut.jog) };
   inicializarManaEstado(lut.jog, lut.estado, 0.5);
   if (manaAntesArena !== null) lut.estado.manaJog = Math.min(lut.estado.manaMax, Math.max(manaAntesArena, Math.round(lut.estado.manaMax * 0.5)) + Math.round(lut.estado.manaMax * 0.5));
   lut.estado.manaCusto = custoManaRodada(lut.jog, lut.stats.nivel);
@@ -8231,7 +8262,7 @@ function opcoesAcaoDupla(jogo) {
   ];
   return [
     { rotulo: '🚪 Avançar', comando: 'dupla avancar' },
-    { rotulo: `😴 Descansar (${jogo.descansos})`, comando: 'dupla descansar', descricao: 'Cura os dois 25% e levanta o caído' },
+    { rotulo: `😴 Descansar (${jogo.descansos})`, comando: 'dupla descansar', descricao: `Cura os dois ${jogo.chaveMasmorra ? 40 : 25}% e levanta o caído` },
     { rotulo: '🏃 Sair c/ loot', comando: 'dupla sair' },
   ];
 }
@@ -8323,7 +8354,7 @@ async function encerrarDupla(jogo, linhas, motivo) {
   // Anti-farm da raridade ESCOLHIDA: sair/expirar antes de zerar leva
   // loot proporcional as salas limpas (sorteada mantem sair com tudo;
   // cair continua metade; zerar continua tudo + tesouro).
-  const fracao = motivo === 'caiu' ? 0.5
+  const fracao = motivo === 'caiu' ? (jogo.chaveMasmorra ? 0.75 : 0.5)
     : (motivo === 'saiu' || motivo === 'expirou') && jogo.raridadeEscolhidaId
       ? Math.min(1, (jogo.salasLimpas || 0) / rar.salas)
       : 1;
@@ -8335,8 +8366,9 @@ async function encerrarDupla(jogo, linhas, motivo) {
     jogo.acumuladoMoedas += tesouroMoedas;
     jogo.acumuladoGold += tesouroGold;
   }
-  const totalMoedas = Math.floor(jogo.acumuladoMoedas * fracao);
-  const totalGold = Math.floor(jogo.acumuladoGold * fracao);
+  const multChaveDupla = jogo.chaveMasmorra ? 1.2 : 1; // 🏰 Chave: loot da dupla +20%
+  const totalMoedas = Math.floor(jogo.acumuladoMoedas * fracao * multChaveDupla);
+  const totalGold = Math.floor(jogo.acumuladoGold * fracao * multChaveDupla);
   const linhasPremio = [];
   for (const lut of jogo.lutadores) {
     const jog = lut.jog;
@@ -8360,7 +8392,7 @@ async function encerrarDupla(jogo, linhas, motivo) {
     // Drop de equipamento da dungeon: chance pela raridade, so zerando,
     // um rolo por jogador (equipamento drop-only que ainda nao tem).
     // Acompanha o fator do dia (2a = 75% da chance, 3a = 50%, 4a = 25%).
-    if (motivo === 'zerou' && rar.dropEquip > 0 && Math.random() < rar.dropEquip * fator) {
+    if (motivo === 'zerou' && rar.dropEquip > 0 && Math.random() < Math.min(0.75, rar.dropEquip * fator + (lut.exclusivosNovos?.chave ? 0.10 * fator : 0))) {
       if (!jog.inventario) jog.inventario = {};
       const pool = Object.entries(LOJA_RPG).filter(([id, it]) => it.dropOnly && !(jog.inventario[id] > 0));
       if (!pool.length) {
@@ -8389,7 +8421,7 @@ async function encerrarDupla(jogo, linhas, motivo) {
     cabecalho,
     '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
     ...linhas,
-    `┃ 🚪 Salas limpas: *${jogo.salasLimpas}/${rar.salas}*${motivo === 'zerou' ? ` · 🎁 Tesouro final: 🪙 *${tesouroMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${tesouroGold} Gold*` : ''}${motivo === 'caiu' ? ' · perderam *metade do loot* (saldos intactos)' : ''}`,
+    `┃ 🚪 Salas limpas: *${jogo.salasLimpas}/${rar.salas}*${motivo === 'zerou' ? ` · 🎁 Tesouro final: 🪙 *${tesouroMoedas.toLocaleString('pt-BR')} moedas* + 🌟 *${tesouroGold} Gold*` : ''}${motivo === 'caiu' ? (jogo.chaveMasmorra ? ' · perderam *só 25% do loot* (🏰 a Chave segurou o resto)' : ' · perderam *metade do loot* (saldos intactos)') : ''}${jogo.chaveMasmorra ? ' · 🏰 *Chave da Masmorra Profunda: loot +20%*' : ''}`,
     ...linhasPremio,
     `┃ 👥 De novo: *${PREFIXO}dupla @parceiro* (${LIMITE_DUPLA_DIA} dungeons por dia por pessoa)`,
     '┗╾═╼♡╾═╼⟡╾═╼♡╾═╼┛',
@@ -8418,12 +8450,13 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
           return true;
         }
         jogo.descansos--;
+        const pctDescansoDupla = jogo.chaveMasmorra ? 0.4 : 0.25;
         for (const l of jogo.lutadores) {
           if (l.hp <= 0) {
-            l.hp = Math.round(l.hpMax * 0.25);
+            l.hp = Math.round(l.hpMax * pctDescansoDupla);
             linhas.push(`┃ 💚 ${l.canto} ${l.rotulo} *levantou* do descanso com *${l.hp} HP*!`);
           } else {
-            const cura = Math.round(l.hpMax * 0.25);
+            const cura = Math.round(l.hpMax * pctDescansoDupla);
             l.hp = Math.min(l.hpMax, l.hp + cura);
             linhas.push(`┃ 😴 ${l.canto} ${l.rotulo} descansou: *+${cura} HP* (${Math.round(l.hp)}/${l.hpMax})`);
           }
@@ -8505,7 +8538,7 @@ async function executarAcaoDupla(jogo, lut, acao, opcoes = {}) {
     if (mana.texto) linhas.push(...linhasPvp(mana.texto.replace(/^\n/, ''), lut.canto));
     const curaEfeito = curarEfeitoChefe(jog, estado);
     if (curaEfeito) linhas.push(...linhasPvp(curaEfeito.replace(/^\n/, ''), lut.canto));
-    const multCura = (estado.efeitos?.maldicao ? 0.5 : 1) * (1 + bonusArcana(jog, 'curaPropria') / 100);
+    const multCura = (estado.efeitos?.maldicao ? 0.5 : 1) * (1 + bonusCuraPropriaPct(jog) / 100);
     const plunderInicio = avancarPlunderChefe(estado, { nomeBoss: ini.nome, hpBossMax: ini.hpMax, hpJogMax: lut.hpMax });
     if (plunderInicio.texto) {
       linhas.push(...linhasPvp(plunderInicio.texto.replace(/^\n/, ''), lut.canto));
@@ -8813,6 +8846,7 @@ async function iniciarDupla(jogo) {
     return lut;
   });
   jogo.nivelMedio = Math.max(1, Math.round(jogo.lutadores.reduce((s, l) => s + l.stats.nivel, 0) / jogo.lutadores.length));
+  jogo.chaveMasmorra = jogo.lutadores.some((l) => l.exclusivosNovos?.chave);
   jogo.fase = 'entre';
   carimbarRpg(...jogo.lutadores.map((l) => l.jog));
   salvarRpgAgora();
@@ -8840,7 +8874,7 @@ function serializarDupla(jogo) {
   return {
     chatId: jogo.chatId, fase: jogo.fase, raridadeId: jogo.raridadeId, raridadeEscolhidaId: jogo.raridadeEscolhidaId || null, plano: jogo.plano,
     temaId: jogo.temaId, monstrosOrdem: jogo.monstrosOrdem, chefesUsados: jogo.chefesUsados,
-    salasLimpas: jogo.salasLimpas, salaAtual: jogo.salaAtual, descansos: jogo.descansos,
+    salasLimpas: jogo.salasLimpas, salaAtual: jogo.salaAtual, descansos: jogo.descansos, chaveMasmorra: !!jogo.chaveMasmorra,
     acumuladoMoedas: jogo.acumuladoMoedas, acumuladoGold: jogo.acumuladoGold,
     vezIdx: jogo.vezIdx, turnoSeq: jogo.turnoSeq, rodadaSala: jogo.rodadaSala,
     ataquesRodada: jogo.ataquesRodada, nivelMedio: jogo.nivelMedio, ts: jogo.ts,
@@ -8848,7 +8882,7 @@ function serializarDupla(jogo) {
     jogadores: jogo.jogadores,
     lutadores: (jogo.lutadores || []).map((l) => ({
       jid: l.jid, ids: l.ids, nome: l.nome, canto: l.canto, hp: l.hp, hpMax: l.hpMax,
-      estado: l.estado, fatorPremio: l.fatorPremio, entradasHoje: l.entradasHoje,
+      estado: l.estado, fatorPremio: l.fatorPremio, entradasHoje: l.entradasHoje, exclusivosNovos: l.exclusivosNovos || null,
       xpGanho: l.xpGanho, danoTotal: l.danoTotal,
     })),
   };
@@ -8863,6 +8897,7 @@ function reidratarDupla(jogo) {
     lut.ids = salvo.ids || [salvo.jid];
     lut.nome = salvo.nome;
     lut.hpMax = salvo.hpMax || lut.hpMax;
+    if (salvo.exclusivosNovos) { lut.exclusivosNovos = salvo.exclusivosNovos; if (lut.estado) lut.estado.exclusivosNovos = salvo.exclusivosNovos; }
     lut.hp = Math.max(0, Math.min(lut.hpMax, salvo.hp ?? lut.hpMax));
     if (salvo.estado && typeof salvo.estado === 'object') lut.estado = { ...lut.estado, ...salvo.estado };
     if (lut.estado.asasBrancasForma) lut.stats = statsFormaAsasBrancas(lut.stats, lut.estado);
@@ -8964,7 +8999,7 @@ function executarTurnoOndas(jog, est, acao) {
   texto += curarEfeitoChefe(jog, estadoHabOd).replace(/^\n/, '');
   const plunderInicioOd = avancarPlunderChefe(estadoHabOd, { nomeBoss: est.inimigo.nome, hpBossMax: est.inimigo.hpMax, hpJogMax: est.hpMax });
   if (plunderInicioOd.texto) { texto += `${texto ? '\n' : ''}${plunderInicioOd.texto.replace(/^\n/, '')}`; est.inimigo.hp -= plunderInicioOd.danoBoss; if (plunderInicioOd.curaJog > 0) { registrarCuraCarmilla(jog, estadoHabOd, Math.min(est.hpMax, est.hpJog + plunderInicioOd.curaJog) - est.hpJog, est.hpMax); est.hpJog = Math.min(est.hpMax, est.hpJog + plunderInicioOd.curaJog); } }
-  const multCuraOd = (estadoHabOd?.efeitos?.maldicao ? 0.5 : 1) * (1 + bonusArcana(jog, 'curaPropria') / 100);
+  const multCuraOd = (estadoHabOd?.efeitos?.maldicao ? 0.5 : 1) * (1 + bonusCuraPropriaPct(jog) / 100);
   if (!est.arcanaEscudoAplicado) { est.arcanaEscudoAplicado = true; const escArcOd = escudoInicialArcana(jog, est.hpMax); if (escArcOd > 0) { estadoHabOd.escudoJogador = (estadoHabOd.escudoJogador || 0) + escArcOd; texto += `${texto ? '\n' : ''}🛡️ Sua *Arcana da Casca Arcana* levantou um escudo inicial (*+${escArcOd}* de absorção)!`; } }
   // Sangramento da Carmilla cobra no começo da rodada e ela bebe o que
   // escorreu (cura proporcional; Maldição corta a cura pela metade).
@@ -12961,8 +12996,8 @@ function salvarMercadoAnomalia() {
 }
 carregarMercadoAnomalia();
 function transferirExclusivoAnomalia(id, de, para) {
-  if (id === 'coroa-rei' || id === 'lamina') { if (exclusivosAnomalia[id] === de) exclusivosAnomalia[id] = para; }
-  else if (id === 'dragao') exclusivosAnomalia.dragao = (exclusivosAnomalia.dragao || []).map((x) => x === de ? para : x);
+  if (Array.isArray(exclusivosAnomalia[id])) exclusivosAnomalia[id] = exclusivosAnomalia[id].map((x) => x === de ? para : x);
+  else if (typeof exclusivosAnomalia[id] === 'string') { if (exclusivosAnomalia[id] === de) exclusivosAnomalia[id] = para; }
   else if (exclusivosAnomalia.limitados[id]) exclusivosAnomalia.limitados[id] = exclusivosAnomalia.limitados[id].map((x) => x === de ? para : x);
   salvarExclusivosAnomalia();
 }
@@ -13001,8 +13036,64 @@ function bonusMiticosExclusivos(jog) {
       for (const k of ['enigma', 'escape', 'labirinto', 'finalBom', 'danoChefe', 'danoOndas', 'xpAnomalia', 'chefeMundial', 'acontecimento']) b[k] += m[k];
       for (const k of ['absorcao', 'lendariaChance', 'lendariaGold', 'lendariaMoedas', 'drop', 'anulaCursed', 'chefePremioPct']) b[k] = Math.max(b[k], m[k]);
     }
+    // 👁️ Olho da Anomalia Primordial (unico, 2,8 mi): PISO de anomalia no
+    // nivel da Coroa/Lamina, aplicado como MAIOR — nunca soma. Quem ja tem
+    // Lamina+Coroa (Momor) ganha ZERO dele; quem so tem o Dragao sobe pro
+    // teto deles sem passar: lendaria +10%, drop 45%, final bom +50%,
+    // enigma +20.000, escape +40.000, labirinto +30.000, +40 XP/anomalia,
+    // acontecimento +5.000, lendaria +25.000/+2.500 Gold, cursed sempre
+    // anulada e entidade nunca persegue (nomes.length). Sem dano/absorcao/
+    // premio de chefe: nao e uma segunda Coroa, e o teto da anomalia.
+    if (temLojaAnomalia(jog, 'exclusivos', 'olho-anomalia-primordial')) {
+      b.nomes.push('👁️ Olho da Anomalia Primordial');
+      const pisoOlho = { enigma: 20000, escape: 40000, labirinto: 30000, finalBom: 0.50, xpAnomalia: 40, acontecimento: 5000, lendariaChance: 0.10, lendariaGold: 2500, lendariaMoedas: 25000, drop: 0.45, anulaCursed: 1 };
+      for (const [k, v] of Object.entries(pisoOlho)) b[k] = Math.max(b[k], v);
+    }
   } catch {}
   return b;
+}
+// ===== Exclusivos novos por nicho (lote 17/12/2026) =====
+// Cada um brilha num sistema so, com teto proprio, sem empilhar por cima
+// da Lamina+Coroa da Momor: Trono do Duelo (PvP/arena, bonus de AZARAO —
+// cresce contra oponente de nivel maior, teto +25% dano/+12% reducao),
+// Veu do Terror (Hall), Estandarte (recrutamento/time), Chave da
+// Masmorra (masmorra/dupla), Coracao de Mana (mana/cura, teto de cura
+// propria 42% com a Fonte Viva), Anel da Colecionadora (waifu) e o Olho
+// (piso de anomalia, acima). Snapshot na criacao da luta/expedicao:
+// comprar no meio nao entra na rodada seguinte.
+const TITULOS_EXCLUSIVOS_NOVOS = {
+  'trono-duelo': '⚖️ Soberano do Duelo',
+  'olho-anomalia-primordial': '👁️ Olho da Anomalia',
+  'veu-terror': '🌌 Véu do Terror',
+  'coracao-mana': '🔮 Coração de Mana',
+  'estandarte-guerra': '⚔️ Senhor da Guerra',
+  'chave-masmorra-profunda': '🏰 Senhor da Masmorra',
+  'anel-colecionadora': '💎 Colecionador Eterno',
+};
+function bonusExclusivosNovos(jog) {
+  const b = { trono: false, veu: false, estandarte: false, chave: false, coracaoMana: false, olho: false, anel: false };
+  try {
+    b.trono = temLojaAnomalia(jog, 'exclusivos', 'trono-duelo');
+    b.veu = temLojaAnomalia(jog, 'exclusivos', 'veu-terror');
+    b.estandarte = temLojaAnomalia(jog, 'exclusivos', 'estandarte-guerra');
+    b.chave = temLojaAnomalia(jog, 'exclusivos', 'chave-masmorra-profunda');
+    b.coracaoMana = temLojaAnomalia(jog, 'exclusivos', 'coracao-mana');
+    b.olho = temLojaAnomalia(jog, 'exclusivos', 'olho-anomalia-primordial');
+    b.anel = temLojaAnomalia(jog, 'exclusivos', 'anel-colecionadora');
+  } catch {}
+  return b;
+}
+// Trono do Duelo Eterno: +5% de dano sempre; contra oponente de nivel
+// MAIOR, +1% por nivel de diferenca (teto total +25%) e reducao sofrida
+// +0,4% por nivel (teto +12%, dentro do teto de reducao de 70%).
+// nv65 x nv95: +25% dano e +12% reducao. nv95 x nv65: so os +5% base.
+function tronoDanoPct(snap, nivelAtk, nivelDef) {
+  if (!snap?.trono) return 0;
+  return 5 + Math.min(20, Math.max(0, (nivelDef || 1) - (nivelAtk || 1)));
+}
+function tronoReducaoPct(snap, nivelDef, nivelAtk) {
+  if (!snap?.trono) return 0;
+  return Math.min(12, Math.max(0, (nivelAtk || 1) - (nivelDef || 1)) * 0.4);
 }
 // Pets em uso (até 3): só os ativos dão efeito. Guardados: até 10 no total.
 // O pet comprado já entra em uso se tiver vaga; senão fica guardado.
@@ -14474,8 +14565,12 @@ function auraAtiva(jog) { return (jog && jog.auraAtiva && AURAS[jog.auraAtiva]) 
 // ARCANAS (catálogo em extras.js): multiplicador da cura de quem recebe,
 // já contando a Arcana da Fonte Viva (cura própria +%) e a Arcana da
 // Ferida Aberta do oponente (corta a cura do inimigo em até 50%).
+function bonusCuraPropriaPct(jog) {
+  // Arcana da Fonte Viva (+30%) + 🔮 Coração de Mana (+12%), teto +42%.
+  return Math.min(42, bonusArcana(jog, 'curaPropria') + (bonusExclusivosNovos(jog).coracaoMana ? 12 : 0));
+}
 function multCuraArcana(jogQueCura, jogOponente = null) {
-  let m = 1 + bonusArcana(jogQueCura, 'curaPropria') / 100;
+  let m = 1 + bonusCuraPropriaPct(jogQueCura) / 100;
   if (jogOponente) m *= 1 - bonusArcana(jogOponente, 'cortaCura') / 100;
   return m;
 }
@@ -14563,6 +14658,13 @@ const LOJA_ANOMALIA = [
   { id: 'coroa-rei', cat: 'Exclusivas', nome: '♛ Coroa do Rei Amaldiçoado', preco: 2500000, raridade: 'mitico', desc: '♛ ÚNICO NO MUNDO (1 só) — O ITEM MAIS FORTE DA SANTS: enigma 4x e +1 tentativa, escapes +40.000, labirinto +35% de final bom e +30.000, +10% de lendária (lendária +25.000 moedas e +2.500 Gold), drop 45%, +40 XP por #anomalia, acontecimentos +5.000, maldição cursed SEMPRE anulada, entidade nunca te persegue/rouba, chefe +50 de dano absorvendo 40% do golpe e prêmio +50%, ondas +35 de dano, chefe mundial +600 de dano + título Rei Amaldiçoado. Só quem comprar usa.', uso: 'passivo', unico: 1 },
   { id: 'lamina', cat: 'Exclusivas', nome: '🗡️ Lâmina da Entidade', preco: 1750000, raridade: 'mitico', desc: '🗡️ ÚNICO NO MUNDO (1 só): +50% de final bom e +20.000 no labirinto, enigmas +20.000, escapes +30.000, +7% de lendária (lendária +15.000 moedas e +1.750 Gold), drop 40%, +30 XP por #anomalia, acontecimentos +4.000, 90% de anular maldição, entidade nunca te persegue/rouba, chefe +60 de dano absorvendo 35% do golpe e roubando 15 HP por golpe, prêmio do chefe +35%, ondas +45 de dano roubando vida, chefe mundial +450 de dano + título Portador da Lâmina. Só quem comprar usa.', uso: 'passivo', unico: 1 },
   { id: 'dragao', cat: 'Exclusivas', nome: '🐉 Dragão Sombrio', preco: 1500000, raridade: 'mitico', desc: '🐉 SÓ 3 NO MUNDO: enigmas +15.000, escapes +25.000, labirinto +20% de final bom e +12.500, +6% de lendária (lendária +10.000 moedas e +1.250 Gold), drop 35%, +25 XP por #anomalia, acontecimentos +3.000, 85% de anular maldição, entidade nunca te persegue/rouba, chefe +40 de dano absorvendo 30% do golpe e prêmio +25%, ondas +30 de dano, chefe mundial +300 de dano + título Domador de Dragão. Só quem comprar usa.', uso: 'passivo', unico: 3 },
+  { id: 'olho-anomalia-primordial', cat: 'Exclusivas', nome: '👁️ Olho da Anomalia Primordial', preco: 2800000, raridade: 'mitico', desc: '👁️ ÚNICO NO MUNDO (1 só) — O TETO DA ANOMALIA: sua anomalia sobe pro nível da Coroa/Lâmina SEM somar com elas (vale o MAIOR bônus, nunca empilha): +10% de lendária (lendária +25.000 moedas e +2.500 Gold), drop 45%, labirinto +50% de final bom e +30.000, enigmas +20.000, escapes +40.000, acontecimentos +5.000, +40 XP por #anomalia, maldição cursed SEMPRE anulada e a entidade nunca te persegue/rouba + título Olho da Anomalia. Quem já tem Lâmina+Coroa não ganha nada dele — é o atalho de quem ficou pra trás no farm. Sem dano de chefe/ondas: anomalia pura.', uso: 'passivo', unico: 1 },
+  { id: 'trono-duelo', cat: 'Exclusivas', nome: '⚖️ Trono do Duelo Eterno', preco: 2400000, raridade: 'mitico', desc: '⚖️ ÚNICO NO MUNDO (1 só) — O TRONO DO AZARÃO, só #pvp/#arena: +5% de dano sempre e, contra oponente de nível MAIOR que o seu, +1% de dano por nível de diferença (teto +25% no total) e você sofre até 12% menos dano (+0,4% por nível, dentro do teto de redução de 70%). Nível 65 contra nível 95 luta com +25% de dano e -12% de dano sofrido; o nível 95 contra o 65 só leva os +5% base. Não muda prêmio nem XP do duelo + título Soberano do Duelo.', uso: 'passivo', unico: 1 },
+  { id: 'veu-terror', cat: 'Exclusivas', nome: '🌌 Véu do Terror Cósmico', preco: 1800000, raridade: 'mitico', desc: '🌌 SÓ 3 NO MUNDO — feito pro #halldafama: a resistência cósmica dos terrores cai de 22% pra 12% no seu golpe principal e o dano verdadeiro da habilidade apelona deles entra 25% menor em você (sangramento/reflexão continuam furando igual). Não muda prêmio, tentativas nem pódio do Hall — só te deixa vivo tempo bastante pra derrubar o Ômega/GOD + título Véu do Terror.', uso: 'passivo', limitado: 3 },
+  { id: 'coracao-mana', cat: 'Exclusivas', nome: '🔮 Coração de Mana Primordial', preco: 1500000, raridade: 'mitico', desc: '🔮 SÓ 3 NO MUNDO — fôlego infinito: habilidade da classe custa 15% menos mana por rodada, você regenera +2% da mana máxima por rodada de luta (defendendo também) e sua cura própria sobe +12% (com a Arcana da Fonte Viva o total trava no teto de +42%). Vale em chefe/ondas/masmorra/dupla/PvP/arena/Hall — habilidade ligada por muito mais rodadas sem apagar + título Coração de Mana.', uso: 'passivo', limitado: 3 },
+  { id: 'estandarte-guerra', cat: 'Exclusivas', nome: '⚔️ Estandarte do Senhor da Guerra', preco: 1250000, raridade: 'mitico', desc: '⚔️ SÓ 5 NO MUNDO — o estandarte do #recrutamento: guerreiro derrotado tem +8% de chance de aceitar entrar pro seu time (teto de 92% continua valendo), ajudantes e tanque batem +15% de dano de apoio na expedição e o tanque intercepta 60% dos contra-ataques (era 50%). Não muda XP, moedas nem as 15 expedições/dia + título Senhor da Guerra.', uso: 'passivo', limitado: 5 },
+  { id: 'chave-masmorra-profunda', cat: 'Exclusivas', nome: '🏰 Chave da Masmorra Profunda', preco: 1100000, raridade: 'mitico', desc: '🏰 SÓ 5 NO MUNDO — a chave da #masmorra e da #dupla: descanso cura 40% do HP (era 25%) e levanta o parceiro caído com 40%, loot de moedas/Gold +20% no fim (na dupla vale pra dupla inteira se um dos dois tiver), cair leva 75% do loot em vez de metade e, zerando a dupla, seu drop de equipamento sobe +10% (teto 75%). Entradas por dia e prêmio decrescente não mudam + título Senhor da Masmorra.', uso: 'passivo', limitado: 5 },
+  { id: 'anel-colecionadora', cat: 'Exclusivas', nome: '💎 Anel da Colecionadora Eterna', preco: 900000, raridade: 'mitico', desc: '💎 SÓ 5 NO MUNDO — o anel das waifus (!roll): pity encurta (Épica+ garantida em 8 rolls em vez de 10, Lendária+ em 32 em vez de 40), claim dá +50% de XP pra waifu e ela chega com 15 de afinidade (duplicada +6), carinho do dia dá +50% de afinidade e XP, e sua coleção vale +10% de pontos no !perfil/!ranking + título Colecionador Eterno.', uso: 'passivo', limitado: 5 },
   { id: 'abobora', cat: 'Exclusivas', nome: '🎃 Abóbora de Ouro', preco: 600000, raridade: 'epico', desc: 'LIMITADO (5 cópias): enigmas dão +1.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'coracao', cat: 'Exclusivas', nome: '🖤 Coração Amaldiçoado', preco: 500000, raridade: 'epico', desc: 'LIMITADO (5 cópias): escapes dão +2.500 moedas. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
   { id: 'pedra', cat: 'Exclusivas', nome: '🌑 Pedra da Lua Negra', preco: 750000, raridade: 'epico', desc: 'LIMITADO (5 cópias): anomalia lendária dá +500 Gold extra. Cada cópia é numerada.', uso: 'passivo', limitado: 5 },
@@ -15083,13 +15185,13 @@ function requisitoLojaAnomalia(item, st) {
   if (item.id === 'coroa') return st.escapes >= 5 ? null : 'precisa de 5+ escapes';
   if (item.id === 'manto') return st.lendarias >= 1 ? null : 'precisa de 1+ anomalia lendária';
   if (item.unico === 1 && exclusivosAnomalia[item.id]) return 'já tem dono';
-  if (item.unico === 3 && (exclusivosAnomalia.dragao || []).length >= 3) return 'esgotado (só 3 no mundo)';
+  if (item.unico > 1 && (Array.isArray(exclusivosAnomalia[item.id]) ? exclusivosAnomalia[item.id] : []).length >= item.unico) return `esgotado (só ${item.unico} no mundo)`;
   if (item.limitado && copiasLimitadoAnomalia(item.id).length >= item.limitado) return `esgotado (só ${item.limitado} cópias no mundo)`;
   return null;
 }
 function donoExclusivoAnomalia(item) {
   if (item.unico === 1) return exclusivosAnomalia[item.id] ? `👑 Dono: @${String(exclusivosAnomalia[item.id]).split('@')[0]}` : '✨ Disponível — nenhum dono ainda!';
-  if (item.unico === 3) { const n = (exclusivosAnomalia.dragao || []).length; return n >= 3 ? '🔒 Esgotado' : `🐉 Restam ${3 - n} de 3`; }
+  if (item.unico > 1) { const listaU = Array.isArray(exclusivosAnomalia[item.id]) ? exclusivosAnomalia[item.id] : []; return listaU.length >= item.unico ? '🔒 Esgotado' : `✨ Restam ${item.unico - listaU.length} de ${item.unico}`; }
   if (item.limitado) {
     const lista = copiasLimitadoAnomalia(item.id);
     if (!lista.length) return `✨ Disponível — próxima cópia: #1 de ${item.limitado}!`;
@@ -15938,8 +16040,8 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       }
     }
     if (topicos.exclusivo || geral) {
-      const exc = LOJA_ANOMALIA.filter((i) => i.unico).sort((a, b) => b.preco - a.preco);
-      linhas.push(`EXCLUSIVOS MÍTICOS ÚNICOS (os itens mais fortes do jogo, acima de qualquer pet; na #lojaanomalia):\n${exc.map((it) => `${linhaItemLojaIA(it)} [${donoExclusivoAnomalia(it).replace(/@\d+/g, 'alguém')}]`).join('\n')}`);
+      const exc = LOJA_ANOMALIA.filter((i) => i.unico || (i.limitado && i.preco >= 900000)).sort((a, b) => b.preco - a.preco);
+      linhas.push(`EXCLUSIVOS MÍTICOS ÚNICOS/LIMITADOS (os itens mais fortes do jogo, acima de qualquer pet; na #lojaanomalia; cada um com nicho e teto próprios — o Olho da Anomalia é PISO que não soma com Lâmina+Coroa, o Trono do Duelo é bônus de azarão que cresce contra nível maior):\n${exc.map((it) => `${linhaItemLojaIA(it)} [${donoExclusivoAnomalia(it).replace(/@\d+/g, 'alguém')}]`).join('\n')}`);
     }
     if (topicos.raca || geral) {
       const racasIA = Object.values(RACAS_RPG);
@@ -18153,7 +18255,7 @@ function ordenarColecaoWaifu(lista) {
     ORDEM_RARIDADE_WAIFU.indexOf(b.raridade) - ORDEM_RARIDADE_WAIFU.indexOf(a.raridade)
     || poderWaifu(b) - poderWaifu(a) || a.nome.localeCompare(b.nome));
 }
-function resumoColecaoWaifu(lista) {
+function resumoColecaoWaifu(lista, bonusPontosPct = 0) {
   const porRaridade = {};
   for (const r of ORDEM_RARIDADE_WAIFU) porRaridade[r] = 0;
   for (const w of lista || []) if (porRaridade[w.raridade] !== undefined) porRaridade[w.raridade]++;
@@ -18161,7 +18263,7 @@ function resumoColecaoWaifu(lista) {
   return {
     total: (lista || []).length,
     porRaridade,
-    pontos: (lista || []).reduce((soma, w) => soma + pontosWaifu(w), 0),
+    pontos: Math.round((lista || []).reduce((soma, w) => soma + pontosWaifu(w), 0) * (1 + (bonusPontosPct || 0) / 100)),
     conclusao: Math.round(((lista || []).length / WAIFUS.length) * 100),
     favorita: (lista || []).find((w) => w.favorita) || null,
     maisForte: ordenada[0] || null,
@@ -18184,14 +18286,16 @@ function buscarWaifuNaColecao(lista, termo) {
 }
 
 /** Sorteia uma waifu respeitando o pity da pessoa. */
-function sortearWaifu(estado = null) {
+function sortearWaifu(estado = null, limitesPity = null) {
+  const limEpica = limitesPity?.epica || PITY_EPICA_WAIFU;
+  const limLendaria = limitesPity?.lendaria || PITY_LENDARIA_WAIFU;
   let raridade;
   let garantia = null;
   const r = Math.random() * 100;
-  if (estado && estado.pityLendaria >= PITY_LENDARIA_WAIFU - 1) {
+  if (estado && estado.pityLendaria >= limLendaria - 1) {
     raridade = r < 10 ? 'Mítica' : 'Lendária';
     garantia = 'lendaria';
-  } else if (estado && estado.pityEpica >= PITY_EPICA_WAIFU - 1) {
+  } else if (estado && estado.pityEpica >= limEpica - 1) {
     raridade = r < 3 ? 'Mítica' : r < 20 ? 'Lendária' : 'Épica';
     garantia = 'epica';
   } else if (r < 45) raridade = 'Comum';
@@ -18202,10 +18306,10 @@ function sortearWaifu(estado = null) {
   const pool = WAIFUS.filter((w) => w.raridade === raridade);
   return { waifu: pool[Math.floor(Math.random() * pool.length)], garantia };
 }
-function atualizarPityWaifu(estado, raridade) {
+function atualizarPityWaifu(estado, raridade, limitesPity = null) {
   const idx = ORDEM_RARIDADE_WAIFU.indexOf(raridade);
-  estado.pityEpica = idx >= 2 ? 0 : Math.min(PITY_EPICA_WAIFU, estado.pityEpica + 1);
-  estado.pityLendaria = idx >= 3 ? 0 : Math.min(PITY_LENDARIA_WAIFU, estado.pityLendaria + 1);
+  estado.pityEpica = idx >= 2 ? 0 : Math.min(limitesPity?.epica || PITY_EPICA_WAIFU, estado.pityEpica + 1);
+  estado.pityLendaria = idx >= 3 ? 0 : Math.min(limitesPity?.lendaria || PITY_LENDARIA_WAIFU, estado.pityLendaria + 1);
   estado.rolls++;
 }
 
@@ -18229,9 +18333,9 @@ function linhasWaifu(w, entrada = null) {
   }
   return linhas;
 }
-function textoPerfilWaifu(jid, lista, paginaPedida = 1) {
+function textoPerfilWaifu(jid, lista, paginaPedida = 1, bonusPontosPct = 0) {
   const ordenada = ordenarColecaoWaifu(lista);
-  const resumo = resumoColecaoWaifu(lista);
+  const resumo = resumoColecaoWaifu(lista, bonusPontosPct);
   const porPagina = 8;
   const totalPaginas = Math.max(1, Math.ceil(ordenada.length / porPagina));
   const pagina = Math.max(1, Math.min(totalPaginas, Math.floor(paginaPedida) || 1));
@@ -18294,7 +18398,8 @@ function textoRankingWaifu() {
   }
   const ranking = [...grupos.values()].map((ids) => {
     const lista = fundirListasWaifu(ids.map((id) => colecao.get(id) || []));
-    const resumo = resumoColecaoWaifu(lista);
+    const temAnelRanking = ids.some((id) => (RPG[id]?.anomaliaLoja?.exclusivos || []).includes('anel-colecionadora'));
+    const resumo = resumoColecaoWaifu(lista, temAnelRanking ? 10 : 0);
     const jid = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0];
     return { jid, ...resumo };
   }).sort((a, b) => b.pontos - a.pontos || b.total - a.total).slice(0, 10);
@@ -21258,8 +21363,38 @@ function fundirRegistrosRpg(principal, outro) {
     }
     principal.hallDerrotados = derFundido;
   }
+  // Loja da anomalia: pets/armas/amuletos/consumiveis unem; EXCLUSIVOS e
+  // copias valem do lado mais recente — uniao generica ressuscitaria
+  // exclusivo vendido no mercado pela copia velha da outra chave (e o
+  // registro global ja transferiu o dono). Sem carimbo, une (legado).
+  {
+    const lojaA = principal.anomaliaLoja && typeof principal.anomaliaLoja === 'object' ? principal.anomaliaLoja : {};
+    const lojaB = outro?.anomaliaLoja && typeof outro.anomaliaLoja === 'object' ? outro.anomaliaLoja : {};
+    const unirLista = (a, b) => [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])])];
+    const lojaFundida = { ...lojaA };
+    for (const listaLoja of ['pets', 'armas', 'amuletos', 'petsAtivos']) lojaFundida[listaLoja] = unirLista(lojaA[listaLoja], lojaB[listaLoja]);
+    lojaFundida.consumiveis = { ...(lojaA.consumiveis || {}) };
+    for (const [k, v] of Object.entries(lojaB.consumiveis || {})) lojaFundida.consumiveis[k] = Math.max(Math.floor(Number(lojaFundida.consumiveis[k])) || 0, Math.floor(Number(v)) || 0);
+    const copiasA = principal.anomaliaCopias && typeof principal.anomaliaCopias === 'object' ? principal.anomaliaCopias : {};
+    const copiasB = outro?.anomaliaCopias && typeof outro.anomaliaCopias === 'object' ? outro.anomaliaCopias : {};
+    if (outroMaisRecente) {
+      lojaFundida.exclusivos = [...(Array.isArray(lojaB.exclusivos) ? lojaB.exclusivos : [])];
+      principal.anomaliaCopias = { ...copiasB };
+    } else if (principalMaisRecente) {
+      lojaFundida.exclusivos = [...(Array.isArray(lojaA.exclusivos) ? lojaA.exclusivos : [])];
+      principal.anomaliaCopias = { ...copiasA };
+    } else {
+      lojaFundida.exclusivos = unirLista(lojaA.exclusivos, lojaB.exclusivos);
+      principal.anomaliaCopias = { ...copiasB, ...copiasA };
+    }
+    // Copia numerada so de exclusivo que a pessoa ainda tem.
+    for (const idCopia of Object.keys(principal.anomaliaCopias)) {
+      if (!lojaFundida.exclusivos.includes(idCopia)) delete principal.anomaliaCopias[idCopia];
+    }
+    principal.anomaliaLoja = lojaFundida;
+  }
   for (const [chave, valor] of Object.entries(outro || {})) {
-    if (chavesPar.has(chave) || camposRaca.has(chave) || camposPity.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia' || chave === 'arcanasEquipadas' || chave === 'hallMelhorRodadas' || camposExpedicao.has(chave) || chave === 'hallDerrotados' || chave === 'esquadraoSombras' || chave === 'sombrasAtivas' || chave === 'sombrasAtivasDefinidas' || chave === 'sombrasExtraidas') continue;
+    if (chavesPar.has(chave) || camposRaca.has(chave) || camposPity.has(chave) || camposDiaFundidos.has(chave) || chave === 'ondasDia' || chave === 'pvpPremioDia' || chave === 'arcanasEquipadas' || chave === 'hallMelhorRodadas' || camposExpedicao.has(chave) || chave === 'hallDerrotados' || chave === 'esquadraoSombras' || chave === 'sombrasAtivas' || chave === 'sombrasAtivasDefinidas' || chave === 'sombrasExtraidas' || chave === 'anomaliaLoja' || chave === 'anomaliaCopias') continue;
     if (chave === 'rpgAtualizadoEm') { principal[chave] = Math.max(tsPrincipal, tsOutro); continue; }
     if (camposRecente.has(chave) && (outroMaisRecente || principalMaisRecente)) {
       if (outroMaisRecente) principal[chave] = valor;
@@ -24848,7 +24983,7 @@ async function iniciar() {
             inicializarManaEstado(jogMs, estadoManaDescMs);
             if (estMs.hpJog >= estMs.hpMax && estadoManaDescMs.manaJog >= estadoManaDescMs.manaMax) { await enviarMs(`💪 Você já tá com HP e mana cheios — descansar agora é desperdício!\n\n${textoEstadoMasmorra(estMs)}`); return; }
             estMs.descansos--;
-            const curaMs = Math.round(estMs.hpMax * 0.25);
+            const curaMs = Math.round(estMs.hpMax * (estMs.chaveMasmorra ? 0.4 : 0.25));
             estMs.hpJog = Math.min(estMs.hpMax, estMs.hpJog + curaMs);
             const manaDescMs = restaurarManaEstado(jogMs, estadoManaDescMs, 0.4);
             estMs.manaJog = estadoManaDescMs.manaJog; estMs.manaMax = estadoManaDescMs.manaMax; estMs.manaCusto = custoManaRodada(jogMs, estMs.nivelInicio);
@@ -24943,9 +25078,9 @@ async function iniciar() {
         jogMs.ondasChefoes = chefOndasMs;
         if (resMs.morreu) {
           apagarPendenteAnomalia(masmorrasAnomalia, chatId, remetente, remetenteAlt, chaveMs);
-          const fimMs = finalizarMasmorra(jogMs, estMs, 0.5);
+          const fimMs = finalizarMasmorra(jogMs, estMs, estMs.chaveMasmorra ? 0.75 : 0.5);
           salvarRpgAgora();
-          await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU NA SALA ${estMs.salaAtual} DA MASMORRA!* 💀\n\n${resMs.texto}\n\n${estMs.inimigo.nome} te derrubou... você perdeu *metade do loot acumulado* (seu saldo não foi tocado).\n\n🚪 Salas limpas: *${estMs.salasLimpas}/${SALAS_MASMORRA}* · 🏆 Recorde: *${jogMs.masmorraRecorde || 0} sala(s)*\n🪙 Levou *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}* (XP não se perde!)\n\nLevanta e tenta de novo: *${PREFIXO}masmorra* (2 entradas por dia)` }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `💀 *VOCÊ CAIU NA SALA ${estMs.salaAtual} DA MASMORRA!* 💀\n\n${resMs.texto}\n\n${estMs.inimigo.nome} te derrubou... você perdeu *${estMs.chaveMasmorra ? 'só 25% do loot acumulado (🏰 sua Chave segurou o resto)' : 'metade do loot acumulado'}* (seu saldo não foi tocado).\n\n🚪 Salas limpas: *${estMs.salasLimpas}/${SALAS_MASMORRA}* · 🏆 Recorde: *${jogMs.masmorraRecorde || 0} sala(s)*\n🪙 Levou *${fimMs.moedas.toLocaleString('pt-BR')} moedas*${fimMs.gold ? ` + 🌟 *${fimMs.gold} Gold*` : ''} · ⭐ XP ganho: *${estMs.xpGanho}* (XP não se perde!)\n\nLevanta e tenta de novo: *${PREFIXO}masmorra* (2 entradas por dia)` }, { quoted: msg }).catch(() => {});
           return;
         }
         if (resMs.venceu) {
@@ -25102,7 +25237,7 @@ async function iniciar() {
       if (chf && !chf.escolha && /^[123]$/.test(tCh) && Date.now() - chf.ts < 30 * 60000) {
         const jogCh = jogadorRpg(RPG, remetente);
         const estadoHabCh = estadoHabChefe(chf, chf.boss);
-        const multCuraCh = (estadoHabCh.efeitos.maldicao ? 0.5 : 1) * (1 + bonusArcana(jogCh, 'curaPropria') / 100);
+        const multCuraCh = (estadoHabCh.efeitos.maldicao ? 0.5 : 1) * (1 + bonusCuraPropriaPct(jogCh) / 100);
         const mitCh = bonusMiticosExclusivos(jogCh);
         const bonusCh = mitCh.danoChefe + (temLojaAnomalia(jogCh, 'exclusivos', 'lanterna-negra') ? 15 : 0);
         // Mana da rodada: atacar (1/2) paga o custo da habilidade;
@@ -26734,7 +26869,8 @@ async function iniciar() {
     // no meio furava o dimensionamento (entrar pelado, equipar tudo).
     {
       const comandosBuild = ['equipar', 'ativarpet', 'desativarpet', 'trocarclasse', 'restaurarclasse',
-        'trocarrera', 'trocarraça', 'evoluirraca', 'evoluirraça', 'compraranomalia', 'comprargold'];
+        'trocarrera', 'trocarraça', 'evoluirraca', 'evoluirraça', 'compraranomalia', 'comprargold',
+        'comprar', 'comprarmercado', 'vendermercado', 'cancelarmercado'];
       const comArgBuild = ['arcana', 'aura', 'esquadrao', 'esquadrão', 'sombras'];
       const mexeBuild = comandosBuild.includes(comando)
         || (comArgBuild.includes(comando) && (args || []).length > 0);
@@ -27587,7 +27723,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         let copiaC = null;
         if (itemC.unico) {
           if (itemC.unico === 1) { exclusivosAnomalia[itemC.id] = remetente; copiaC = 1; }
-          else { exclusivosAnomalia.dragao = [...(exclusivosAnomalia.dragao || []), remetente]; copiaC = exclusivosAnomalia.dragao.length; }
+          else { exclusivosAnomalia[itemC.id] = [...(Array.isArray(exclusivosAnomalia[itemC.id]) ? exclusivosAnomalia[itemC.id] : []), remetente]; copiaC = exclusivosAnomalia[itemC.id].length; }
           salvarExclusivosAnomalia();
         }
         if (itemC.limitado) {
@@ -27613,7 +27749,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (!jogC.titulos.includes(titSh)) jogC.titulos.push(titSh);
           }
         }
-        if (['coroa', 'manto', 'coroa-rei', 'lamina', 'dragao'].includes(itemC.id)) { if (!Array.isArray(jogC.titulos)) jogC.titulos = []; const titC = { coroa: '👑 Coroa da Anomalia', manto: '🟨 Manto da Entidade', 'coroa-rei': '👑 Rei Amaldiçoado', lamina: '🗡️ Portador da Lâmina', dragao: '🐉 Domador de Dragão' }[itemC.id]; if (titC && !jogC.titulos.includes(titC)) jogC.titulos.push(titC); }
+        if (['coroa', 'manto', 'coroa-rei', 'lamina', 'dragao', ...Object.keys(TITULOS_EXCLUSIVOS_NOVOS)].includes(itemC.id)) { if (!Array.isArray(jogC.titulos)) jogC.titulos = []; const titC = { coroa: '👑 Coroa da Anomalia', manto: '🟨 Manto da Entidade', 'coroa-rei': '👑 Rei Amaldiçoado', lamina: '🗡️ Portador da Lâmina', dragao: '🐉 Domador de Dragão', ...TITULOS_EXCLUSIVOS_NOVOS }[itemC.id]; if (titC && !jogC.titulos.includes(titC)) jogC.titulos.push(titC); }
         let msgPetC = '';
         const msgSlotC = itemC.id === 'casinha-pets' ? '\n🏠 *SLOT AMPLIADO!* Agora cabem *20 pets* no total (em uso continuam 3). Vê em #meuspets!'
           : itemC.id === 'grimorio-classes' ? '\n📚 *SLOT AMPLIADO!* Agora você guarda *15 classes* (era 5). Vê em #minhasclasses!' : '';
@@ -28495,6 +28631,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const novoEstMs = {
           fase: 'escolha', salaAtual: 0, salasLimpas: 0, onda: 0, inimigo: null, evento: null,
           temaId: temaMs.id, monstrosOrdem: monstrosMs, descansos: 2,
+          chaveMasmorra: bonusExclusivosNovos(jogMs).chave,
           hpJog: statsMs.hpMax, hpMax: statsMs.hpMax,
           ataque: statsMs.ataque, defesa: statsMs.defesa, critico: statsMs.critico,
           nivelInicio: statsMs.nivel,
@@ -28670,6 +28807,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           lojaAnomalia(jogK)[listaK].push(itemK.id);
           if (itemK.cat === 'Pets') { const atK = petsAtivosAnomalia(jogK); if (!atK.includes(itemK.id) && atK.length < 3) atK.push(itemK.id); }
           if (of.copia) { if (!jogK.anomaliaCopias || typeof jogK.anomaliaCopias !== 'object') jogK.anomaliaCopias = {}; jogK.anomaliaCopias[itemK.id] = of.copia; if (!Array.isArray(jogK.titulos)) jogK.titulos = []; if (of.copia === 1) { const titK = `🥇 Primeira Cópia — ${itemK.nome}`; if (!jogK.titulos.includes(titK)) jogK.titulos.push(titK); } }
+          if (TITULOS_EXCLUSIVOS_NOVOS[itemK.id]) { if (!Array.isArray(jogK.titulos)) jogK.titulos = []; if (!jogK.titulos.includes(TITULOS_EXCLUSIVOS_NOVOS[itemK.id])) jogK.titulos.push(TITULOS_EXCLUSIVOS_NOVOS[itemK.id]); }
           if (itemK.unico || itemK.limitado) transferirExclusivoAnomalia(itemK.id, of.vendedor, remetente);
           mercadoAnomalia.splice(numK - 1, 1);
           anuncioRemovidoK = true;
@@ -28681,6 +28819,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           jogK.moedas = moedasAntesK;
           vendK.moedas = moedasVendAntesK;
           lojaAnomalia(jogK)[listaK] = lojaAnomalia(jogK)[listaK].filter((x) => x !== itemK.id);
+          if (itemK.unico || itemK.limitado) transferirExclusivoAnomalia(itemK.id, remetente, of.vendedor);
+          if (jogK.anomaliaCopias) delete jogK.anomaliaCopias[itemK.id];
           if (itemK.cat === 'Pets') { const atK = petsAtivosAnomalia(jogK); const ixK = atK.indexOf(itemK.id); if (ixK >= 0) atK.splice(ixK, 1); }
           if (anuncioRemovidoK && !mercadoAnomalia.includes(of)) mercadoAnomalia.splice(Math.min(numK - 1, mercadoAnomalia.length), 0, of);
           salvarMercadoAnomalia();
@@ -34479,6 +34619,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const idsEu = idsDaPessoaWaifu(remetente, remetente, remetenteAlt);
         const estadoEu = estadoDaPessoaWaifu(idsEu);
         const colecaoEu = colecaoDaPessoaWaifu(idsEu);
+        const temAnelWaifu = bonusExclusivosNovos(jogadorRpg(RPG, remetente)).anel;
+        const limitesPityWaifu = temAnelWaifu ? { epica: 8, lendaria: 32 } : null;
         const botoesWaifu = (texto, opcoes, mentions) => enviarBotoesEscolha(sock, chatId, msg, texto, opcoes, {
           donos: [remetente, remetenteAlt], ...(mentions ? { mentions } : {}),
           rodape: '🌸 Sistema de waifus da Sants', tituloBotao: '🌸 Waifus',
@@ -34549,8 +34691,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           for (const id of idsEu) ultimoRoll.set(id, agora);
-          const { waifu, garantia } = sortearWaifu(estadoEu);
-          atualizarPityWaifu(estadoEu, waifu.raridade);
+          const { waifu, garantia } = sortearWaifu(estadoEu, limitesPityWaifu);
+          atualizarPityWaifu(estadoEu, waifu.raridade, limitesPityWaifu);
           salvarEstadoWaifus();
           rollAtual.set(chaveRoll, { waifu, reivindicadaPor: null, quando: agora });
           const jaTem = colecaoEu.find((x) => x.id === waifu.id) || null;
@@ -34563,7 +34705,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             jaTem
               ? `♻️ Você já tem ela${jaTem.constelacao >= 6 ? ' C6 (máximo) — claim vira XP e afinidade!' : ` — claim sobe pra C${jaTem.constelacao + 1}!`}`
               : '✨ Nova no seu álbum!',
-            `🎯 Pity: 🟣 ${estadoEu.pityEpica}/${PITY_EPICA_WAIFU} · 🟡 ${estadoEu.pityLendaria}/${PITY_LENDARIA_WAIFU}`,
+            `🎯 Pity: 🟣 ${estadoEu.pityEpica}/${limitesPityWaifu?.epica || PITY_EPICA_WAIFU} · 🟡 ${estadoEu.pityLendaria}/${limitesPityWaifu?.lendaria || PITY_LENDARIA_WAIFU}${temAnelWaifu ? ' 💎 (Anel da Colecionadora)' : ''}`,
             '⏳ Decide em 5 min: !claim ou !liberarwaifu',
           );
           await botoesWaifu(molduraWaifu('🎲 𝐕𝐎𝐂𝐄̂ 𝐑𝐎𝐋𝐎𝐔 𝐔𝐌𝐀 𝐖𝐀𝐈𝐅𝐔! 🏮', linhas), [
@@ -34618,8 +34760,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             entrada = existente;
             const constelacaoAntes = entrada.constelacao;
             if (entrada.constelacao < 6) entrada.constelacao++;
-            entrada.xp += Math.ceil(meta.xpClaim / 2);
-            entrada.afinidade = Math.min(100, entrada.afinidade + 3);
+            entrada.xp += Math.ceil(meta.xpClaim / 2 * (temAnelWaifu ? 1.5 : 1));
+            entrada.afinidade = Math.min(100, entrada.afinidade + (temAnelWaifu ? 6 : 3));
             titulo = '♻️ 𝐃𝐔𝐏𝐋𝐈𝐂𝐀𝐃𝐀 𝐕𝐈𝐑𝐎𝐔 𝐂𝐎𝐍𝐒𝐓𝐄𝐋𝐀𝐂̧𝐀̃𝐎! 🏮';
             linhas.push(
               ...linhasWaifu(atual.waifu, entrada),
@@ -34630,7 +34772,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             );
           } else {
             entrada = sanitizarEntradaWaifu({
-              ...atual.waifu, xp: meta.xpClaim, afinidade: 5, constelacao: 0,
+              ...atual.waifu, xp: Math.ceil(meta.xpClaim * (temAnelWaifu ? 1.5 : 1)), afinidade: temAnelWaifu ? 15 : 5, constelacao: 0,
               favorita: colecaoEu.length === 0, capturadaEm: Date.now(),
             });
             colecaoEu.push(entrada);
@@ -34642,8 +34784,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           estadoEu.claims++;
           salvarWaifus();
           salvarEstadoWaifus();
-          const resumo = resumoColecaoWaifu(colecaoEu);
-          linhas.push('', `🌸 Coleção: ${resumo.total}/${WAIFUS.length} (${resumo.conclusao}%) · 🏆 ${resumo.pontos} pts`);
+          const resumo = resumoColecaoWaifu(colecaoEu, temAnelWaifu ? 10 : 0);
+          linhas.push('', `🌸 Coleção: ${resumo.total}/${WAIFUS.length} (${resumo.conclusao}%) · 🏆 ${resumo.pontos} pts${temAnelWaifu ? ' 💎 (+10% do Anel)' : ''}`);
           await botoesWaifu(molduraWaifu(titulo, linhas), [
             { rotulo: '🌸 Minha coleção', comando: 'perfil' },
             { rotulo: '🎲 Rolar outra', comando: 'roll' },
@@ -34660,7 +34802,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const ehOutro = alvo && !idsEu.includes(alvo);
           const idsAlvo = ehOutro ? idsDaPessoaWaifu(alvo) : idsEu;
           const lista = ehOutro ? colecaoDaPessoaWaifu(idsAlvo) : colecaoEu;
-          const { texto, pagina: pagAtual, totalPaginas } = textoPerfilWaifu(ehOutro ? alvo : remetente, lista, pagina);
+          const { texto, pagina: pagAtual, totalPaginas } = textoPerfilWaifu(ehOutro ? alvo : remetente, lista, pagina, !ehOutro && temAnelWaifu ? 10 : 0);
           const opcoes = [];
           if (!ehOutro) {
             if (pagAtual > 1) opcoes.push({ rotulo: '⬅️ Anterior', comando: `perfil ${pagAtual - 1}` });
@@ -34740,9 +34882,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           estadoEu.carinhoStreak = estadoEu.carinhoDia === ontem ? estadoEu.carinhoStreak + 1 : 1;
           estadoEu.carinhoDia = hoje;
           const nivelAntes = nivelWaifu(escolhida);
-          const ganhoAfinidade = 4 + Math.floor(Math.random() * 4) + Math.min(5, estadoEu.carinhoStreak - 1);
+          const ganhoAfinidade = Math.ceil((4 + Math.floor(Math.random() * 4) + Math.min(5, estadoEu.carinhoStreak - 1)) * (temAnelWaifu ? 1.5 : 1));
+          const ganhoXpCarinho = temAnelWaifu ? 23 : 15;
           escolhida.afinidade = Math.min(100, escolhida.afinidade + ganhoAfinidade);
-          escolhida.xp += 15;
+          escolhida.xp += ganhoXpCarinho;
           salvarWaifus();
           salvarEstadoWaifus();
           const cenas = [
@@ -34757,7 +34900,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             '',
             ...linhasWaifu(escolhida, escolhida),
             '',
-            `💗 +${ganhoAfinidade} de afinidade · ⭐ +15 XP`,
+            `💗 +${ganhoAfinidade} de afinidade · ⭐ +${ganhoXpCarinho} XP${temAnelWaifu ? ' 💎 (Anel da Colecionadora)' : ''}`,
             `🔥 Sequência de carinho: ${estadoEu.carinhoStreak} dia(s)`,
           ];
           if (nivelWaifu(escolhida) > nivelAntes) linhas.push(`⭐ *LEVEL UP!* Nível ${nivelWaifu(escolhida)}!`);
@@ -36346,6 +36489,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-17', texto: '👁️⚖️🌌 *7 EXCLUSIVOS NOVOS NA #LOJAANOMALIA — CADA UM REI DE UM SISTEMA!* Chegaram os itens de nicho, com cópia numerada e teto pra não quebrar nada: *👁️ Olho da Anomalia Primordial* (ÚNICO, 2.800.000 — sua anomalia sobe pro teto da Coroa/Lâmina SEM somar com elas: +10% de lendária, drop 45%, final bom +50%, cursed sempre anulada; quem já tem as duas não ganha nada dele), *⚖️ Trono do Duelo Eterno* (ÚNICO, 2.400.000 — só #pvp/#arena: +5% de dano e, contra nível MAIOR que o seu, até +25% de dano e -12% de dano sofrido; o azarão senta no trono), *🌌 Véu do Terror Cósmico* (3 cópias, 1.800.000 — no #halldafama a resistência cósmica cai de 22% pra 12% e o dano verdadeiro entra 25% menor), *🔮 Coração de Mana Primordial* (3 cópias, 1.500.000 — habilidade custa 15% menos mana, regen +2% da mana máxima/rodada e cura própria +12% com teto de 42%), *⚔️ Estandarte do Senhor da Guerra* (5 cópias, 1.250.000 — recrutamento com +8% de aceite, ajudantes/tanque +15% de apoio e tanque interceptando 60%), *🏰 Chave da Masmorra Profunda* (5 cópias, 1.100.000 — descanso de 40%, loot +20% e cair levando 75% na #masmorra/#dupla) e *💎 Anel da Colecionadora Eterna* (5 cópias, 900.000 — pity de waifu mais curto, claim/carinho +50% e coleção valendo +10% de pontos). Esgotou, só volta se o dono vender no #mercado 👻' },
           { data: '2026-12-17', texto: '💚🩸 *POÇÕES REBALANCEADAS!* A *Poção de Cura Sombria* caiu de 12.000 pra *8.000 moedas* — agora ela é a *restauração completa mais barata* da #lojaanomalia (enche HP e mana); a *Água de Amêndoa* continua 12.000 porque faz o mesmo *e ainda dá +200 XP*. E a *Poção de Sangue* finalmente vale o nome: era 20.000 moedas por só +400 XP, agora é *15.000 moedas por +1.500 XP* de uma vez (10 moedas por XP — a Poção de XP do inventário continua mais barata por XP, a de Sangue é o atalho em lote), com *teto de 3 por dia* pra não virar torneira de XP. Compra e bebe na hora, igual antes 👻' },
           { data: '2026-12-17', texto: '🔵🧪 *POÇÃO DE MANA MAIS FORTE!* A *Poção de Mana* da #loja (3.000 moedas) agora restaura *100 de mana ou 50% da mana máxima* — o maior dos dois (era 50 ou 30%)! Metade da barra de uma vez, proporcional em qualquer nível: quem tem 581 de mana máxima recupera *~291*, quem tem 802 recupera *~401*. Habilidade da classe ligada por bem mais rodadas sem precisar defender pra respirar 👻' },
           { data: '2026-12-17', texto: '🦇🩸👹 *CARMILLA SUGANDO MAIS DE MONSTRO E BOSS!* O *Banquete de Sangue* da Rainha Carmesim agora suga *20% a mais de cura* contra *monstro e boss*: ela bebe *96%* de todo o sangramento que o bicho sofre (era 80%) e dentro da *Expansão de Sangue* bebe *138%* do que escorre (era 115%)! Vale no *#chefe, #ondas, #masmorra, #dupla, recrutamento e Hall da Fama* — no *PvP/arena continua 80%/115%*, sem mexer no equilíbrio contra jogador. Sangue de monstro rende mais: ela se cura, a *Sede Crescente* sobe o ataque e a luta longa vira banquete 👻' },
@@ -37360,6 +37504,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             danoMin: poderHall.danoMin, danoMax: poderHall.danoMax,
             estadoHab: {}, fase: 'luta', timeChave: meu?.chave || null, donoJid: remetente,
             companheiros: [], convitesCompanheiros: [], escalaGrupoAplicada: 0,
+            exclusivosNovos: bonusExclusivosNovos(eu),
             semAjudantes: true, hallDiaInicio: diaHall.dia, criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
           };
           salvarTimes();
@@ -37911,7 +38056,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // junto (teto +10% com 5 — ele respeita time que chega junto).
           const chanceConviteExp = (chefeLocal, comOferta) => Math.min(0.92,
             chanceAceitarMonstro(eu, meu.cla, chefeLocal, comOferta, remetente, exp.monstroNivel)
-            + Math.min(0.10, listaCompanheirosExpedicao(exp).length * 0.02));
+            + Math.min(0.10, listaCompanheirosExpedicao(exp).length * 0.02)
+            + (!exp.hall && exp.exclusivosNovos?.estandarte ? 0.08 : 0));
           // Batalhar SEM ajudantes (escolha da liderança): trava a
           // expedição solo — botão de levar some e #recrutamento
           // levar fica barrado até essa expedição acabar. Antes de
@@ -38450,6 +38596,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               ]));
               return;
             }
+            if (exp.exclusivosNovos && !estadoHabExp.exclusivosNovos) estadoHabExp.exclusivosNovos = exp.exclusivosNovos;
             const manaExp = prepararManaRodada(eu, estadoHabExp, { defendendo: acao === 'defender' });
             if (exp.hall && exp.hallSilencio > 0) {
               exp.hallSilencio--;
@@ -38459,7 +38606,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const statsExp = statsFormaAsasBrancas(estatisticasRpg(eu), estadoHabExp);
             exp.rodada = (exp.rodada || 0) + 1;
             if (manaExp.texto) linhasLuta.push(manaExp.texto.replace(/^\n/, ''));
-            let multCuraExp = 1 + bonusArcana(eu, 'curaPropria') / 100;
+            let multCuraExp = 1 + bonusCuraPropriaPct(eu) / 100;
             if (exp.hall && exp.hallAntiCura > 0) { multCuraExp *= 0.35; exp.hallAntiCura--; linhasLuta.push('🩸☠️ *ANTI-CURA DO HALL!* Sua cura tá cortada em *65%* nesta rodada!'); }
             if (!exp.arcanaEscudoAplicado) {
               exp.arcanaEscudoAplicado = true;
@@ -38520,10 +38667,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               const hpMonstroAntesExp = exp.hpMonstro;
               let danoEntrou = dano;
               if (exp.hall) {
-                const resistenciaHall = 0.22;
+                const resistenciaHall = exp.exclusivosNovos?.veu ? 0.12 : 0.22;
                 const cortadoHall = Math.round(danoEntrou * resistenciaHall);
                 danoEntrou = Math.max(1, danoEntrou - cortadoHall);
-                linhasLuta.push(`🧱🌌 *RESISTÊNCIA CÓSMICA!* O terror cortou *${cortadoHall}* do seu golpe (${Math.round(resistenciaHall * 100)}%) — sangramento e reflexão furam ela!`);
+                linhasLuta.push(`🧱🌌 *RESISTÊNCIA CÓSMICA!* O terror cortou *${cortadoHall}* do seu golpe (${Math.round(resistenciaHall * 100)}%${exp.exclusivosNovos?.veu ? ' — seu 🌌 Véu do Terror furou 10 pontos dela' : ''}) — sangramento e reflexão furam ela!`);
               }
               if (exp.escudoMonstro > 0) {
                 const absorvido = Math.min(exp.escudoMonstro, danoEntrou);
@@ -38607,7 +38754,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               for (const c of ajudantesRodada) {
                 if (exp.hpMonstro <= 0) break;
                 const golpeComp = danoCompanheiroExpedicao(c, acao === 'defender', ajudantesRodada.length);
-                let danoComp = golpeComp.dano;
+                let danoComp = exp.exclusivosNovos?.estandarte ? Math.max(1, Math.round(golpeComp.dano * 1.15)) : golpeComp.dano;
                 if (exp.escudoMonstro > 0) {
                   const absorvidoComp = Math.min(exp.escudoMonstro, danoComp);
                   exp.escudoMonstro -= absorvidoComp; danoComp -= absorvidoComp;
@@ -38634,7 +38781,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               } else if (esquivaPetExp) {
                 linhasLuta.push(esquivaPetExp.replace(/^\n/, ''));
               } else if (listaCompanheirosExpedicao(exp).some((c) => c.hp > 0)
-                && Math.random() < (listaCompanheirosExpedicao(exp).some((c) => c.hp > 0 && c.tipo === 'guerreiro') ? 0.5 : 0.3)) {
+                && Math.random() < (listaCompanheirosExpedicao(exp).some((c) => c.hp > 0 && c.tipo === 'guerreiro') ? (exp.exclusivosNovos?.estandarte ? 0.6 : 0.5) : 0.3)) {
                 // Interceptação: guerreiro tanque segura 50% dos
                 // contras (postura corta 35% do dano dele); sem tanque,
                 // membro junto segura 30%. Caiu, sai da expedição e a
@@ -38746,7 +38893,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 // HABILIDADE ÚNICA APELONA de cada terror (Lucas): dano
                 // verdadeiro em % do HP máximo fura redução/Sombra/
                 // escudo — build defensiva top não anula o Hall.
-                const verdadeiro = (pct) => Math.max(5, Math.round(exp.hpMaxJogador * pct));
+                const verdadeiro = (pct) => Math.max(5, Math.round(exp.hpMaxJogador * pct * (exp.exclusivosNovos?.veu ? 0.75 : 1)));
                 const drenarManaHall = (pct) => {
                   if (!Number.isFinite(estadoHabExp.manaJog)) return 0;
                   const perda = Math.min(estadoHabExp.manaJog, Math.round((estadoHabExp.manaMax || 0) * pct));
@@ -38991,6 +39138,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             estadoHab: {}, // mana da rodada + Asas Brancas (1x por expedição)
             fase: 'luta', timeChave: meu.chave, donoJid: remetente,
             companheiros: [], convitesCompanheiros: [], escalaGrupoAplicada: 0,
+            exclusivosNovos: bonusExclusivosNovos(eu),
             semAjudantes: !!(eu.semAjudantesPreExpedicao && Date.now() - (Number(eu.semAjudantesPreExpedicaoEm) || 0) < 15 * 60 * 1000),
             criadoEm: Date.now(), expiraEm: Date.now() + 15 * 60 * 1000,
           };
