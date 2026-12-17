@@ -16616,6 +16616,22 @@ const FRASES_SEM_PREFIXO = {
 };
 const PASTA_AUTH = 'auth';
 const INICIO = Date.now();
+// Tempo online legível (#diagnostico, #ping, status dos grupos).
+// Sem esta função os três comandos caíam em ReferenceError e
+// respondiam só "Ocorreu um erro ao processar o comando".
+function formatarUptime(ms) {
+  const totalSeg = Math.max(0, Math.floor(Number(ms || 0) / 1000));
+  const dias = Math.floor(totalSeg / 86400);
+  const horas = Math.floor((totalSeg % 86400) / 3600);
+  const minutos = Math.floor((totalSeg % 3600) / 60);
+  const segundos = totalSeg % 60;
+  const partes = [];
+  if (dias) partes.push(`${dias}d`);
+  if (horas) partes.push(`${horas}h`);
+  if (minutos) partes.push(`${minutos}min`);
+  if (!partes.length || (!dias && !horas)) partes.push(`${segundos}s`);
+  return partes.join(' ');
+}
 // Diagnóstico (#diagnostico): últimos erros e timers da fila de músicas.
 const ULTIMOS_ERROS = [];
 const consoleErrorOriginal = console.error.bind(console);
