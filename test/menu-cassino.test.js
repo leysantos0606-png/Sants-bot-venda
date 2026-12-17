@@ -104,6 +104,7 @@ test('painel admin trata corretamente IA e limite numérico de caracteres', () =
   const itemIa = paginaIa.itens.find((item) => item.id.startsWith('menuadmin:toggle:ia:'));
   const itemLimite = paginaIa.itens.find((item) => item.id.startsWith('menuadmin:toggle:limitecaracteres:'));
   const itemAntiRaid = paginaAntiRaid.itens.find((item) => item.id.startsWith('menuadmin:toggle:antiraid:'));
+  const itemAntiMencao = paginaAntiRaid.itens.find((item) => item.id.startsWith('menuadmin:toggle:antimencao:'));
 
   assert.match(itemIa.id, /:on:5$/);
   assert.match(itemLimite.id, /:off:5$/);
@@ -111,6 +112,9 @@ test('painel admin trata corretamente IA e limite numérico de caracteres', () =
   assert.ok(itemAntiRaid);
   assert.match(itemAntiRaid.id, /:on:2$/);
   assert.match(itemAntiRaid.descricao, /5 entrarem em 10s/);
+  assert.ok(itemAntiMencao);
+  assert.match(itemAntiMencao.id, /:on:2$/);
+  assert.match(itemAntiMencao.nome || itemAntiMencao.titulo, /Anti-menção/i);
 });
 
 test('seletor geral identifica o painel clicável sem remover a entrada Admin', () => {

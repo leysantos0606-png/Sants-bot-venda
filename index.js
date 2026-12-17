@@ -48,6 +48,15 @@ import pino from 'pino';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { registrarEntradasAntiRaid } from './anti-raid.js';
+import {
+  desembrulharMensagemWhatsApp,
+  extrairTextoMensagemWhatsApp,
+  JANELA_MENCOES_MS,
+  LIMIAR_MENCOES_MASSA,
+  obterMencoesMensagemWhatsApp,
+  registrarMencoesRecentes,
+  temMencaoStatusMensagemWhatsApp,
+} from './message-protection.js';
 import { GIF_MORDER_B64 } from './gif-morder.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -872,6 +881,7 @@ const confessGrupos = new Map();
 const historicoSpam = new Map();
 const historicoEntradasAntiRaid = new Map();
 const ultimoFechamentoAntiRaid = new Map();
+const historicoMencoesMassa = new Map();
 const cacheMensagens = new Map();
 const ultimoXpPorUsuario = new Map();
 const timersLembretes = new Map();
@@ -1203,7 +1213,7 @@ function configGrupo(chatId) {
   if (!CONFIG.grupos[chatId]) CONFIG.grupos[chatId] = {};
   const g = CONFIG.grupos[chatId];
   const padroes = {
-    antilink: false, antipay: false, antifantasma: false,
+    antilink: false, antipay: false, antifantasma: false, antimencao: false,
     antipalavrao: false, autofigu: false, welcome: false,
     despedida: false, ia: true,
     brincadeiras: true, cooldownSeg: 0,
@@ -18862,33 +18872,11 @@ function textoAjudaWaifu(estado) {
 
 /** Extrai o texto de uma mensagem (texto simples, legenda ou texto estendido). */
 function extrairTexto(msg) {
-  let m = msg.message || {};
-  // Desembrulha marcação de status do grupo, status, efêmera e view-once:
-  // o texto escondido nesses formatos também passa pelos filtros.
-  for (let i = 0; i < 4; i++) {
-    const dentro = m.groupStatusMentionMessage?.message || m.statusMentionMessage?.message
-      || m.ephemeralMessage?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2?.message;
-    if (!dentro) break;
-    m = dentro;
-  }
-  return (
-    m.conversation ||
-    m.extendedTextMessage?.text ||
-    m.imageMessage?.caption ||
-    m.videoMessage?.caption ||
-    ''
-  ).trim();
+  return extrairTextoMensagemWhatsApp(msg);
 }
 
 function contextoDaMensagem(msg) {
-  let m = msg.message || {};
-  for (let i = 0; i < 4; i++) {
-    const dentro = m.groupStatusMentionMessage?.message || m.statusMentionMessage?.message
-      || m.ephemeralMessage?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2?.message
-      || m.deviceSentMessage?.message || m.documentWithCaptionMessage?.message;
-    if (!dentro) break;
-    m = dentro;
-  }
+  const m = desembrulharMensagemWhatsApp(msg);
   return (
     m.extendedTextMessage?.contextInfo ||
     m.imageMessage?.contextInfo ||
@@ -20096,7 +20084,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     if ((mNat = tMin.match(/(liga|desliga|ativa|desativa) (?:o |a |os |as )?(.+)/))) {
       const mapaToggle = {
         'anti link': 'antilink', 'antilink': 'antilink', 'anti link 2': 'antilink2', 'anti link grupo': 'antilinkgp',
-        'anti spam': 'antispam', 'antispam': 'antispam', 'anti raid': 'antiraid', 'antiraid': 'antiraid', 'anti fake': 'antifake', 'antifake': 'antifake',
+        'anti spam': 'antispam', 'antispam': 'antispam', 'anti raid': 'antiraid', 'antiraid': 'antiraid', 'anti mencao': 'antimencao', 'anti menção': 'antimencao', 'antimencao': 'antimencao', 'anti fake': 'antifake', 'antifake': 'antifake',
         'anti trava': 'antitrava', 'anti roubo': 'antiroubo', 'anti delete': 'antidelete', 'anti apagada': 'antidelete',
         'anti video': 'antivideo', 'anti vídeo': 'antivideo', 'anti imagem': 'antiimg', 'anti foto': 'antiimg',
         'anti audio': 'antiaudio', 'anti áudio': 'antiaudio', 'anti documento': 'antidoc', 'anti contato': 'antictt',
@@ -26560,23 +26548,12 @@ async function iniciar() {
         // Anti-mídia: vídeo/imagem/áudio/documento/contato/figurinha
         // proibidos no grupo — apaga e expulsa quem mandou.
         {
-          let conteudoMidia = msg.message || {};
-          for (let i = 0; i < 4; i++) {
-            const dentro = conteudoMidia.ephemeralMessage?.message
-              || conteudoMidia.viewOnceMessage?.message
-              || conteudoMidia.viewOnceMessageV2?.message
-              || conteudoMidia.documentWithCaptionMessage?.message
-              || conteudoMidia.groupStatusMentionMessage?.message
-              || conteudoMidia.statusMentionMessage?.message;
-            if (!dentro) break;
-            conteudoMidia = dentro;
-          }
+          const conteudoMidia = desembrulharMensagemWhatsApp(msg);
           if (cfgGrupo.antitrava) {
             const tam = (v) => Number(v?.fileLength?.toString?.() || v?.fileLength || 0);
-            const ctxs = Object.values(conteudoMidia).map((v)=>v?.contextInfo).filter(Boolean);
-            const mencoes = Math.max(0, ...ctxs.map((c)=>(c.mentionedJid||[]).length));
+            const mencoes = obterMencoesMensagemWhatsApp(msg).length;
             const ehTrava = texto.length > 3000 || /(.)\1{499,}/s.test(texto) || (texto.match(/[\u0300-\u036f\u200b-\u200f\ufeff]/g)||[]).length > 100 || texto.split('\n').length > 200 || mencoes > 20 || tam(conteudoMidia.documentMessage) > 20*1024*1024 || tam(conteudoMidia.stickerMessage) > 1024*1024 || tam(conteudoMidia.imageMessage) > 20*1024*1024 || tam(conteudoMidia.videoMessage) > 100*1024*1024 || (conteudoMidia.contactMessage?.vcard||'').length > 5000 || (conteudoMidia.contactsArrayMessage?.contacts||[]).length > 20 || (conteudoMidia.pollCreationMessage?.options||[]).length > 12 || Math.abs(conteudoMidia.locationMessage?.degreesLatitude||0)>90 || Math.abs(conteudoMidia.locationMessage?.degreesLongitude||0)>180 || Math.abs(conteudoMidia.liveLocationMessage?.degreesLatitude||0)>90 || Math.abs(conteudoMidia.liveLocationMessage?.degreesLongitude||0)>180 || (conteudoMidia.locationMessage?.name||'').length>500 || (conteudoMidia.locationMessage?.address||'').length>1000 || (conteudoMidia.imageMessage?.width||0)>10000 || (conteudoMidia.imageMessage?.height||0)>10000 || (conteudoMidia.videoMessage?.width||0)>10000 || (conteudoMidia.videoMessage?.height||0)>10000 || (conteudoMidia.videoMessage?.seconds||0)>86400 || (conteudoMidia.audioMessage?.seconds||0)>86400 || tam(conteudoMidia.audioMessage)>50*1024*1024 || !!(msg.message?.groupStatusMentionMessage||msg.message?.statusMentionMessage) || !!conteudoMidia.eventMessage && (conteudoMidia.eventMessage.name||'').length>500;
-            if (ehTrava) { const pp = await participantesDoGrupo(sock, chatId).catch(()=>[]); if (!ehAdmin(pp, remetente)) { await apagarAtual(); await expulsarPorProtecao('mandou trava', '🧱 trava não é permitida aqui.'); return; } }
+            if (ehTrava || temMencaoStatusMensagemWhatsApp(msg) || ehMensagemFantasma(texto) || temMuitosInvisiveis(texto)) { const pp = await participantesDoGrupo(sock, chatId).catch(()=>[]); if (!ehAdmin(pp, remetente)) { await apagarAtual(); await expulsarPorProtecao('mandou trava/status ou texto invisível', '🧱 mensagem de trava, status ou invisível não é permitida aqui.'); return; } }
           }
           const antiMidia = [
             ['antivideo', !!(conteudoMidia.videoMessage || conteudoMidia.ptvMessage), 'mandou vídeo no grupo'],
@@ -26587,7 +26564,7 @@ async function iniciar() {
             ['antisticker', !!conteudoMidia.stickerMessage, 'mandou figurinha no grupo'],
             ['anticatalogo', !!(conteudoMidia.catalogMessage || conteudoMidia.productMessage), 'mandou catálogo no grupo'],
             ['antiloc', !!(conteudoMidia.locationMessage || conteudoMidia.liveLocationMessage), 'mandou localização no grupo'],
-            ['antistatus', !!(msg.message?.groupStatusMentionMessage || msg.message?.statusMentionMessage), 'marcou o status do grupo'],
+            ['antistatus', temMencaoStatusMensagemWhatsApp(msg), 'marcou o status do grupo'],
           ].find(([chave, presente]) => presente && cfgGrupo[chave]);
           if (antiMidia) {
             const participantesMidia = await participantesDoGrupo(sock, chatId).catch(() => []);
@@ -26595,6 +26572,48 @@ async function iniciar() {
               await apagarAtual();
               await expulsarPorProtecao(antiMidia[2], `🚫 @${remetente.split('@')[0]} esse tipo de mídia não é permitido aqui.`);
               return;
+            }
+          }
+        }
+        // Anti-menção: status mention ou marcações em massa numa mensagem
+        // ou em várias mensagens curtas também são moderadas em janela móvel.
+        if (cfgGrupo.antimencao) {
+          const mencoesMensagem = obterMencoesMensagemWhatsApp(msg).length;
+          const statusMencionado = temMencaoStatusMensagemWhatsApp(msg);
+          if (mencoesMensagem > 0 || statusMencionado) {
+            const chaveMencoes = `${chatId}:${remetente}`;
+            const historicoMencoes = historicoMencoesMassa.get(chaveMencoes) || [];
+            const resultadoMencoes = registrarMencoesRecentes(historicoMencoes, mencoesMensagem, Date.now());
+            if (!historicoMencoesMassa.has(chaveMencoes) && historicoMencoesMassa.size >= 2000) {
+              historicoMencoesMassa.delete(historicoMencoesMassa.keys().next().value);
+            }
+            historicoMencoesMassa.set(chaveMencoes, resultadoMencoes.historico);
+            if (statusMencionado || resultadoMencoes.disparou) {
+              const participantesMencao = await participantesDoGrupo(sock, chatId).catch(() => []);
+              if (!ehAdmin(participantesMencao, remetente)) {
+                await apagarAtual();
+                const nAdvMencao = await registrarAdvertenciaCompartilhada(sock, cfgGrupo, remetente, remetenteAlt);
+                salvarConfig();
+                if (nAdvMencao >= 3) {
+                  delete cfgGrupo.advertencias[remetente];
+                  salvarConfig();
+                  try {
+                    await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
+                    await avisar(textoBanido(remetente, '3 advertências (menções/status em massa)'));
+                    await blacklistAutomaticaProtecao('3 advertências (menções/status em massa)');
+                  } catch {
+                    if (!cfgGrupo.mutes.includes(remetente)) cfgGrupo.mutes.push(remetente);
+                    salvarConfig();
+                    await avisar(`🚨 @${remetente.split('@')[0]} foi mutado após repetir marcações/status em massa; não consegui expulsar. Preciso ser admin do grupo.`);
+                  }
+                } else {
+                  const motivoMencao = statusMencionado
+                    ? 'menção ao status do grupo'
+                    : `${LIMIAR_MENCOES_MASSA}+ marcações em até ${JANELA_MENCOES_MS / 1000}s`;
+                  await avisar(`⚠️ @${remetente.split('@')[0]}: ${motivoMencao} não é permitido (${nAdvMencao}/3 advertências). Na terceira, é ban.`);
+                }
+                return;
+              }
             }
           }
         }
@@ -27481,14 +27500,14 @@ async function iniciar() {
       if (['on', '1', 'ligar', 'ativar'].includes(v)) {
         cfg[chave] = true;
         salvarConfig();
-        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antimencao','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
         await atualizarPainelAdminSeClicado();
         return;
       }
       if (['off', '0', 'desligar', 'desativar'].includes(v)) {
         cfg[chave] = false;
         salvarConfig();
-        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antimencao','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
         await atualizarPainelAdminSeClicado();
         return;
       }
@@ -36839,6 +36858,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await toggleGrupo('antispam', 'Anti-spam', 'antispam');
         return;
       }
+      if (comando === 'antimencao' || comando === 'antimenção') {
+        if (!(await exigeAdminGrupo())) return;
+        await toggleGrupo('antimencao', 'Anti-menção em massa/status', 'antimencao');
+        return;
+      }
       if (comando === 'antiraid') {
         if (!(await exigeAdminGrupo())) return;
         await toggleGrupo('antiraid', 'Anti-raid (5 entradas em 10s)', 'antiraid');
@@ -37038,6 +37062,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `🕵️ Anti-delete: ${sim(g.antidelete)}\n` +
             `🚫 Anti-spam: ${sim(g.antispam)}\n` +
             `🚨 Anti-raid (5 entradas/10s): ${sim(g.antiraid)}\n` +
+            `📣 Anti-menção/status: ${sim(g.antimencao)}\n` +
             `🧱 Anti-trava: ${sim(g.antitrava)}\n` +
             `🛡️ Anti-roubo do grupo: ${sim(g.antiroubo)}\n` +
             `🎬 Anti-vídeo: ${sim(g.antivideo)}\n` +

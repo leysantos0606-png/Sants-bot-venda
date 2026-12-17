@@ -158,6 +158,7 @@ export const CONTROLES_MENU_ADMIN = [
   { id: 'antifake', campo: 'antifake', comando: 'antifake', nome: 'Anti-fake', emoji: '🌎' },
   { id: 'antiroubo', campo: 'antiroubo', comando: 'antiroubo', nome: 'Anti-roubo', emoji: '🛡️' },
   { id: 'antiraid', campo: 'antiraid', comando: 'antiraid', nome: 'Anti-raid', emoji: '🚨' },
+  { id: 'antimencao', campo: 'antimencao', comando: 'antimencao', nome: 'Anti-menção', emoji: '📣' },
   { id: 'anticatalogo', campo: 'anticatalogo', comando: 'anticatalogo', nome: 'Anti-catálogo', emoji: '🛍️' },
   { id: 'antiloc', campo: 'antiloc', comando: 'antiloc', nome: 'Anti-localização', emoji: '📍' },
   { id: 'antistatus', campo: 'antistatus', comando: 'antistatus', nome: 'Anti-status', emoji: '📢' },
@@ -581,6 +582,9 @@ export function textoMenuAdm(dono, prefixo = '!') {
       '┃',
       '┃ ⌁ !antiraid on/off',
       '┃   ↳ 5 entradas em 10s fecham o grupo para mensagens; sem ban automático',
+      '┃',
+      '┃ ⌁ !antimencao on/off',
+      '┃   ↳ Status mention ou 10 marcações em massa: 3 advertências = ban',
       '┃',
       '┃ ⌁ !antitrava on/off',
       '┃   ↳ Bane trava de texto, figurinha, documento, mídia gigante, contato e menção em massa',
@@ -1888,10 +1892,10 @@ export function temPalavrao(texto) {
   });
 }
 
-// Caracteres invisíveis usados na "mensagem fantasma" (só preenchem a
-// mensagem, sem nada visível): zero-width, BOM, etc. — só escapes
-// explícitos aqui, nada de caractere invisível literal no arquivo.
-const INVISIVEIS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u180E\u00AD]/g;
+// Controles sem representação visível que podem zerar, reordenar ou camuflar
+// texto. Só escapes explícitos: não inserir caracteres invisíveis literais.
+const INVISIVEIS_REGEX = /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\u{E0000}-\u{E007F}]/gu;
+const CONTROLES_BIDI_SUSPEITOS_REGEX = /[\u202A-\u202E\u2066-\u2069]/u;
 
 export function ehMensagemFantasma(texto) {
   if (!texto || typeof texto !== 'string') return false;
@@ -1904,7 +1908,12 @@ export function ehMensagemFantasma(texto) {
 export function temMuitosInvisiveis(texto) {
   if (!texto || typeof texto !== 'string') return false;
   const invisiveis = (texto.match(INVISIVEIS_REGEX) || []).length;
-  return invisiveis >= 20 || (invisiveis >= 8 && invisiveis / texto.length > 0.3);
+  // ZWJ é comum em emojis compostos; não o conte para a regra proporcional.
+  const juncoesEmoji = (texto.match(/\u200D/gu) || []).length;
+  const suspeitos = Math.max(0, invisiveis - juncoesEmoji);
+  return CONTROLES_BIDI_SUSPEITOS_REGEX.test(texto)
+    || suspeitos >= 20
+    || (suspeitos >= 8 && suspeitos / texto.length > 0.3);
 }
 
 // Remove invisíveis para os filtros enxergarem o texto escondido.
