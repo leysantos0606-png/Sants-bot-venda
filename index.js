@@ -11069,13 +11069,18 @@ async function iniciarSalgadinho(jogo) {
 // --- Dividir ou Ficar (Split or Steal) ---
 const divisaoPorChat = new Map();
 function valorDivisao() {
-  // 500 a 1.000.000, mas valor alto e MUITO raro (jackpot de verdade):
-  // 90% ate 20 mil, 9% ate 100 mil, 0,9% ate 500 mil, 0,1% ate 1 milhao.
+  // 500 a 1.000.000, valor alto continua raro (jackpot de verdade), mas a
+  // mesa engordou mais um pouco (pedido do Lucas, 2026-12-17): 88% ate 24 mil,
+  // 10% de 24 a 120 mil, 1,85% de 120 a 500 mil, 0,15% de 500 mil a 1 milhao.
+  // Mediana ~13,9 mil (original ~11,3 mil), media ~24,8 mil (original ~18,1
+  // mil, +37%), >=50 mil: 9,3% (original 6,6%), >=100 mil: 4,1% (original
+  // 1%), >=500 mil: 0,15% (original 0,1%). Teto de 10 partidas/dia e 3
+  // rodadas seguram o farm.
   const sorte = Math.random();
   let bruto;
-  if (sorte < 0.90) bruto = 500 + Math.random() * 19500;
-  else if (sorte < 0.99) bruto = 20000 + Math.random() * 80000;
-  else if (sorte < 0.999) bruto = 100000 + Math.random() * 400000;
+  if (sorte < 0.88) bruto = 500 + Math.random() * 23500;
+  else if (sorte < 0.98) bruto = 24000 + Math.random() * 96000;
+  else if (sorte < 0.9985) bruto = 120000 + Math.random() * 380000;
   else bruto = 500000 + Math.random() * 500000;
   return Math.min(1000000, Math.max(500, Math.round(bruto / 100) * 100));
 }
@@ -36489,6 +36494,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-17', texto: '💸🤑 *#DIVIDIR COM A MESA MAIS GORDA!* As chances de valor bom no *Dividir ou Ficar* subiram de novo: a mediana da mesa foi de *~11,3 mil* pra *~13,9 mil*, valor de *50 mil+* agora aparece em *~9,3%* das rodadas (era 6,6%) e *100 mil+* em *~4,1%* (era 1%)! O jackpot de *500 mil a 1 milhão* subiu só um tiquinho e continua raríssimo (*0,15%*), e os tetos seguem iguais: *3 rodadas* por partida e *10 partidas por dia*. Mesa maior, traição mais tentadora 😈' },
           { data: '2026-12-17', texto: '👁️⚖️🌌 *7 EXCLUSIVOS NOVOS NA #LOJAANOMALIA — CADA UM REI DE UM SISTEMA!* Chegaram os itens de nicho, com cópia numerada e teto pra não quebrar nada: *👁️ Olho da Anomalia Primordial* (ÚNICO, 2.800.000 — sua anomalia sobe pro teto da Coroa/Lâmina SEM somar com elas: +10% de lendária, drop 45%, final bom +50%, cursed sempre anulada; quem já tem as duas não ganha nada dele), *⚖️ Trono do Duelo Eterno* (ÚNICO, 2.400.000 — só #pvp/#arena: +5% de dano e, contra nível MAIOR que o seu, até +25% de dano e -12% de dano sofrido; o azarão senta no trono), *🌌 Véu do Terror Cósmico* (3 cópias, 1.800.000 — no #halldafama a resistência cósmica cai de 22% pra 12% e o dano verdadeiro entra 25% menor), *🔮 Coração de Mana Primordial* (3 cópias, 1.500.000 — habilidade custa 15% menos mana, regen +2% da mana máxima/rodada e cura própria +12% com teto de 42%), *⚔️ Estandarte do Senhor da Guerra* (5 cópias, 1.250.000 — recrutamento com +8% de aceite, ajudantes/tanque +15% de apoio e tanque interceptando 60%), *🏰 Chave da Masmorra Profunda* (5 cópias, 1.100.000 — descanso de 40%, loot +20% e cair levando 75% na #masmorra/#dupla) e *💎 Anel da Colecionadora Eterna* (5 cópias, 900.000 — pity de waifu mais curto, claim/carinho +50% e coleção valendo +10% de pontos). Esgotou, só volta se o dono vender no #mercado 👻' },
           { data: '2026-12-17', texto: '💚🩸 *POÇÕES REBALANCEADAS!* A *Poção de Cura Sombria* caiu de 12.000 pra *8.000 moedas* — agora ela é a *restauração completa mais barata* da #lojaanomalia (enche HP e mana); a *Água de Amêndoa* continua 12.000 porque faz o mesmo *e ainda dá +200 XP*. E a *Poção de Sangue* finalmente vale o nome: era 20.000 moedas por só +400 XP, agora é *15.000 moedas por +1.500 XP* de uma vez (10 moedas por XP — a Poção de XP do inventário continua mais barata por XP, a de Sangue é o atalho em lote), com *teto de 3 por dia* pra não virar torneira de XP. Compra e bebe na hora, igual antes 👻' },
           { data: '2026-12-17', texto: '🔵🧪 *POÇÃO DE MANA MAIS FORTE!* A *Poção de Mana* da #loja (3.000 moedas) agora restaura *100 de mana ou 50% da mana máxima* — o maior dos dois (era 50 ou 30%)! Metade da barra de uma vez, proporcional em qualquer nível: quem tem 581 de mana máxima recupera *~291*, quem tem 802 recupera *~401*. Habilidade da classe ligada por bem mais rodadas sem precisar defender pra respirar 👻' },
