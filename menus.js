@@ -56,7 +56,7 @@ export const MENUS_CLICAVEIS = [
     { comando: 'brincadeiras', titulo: '🎲 Brincadeiras', descricao: 'Rankings, medidores e diversão' },
   ] },
   { secao: '🏮 Grupo e família', itens: [
-    { comando: 'menuadm', titulo: '🛡️ Admin', descricao: 'Comandos de admin do grupo' },
+    { comando: 'menuadm', titulo: '🛡️ Admin', descricao: 'Painel clicável de configurações do grupo' },
     { comando: 'interacoesfamilia', titulo: '💕 Família', descricao: 'Interações de mãe/pai e filha' },
     { comando: 'menualuguel', titulo: '🏠 Aluguel', descricao: 'Aluguel da Sants por dias' },
   ] },
@@ -145,6 +145,74 @@ export const ACOES_MENU_CLICAVEIS = {
     ],
   },
 };
+
+// Controles do painel administrativo. Cada ação reutiliza um comando que já
+// existe em index.js; o clique nunca altera a configuração diretamente.
+export const CONTROLES_MENU_ADMIN = [
+  { id: 'antilink', campo: 'antilink', comando: 'antilink', nome: 'Anti-link', emoji: '🔗' },
+  { id: 'antipay', campo: 'antipay', comando: 'antipay', nome: 'Anti-pay', emoji: '💸' },
+  { id: 'antifantasma', campo: 'antifantasma', comando: 'antifantasma', nome: 'Anti-fantasma', emoji: '👻' },
+  { id: 'antipalavrao', campo: 'antipalavrao', comando: 'antipalavrao', nome: 'Anti-palavrão', emoji: '🤬' },
+  { id: 'antilink2', campo: 'antilink2', comando: 'antilink2', nome: 'Anti-link 2', emoji: '🔗' },
+  { id: 'antilinkgp', campo: 'antilinkgp', comando: 'antilinkgp', nome: 'Anti-link GP', emoji: '👥' },
+  { id: 'antifake', campo: 'antifake', comando: 'antifake', nome: 'Anti-fake', emoji: '🌎' },
+  { id: 'antiroubo', campo: 'antiroubo', comando: 'antiroubo', nome: 'Anti-roubo', emoji: '🛡️' },
+  { id: 'anticatalogo', campo: 'anticatalogo', comando: 'anticatalogo', nome: 'Anti-catálogo', emoji: '🛍️' },
+  { id: 'antiloc', campo: 'antiloc', comando: 'antiloc', nome: 'Anti-localização', emoji: '📍' },
+  { id: 'antistatus', campo: 'antistatus', comando: 'antistatus', nome: 'Anti-status', emoji: '📢' },
+  { id: 'antidelete', campo: 'antidelete', comando: 'antidelete', nome: 'Anti-delete', emoji: '🕵️' },
+  { id: 'antispam', campo: 'antispam', comando: 'antispam', nome: 'Anti-spam', emoji: '🚫' },
+  { id: 'antitrava', campo: 'antitrava', comando: 'antitrava', nome: 'Anti-trava', emoji: '🧱' },
+  { id: 'antivideo', campo: 'antivideo', comando: 'antivideo', nome: 'Anti-vídeo', emoji: '🎬' },
+  { id: 'antiimg', campo: 'antiimg', comando: 'antiimg', nome: 'Anti-imagem', emoji: '🖼️' },
+  { id: 'antiaudio', campo: 'antiaudio', comando: 'antiaudio', nome: 'Anti-áudio', emoji: '🎧' },
+  { id: 'antidoc', campo: 'antidoc', comando: 'antidoc', nome: 'Anti-documento', emoji: '📄' },
+  { id: 'antictt', campo: 'antictt', comando: 'antictt', nome: 'Anti-contato', emoji: '👤' },
+  { id: 'antisticker', campo: 'antisticker', comando: 'antisticker', nome: 'Anti-figurinha', emoji: '🏷️' },
+  { id: 'autofigu', campo: 'autofigu', comando: 'autofigu', nome: 'Autofigu', emoji: '🖼️' },
+  { id: 'welcome', campo: 'welcome', comando: 'welcome', nome: 'Boas-vindas', emoji: '👋' },
+  { id: 'despedida', campo: 'despedida', comando: 'despedida', nome: 'Despedida', emoji: '👋' },
+  { id: 'brincadeiras', campo: 'brincadeiras', comando: 'brincadeiras', nome: 'Brincadeiras', emoji: '🎲' },
+  { id: 'ia', campo: 'ia', comando: 'ia', nome: 'Conversa com IA', emoji: '👻', ativo: (cfg) => cfg.ia !== false },
+  { id: 'limitecaracteres', campo: 'limiteCaracteres', comando: 'limitecaracteres', nome: 'Limite de caracteres', emoji: '✂️', ativo: (cfg) => Number(cfg.limiteCaracteres) > 0, limite: true },
+  { id: 'sodono', campo: 'soDono', comando: 'mododono', nome: 'Modo só dono', emoji: '👑' },
+  { id: 'soadm', campo: 'soAdm', comando: 'soadm', nome: 'Modo só admin', emoji: '🛡️' },
+];
+
+const TAMANHO_PAGINA_MENU_ADMIN = 7;
+
+// Dados puros para o painel: o index.js usa somente os IDs gerados abaixo e
+// roteia cada clique para o comando existente, que revalida as permissões.
+export function construirPaginaMenuAdmin(configGrupo = {}, pagina = 1) {
+  const totalPaginas = Math.ceil(CONTROLES_MENU_ADMIN.length / TAMANHO_PAGINA_MENU_ADMIN);
+  const paginaValida = Number.isInteger(pagina) ? Math.min(totalPaginas, Math.max(1, pagina)) : 1;
+  const inicio = (paginaValida - 1) * TAMANHO_PAGINA_MENU_ADMIN;
+  const controles = CONTROLES_MENU_ADMIN.slice(inicio, inicio + TAMANHO_PAGINA_MENU_ADMIN);
+  const itens = controles.map((controle) => {
+    const ativo = controle.ativo ? controle.ativo(configGrupo) : Boolean(configGrupo[controle.campo]);
+    const descricao = controle.limite && ativo
+      ? `Ativo (${configGrupo.limiteCaracteres}); toque para desligar`
+      : controle.limite
+        ? 'Desligado; ao ligar, define 500 caracteres'
+        : ativo ? 'Ativo; toque para desligar' : 'Desligado; toque para ligar';
+    return {
+      id: `menuadmin:toggle:${controle.id}:${ativo ? 'off' : 'on'}:${paginaValida}`,
+      titulo: `${ativo ? '✅' : '❌'} ${controle.nome === 'Limite de caracteres' ? 'Limite chars' : controle.nome}`,
+      descricao: `${controle.emoji} ${descricao}`,
+    };
+  });
+  const navegacao = [];
+  if (paginaValida > 1) navegacao.push({ titulo: '⬅️ Página anterior', descricao: `Voltar para ${paginaValida - 1}/${totalPaginas}`, id: `menuadmin:pagina:${paginaValida - 1}` });
+  if (paginaValida < totalPaginas) navegacao.push({ titulo: '➡️ Próxima página', descricao: `Abrir ${paginaValida + 1}/${totalPaginas}`, id: `menuadmin:pagina:${paginaValida + 1}` });
+  return {
+    pagina: paginaValida,
+    totalPaginas,
+    titulo: `🛡️ Admin ${paginaValida}/${totalPaginas}`,
+    corpo: `Painel do grupo — estado atual. Toque numa opção para ligar ou desligar; a permissão do comando será verificada. 👇`,
+    itens,
+    navegacao,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Menu Anomalia — organizado no mesmo estilo dos outros menus.

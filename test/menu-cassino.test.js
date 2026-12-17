@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACOES_MENU_CLICAVEIS, MENUS_CLICAVEIS, textoMenuCassino } from '../menus.js';
+import {
+  ACOES_MENU_CLICAVEIS,
+  CONTROLES_MENU_ADMIN,
+  construirPaginaMenuAdmin,
+  MENUS_CLICAVEIS,
+  textoMenuCassino,
+} from '../menus.js';
 
 test('menu Cassino usa o prefixo configurado e só anuncia apostas em Gold', () => {
   const menu = textoMenuCassino('dono@s.whatsapp.net', '#');
@@ -58,4 +64,52 @@ test('submenus oferecem ações clicáveis dentro do limite de lista do WhatsApp
   assert.deepEqual(ACOES_MENU_CLICAVEIS.menucassino.itens.filter((item) => item.comando).map((item) => item.comando), ['gold']);
   assert.ok(ACOES_MENU_CLICAVEIS.menujogos.itens.some((item) => item.comando === 'amongus'));
   assert.ok(ACOES_MENU_CLICAVEIS.menuutilidades.itens.some((item) => item.resposta.includes('!clima')));
+});
+
+test('painel admin mostra estado atual e oferece o comando inverso permitido', () => {
+  const primeiraPagina = construirPaginaMenuAdmin({ antilink: true, antipay: false });
+  const antiLink = primeiraPagina.itens.find((item) => item.id.startsWith('menuadmin:toggle:antilink:'));
+  const antiPay = primeiraPagina.itens.find((item) => item.id.startsWith('menuadmin:toggle:antipay:'));
+
+  assert.match(antiLink.id, /:off:1$/);
+  assert.match(antiLink.titulo, /^✅/);
+  assert.match(antiLink.descricao, /toque para desligar/i);
+  assert.match(antiPay.id, /:on:1$/);
+  assert.match(antiPay.titulo, /^❌/);
+  assert.match(antiPay.descricao, /toque para ligar/i);
+});
+
+test('painel admin pagina todos os controles sem ultrapassar 10 linhas do WhatsApp', () => {
+  const primeiraPagina = construirPaginaMenuAdmin({});
+  assert.equal(primeiraPagina.totalPaginas, Math.ceil(CONTROLES_MENU_ADMIN.length / 7));
+
+  const ids = [];
+  for (let pagina = 1; pagina <= primeiraPagina.totalPaginas; pagina += 1) {
+    const menu = construirPaginaMenuAdmin({ ia: false, limiteCaracteres: 850 }, pagina);
+    assert.equal(menu.pagina, pagina);
+    assert.ok(menu.itens.length > 0);
+    assert.ok(menu.itens.length + menu.navegacao.length + 1 <= 10);
+    assert.ok(menu.itens.every((item) => item.titulo.length <= 24));
+    assert.ok(menu.itens.every((item) => item.descricao.length <= 72));
+    ids.push(...menu.itens.map((item) => item.id));
+  }
+  assert.equal(new Set(ids).size, CONTROLES_MENU_ADMIN.length);
+  assert.equal(CONTROLES_MENU_ADMIN.length, new Set(CONTROLES_MENU_ADMIN.map((item) => item.id)).size);
+  assert.ok(CONTROLES_MENU_ADMIN.every((item) => /^[a-z]+\d*$/.test(item.comando)));
+});
+
+test('painel admin trata corretamente IA e limite numérico de caracteres', () => {
+  const paginaIa = construirPaginaMenuAdmin({ ia: false, limiteCaracteres: 850 }, 4);
+  const itemIa = paginaIa.itens.find((item) => item.id.startsWith('menuadmin:toggle:ia:'));
+  const itemLimite = paginaIa.itens.find((item) => item.id.startsWith('menuadmin:toggle:limitecaracteres:'));
+
+  assert.match(itemIa.id, /:on:4$/);
+  assert.match(itemLimite.id, /:off:4$/);
+  assert.match(itemLimite.descricao, /850/);
+});
+
+test('seletor geral identifica o painel clicável sem remover a entrada Admin', () => {
+  const admin = MENUS_CLICAVEIS.flatMap((secao) => secao.itens).find((item) => item.comando === 'menuadm');
+  assert.ok(admin);
+  assert.match(admin.descricao, /Painel clicável/i);
 });

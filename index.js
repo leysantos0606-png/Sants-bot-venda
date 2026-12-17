@@ -71,6 +71,8 @@ import {
   textoMenuAnomalia,
   textoMenuJogos,
   ACOES_MENU_CLICAVEIS,
+  CONTROLES_MENU_ADMIN,
+  construirPaginaMenuAdmin,
   MENUS_CLICAVEIS,
   textoDono,
   comPrefixo,
@@ -165,12 +167,18 @@ import {
   RACAS_RPG, ESTAGIOS_RACA, RACA_INICIAL_RPG, CUSTO_TROCA_RACA_RPG, custoTrocaRaca, racaDoJogador, bonusRaca, textoRacasRpg, textoNascimentoRaca, chanceNascimentoRaca, chanceTrocaRaca, sortearRacaTroca, migrarRacasNascimentoRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca, encontrarRaca,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
+import {
+  avaliarRespostaMemoria,
+  respostaPareceSequenciaMemoria,
+  sortearSequenciaMemoria,
+} from './memory-game.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(process.env.TMPDIR, { recursive: true });
 const aviatorGoldTimers = new WeakMap();
 const bingoTimers = new Map();
 const leilaoGoldTimers = new Map();
+const partidasMemoriaComando = new Map();
 // Chave da IA só no aparelho: .env local (não vai para o GitHub).
 carregarArquivoEnvIA(path.join(__dirname, '.env'));
 // Key de ativação: instalação nova só funciona com a senha no .env
@@ -1787,6 +1795,7 @@ const COMANDOS_MENU_CLICAVEL = new Set(
 const ACOES_MENU_POR_ID = new Map(
   Object.values(ACOES_MENU_CLICAVEIS).flatMap((menu) => menu.itens.map((item) => [item.id, item])),
 );
+const CONTROLES_MENU_ADMIN_POR_ID = new Map(CONTROLES_MENU_ADMIN.map((controle) => [controle.id, controle]));
 async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
   const corpo = opcoes.corpo || '👻🏮 *SANTS BOT* 🏮👻\n\nToca no botão abaixo e escolhe o menu que você quer — sem precisar escrever nada! 👇';
   // Lista interativa corta em 10 linhas no total (mesmo teto das
@@ -1904,6 +1913,45 @@ async function enviarListaAcoesMenu(sock, chatId, msg, chaveMenu) {
     return true;
   } catch (erro) {
     console.error(`Lista interna do menu ${chaveMenu} falhou:`, erro?.message || erro);
+    return false;
+  }
+}
+
+// Painel administrativo do grupo. Os valores são calculados em cada abertura
+// e os IDs só carregam comandos fixos de CONTROLES_MENU_ADMIN.
+async function enviarPainelAdmin(sock, chatId, msg, pagina = 1) {
+  const menu = construirPaginaMenuAdmin(configGrupo(chatId), pagina);
+  const rows = menu.itens.map((item) => ({ title: item.titulo, description: item.descricao, id: item.id }));
+  rows.push(...menu.navegacao.map((item) => ({ title: item.titulo, description: item.descricao, id: item.id })));
+  rows.push({ title: '📋 Outros menus', description: 'Abrir o seletor geral de menus', id: 'menuacao:outrosmenus' });
+  const botoes = [{
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: menu.titulo,
+      sections: [{ title: 'Configurações do grupo', rows }],
+    }),
+  }];
+  try {
+    const conteudo = generateWAMessageFromContent(chatId, {
+      viewOnceMessage: { message: { interactiveMessage: {
+        body: { text: menu.corpo },
+        footer: { text: 'SANTS BOT 👻' },
+        nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
+      } } },
+    }, { quoted: msg });
+    await sock.relayMessage(chatId, conteudo.message, {
+      messageId: conteudo.key.id,
+      additionalNodes: [{
+        tag: 'biz', attrs: {}, content: [{
+          tag: 'interactive', attrs: { type: 'native_flow', v: '1' }, content: [{
+            tag: 'native_flow', attrs: { v: '9', name: 'mixed' },
+          }],
+        }],
+      }],
+    });
+    return true;
+  } catch (erro) {
+    console.error('Painel administrativo clicável falhou:', erro?.message || erro);
     return false;
   }
 }
@@ -24066,6 +24114,38 @@ async function iniciar() {
         || mM.listResponseMessage?.singleSelectReply?.selectedRowId || '';
       let idMenu = '';
       try { idMenu = JSON.parse(respM)?.id || ''; } catch { idMenu = String(respM || ''); }
+      if (idMenu.startsWith('menuadmin:')) {
+        const acaoAdmin = idMenu.match(/^menuadmin:toggle:([a-z0-9]+):(on|off):(\d+)$/);
+        const paginaAdmin = idMenu.match(/^menuadmin:pagina:(\d+)$/);
+        if (paginaAdmin) {
+          const paginaSolicitada = Number(paginaAdmin[1]);
+          const dadosPaginaAdmin = construirPaginaMenuAdmin({}, paginaSolicitada);
+          if (paginaSolicitada >= 1 && paginaSolicitada <= dadosPaginaAdmin.totalPaginas) {
+            await enviarPainelAdmin(sock, chatId, msg, paginaSolicitada);
+          }
+          return;
+        }
+        if (acaoAdmin) {
+          const [, idControle, estado, paginaControleTxt] = acaoAdmin;
+          const paginaControle = Number(paginaControleTxt);
+          const dadosPaginaControle = construirPaginaMenuAdmin({}, paginaControle);
+          if (paginaControle < 1 || paginaControle > dadosPaginaControle.totalPaginas) return;
+          const controle = CONTROLES_MENU_ADMIN_POR_ID.get(idControle);
+          if (!controle) return;
+          const comandoAdmin = `${PREFIXO}${controle.comando} ${estado}`;
+          console.log('Ação do painel administrativo:', idControle, estado);
+          sock.ev.emit('messages.upsert', { messages: [{
+            key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `paineladmin-${Date.now()}` },
+            pushName: msg.pushName,
+            messageTimestamp: Math.floor(Date.now() / 1000),
+            message: { conversation: comandoAdmin },
+            __quoted: msg,
+            __painelAdminClique: true,
+            __painelAdminPagina: paginaControle,
+          }] });
+        }
+        return;
+      }
       if (idMenu === 'menuacao:outrosmenus') {
         await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Escolhe outro menu 👇', tituloBotao: '📋 Abrir menus' });
         return;
@@ -26116,6 +26196,27 @@ async function iniciar() {
     // Com prefixo (!) ou sem prefixo (D, S, take, ban...).
     // Texto normal de conversa devolve null e o bot ignora em silêncio.
     let interpretado = interpretarComando(texto);
+    const chavesMemoria = [remetente, remetenteAlt].filter(Boolean).map((jid) => `${chatId}:${jid}`);
+    const partidaMemoria = chavesMemoria.map((chave) => partidasMemoriaComando.get(chave)).find(Boolean) || null;
+    const encerrarPartidaMemoria = (partida) => {
+      clearTimeout(partida.timerApagar);
+      clearTimeout(partida.timerExpirar);
+      for (const chave of partida.chaves) {
+        if (partidasMemoriaComando.get(chave) === partida) partidasMemoriaComando.delete(chave);
+      }
+    };
+    const responderPartidaMemoria = async (partida, resposta) => {
+      const acertou = avaliarRespostaMemoria(partida.sequencia, resposta);
+      encerrarPartidaMemoria(partida);
+      const textoResultado = acertou
+        ? '✅ Acertou a sequência! A fantasminha ficou impressionada com sua memória. 👻🧠'
+        : `❌ Não foi dessa vez! A sequência era: ${partida.sequencia.join(' ')}. Tenta de novo com ${PREFIXO}memoria.`;
+      await sock.sendMessage(chatId, { text: textoResultado }, { quoted: msg }).catch(() => {});
+    };
+    if (!interpretado && partidaMemoria?.fase === 'responder' && respostaPareceSequenciaMemoria(texto)) {
+      await responderPartidaMemoria(partidaMemoria, texto);
+      return;
+    }
     // Clique nos botões do play (ou responder áudio/vídeo/documento).
     // Fallback: o clique normalmente é tratado logo na entrada (com
     // feedback imediato); aqui só pega o que escapar de lá e a
@@ -27314,6 +27415,10 @@ async function iniciar() {
     // Atalhos usados pelos comandos de admin (dentro do try, abaixo):
     // exigeAdminGrupo() — só grupo + só admin; toggleGrupo() — liga/desliga
     // uma proteção do grupo (!antilink on/off e afins).
+    const atualizarPainelAdminSeClicado = async () => {
+      if (!msg.__painelAdminClique) return;
+      await enviarPainelAdmin(sock, chatId, msg, Number(msg.__painelAdminPagina) || 1);
+    };
     const exigeAdminGrupo = async () => {
       if (!ehGrupo(chatId)) {
         await responder('🛡️ Este comando só funciona em grupo.');
@@ -27333,12 +27438,14 @@ async function iniciar() {
         cfg[chave] = true;
         salvarConfig();
         await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await atualizarPainelAdminSeClicado();
         return;
       }
       if (['off', '0', 'desligar', 'desativar'].includes(v)) {
         cfg[chave] = false;
         salvarConfig();
         await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await atualizarPainelAdminSeClicado();
         return;
       }
       await responder(`${cfg[chave] ? '✅' : '❌'} ${rotulo}: ${cfg[chave] ? 'ativado' : 'desativado'}.\nUse: !${nomeCmd} on/off`);
@@ -27391,8 +27498,16 @@ async function iniciar() {
       // !menuadm — menu de administração do grupo.
       if (comando === 'menuadm' || comando === 'adm') {
         const mencoesAdm = CONFIG.dono ? [CONFIG.dono] : [];
-        await responder(textoMenuAdm(CONFIG.dono, PREFIXO), { mentions: mencoesAdm });
-        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
+        if (ehGrupo(chatId)) {
+          const enviadoPainel = await enviarPainelAdmin(sock, chatId, msg);
+          if (!enviadoPainel) {
+            await responder(textoMenuAdm(CONFIG.dono, PREFIXO), { mentions: mencoesAdm });
+            await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
+          }
+        } else {
+          await responder(textoMenuAdm(CONFIG.dono, PREFIXO), { mentions: mencoesAdm });
+          await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
+        }
         return;
       }
 
@@ -30617,6 +30732,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(configGrupo(chatId).antiroubo
               ? '🛡️ Anti-roubo do grupo ATIVADO: só o dono e a subdona mexem nos admins. Se outro admin promover/rebaixar alguém, eu desfaço na hora.'
               : '🛡️ Anti-roubo do grupo desativado.');
+            await atualizarPainelAdminSeClicado();
             return;
           }
           if (ehGrupo(chatId) && modoGrupo === 'status') {
@@ -36632,10 +36748,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           cfgLimite.limiteCaracteres = 0;
           salvarConfig();
           await responder('❌ Limite de caracteres desativado neste grupo.');
+          await atualizarPainelAdminSeClicado();
         } else if (vLimite === 'on' || vLimite === 'ligar' || vLimite === 'ativar') {
           if (!cfgLimite.limiteCaracteres) cfgLimite.limiteCaracteres = 500;
           salvarConfig();
           await responder(`✅ Limite de caracteres ativado: ${cfgLimite.limiteCaracteres} caracteres. Quem passar é expulso.`);
+          await atualizarPainelAdminSeClicado();
         } else if (/^\d+$/.test(vLimite)) {
           const nLimite = parseInt(vLimite, 10);
           if (nLimite < 50 || nLimite > 10000) {
@@ -37313,7 +37431,51 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
       if (comando === 'morte') { await responder(`💀 A fantasminha consultou o além: daqui a ${20 + Math.floor(Math.random() * 60)} anos, velhinho e tranquilo. 👻🏮`); return; }
       if (comando === 'capinar') { await responder('🌿👻 A Sants entregou a enxada: capina esse lote direitinho, mortal!'); return; }
-      if (comando === 'memoria') { await responder('🧠 *Memória da fantasminha*\nDecore a sequência: 👻 🏮 🌸 🦋 ✨\nDaqui a pouco eu pergunto!'); return; }
+      if (comando === 'memoria') {
+        if (args.length) {
+          if (partidaMemoria?.fase === 'responder') await responderPartidaMemoria(partidaMemoria, args.join(' '));
+          else await responder(`🧠 Para começar uma rodada, envie ${PREFIXO}memoria sem argumentos.`);
+          return;
+        }
+        if (partidaMemoria) {
+          await responder(partidaMemoria.fase === 'responder'
+            ? '🧠 Sua sequência já foi escondida! Envie os emojis na ordem, sem prefixo.'
+            : '🧠 Já tem uma sequência aparecendo pra você. Decore e espere eu esconder!');
+          return;
+        }
+        const sequenciaMemoria = sortearSequenciaMemoria();
+        const mensagemSequencia = await responder(`🧠 *Memória da fantasminha*\nDecore rápido: ${sequenciaMemoria.join(' ')}`);
+        const partidaNova = {
+          chaves: [...new Set(chavesMemoria)],
+          fase: 'memorizar',
+          sequencia: sequenciaMemoria,
+          timerApagar: null,
+          timerExpirar: null,
+        };
+        for (const chave of partidaNova.chaves) partidasMemoriaComando.set(chave, partidaNova);
+        partidaNova.timerApagar = setTimeout(async () => {
+          if (partidasMemoriaComando.get(partidaNova.chaves[0]) !== partidaNova) return;
+          partidaNova.fase = 'responder';
+          if (mensagemSequencia?.key) {
+            await sock.sendMessage(chatId, { delete: mensagemSequencia.key }).catch((erro) => {
+              console.error('Não consegui apagar a sequência do jogo memória:', erro?.message || erro);
+            });
+          }
+          await sock.sendMessage(chatId, {
+            text: '⏱️ A sequência sumiu! Envie os 5 emojis na ordem, sem prefixo. Você tem 20 segundos. 👇',
+          }, { quoted: msg }).catch(() => {});
+          partidaNova.timerExpirar = setTimeout(async () => {
+            if (partidasMemoriaComando.get(partidaNova.chaves[0]) !== partidaNova) return;
+            encerrarPartidaMemoria(partidaNova);
+            await sock.sendMessage(chatId, {
+              text: `⌛ O tempo acabou! A sequência era: ${sequenciaMemoria.join(' ')}. Use ${PREFIXO}memoria para tentar outra vez.`,
+            }, { quoted: msg }).catch(() => {});
+          }, 20_000);
+          partidaNova.timerExpirar.unref?.();
+        }, 2_500);
+        partidaNova.timerApagar.unref?.();
+        return;
+      }
       if (comando === 'detector') {
         const alvoDet = extrairAlvo(msg, partes);
         await responder(`🕵️👻 *Detector da Sants*${alvoDet ? ` @${alvoDet.split('@')[0]}` : ''}: ${Math.random() < .5 ? 'VERDADE ✅ a lanterninha ficou verde!' : 'MENTIRA ❌ a fantasminha sentiu o cheiro!'}`,
@@ -40711,10 +40873,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           g.soDono = true;
           salvarConfig();
           await responder('👑 Modo só dono ativado neste grupo. Só o dono pode usar os comandos agora.');
+          await atualizarPainelAdminSeClicado();
         } else if (['off', '0', 'desligar', 'desativar'].includes(v)) {
           g.soDono = false;
           salvarConfig();
           await responder('👑 Modo só dono desativado neste grupo. Todo mundo pode usar o bot de novo.');
+          await atualizarPainelAdminSeClicado();
         } else {
           await responder(`👑 Modo só dono: ${g.soDono ? 'ativado' : 'desativado'}.\nUse: !mododono on/off`);
         }
@@ -40888,10 +41052,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           g.soAdm = true;
           salvarConfig();
           await responder('🛡️ Modo só adm ativado neste grupo. Só admins podem usar o bot agora.');
+          await atualizarPainelAdminSeClicado();
         } else if (['off', '0', 'desligar', 'desativar'].includes(v)) {
           g.soAdm = false;
           salvarConfig();
           await responder('🛡️ Modo só adm desativado neste grupo. Todo mundo pode usar o bot de novo.');
+          await atualizarPainelAdminSeClicado();
         } else {
           await responder(`🛡️ Modo só adm: ${g.soAdm ? 'ativado' : 'desativado'}.\nUse: !soadm on/off`);
         }
