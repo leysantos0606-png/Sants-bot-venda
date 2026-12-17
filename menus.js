@@ -908,6 +908,8 @@ export function textoMenuGold(dono, prefixo = '!') {
     ...secaoMenu('🎮 𝐉𝐎𝐆𝐎𝐒 𝐄 𝐒𝐎𝐂𝐈𝐀𝐋', [
       '┃ ⌁ !slots <aposta>',
       '┃   ↳ Caça-níquel com moedas',
+      '┃ ⌁ !aviator <Gold>',
+      '┃   ↳ Multiplicador ao vivo: !aviator status / !aviator sacar',
       '┃ ⌁ !verdade / !desafio',
       '┃   ↳ Verdade ou desafio',
       '┃ ⌁ !velha @pessoa',

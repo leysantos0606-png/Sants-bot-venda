@@ -135,6 +135,7 @@ import {
   validarLinkDownload,
 } from './downloads.js';
 import { pedidoMusicaNatural, rankearCandidatos } from './musica.js';
+import { AVIATOR_MAX_BET_GOLD, estadoAviator, premioAviator, sortearCrashAviator } from './aviator.js';
 import {
   CLASSES_RPG, DESAFIOS, LOJA_RPG, MISSOES_RPG, MONSTROS_RPG, PALAVRAS_FORCA, PROFISSOES_RPG, VERDADES, rolarClasseComPity, textoPityClasse, chanceMiticoNoRole, normalizarPityClasse, PITY_CLASSE,
   baixarImagemUrl, buscarAnime, buscarFutebol, buscarSerie, buscarWeb,
@@ -149,6 +150,7 @@ import { FIG_COREANA } from './figcoreana-data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(process.env.TMPDIR, { recursive: true });
+const aviatorGoldTimers = new WeakMap();
 // Chave da IA só no aparelho: .env local (não vai para o GitHub).
 carregarArquivoEnvIA(path.join(__dirname, '.env'));
 // Key de ativação: instalação nova só funciona com a senha no .env
@@ -30728,6 +30730,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
 
         const responderGold = async (textoGold, opcoesGold, imagemComando = comando) => {
+          if (comando === 'aviator') { await responder(textoGold, opcoesGold); return; }
           const imagemGold = await gerarImagemGold(imagemComando).catch(() => null);
           if (imagemGold) {
             await sock.sendMessage(chatId, { image: imagemGold, caption: comPrefixo(textoGold, PREFIXO), mentions: opcoesGold?.mentions || [] }, { quoted: msg });
@@ -30735,13 +30738,102 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(textoGold, opcoesGold);
           }
         };
-        if (['statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','sorteiogold','zerarrankgold'].includes(comando)) {
+        if (['statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','aviator','modogold','sorteiogold','zerarrankgold'].includes(comando)) {
           if (CONFIG.modoGold === false && comando !== 'modogold') { await responderGold('🪙 O Modo Gold está desligado pelo dono.'); return; }
           const alvoGold = extrairAlvo(msg, partes);
           const valorGold = valorArg(args.length - 1);
           if (alvoGold && [sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(alvoGold, idBot))) { await responderGold('👻 Comigo não, espertinho! Meu Gold ninguém leva.'); return; }
           if (comando === 'statusgold' || comando === 'infogold' || comando === 'bancogold') {
             await responderGold(`🪙 *MENU GOLD — ECONOMIA*\n👤 @${remetente.split('@')[0]}\n💰 Carteira: ${formatarGold(eu.gold || 0)} · 🏦 Cofre: ${formatarGold(eu.goldBanco || 0)} (Total: ${formatarGold((eu.gold || 0) + (eu.goldBanco || 0))})\nUse ${PREFIXO}menugold pra ver tudo.`, { mentions: [remetente] });
+          } else if (comando === 'aviator') {
+            const acaoAviator = String(args[0] || '').toLowerCase();
+            const partidaAviator = eu.aviatorGold || null;
+            const usoAviator = `✈️ *AVIATOR — Gold virtual*\nUse: ${PREFIXO}aviator <Gold>\nO multiplicador sobe em tempo real. Saque com ${PREFIXO}aviator sacar ou veja com ${PREFIXO}aviator status. A aposta máxima é ${formatarGold(AVIATOR_MAX_BET_GOLD)}. Sem dinheiro real.`;
+            const limparTimerAviator = () => {
+              const timer = aviatorGoldTimers.get(eu);
+              if (timer) clearTimeout(timer);
+              aviatorGoldTimers.delete(eu);
+            };
+            const encerrarCrashAviator = async (estado) => {
+              limparTimerAviator();
+              eu.aviatorGold = null;
+              salvarRpgAgora();
+              await responderGold(`💥 *AVIATOR CAIU!* O avião caiu em *${estado.multiplicador.toFixed(2)}x*. Você perdeu a aposta de ${formatarGold(partidaAviator.aposta)}.\n🌟 Saldo: ${formatarGold(eu.gold || 0)}`);
+            };
+            const cancelarPartidaAviator = async () => {
+              limparTimerAviator();
+              const apostaAnterior = Number(partidaAviator?.aposta);
+              eu.aviatorGold = null;
+              if (Number.isSafeInteger(apostaAnterior) && apostaAnterior > 0 && apostaAnterior <= AVIATOR_MAX_BET_GOLD) {
+                eu.gold = (eu.gold || 0) + apostaAnterior;
+              }
+              salvarRpgAgora();
+              await responderGold(`⚠️ A rodada inválida foi cancelada e a aposta válida foi devolvida. Saldo: ${formatarGold(eu.gold || 0)}.`);
+            };
+
+            if (acaoAviator === 'sacar' || acaoAviator === 'status') {
+              if (!partidaAviator) {
+                await responderGold(`✈️ Você não tem voo em andamento.\n${usoAviator}`);
+              } else {
+                const estado = estadoAviator(partidaAviator, Date.now());
+                if (!estado.valida) await cancelarPartidaAviator();
+                else if (estado.caiu) await encerrarCrashAviator(estado);
+                else if (acaoAviator === 'status') {
+                  await responderGold(`✈️ O voo está ativo em *${estado.multiplicador.toFixed(2)}x*. A aposta de ${formatarGold(partidaAviator.aposta)} continua em risco. Use ${PREFIXO}aviator sacar para retirar agora.`);
+                } else {
+                  const premioAviatorGold = premioAviator(partidaAviator.aposta, estado.multiplicador);
+                  limparTimerAviator();
+                  eu.gold = (eu.gold || 0) + premioAviatorGold;
+                  eu.aviatorGold = null;
+                  salvarRpgAgora();
+                  await responderGold(`🛬 *SAQUE REALIZADO!* Você saiu em *${estado.multiplicador.toFixed(2)}x*.\n💰 Recebeu: ${formatarGold(premioAviatorGold)} (retorno bruto).\n📈 Lucro líquido: ${formatarGold(premioAviatorGold - partidaAviator.aposta)}.\n🌟 Saldo: ${formatarGold(eu.gold)}`);
+                }
+              }
+            } else if (partidaAviator) {
+              const estado = estadoAviator(partidaAviator, Date.now());
+              if (!estado.valida) await cancelarPartidaAviator();
+              else if (estado.caiu) await encerrarCrashAviator(estado);
+              else await responderGold(`✈️ Você já está voando em *${estado.multiplicador.toFixed(2)}x* com ${formatarGold(partidaAviator.aposta)}. Use ${PREFIXO}aviator status ou ${PREFIXO}aviator sacar. Não dá para abrir outra rodada enquanto esta estiver ativa.`);
+            } else {
+              const apostaAviator = valorArg(acaoAviator === 'apostar' ? 1 : 0);
+              if (!apostaAviator || apostaAviator === 'tudo' || apostaAviator > AVIATOR_MAX_BET_GOLD) {
+                await responderGold(usoAviator);
+              } else if ((eu.gold || 0) < apostaAviator) {
+                await responderGold(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)} e tentou apostar ${formatarGold(apostaAviator)}.`);
+              } else {
+                const inicioAviator = Date.now();
+                const novaPartidaAviator = {
+                  id: crypto.randomUUID(),
+                  aposta: apostaAviator,
+                  inicio: inicioAviator,
+                  quedaEm: sortearCrashAviator(() => crypto.randomInt(0, 1_000_000) / 1_000_000),
+                };
+                eu.gold -= apostaAviator;
+                eu.aviatorGold = novaPartidaAviator;
+                salvarRpgAgora();
+
+                const instanteQueda = inicioAviator + Math.ceil(Math.log(novaPartidaAviator.quedaEm) / 0.1 * 1000);
+                const agendarQuedaAviator = () => {
+                  const timer = setTimeout(async () => {
+                    const atual = eu.aviatorGold;
+                    if (!atual || atual.id !== novaPartidaAviator.id) return;
+                    const estado = estadoAviator(atual, Date.now());
+                    if (!estado.valida) return;
+                    if (!estado.caiu) { agendarQuedaAviator(); return; }
+                    eu.aviatorGold = null;
+                    aviatorGoldTimers.delete(eu);
+                    salvarRpgAgora();
+                    await sock.sendMessage(chatId, {
+                      text: `💥 *AVIATOR CAIU!* O voo de @${remetente.split('@')[0]} caiu em *${estado.multiplicador.toFixed(2)}x*. A aposta de ${formatarGold(novaPartidaAviator.aposta)} foi perdida.`,
+                      mentions: [remetente],
+                    }).catch(() => {});
+                  }, Math.max(0, instanteQueda - Date.now()));
+                  aviatorGoldTimers.set(eu, timer);
+                };
+                await responderGold(`✈️ *AVIATOR DECOLOU!*\nAposta: ${formatarGold(apostaAviator)}. O multiplicador está subindo agora.\nUse ${PREFIXO}aviator status para conferir ou ${PREFIXO}aviator sacar para receber o valor multiplicado antes do crash. Se o avião cair primeiro, perde a aposta.\n🪙 Apenas Gold virtual — retorno teórico aproximado de 97%.`);
+                agendarQuedaAviator();
+              }
+            }
           } else if (comando === 'depositargold' || comando === 'sacargold') {
             const qtd = valorGold === 'tudo' ? (comando === 'depositargold' ? eu.gold || 0 : eu.goldBanco || 0) : valorGold;
             if (!qtd) await responderGold(`🏦 Use: ${PREFIXO}${comando} <valor|tudo>`);
