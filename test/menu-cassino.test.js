@@ -81,7 +81,7 @@ test('painel admin mostra estado atual e oferece o comando inverso permitido', (
 
 test('painel admin pagina todos os controles sem ultrapassar 10 linhas do WhatsApp', () => {
   const primeiraPagina = construirPaginaMenuAdmin({});
-  assert.equal(primeiraPagina.totalPaginas, Math.ceil(CONTROLES_MENU_ADMIN.length / 7));
+  assert.equal(primeiraPagina.totalPaginas, Math.ceil(CONTROLES_MENU_ADMIN.length / 6));
 
   const ids = [];
   for (let pagina = 1; pagina <= primeiraPagina.totalPaginas; pagina += 1) {
@@ -99,13 +99,18 @@ test('painel admin pagina todos os controles sem ultrapassar 10 linhas do WhatsA
 });
 
 test('painel admin trata corretamente IA e limite numérico de caracteres', () => {
-  const paginaIa = construirPaginaMenuAdmin({ ia: false, limiteCaracteres: 850 }, 4);
+  const paginaIa = construirPaginaMenuAdmin({ ia: false, limiteCaracteres: 850 }, 5);
+  const paginaAntiRaid = construirPaginaMenuAdmin({}, 2);
   const itemIa = paginaIa.itens.find((item) => item.id.startsWith('menuadmin:toggle:ia:'));
   const itemLimite = paginaIa.itens.find((item) => item.id.startsWith('menuadmin:toggle:limitecaracteres:'));
+  const itemAntiRaid = paginaAntiRaid.itens.find((item) => item.id.startsWith('menuadmin:toggle:antiraid:'));
 
-  assert.match(itemIa.id, /:on:4$/);
-  assert.match(itemLimite.id, /:off:4$/);
+  assert.match(itemIa.id, /:on:5$/);
+  assert.match(itemLimite.id, /:off:5$/);
   assert.match(itemLimite.descricao, /850/);
+  assert.ok(itemAntiRaid);
+  assert.match(itemAntiRaid.id, /:on:2$/);
+  assert.match(itemAntiRaid.descricao, /5 entrarem em 10s/);
 });
 
 test('seletor geral identifica o painel clicável sem remover a entrada Admin', () => {

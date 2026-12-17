@@ -47,6 +47,7 @@ import qrcode from 'qrcode-terminal';
 import pino from 'pino';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
+import { registrarEntradasAntiRaid } from './anti-raid.js';
 import { GIF_MORDER_B64 } from './gif-morder.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -869,6 +870,8 @@ const jogosAdedonha = new Map();
 const partyRpg = new Map();
 const confessGrupos = new Map();
 const historicoSpam = new Map();
+const historicoEntradasAntiRaid = new Map();
+const ultimoFechamentoAntiRaid = new Map();
 const cacheMensagens = new Map();
 const ultimoXpPorUsuario = new Map();
 const timersLembretes = new Map();
@@ -1205,7 +1208,7 @@ function configGrupo(chatId) {
     despedida: false, ia: true,
     brincadeiras: true, cooldownSeg: 0,
     soDono: false, soAdm: false, aluguel: null,
-    antidelete: false, antispam: false, antitrava: false, antiroubo: false,
+    antidelete: false, antispam: false, antitrava: false, antiroubo: false, antiraid: false,
     antivideo: false, antiimg: false, antiaudio: false, antidoc: false,
     antictt: false, antisticker: false,
     antilink2: false, antilinkgp: false, antifake: false,
@@ -20093,7 +20096,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     if ((mNat = tMin.match(/(liga|desliga|ativa|desativa) (?:o |a |os |as )?(.+)/))) {
       const mapaToggle = {
         'anti link': 'antilink', 'antilink': 'antilink', 'anti link 2': 'antilink2', 'anti link grupo': 'antilinkgp',
-        'anti spam': 'antispam', 'antispam': 'antispam', 'anti fake': 'antifake', 'antifake': 'antifake',
+        'anti spam': 'antispam', 'antispam': 'antispam', 'anti raid': 'antiraid', 'antiraid': 'antiraid', 'anti fake': 'antifake', 'antifake': 'antifake',
         'anti trava': 'antitrava', 'anti roubo': 'antiroubo', 'anti delete': 'antidelete', 'anti apagada': 'antidelete',
         'anti video': 'antivideo', 'anti vídeo': 'antivideo', 'anti imagem': 'antiimg', 'anti foto': 'antiimg',
         'anti audio': 'antiaudio', 'anti áudio': 'antiaudio', 'anti documento': 'antidoc', 'anti contato': 'antictt',
@@ -23840,6 +23843,47 @@ async function iniciar() {
             }).catch(() => {});
           }
         }
+        // Anti-raid opcional: cinco entradas distintas em dez segundos
+        // fecham o grupo para mensagens. Não expulsa ninguém; o admin reabre.
+        if (cfg.antiraid) {
+          const agoraRaid = Date.now();
+          const idsBotRaid = [sock.user?.id, sock.user?.lid].filter(Boolean);
+          const entradasValidas = [];
+          for (const p of participants || []) {
+            const jid = jidDoParticipante(p);
+            const jids = jidsDoParticipante(p);
+            if (!jid || paraRemover.some((removido) => jids.some((j) => mesmoJid(j, removido)))) continue;
+            if (jids.some((j) => idsBotRaid.some((idBot) => mesmoJid(j, idBot)))) continue;
+            if (await motivoProtegidoParticipante(sock, p)) continue;
+            entradasValidas.push(numeroRealSync(...jids) || jid);
+          }
+          const historicoAnteriorRaid = historicoEntradasAntiRaid.get(id) || new Map();
+          const resultadoRaid = registrarEntradasAntiRaid(historicoAnteriorRaid, entradasValidas, agoraRaid);
+          if (!historicoEntradasAntiRaid.has(id) && historicoEntradasAntiRaid.size >= 500) {
+            historicoEntradasAntiRaid.delete(historicoEntradasAntiRaid.keys().next().value);
+          }
+          historicoEntradasAntiRaid.set(id, resultadoRaid.historico);
+          const ultimoFechamento = ultimoFechamentoAntiRaid.get(id) || 0;
+          if (resultadoRaid.disparou && agoraRaid - ultimoFechamento >= 60_000) {
+            if (!ultimoFechamentoAntiRaid.has(id) && ultimoFechamentoAntiRaid.size >= 500) {
+              ultimoFechamentoAntiRaid.delete(ultimoFechamentoAntiRaid.keys().next().value);
+            }
+            ultimoFechamentoAntiRaid.set(id, agoraRaid);
+            try {
+              await sock.groupSettingUpdate(id, 'announcement');
+              await sock.sendMessage(id, {
+                text: `🚨 *Anti-raid acionado:* entraram 5 ou mais pessoas em 10 segundos. Fechei o grupo para mensagens; ninguém foi expulso automaticamente. Um admin pode reabrir com ${PREFIXO}abrirgp.`,
+              }).catch(() => {});
+            } catch {
+              await sock.sendMessage(id, {
+                text: '🚨 *Anti-raid detectou entradas em massa* (5 ou mais em 10 segundos), mas não consegui fechar o grupo. Preciso ser admin para aplicar o bloqueio; revisem o grupo e os convites.',
+              }).catch(() => {});
+            }
+          }
+        } else {
+          historicoEntradasAntiRaid.delete(id);
+          ultimoFechamentoAntiRaid.delete(id);
+        }
         // Saudação especial quando o dono ou uma subdona entra no grupo.
         const protegidos = new Set();
         for (const p of participants) {
@@ -27437,14 +27481,14 @@ async function iniciar() {
       if (['on', '1', 'ligar', 'ativar'].includes(v)) {
         cfg[chave] = true;
         salvarConfig();
-        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
         await atualizarPainelAdminSeClicado();
         return;
       }
       if (['off', '0', 'desligar', 'desativar'].includes(v)) {
         cfg[chave] = false;
         salvarConfig();
-        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
         await atualizarPainelAdminSeClicado();
         return;
       }
@@ -36795,6 +36839,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await toggleGrupo('antispam', 'Anti-spam', 'antispam');
         return;
       }
+      if (comando === 'antiraid') {
+        if (!(await exigeAdminGrupo())) return;
+        await toggleGrupo('antiraid', 'Anti-raid (5 entradas em 10s)', 'antiraid');
+        return;
+      }
       if (comando === 'antitrava') {
         if (!(await exigeAdminGrupo())) return;
         await toggleGrupo('antitrava', 'Anti-trava', 'antitrava');
@@ -36988,6 +37037,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `🤬 Anti-palavrão: ${sim(g.antipalavrao)}\n` +
             `🕵️ Anti-delete: ${sim(g.antidelete)}\n` +
             `🚫 Anti-spam: ${sim(g.antispam)}\n` +
+            `🚨 Anti-raid (5 entradas/10s): ${sim(g.antiraid)}\n` +
             `🧱 Anti-trava: ${sim(g.antitrava)}\n` +
             `🛡️ Anti-roubo do grupo: ${sim(g.antiroubo)}\n` +
             `🎬 Anti-vídeo: ${sim(g.antivideo)}\n` +

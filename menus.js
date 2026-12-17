@@ -157,6 +157,7 @@ export const CONTROLES_MENU_ADMIN = [
   { id: 'antilinkgp', campo: 'antilinkgp', comando: 'antilinkgp', nome: 'Anti-link GP', emoji: '👥' },
   { id: 'antifake', campo: 'antifake', comando: 'antifake', nome: 'Anti-fake', emoji: '🌎' },
   { id: 'antiroubo', campo: 'antiroubo', comando: 'antiroubo', nome: 'Anti-roubo', emoji: '🛡️' },
+  { id: 'antiraid', campo: 'antiraid', comando: 'antiraid', nome: 'Anti-raid', emoji: '🚨' },
   { id: 'anticatalogo', campo: 'anticatalogo', comando: 'anticatalogo', nome: 'Anti-catálogo', emoji: '🛍️' },
   { id: 'antiloc', campo: 'antiloc', comando: 'antiloc', nome: 'Anti-localização', emoji: '📍' },
   { id: 'antistatus', campo: 'antistatus', comando: 'antistatus', nome: 'Anti-status', emoji: '📢' },
@@ -179,7 +180,7 @@ export const CONTROLES_MENU_ADMIN = [
   { id: 'soadm', campo: 'soAdm', comando: 'soadm', nome: 'Modo só admin', emoji: '🛡️' },
 ];
 
-const TAMANHO_PAGINA_MENU_ADMIN = 7;
+const TAMANHO_PAGINA_MENU_ADMIN = 6;
 
 // Dados puros para o painel: o index.js usa somente os IDs gerados abaixo e
 // roteia cada clique para o comando existente, que revalida as permissões.
@@ -190,7 +191,9 @@ export function construirPaginaMenuAdmin(configGrupo = {}, pagina = 1) {
   const controles = CONTROLES_MENU_ADMIN.slice(inicio, inicio + TAMANHO_PAGINA_MENU_ADMIN);
   const itens = controles.map((controle) => {
     const ativo = controle.ativo ? controle.ativo(configGrupo) : Boolean(configGrupo[controle.campo]);
-    const descricao = controle.limite && ativo
+    const descricao = controle.id === 'antiraid'
+      ? ativo ? 'Ativo; fecha se 5 entrarem em 10s' : 'Desligado; fecha se 5 entrarem em 10s'
+      : controle.limite && ativo
       ? `Ativo (${configGrupo.limiteCaracteres}); toque para desligar`
       : controle.limite
         ? 'Desligado; ao ligar, define 500 caracteres'
@@ -575,6 +578,9 @@ export function textoMenuAdm(dono, prefixo = '!') {
       '┃',
       '┃ ⌁ !antispam on/off',
       '┃   ↳ Flood dá advertência; 3 = ban',
+      '┃',
+      '┃ ⌁ !antiraid on/off',
+      '┃   ↳ 5 entradas em 10s fecham o grupo para mensagens; sem ban automático',
       '┃',
       '┃ ⌁ !antitrava on/off',
       '┃   ↳ Bane trava de texto, figurinha, documento, mídia gigante, contato e menção em massa',
