@@ -30,6 +30,24 @@ test('abre leilão em Gold com item, preço mínimo e prazo inicial', () => {
   assert.throws(() => abrir({ lanceInicial: 0 }), RangeError);
 });
 
+test('persiste tipo e ID do item exclusivo e mantém salas antigas como leilão de jogador', () => {
+  const exclusivo = abrir({ tipo: 'exclusive', itemId: 'chave-cofre' });
+  assert.equal(exclusivo.tipo, 'exclusive');
+  assert.equal(exclusivo.itemId, 'chave-cofre');
+  assert.equal(validarLeilaoGold(exclusivo), true);
+  assert.throws(() => abrir({ tipo: 'exclusive' }), /dados válidos/);
+
+  const jogador = abrir();
+  assert.throws(() => registrarLanceLeilaoGold(jogador, { jid: 'vendedor', valor: 100, agora: 2000 }), /não pode dar lance/);
+  const leilaoSants = abrir({ tipo: 'exclusive', itemId: 'chave-cofre' });
+  assert.doesNotThrow(() => registrarLanceLeilaoGold(leilaoSants, { jid: 'vendedor', valor: 100, agora: 2000 }));
+
+  const legado = abrir();
+  delete legado.tipo;
+  delete legado.itemId;
+  assert.equal(validarLeilaoGold(legado), true);
+});
+
 test('rejeita lance baixo, lance do vendedor e saldo fora do limite seguro de regras', () => {
   const leilao = abrir();
   assert.throws(() => registrarLanceLeilaoGold(leilao, { jid: 'a', valor: 99, agora: 2000 }), /pelo menos 100/);

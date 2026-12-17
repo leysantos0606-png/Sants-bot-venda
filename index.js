@@ -699,26 +699,45 @@ async function liquidarLeilaoGold(sock, grupo) {
   limparTimerLeilaoGold(grupo);
   let texto;
   if (resultado.lider && resultado.lance > 0) {
-    const vendedor = jogadorRpg(RPG, leilao.vendedor);
-    const saldoVendedor = Number(vendedor.gold || 0);
-    if (!Number.isSafeInteger(saldoVendedor) || !Number.isSafeInteger(saldoVendedor + resultado.lance)) {
-      const devolvido = reembolsarLanceLeilaoGold(leilao);
-      leilao.status = 'cancelled';
-      leilao.erroLiquidacao = 'saldo do anunciante fora do limite seguro';
-      leilao.lider = null;
-      leilao.lanceAtual = 0;
-      texto = `⚠️ O pagamento excederia o limite seguro de Gold. O leilão foi cancelado${devolvido ? ` e ${formatarGold(devolvido)} foram devolvidos ao maior lance` : ''}.`;
+    if (leilao.tipo === 'exclusive') {
+      const item = ITENS_LEILAO.find((candidato) => candidato.id === leilao.itemId);
+      const vencedor = jogadorRpg(RPG, resultado.lider);
+      const colecao = lojaAnomalia(vencedor).exclusivos;
+      if (!item || colecao.includes(leilao.itemId)) {
+        const devolvido = reembolsarLanceLeilaoGold(leilao);
+        leilao.status = 'cancelled';
+        leilao.erroLiquidacao = item ? 'vencedor já possui o item exclusivo' : 'item exclusivo não encontrado';
+        leilao.lider = null;
+        leilao.lanceAtual = 0;
+        texto = `⚠️ O leilão exclusivo foi cancelado${devolvido ? ` e ${formatarGold(devolvido)} Gold foram devolvidos ao maior lance` : ''}; o item não pôde ser entregue.`;
+      } else {
+        colecao.push(item.id);
+        leilao.vencedor = resultado.lider;
+        leilao.lanceVencedor = resultado.lance;
+        texto = `🔨🏆 *ITEM EXCLUSIVO VENDIDO!* @${resultado.lider.split('@')[0]} venceu *${item.nome}* por *${formatarGold(resultado.lance)} Gold* e recebeu o item automaticamente na coleção da Sants. O lance vencedor foi consumido pelo leilão.`;
+      }
     } else {
-      vendedor.gold = saldoVendedor + resultado.lance;
-      leilao.vencedor = resultado.lider;
-      leilao.lanceVencedor = resultado.lance;
-      texto = `🔨 *VENDIDO!* @${resultado.lider.split('@')[0]} venceu o leilão de *${leilao.item}* com *${formatarGold(resultado.lance)} Gold*. @${leilao.vendedor.split('@')[0]} recebeu o pagamento. A entrega do item é combinada com quem anunciou.`;
+      const vendedor = jogadorRpg(RPG, leilao.vendedor);
+      const saldoVendedor = Number(vendedor.gold || 0);
+      if (!Number.isSafeInteger(saldoVendedor) || !Number.isSafeInteger(saldoVendedor + resultado.lance)) {
+        const devolvido = reembolsarLanceLeilaoGold(leilao);
+        leilao.status = 'cancelled';
+        leilao.erroLiquidacao = 'saldo do anunciante fora do limite seguro';
+        leilao.lider = null;
+        leilao.lanceAtual = 0;
+        texto = `⚠️ O pagamento excederia o limite seguro de Gold. O leilão foi cancelado${devolvido ? ` e ${formatarGold(devolvido)} foram devolvidos ao maior lance` : ''}.`;
+      } else {
+        vendedor.gold = saldoVendedor + resultado.lance;
+        leilao.vencedor = resultado.lider;
+        leilao.lanceVencedor = resultado.lance;
+        texto = `🔨 *VENDIDO!* @${resultado.lider.split('@')[0]} venceu o leilão de *${leilao.item}* com *${formatarGold(resultado.lance)} Gold*. @${leilao.vendedor.split('@')[0]} recebeu o pagamento. A entrega do item é combinada com quem anunciou.`;
+      }
     }
   } else {
     texto = `🔨 O prazo acabou e ninguém deu lance em *${leilao.item}*. O leilão foi encerrado sem venda.`;
   }
   salvarRpgAgora();
-  sock.sendMessage(grupo, { text: texto, mentions: [resultado.lider, leilao.vendedor].filter(Boolean) }).catch(() => {});
+  sock.sendMessage(grupo, { text: texto, mentions: [resultado.lider, ...(leilao.tipo === 'exclusive' ? [] : [leilao.vendedor])].filter(Boolean) }).catch(() => {});
   return true;
 }
 function agendarFechamentoLeilaoGold(sock, grupo) {
@@ -32060,16 +32079,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               await responder([
                 '🔨 *ITENS EXCLUSIVOS DO LEILÃO* ✨',
                 'Não vendem em loja nenhuma — só aparecem no #leilao!',
+                `Para leiloar em Gold, use ${PREFIXO}leilao exclusivo <id>. Sem ID, a Sants escolhe um item aleatório.`,
                 '',
-                ...ITENS_LEILAO.map((i) => `${meus.includes(i.id) ? '✅' : '⬜'} *${i.nome}* (${i.raridade}, vale ~${formatarMoedas(i.preco)})\n   ↳ ${i.desc.replace('EXCLUSIVO DO LEILÃO: ', '')}`),
+                ...ITENS_LEILAO.map((i) => `${meus.includes(i.id) ? '✅' : '⬜'} *${i.nome}* — ID: \`${i.id}\` (${i.raridade})\n   ↳ Lance inicial: ${formatarGold(Math.floor(i.preco / 100))} Gold · ${i.desc.replace('EXCLUSIVO DO LEILÃO: ', '')}`),
               ].join('\n'));
               return;
             }
-            if (['ajuda', 'abrir', 'lance', 'status', 'cancelar'].includes(argJ)) {
-              const ajudaGold = `🔨 *LEILÃO ENTRE JOGADORES — Gold*\n• ${PREFIXO}leilao abrir <Gold inicial> <item> — anuncia um item no grupo. Ex.: ${PREFIXO}leilao abrir 500 espada lendária\n• ${PREFIXO}leilao lance <Gold> — dá um lance maior; o maior leva\n• ${PREFIXO}leilao status — confere item, líder e tempo\n• ${PREFIXO}leilao cancelar — quem anunciou cancela e devolve o lance reservado\nLances em Gold ficam reservados: se alguém cobrir, o anterior é devolvido. O leilão começa com ${LEILAO_GOLD_DURACAO_INICIAL_MS / 1000}s; lance perto do fim prorroga ${LEILAO_GOLD_PRORROGACAO_MS / 1000}s. A entrega do item é combinada com quem anunciou. O leilão semanal antigo não muda e continua usando moedas.`;
+            if (['ajuda', 'abrir', 'exclusivo', 'lance', 'status', 'cancelar'].includes(argJ)) {
+              const ajudaGold = `🔨 *LEILÃO EM GOLD*\n• ${PREFIXO}leilao itens — catálogo de itens exclusivos da Sants\n• ${PREFIXO}leilao exclusivo [id] — leiloa um item exclusivo; sem ID, sorteia um\n• ${PREFIXO}leilao abrir <Gold inicial> <item> — anuncia item próprio no grupo. Ex.: ${PREFIXO}leilao abrir 500 espada lendária\n• ${PREFIXO}leilao lance <Gold> — dá um lance maior; quem der mais leva\n• ${PREFIXO}leilao status — confere item, líder e tempo\n• ${PREFIXO}leilao cancelar — quem abriu pode cancelar e devolver o lance reservado\nLances em Gold ficam reservados: se alguém cobrir, o anterior é devolvido. Duração: ${LEILAO_GOLD_DURACAO_INICIAL_MS / 1000}s; lance perto do fim prorroga ${LEILAO_GOLD_PRORROGACAO_MS / 1000}s. Itens exclusivos são entregues automaticamente ao vencedor; o lance vencedor é consumido. Nos itens próprios, a entrega é combinada com quem anunciou. O leilão semanal antigo não muda e continua usando moedas.`;
               if (argJ === 'ajuda') { await responder(ajudaGold); return; }
               if (!ehGrupoMsg) { await responder(`🔨 Esse leilão funciona em grupo. Use ${PREFIXO}leilao abrir dentro do grupo.`); return; }
-              if (['abrir', 'lance'].includes(argJ) && CONFIG.modoGold === false) {
+              if (['abrir', 'exclusivo', 'lance'].includes(argJ) && CONFIG.modoGold === false) {
                 await responder('🌟 O Modo Gold está desligado pelo dono.');
                 return;
               }
@@ -32106,6 +32126,41 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 await responder(`🔨 *LEILÃO ABERTO!*\nItem: *${leilaoGold.item}*\nLance inicial: *${formatarGold(lanceInicial)} Gold* · duração: ${LEILAO_GOLD_DURACAO_INICIAL_MS / 1000}s.\nDê um lance com ${PREFIXO}leilao lance <Gold>. Quem anunciou entrega o item ao vencedor; o Gold do lance vencedor é pago automaticamente.`, { mentions: [remetente] });
                 return;
               }
+              if (argJ === 'exclusivo') {
+                if (leilaoPorChat.has(chatId)) {
+                  await responder('🔨 O leilão semanal da Sants já está acontecendo neste grupo; aguarde o fim antes de abrir outro.');
+                  return;
+                }
+                if (leilaoGold?.status === 'open') {
+                  await responder(`🔨 Já existe um leilão aberto neste grupo. Use ${PREFIXO}leilao status ou ${PREFIXO}leilao lance <Gold>.`);
+                  return;
+                }
+                const idItem = String(args[1] || '').toLowerCase();
+                const itemExclusivo = idItem
+                  ? ITENS_LEILAO.find((item) => item.id === idItem)
+                  : ITENS_LEILAO[crypto.randomInt(0, ITENS_LEILAO.length)];
+                if (!itemExclusivo) {
+                  await responder(`🔨 Não encontrei esse ID. Consulte ${PREFIXO}leilao itens e tente ${PREFIXO}leilao exclusivo <id>.`);
+                  return;
+                }
+                const lanceInicial = Math.max(1, Math.floor(itemExclusivo.preco / 100));
+                try {
+                  leilaoGold = criarLeilaoGold({
+                    id: crypto.randomUUID(), grupo: chatId, vendedor: remetente,
+                    item: itemExclusivo.nome, itemId: itemExclusivo.id, tipo: 'exclusive',
+                    lanceInicial, agora: Date.now(),
+                  });
+                } catch (erro) {
+                  await responder(`🔨 ${erro.message}`);
+                  return;
+                }
+                if (!eu.leilaoGoldRooms || typeof eu.leilaoGoldRooms !== 'object' || Array.isArray(eu.leilaoGoldRooms)) eu.leilaoGoldRooms = {};
+                eu.leilaoGoldRooms[chatId] = leilaoGold;
+                salvarRpgAgora();
+                agendarFechamentoLeilaoGold(sock, chatId);
+                await responder(`🔨 *LEILÃO DE ITEM EXCLUSIVO ABERTO!*\n${itemExclusivo.nome}\nLance inicial: *${formatarGold(lanceInicial)} Gold* · duração: ${LEILAO_GOLD_DURACAO_INICIAL_MS / 1000}s.\nUse ${PREFIXO}leilao lance <Gold>. O maior lance recebe o item automaticamente; o Gold vencedor é consumido pelo leilão. Quem já possui este item não pode dar lance nele.`, { mentions: [remetente] });
+                return;
+              }
               if (argJ === 'lance') {
                 if (!leilaoGold || leilaoGold.status !== 'open') {
                   await responder(`🔨 Não há leilão aberto neste grupo. Instruções: ${PREFIXO}leilao ajuda.`);
@@ -32113,6 +32168,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 }
                 if (Date.now() >= leilaoGold.terminaEm) {
                   await liquidarLeilaoGold(sock, chatId);
+                  return;
+                }
+                if (leilaoGold.tipo === 'exclusive' && lojaAnomalia(eu).exclusivos.includes(leilaoGold.itemId)) {
+                  await responder(`🔨 Você já possui este item exclusivo; não pode dar lance nele.`);
                   return;
                 }
                 const valorLance = valorArg(1);

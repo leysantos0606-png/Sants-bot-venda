@@ -885,13 +885,17 @@ export function textoMenuCassino(dono, prefixo = '!') {
       '┃ O bot sorteia uma bola a cada 7s e reconhece linhas, colunas e diagonais completas.',
       '┃ O pote é dividido entre vencedores simultâneos; cancelar a sala aberta devolve as apostas.',
     ]),
-    ...secaoMenu('🔨 𝐋𝐄𝐈𝐋Ã𝐎 𝐄𝐍𝐓𝐑𝐄 𝐉𝐎𝐆𝐀𝐃𝐎𝐑𝐄𝐒', [
+    ...secaoMenu('🔨 𝐋𝐄𝐈𝐋Ã𝐎 𝐄𝐌 𝐆𝐎𝐋𝐃', [
+      '┃ ⌁ !leilao itens — vê o catálogo de exclusivos e IDs',
+      '┃ ⌁ !leilao exclusivo [id] — abre exclusivo; sem ID, sorteia um',
+      '┃ O maior lance leva e recebe o item automaticamente; o Gold vencedor é consumido.',
+      '┃ Quem já tem o item não pode dar lance nele.',
       '┃ ⌁ !leilao abrir <Gold inicial> <item> — anuncia um item no grupo',
       '┃ ⌁ !leilao lance <Gold> — quem der o maior lance leva',
       '┃ ⌁ !leilao status / !leilao cancelar — ver ou cancelar o anúncio',
       '┃ O maior lance fica reservado; se alguém cobrir, o lance anterior volta.',
       '┃ 60s por leilão; lance nos 20s finais prorroga 20s. Entrega combinada com quem anunciou.',
-      '┃ Modo separado do leilão semanal da Sants, que continua usando moedas.',
+      '┃ O leilão semanal da Sants continua separado e usando moedas.',
     ]),
     ...secaoMenu('🎰 𝐑𝐎𝐋𝐄𝐓𝐀 𝐄 𝐀𝐏𝐎𝐒𝐓𝐀 𝐑Á𝐏𝐈𝐃𝐀', [
       '┃ ⌁ !cassino <Gold> [vermelho|preto|verde] — vermelho/preto 2x · verde 14x',

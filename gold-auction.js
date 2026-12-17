@@ -17,6 +17,8 @@ export function validarLeilaoGold(leilao) {
       || typeof leilao.vendedor !== 'string' || !leilao.vendedor
       || typeof leilao.item !== 'string' || !leilao.item.trim()
       || leilao.item.length > LEILAO_GOLD_MAX_ITEM_CHARS
+      || !['player', 'exclusive'].includes(leilao.tipo || 'player')
+      || ((leilao.tipo || 'player') === 'exclusive' && (typeof leilao.itemId !== 'string' || !leilao.itemId))
       || !['open', 'finished', 'cancelled'].includes(leilao.status)) {
     throw new TypeError('Dados inválidos do leilão em Gold.');
   }
@@ -43,12 +45,14 @@ export function validarLeilaoGold(leilao) {
   return true;
 }
 
-export function criarLeilaoGold({ id, grupo, vendedor, item, lanceInicial, agora = Date.now() }) {
+export function criarLeilaoGold({ id, grupo, vendedor, item, lanceInicial, agora = Date.now(), tipo = 'player', itemId = null }) {
   const titulo = String(item || '').trim();
   validarValor(lanceInicial);
   if (typeof id !== 'string' || !id || typeof grupo !== 'string' || !grupo
       || typeof vendedor !== 'string' || !vendedor || !titulo
       || titulo.length > LEILAO_GOLD_MAX_ITEM_CHARS
+      || !['player', 'exclusive'].includes(tipo)
+      || (tipo === 'exclusive' && (typeof itemId !== 'string' || !itemId))
       || !Number.isFinite(agora) || agora <= 0
       || !Number.isSafeInteger(agora + LEILAO_GOLD_DURACAO_INICIAL_MS)) {
     throw new TypeError(`Informe um item com até ${LEILAO_GOLD_MAX_ITEM_CHARS} caracteres e dados válidos para abrir o leilão.`);
@@ -58,6 +62,8 @@ export function criarLeilaoGold({ id, grupo, vendedor, item, lanceInicial, agora
     grupo,
     vendedor,
     item: titulo,
+    tipo,
+    itemId,
     lanceInicial,
     lanceAtual: 0,
     lider: null,
@@ -74,7 +80,9 @@ export function registrarLanceLeilaoGold(leilao, { jid, valor, agora = Date.now(
   if (!Number.isFinite(agora) || agora <= 0) throw new TypeError('Horário inválido para o lance.');
   if (agora >= leilao.terminaEm) throw new Error('O tempo do leilão acabou; o maior lance está sendo fechado.');
   if (typeof jid !== 'string' || !jid) throw new TypeError('Participante inválido.');
-  if (jid === leilao.vendedor) throw new Error('Quem anunciou o item não pode dar lance nele.');
+  if (jid === leilao.vendedor && (leilao.tipo || 'player') !== 'exclusive') {
+    throw new Error('Quem anunciou o item não pode dar lance nele.');
+  }
   validarValor(valor);
   const minimo = leilao.lider ? leilao.lanceAtual + 1 : leilao.lanceInicial;
   if (!Number.isSafeInteger(minimo) || valor < minimo) {
