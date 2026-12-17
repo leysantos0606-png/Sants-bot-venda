@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MENUS_CLICAVEIS, textoMenuCassino } from '../menus.js';
+import { ACOES_MENU_CLICAVEIS, MENUS_CLICAVEIS, textoMenuCassino } from '../menus.js';
 
 test('menu Cassino usa o prefixo configurado e só anuncia apostas em Gold', () => {
   const menu = textoMenuCassino('dono@s.whatsapp.net', '#');
@@ -45,4 +45,17 @@ test('menu Cassino está disponível no seletor de menus', () => {
   assert.equal(item.titulo, '🎰 Cassino');
   assert.match(item.descricao, /Bingo/);
   assert.match(item.descricao, /Mines, Plinko, Keno/);
+});
+
+test('submenus oferecem ações clicáveis dentro do limite de lista do WhatsApp', () => {
+  for (const [nome, menu] of Object.entries(ACOES_MENU_CLICAVEIS)) {
+    assert.ok(menu.itens.length > 0, `${nome} deve oferecer ações`);
+    assert.ok(menu.itens.length + 1 <= 10, `${nome} deve caber junto com a navegação`);
+    const ids = menu.itens.map((item) => item.id);
+    assert.equal(new Set(ids).size, ids.length, `${nome} não pode repetir IDs`);
+    for (const item of menu.itens) assert.ok(item.comando || item.resposta, `${item.id} precisa ter uma ação`);
+  }
+  assert.deepEqual(ACOES_MENU_CLICAVEIS.menucassino.itens.filter((item) => item.comando).map((item) => item.comando), ['gold']);
+  assert.ok(ACOES_MENU_CLICAVEIS.menujogos.itens.some((item) => item.comando === 'amongus'));
+  assert.ok(ACOES_MENU_CLICAVEIS.menuutilidades.itens.some((item) => item.resposta.includes('!clima')));
 });

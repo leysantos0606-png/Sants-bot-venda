@@ -49,10 +49,10 @@ function secaoMenu(titulo, linhas) {
 // ---------------------------------------------------------------------------
 export const MENUS_CLICAVEIS = [
   { secao: '👻 Jogar', itens: [
-    { comando: 'menuanomalia', titulo: '👻 Anomalia', descricao: 'Jogar, classes, loja, chefe e ranking' },
-    { comando: 'menujogos', titulo: '🕹️ Jogos', descricao: 'Among Us, Lobisomem, Uno e muito mais' },
-    { comando: 'menucassino', titulo: '🎰 Cassino', descricao: 'Aviator automático, Bingo, Tigrinho, Mines, Plinko, Keno e mais com Gold' },
-    { comando: 'menugold', titulo: '🌟 Gold', descricao: 'Loja dourada, câmbio e rankings' },
+    { comando: 'menuanomalia', titulo: '👻 Anomalia', descricao: 'Atalhos clicáveis para jogar, loja, missões e personagem' },
+    { comando: 'menujogos', titulo: '🕹️ Jogos', descricao: 'Toque para abrir Among Us, Lobisomem, Uno e outros jogos' },
+    { comando: 'menucassino', titulo: '🎰 Cassino', descricao: 'Aviator, Bingo, Mines, Plinko, Keno e outros na lista clicável; aposta só com Gold informado' },
+    { comando: 'menugold', titulo: '🌟 Gold', descricao: 'Atalhos clicáveis para saldo, diário, loja e rankings' },
     { comando: 'brincadeiras', titulo: '🎲 Brincadeiras', descricao: 'Rankings, medidores e diversão' },
   ] },
   { secao: '🏮 Grupo e família', itens: [
@@ -63,7 +63,7 @@ export const MENUS_CLICAVEIS = [
   { secao: '🧰 Ferramentas', itens: [
     { comando: 'menufigurinhas', titulo: '🖼️ Figurinhas', descricao: 'Tudo de figurinha' },
     { comando: 'menudownload', titulo: '⬇️ Downloads', descricao: 'Baixar TikTok, Instagram e YouTube' },
-    { comando: 'menuutilidades', titulo: '🧰 Utilidades', descricao: 'TTS, traduzir, clima, QR e edição' },
+    { comando: 'menuutilidades', titulo: '🧰 Utilidades', descricao: 'Toque para ver exemplos de clima, tradução, QR e mais' },
   ] },
   { secao: '👻 Sants', itens: [
     { comando: 'menu', titulo: '🏮 Menu principal', descricao: 'Voltar pro começo' },
@@ -71,6 +71,80 @@ export const MENUS_CLICAVEIS = [
     { comando: 'novidades', titulo: '✨ Novidades', descricao: 'O que chegou de novo na Sants' },
   ] },
 ];
+
+// Atalhos de um toque dentro dos submenus mais usados. As ações de cassino
+// apenas exibem como jogar; nunca iniciam uma aposta sem valor informado.
+export const ACOES_MENU_CLICAVEIS = {
+  menucassino: {
+    titulo: '🎰 Escolher jogo',
+    corpo: 'Toca em um jogo para ver como começar. A Sants não aposta Gold sem você informar o valor. 👇',
+    itens: [
+      { id: 'casino_gold', titulo: '🌟 Meu Gold', descricao: 'Ver saldo', comando: 'gold' },
+      { id: 'casino_aviator', titulo: '✈️ Aviator', descricao: 'Ver uso e exemplo', resposta: '✈️ Para jogar, envie: !aviator <Gold> <alvo>. Exemplo: !aviator 1000 2,5. O saque é automático na meta.' },
+      { id: 'casino_slots', titulo: '🐯 Tigrinho e Slots', descricao: 'Ver comandos', resposta: '🐯 Tigrinho: !tigrinho <Gold>\n🎰 Slots: !slots <Gold>\nInforme o valor em Gold no comando para jogar.' },
+      { id: 'casino_minas', titulo: '💣 Mines', descricao: 'Ver uso e comandos', resposta: '💣 Comece com !minas <Gold> [3|5|8|12]. Depois escolha uma casa com !minas <1-25> ou saque com !minas sacar.' },
+      { id: 'casino_plinko', titulo: '🎯 Plinko', descricao: 'Ver comando', resposta: '🎯 Para jogar, envie: !plinko <Gold>.' },
+      { id: 'casino_keno', titulo: '🎱 Keno', descricao: 'Ver uso e exemplo', resposta: '🎱 Envie !keno <Gold> <5 números de 1 a 40>. Exemplo: !keno 1000 3,7,12,19,25.' },
+      { id: 'casino_bingo', titulo: '🎱 Bingo', descricao: 'Ver comandos da sala', resposta: '🎱 !bingo abrir <Gold> cria a sala; !bingo entrar compra uma cartela. Quem abriu inicia com !bingo iniciar. Precisa de pelo menos 2 jogadores.' },
+      { id: 'casino_leilao', titulo: '🔨 Leilão', descricao: 'Abrir exclusivos ou ver catálogo', resposta: '🔨 Veja os itens com !leilao itens. Para abrir um leilão exclusivo, use !leilao exclusivo [id]. O item é entregue ao vencedor; o lance vencedor é consumido.' },
+      { id: 'casino_roleta', titulo: '🎡 Roleta', descricao: 'Ver comando', resposta: '🎡 Para jogar, envie !roleta <Gold> [vermelho|preto|verde]. A aposta só acontece depois que você informar o valor.' },
+    ],
+  },
+  menujogos: {
+    titulo: '🎮 Escolher jogo',
+    corpo: 'Toca em um jogo para abrir a sala ou começar uma rodada. 👇',
+    itens: [
+      { id: 'jogos_amongus', titulo: '🚀 Among Us', descricao: 'Abrir sala no grupo', comando: 'amongus' },
+      { id: 'jogos_lobisomem', titulo: '🐺 Lobisomem', descricao: 'Abrir vila no grupo', comando: 'lobisomem' },
+      { id: 'jogos_uno', titulo: '🃏 Uno', descricao: 'Abrir mesa no grupo', comando: 'uno' },
+      { id: 'jogos_emoji', titulo: '🎬 Quiz de Emoji', descricao: 'Começar o quiz no grupo', comando: 'emoji' },
+      { id: 'jogos_anagrama', titulo: '🔤 Anagrama', descricao: 'Começar desafio de palavras', comando: 'anagrama' },
+      { id: 'jogos_memoria', titulo: '🧠 Memória', descricao: 'Começar jogo de memória', comando: 'memoria' },
+      { id: 'jogos_forca', titulo: '🪢 Forca', descricao: 'Começar uma partida', comando: 'forca' },
+      { id: 'jogos_dado', titulo: '🎲 Dado', descricao: 'Rolar um dado', comando: 'dado' },
+    ],
+  },
+  menuanomalia: {
+    titulo: '👻 Ações da Anomalia',
+    corpo: 'Toca para abrir uma atividade ou consultar sua anomalia. 👇',
+    itens: [
+      { id: 'anomalia_jogar', titulo: '🌀 Jogar Anomalia', descricao: 'Começar uma exploração', comando: 'anomalia' },
+      { id: 'anomalia_chefe', titulo: '👹 Enfrentar Chefe', descricao: 'Abrir uma batalha', comando: 'chefe' },
+      { id: 'anomalia_missoes', titulo: '📜 Missões', descricao: 'Ver missões disponíveis', comando: 'missoes' },
+      { id: 'anomalia_investigar', titulo: '🔦 Investigar', descricao: 'Ver investigação paranormal', comando: 'investigar' },
+      { id: 'anomalia_inventario', titulo: '🎒 Inventário', descricao: 'Ver seus itens', comando: 'inventario' },
+      { id: 'anomalia_loja', titulo: '🛒 Loja', descricao: 'Ver a loja da Anomalia', comando: 'lojaanomalia' },
+      { id: 'anomalia_classes', titulo: '✨ Classes', descricao: 'Ver classes disponíveis', comando: 'classes' },
+      { id: 'anomalia_status', titulo: '🧾 Personagem', descricao: 'Ver seus status de RPG', comando: 'statusrpg' },
+    ],
+  },
+  menugold: {
+    titulo: '🌟 Atalhos Gold',
+    corpo: 'Toca para consultar seu saldo, ganhar Gold ou abrir a loja. 👇',
+    itens: [
+      { id: 'gold_saldo', titulo: '💰 Meu saldo', descricao: 'Ver Gold e moedas', comando: 'saldo' },
+      { id: 'gold_diario', titulo: '🎁 Resgatar Gold diário', descricao: 'Reivindicar recompensa diária', comando: 'dailygold' },
+      { id: 'gold_ranking', titulo: '🏆 Ranking Gold', descricao: 'Ver os mais ricos', comando: 'rankgold' },
+      { id: 'gold_ganhar', titulo: '🪙 Como ganhar Gold', descricao: 'Ver formas de ganhar', comando: 'ganhargold' },
+      { id: 'gold_loja', titulo: '✨ Loja Gold', descricao: 'Ver itens à venda', comando: 'lojagold' },
+      { id: 'gold_eventos', titulo: '🎉 Eventos', descricao: 'Ver evento e premiação', comando: 'evento' },
+      { id: 'gold_cassino', titulo: '🎰 Cassino', descricao: 'Abrir jogos em Gold', comando: 'menucassino' },
+    ],
+  },
+  menuutilidades: {
+    titulo: '🧰 Escolher utilidade',
+    corpo: 'Toca numa opção para ver o formato do comando. 👇',
+    itens: [
+      { id: 'util_clima', titulo: '🌦️ Clima', descricao: 'Consultar uma cidade', resposta: '🌦️ Envie !clima <cidade>. Exemplo: !clima São Paulo.' },
+      { id: 'util_traduzir', titulo: '🌐 Traduzir', descricao: 'Traduzir um texto', resposta: '🌐 Envie !traduzir <idioma> <texto>. Exemplo: !traduzir en bom dia.' },
+      { id: 'util_qr', titulo: '🔳 QR Code', descricao: 'Gerar QR Code', resposta: '🔳 Envie !qr <texto ou link> para gerar um QR Code.' },
+      { id: 'util_calculadora', titulo: '🧮 Calculadora', descricao: 'Calcular uma expressão', resposta: '🧮 Envie !calculadora <conta>. Exemplo: !calculadora 12*8+5.' },
+      { id: 'util_tts', titulo: '🔊 Texto em áudio', descricao: 'Fazer a Sants falar', resposta: '🔊 Envie !tts <texto> e a Sants responde em áudio.' },
+      { id: 'util_ouvir', titulo: '🎙️ Transcrever áudio', descricao: 'Responder um áudio', resposta: '🎙️ Responda a um áudio com !ouvir para receber a transcrição.' },
+      { id: 'util_ocr', titulo: '📝 Ler imagem', descricao: 'Extrair texto de uma imagem', resposta: '📝 Responda a uma imagem com !ocr para tentar extrair o texto.' },
+    ],
+  },
+};
 
 // ---------------------------------------------------------------------------
 // Menu Anomalia — organizado no mesmo estilo dos outros menus.
