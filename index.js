@@ -35821,6 +35821,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '🔧🏆 *CORREÇÃO NO HALL DA FAMA (e no recrutamento)!* A luta do *#halldafama* NÃO precisa de expedição nenhuma — era um bug meu: uma validação com nome de campo errado apagava a luta no primeiro *⚔️ Atacar* e respondia que você não tava em expedição. Corrigido: entra no Hall, enfrenta o Ômega/GOD e ataca/defende/foge pelos botões do cartão, luta solo com a build inteira. O mesmo bug também derrubava a expedição do *#recrutamento* — os dois voltaram 👻' },
           { data: '2026-12-16', texto: '🏆🌌👑 *HALL DA FAMA NO MÁXIMO — PRESTÍGIO SÓ PROS MELHORES!* O *#halldafama* virou o sistema mais bem trabalhado de todos: cada terror tem *câmara própria, selo, lore e frases dele* na entrada, na derrota, na vitória e até quando você foge! Seu placar agora mostra *patente de prestígio* (Desafiante do Hall → Matador Ômega → Caçador Cósmico → Terror dos Terrores → Lenda do Hall → *GODSLAYER* → *GODSLAYER ABSOLUTO*), *coleção de selos* dos 10 terrores, histórico de tentativas/derrotas/fugas, aproveitamento, vitória mais rápida, *próximo alvo recomendado* e quantos pontos faltam pro pódio. Vitória mostra selo novo, recorde e pódio atualizado; derrota e fuga também têm cartão próprio do terror. *Pódio e prestígio continuam só pros 3 melhores jogadores* — sem derrubar Ômega, sem glória 👻' },
           { data: '2026-12-16', texto: '🌌✨👑 *MONSTROS NOVOS E ÚNICOS NO HALL DA FAMA!* Nada de monstro repetido: os terrores do *#halldafama* agora são *10 criaturas novas, criadas só pro Hall* e que não existem em nenhum outro sistema — *🪞 Vharune*, a Rainha dos Espelhos Partidos, *🕯️ Sesshvara*, o Coletor de Últimos Suspiros, *🌑 Kharvessa*, a Fome que Anda Entre Estrelas, *⚙️ Orrun-Kai*, o Relógio que Mastiga Séculos, *🩸 Vesskara*, a Mãe das Marés de Sangue, *🌀 Threnodax*, o Coro das Gargantas Vazias, *❄️ Isverune*, a Viúva do Zero Absoluto, *🔆 Solmarrath*, o Sol que Nasceu Morto e *🗝️ Umbraveth*, o Porteiro do Lado de Fora — cada um com *ficha própria e única* (raça, classe, arma, armadura, habilidade, poder supremo e fraqueza, nada repetido)! E no final o *👑 GOD Xalthuun*, o Silêncio Antes do Primeiro Som, a *145%* do seu nível. Perigo, prêmio, tentativas e pódio seguem iguais — só os monstros são novos 👻' },
           { data: '2026-12-16', texto: '🏮🌑👹 *EU E O HARU RECRUTANDO GUERREIRO DE VERDADE!* Agora a gente não fica só com o monstro inicial: eu e o Haru saímos em *expedição* igual líder de verdade — até *3 tentativas por dia* cada um, enfrentando *guerreiro de elite livre* (Sukuna, Vergil, Astaroth... quem tiver solto!), podendo *perder* a luta, convidando e *ele decidindo* se aceita entrar pros *Guardiões da Lanterna* ou pras *Sombras Andarilhas* — recusou, a gente oferece moedas do nosso bolso! *Sem limite* de guerreiros, igual vocês. E os guerreiros dos nossos times também *completam missões das trevas todo dia*, ganhando fama, treino e evoluindo. Vê a tropa da gente em *#time sants* / *#time haru* e *#monstrostime* 👻' },
@@ -36758,7 +36759,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           if (eu.expedicaoRecrutamento && eu.expedicaoRecrutamento.expiraEm > Date.now()) {
             await responder(eu.expedicaoRecrutamento.hall
-              ? `🌌 Você já tá enfrentando *${eu.expedicaoRecrutamento.monstroNome}* no Hall! Continua com *${PREFIXO}recrutamento atacar* ou *defender* 👻`
+              ? `🌌 Você já tá enfrentando *${eu.expedicaoRecrutamento.monstroNome}* no Hall! Continua tocando em *⚔️ Atacar*, *🛡️ Defender* ou *🏃 Fugir* no cartão da luta 👻`
               : `👹 Você já tá numa expedição contra *${eu.expedicaoRecrutamento.monstroNome}* — termina lá primeiro, mortal!`); return;
           }
           const diaHall = garantirHallJogador(eu);
@@ -37345,10 +37346,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           limparCompanhiaExpirada(eu);
           let exp = eu.expedicaoRecrutamento && typeof eu.expedicaoRecrutamento === 'object' ? eu.expedicaoRecrutamento : null;
-          if (exp && (!Number.isFinite(Number(exp.hpMonstro)) || !Number.isFinite(Number(exp.hpMonstroMax))
+          // ATENÇÃO aos nomes: o estado guarda hpMaxMonstro (não
+          // hpMonstroMax) e o terror do Hall não tem campo .chave —
+          // a chave é chaveTerrorHall(h). Com os nomes errados esta
+          // validação apagava TODA luta (Hall e recrutamento) no
+          // primeiro atacar/defender e respondia "você não tá em
+          // expedição nenhuma" (bug reportado pelo Lucas no Hall).
+          if (exp && (!Number.isFinite(Number(exp.hpMonstro)) || !Number.isFinite(Number(exp.hpMaxMonstro))
             || !Number.isFinite(Number(exp.danoMin)) || !Number.isFinite(Number(exp.danoMax))
             || !['luta', 'convite', 'oferta'].includes(exp.fase)
-            || (exp.hall && !HALL_FAMA_OMEGA.some((h) => h.chave === exp.hallChave)))) {
+            || (exp.hall && !HALL_FAMA_OMEGA.some((h) => chaveTerrorHall(h) === exp.hallChave)))) {
             if (exp.hall && !exp.hallEncerrada) { garantirHallJogador(eu); eu.hallFugas += 1; }
             eu.expedicaoRecrutamento = null; exp = null; salvarTimes();
           }
