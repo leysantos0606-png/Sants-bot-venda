@@ -14863,8 +14863,13 @@ function donoExclusivoAnomalia(item) {
 // objeto), então status/PvP/corrida leem classe/raça/pets/aura de verdade.
 // Na estreia (primeira vez que o NPC é criado), qualquer registro antigo
 // deles é ZERADO: começam igual player novo. Depois disso nunca reseta.
-const NPC_OCULTO_BLOCO_MS = 60 * 60 * 1000; // 1 bloco de jogo a cada ~1h
-const NPC_OCULTO_TETO_BLOCOS = 72; // catch-up máximo: 3 dias fora do ar
+// +30% de velocidade (pedido do Lucas, 16/12/2026): bloco de 1h virou
+// ~46min (60/1,3), mantendo os 65% de chance de sessão por bloco —
+// ~15,6 sessões/dia viram ~20,3. Prêmio por sessão não muda; os tetos
+// diários de dentro da sessão (daily, chefe do dia, ondas, trabalhos)
+// continuam valendo, então o ganho real fica um pouco abaixo dos 30%.
+const NPC_OCULTO_BLOCO_MS = Math.round(60 * 60 * 1000 / 1.3); // 1 bloco a cada ~46min
+const NPC_OCULTO_TETO_BLOCOS = 94; // catch-up máximo: ~3 dias fora do ar (94 × 46min)
 let timerNpcOculto = null;
 function idsNpcOculto(quem) {
   if (quem === 'haru') return [CONFIG.haru, CONFIG.haruLid].filter(Boolean);
@@ -15194,7 +15199,7 @@ function sessaoNpcOculto(jog, quem) {
   jog.manaAtual = Math.round(statsFim.manaMax * (0.8 + Math.random() * 0.2));
   jog.ultimoRegen = Date.now();
 }
-// Avança a progressão pelo tempo decorrido (blocos de ~1h, 65% de chance
+// Avança a progressão pelo tempo decorrido (blocos de ~46min, 65% de chance
 // de sessão por bloco — dorme, vigia, vive; a 1ª sessão é garantida pra
 // estreia sair do nível 1). Silencioso sempre. O resto do bloco é
 // preservado no ultimoTick: antes ele era descartado a cada avanço e o
