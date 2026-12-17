@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   AVIATOR_MAX_BET_GOLD,
   AVIATOR_MAX_MULTIPLIER,
+  AVIATOR_RTP,
   estadoAlvoAviator,
   estadoAviator,
   instanteResolucaoAviator,
@@ -13,8 +14,9 @@ import {
 } from '../aviator.js';
 
 test('sorteia crashes entre 1x e 100x com distribuição limitada', () => {
+  assert.equal(AVIATOR_RTP, 0.99);
   assert.equal(sortearCrashAviator(() => 0), 1);
-  assert.equal(sortearCrashAviator(() => 0.5), 1.94);
+  assert.equal(sortearCrashAviator(() => 0.5), 1.98);
   assert.equal(sortearCrashAviator(() => 0.999), AVIATOR_MAX_MULTIPLIER);
   assert.ok(sortearCrashAviator(() => 0.73) >= 1);
 });

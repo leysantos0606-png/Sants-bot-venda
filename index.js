@@ -144,6 +144,11 @@ import {
   MINAS_BOMBAS_VALIDAS, MINAS_MAX_ABERTURAS,
 } from './casino-games.js';
 import {
+  BINGO_INTERVALO_MS, BINGO_MAX_APOSTA_GOLD, BINGO_MAX_JOGADORES, BINGO_MIN_JOGADORES, BINGO_TOTAL_BOLAS,
+  calcularPremioBingo, criarSalaBingo, dividirPremioBingo, entrarSalaBingo,
+  iniciarSalaBingo, rotuloBolaBingo, sortearBolaBingo, textoCartelaBingo, validarSalaBingo,
+} from './bingo.js';
+import {
   CLASSES_RPG, DESAFIOS, LOJA_RPG, MISSOES_RPG, MONSTROS_RPG, PALAVRAS_FORCA, PROFISSOES_RPG, VERDADES, rolarClasseComPity, textoPityClasse, chanceMiticoNoRole, normalizarPityClasse, PITY_CLASSE,
   baixarImagemUrl, buscarAnime, buscarFutebol, buscarSerie, buscarWeb,
   calcularExpressao, carregarRpg, climaCidade, formatarMoedas,
@@ -158,6 +163,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(process.env.TMPDIR, { recursive: true });
 const aviatorGoldTimers = new WeakMap();
+const bingoTimers = new Map();
 // Chave da IA só no aparelho: .env local (não vai para o GitHub).
 carregarArquivoEnvIA(path.join(__dirname, '.env'));
 // Key de ativação: instalação nova só funciona com a senha no .env
@@ -513,6 +519,118 @@ function restaurarVoosAviatorGold(sock) {
   for (const [jid, jogador] of Object.entries(RPG || {})) {
     if (!jogador || typeof jogador !== 'object' || !jogador.aviatorGold) continue;
     liquidarOuAgendarAviatorPersistido(sock, jid, jogador, jogador.aviatorGold);
+  }
+}
+function salasBingoPersistidas() {
+  const porGrupo = new Map();
+  for (const jogador of Object.values(RPG || {})) {
+    const salas = jogador?.bingoGoldRooms;
+    if (!salas || typeof salas !== 'object' || Array.isArray(salas)) continue;
+    for (const [grupo, sala] of Object.entries(salas)) {
+      if (!sala || typeof sala !== 'object') continue;
+      const atual = porGrupo.get(grupo);
+      const ativa = sala.status === 'lobby' || sala.status === 'running';
+      const atualAtiva = atual && (atual.sala.status === 'lobby' || atual.sala.status === 'running');
+      if (!atual || (ativa && !atualAtiva)
+          || (ativa === atualAtiva && Number(sala.criadaEm || 0) >= Number(atual.sala.criadaEm || 0))) {
+        porGrupo.set(grupo, { sala, donoSala: jogador });
+      }
+    }
+  }
+  return porGrupo;
+}
+function buscarSalaBingo(grupo) {
+  return salasBingoPersistidas().get(grupo) || null;
+}
+function limparTimerBingo(grupo) {
+  const timer = bingoTimers.get(grupo);
+  if (timer) clearTimeout(timer);
+  bingoTimers.delete(grupo);
+}
+function reembolsarSalaBingo(sala) {
+  if (!sala || typeof sala !== 'object') return 0;
+  limparTimerBingo(sala.grupo || '');
+  const aposta = Number(sala.aposta);
+  let devolvido = 0;
+  if (Number.isSafeInteger(aposta) && aposta > 0 && aposta <= BINGO_MAX_APOSTA_GOLD) {
+    const jogadores = sala.jogadores && typeof sala.jogadores === 'object' ? Object.keys(sala.jogadores) : [];
+    if (jogadores.length <= BINGO_MAX_JOGADORES) {
+      for (const jid of jogadores) {
+        if (!jid) continue;
+        const jogador = jogadorRpg(RPG, jid);
+        jogador.gold = (jogador.gold || 0) + aposta;
+        devolvido += aposta;
+      }
+    }
+  }
+  sala.status = 'cancelled';
+  sala.proximoSorteioEm = null;
+  sala.canceladaEm = Date.now();
+  return devolvido;
+}
+function agendarSorteioBingo(sock, grupo) {
+  const encontrada = buscarSalaBingo(grupo);
+  if (!encontrada || encontrada.sala.status !== 'running') return;
+  const { sala } = encontrada;
+  limparTimerBingo(grupo);
+  const timer = setTimeout(() => {
+    bingoTimers.delete(grupo);
+    const atual = buscarSalaBingo(grupo);
+    if (!atual || atual.sala.id !== sala.id || atual.sala.status !== 'running') return;
+    let resultado;
+    try {
+      resultado = sortearBolaBingo(atual.sala, (max) => crypto.randomInt(0, max), Date.now());
+    } catch (erro) {
+      reembolsarSalaBingo(atual.sala);
+      salvarRpgAgora();
+      sock.sendMessage(grupo, { text: `⚠️ O Bingo foi cancelado por um erro de estado. As apostas válidas foram devolvidas. (${String(erro?.message || erro).slice(0, 120)})` }).catch(() => {});
+      return;
+    }
+    if (resultado.vencedores.length) {
+      const premio = calcularPremioBingo(atual.sala);
+      const partes = dividirPremioBingo(premio, resultado.vencedores);
+      for (const [jid, valor] of Object.entries(partes)) {
+        const jogador = jogadorRpg(RPG, jid);
+        jogador.gold = (jogador.gold || 0) + valor;
+        jogador.totalGoldGanho = (jogador.totalGoldGanho || 0) + valor;
+      }
+      atual.sala.premioTotal = premio;
+      atual.sala.premios = partes;
+      atual.sala.terminadaEm = Date.now();
+      salvarRpgAgora();
+      const vencedoresTexto = resultado.vencedores.map((jid) => `@${jid.split('@')[0]}: ${formatarGold(partes[jid])}`).join('\n');
+      sock.sendMessage(grupo, {
+        text: [`🎉 *BINGO! CARTELA COMPLETA!*`, `Última bola: *${rotuloBolaBingo(resultado.bola)}* · ${resultado.chamadas.length}/${BINGO_TOTAL_BOLAS}.`, `Prêmio total: *${formatarGold(premio)}* — dividido entre ${resultado.vencedores.length} vencedor(es):`, vencedoresTexto].join('\n'),
+        mentions: resultado.vencedores,
+      }).catch(() => {});
+      return;
+    }
+    if (atual.sala.status === 'cancelled') {
+      const devolvido = reembolsarSalaBingo(atual.sala);
+      salvarRpgAgora();
+      sock.sendMessage(grupo, { text: `🎱 As ${BINGO_TOTAL_BOLAS} bolas foram sorteadas sem uma cartela vencedora válida. Bingo encerrado; ${formatarGold(devolvido)} foram devolvidos aos participantes.` }).catch(() => {});
+      return;
+    }
+    salvarRpgAgora();
+    const bola = rotuloBolaBingo(resultado.bola);
+    sock.sendMessage(grupo, { text: `🎱 *BOLA ${resultado.chamadas.length}/${BINGO_TOTAL_BOLAS}: ${bola}*\nPróxima bola em ${BINGO_INTERVALO_MS / 1000} segundos. Use ${PREFIXO}bingo cartela para conferir sua cartela.` }).catch(() => {});
+    agendarSorteioBingo(sock, grupo);
+  }, Math.max(0, Number(sala.proximoSorteioEm) - Date.now()));
+  timer.unref?.();
+  bingoTimers.set(grupo, timer);
+}
+function restaurarBingos(sock) {
+  for (const [grupo, { sala }] of salasBingoPersistidas()) {
+    if (sala.status !== 'lobby' && sala.status !== 'running') continue;
+    try {
+      validarSalaBingo(sala);
+    } catch {
+      reembolsarSalaBingo(sala);
+      salvarRpgAgora();
+      sock.sendMessage(grupo, { text: '⚠️ Uma sala de Bingo salva estava inválida e foi cancelada; as apostas válidas foram devolvidas.' }).catch(() => {});
+      continue;
+    }
+    if (sala.status === 'running') agendarSorteioBingo(sock, grupo);
   }
 }
 // Progresso da missão diária. Era definido só dentro do bloco de comandos
@@ -23257,6 +23375,7 @@ async function iniciar() {
       agendarAvisosAluguel(sock);
       agendarEventosRpg(sock);
       restaurarVoosAviatorGold(sock);
+      restaurarBingos(sock);
       agendarLembretes(sock);
       preGerarImagensPets();
       agendarSaudadeMae(sock);
@@ -29730,7 +29849,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       const comandosExtras = [
         'carteira','saldo','meusaldo','dinheiro','grana','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','destaqueclasse','pity','minhasclasses','esquadrao','esquadrão','sombras','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
-        'menucassino','tigrinho','plinko','keno','minas','aviator',
+        'menucassino','tigrinho','plinko','keno','minas','aviator','bingo',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
@@ -30736,6 +30855,148 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
 
+        if (comando === 'bingo') {
+          const usoBingo = [`🎱 *BINGO DE GRUPO — Gold virtual*`, `• ${PREFIXO}bingo abrir <Gold> — abre a sala e compra sua cartela`, `• ${PREFIXO}bingo entrar — entra na sala aberta`, `• ${PREFIXO}bingo iniciar — quem abriu começa (mínimo 2 pessoas)`, `• ${PREFIXO}bingo cartela / status / sair / cancelar`, `O bot sorteia uma bola a cada 7s; completa uma linha, coluna ou diagonal para ganhar. O pote é dividido em caso de empate.`].join('\n');
+          if (CONFIG.modoGold === false) {
+            await responder('🌟 O Modo Gold está desligado pelo dono.');
+            return;
+          }
+          if (!String(chatId).endsWith('@g.us')) {
+            await responder(`🎱 O Bingo é coletivo e só pode ser jogado em grupo. Use ${PREFIXO}bingo abrir <Gold> em um grupo.`);
+            return;
+          }
+          const acaoBingo = String(args[0] || '').toLowerCase();
+          const encontradaBingo = buscarSalaBingo(chatId);
+          const salaBingo = encontradaBingo?.sala || null;
+          if (acaoBingo === 'abrir') {
+            if (salaBingo && (salaBingo.status === 'lobby' || salaBingo.status === 'running')) {
+              await responder(`🎱 Já existe um Bingo ${salaBingo.status === 'lobby' ? 'aguardando jogadores' : 'em andamento'} neste grupo. Use ${PREFIXO}bingo status.`);
+              return;
+            }
+            const aposta = valorArg(1);
+            if (!aposta || aposta === 'tudo' || aposta > BINGO_MAX_APOSTA_GOLD) {
+              await responder(`🎱 Use ${PREFIXO}bingo abrir <Gold>. Limite por pessoa: ${formatarGold(BINGO_MAX_APOSTA_GOLD)}.`);
+              return;
+            }
+            if (aposta > (eu.gold || 0)) {
+              await responder(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)}.`);
+              return;
+            }
+            const novaSala = criarSalaBingo({
+              id: crypto.randomUUID(),
+              host: remetente,
+              aposta,
+              aleatorioInt: (max) => crypto.randomInt(0, max),
+              agora: Date.now(),
+            });
+            novaSala.grupo = chatId;
+            if (!eu.bingoGoldRooms || typeof eu.bingoGoldRooms !== 'object' || Array.isArray(eu.bingoGoldRooms)) eu.bingoGoldRooms = {};
+            eu.gold = (eu.gold || 0) - aposta;
+            eu.bingoGoldRooms[chatId] = novaSala;
+            salvarRpgAgora();
+            await responder(`🎱 *SALA DE BINGO ABERTA!*\n@${remetente.split('@')[0]} já entrou e recebeu uma cartela. Entrada: ${formatarGold(aposta)} por pessoa · limite: ${BINGO_MAX_JOGADORES} jogadores.\nOutros entram com ${PREFIXO}bingo entrar. Com pelo menos ${BINGO_MIN_JOGADORES} pessoas, quem abriu inicia com ${PREFIXO}bingo iniciar. Use ${PREFIXO}bingo cartela para ver seus números. Para cancelar antes do início, quem abriu usa ${PREFIXO}bingo cancelar.`, { mentions: [remetente] });
+            return;
+          }
+          if (!salaBingo) {
+            await responder(`🎱 Não há sala de Bingo neste grupo. Abra uma com ${PREFIXO}bingo abrir <Gold>.\n\n${usoBingo}`);
+            return;
+          }
+          if (acaoBingo === 'entrar') {
+            if (salaBingo.status !== 'lobby') {
+              await responder('🎱 As entradas fecharam: o sorteio já começou ou a partida terminou.');
+              return;
+            }
+            if (Object.prototype.hasOwnProperty.call(salaBingo.jogadores, remetente)) {
+              await responder(`🎱 Você já tem uma cartela nesta sala. Use ${PREFIXO}bingo cartela.`);
+              return;
+            }
+            if ((eu.gold || 0) < salaBingo.aposta) {
+              await responder(`🌟 Você precisa de ${formatarGold(salaBingo.aposta)} para entrar; seu saldo é ${formatarGold(eu.gold || 0)}.`);
+              return;
+            }
+            try {
+              entrarSalaBingo(salaBingo, remetente, (max) => crypto.randomInt(0, max));
+            } catch (erro) {
+              await responder(`🎱 ${erro.message}`);
+              return;
+            }
+            eu.gold = (eu.gold || 0) - salaBingo.aposta;
+            salvarRpgAgora();
+            await responder(`🎱 @${remetente.split('@')[0]} entrou no Bingo! Cartelas: ${Object.keys(salaBingo.jogadores).length}/${BINGO_MAX_JOGADORES} · pote: ${formatarGold(calcularPremioBingo(salaBingo))}. Veja sua cartela com ${PREFIXO}bingo cartela.`, { mentions: [remetente] });
+            return;
+          }
+          if (acaoBingo === 'cartela') {
+            const jogadorBingo = salaBingo.jogadores?.[remetente];
+            if (!jogadorBingo) {
+              await responder(`🎱 Você não está nesta sala. ${salaBingo.status === 'lobby' ? `Entre com ${PREFIXO}bingo entrar.` : ''}`);
+              return;
+            }
+            await responder(`🎱 *SUA CARTELA — ${salaBingo.status === 'running' ? `${salaBingo.bolas.length}/${BINGO_TOTAL_BOLAS} bolas sorteadas` : salaBingo.status === 'finished' ? 'partida encerrada' : 'aguardando início'}*\n${textoCartelaBingo(jogadorBingo.cartela)}\nO centro é livre (★). A Sants marca automaticamente os números sorteados.`);
+            return;
+          }
+          if (acaoBingo === 'iniciar') {
+            try {
+              iniciarSalaBingo(salaBingo, remetente, Date.now());
+            } catch (erro) {
+              await responder(`🎱 ${erro.message}`);
+              return;
+            }
+            salvarRpgAgora();
+            agendarSorteioBingo(sock, chatId);
+            await responder(`🎱 *BINGO INICIADO!* Participantes: ${Object.keys(salaBingo.jogadores).length} · pote atual: ${formatarGold(calcularPremioBingo(salaBingo))}. A primeira bola sai em 7 segundos. Prêmio para linha, coluna ou diagonal completa; empate divide o pote.`);
+            return;
+          }
+          if (acaoBingo === 'sair') {
+            if (salaBingo.status !== 'lobby') {
+              await responder('🎱 Só dá para sair antes do início do sorteio.');
+              return;
+            }
+            if (remetente === salaBingo.host) {
+              await responder(`🎱 Quem abriu a sala não pode sair sozinho; use ${PREFIXO}bingo cancelar para devolver todas as entradas.`);
+              return;
+            }
+            if (!Object.prototype.hasOwnProperty.call(salaBingo.jogadores, remetente)) {
+              await responder('🎱 Você não está nesta sala.');
+              return;
+            }
+            delete salaBingo.jogadores[remetente];
+            eu.gold = (eu.gold || 0) + salaBingo.aposta;
+            salvarRpgAgora();
+            await responder(`🎱 Você saiu da sala; ${formatarGold(salaBingo.aposta)} foram devolvidos. Pote atual: ${formatarGold(calcularPremioBingo(salaBingo))}.`);
+            return;
+          }
+          if (acaoBingo === 'cancelar') {
+            if (salaBingo.status !== 'lobby' || remetente !== salaBingo.host) {
+              await responder('🎱 Só quem abriu pode cancelar, e apenas antes de começar o sorteio.');
+              return;
+            }
+            const participantes = Object.keys(salaBingo.jogadores);
+            const devolvido = reembolsarSalaBingo(salaBingo);
+            salvarRpgAgora();
+            await responder(`🎱 Sala cancelada. ${formatarGold(devolvido)} foram devolvidos aos ${participantes.length} participante(s).`, { mentions: participantes });
+            return;
+          }
+          if (acaoBingo === 'status') {
+            const participantes = Object.keys(salaBingo.jogadores);
+            const nomes = participantes.map((jid) => `@${jid.split('@')[0]}`).join(', ');
+            const pote = calcularPremioBingo(salaBingo);
+            if (salaBingo.status === 'lobby') {
+              await responder(`🎱 *BINGO — AGUARDANDO JOGADORES*\nEntrada: ${formatarGold(salaBingo.aposta)} · pote atual: ${formatarGold(pote)} · participantes ${participantes.length}/${BINGO_MAX_JOGADORES}.\n${nomes}\n${PREFIXO}bingo entrar para participar · quem abriu usa ${PREFIXO}bingo iniciar quando houver pelo menos ${BINGO_MIN_JOGADORES}.`, { mentions: participantes });
+            } else if (salaBingo.status === 'running') {
+              const bolas = salaBingo.bolas.slice(-12).map(rotuloBolaBingo).join(', ') || 'nenhuma ainda';
+              await responder(`🎱 *BINGO EM ANDAMENTO*\nBolas sorteadas: ${salaBingo.bolas.length}/${BINGO_TOTAL_BOLAS} · entrada: ${formatarGold(salaBingo.aposta)} · pote: ${formatarGold(pote)}.\nÚltimas bolas: ${bolas}\nParticipantes: ${nomes}`, { mentions: participantes });
+            } else if (salaBingo.status === 'finished') {
+              const ganhadores = (salaBingo.vencedores || []).map((jid) => `@${jid.split('@')[0]} (${formatarGold(salaBingo.premios?.[jid] || 0)})`).join(', ');
+              await responder(`🎉 *ÚLTIMO BINGO ENCERRADO*\nBolas sorteadas: ${salaBingo.bolas.length}/${BINGO_TOTAL_BOLAS} · prêmio total: ${formatarGold(salaBingo.premioTotal || pote)}.\nVencedor(es): ${ganhadores || '—'}`, { mentions: salaBingo.vencedores || [] });
+            } else {
+              await responder(`🎱 A última sala foi cancelada e as apostas válidas foram devolvidas. Abra outra com ${PREFIXO}bingo abrir <Gold>.`);
+            }
+            return;
+          }
+          await responder(usoBingo);
+          return;
+        }
+
         // ----- Sistema Gold -----
         if (comando === 'gold' || comando === 'saldogold') {
           const alvo = extrairAlvo(msg, partes) || remetente;
@@ -31066,7 +31327,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 eu.aviatorGold = novaPartidaAviator;
                 salvarRpgAgora();
                 const premioAlvo = premioAviator(apostaAviator, multiplicadorAlvo);
-                await responderGold(`✈️ *AVIATOR DECOLOU!*\nAposta: ${formatarGold(apostaAviator)} · meta automática: *${multiplicadorAlvo.toFixed(2)}x*.\nSe atingir a meta antes do crash, recebe ${formatarGold(premioAlvo)} (retorno bruto). Se o avião cair primeiro, perde a aposta. Use ${PREFIXO}aviator status para acompanhar.\n🪙 Gold virtual — retorno teórico aproximado do jogo: 97%.`);
+                await responderGold(`✈️ *AVIATOR DECOLOU!*\nAposta: ${formatarGold(apostaAviator)} · meta automática: *${multiplicadorAlvo.toFixed(2)}x*.\nSe atingir a meta antes do crash, recebe ${formatarGold(premioAlvo)} (retorno bruto). Se o avião cair primeiro, perde a aposta. Use ${PREFIXO}aviator status para acompanhar.\n🪙 Gold virtual — retorno teórico aproximado do jogo: 99%.`);
                 agendarAviator(novaPartidaAviator);
               }
             }
@@ -31198,7 +31459,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             '🎣 !pescar — peixes, moedas e chance de Gold (sem espera, 15/dia)',
             '⛏️ !minerar — minérios, moedas e chance de Gold',
             '🦹 !roubargold @pessoa — roubar Gold de alguém',
-            '🎰 !menucassino — Aviator automático, Tigrinho, Mines, Plinko, Keno e mais em Gold',
+            '🎰 !menucassino — Aviator automático, Bingo, Tigrinho, Mines, Plinko, Keno e mais em Gold',
             '💱 !trocargold — trocar moedas por Gold',
             '🏆 Top 3 da semana ganha Gold no !evento',
           ].join('\n'));
@@ -36082,7 +36343,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet').split(' '));
-        for (const reservadoCassino of ['menucassino', 'tigrinho', 'aviator', 'plinko', 'keno', 'minas']) reservados.add(reservadoCassino);
+        for (const reservadoCassino of ['menucassino', 'tigrinho', 'aviator', 'plinko', 'keno', 'minas', 'bingo']) reservados.add(reservadoCassino);
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;

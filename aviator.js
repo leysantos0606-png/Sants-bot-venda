@@ -2,16 +2,17 @@ export const AVIATOR_MAX_MULTIPLIER = 100;
 export const AVIATOR_MIN_TARGET_MULTIPLIER = 1.01;
 export const AVIATOR_MAX_BET_GOLD = 1_000_000_000_000;
 export const AVIATOR_GROWTH_PER_SECOND = 0.1;
+export const AVIATOR_RTP = 0.99;
 
 /**
- * Sorteia o multiplicador de crash com distribuição de retorno teórico de 97%,
+ * Sorteia o multiplicador de crash com distribuição de retorno teórico de 99%,
  * arredondada a centésimos e limitada a 100x. O aleatório deve estar em [0, 1).
  */
 export function sortearCrashAviator(aleatorio = Math.random) {
   const sorteio = Number(aleatorio());
   if (!Number.isFinite(sorteio)) throw new TypeError('O sorteio do Aviator precisa ser finito.');
   const r = Math.max(0, Math.min(1 - Number.EPSILON, sorteio));
-  const multiplicador = Math.floor((0.97 / (1 - r)) * 100) / 100;
+  const multiplicador = Math.floor((AVIATOR_RTP / (1 - r)) * 100) / 100;
   return Math.min(AVIATOR_MAX_MULTIPLIER, Math.max(1, multiplicador));
 }
 
