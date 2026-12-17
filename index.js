@@ -4645,6 +4645,25 @@ function pescarDia(jog) {
   jog.pescarDia.usados = Math.max(0, Math.min(LIMITE_PESCAR_DIA, Math.floor(Number(jog.pescarDia.usados) || 0)));
   return jog.pescarDia;
 }
+// Poção de Sangue (rebalanceada em 17/12/2026, pedido do Lucas): era
+// 20.000 moedas por +400 XP (50 moedas/XP — ninguém comprava, a Poção
+// de XP do inventário sai 7,5 moedas/XP). Agora são 15.000 por +1.500
+// XP = 10 moedas/XP: continua MAIS CARA por XP que a do inventário
+// (o premium é o atalho em lote, beber 1.500 de uma vez sem clicar
+// 15x), então não vira a rota barata de XP comprável. E tem teto de
+// 3/dia (máx. +4.500 XP/dia por 45.000 moedas) pra rico não converter
+// a carteira inteira em nível num dia só. Conta ao beber; vira a
+// meia-noite de SP e reiniciar nao devolve.
+const XP_POCAO_SANGUE = 1500;
+const LIMITE_POCAO_SANGUE_DIA = 3;
+function pocaoSangueDia(jog) {
+  const hoje = dataHojeAnomalia();
+  if (!jog.pocaoSangueDia || jog.pocaoSangueDia.dia !== hoje || !Number.isFinite(Number(jog.pocaoSangueDia.usados))) {
+    jog.pocaoSangueDia = { dia: hoje, usados: 0 };
+  }
+  jog.pocaoSangueDia.usados = Math.max(0, Math.min(LIMITE_POCAO_SANGUE_DIA, Math.floor(Number(jog.pocaoSangueDia.usados) || 0)));
+  return jog.pocaoSangueDia;
+}
 // Escala do chefe pelo nivel do jogador (Lucas nv40, 16/12/2026: chefe
 // de 117 HP "sem graca" e chefes absurdamente fracos). A tabela vai so
 // ate o nivel 13 e a escala linear antiga (+15% HP/+10% dano por nivel
@@ -14534,9 +14553,9 @@ const LOJA_ANOMALIA = [
   { id: 'machado', cat: 'Armas', nome: '🪓 Machado do Carrasco', preco: 100000, raridade: 'raro', desc: 'RARO: +20% de final bom no labirinto.', uso: 'passivo' },
   { id: 'espingarda', cat: 'Armas', nome: '🔫 Espingarda de Sal', preco: 175000, raridade: 'epico', desc: 'EXCLUSIVA (3+ escapes): a entidade nunca te rouba.', uso: 'passivo' },
   { id: 'pocao-sorte', cat: 'Poções', nome: '🧪 Poção de Sorte', preco: 30000, raridade: 'comum', desc: 'Bebe na hora: próxima anomalia 25% lendária.', uso: 'instantaneo' },
-  { id: 'pocao-cura', cat: 'Poções', nome: '💚 Poção de Cura Sombria', preco: 12000, raridade: 'comum', desc: 'Bebe na hora: restaura vida e mana.', uso: 'instantaneo' },
-  { id: 'pocao-sangue', cat: 'Poções', nome: '🩸 Poção de Sangue', preco: 20000, raridade: 'comum', desc: 'Bebe na hora: +400 XP.', uso: 'instantaneo' },
-  { id: 'agua', cat: 'Poções', nome: '🥛 Água de Amêndoa', preco: 12000, raridade: 'comum', desc: 'Bebe na hora: restaura vida/mana e +200 XP.', uso: 'instantaneo' },
+  { id: 'pocao-cura', cat: 'Poções', nome: '💚 Poção de Cura Sombria', preco: 8000, raridade: 'comum', desc: 'Bebe na hora: restaura TODA a vida e TODA a mana. É a restauração completa mais barata da loja — a Água de Amêndoa faz o mesmo e ainda dá +200 XP, mas custa 4.000 a mais.', uso: 'instantaneo' },
+  { id: 'pocao-sangue', cat: 'Poções', nome: '🩸 Poção de Sangue', preco: 15000, raridade: 'comum', desc: 'Bebe na hora: +1.500 XP de uma vez (10 moedas por XP). Atalho em lote — a Poção de XP do inventário sai mais barata por XP (7,5), mas é de 100 em 100. Limite de 3 por dia.', uso: 'instantaneo' },
+  { id: 'agua', cat: 'Poções', nome: '🥛 Água de Amêndoa', preco: 12000, raridade: 'comum', desc: 'Bebe na hora: restaura vida/mana e +200 XP. Cura completa com bônus — se for só pra encher HP/mana, a Poção de Cura Sombria sai 4.000 mais barata.', uso: 'instantaneo' },
   { id: 'chave', cat: 'Raras', nome: '🗝️ Chave do Nível', preco: 40000, raridade: 'incomum', desc: 'Usa na hora: sobe 1 nível dos Backrooms.', uso: 'instantaneo' },
   { id: 'passe', cat: 'Raras', nome: '🎫 Passe do Portal Dourado', preco: 200000, raridade: 'epico', desc: 'RARO: próxima anomalia é lendária garantida.', uso: 'consumivel' },
   { id: 'coroa', cat: 'Exclusivas', nome: '👑 Coroa da Anomalia', preco: 750000, raridade: 'lendario', desc: 'EXCLUSIVA (5+ escapes): prêmio de enigma dobrado, +10% de final bom no labirinto + título.', uso: 'passivo' },
@@ -14643,17 +14662,21 @@ function statusItemLojaClicavel(jog, item) {
     const qtd = loja.consumiveis[item.id] || 0;
     jaTem = qtd > 0;
     texto = qtd > 0 ? `🎒 guardado x${qtd}` : '';
+  } else if (item.id === 'pocao-sangue') {
+    texto = `🩸 hoje ${pocaoSangueDia(jog).usados}/${LIMITE_POCAO_SANGUE_DIA}`;
   }
   const requisito = item.origem === 'rpg'
     ? (item.nivelMin && nivelRpg(jog.xp || 0) < item.nivelMin ? `precisa de nível ${item.nivelMin}` : null)
     : requisitoLojaAnomalia(item, statsAnomalia(jog));
   const semMoedas = (jog.moedas || 0) < item.preco;
   const petsCheio = item.cat === 'Pets' && !jaTem && loja.pets.length >= limitePetsGuardados(jog);
-  const bloqueado = !!requisito || semMoedas || petsCheio || (item.origem === 'anomalia' && item.uso === 'passivo' && jaTem);
+  const sangueNoTeto = item.id === 'pocao-sangue' && pocaoSangueDia(jog).usados >= LIMITE_POCAO_SANGUE_DIA;
+  const bloqueado = !!requisito || semMoedas || petsCheio || sangueNoTeto || (item.origem === 'anomalia' && item.uso === 'passivo' && jaTem);
   const motivo = requisito ? `🔒 ${requisito}`
     : petsCheio ? `📦 pets cheio (${limitePetsGuardados(jog)}/${limitePetsGuardados(jog)})`
-      : semMoedas ? `🪙 faltam ${formatarMoedas(item.preco - (jog.moedas || 0))}`
-        : texto;
+      : sangueNoTeto ? `🩸 teto de hoje (${LIMITE_POCAO_SANGUE_DIA}/${LIMITE_POCAO_SANGUE_DIA}) — volta amanhã`
+        : semMoedas ? `🪙 faltam ${formatarMoedas(item.preco - (jog.moedas || 0))}`
+          : texto;
   return { texto, motivo, jaTem, podeComprar: !bloqueado };
 }
 async function enviarLojaAnomaliaClicavel(sock, chatId, msg, jog, args = [], donos = []) {
@@ -16002,11 +16025,15 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
     }
     if (topicos.chances || topicos.economia || geral) {
       const precosLoja = LOJA_ANOMALIA.map((i) => i.preco).filter(Boolean);
+      const pocaoCuraIA = LOJA_ANOMALIA.find((i) => i.id === 'pocao-cura');
+      const pocaoSangueIA = LOJA_ANOMALIA.find((i) => i.id === 'pocao-sangue');
+      const aguaIA = LOJA_ANOMALIA.find((i) => i.id === 'agua');
       linhas.push(`ECONOMIA E CHANCES REAIS (valores base, sem bônus de pet/classe/item; nunca invente outro número):\n`
         + `- ${PREFIXO}anomalia: sem cooldown, +30 XP base ao jogar. Lendária base 5% (bônus de pet/classe/item somam; Olho da Sorte/Poção de Sorte deixam a próxima com 25%, Passe do Portal Dourado garante). Encontro aleatório de chefe 8% (se ainda não lutou o chefe do dia). Passadas essas checagens, o sorteio é labirinto 25%, enigma 30%, cursed 25%, acontecimento 20% (percentuais condicionais, não absolutos). Acontecimento comum paga 150–400 moedas base. Enigma certo paga 2.500–10.000 moedas base. Drop: 30% base por anomalia (38% com Mini Sants em uso, 45% com Sombra Eterna); dentro do drop: 30% bolsa de moedas, 18% Gold, 13% consumível, 10% Poção de XP, 15% amuleto/arma da loja que ela não tem, 10% item drop-only ou pet (70% dessa faixa é equipamento drop-only, ou seja ~2,1% por anomalia no base), 4% aura. Além disso, a anomalia LENDÁRIA tem 35% de chance de dropar uma espada/equipamento drop-only que a pessoa ainda não tem (lendária base 5%, então ~+1,75% por anomalia; somando os dois caminhos, equipamento drop-only sai em ~3,85% por anomalia no base, ~1 a cada 26).\n`
         + `- Classes no ${PREFIXO}rolarclasse: comum 40%, incomum 30%, raro 15%, épico 10%, lendário 4%, mítico 1%, com pity igual Genshin (soft pity do rolê 74, mítico garantido no 90, épico+ garantido a cada 10, destaque 50/50 com ${PREFIXO}destaqueclasse e próximo mítico garantido se perder — teto 180 rolês pra classe escolhida; contadores em ${PREFIXO}pity) (1º rolê grátis uma única vez, depois 25.000 moedas; ${Object.keys(CLASSES_RPG).length} classes no total, lista em ${PREFIXO}classes). Raça ao nascer: Humano 40%, cada incomum 8%, cada rara 5%, cada épica 3%, cada lendária 1,5%, Dragão 1%; troca de raça é sorteada (${PREFIXO}trocarrera), 1ª grátis, depois 500.000 moedas. Pet shiny: 5% ao comprar (15% com Shiny Charm), efeito x1,5.\n`
         + `- Ganhar moedas/Gold: ${PREFIXO}daily 300–600 moedas base + bônus de sequência até +300 e +30 XP (fim de semana multiplica); ${PREFIXO}dailygold paga Gold com base multiplicada por 300, sequência e bônus de fim de semana; ${PREFIXO}trabalhar 10 turnos/dia, 5–10 ondas por turno; ${PREFIXO}pescar sem espera, ${LIMITE_PESCAR_DIA}/dia com prêmio decrescente (100%/60%/30%), ${PREFIXO}minerar a cada 45 min; ${PREFIXO}ondas 7 corridas/dia; ${PREFIXO}chefe 3 lutas/dia (prêmio 100%/50%/25%); chefe mundial 1x/semana/grupo. Câmbio: comprar Gold custa 10 moedas por Gold, vender Gold rende 8 moedas por Gold. Moedas NÃO são Gold: ${PREFIXO}menuanomalia é moedas, ${PREFIXO}menugold é Gold.\n`
-        + `- Preços: ${PREFIXO}lojaanomalia tem ${LOJA_ANOMALIA.length} itens de ${fmtMoedasIA(Math.min(...precosLoja))} a ${fmtMoedasIA(Math.max(...precosLoja))} (pets, amuletos, armas, poções, raras e exclusivos); auras de ${fmtMoedasIA(Math.min(...Object.values(AURAS).map((a) => a.preco)))} a ${fmtMoedasIA(Math.max(...Object.values(AURAS).map((a) => a.preco)))} em ${PREFIXO}auras; equipamento drop-only NÃO vende em loja, só cai de drop na anomalia.`);
+        + `- Preços: ${PREFIXO}lojaanomalia tem ${LOJA_ANOMALIA.length} itens de ${fmtMoedasIA(Math.min(...precosLoja))} a ${fmtMoedasIA(Math.max(...precosLoja))} (pets, amuletos, armas, poções, raras e exclusivos); auras de ${fmtMoedasIA(Math.min(...Object.values(AURAS).map((a) => a.preco)))} a ${fmtMoedasIA(Math.max(...Object.values(AURAS).map((a) => a.preco)))} em ${PREFIXO}auras; equipamento drop-only NÃO vende em loja, só cai de drop na anomalia.\n`
+        + `- Poções instantâneas da ${PREFIXO}lojaanomalia (compra e bebe na hora, NÃO guarda no inventário): ${pocaoCuraIA.nome} ${fmtMoedasIA(pocaoCuraIA.preco)} enche HP e mana — é a restauração completa mais barata; ${aguaIA.nome} ${fmtMoedasIA(aguaIA.preco)} enche HP/mana e dá +200 XP (só vale pelos 200 XP a mais, 4.000 moedas de diferença); ${pocaoSangueIA.nome} ${fmtMoedasIA(pocaoSangueIA.preco)} dá +${XP_POCAO_SANGUE.toLocaleString('pt-BR')} XP de uma vez (10 moedas por XP), com teto de ${LIMITE_POCAO_SANGUE_DIA} por dia. XP comprável mais barato continua sendo a Poção de XP do inventário (750 moedas, +100 XP = 7,5 moedas por XP, usa com ${PREFIXO}usar poção de xp) — a de Sangue é atalho em lote, não a rota barata.`);
     }
     if (topicos.comando) {
       const cmds = comandosMenuJogoIA(/jogo|jogos|among|uno|poker|buckshot/.test(t), t);
@@ -21078,7 +21105,7 @@ function fundirRegistrosRpg(principal, outro) {
   // na raspadinha) — o mesmo ressuscitar vale pra ela, so reportado.
   const contadoresDia = {
     trabalhosDia: ['usados'], batalhaPetDia: ['premios'],
-    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'], duplaDia: ['usados'], pescarDia: ['usados'], hallDia: ['tentativas', 'vitorias'], recrutamentoDia: ['usados', 'vitorias', 'ajudasVitoria'],
+    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'], duplaDia: ['usados'], pescarDia: ['usados'], pocaoSangueDia: ['usados'], hallDia: ['tentativas', 'vitorias'], recrutamentoDia: ['usados', 'vitorias', 'ajudasVitoria'],
   };
   const diaValido = (v) => v && typeof v === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(v.dia || '')) ? v : null;
   for (const [campo, numericos] of Object.entries(contadoresDia)) {
@@ -27548,13 +27575,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const listaC = itemC.cat === 'Pets' ? 'pets' : itemC.cat === 'Armas' ? 'armas' : itemC.cat === 'Amuletos' ? 'amuletos' : 'exclusivos';
         if (itemC.uso === 'passivo' && lojaC[listaC].includes(itemC.id)) { await responder(`🛒 Você já tem ${itemC.nome}!`); return; }
         if ((jogC.moedas || 0) < itemC.preco) { await responder(`🪙 Faltam moedas! ${itemC.nome} custa *${itemC.preco.toLocaleString('pt-BR')}* e você tem *${(jogC.moedas || 0).toLocaleString('pt-BR')}*.`); return; }
+        if (itemC.id === 'pocao-sangue' && pocaoSangueDia(jogC).usados >= LIMITE_POCAO_SANGUE_DIA) { await responder(`🩸 Você já bebeu *${LIMITE_POCAO_SANGUE_DIA} Poções de Sangue hoje* — é o teto do dia pra ela não virar torneira de XP. Nada foi cobrado; amanhã libera de novo 👻`); return; }
         if (itemC.cat === 'Pets' && lojaC.pets.length >= limitePetsGuardados(jogC)) { await responder(`📦 Seu armazenamento de pets tá cheio (${limitePetsGuardados(jogC)}/${limitePetsGuardados(jogC)})! Vende um no #mercado pra liberar lugar.${limitePetsGuardados(jogC) < 20 ? '\n🏠 Ou compra a *Casinha Ampliada da Matilha* aqui na loja e cabe 20!' : ''}`); return; }
         jogC.moedas -= itemC.preco;
         if (itemC.uso === 'consumivel') lojaC.consumiveis[itemC.id] = (lojaC.consumiveis[itemC.id] || 0) + 1;
         else if (itemC.uso === 'passivo') lojaC[listaC].push(itemC.id);
         else if (itemC.id === 'chave') { stC.nivelBR = Math.min(3, (stC.nivelBR || 0) + 1); }
         else if (itemC.id === 'pocao-cura' || itemC.id === 'agua') { jogC.hpAtual = null; jogC.manaAtual = null; if (itemC.id === 'agua') jogC.xp = (jogC.xp || 0) + 200; }
-        else if (itemC.id === 'pocao-sangue') { jogC.xp = (jogC.xp || 0) + 400; }
+        else if (itemC.id === 'pocao-sangue') { jogC.xp = (jogC.xp || 0) + XP_POCAO_SANGUE; pocaoSangueDia(jogC).usados++; }
         else if (itemC.id === 'pocao-sorte') { lojaC.consumiveis.olho = (lojaC.consumiveis.olho || 0) + 1; }
         let copiaC = null;
         if (itemC.unico) {
@@ -27594,8 +27622,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (!atC.includes(itemC.id) && atC.length < 3) atC.push(itemC.id);
           msgPetC = atC.includes(itemC.id) ? '\n🐾 Já tá em uso! O efeito vale a partir de agora.' : '\n📦 Guardado — você já tá usando 3 pets. Desativa um com #desativarpet e ativa esse com #ativarpet.';
         }
+        const msgEfeitoC = itemC.id === 'pocao-sangue' ? `🩸 *+${XP_POCAO_SANGUE.toLocaleString('pt-BR')} XP* na hora! Hoje: *${pocaoSangueDia(jogC).usados}/${LIMITE_POCAO_SANGUE_DIA}* Poções de Sangue.`
+          : itemC.id === 'pocao-cura' ? '💚 Vida e mana *cheias* de novo!'
+            : itemC.id === 'agua' ? '🥛 Vida e mana *cheias* e *+200 XP*!'
+              : '✨ Efeito aplicado na hora!';
         salvarRpg(CAMINHO_RPG, RPG);
-        await enviarBotoesEscolha(sock, chatId, msg, `🛒 *Comprado: ${itemC.nome}!*${veioShiny ? '\n✨✨ *PET SHINY!* ✨✨ Seu pet veio BRILHANTE igual Pokémon! Efeito 1.5x mais forte! Título: ✨ Shiny — ' + itemC.nome : ''}${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.cat === 'Pets' ? msgPetC : msgSlotC ? msgSlotC : itemC.uso === 'instantaneo' ? '✨ Efeito aplicado na hora!' : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`, [
+        await enviarBotoesEscolha(sock, chatId, msg, `🛒 *Comprado: ${itemC.nome}!*${veioShiny ? '\n✨✨ *PET SHINY!* ✨✨ Seu pet veio BRILHANTE igual Pokémon! Efeito 1.5x mais forte! Título: ✨ Shiny — ' + itemC.nome : ''}${copiaC ? `\n📀 Você pegou a *cópia #${copiaC}${itemC.limitado ? ` de ${itemC.limitado}` : itemC.unico ? ` de ${itemC.unico}` : ''}*!${copiaC === 1 ? ' 🥇 *PRIMEIRA CÓPIA DO MUNDO!* Ninguém mais vai ter a #1.' : ''}` : ''}\n${itemC.cat === 'Pets' ? msgPetC : msgSlotC ? msgSlotC : itemC.uso === 'instantaneo' ? msgEfeitoC : itemC.uso === 'consumivel' ? '🎒 Guardado — usa sozinho na próxima anomalia.' : '✨ Equipado — o efeito já tá valendo!'}`, [
           { rotulo: itemC.cat === 'Pets' ? '🐾 Meus pets' : '🎒 Inventário', descricao: itemC.cat === 'Pets' ? 'Ativar ou desativar pets' : 'Ver seus itens', comando: itemC.cat === 'Pets' ? 'inventario pets 1' : 'inventario categorias' },
           { rotulo: '🛒 Voltar pra loja', descricao: 'Continuar comprando', comando: 'lojaanomalia categorias' },
         ], { donos: [remetente, remetenteAlt], rodape: 'Toca pra continuar 👻' });
@@ -36314,6 +36346,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-17', texto: '💚🩸 *POÇÕES REBALANCEADAS!* A *Poção de Cura Sombria* caiu de 12.000 pra *8.000 moedas* — agora ela é a *restauração completa mais barata* da #lojaanomalia (enche HP e mana); a *Água de Amêndoa* continua 12.000 porque faz o mesmo *e ainda dá +200 XP*. E a *Poção de Sangue* finalmente vale o nome: era 20.000 moedas por só +400 XP, agora é *15.000 moedas por +1.500 XP* de uma vez (10 moedas por XP — a Poção de XP do inventário continua mais barata por XP, a de Sangue é o atalho em lote), com *teto de 3 por dia* pra não virar torneira de XP. Compra e bebe na hora, igual antes 👻' },
           { data: '2026-12-17', texto: '🔵🧪 *POÇÃO DE MANA MAIS FORTE!* A *Poção de Mana* da #loja (3.000 moedas) agora restaura *100 de mana ou 50% da mana máxima* — o maior dos dois (era 50 ou 30%)! Metade da barra de uma vez, proporcional em qualquer nível: quem tem 581 de mana máxima recupera *~291*, quem tem 802 recupera *~401*. Habilidade da classe ligada por bem mais rodadas sem precisar defender pra respirar 👻' },
           { data: '2026-12-17', texto: '🦇🩸👹 *CARMILLA SUGANDO MAIS DE MONSTRO E BOSS!* O *Banquete de Sangue* da Rainha Carmesim agora suga *20% a mais de cura* contra *monstro e boss*: ela bebe *96%* de todo o sangramento que o bicho sofre (era 80%) e dentro da *Expansão de Sangue* bebe *138%* do que escorre (era 115%)! Vale no *#chefe, #ondas, #masmorra, #dupla, recrutamento e Hall da Fama* — no *PvP/arena continua 80%/115%*, sem mexer no equilíbrio contra jogador. Sangue de monstro rende mais: ela se cura, a *Sede Crescente* sobe o ataque e a luta longa vira banquete 👻' },
           { data: '2026-12-17', texto: '🌌🐾👑 *PETS EVOLUINDO DE VERDADE!* Agora pet não só sobe de nível — ele *EVOLUI em 4 formas com nome próprio*, automático pelo XP de pet: *Forma Inicial* (nível 1) → *Forma Desperta* (nível 3, bônus de evolução *+10%*) → *Forma Suprema* (nível 6, *+25%*) → *Forma Final* (nível 10, *+45%*)! O bônus vale no *efeito passivo, no ataque junto, na habilidade de batalha, na esquiva, no #batalhapet e nos prêmios da anomalia* — e a absorção da Sombra Eterna sobe de *35%* pra *~43%* na Forma Final. Cada pet tem a evolução dele: a *Mini Sants* vira *Sants, a Dona da Anomalia*, a *Sombra Eterna* vira *o Eclipse Vivo*, o *Pochita* vira *o Herói do Inferno*, a *Kurama* vira *a Raposa Divina de Nove Caudas*... Pet que já tinha nível *acorda evoluído* — confere no *#meuspets* e vê a evolução completa de qualquer pet com *#evoluirpet <nome>* 👻' },
