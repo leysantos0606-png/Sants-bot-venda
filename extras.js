@@ -296,7 +296,7 @@ export function bonusHabilidadeClasse(jogador, tipo) {
 // +15% da mana máxima (mas a habilidade fica desligada na rodada da
 // defesa), descansando/fonte na masmorra e vencendo onda/sala devolvem
 // um pedaço, e fora de luta a mana volta inteira em ~30 min
-// (regenerarRpg). Poção de Mana restaura 50 ou 30% da máxima (o maior).
+// (regenerarRpg). Poção de Mana restaura 100 ou 50% da máxima (o maior).
 const PESOS_CUSTO_MANA = { dano: 0.38, esquiva: 0.70, reducao: 0.35, reflexao: 0.38, regen: 0.90, execucao: 0.20, sombras: 1.10, 'dominio-sombras': 0.18, plunder: 0.35, sangramento: 1.20, 'asas-negras': 0.20, 'asas-brancas': 0.06, 'furia-sangue': 0.05 };
 export function poderHabilidadeMana(jogador) {
   let poder = efeitosHabilidadeClasse(jogador)
@@ -869,7 +869,7 @@ export const PROFISSOES_RPG = {
 export const LOJA_RPG = {
   pocao: { nome: 'Poção de XP', emoji: '🧪', preco: 750, raridade: 'comum', descricao: '+100 XP ao usar', tipo: 'consumivel' },
   pecaovida: { nome: 'Poção de Vida', emoji: '❤️', preco: 600, raridade: 'comum', descricao: 'restaura 60 de HP', tipo: 'consumivel', cura: 60 },
-  pecaomana: { nome: 'Poção de Mana', emoji: '🔵', preco: 3000, raridade: 'comum', descricao: 'restaura 50 de mana ou 30% da mana máxima (o maior) — pra manter a habilidade da classe ligada na luta', tipo: 'consumivel', mana: 50 },
+  pecaomana: { nome: 'Poção de Mana', emoji: '🔵', preco: 3000, raridade: 'comum', descricao: 'restaura 100 de mana ou 50% da mana máxima (o maior) — pra manter a habilidade da classe ligada na luta', tipo: 'consumivel', mana: 100 },
   espadamadeira: { nome: 'Espada de Madeira', emoji: '🗡️', preco: 1500, raridade: 'comum', descricao: '+5 de ataque', tipo: 'arma', ataque: 5 },
   espadaferro: { nome: 'Espada de Ferro', emoji: '⚔️', preco: 4500, raridade: 'incomum', descricao: '+12 de ataque', tipo: 'arma', ataque: 12 },
   cajado: { nome: 'Cajado Fantasma', emoji: '🪄', preco: 5000, raridade: 'incomum', descricao: '+14 de ataque e +30 de mana', tipo: 'arma', ataque: 14, mana: 30 },
