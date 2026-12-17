@@ -51,7 +51,8 @@ export const MENUS_CLICAVEIS = [
   { secao: '👻 Jogar', itens: [
     { comando: 'menuanomalia', titulo: '👻 Anomalia', descricao: 'Jogar, classes, loja, chefe e ranking' },
     { comando: 'menujogos', titulo: '🕹️ Jogos', descricao: 'Among Us, Lobisomem, Uno e muito mais' },
-    { comando: 'menugold', titulo: '🌟 Gold', descricao: 'Loja dourada, câmbio, cassino e ranks' },
+    { comando: 'menucassino', titulo: '🎰 Cassino', descricao: 'Aviator, Tigrinho, slots e roleta com Gold' },
+    { comando: 'menugold', titulo: '🌟 Gold', descricao: 'Loja dourada, câmbio e rankings' },
     { comando: 'brincadeiras', titulo: '🎲 Brincadeiras', descricao: 'Rankings, medidores e diversão' },
   ] },
   { secao: '🏮 Grupo e família', itens: [
@@ -837,6 +838,41 @@ export function textoMenuDownload(dono, prefixo = '!') {
 // Menu RPG / economia.
 // ---------------------------------------------------------------------------
 
+export function textoMenuCassino(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('🎰 𝐂𝐀𝐒𝐒𝐈𝐍𝐎 𝐃𝐀 𝐒𝐀𝐍𝐓𝐒', dono),
+    ...secaoMenu('🌟 𝐆𝐎𝐋𝐃 𝐕𝐈𝐑𝐓𝐔𝐀𝐋', [
+      '┃ Todos os jogos abaixo apostam somente o Gold da sua carteira.',
+      '┃ Moedas não são debitadas nem convertidas automaticamente.',
+      '┃ ⌁ !gold — confira seu Gold · !saldo — confira toda a carteira',
+      '┃ Teto por aposta: 1.000.000.000.000 Gold.',
+      '┃ ⚠️ Gold e prêmios são virtuais; não têm valor em dinheiro real.',
+    ]),
+    ...secaoMenu('✈️ 𝐀𝐕𝐈𝐀𝐓𝐎𝐑 — 𝐒𝐀𝐐𝐔𝐄 𝐀𝐍𝐓𝐄𝐒 𝐃𝐎 𝐂𝐑𝐀𝐒𝐇', [
+      '┃ ⌁ !aviator <Gold> — inicia uma rodada',
+      '┃ ⌁ !aviator status — vê o multiplicador em tempo real',
+      '┃ ⌁ !aviator sacar — recebe o retorno bruto antes da queda',
+      '┃ O Gold apostado sai da carteira ao decolar; se o avião cair primeiro, a aposta é perdida.',
+      '┃ Crash aleatório de 1x a 100x · teto: 1.000.000.000.000 Gold.',
+    ]),
+    ...secaoMenu('🐯 𝐓𝐈𝐆𝐑𝐈𝐍𝐇𝐎 — 𝟑 𝐑𝐎𝐋𝐎𝐒', [
+      '┃ ⌁ !tigrinho <Gold> — gira os três símbolos',
+      '┃ 🐯🐯🐯 40x · 💎💎💎 20x · 7️⃣7️⃣7️⃣ 10x',
+      '┃ 🍀🍀🍀 7x · 🍒🍒🍒 4x · 🪙🪙🪙 2x',
+      '┃ Duplas também pagam: 🐯 4x · 💎 3x · 7️⃣ 2,5x · 🍀 2x · 🍒 1,5x · 🪙 1x.',
+      '┃ Os prêmios são brutos e já incluem a aposta. RTP teórico aproximado: 95,04%.',
+    ]),
+    ...secaoMenu('🎰 𝐎𝐔𝐓𝐑𝐎𝐒 𝐉𝐎𝐆𝐎𝐒', [
+      '┃ ⌁ !slots <Gold> — caça-níquel clássico da Sants',
+      '┃ ⌁ !cassino <Gold> [vermelho|preto|verde] — roleta · vermelho/preto 2x · verde 14x',
+      '┃ ⌁ !roleta <Gold> [vermelho|preto|verde] — atalho para a roleta',
+      '┃ ⌁ !apostargold <Gold> — aposta rápida: dobra ou triplica',
+      '┃ Sem cor, a roleta aposta no vermelho. Retorno teórico: 93,33%.',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
 export function textoMenuGold(dono, prefixo = '!') {
   return comPrefixo([
     ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐆𝐎𝐋𝐃', dono),
@@ -886,7 +922,8 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃ ⛏️ !comprargold picareta / 🎣 varapesca',
       '┃ ⚔️ !comprargold fichavinganca / 🍺 cachaca',
       '┃ 🏦 !comprargold passeassalto (máx. 2)',
-      '┃ 🎰 !cassino / !roleta / !apostargold',
+      '┃ 🎰 !menucassino — Aviator, Tigrinho, slots e roleta em Gold',
+      '┃ 🌟 !apostargold — aposta separada, somente em Gold',
       '┃ 💱 Troque moedas no câmbio da Sants',
     ]),
     ...secaoMenu('🪙 𝐄𝐂𝐎𝐍𝐎𝐌𝐈𝐀 𝐃𝐎 𝐆𝐑𝐔𝐏𝐎', [
@@ -906,10 +943,10 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃   ↳ Atalhos temáticos da economia Gold',
     ]),
     ...secaoMenu('🎮 𝐉𝐎𝐆𝐎𝐒 𝐄 𝐒𝐎𝐂𝐈𝐀𝐋', [
-      '┃ ⌁ !slots <aposta>',
-      '┃   ↳ Caça-níquel com moedas',
-      '┃ ⌁ !aviator <Gold>',
-      '┃   ↳ Multiplicador ao vivo: !aviator status / !aviator sacar',
+      '┃ ⌁ !slots <Gold>',
+      '┃   ↳ Caça-níquel com Gold',
+      '┃ ⌁ !menucassino',
+      '┃   ↳ Aviator, Tigrinho, slots e roleta apostando Gold',
       '┃ ⌁ !verdade / !desafio',
       '┃   ↳ Verdade ou desafio',
       '┃ ⌁ !velha @pessoa',

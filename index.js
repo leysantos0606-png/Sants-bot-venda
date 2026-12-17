@@ -64,6 +64,7 @@ import {
   assinaturaSants,
   textoMenuDownload,
   textoMenuFigurinhas,
+  textoMenuCassino,
   textoMenuGold,
   textoMenuUtilidades,
   textoMenuDono,
@@ -136,6 +137,7 @@ import {
 } from './downloads.js';
 import { pedidoMusicaNatural, rankearCandidatos } from './musica.js';
 import { AVIATOR_MAX_BET_GOLD, estadoAviator, premioAviator, sortearCrashAviator } from './aviator.js';
+import { TIGRINHO_MAX_BET_GOLD, sortearTigrinho } from './tigrinho.js';
 import {
   CLASSES_RPG, DESAFIOS, LOJA_RPG, MISSOES_RPG, MONSTROS_RPG, PALAVRAS_FORCA, PROFISSOES_RPG, VERDADES, rolarClasseComPity, textoPityClasse, chanceMiticoNoRole, normalizarPityClasse, PITY_CLASSE,
   baixarImagemUrl, buscarAnime, buscarFutebol, buscarSerie, buscarWeb,
@@ -28407,6 +28409,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
+      if (comando === 'menucassino') {
+        await responder(textoMenuCassino(CONFIG.dono, PREFIXO));
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
+        return;
+      }
       // #investigar — cacada fantasma estilo Phasmophobia: 3 evidencias.
       if (comando === 'investigar') {
         const jogIv = jogadorRpg(RPG, remetente);
@@ -29670,6 +29677,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       const comandosExtras = [
         'carteira','saldo','meusaldo','dinheiro','grana','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','destaqueclasse','pity','minhasclasses','esquadrao','esquadrão','sombras','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
+        'menucassino','tigrinho',
+        'aviator',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
@@ -30506,20 +30515,35 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(`${item.emoji} ${item.nome} usada: ${efeito}.`);
           return;
         }
-        if (comando === 'slots') {
-          const aposta = valorArg(0);
-          if (!aposta || aposta > eu.moedas) {
-            await responder('🎰 Use: !slots <aposta> (moedas da carteira).');
+        if (comando === 'slots' || comando === 'tigrinho') {
+          if (CONFIG.modoGold === false) {
+            await responder('🌟 O Modo Gold está desligado pelo dono.');
             return;
           }
-          eu.moedas -= aposta;
-          let { rolos, premio } = girarSlots(aposta);
-          if (!premio && eu.equipamentos.acessorio === 'amuleto' && Math.random() < 0.15) {
-            ({ rolos, premio } = girarSlots(aposta));
+          const aposta = valorArg(0);
+          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD || aposta > (eu.gold || 0)) {
+            await responder(`🎰 Use: ${PREFIXO}${comando} <Gold>. Limite: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}. Seu saldo: ${formatarGold(eu.gold || 0)}.`);
+            return;
           }
-          eu.moedas += premio;
+          eu.gold = (eu.gold || 0) - aposta;
+          const sorteioCassino = () => crypto.randomInt(0, 1_000_000) / 1_000_000;
+          let resultadoJogo;
+          if (comando === 'tigrinho') {
+            resultadoJogo = sortearTigrinho(aposta, sorteioCassino);
+          } else {
+            resultadoJogo = girarSlots(aposta, sorteioCassino);
+            if (!resultadoJogo.premio && eu.equipamentos?.acessorio === 'amuleto' && crypto.randomInt(0, 1_000) < 150) {
+              resultadoJogo = girarSlots(aposta, sorteioCassino);
+            }
+          }
+          eu.gold += resultadoJogo.premio;
           salvarRpgAgora();
-          await responder(`🎰 ${rolos.join(' | ')}\n${premio ? `🎉 Você ganhou ${formatarMoedas(premio)}!` : '😢 Não foi dessa vez.'} Carteira: ${formatarMoedas(eu.moedas)}.`);
+          if (comando === 'tigrinho') {
+            const lucro = resultadoJogo.premio - aposta;
+            await responder(`🐯 *TIGRINHO DA SANTS*\n${resultadoJogo.rolos.join('  |  ')}\nAposta: ${formatarGold(aposta)}${resultadoJogo.premio ? `\n🎉 ${resultadoJogo.combinacao === 'trinca' ? 'TRINCA' : 'DUPLA'} ${resultadoJogo.simbolo} · ${resultadoJogo.multiplicador}x\n💰 Prêmio bruto: ${formatarGold(resultadoJogo.premio)}${lucro > 0 ? ` (lucro líquido +${formatarGold(lucro)})` : lucro === 0 ? ' (aposta devolvida)' : ''}` : '\n😿 Sem combinação premiada — aposta perdida.'}\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
+          } else {
+            await responder(`🎰 ${resultadoJogo.rolos.join(' | ')}\n${resultadoJogo.premio ? `🎉 Você ganhou ${formatarGold(resultadoJogo.premio)}!` : '😢 Não foi dessa vez.'} Saldo: ${formatarGold(eu.gold)}.`);
+          }
           return;
         }
 
@@ -30962,7 +30986,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             '🎣 !pescar — peixes, moedas e chance de Gold (sem espera, 15/dia)',
             '⛏️ !minerar — minérios, moedas e chance de Gold',
             '🦹 !roubargold @pessoa — roubar Gold de alguém',
-            '🎰 !cassino / !roleta / !apostargold — apostar',
+            '🎰 !menucassino — Aviator, Tigrinho, slots e roleta em Gold',
             '💱 !trocargold — trocar moedas por Gold',
             '🏆 Top 3 da semana ganha Gold no !evento',
           ].join('\n'));
@@ -31166,37 +31190,46 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'cassino' || comando === 'roleta') {
+          if (comando === 'cassino' && !args[0]) {
+            await responder(textoMenuCassino(CONFIG.dono, PREFIXO));
+            return;
+          }
+          if (CONFIG.modoGold === false) {
+            await responder('🌟 O Modo Gold está desligado pelo dono.');
+            return;
+          }
           const aposta = valorArg(0);
           const corEscolhida = String(args[1] || '').toLowerCase();
-          if (!aposta || aposta === 'tudo' || aposta > eu.moedas) {
-            await responder('🎰 Use: !cassino <moedas> [vermelho|preto|verde]\nVermelho/preto paga 2x. Verde paga 14x.');
+          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD || aposta > (eu.gold || 0)
+              || (corEscolhida && !['vermelho', 'preto', 'verde'].includes(corEscolhida))) {
+            await responder(`🎰 Use: ${PREFIXO}cassino <Gold> [vermelho|preto|verde]\nVermelho/preto paga 2x. Verde paga 14x. Limite: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}. Saldo: ${formatarGold(eu.gold || 0)}.`);
             return;
           }
           const cor = ['vermelho', 'preto', 'verde'].includes(corEscolhida) ? corEscolhida : 'vermelho';
-          eu.moedas -= aposta;
-          const sorteio = Math.random();
-          const resultado = sorteio < 1 / 15 ? 'verde' : sorteio < 8 / 15 ? 'vermelho' : 'preto';
+          eu.gold = (eu.gold || 0) - aposta;
+          const sorteio = crypto.randomInt(0, 15);
+          const resultado = sorteio === 0 ? 'verde' : sorteio <= 7 ? 'vermelho' : 'preto';
           const emojiCor = resultado === 'verde' ? '🟢' : resultado === 'vermelho' ? '🔴' : '⚫';
           if (resultado === cor) {
             const premio = aposta * (cor === 'verde' ? 14 : 2);
-            eu.moedas += premio;
+            eu.gold += premio;
             eu.pontosSemana = (eu.pontosSemana || 0) + 2;
             salvarRpgAgora();
-            await responder(`🎰 Roleta da Sants: ${emojiCor} *${resultado}*!\n🎉 Você ganhou ${formatarMoedas(premio)}! Carteira: ${formatarMoedas(eu.moedas)}.`);
+            await responder(`🎰 Roleta da Sants: ${emojiCor} *${resultado}*!\n🎉 Prêmio bruto: ${formatarGold(premio)}.\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
           } else {
             salvarRpgAgora();
-            await responder(`🎰 Roleta da Sants: ${emojiCor} *${resultado}*.\n😢 Você perdeu ${formatarMoedas(aposta)}. Carteira: ${formatarMoedas(eu.moedas)}.`);
+            await responder(`🎰 Roleta da Sants: ${emojiCor} *${resultado}*.\n😢 Você perdeu ${formatarGold(aposta)}.\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
           }
           return;
         }
         if (comando === 'apostargold') {
           const aposta = valorArg(0);
-          if (!aposta || aposta === 'tudo' || (eu.gold || 0) < aposta) {
-            await responder('🌟 Use: !apostargold <quantidade>\n42% dobra, 3% triplica.');
+          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD || (eu.gold || 0) < aposta) {
+            await responder(`🌟 Use: ${PREFIXO}apostargold <Gold>. 42% dobra, 3% triplica. Teto: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}.`);
             return;
           }
           eu.gold -= aposta;
-          const sorteio = Math.random();
+          const sorteio = crypto.randomInt(0, 10_000) / 10_000;
           if (sorteio < 0.03) {
             eu.gold += aposta * 3;
             eu.pontosSemana = (eu.pontosSemana || 0) + 5;
@@ -35837,6 +35870,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet').split(' '));
+        for (const reservadoCassino of ['menucassino', 'tigrinho', 'aviator']) reservados.add(reservadoCassino);
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
