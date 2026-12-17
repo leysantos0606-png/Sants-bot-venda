@@ -136,8 +136,13 @@ import {
   validarLinkDownload,
 } from './downloads.js';
 import { pedidoMusicaNatural, rankearCandidatos } from './musica.js';
-import { AVIATOR_MAX_BET_GOLD, estadoAviator, premioAviator, sortearCrashAviator } from './aviator.js';
+import { AVIATOR_MAX_BET_GOLD, estadoAlvoAviator, instanteResolucaoAviator, premioAviator, sortearCrashAviator } from './aviator.js';
 import { TIGRINHO_MAX_BET_GOLD, sortearTigrinho } from './tigrinho.js';
+import {
+  abrirCasaMinas, criarPartidaMinas, multiplicadorMinas, premioMinas,
+  sortearKeno, sortearPlinko, validarPartidaMinas,
+  MINAS_BOMBAS_VALIDAS, MINAS_MAX_ABERTURAS,
+} from './casino-games.js';
 import {
   CLASSES_RPG, DESAFIOS, LOJA_RPG, MISSOES_RPG, MONSTROS_RPG, PALAVRAS_FORCA, PROFISSOES_RPG, VERDADES, rolarClasseComPity, textoPityClasse, chanceMiticoNoRole, normalizarPityClasse, PITY_CLASSE,
   baixarImagemUrl, buscarAnime, buscarFutebol, buscarSerie, buscarWeb,
@@ -463,6 +468,53 @@ function salvarRpgThrottled() {
 // um nome que não existia no escopo deles — ReferenceError que derrubava o bot
 // e apagava o labirinto da memória. Agora é global do módulo.
 const salvarRpgAgora = () => salvarRpg(CAMINHO_RPG, RPG);
+function limparTimerAviatorGold(jogador) {
+  const timer = aviatorGoldTimers.get(jogador);
+  if (timer) clearTimeout(timer);
+  aviatorGoldTimers.delete(jogador);
+}
+function liquidarOuAgendarAviatorPersistido(sock, jid, jogador, partida) {
+  limparTimerAviatorGold(jogador);
+  const atual = jogador?.aviatorGold;
+  if (!atual || atual.id !== partida.id) return;
+  const estado = estadoAlvoAviator(atual, Date.now());
+  if (!estado.valida) {
+    const aposta = Number(atual.aposta);
+    jogador.aviatorGold = null;
+    const devolvida = Number.isSafeInteger(aposta) && aposta > 0 && aposta <= AVIATOR_MAX_BET_GOLD;
+    if (devolvida) jogador.gold = (jogador.gold || 0) + aposta;
+    salvarRpgAgora();
+    sock.sendMessage(jid, { text: `⚠️ Uma rodada Aviator persistida estava inválida e foi cancelada${devolvida ? '; a aposta válida foi devolvida' : ''}. Saldo: ${formatarGold(jogador.gold || 0)}.` }).catch(() => {});
+    return;
+  }
+  if (estado.saqueAutomatico) {
+    const premio = premioAviator(atual.aposta, atual.multiplicadorAlvo);
+    jogador.gold = (jogador.gold || 0) + premio;
+    jogador.aviatorGold = null;
+    salvarRpgAgora();
+    sock.sendMessage(jid, { text: [`✅ *AVIATOR RESOLVIDO APÓS RECONEXÃO!* A meta de ${Number(atual.multiplicadorAlvo).toFixed(2)}x foi atingida.`, `Retorno bruto: ${formatarGold(premio)} · aposta: ${formatarGold(atual.aposta)}.`, `🌟 Saldo: ${formatarGold(jogador.gold)}.`].join('\n') }).catch(() => {});
+    return;
+  }
+  if (estado.caiu) {
+    jogador.aviatorGold = null;
+    salvarRpgAgora();
+    sock.sendMessage(jid, { text: [`💥 *AVIATOR CAIU DURANTE A PARADA!* O avião caiu em ${estado.multiplicador.toFixed(2)}x antes da meta de ${Number(atual.multiplicadorAlvo).toFixed(2)}x.`, `A aposta de ${formatarGold(atual.aposta)} foi perdida.`, `🌟 Saldo: ${formatarGold(jogador.gold || 0)}.`].join('\n') }).catch(() => {});
+    return;
+  }
+  const timer = setTimeout(() => {
+    const emAndamento = jogador.aviatorGold;
+    if (!emAndamento || emAndamento.id !== partida.id) return;
+    liquidarOuAgendarAviatorPersistido(sock, jid, jogador, emAndamento);
+  }, Math.max(0, instanteResolucaoAviator(atual) - Date.now()));
+  timer.unref?.();
+  aviatorGoldTimers.set(jogador, timer);
+}
+function restaurarVoosAviatorGold(sock) {
+  for (const [jid, jogador] of Object.entries(RPG || {})) {
+    if (!jogador || typeof jogador !== 'object' || !jogador.aviatorGold) continue;
+    liquidarOuAgendarAviatorPersistido(sock, jid, jogador, jogador.aviatorGold);
+  }
+}
 // Progresso da missão diária. Era definido só dentro do bloco de comandos
 // (~linha 9606), mas o handler do vigia (#trabalhar, resposta "1"/"2") chama
 // ele antes — ReferenceError que consumia o turno sem responder nada
@@ -23204,6 +23256,7 @@ async function iniciar() {
       agendarTempoPg(sock);
       agendarAvisosAluguel(sock);
       agendarEventosRpg(sock);
+      restaurarVoosAviatorGold(sock);
       agendarLembretes(sock);
       preGerarImagensPets();
       agendarSaudadeMae(sock);
@@ -29677,8 +29730,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       const comandosExtras = [
         'carteira','saldo','meusaldo','dinheiro','grana','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','destaqueclasse','pity','minhasclasses','esquadrao','esquadrão','sombras','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
-        'menucassino','tigrinho',
-        'aviator',
+        'menucassino','tigrinho','plinko','keno','minas','aviator',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
@@ -30549,6 +30601,141 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
 
 
+        if (comando === 'plinko') {
+          if (CONFIG.modoGold === false) {
+            await responder('🌟 O Modo Gold está desligado pelo dono.');
+            return;
+          }
+          const aposta = valorArg(0);
+          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD) {
+            await responder(`🎯 Use: ${PREFIXO}plinko <Gold>. Teto: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}.`);
+            return;
+          }
+          if (aposta > (eu.gold || 0)) {
+            await responder(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)}.`);
+            return;
+          }
+          const resultado = sortearPlinko(aposta, () => crypto.randomInt(0, 1_000_000) / 1_000_000);
+          eu.gold = (eu.gold || 0) - aposta + resultado.premio;
+          salvarRpgAgora();
+          const lucro = resultado.premio - aposta;
+          await responder(`🎯 *PLINKO DA SANTS*\n${resultado.caminho.join(' ')}\nA ficha caiu na caçapa ${resultado.caçapa}/9 · *${resultado.multiplicador.toLocaleString('pt-BR')}x*.\n💰 Prêmio bruto: ${formatarGold(resultado.premio)}${lucro >= 0 ? ` · lucro +${formatarGold(lucro)}` : ` · perda líquida ${formatarGold(Math.abs(lucro))}`}\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
+          return;
+        }
+        if (comando === 'keno') {
+          if (CONFIG.modoGold === false) {
+            await responder('🌟 O Modo Gold está desligado pelo dono.');
+            return;
+          }
+          const aposta = valorArg(0);
+          const numeros = String(args.slice(1).join(' ') || '').split(/[\s,;]+/).filter(Boolean).map(Number);
+          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD
+              || numeros.length !== 5 || numeros.some((n) => !Number.isSafeInteger(n) || n < 1 || n > 40)
+              || new Set(numeros).size !== 5) {
+            await responder(`🎱 Use: ${PREFIXO}keno <Gold> <5 números únicos de 1 a 40>. Ex.: ${PREFIXO}keno 1000 3,7,12,19,25. Teto: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}.`);
+            return;
+          }
+          if (aposta > (eu.gold || 0)) {
+            await responder(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)}.`);
+            return;
+          }
+          const resultado = sortearKeno(aposta, numeros);
+          eu.gold = (eu.gold || 0) - aposta + resultado.premio;
+          salvarRpgAgora();
+          const lucro = resultado.premio - aposta;
+          await responder(`🎱 *KENO DA SANTS*\nSeus números: ${resultado.escolhas.join(' · ')}\nSorteados: ${resultado.sorteados.join(' · ')}\nAcertos: *${resultado.acertados.length}/5*${resultado.acertados.length ? ` (${resultado.acertados.join(', ')})` : ''} · prêmio: ${resultado.multiplicador}x.\n${resultado.premio ? `🎉 Prêmio bruto: ${formatarGold(resultado.premio)}${lucro > 0 ? ` · lucro +${formatarGold(lucro)}` : ''}` : '😿 Sem prêmio desta vez; aposta perdida.'}\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
+          return;
+        }
+        if (comando === 'minas') {
+          if (CONFIG.modoGold === false) {
+            await responder('🌟 O Modo Gold está desligado pelo dono.');
+            return;
+          }
+          const partida = eu.minasGold || null;
+          if (partida) {
+            try {
+              validarPartidaMinas(partida);
+            } catch {
+              const apostaValida = Number.isSafeInteger(partida.aposta) && partida.aposta > 0 && partida.aposta <= TIGRINHO_MAX_BET_GOLD;
+              eu.minasGold = null;
+              if (apostaValida) eu.gold = (eu.gold || 0) + partida.aposta;
+              salvarRpgAgora();
+              await responder(`⚠️ A rodada inválida de Mines foi cancelada${apostaValida ? ' e a aposta devolvida' : ''}. Saldo: ${formatarGold(eu.gold || 0)}.`);
+              return;
+            }
+            const acaoMinas = String(args[0] || '').toLowerCase();
+            if (!acaoMinas || acaoMinas === 'status') {
+              const abertas = partida.abertas.length;
+              const atual = abertas ? premioMinas(partida.aposta, partida.bombas, abertas) : 0;
+              const multiplicador = abertas ? multiplicadorMinas(partida.bombas, abertas) : 0;
+              await responder(`💣 *MINES — RODADA ATIVA*\nAposta reservada: ${formatarGold(partida.aposta)} · bombas: ${partida.bombas}/25.\nCasas seguras abertas: ${abertas}/${MINAS_MAX_ABERTURAS}${abertas ? ` · saque agora: ${formatarGold(atual)} (${multiplicador.toLocaleString('pt-BR')}x bruto)` : ''}.\nGrade: 01–05 · 06–10 · 11–15 · 16–20 · 21–25\nUse ${PREFIXO}minas <1-25> para abrir, ou ${PREFIXO}minas sacar depois de uma casa segura.`);
+              return;
+            }
+            if (acaoMinas === 'sacar') {
+              if (partida.abertas.length === 0) {
+                await responder(`💣 Abra ao menos uma casa segura antes de sacar. Use ${PREFIXO}minas <1-25>.`);
+                return;
+              }
+              const premio = premioMinas(partida.aposta, partida.bombas, partida.abertas.length);
+              const lucro = premio - partida.aposta;
+              eu.gold = (eu.gold || 0) + premio;
+              eu.minasGold = null;
+              salvarRpgAgora();
+              await responder(`💰 *MINES — SAQUE REALIZADO*\nCasas seguras: ${partida.abertas.join(', ')} · prêmio bruto: ${formatarGold(premio)} (${multiplicadorMinas(partida.bombas, partida.abertas.length).toLocaleString('pt-BR')}x).\nLucro líquido: +${formatarGold(lucro)} · saldo: ${formatarGold(eu.gold)}.`);
+              return;
+            }
+            const casaTexto = acaoMinas === 'abrir' ? args[1] : args[0];
+            const casa = Number(casaTexto);
+            if (!Number.isSafeInteger(casa) || casa < 1 || casa > 25 || (acaoMinas === 'abrir' && args.length < 2)) {
+              await responder(`💣 Use ${PREFIXO}minas <1-25> para abrir uma casa, ${PREFIXO}minas status ou ${PREFIXO}minas sacar.`);
+              return;
+            }
+            let resultado;
+            try {
+              resultado = abrirCasaMinas(partida, casa);
+            } catch {
+              await responder(`💣 A casa ${casa} já foi aberta. Escolha outra entre 1 e 25.`);
+              return;
+            }
+            if (!resultado.acertou) {
+              eu.minasGold = null;
+              salvarRpgAgora();
+              await responder(`💥 *MINES — BOMBA!* A casa ${casa} tinha uma bomba. Você perdeu a aposta de ${formatarGold(partida.aposta)}.\nCasas seguras: ${partida.abertas.length ? partida.abertas.join(', ') : 'nenhuma'} · saldo: ${formatarGold(eu.gold || 0)}.`);
+              return;
+            }
+            eu.minasGold = resultado.partida;
+            const seguras = resultado.partida.abertas.length;
+            const premio = premioMinas(partida.aposta, partida.bombas, seguras);
+            const multiplicador = multiplicadorMinas(partida.bombas, seguras);
+            if (seguras >= MINAS_MAX_ABERTURAS) {
+              eu.gold = (eu.gold || 0) + premio;
+              eu.minasGold = null;
+              salvarRpgAgora();
+              await responder(`💎 *MINES — LIMITE DE CASAS!* Você abriu ${seguras} casas seguras e recebeu automaticamente ${formatarGold(premio)} (${multiplicador.toLocaleString('pt-BR')}x bruto).\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
+              return;
+            }
+            salvarRpgAgora();
+            await responder(`💎 *MINES — CASA SEGURA!* Casa ${casa} aberta.\nCasas seguras: ${seguras}/${MINAS_MAX_ABERTURAS} · saque agora: ${formatarGold(premio)} (${multiplicador.toLocaleString('pt-BR')}x bruto).\nAbra outra com ${PREFIXO}minas <1-25> ou retire com ${PREFIXO}minas sacar.`);
+            return;
+          }
+          const aposta = valorArg(0);
+          const bombas = args[1] === undefined ? 3 : Number(args[1]);
+          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD || !MINAS_BOMBAS_VALIDAS.includes(bombas)) {
+            await responder(`💣 Use: ${PREFIXO}minas <Gold> [3|5|8|12]. Ex.: ${PREFIXO}minas 1000 5. Teto: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}.`);
+            return;
+          }
+          if (aposta > (eu.gold || 0)) {
+            await responder(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)}.`);
+            return;
+          }
+          const novaPartida = criarPartidaMinas(aposta, bombas, (max) => crypto.randomInt(0, max));
+          eu.gold = (eu.gold || 0) - aposta;
+          eu.minasGold = novaPartida;
+          salvarRpgAgora();
+          await responder(`💣 *MINES DA SANTS — RODADA ABERTA*\nAposta: ${formatarGold(aposta)} · bombas escondidas: ${bombas} · grade 5×5.\nCasas: 01 02 03 04 05\n06 07 08 09 10\n11 12 13 14 15\n16 17 18 19 20\n21 22 23 24 25\nEscolha uma casa com ${PREFIXO}minas <1-25>. Depois de uma casa segura, pode abrir mais ou sacar com ${PREFIXO}minas sacar. Máximo: ${MINAS_MAX_ABERTURAS} casas seguras. A aposta já foi reservada.`);
+          return;
+        }
+
         // ----- Sistema Gold -----
         if (comando === 'gold' || comando === 'saldogold') {
           const alvo = extrairAlvo(msg, partes) || remetente;
@@ -30772,21 +30959,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           } else if (comando === 'aviator') {
             const acaoAviator = String(args[0] || '').toLowerCase();
             const partidaAviator = eu.aviatorGold || null;
-            const usoAviator = `✈️ *AVIATOR — Gold virtual*\nUse: ${PREFIXO}aviator <Gold>\nO multiplicador sobe em tempo real. Saque com ${PREFIXO}aviator sacar ou veja com ${PREFIXO}aviator status. A aposta máxima é ${formatarGold(AVIATOR_MAX_BET_GOLD)}. Sem dinheiro real.`;
+            const usoAviator = `✈️ *AVIATOR — saque automático em Gold virtual*\nUse: ${PREFIXO}aviator <Gold> <multiplicador-alvo>\nEx.: ${PREFIXO}aviator 1000 2.5 — aposta 1.000 Gold e recebe 2.500 Gold se atingir 2,50x.\nAlvo: 1,01x a 100x, com até 2 casas decimais. O saque acontece sozinho ao atingir o alvo; se o avião cair antes, perde a aposta. Use ${PREFIXO}aviator status para acompanhar. Saque antecipado: ${PREFIXO}aviator sacar. Limite: ${formatarGold(AVIATOR_MAX_BET_GOLD)}.`;
             const limparTimerAviator = () => {
               const timer = aviatorGoldTimers.get(eu);
               if (timer) clearTimeout(timer);
               aviatorGoldTimers.delete(eu);
             };
-            const encerrarCrashAviator = async (estado) => {
+            const cancelarPartidaAviator = async (partida) => {
               limparTimerAviator();
-              eu.aviatorGold = null;
-              salvarRpgAgora();
-              await responderGold(`💥 *AVIATOR CAIU!* O avião caiu em *${estado.multiplicador.toFixed(2)}x*. Você perdeu a aposta de ${formatarGold(partidaAviator.aposta)}.\n🌟 Saldo: ${formatarGold(eu.gold || 0)}`);
-            };
-            const cancelarPartidaAviator = async () => {
-              limparTimerAviator();
-              const apostaAnterior = Number(partidaAviator?.aposta);
+              const apostaAnterior = Number(partida?.aposta);
               eu.aviatorGold = null;
               if (Number.isSafeInteger(apostaAnterior) && apostaAnterior > 0 && apostaAnterior <= AVIATOR_MAX_BET_GOLD) {
                 eu.gold = (eu.gold || 0) + apostaAnterior;
@@ -30794,33 +30975,81 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               salvarRpgAgora();
               await responderGold(`⚠️ A rodada inválida foi cancelada e a aposta válida foi devolvida. Saldo: ${formatarGold(eu.gold || 0)}.`);
             };
-
-            if (acaoAviator === 'sacar' || acaoAviator === 'status') {
-              if (!partidaAviator) {
-                await responderGold(`✈️ Você não tem voo em andamento.\n${usoAviator}`);
-              } else {
-                const estado = estadoAviator(partidaAviator, Date.now());
-                if (!estado.valida) await cancelarPartidaAviator();
-                else if (estado.caiu) await encerrarCrashAviator(estado);
-                else if (acaoAviator === 'status') {
-                  await responderGold(`✈️ O voo está ativo em *${estado.multiplicador.toFixed(2)}x*. A aposta de ${formatarGold(partidaAviator.aposta)} continua em risco. Use ${PREFIXO}aviator sacar para retirar agora.`);
-                } else {
-                  const premioAviatorGold = premioAviator(partidaAviator.aposta, estado.multiplicador);
-                  limparTimerAviator();
-                  eu.gold = (eu.gold || 0) + premioAviatorGold;
-                  eu.aviatorGold = null;
-                  salvarRpgAgora();
-                  await responderGold(`🛬 *SAQUE REALIZADO!* Você saiu em *${estado.multiplicador.toFixed(2)}x*.\n💰 Recebeu: ${formatarGold(premioAviatorGold)} (retorno bruto).\n📈 Lucro líquido: ${formatarGold(premioAviatorGold - partidaAviator.aposta)}.\n🌟 Saldo: ${formatarGold(eu.gold)}`);
-                }
+            const pagarAviator = async (partida, estado, automatico = false) => {
+              limparTimerAviator();
+              const multiplicador = automatico ? Number(partida.multiplicadorAlvo) : estado.multiplicador;
+              const premio = premioAviator(partida.aposta, multiplicador);
+              eu.gold = (eu.gold || 0) + premio;
+              eu.aviatorGold = null;
+              salvarRpgAgora();
+              const lucro = premio - partida.aposta;
+              const cabecalho = automatico ? '✅ *SAQUE AUTOMÁTICO!*' : '🛬 *SAQUE ANTECIPADO!*';
+              await sock.sendMessage(chatId, {
+                text: `${cabecalho} O voo ${automatico ? 'atingiu' : 'foi retirado em'} *${multiplicador.toFixed(2)}x*.\n💰 Retorno bruto: ${formatarGold(premio)} · aposta: ${formatarGold(partida.aposta)}.\n📈 Lucro líquido: +${formatarGold(lucro)}.\n🌟 Saldo: ${formatarGold(eu.gold)}.`,
+                mentions: [remetente],
+              }).catch(() => {});
+            };
+            const perderAviator = async (partida, estado) => {
+              limparTimerAviator();
+              eu.aviatorGold = null;
+              salvarRpgAgora();
+              await sock.sendMessage(chatId, {
+                text: `💥 *AVIATOR CAIU!* O avião caiu em *${estado.multiplicador.toFixed(2)}x*, antes da meta automática de *${Number(partida.multiplicadorAlvo).toFixed(2)}x*. A aposta de ${formatarGold(partida.aposta)} foi perdida.\n🌟 Saldo: ${formatarGold(eu.gold || 0)}.`,
+                mentions: [remetente],
+              }).catch(() => {});
+            };
+            const concluirSeProntoAviator = async (partida, estado) => {
+              if (!estado.valida) {
+                await cancelarPartidaAviator(partida);
+                return true;
               }
-            } else if (partidaAviator) {
-              const estado = estadoAviator(partidaAviator, Date.now());
-              if (!estado.valida) await cancelarPartidaAviator();
-              else if (estado.caiu) await encerrarCrashAviator(estado);
-              else await responderGold(`✈️ Você já está voando em *${estado.multiplicador.toFixed(2)}x* com ${formatarGold(partidaAviator.aposta)}. Use ${PREFIXO}aviator status ou ${PREFIXO}aviator sacar. Não dá para abrir outra rodada enquanto esta estiver ativa.`);
+              if (estado.saqueAutomatico) {
+                await pagarAviator(partida, estado, true);
+                return true;
+              }
+              if (estado.caiu) {
+                await perderAviator(partida, estado);
+                return true;
+              }
+              return false;
+            };
+            const agendarAviator = (partida) => {
+              limparTimerAviator();
+              const instanteFinal = instanteResolucaoAviator(partida);
+              const timer = setTimeout(async () => {
+                const atual = eu.aviatorGold;
+                if (!atual || atual.id !== partida.id) return;
+                const estado = estadoAlvoAviator(atual, Date.now());
+                if (await concluirSeProntoAviator(atual, estado)) return;
+                agendarAviator(atual);
+              }, Math.max(0, instanteFinal - Date.now()));
+              aviatorGoldTimers.set(eu, timer);
+            };
+
+            if (partidaAviator) {
+              const estado = estadoAlvoAviator(partidaAviator, Date.now());
+              if (await concluirSeProntoAviator(partidaAviator, estado)) return;
+              if (acaoAviator === 'status') {
+                agendarAviator(partidaAviator);
+                await responderGold(`✈️ O voo está em *${estado.multiplicador.toFixed(2)}x* e vai sacar automaticamente em *${Number(partidaAviator.multiplicadorAlvo).toFixed(2)}x*. Aposta em risco: ${formatarGold(partidaAviator.aposta)}. Se o crash vier primeiro, a aposta é perdida.`);
+              } else if (acaoAviator === 'sacar') {
+                await pagarAviator(partidaAviator, estado, false);
+              } else {
+                agendarAviator(partidaAviator);
+                await responderGold(`✈️ Você já está voando em *${estado.multiplicador.toFixed(2)}x*; a meta automática é *${Number(partidaAviator.multiplicadorAlvo).toFixed(2)}x*. Use ${PREFIXO}aviator status para acompanhar.`);
+              }
+            } else if (acaoAviator === 'status' || acaoAviator === 'sacar') {
+              await responderGold(`✈️ Você não tem voo em andamento.\n${usoAviator}`);
             } else {
-              const apostaAviator = valorArg(acaoAviator === 'apostar' ? 1 : 0);
-              if (!apostaAviator || apostaAviator === 'tudo' || apostaAviator > AVIATOR_MAX_BET_GOLD) {
+              const deslocamento = acaoAviator === 'apostar' ? 1 : 0;
+              const apostaAviator = valorArg(deslocamento);
+              const textoAlvo = String(args[deslocamento + 1] || '').replace(',', '.');
+              const multiplicadorAlvo = Number(textoAlvo);
+              const alvoValido = Number.isFinite(multiplicadorAlvo)
+                && multiplicadorAlvo >= 1.01
+                && multiplicadorAlvo <= 100
+                && Math.abs(Math.round(multiplicadorAlvo * 100) / 100 - multiplicadorAlvo) < 1e-9;
+              if (!apostaAviator || apostaAviator === 'tudo' || apostaAviator > AVIATOR_MAX_BET_GOLD || !alvoValido) {
                 await responderGold(usoAviator);
               } else if ((eu.gold || 0) < apostaAviator) {
                 await responderGold(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)} e tentou apostar ${formatarGold(apostaAviator)}.`);
@@ -30831,31 +31060,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   aposta: apostaAviator,
                   inicio: inicioAviator,
                   quedaEm: sortearCrashAviator(() => crypto.randomInt(0, 1_000_000) / 1_000_000),
+                  multiplicadorAlvo,
                 };
                 eu.gold -= apostaAviator;
                 eu.aviatorGold = novaPartidaAviator;
                 salvarRpgAgora();
-
-                const instanteQueda = inicioAviator + Math.ceil(Math.log(novaPartidaAviator.quedaEm) / 0.1 * 1000);
-                const agendarQuedaAviator = () => {
-                  const timer = setTimeout(async () => {
-                    const atual = eu.aviatorGold;
-                    if (!atual || atual.id !== novaPartidaAviator.id) return;
-                    const estado = estadoAviator(atual, Date.now());
-                    if (!estado.valida) return;
-                    if (!estado.caiu) { agendarQuedaAviator(); return; }
-                    eu.aviatorGold = null;
-                    aviatorGoldTimers.delete(eu);
-                    salvarRpgAgora();
-                    await sock.sendMessage(chatId, {
-                      text: `💥 *AVIATOR CAIU!* O voo de @${remetente.split('@')[0]} caiu em *${estado.multiplicador.toFixed(2)}x*. A aposta de ${formatarGold(novaPartidaAviator.aposta)} foi perdida.`,
-                      mentions: [remetente],
-                    }).catch(() => {});
-                  }, Math.max(0, instanteQueda - Date.now()));
-                  aviatorGoldTimers.set(eu, timer);
-                };
-                await responderGold(`✈️ *AVIATOR DECOLOU!*\nAposta: ${formatarGold(apostaAviator)}. O multiplicador está subindo agora.\nUse ${PREFIXO}aviator status para conferir ou ${PREFIXO}aviator sacar para receber o valor multiplicado antes do crash. Se o avião cair primeiro, perde a aposta.\n🪙 Apenas Gold virtual — retorno teórico aproximado de 97%.`);
-                agendarQuedaAviator();
+                const premioAlvo = premioAviator(apostaAviator, multiplicadorAlvo);
+                await responderGold(`✈️ *AVIATOR DECOLOU!*\nAposta: ${formatarGold(apostaAviator)} · meta automática: *${multiplicadorAlvo.toFixed(2)}x*.\nSe atingir a meta antes do crash, recebe ${formatarGold(premioAlvo)} (retorno bruto). Se o avião cair primeiro, perde a aposta. Use ${PREFIXO}aviator status para acompanhar.\n🪙 Gold virtual — retorno teórico aproximado do jogo: 97%.`);
+                agendarAviator(novaPartidaAviator);
               }
             }
           } else if (comando === 'depositargold' || comando === 'sacargold') {
@@ -30986,7 +31198,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             '🎣 !pescar — peixes, moedas e chance de Gold (sem espera, 15/dia)',
             '⛏️ !minerar — minérios, moedas e chance de Gold',
             '🦹 !roubargold @pessoa — roubar Gold de alguém',
-            '🎰 !menucassino — Aviator, Tigrinho, slots e roleta em Gold',
+            '🎰 !menucassino — Aviator automático, Tigrinho, Mines, Plinko, Keno e mais em Gold',
             '💱 !trocargold — trocar moedas por Gold',
             '🏆 Top 3 da semana ganha Gold no !evento',
           ].join('\n'));
@@ -35870,7 +36082,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet').split(' '));
-        for (const reservadoCassino of ['menucassino', 'tigrinho', 'aviator']) reservados.add(reservadoCassino);
+        for (const reservadoCassino of ['menucassino', 'tigrinho', 'aviator', 'plinko', 'keno', 'minas']) reservados.add(reservadoCassino);
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
