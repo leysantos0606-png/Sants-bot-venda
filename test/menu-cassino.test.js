@@ -13,6 +13,9 @@ test('menu Cassino usa o prefixo configurado e só anuncia apostas em Gold', () 
   assert.match(menu, /#keno <Gold>/);
   assert.match(menu, /#bingo abrir <Gold>/);
   assert.match(menu, /#bingo entrar/);
+  assert.match(menu, /#leilao abrir <Gold inicial> <item>/);
+  assert.match(menu, /#leilao lance <Gold>/);
+  assert.match(menu, /maior lance fica reservado/);
   assert.match(menu, /Retorno teórico aproximado: 99%/);
   assert.match(menu, /#cassino <Gold>/);
   assert.match(menu, /Gold da sua carteira/);
