@@ -13327,6 +13327,7 @@ function aplicarXpTreinoGuerreiro(cla, m, qtd) {
   if (!m.treinoDia || m.treinoDia.dia !== hojeTreinoG) m.treinoDia = { dia: hojeTreinoG, xp: 0 };
   m.treinoDia.xp = Math.max(0, Math.min(MAX_XP_TREINO_GUERREIRO_DIA, Math.floor(Number(m.treinoDia.xp) || 0)));
   const ganhoTreino = Math.max(0, Math.min(Math.floor(qtd) || 0, MAX_XP_TREINO_GUERREIRO_DIA - m.treinoDia.xp));
+  avisos.ganhoTreino = ganhoTreino; // quem chama anuncia o ganho real (teto diário pode cortar)
   m.treinoDia.xp += ganhoTreino;
   m.treinoXp += ganhoTreino;
   while (m.treinoXp >= xpProximoNivelTreinoGuerreiro(m)) {
@@ -15794,7 +15795,7 @@ function conhecimentoJogoSants(textoUsuario, historico, remetente, remetenteAlt,
       const listaTimesIA = Object.values(CONFIG.clas || {})
         .map((c) => ({ nome: c.nome, membros: c.membros.length, monstros: (c.monstros || []).length, xp: xpTime(c), aliados: (c.aliados || []).map((k) => CONFIG.clas[k]?.nome).filter(Boolean) }))
         .sort((a, b) => b.xp - a.xp).slice(0, 5);
-      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); SEM LIMITE de monstros/guerreiros recrutados por time (pode recrutar quantos conseguir — o teto de 5 é só dos AJUDANTES que vão junto na expedição), cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; na batalha da expedição a liderança ESCOLHE levar ajudantes ou não: botão 👥 Levar membro leva até 5 AJUDANTES (ou #recrutamento levar, antes de sair ou no meio da luta) e botão ⚔️ Sem ajudantes (ou #recrutamento sozinho) trava a expedição solo, sem botão de levar depois: membro do time aceita/recusa no botão dele, ataca junto toda rodada, pode tomar o contra-ataque (30%) e ganha +100 XP se o guerreiro cair; GUERREIRO RECRUTADO do time entra como TANQUE (intercepta 50% do contra-ataque, corta 35% do dano, HP de tanque, ganha XP de treino) — e o guerreiro alvo TANKA a luta contra o grupo: HP e dano dele sobem conforme quantos ajudantes foram junto, então grupo grande não derrete ele; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. MISSÕES DOS GUERREIROS: guerreiro recrutado completa missão das trevas com ${PREFIXO}missoesguerreiros (liderança/general manda um ou TODOS, dificuldade normal/perigosa/mortal; volta com moedas+Gold pra quem mandou, XP permanente pro time e XP de treino pra ele evoluir; 3/dia por guerreiro, 15/dia pro time, fama própria; VOCÊ e o Haru também recrutam guerreiros de verdade pros times de vocês — expedição silenciosa até 3 tentativas/dia, guerreiro de elite livre, ele decide se aceita, oferta de moedas se recusar, sem limite — e os guerreiros de vocês completam missões das trevas todo dia, ganhando fama e evoluindo). HALL DA FAMA (${PREFIXO}halldafama): enfrentar SOMENTE os monstros mais perigosos — terror cósmico nível ÔMEGA com monstros NOVOS e únicos criados só pro Hall, que não aparecem em nenhum outro sistema (Vharune dos Espelhos Partidos, Sesshvara dos Últimos Suspiros, Kharvessa a Fome Entre Estrelas, Orrun-Kai o Relógio de Séculos, Vesskara das Marés de Sangue, Threnodax do Coro Vazio, Isverune do Zero Absoluto, Solmarrath o Sol Morto, Umbraveth o Porteiro do Lado de Fora, perigo 168–192% do nível do jogador, resistência cósmica de 22% no golpe principal, fúria subindo cedo e HABILIDADE ÚNICA APELONA de cada um procando 50% — dano verdadeiro em % do HP máximo que fura redução/Sombra/escudo, anti-cura, silêncio de classe, roubo de reflexão/escudo/mana, banimento de pets/esquadrão e revive congelado/marcado) e o GOD final Xalthuun, o Silêncio Antes do Primeiro Som (220% do nível, resistência 22%, habilidade apelona 50%, o nível mais difícil e o teto do jogo; prêmio base 180.000 moedas + 15.000 Gold + 5.000 XP + título GODSLAYER; Ômega paga base 75.000–90.000 moedas + 6.000–7.200 Gold + 2.000–2.400 XP + título, subindo com o perigo; anti-farm: 1ª vitória do dia 100%, 2ª 50%, 3ª 25%, 4ª 10%, 5ª 5% e da 6ª em diante só 2%, e selo novo paga +50% uma única vez por terror); luta solo com build inteira, 15 tentativas/dia (fugir também gasta), e o PÓDIO/PRESTÍGIO é só pros 3 melhores jogadores por pontos de Hall (Ômega 100 pts, GOD 500) — sem vitória Ômega ninguém entra no pódio; cada terror tem câmara, selo, lore e frases próprias de entrada/derrota/vitória/fuga, e o jogador tem patente de prestígio (Desafiante do Hall, Matador Ômega, Caçador Cósmico, Terror dos Terrores, Lenda do Hall, GODSLAYER e GODSLAYER ABSOLUTO com coleção completa), coleção de selos dos 10 terrores derrubados, histórico de tentativas/derrotas/fugas, aproveitamento, vitória mais rápida, próximo alvo recomendado e distância em pontos pro pódio. Nunca invente time ou aliança que não esteja aqui.`);
+      linhas.push(`TIMES E ALIANÇAS REAIS (${PREFIXO}criartime <nome> cria e você vira líder; entrar no time de alguém é ${PREFIXO}entrartime @pessoa ou ${PREFIXO}entrartime <nome do time>; ${PREFIXO}time vê o seu, ${PREFIXO}times lista todos, ${PREFIXO}ranktime é o ranking por XP somado dos membros; até ${MAX_MEMBROS_TIME} membros, uma pessoa = um time só; líder convida com ${PREFIXO}convidartime @pessoa, fecha o time com ${PREFIXO}fechartime pra aprovar pedidos (${PREFIXO}pedidostime/${PREFIXO}aceitarpedido @pessoa/${PREFIXO}recusarpedido @pessoa — líder, braço direito e general veem e decidem), expulsa, passa a liderança e muda o lema; ALIANÇA é entre times: líder propõe com ${PREFIXO}alianca <nome do outro time> e o líder de lá aceita com ${PREFIXO}aceitaralianca <nome>; nível do time sobe com o XP dos membros; cada time tem 👑 líder (MANDA EM TUDO, palavra final), 🦾 braço direito (DECIDE enquanto o líder não está: pedidos, aliança, nome/lema, abre/fecha, nomeia/remove o general, expulsa general/membro), 🎖️ general (SUPERVISIONA TUDO com ${PREFIXO}supervisionar: membros, pedidos, cotas/missões dos comuns, monstros, alianças; decide pedidos e expulsa membro comum) e 👻 membro, cada um com sua função (${PREFIXO}cargos; líder nomeia com ${PREFIXO}bracodireito @pessoa/${PREFIXO}general @pessoa; LÍDER E BRAÇO DIREITO trocam o nome do time a hora que quiser com ${PREFIXO}renomeartime <nome novo> e mudam o lema; remover membro é ${PREFIXO}removermembro @pessoa — líder remove qualquer um, braço remove general/membro, general decide pedidos de entrada e remove membro comum, membro comum faz as MISSÕES DIÁRIAS DAS TREVAS com ${PREFIXO}missoestime — 3 por dia tema trevas (coletar almas na anomalia, servir ao pacto no #trabalhar, derrubar o guardião da luz no #chefe), completou pagou na hora moedas+Gold+XP, e cada membro comum tem COTA DIÁRIA das trevas de 100 pontos jogando (anomalia +10, enigma +15, chefe +30...) — bateu a cota, o time ganha +2.500 XP permanente (teto 5 cotas premiadas/dia/time) e o membro bônus pessoal; líder/braço/general não fazem — membro comum NÃO recruta guerreiro, só fortalece o time com missões/cota/XP); VOCÊ, Sants, tem seu próprio time Guardiões da Lanterna e o Haru tem as Sombras Andarilhas — são rivais, não aliados; entrar no seu é ${PREFIXO}entrartime sants e no dele ${PREFIXO}entrartime haru, e nos dois os cargos são dos membros com mais XP; RECRUTAMENTO DE MONSTROS: SOMENTE o líder e o braço direito podem usar ${PREFIXO}recrutamento (general e membro comum são barrados); ${PREFIXO}recrutamento explora um local (cemitério, backrooms, floresta, cidade, castelo, Reino dos Demônios, vazio, arena), encontra um demônio/monstro, derrota ele em luta e convida pro time — ELE decide se aceita (recusou, dá pra oferecer moedas); SEM LIMITE de monstros/guerreiros recrutados por time (pode recrutar quantos conseguir — o teto de 5 é só dos AJUDANTES que vão junto na expedição), cada um dá bônus de XP pro time, 15 expedições por dia por pessoa; XP da vitória do recrutamento é proporcional ao nível efetivo do guerreiro e ao perigo do local (base 150 + 8 por nível, Cemitério x0,85 até Vazio x1,55 — ex.: nv65 na Cidade ≈670 XP, Vazio nv73 ≈1.140; nv95 na Cidade ≈910, Vazio nv107 ≈1.560), +25% de bônus se ele aceitar entrar, pets em uso 6% da base (25–100) e tanque +45 XP de treino (teto diário dele continua valendo); anti-farm: 5 primeiras vitórias do dia pagam 100%, da 6ª à 10ª 60% e da 11ª em diante 30%; na batalha da expedição a liderança ESCOLHE levar ajudantes ou não: botão 👥 Levar membro leva até 5 AJUDANTES (ou #recrutamento levar, antes de sair ou no meio da luta) e botão ⚔️ Sem ajudantes (ou #recrutamento sozinho) trava a expedição solo, sem botão de levar depois: membro do time aceita/recusa no botão dele, ataca junto toda rodada, pode tomar o contra-ataque (30%) e ganha XP proporcional ao guerreiro/local se ele cair (45% da base da liderança, nível do ajudante limitando a conta, mesma curva anti-farm pelas vitórias dele como ajudante); GUERREIRO RECRUTADO do time entra como TANQUE (intercepta 50% do contra-ataque, corta 35% do dano, HP de tanque, ganha XP de treino) — e o guerreiro alvo TANKA a luta contra o grupo: HP e dano dele sobem conforme quantos ajudantes foram junto, então grupo grande não derrete ele; na luta da expedição TUDO funciona igual chefe/ondas pra qualquer jogador/classe: mana por rodada, habilidade da classe (reflexão/redução/esquiva/regen/execução/dano), ASAS NEGRAS e ASAS BRANCAS do Accelerator (60% de reviver 1x por expedição com 50% do HP atacando com mana ativa; defendendo ou sem mana não revive), sangramento + Expansão de Sangue da Carmilla, soldados + esquadrão do Necromante, Plunder do Ceifador Caolho, habilidade da raça (horda do Rei Demônio, sopro, fúria do Dragão...), os 3 pets em uso atacando e com habilidade própria (Sombra Eterna absorve 35% e Devora a Luz), arcanas, aura, habilidade da armadura, rouba-vida da arma e exclusivos míticos — a build inteira luta junto; os recrutáveis são GUERREIROS de verdade, nomeados e de elite (Sukuna, Anos, Astaroth, Bael, Ahriman e os chefes fortes), aparecendo com nível efetivo PERTO do nível de quem explora e batendo de frente — nada de monstrinho fraco; cada guerreiro tem FICHA própria e única (raça, classe, elemento, arma, armadura, habilidade que proca na luta, poder supremo e fraqueza — nada repetido; vê com ${PREFIXO}fichaguerreiro <nome>, ex.: Sukuna tem Cortes Invisíveis/Expansão de Domínio, Vergil tem a Yamato); cada guerreiro fala com voz própria no recrutamento (encontro/caiu/aceita/recusa/recusa moedas/venceu — frase dele, sem repetir); lista em ${PREFIXO}monstrostime); TREINO/TRABALHO/EVOLUÇÃO: todo membro (qualquer cargo) usa ${PREFIXO}treinartime — treinar dá XP pra pessoa + XP permanente pro time (teto diário), treinar um guerreiro recrutado (${PREFIXO}treinartime guerreiro <nome>) faz ele ganhar XP de treino, subir de nível e EVOLUIR de estágio a cada 3 níveis de treino (Recruta das Trevas até Lenda das Trevas), trabalhar (${PREFIXO}treinartime trabalhar, 2/dia) paga moedas+Gold+XP, e completar missão das trevas/cota também treina os guerreiros — 5 sessões de treino/dia por pessoa). Times que existem agora: ${listaTimesIA.length ? listaTimesIA.map((c) => `${c.nome} (nível ${nivelTime(c.xp).nivel}, ${c.membros} membros, ${c.monstros} monstros${c.aliados.length ? `, aliado de ${c.aliados.join(', ')}` : ''})`).join(' · ') : 'nenhum ainda — quem criar o primeiro vira líder'}. MISSÕES DOS GUERREIROS: guerreiro recrutado completa missão das trevas com ${PREFIXO}missoesguerreiros (liderança/general manda um ou TODOS, dificuldade normal/perigosa/mortal; volta com moedas+Gold pra quem mandou, XP permanente pro time e XP de treino pra ele evoluir; 3/dia por guerreiro, 15/dia pro time, fama própria; VOCÊ e o Haru também recrutam guerreiros de verdade pros times de vocês — expedição silenciosa até 3 tentativas/dia, guerreiro de elite livre, ele decide se aceita, oferta de moedas se recusar, sem limite — e os guerreiros de vocês completam missões das trevas todo dia, ganhando fama e evoluindo). HALL DA FAMA (${PREFIXO}halldafama): enfrentar SOMENTE os monstros mais perigosos — terror cósmico nível ÔMEGA com monstros NOVOS e únicos criados só pro Hall, que não aparecem em nenhum outro sistema (Vharune dos Espelhos Partidos, Sesshvara dos Últimos Suspiros, Kharvessa a Fome Entre Estrelas, Orrun-Kai o Relógio de Séculos, Vesskara das Marés de Sangue, Threnodax do Coro Vazio, Isverune do Zero Absoluto, Solmarrath o Sol Morto, Umbraveth o Porteiro do Lado de Fora, perigo 168–192% do nível do jogador, resistência cósmica de 22% no golpe principal, fúria subindo cedo e HABILIDADE ÚNICA APELONA de cada um procando 50% — dano verdadeiro em % do HP máximo que fura redução/Sombra/escudo, anti-cura, silêncio de classe, roubo de reflexão/escudo/mana, banimento de pets/esquadrão e revive congelado/marcado) e o GOD final Xalthuun, o Silêncio Antes do Primeiro Som (220% do nível, resistência 22%, habilidade apelona 50%, o nível mais difícil e o teto do jogo; prêmio base 180.000 moedas + 15.000 Gold + 5.000 XP + título GODSLAYER; Ômega paga base 75.000–90.000 moedas + 6.000–7.200 Gold + 2.000–2.400 XP + título, subindo com o perigo; anti-farm: 1ª vitória do dia 100%, 2ª 50%, 3ª 25%, 4ª 10%, 5ª 5% e da 6ª em diante só 2%, e selo novo paga +50% uma única vez por terror); luta solo com build inteira, 15 tentativas/dia (fugir também gasta), e o PÓDIO/PRESTÍGIO é só pros 3 melhores jogadores por pontos de Hall (Ômega 100 pts, GOD 500) — sem vitória Ômega ninguém entra no pódio; cada terror tem câmara, selo, lore e frases próprias de entrada/derrota/vitória/fuga, e o jogador tem patente de prestígio (Desafiante do Hall, Matador Ômega, Caçador Cósmico, Terror dos Terrores, Lenda do Hall, GODSLAYER e GODSLAYER ABSOLUTO com coleção completa), coleção de selos dos 10 terrores derrubados, histórico de tentativas/derrotas/fugas, aproveitamento, vitória mais rápida, próximo alvo recomendado e distância em pontos pro pódio. Nunca invente time ou aliança que não esteja aqui.`);
     }
     linhas.push('Onde ver/comprar: #lojaanomalia (moedas, pets/itens/exclusivos/equipamento), #lojagold (Gold), #auras, #arcanas, #classes/#rolarclasse, #racas/#evoluirraca, #menuanomalia (moedas) e #menugold (Gold).');
     // Prioridade no prompt: quem pergunta, ranking, status/comparação,
@@ -20851,7 +20852,7 @@ function fundirRegistrosRpg(principal, outro) {
   // na raspadinha) — o mesmo ressuscitar vale pra ela, so reportado.
   const contadoresDia = {
     trabalhosDia: ['usados'], batalhaPetDia: ['premios'],
-    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'], duplaDia: ['usados'], pescarDia: ['usados'], hallDia: ['tentativas', 'vitorias'], recrutamentoDia: ['usados'],
+    divisoesDia: ['usados'], fazendaColheitaDia: ['total'], arenaPremioDia: ['total'], masmorraDia: ['usados'], chefeDia: ['usados'], duplaDia: ['usados'], pescarDia: ['usados'], hallDia: ['tentativas', 'vitorias'], recrutamentoDia: ['usados', 'vitorias', 'ajudasVitoria'],
   };
   const diaValido = (v) => v && typeof v === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(v.dia || '')) ? v : null;
   for (const [campo, numericos] of Object.entries(contadoresDia)) {
@@ -21186,6 +21187,71 @@ const MAX_MEMBROS_TIME = 20;
 // 16/12/2026 — era 5). O teto de 5 que continua existindo é o dos
 // AJUDANTES da expedição (MAX_COMPANHEIROS_EXPEDICAO), outra coisa.
 const MAX_EXPEDICOES_RECRUTAMENTO_DIA = 15; // pedido do Lucas: 15 expedições por dia (era 10, antes 3)
+// XP do recrutamento proporcional de verdade (pedido do Lucas,
+// 16/12/2026: "tá dando muito pouco XP" — era 150 fixo pra qualquer
+// nível/local). Base nasce do nível EFETIVO do guerreiro e do perigo
+// do local: cidade nv65 ≈670 XP, Vazio nv73 ≈1.140; Momor nv95 na
+// cidade ≈910, Vazio nv107 ≈1.560. Se ele ACEITAR entrar, +25% de
+// bônus pra liderança. Anti-farm: as 5 primeiras vitórias do dia
+// pagam 100%, da 6ª à 10ª 60% e da 11ª em diante 30% (soma dos
+// fatores em 15 vitórias = 9,5x a base, não 15x). Ajudante ganha 45%
+// da base (com o nível dele limitando a conta, pra nível baixo não
+// farmar ajudando líder forte) e cai na mesma curva pelas vitórias
+// dele como ajudante. Pets em uso levam 6% da base (25–100).
+const MULT_XP_LOCAL_RECRUTAMENTO = {
+  cemiterio: 0.85, backrooms: 0.9, floresta: 0.95, cidade: 1,
+  castelo: 1.15, arena: 1.25, demonios: 1.4, vazio: 1.55,
+};
+function garantirRecrutamentoDia(jog) {
+  const hoje = dataHojeAnomalia();
+  if (!jog.recrutamentoDia || jog.recrutamentoDia.dia !== hoje) {
+    jog.recrutamentoDia = { dia: hoje, usados: 0, vitorias: 0, ajudasVitoria: 0 };
+  }
+  const dia = jog.recrutamentoDia;
+  dia.usados = Math.max(0, Math.min(MAX_EXPEDICOES_RECRUTAMENTO_DIA, Math.floor(Number(dia.usados)) || 0));
+  dia.vitorias = Math.max(0, Math.min(30, Math.floor(Number(dia.vitorias)) || 0));
+  dia.ajudasVitoria = Math.max(0, Math.min(60, Math.floor(Number(dia.ajudasVitoria)) || 0));
+  return dia;
+}
+function fatorXpRecrutamentoDia(vitoriasAntes) {
+  const v = Math.max(0, Math.floor(Number(vitoriasAntes)) || 0);
+  return v < 5 ? 1 : v < 10 ? 0.6 : 0.3;
+}
+function xpBaseVitoriaRecrutamento(nivelEfetivo, localId) {
+  const nivel = Math.max(1, Math.min(250, Math.floor(Number(nivelEfetivo)) || 1));
+  const mult = MULT_XP_LOCAL_RECRUTAMENTO[localId] || 1;
+  return Math.max(50, Math.round(((150 + nivel * 8) * mult) / 5) * 5);
+}
+// Prévia sem gastar contador (cartão do encontro/locais). O prêmio de
+// verdade usa a mesma conta e só então conta a vitória do dia.
+function previaXpVitoriaRecrutamento(jog, nivelEfetivo, localId) {
+  const dia = garantirRecrutamentoDia(jog);
+  const base = xpBaseVitoriaRecrutamento(nivelEfetivo, localId);
+  const fator = fatorXpRecrutamentoDia(dia.vitorias);
+  const xp = Math.max(50, Math.round(base * fator));
+  return {
+    base, fator, xp,
+    bonusRecrutar: Math.round(xp * 0.25),
+    xpPets: Math.max(25, Math.min(100, Math.round(base * 0.06))),
+    vitoriasHoje: dia.vitorias,
+  };
+}
+function creditarXpVitoriaRecrutamento(jog, exp) {
+  const premio = previaXpVitoriaRecrutamento(jog, exp?.monstroNivel, exp?.localId);
+  garantirRecrutamentoDia(jog).vitorias += 1;
+  return premio;
+}
+function creditarXpAjudanteRecrutamento(jog, exp, nivelAjudante) {
+  const dia = garantirRecrutamentoDia(jog);
+  const nivelConta = Math.min(
+    Math.max(1, Math.floor(Number(exp?.monstroNivel)) || 1),
+    Math.max(1, Math.floor(Number(nivelAjudante)) || 1) + 10,
+  );
+  const base = xpBaseVitoriaRecrutamento(nivelConta, exp?.localId);
+  const fator = fatorXpRecrutamentoDia(dia.ajudasVitoria);
+  dia.ajudasVitoria += 1;
+  return Math.max(30, Math.round(base * 0.45 * fator));
+}
 function normNomeTime(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/\s+/g, ' ').trim();
@@ -22126,6 +22192,10 @@ function textoLocaisRecrutamento() {
     `   *${PREFIXO}recrutamento* pra explorar um aleatório.`,
     `⚔️ *${MAX_EXPEDICOES_RECRUTAMENTO_DIA} expedições por dia* — guerreiro forte,`,
     '   que bate de frente — nada de monstrinho fraco!',
+    '⭐ XP da vitória *sobe com o nível dele e o perigo*',
+    '   do local (Vazio paga bem mais que o Cemitério),',
+    '   *+25%* se ele aceitar — anti-farm: 5 primeiras',
+    '   vitórias do dia 100%, depois 60% e 30%.',
     '👹 Mesmo caído, *o monstro decide* se entra pro time!',
   ]);
 }
@@ -35990,6 +36060,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-16', texto: '👹⭐ *RECRUTAMENTO PAGANDO XP DE VERDADE!* Vocês falaram que tava pouco — e tava: era *150 XP fixo* pra qualquer nível e local. Agora o XP da vitória do *#recrutamento* é *proporcional ao nível do guerreiro e ao perigo do local*: nível 65 na Cidade leva *~670 XP*, no Vazio *~1.140 XP*; nível 95 leva *~910* na Cidade e *~1.560* no Vazio! Se ele *aceitar entrar pro time*, ainda tem *+25% de bônus* pra liderança. Ajudante ganha *XP proporcional* também (45% da base), tanque leva *+45 XP de treino* e os pets em uso aprendem junto. Pra não virar farm: as *5 primeiras vitórias do dia* pagam *100%*, da 6ª à 10ª *60%* e da 11ª em diante *30%* — caçar guerreiro forte no local perigoso agora vale a pena 👻' },
           { data: '2026-12-16', texto: '🦇🩸💀 *CARMILLA — FÚRIA DESESPERADA AOS 20% DE VIDA!* Encurralar a Rainha Carmesim agora é perigoso: quando ela cai pra *20% ou menos de vida*, a *barra de fúria EXPLODE direto pra 100/100* e a *EXPANSÃO DE SANGUE abre na hora* — sangramento drenando *+40%*, ela bebendo *115%* do que escorre e golpe *+10%* por 3 rodadas, bem quando ela tá quase caindo! Se ela tiver defendendo ou sem mana, a barra fica *guardada em 100* e o domínio abre no próximo ataque com mana; se cruzar os 20% com o domínio já aberto, a fúria fica guardada pra reabrir assim que ele fechar. É *1x por queda* — só dispara de novo depois que ela se recuperar pra acima de *35% de vida* e cair outra vez, nada de domínio infinito. Achou que ela tava morta? Ela tava só fervendo 👻' },
           { data: '2026-12-16', texto: '🦇🩸🔥 *CARMILLA BUFFADA — FÚRIA FERVE MAIS RÁPIDO E ELA BEBE MAIS!* A *barra de fúria* da Rainha Carmesim agora enche bem mais rápido: *+24 atacando, +10 quando o sangramento drena, +12 apanhando, +6 em crítico e +10 defendendo* (era 18/6/8/4/6) — em luta típica a *EXPANSÃO DE SANGUE abre já na 3ª rodada* (era na 4ª) e luta longa abre *duas vezes*! E o *Banquete de Sangue* recupera muito mais vida: ela bebe *80%* de todo o sangramento que o inimigo sofre (era 60%) e dentro do domínio bebe *115%* do que escorre (era 90%) — mais do que escorre, é o sangue fervendo de volta pra ela! O dano do sangramento e o teto por rodada não mudaram, o custo de mana também não — só ela enche a fúria voando e se cura igual rainha vampira de verdade 👻' },
           { data: '2026-12-16', texto: '🏆🌌🎒 *HALL DA FAMA AGORA SÃO 15 TENTATIVAS POR DIA!* Eram só 3 — agora dá pra tentar derrubar os terrores quebrados *15 vezes por dia* (fugir continua gastando tentativa)! Quem já gastou as 3 de hoje ganha as outras 12 na hora. O prêmio das 3 primeiras vitórias continua forte — *100%*, *50%* e *25%* — mas pra não virar farm a 4ª vitória paga *10%*, a 5ª *5%* e da 6ª em diante só *2%*. *Selo novo* continua pagando *+50%* uma vez por terror, então completar a coleção continua valendo ouro. Tentativa de sobra, prêmio de prestígio — só os melhores aproveitam 👻' },
@@ -36338,6 +36409,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '   Explora um local e encara um *guerreiro de elite*',
           '   perto do seu nível (Sukuna, Anos, Astaroth...).',
           '   Derrota ele e convida — *ele decide* se aceita!',
+          '   ⭐ XP proporcional ao nível dele + perigo do local,',
+          '   *+25%* se aceitar (anti-farm depois de 5 vitórias/dia)',
           '   *15 expedições por dia* · build inteira luta junto',
           '   (classe, raça, pets, arcanas, aura, armadura)',
           `⌁ *${PREFIXO}recrutamento locais* — os 8 locais pra explorar, com botão pra escolher`,
@@ -37333,7 +37406,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // até 5), cada um aceita ou recusa NO BOTÃO DELE, e aceitando
           // luta junto: ataca toda rodada, o grupo pode tomar o
           // contra-ataque (30% no total), tem HP no cartão e ganha
-          // +100 XP se o guerreiro cair. Sants/Haru aceitam na hora
+          // XP proporcional se o guerreiro cair. Sants/Haru aceitam na hora
           // (não clicam em botão).
           const conviteCompanhiaVivo = (c) => !!(c && c.jid && c.expiraEm > Date.now());
           const limparCompanhiaExpirada = (jogRec) => {
@@ -37487,7 +37560,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   '---',
                   '⚔️ Ataca junto toda rodada',
                   '🛡️ Pode tomar o contra-ataque no lugar da liderança',
-                  '⭐ Ganha *+100 XP* se o guerreiro cair',
+                  '⭐ Ganha XP proporcional se o guerreiro cair',
                   ...(linhaTanqueAceite ? ['---', linhaTanqueAceite] : []),
                 ]), '', textoExpedicaoRecrutamento(expLider, timeConvite.cla.nome)].join('\n'),
                 botoesLutaExp(expLider),
@@ -37747,7 +37820,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                     ? '🏮 *EU VOU JUNTO!* A lanterninha não deixa o time lutar sozinho 👻'
                     : '🌑 O Haru aceitou na hora: _"Tanto faz. Se o guerreiro cair, metade do mérito é meu."_',
                   `👥 Tropa: *${(exp ? listaCompanheirosExpedicao(exp) : eu.companheirosPreExpedicao).length}/${MAX_COMPANHEIROS_EXPEDICAO}* ajudantes junto`,
-                  '⚔️ Luta junto toda rodada · ⭐ +100 XP se o guerreiro cair',
+                  '⚔️ Luta junto toda rodada · ⭐ XP proporcional se o guerreiro cair',
                   ...(linhaTanqueNpc ? ['---', linhaTanqueNpc] : []),
                   ...(exp ? [] : ['---', '👹 Explora um local que já entra lutando junto!']),
                 ]), ...(exp ? ['', textoExpedicao()] : [])].join('\n'),
@@ -37770,7 +37843,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 '---',
                 '⚔️ Você ataca junto toda rodada, pode tomar o',
                 '   contra-ataque no lugar da liderança (30%) e',
-                '   ganha *+100 XP* se o guerreiro cair.',
+                '   ganha *XP proporcional* se o guerreiro cair.',
                 '⏰ O convite vale *5 minutos* — toca aí 👇',
               ]),
               [{ rotulo: '👥⚔️ Ir junto!', comando: `recrutamento aceitarcompanhia ${remetente}` },
@@ -37829,6 +37902,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               const chance = chanceConviteExp(chefeExp, comOferta);
               if (Math.random() < chance) {
                 if (comOferta) eu.moedas -= oferta;
+                const xpBonusRecrutar = Math.max(0, Math.floor(Number(exp.xpBonusRecrutar)) || 0);
+                if (xpBonusRecrutar > 0) eu.xp = (eu.xp || 0) + xpBonusRecrutar;
                 meu.cla.monstros = [...(meu.cla.monstros || []), { nome: chefeExp.nome, nivel: exp.monstroNivel, nivelBase: chefeExp.nivelBase, patente: exp.patente || patenteGuerreiroRecrutado(exp.monstroNivel, nivelRpg(eu.xp || 0), chefeBaseExp), ficha: exp.ficha || fichaGuerreiroRecrutavel(chefeBaseExp), recrutadoEm: Date.now() }];
                 eu.expedicaoRecrutamento = null;
                 salvarTimes();
@@ -37842,6 +37917,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                       : '⚔️ Ele respeitou quem derrotou ele e topou andar com vocês!',
                     `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'aceita', dadosFalaExp({ chance, comOferta }))}_`,
                     `🛡️ Agora ele luta pelo *${meu.cla.nome}*!`,
+                    ...(xpBonusRecrutar > 0 ? [`⭐ Bônus de recrutamento: *+${xpBonusRecrutar.toLocaleString('pt-BR')} XP* pra você!`] : []),
                     '---',
                     ...linhasFichaGuerreiro(chefeBaseExp, exp.monstroNivel, exp.ficha || null),
                     '---',
@@ -37996,22 +38072,32 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               exp.hpMonstro = 0;
               exp.fase = 'convite';
               exp.expiraEm = Date.now() + 15 * 60 * 1000;
-              eu.xp = (eu.xp || 0) + 150;
-              ganharXpPetsAtivos(eu, 25);
+              const premioXpExp = creditarXpVitoriaRecrutamento(eu, exp);
+              exp.xpBonusRecrutar = premioXpExp.bonusRecrutar;
+              eu.xp = (eu.xp || 0) + premioXpExp.xp;
+              ganharXpPetsAtivos(eu, premioXpExp.xpPets);
               progressoMissaoDiaria(eu, 'chefe', 1);
               const ajudantesVitoria = listaCompanheirosExpedicao(exp).filter((c) => c.hp > 0);
               const linhasAjudantesVitoria = [];
               for (const c of ajudantesVitoria) {
                 if (c.tipo === 'guerreiro') {
                   const monstroTime = (meu.cla.monstros || []).find((m) => normNomeTime(m.nome) === normNomeTime(c.nome));
-                  if (monstroTime) linhasAjudantesVitoria.push(...aplicarXpTreinoGuerreiro(meu.cla, monstroTime, 30));
-                  linhasAjudantesVitoria.push(`🛡️ *${c.nome}* tankou a luta e ganhou *+30 XP de treino*!`);
+                  let ganhoTanque = 0;
+                  if (monstroTime) {
+                    const avisosTanque = aplicarXpTreinoGuerreiro(meu.cla, monstroTime, 45);
+                    ganhoTanque = avisosTanque.ganhoTreino || 0;
+                    linhasAjudantesVitoria.push(...avisosTanque);
+                  }
+                  linhasAjudantesVitoria.push(ganhoTanque > 0
+                    ? `🛡️ *${c.nome}* tankou a luta e ganhou *+${ganhoTanque} XP de treino*!`
+                    : `🛡️ *${c.nome}* tankou a luta (treino de hoje já no teto)!`);
                 } else if (c.jid) {
                   const jogComp = jogadorRpg(RPG, c.jid);
-                  jogComp.xp = (jogComp.xp || 0) + 100;
+                  const xpAjudante = creditarXpAjudanteRecrutamento(jogComp, exp, c.nivel || nivelRpg(jogComp.xp || 0));
+                  jogComp.xp = (jogComp.xp || 0) + xpAjudante;
                   progressoMissaoDiaria(jogComp, 'chefe', 1);
                   carimbarRpg(jogComp);
-                  linhasAjudantesVitoria.push(`👥 @${String(c.jid).split('@')[0]} lutou junto e ganhou *+100 XP*!`);
+                  linhasAjudantesVitoria.push(`👥 @${String(c.jid).split('@')[0]} lutou junto e ganhou *+${xpAjudante.toLocaleString('pt-BR')} XP*!`);
                 }
               }
               if (chefeExp.titulo) {
@@ -38023,7 +38109,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 [molduraCartaoTime(`⚔️ 𝐑𝐎𝐃𝐀𝐃𝐀 ${exp.rodada || 1} 𝐃𝐀 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎`, linhasLuta), '',
                   molduraCartaoTime('💀👹 𝐄𝐋𝐄 𝐂𝐀𝐈𝐔!', [
                     `${exp.monstroNome} ${gemasPoderMonstro(exp.monstroNivel)} · nível *${exp.monstroNivel}*`,
-                    '⭐ Você ganhou *+150 XP* pela vitória (pets em uso +25 XP)!',
+                    `⭐ Você ganhou *+${premioXpExp.xp.toLocaleString('pt-BR')} XP* pela vitória (pets em uso +${premioXpExp.xpPets} XP)!`,
+                    ...(premioXpExp.fator < 1 ? [`🎒 XP a *${Math.round(premioXpExp.fator * 100)}%* — vitória repetida hoje (anti-farm; base era ${premioXpExp.base.toLocaleString('pt-BR')}).`] : []),
+                    `👹 Se ele aceitar entrar: *+${premioXpExp.bonusRecrutar.toLocaleString('pt-BR')} XP* de bônus de recrutamento!`,
                     ...linhasAjudantesVitoria,
                     '---',
                     `💬 _${falaGuerreiroRecrutamento(chefeDaExp(), 'caiu', dadosFalaExp())}_`,
@@ -38570,9 +38658,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               { mentions: [remetente], donos: [remetente, remetenteAlt], tituloBotoes: '🗺️ *Pra onde vai a expedição?* Toca num local 👇' });
             return;
           }
-          const hojeRec = dataHojeAnomalia();
-          if (!eu.recrutamentoDia || eu.recrutamentoDia.dia !== hojeRec) eu.recrutamentoDia = { dia: hojeRec, usados: 0 };
-          eu.recrutamentoDia.usados = Math.max(0, Math.min(MAX_EXPEDICOES_RECRUTAMENTO_DIA, Math.floor(Number(eu.recrutamentoDia.usados)) || 0));
+          garantirRecrutamentoDia(eu);
           if (eu.recrutamentoDia.usados >= MAX_EXPEDICOES_RECRUTAMENTO_DIA) {
             await responder(`👹 Você já fez suas *${MAX_EXPEDICOES_RECRUTAMENTO_DIA} expedições de recrutamento* de hoje, mortal. Os monstros tão descansando — amanhã tem mais! Vê os do time com *${PREFIXO}monstrostime*.`);
             return;
@@ -38631,6 +38717,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           eu.companheirosPreExpedicao = [];
           eu.convitesCompanheirosExpedicao = [];
           const linhaTanqueEncontro = aplicarEscalaGrupoGuerreiro(exp, listaCompanheirosExpedicao(exp).length);
+          const previaXpEncontro = previaXpVitoriaRecrutamento(eu, poderEnc.nivelEfetivo, local.id);
           salvarTimes();
           await enviarBotoesEscolha(sock, chatId, msg,
             molduraCartaoTime('👹🗺️ 𝐄𝐗𝐏𝐄𝐃𝐈ÇÃ𝐎 𝐃𝐄 𝐑𝐄𝐂𝐑𝐔𝐓𝐀𝐌𝐄𝐍𝐓𝐎', [
@@ -38661,6 +38748,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               ...(linhaTanqueEncontro ? ['---', linhaTanqueEncontro] : []),
               '---',
               '⚔️ Ele bate de frente com você.',
+              `⭐ Vitória vale *+${previaXpEncontro.xp.toLocaleString('pt-BR')} XP*${previaXpEncontro.fator < 1 ? ` (${Math.round(previaXpEncontro.fator * 100)}% hoje — anti-farm)` : ''}`,
+              `   e *+${previaXpEncontro.bonusRecrutar.toLocaleString('pt-BR')} XP* a mais se ele aceitar entrar!`,
               '👹 Derrota ele pra convidar — e mesmo caído,',
               '   *ELE decide* se aceita entrar no time 👻',
               ...(exp.semAjudantes
