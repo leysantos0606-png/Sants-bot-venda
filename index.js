@@ -19412,9 +19412,17 @@ try {
     irmao: [CONFIG.haru, CONFIG.haruLid],
   });
   if (semeadasFamilia) salvarMemoriaPessoas();
-  if (!CONFIG.personalidadeSants || typeof CONFIG.personalidadeSants !== 'object' || !Object.keys(CONFIG.personalidadeSants).length) {
+  if (!CONFIG.personalidadeSants || typeof CONFIG.personalidadeSants !== 'object' || Array.isArray(CONFIG.personalidadeSants)) {
     CONFIG.personalidadeSants = { ...PERSONALIDADE_SANTS };
     salvarConfig();
+  } else {
+    // Completa só o que falta (memória que voltou parcial), sem apagar
+    // nada que já esteja salvo.
+    let completou = false;
+    for (const [chave, valor] of Object.entries(PERSONALIDADE_SANTS)) {
+      if (!CONFIG.personalidadeSants[chave]) { CONFIG.personalidadeSants[chave] = valor; completou = true; }
+    }
+    if (completou) salvarConfig();
   }
 } catch {}
 function aprenderSobrePessoa(jid, nome, textoUsuario) {

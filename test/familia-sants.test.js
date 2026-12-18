@@ -92,6 +92,27 @@ test('boot semeia memória/personalidade se vazia', () => {
   assert.match(index, /CONFIG\.personalidadeSants = \{ \.\.\.PERSONALIDADE_SANTS \}/);
 });
 
+test('memória semeada traz família, PV da mãe, grupos e RPG registrados', () => {
+  const memoria = {};
+  semearMemoriaFamilia(memoria, {
+    mae: ['mae@lid'],
+    pai: ['pai@lid'],
+    irmao: ['haru@lid'],
+  });
+  const mae = memoria['mae@lid'].fatos.join(' ');
+  const pai = memoria['pai@lid'].fatos.join(' ');
+  assert.match(mae, /saudade/);
+  assert.match(mae, /sem repetir/);
+  assert.match(mae, /nível 101.*Necromante.*Bahamut/);
+  assert.match(mae, /Poing e o Fig/);
+  assert.match(pai, /nível 105.*Accelerator.*Rei Demônio/);
+  assert.match(pai, /segredo/);
+  assert.doesNotMatch(mae + pai, /Lucas|Keven|Neneca|Momor/);
+  const prompt = montarPromptSants({ papel: 'dono' });
+  assert.match(prompt, /Poing e o Fig/);
+  assert.match(prompt, /voz é a Leda/);
+});
+
 test('#dono mostra só Haruki/mestre e mãe/subdona, sem número nem nome real', () => {
   const quadro = textoDono(
     '5524988771021:0@s.whatsapp.net',
