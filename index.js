@@ -15321,7 +15321,10 @@ const NPC_OCULTO_TETO_BLOCOS = 94; // catch-up mÃ¡ximo: ~3 dias fora do ar (94 Ã
 let timerNpcOculto = null;
 function idsNpcOculto(quem) {
   if (quem === 'haru') return [CONFIG.haru, CONFIG.haruLid].filter(Boolean);
-  return [CONFIG.santsJid, CONFIG.santsLid].filter(Boolean);
+  // Fallback do numero dela SEMPRE: config zerado/sem santsJid fazia
+  // jogadorNpcOculto retornar null e o #meuspets sants cair nos pets
+  // de quem pediu, mesmo com a semeadura gravada no numero dela.
+  return [...new Set([CONFIG.santsJid, CONFIG.santsLid, '56967192533@s.whatsapp.net'].filter(Boolean))];
 }
 function ehSantsNpc(jid) {
   return !!jid && idsNpcOculto('sants').some((id) => mesmoJid(jid, id));

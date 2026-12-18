@@ -324,6 +324,7 @@ test('integração estática: comandos, whitelist e travas no index.js', () => {
     'petsRestaurados',
     // pets dela: semeia em todos os registros/cópias e #meuspets sants lê ela
     'ehRegistroNpcOculto(reg, \'sants\')',
+    "'56967192533@s.whatsapp.net'].filter(Boolean))",
     'const npcPets = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);',
     // botões da caravana liberados na whitelist (antes clicava e nada acontecia)
     '/^(rota|cargas|rotas|reputacao|rankingrota)$/',
