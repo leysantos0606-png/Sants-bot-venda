@@ -147,6 +147,13 @@ import {
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
 import { COMANDOS_PLUGIN_SANTS, executarPluginSants, listarPluginsSants } from './plugins/sants-compat.js';
+import {
+  CARGAS_CARAVANA, ROTAS_CARAVANA, LIMITE_VIAGENS_DIA, TETO_LUCRO_DIA, TEXTO_FLAG, SINAL_FLAG,
+  garantirCaravana, comprarCargaCaravana, iniciarViagemCaravana, escolherCaravana,
+  expirarViagemCaravana, encontroAtualCaravana, opcoesEncontroCaravana,
+  rankCaravana, descontoCustoCaravana, tetoRestanteCaravana,
+  barraIntegridade, progressoEncontros, fmtMoedas,
+} from './caravana.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -28684,6 +28691,211 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '',
           textoEstadoMasmorra(novoEstMs),
         ].join('\n'), opcoesBotoesMasmorra(novoEstMs), { donos: [remetente, remetenteAlt] });
+        return;
+      }
+      // ===== Caravana de Mercadores (#rota) =====
+      if (['rota', 'cargas', 'comprarcarga', 'rotas', 'viajar', 'escolher', 'reputacao', 'rankingrota'].includes(comando)) {
+        const locksCv = globalThis.__caravanaLocks || (globalThis.__caravanaLocks = new Set());
+        const chaveLockCv = chavePessoaRpg(remetente, RPG[remetente]);
+        if (locksCv.has(chaveLockCv)) { await responder('🧭 Calma, mercador — sua última ordem da caravana ainda tá sendo processada!'); return; }
+        locksCv.add(chaveLockCv);
+        try {
+          unificarConhecidosRpg(remetente, remetente, remetenteAlt);
+          const jogCv = jogadorRpg(RPG, remetente);
+          const hojeCv = dataHojeAnomalia();
+          const tratamentoCv = (ehDono(remetente) || (remetenteAlt && ehDono(remetenteAlt))) ? 'mestre'
+            : (ehSubdono(remetente) || (remetenteAlt && ehSubdono(remetenteAlt))) ? 'mãe' : null;
+          const oiCv = tratamentoCv ? `, ${tratamentoCv}` : '';
+          const expiradaCv = expirarViagemCaravana(jogCv, hojeCv);
+          if (expiradaCv) {
+            carimbarRpg(jogCv); salvarRpgAgora();
+            await responder(`⏳ *Sua viagem expirou* (6h parada) e a carga foi entregue do jeito que estava${oiCv}.\n\n📦 Integridade: *${(expiradaCv.integridadeBp / 100).toFixed(0)}%* · 🪙 Pagamento: *${fmtMoedas(expiradaCv.pagamento)} moedas* · ${expiradaCv.liquido >= 0 ? '📈 Lucro' : '📉 Prejuízo'}: *${fmtMoedas(Math.abs(expiradaCv.liquido))}*${expiradaCv.gold ? ` · 🌟 +${expiradaCv.gold} Gold` : ''} · ⭐ +${expiradaCv.repGanho} reputação`);
+            if (comando === 'escolher') return;
+          }
+          const cCv = garantirCaravana(jogCv, hojeCv);
+          const rankCv = rankCaravana(cCv.rep);
+          const textoEncontroCv = () => {
+            const atual = encontroAtualCaravana(cCv);
+            const v = cCv.viagem;
+            const rota = ROTAS_CARAVANA.find((r) => r.id === v.rotaId);
+            const opcoes = opcoesEncontroCaravana(cCv);
+            const linhas = [
+              `🧭🐎 *CARAVANA — ${rota.emoji} ${rota.nome}* ${progressoEncontros(atual.idx)} encontro ${atual.idx + 1}/3`,
+              `📦 Integridade ${barraIntegridade(v.integridadeBp)} *${(v.integridadeBp / 100).toFixed(0)}%* · teto de lucro restante hoje: *${fmtMoedas(tetoRestanteCaravana(cCv))}*`,
+              '',
+              `${atual.base.npc ? '👴' : '⚠️'} *${atual.base.titulo}*`,
+              atual.base.cena,
+            ];
+            if (atual.mod.nome) linhas.push(atual.mod.nome);
+            for (const sinal of (atual.sinais || [])) linhas.push(sinal);
+            for (const f of atual.flags) if (TEXTO_FLAG[f]) linhas.push(TEXTO_FLAG[f]);
+            linhas.push('');
+            for (const o of opcoes) {
+              if (o.travada) { linhas.push(`*${o.n})* 🔒 ${o.nome} — ${o.motivoTrava}`); continue; }
+              linhas.push(`*${o.n})* ${o.emoji} ${o.nome} — *${o.chance}%* de passar · custo *${o.custo ? `${fmtMoedas(o.custo)} moedas` : 'grátis'}* · se falhar perde ${o.perdaMinBp / 100}–${o.perdaMaxBp / 100}% da carga${o.mutacao ? ` · ${o.mutacao}` : ''}`);
+            }
+            linhas.push('', `Escolhe tocando ou com *${PREFIXO}escolher ${atual.idx + 1}.<nº>*`);
+            return { texto: linhas.join('\n'), botoes: opcoes.map((o) => o.travada ? { rotulo: `${o.n} 🔒 ${o.nome}`, descricao: o.motivoTrava, comando: `escolher ${atual.idx + 1}.${o.n}` } : { rotulo: `${o.n} ${o.emoji} ${o.nome} ${o.chance}%`, descricao: o.custo ? `Custo ${fmtMoedas(o.custo)} moedas` : 'Grátis', comando: `escolher ${atual.idx + 1}.${o.n}` }) };
+          };
+          const enviarEncontroCv = async (prefixoTexto = '') => {
+            const { texto, botoes } = textoEncontroCv();
+            await enviarBotoesEscolha(sock, chatId, msg, prefixoTexto + texto, botoes, { donos: [remetente, remetenteAlt], forcarLista: true, tituloBotao: '🧭 Escolher caminho' });
+          };
+          const textoLiquidacaoCv = (liq) => [
+            `🏁 *ENTREGA FEITA${oiCv}!* ${liq.rota.emoji} ${liq.rota.nome}`,
+            `📦 Carga de *${fmtMoedas(liq.cargaValor)}* entregue com *${(liq.integridadeBp / 100).toFixed(0)}%* de integridade`,
+            `🪙 Pagamento: *${fmtMoedas(liq.pagamento)} moedas*${liq.clampado ? ` (teto diário cortou ${fmtMoedas(liq.clampado)})` : ''}`,
+            `💸 Custos da estrada: *${fmtMoedas(liq.custosTotal)}* · ${liq.liquido >= 0 ? '📈 Lucro líquido' : '📉 Prejuízo'}: *${fmtMoedas(Math.abs(liq.liquido))} moedas*`,
+            liq.gold ? `🌟 Gold: *+${liq.gold}* (carga quase intacta!)` : '',
+            liq.jackpot ? `🎰 *JACKPOT DA ROTA PROIBIDA: +${fmtMoedas(liq.jackpot)} moedas!!!*` : '',
+            `⭐ Reputação: *+${liq.repGanho}* (total ${fmtMoedas(liq.repTotal)}) · teto de lucro restante hoje: *${fmtMoedas(liq.tetoRestanteDepois)}*`,
+            '',
+            `De novo: *${PREFIXO}cargas* → *${PREFIXO}comprarcarga <nº>* → *${PREFIXO}viajar <nº>*`,
+          ].filter(Boolean).join('\n');
+
+          if (comando === 'rota') {
+            if (cCv.viagem) { await enviarEncontroCv(); return; }
+            const cargaAtual = cCv.carga ? CARGAS_CARAVANA.find((x) => x.id === cCv.carga.id) : null;
+            await enviarBotoesEscolha(sock, chatId, msg, [
+              `🧭🐎📦 *CARAVANA DE MERCADORES*`,
+              '',
+              `Compre uma carga, escolha a rota, passe por *3 encontros* e entregue. Carga íntegra lucra; carga danificada pode dar prejuízo — o principal tá em risco!`,
+              '',
+              `${rankCv.emoji} *${rankCv.nome}* · ⭐ ${fmtMoedas(cCv.rep)} reputação${rankCv.proximo ? ` (faltam ${fmtMoedas(rankCv.proximo.rep - cCv.rep)} pra ${rankCv.proximo.nome})` : ' (topo!)'}`,
+              `🐎 Viagens hoje: *${cCv.dia.viagens}/${LIMITE_VIAGENS_DIA}* · teto de lucro restante: *${fmtMoedas(tetoRestanteCaravana(cCv))}* moedas`,
+              cargaAtual ? `📦 Carga guardada: ${cargaAtual.emoji} *${cargaAtual.nome}* (${fmtMoedas(cargaAtual.valor)}) — escolhe a rota com *${PREFIXO}rotas*` : `📦 Sem carga — começa com *${PREFIXO}cargas*`,
+              `🪙 Seu saldo: *${fmtMoedas(jogCv.moedas)} moedas*`,
+            ].join('\n'), [
+              { rotulo: '📦 Ver cargas', comando: 'cargas' },
+              { rotulo: '🗺️ Ver rotas', comando: 'rotas' },
+              { rotulo: '⭐ Reputação', comando: 'reputacao' },
+              { rotulo: '🏆 Ranking', comando: 'rankingrota' },
+            ], { donos: [remetente, remetenteAlt] });
+            return;
+          }
+          if (comando === 'cargas') {
+            await enviarBotoesEscolha(sock, chatId, msg, [
+              `📦 *CARGAS DA CARAVANA*${oiCv}`,
+              '',
+              ...CARGAS_CARAVANA.map((cg) => `*${cg.id})* ${cg.emoji} *${cg.nome}* — ${fmtMoedas(cg.valor)} moedas · Gold na entrega íntegra: ${Math.floor(cg.valor / 100000) * 10}`),
+              '',
+              `🪙 Seu saldo: *${fmtMoedas(jogCv.moedas)}* · viagens hoje: *${cCv.dia.viagens}/${LIMITE_VIAGENS_DIA}*`,
+              cCv.carga ? `⚠️ Você já tem carga guardada — viaja antes de comprar outra.` : `Comprar: *${PREFIXO}comprarcarga <nº>* (uma por viagem, não transfere)`,
+            ].join('\n'), CARGAS_CARAVANA.map((cg) => ({ rotulo: `${cg.id} ${cg.emoji} ${cg.nome}`, descricao: `${fmtMoedas(cg.valor)} moedas`, comando: `comprarcarga ${cg.id}` })),
+            { donos: [remetente, remetenteAlt], forcarLista: true, tituloBotao: '📦 Comprar carga' });
+            return;
+          }
+          if (comando === 'comprarcarga') {
+            const r = comprarCargaCaravana(jogCv, (args || [])[0], hojeCv);
+            if (r.erro) {
+              const msgs = {
+                'carga-invalida': `📦 Carga inválida${oiCv}. Usa *${PREFIXO}cargas* pra ver os números.`,
+                'em-viagem': `🐎 Você tá no meio de uma viagem${oiCv}! Termina ela primeiro.`,
+                'ja-tem-carga': `📦 Você já tem ${r.carga.emoji} *${r.carga.nome}* guardada. Viaja com *${PREFIXO}rotas* antes de comprar outra.`,
+                'sem-viagens-hoje': `🐎 Suas *${LIMITE_VIAGENS_DIA} viagens* de hoje acabaram. Volta amanhã!`,
+                'sem-saldo': `🪙 Saldo insuficiente${oiCv}: faltam *${fmtMoedas(r.faltam)} moedas* pra essa carga.`,
+              };
+              await responder(msgs[r.erro] || '🧭 Não deu pra comprar a carga.');
+              return;
+            }
+            carimbarRpg(jogCv); salvarRpgAgora();
+            await enviarBotoesEscolha(sock, chatId, msg, `📦 *CARGA COMPRADA${oiCv}!* ${r.carga.emoji} *${r.carga.nome}* por *${fmtMoedas(r.carga.valor)} moedas*.\n🪙 Saldo: *${fmtMoedas(r.saldo)}*\n\nAgora escolhe a rota:`, ROTAS_CARAVANA.map((rt) => ({ rotulo: `${rt.id} ${rt.emoji} ${rt.nome} x${(rt.multBp / 10000).toFixed(2).replace('.', ',')}`, descricao: cCv.rep < rt.repMin ? `Precisa ${rt.repMin} reputação` : 'Liberada', comando: `viajar ${rt.id}` })),
+            { donos: [remetente, remetenteAlt], forcarLista: true, tituloBotao: '🗺️ Escolher rota' });
+            return;
+          }
+          if (comando === 'rotas') {
+            await enviarBotoesEscolha(sock, chatId, msg, [
+              `🗺️ *ROTAS DA CARAVANA*${oiCv}`,
+              '',
+              ...ROTAS_CARAVANA.map((rt) => `*${rt.id})* ${rt.emoji} *${rt.nome}* — paga *x${(rt.multBp / 10000).toFixed(2).replace('.', ',')}* da carga íntegra${rt.extrema ? ' · ☠️ extrema, 1x/dia, jackpot raro' : ''}${cCv.rep < rt.repMin ? ` · 🔒 precisa *${rt.repMin} reputação* (você tem ${fmtMoedas(cCv.rep)})` : ''}${rt.extrema && cCv.dia.extremaUsada ? ' · ✅ já usada hoje' : ''}`),
+              '',
+              `⭐ Sua reputação: *${fmtMoedas(cCv.rep)}* (${rankCv.nome}) · viagens hoje: *${cCv.dia.viagens}/${LIMITE_VIAGENS_DIA}* · teto de lucro restante: *${fmtMoedas(tetoRestanteCaravana(cCv))}*`,
+              cCv.carga ? `Viajar: *${PREFIXO}viajar <nº>*` : `⚠️ Sem carga — compra com *${PREFIXO}cargas* primeiro.`,
+            ].join('\n'), ROTAS_CARAVANA.map((rt) => ({ rotulo: `${rt.id} ${rt.emoji} ${rt.nome}`, descricao: `x${(rt.multBp / 10000).toFixed(2).replace('.', ',')}${cCv.rep < rt.repMin ? ` · 🔒 ${rt.repMin} rep` : ''}`, comando: `viajar ${rt.id}` })),
+            { donos: [remetente, remetenteAlt], forcarLista: true, tituloBotao: '🐎 Viajar' });
+            return;
+          }
+          if (comando === 'viajar') {
+            const r = iniciarViagemCaravana(jogCv, (args || [])[0], hojeCv);
+            if (r.erro) {
+              const msgs = {
+                'rota-invalida': `🗺️ Rota inválida${oiCv}. Usa *${PREFIXO}rotas* pra ver os números.`,
+                'em-viagem': `🐎 Você já tá viajando${oiCv}! Olha o encontro atual com *${PREFIXO}rota*.`,
+                'sem-carga': `📦 Sem carga não tem viagem${oiCv}. Compra com *${PREFIXO}cargas*.`,
+                'sem-viagens-hoje': `🐎 Suas *${LIMITE_VIAGENS_DIA} viagens* de hoje acabaram. Volta amanhã!`,
+                'extrema-usada': `☠️ A Rota Proibida é *1x por dia* e você já usou hoje${oiCv}.`,
+                'rep-insuficiente': `🔒 *${r.rota.nome}* precisa de *${r.rota.repMin} reputação* — faltam *${fmtMoedas(r.faltam)}* pra você${oiCv}. Viaja nas rotas menores pra subir!`,
+                'teto-atingido': `🧭 Você já bateu o teto de lucro de hoje (*${fmtMoedas(TETO_LUCRO_DIA)}*)${oiCv}. Sua carga fica guardada — viaja amanhã pra lucrar de verdade.`,
+              };
+              await responder(msgs[r.erro] || '🧭 Não deu pra viajar.');
+              return;
+            }
+            carimbarRpg(jogCv); salvarRpgAgora();
+            await enviarEncontroCv(`🐎 *VIAGEM COMEÇOU${oiCv}!* ${r.carga.emoji} ${r.carga.nome} (${fmtMoedas(r.carga.valor)}) pela ${r.rota.emoji} *${r.rota.nome}* (x${(r.rota.multBp / 10000).toFixed(2).replace('.', ',')}).\n💰 Lucro máximo dessa viagem: *${fmtMoedas(r.lucroMaxEfetivo)} moedas*${r.lucroMaxEfetivo < r.lucroMaxBruto ? ` (teto diário restante: ${fmtMoedas(r.tetoRestante)})` : ''} · viagens restantes hoje depois dessa: *${r.viagensRestantes}*\n\n`);
+            return;
+          }
+          if (comando === 'escolher') {
+            const bruto = String((args || []).join(' ')).trim();
+            const m = bruto.match(/^(\d+)\s*[.\- ]\s*(\d+)$/) || bruto.match(/^(\d)$/);
+            if (!cCv.viagem) { await responder(`🧭 Você não tá em viagem${oiCv}. Começa com *${PREFIXO}rota*.`); return; }
+            if (!m) { await responder(`🧭 Usa assim${oiCv}: *${PREFIXO}escolher ${cCv.viagem.encontroIdx + 1}.<nº da opção>* — ou toca num botão do encontro.`); return; }
+            const idxPedido = m[2] ? Number(m[1]) - 1 : cCv.viagem.encontroIdx;
+            const escolhaPedida = Number(m[2] || m[1]);
+            const r = escolherCaravana(jogCv, idxPedido, escolhaPedida, hojeCv, { msgId: msg?.key?.id || null });
+            if (r.erro) {
+              if (r.erro === 'expirada') { carimbarRpg(jogCv); salvarRpgAgora(); await responder(textoLiquidacaoCv(r.liquidacao)); return; }
+              const msgs = {
+                'sem-viagem': `🧭 Você não tá em viagem${oiCv}.`,
+                'encontro-desatualizado': `🧭 Esse encontro já passou${oiCv} — você tá no encontro *${r.encontroIdxAtual + 1}/3*. Olha com *${PREFIXO}rota*.`,
+                'duplicada': `🧭 Essa escolha já foi registrada${oiCv}.`,
+                'escolha-invalida': `🧭 Opção inválida${oiCv}: escolhe de 1 a 4.`,
+                'escolha-travada': `🔒 Essa opção tá travada nesse encontro${oiCv}: ${r.motivo || 'o estado da viagem não permite'}. Escolhe outra — nada foi consumido.`,
+                'sem-saldo-custo': `🪙 Essa opção custa *${fmtMoedas(r.custo)} moedas* e seu saldo é *${fmtMoedas(r.saldo)}*${oiCv}. Escolhe outra — nada foi consumido.`,
+              };
+              await responder(msgs[r.erro] || '🧭 Não deu pra escolher.');
+              return;
+            }
+            carimbarRpg(jogCv); salvarRpgAgora();
+            const cabecalho = r.sucesso
+              ? `✅ *Passou!* ${r.opcao.emoji} ${r.opcao.nome}${r.opcao.custo ? ` (-${fmtMoedas(r.opcao.custo)} moedas)` : ''} — carga intacta nesse trecho.${r.efeitoTexto ? `\n${r.efeitoTexto}` : ''}\n\n`
+              : `💥 *Deu ruim!* ${r.opcao.emoji} ${r.opcao.nome}${r.opcao.custo ? ` (-${fmtMoedas(r.opcao.custo)} moedas)` : ''} — a carga perdeu *${(r.perdaBp / 100).toFixed(1).replace('.', ',')}%* de integridade.${r.flagNova ? `\n${TEXTO_FLAG[r.flagNova]}` : ''}\n\n`;
+            if (r.liquidacao) { await responder(cabecalho + textoLiquidacaoCv(r.liquidacao)); return; }
+            await enviarEncontroCv(cabecalho);
+            return;
+          }
+          if (comando === 'reputacao') {
+            const desconto = Math.round(descontoCustoCaravana(cCv.rep) * 100);
+            await responder([
+              `⭐ *SUA REPUTAÇÃO DE MERCADOR${oiCv}*`,
+              '',
+              `${rankCv.emoji} *${rankCv.nome}* — ${fmtMoedas(cCv.rep)} reputação`,
+              rankCv.proximo ? `📈 Próximo rank: *${rankCv.proximo.nome}* aos ${fmtMoedas(rankCv.proximo.rep)} (faltam ${fmtMoedas(rankCv.proximo.rep - cCv.rep)})` : '♛ Você tá no topo das rotas!',
+              `🐎 Viagens feitas: *${fmtMoedas(cCv.viagensTotal)}* · lucro total: *${fmtMoedas(cCv.lucroTotal)} moedas*`,
+              `🎟️ Desconto nos custos de encontro: *${desconto}%*${desconto < 10 ? ' (sobe com a reputação, teto 10%)' : ' (máximo!)'}`,
+              `🔓 Rota Proibida: ${cCv.rep >= 700 ? 'liberada ☠️' : `libera aos 700 de reputação (faltam ${fmtMoedas(700 - cCv.rep)})`}`,
+              `🐎 Hoje: *${cCv.dia.viagens}/${LIMITE_VIAGENS_DIA} viagens* · lucro do dia: *${fmtMoedas(cCv.dia.liquido)}* · teto restante: *${fmtMoedas(tetoRestanteCaravana(cCv))}*`,
+            ].join('\n'));
+            return;
+          }
+          if (comando === 'rankingrota') {
+            const vistosCv = new Set();
+            const linhasRank = Object.entries(RPG)
+              .filter(([, j]) => j && typeof j === 'object' && j.caravana && (j.caravana.rep || 0) > 0)
+              .map(([jid, j]) => ({ jid, j, chave: chavePessoaRpg(jid, j) }))
+              .filter((x) => { if (vistosCv.has(x.chave)) return false; vistosCv.add(x.chave); return true; })
+              .sort((a, b) => (b.j.caravana.rep || 0) - (a.j.caravana.rep || 0))
+              .slice(0, 10)
+              .map((x, i) => {
+                const nome = nomePresenteador(x.jid);
+                const rk = rankCaravana(x.j.caravana.rep || 0);
+                return `${['🥇', '🥈', '🥉'][i] || `${i + 1}º`} ${rk.emoji} *${nome === 'alguém' ? 'Mercador misterioso' : nome}* — ⭐ ${fmtMoedas(x.j.caravana.rep)} (${rk.nome}) · ${fmtMoedas(x.j.caravana.viagensTotal || 0)} viagens`;
+              });
+            await responder(`🏆 *RANKING DA CARAVANA* 🏆\n\n${linhasRank.length ? linhasRank.join('\n') : 'Ninguém viajou ainda — seja o primeiro com *' + PREFIXO + 'rota*!'}`);
+            return;
+          }
+        } finally {
+          locksCv.delete(chaveLockCv);
+        }
         return;
       }
       // #chefe — chefe da anomalia, 3 lutas por dia (premio 100/50/25%).
