@@ -284,6 +284,27 @@ test('pets restaurados da Sants: ids/nivel exatos, só completa faltantes', () =
   assert.equal(rPrint.mudou, true);
   // Idempotente: segunda passada não muda nada (não salva à toa).
   assert.equal(completarPetsRestauradosSants(jogPrint, lojaPrint, xpParaNivel).mudou, false);
+  // Flag já true NÃO bloqueia: registro do print com petsRestaurados
+  // marcado mas faltando pet da lista completa do mesmo jeito.
+  const jogFlag = {
+    npcOculto: { quem: 'sants', petsRestaurados: true },
+    petsXp: { leshy: 8100, 'mini-sants': 8100, morcego: 0, gato: 4900, freddy: 8100, 'sombra-eterna': 0 },
+  };
+  const lojaFlag = {
+    pets: ['leshy', 'mini-sants', 'morcego', 'gato', 'freddy', 'sombra-eterna'],
+    petsAtivos: ['leshy', 'mini-sants'],
+  };
+  const rFlag = completarPetsRestauradosSants(jogFlag, lojaFlag, xpParaNivel);
+  assert.equal(rFlag.adicionados.length, 7);
+  assert.equal(lojaFlag.pets.length, 13);
+  assert.deepEqual(lojaFlag.petsAtivos, ['xeno', 'herobrine', 'sombra-eterna']);
+  // Cópia comum sem npcOculto (backup): ganha marcador e os pets.
+  const jogComum = { petsXp: {} };
+  const lojaComum = { pets: ['leshy'], petsAtivos: ['leshy'] };
+  completarPetsRestauradosSants(jogComum, lojaComum, xpParaNivel);
+  assert.equal(jogComum.npcOculto.quem, 'sants');
+  assert.equal(jogComum.npcOculto.petsRestaurados, true);
+  assert.equal(lojaComum.pets.length, 12);
   // Ids existem na LOJA_ANOMALIA como Pets.
   const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
   for (const pet of [...PETS_RESTAURADOS_SANTS.emUso, ...PETS_RESTAURADOS_SANTS.guardados]) {

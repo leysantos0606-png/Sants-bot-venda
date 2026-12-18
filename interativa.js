@@ -697,9 +697,14 @@ export function completarPetsRestauradosSants(jog, loja, xpParaNivel) {
   // que ela ganhar ficam guardados até ela trocar — a sessão do NPC
   // não reordena por preço por cima disso (flag no registro).
   loja.petsAtivos = PETS_RESTAURADOS_SANTS.emUso.map((p) => p.id);
-  if (jog.npcOculto && typeof jog.npcOculto === 'object') {
-    jog.npcOculto.petsRestaurados = true;
+  // Flag NUNCA bloqueia: ela só marca que já restaurou (pra sessão do
+  // NPC manter o trio). Faltando pet da lista, completa mesmo com a
+  // flag já true — e registro sem npcOculto (cópia comum de backup)
+  // ganha o marcador aqui, senão a flag nunca gravava.
+  if (!jog.npcOculto || typeof jog.npcOculto !== 'object') {
+    jog.npcOculto = { quem: 'sants', criadoEm: Date.now(), ultimoTick: Date.now(), sessoes: 0, chefeDia: null };
   }
+  jog.npcOculto.petsRestaurados = true;
   // mudou inclui ativos/flag: sem isso, registro que já tinha os pets
   // mas com o time errado não era salvo e o trio sumia no restart.
   const mudou = adicionados.length > 0 || xpAjustados.length > 0 || !flagAntes

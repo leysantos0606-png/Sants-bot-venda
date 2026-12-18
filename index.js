@@ -15413,27 +15413,36 @@ function jogadorNpcOculto(quem, criar = true) {
 // aprender os ids dela; sem ids ainda, espera a próxima conexão.
 function semearPetsSantsJogadora() {
   try {
+    // FORÇADA, sem depender de flag nem só do config: se santsJid/
+    // santsLid se perderam (config zerado) ou a conexão ainda não
+    // aprendeu os ids, o número dela entra como fallback e a varredura
+    // abaixo acha qualquer registro NPC dela no RPG. Faltando pet da
+    // lista, completa — sempre.
     const jog = jogadorNpcOculto('sants');
-    if (!jog) return null;
     // TODOS os registros dela, não só o que jogadorNpcOculto devolveu:
     // após restart o rpg.json volta com uma cópia por chave (número e
     // LID objetos separados) e pode existir cópia sob chave velha —
     // semear só uma deixava a leitura (#meuspets/status pela outra
     // chave) sem os pets, que foi o que o dono viu. União em todas:
     // completa faltantes sem apagar pet atual (Leshy/Morcego ficam).
-    const ids = idsNpcOculto('sants');
+    const ids = [...new Set([...idsNpcOculto('sants'), '56967192533@s.whatsapp.net'])];
     const canonico = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0];
     if (canonico) {
       for (const id of idsEquivalentesConhecidos(canonico)) {
         if (id !== canonico) unificarRegistroRpg(canonico, id);
       }
     }
-    const registros = new Set([jog]);
+    const registros = new Set(jog ? [jog] : []);
     for (const reg of Object.values(RPG)) {
       if (ehRegistroNpcOculto(reg, 'sants')) registros.add(reg);
     }
-    for (const id of [...ids, ...(jog.idsEquivalentesRpg || [])]) {
+    for (const id of [...ids, ...((jog && jog.idsEquivalentesRpg) || [])]) {
       if (RPG[id] && typeof RPG[id] === 'object') registros.add(RPG[id]);
+    }
+    if (!registros.size) {
+      // Nenhum registro dela ainda: cria no número dela já com os pets.
+      const novo = jogadorRpg(RPG, canonico);
+      registros.add(novo);
     }
     let mudou = false;
     const resumo = [];
@@ -15839,7 +15848,7 @@ function resolverAlvoNpcOculto(alvo, partes, sock) {
   if (alvo && ehIrmao(alvo)) quem = 'haru';
   else if (alvo && ehSantsNpc(alvo)) quem = 'sants';
   else if (palavra === 'haru') quem = 'haru';
-  else if (palavra === 'sants') quem = 'sants';
+  else if (palavra === 'sants' || palavra === 'dela') quem = 'sants';
   if (!quem) return null;
   // Ler ela (#statusrpg sants etc.) já garante os pets restaurados,
   // sem depender só do momento da conexão.
@@ -41519,6 +41528,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
   }
 }
 
+// Pets dela restaurados já no boot (config/RPG carregados), sem
+// esperar conexão: união forçada, idempotente.
+try { semearPetsSantsJogadora(); } catch {}
 iniciar().catch((erro) => {
   console.error('Falha ao iniciar o bot:', erro);
   process.exit(1);
