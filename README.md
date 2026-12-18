@@ -49,7 +49,7 @@ IA_PROVEDOR=claude
 
 ## 📲 Comprar
 
-WhatsApp: **+55 31 91014-1168**
+WhatsApp: **+55 24 98877-1021**
 
 ---
 
