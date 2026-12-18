@@ -11,7 +11,7 @@
  * bot se chama Sants Bot, feito para o Haruki.
  *
  * Biblioteca: @whiskeysockets/baileys (oficial, multi-device).
- * A conversa com IA é opcional: usa Gemini ou Groq com a chave guardada
+ * A conversa com IA é opcional: usa Gemini, Groq ou Claude com a chave guardada
  * só no aparelho (.env local, fora do GitHub). Sem chave, os comandos
  * continuam funcionando normalmente.
  *
@@ -57,6 +57,7 @@ import {
   registrarMencoesRecentes,
   temMencaoStatusMensagemWhatsApp,
 } from './message-protection.js';
+import { ehStatusWhatsApp, obterMensagemEditada, selecionarReacaoStatus } from './whatsapp-extras.js';
 import { GIF_MORDER_B64 } from './gif-morder.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -230,7 +231,7 @@ function carregarConfig() {
   // advertências, placar do jokenpô, atividade, programação fechar/abrir).
   // gruposBanidos: grupos que não podem usar o bot (!bangp / !desbangp).
   // aluguelObrigatorio: quando ligado, grupo só funciona com aluguel ativo.
-  const padrao = { dono: null, donoLid: null, donoExtras: [], subdonos: [], subdonosLid: [], prefixo: '!', figBanHash: null, grupos: {}, gruposBanidos: [], aluguelObrigatorio: false, lembretes: [], pvSoDono: false, autoVisualizar: false, nomeSubdona: '', botDesligado: false, haru: null, haruLid: null, conversarIrmao: false, blacklistCompartilhada: [], advertenciasCompartilhadas: {}, syncIrmaos: { blacklist: {}, adv: {}, ids: [] }, eventosRpg: { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] } };
+  const padrao = { dono: null, donoLid: null, donoExtras: [], subdonos: [], subdonosLid: [], prefixo: '!', figBanHash: null, grupos: {}, gruposBanidos: [], aluguelObrigatorio: false, lembretes: [], pvSoDono: false, autoVisualizar: false, autoReagirStatus: false, nomeSubdona: '', botDesligado: false, haru: null, haruLid: null, conversarIrmao: false, blacklistCompartilhada: [], advertenciasCompartilhadas: {}, syncIrmaos: { blacklist: {}, adv: {}, ids: [] }, eventosRpg: { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] } };
   // DONO_BOT no ambiente (ex.: DONO_BOT=5511999999999 npm start) vale
   // como dono inicial quando ainda não tem config salva.
   const donoEnv = String(process.env.DONO_BOT || '').replace(/\D/g, '');
@@ -253,6 +254,7 @@ function carregarConfig() {
         lembretes: Array.isArray(salvo.lembretes) ? salvo.lembretes : [],
         pvSoDono: salvo.pvSoDono === true,
         autoVisualizar: salvo.autoVisualizar === true,
+        autoReagirStatus: salvo.autoReagirStatus === true,
         nomeSubdona: typeof salvo.nomeSubdona === 'string' ? salvo.nomeSubdona : '',
         botDesligado: salvo.botDesligado === true,
         haru: typeof salvo.haru === 'string' ? salvo.haru : padrao.haru,
@@ -883,6 +885,7 @@ const historicoEntradasAntiRaid = new Map();
 const ultimoFechamentoAntiRaid = new Map();
 const historicoMencoesMassa = new Map();
 const cacheMensagens = new Map();
+const statusReagidos = new Set();
 const ultimoXpPorUsuario = new Map();
 const timersLembretes = new Map();
 
@@ -1218,7 +1221,7 @@ function configGrupo(chatId) {
     despedida: false, ia: true,
     brincadeiras: true, cooldownSeg: 0,
     soDono: false, soAdm: false, aluguel: null,
-    antidelete: false, antispam: false, antitrava: false, antiroubo: false, antiraid: false,
+    antidelete: false, antiedit: false, antispam: false, antitrava: false, antiroubo: false, antiraid: false,
     antivideo: false, antiimg: false, antiaudio: false, antidoc: false,
     antictt: false, antisticker: false,
     antilink2: false, antilinkgp: false, antifake: false,
@@ -23989,16 +23992,31 @@ async function iniciar() {
     }
   });
 
-  // Anti-delete: quando alguém apaga uma mensagem num grupo com
-  // !antidelete on, a Sants mostra o que era (texto ou mídia em cache).
+  // Anti-delete e anti-edição: cada grupo escolhe quais avisos quer receber.
   sock.ev.on('messages.update', async (updates) => {
     for (const { key, update } of updates || []) {
       try {
         if (!key?.remoteJid?.endsWith('@g.us')) continue;
-        if (update?.messageStubType !== 1 && update?.messageStubType !== 'REVOKE') continue;
         const cfg = configGrupo(key.remoteJid);
-        if (!cfg.antidelete) continue;
         const salva = cacheMensagens.get(`${key.remoteJid}:${key.id}`);
+        const tipoEdicao = proto?.Message?.ProtocolMessage?.Type?.MESSAGE_EDIT ?? 14;
+        const mensagemEditada = obterMensagemEditada(update, tipoEdicao);
+        if (cfg.antiedit && mensagemEditada && key.id) {
+          const remetenteEdicao = key.participant || key.participantAlt || salva?.remetente;
+          const quemEditou = remetenteEdicao ? `@${String(remetenteEdicao).split('@')[0]}` : 'alguém';
+          const original = salva?.texto || (salva?.tipoMidia ? `[${salva.tipoMidia} sem legenda]` : '[não estava no cache]');
+          const novoTexto = extrairTextoMensagemWhatsApp({ message: mensagemEditada }) || '[conteúdo editado sem texto]';
+          await sock.sendMessage(key.remoteJid, {
+            text: `📝🏮 ${quemEditou} editou uma mensagem.
+
+Antes: ${original.slice(0, 1200)}
+Agora: ${novoTexto.slice(0, 1200)}`,
+            mentions: remetenteEdicao ? [remetenteEdicao] : [],
+          });
+          continue;
+        }
+        if (update?.messageStubType !== 1 && update?.messageStubType !== 'REVOKE') continue;
+        if (!cfg.antidelete) continue;
         if (!salva) continue;
         cacheMensagens.delete(`${key.remoteJid}:${key.id}`);
         const quem = `@${String(salva.remetente).split('@')[0]}`;
@@ -24020,6 +24038,22 @@ async function iniciar() {
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
     if (!globalThis.santsKeyOk) return;
+    // Reação a status é opcional e global; só reage depois que o dono ou a
+    // subdona ligar #reagirstatus on. A lista limitada evita reações duplicadas.
+    if (CONFIG.autoReagirStatus && !CONFIG.botDesligado) {
+      for (const status of messages || []) {
+        if (!ehStatusWhatsApp(status) || !status?.message || status.key?.fromMe || !status.key?.id) continue;
+        const autorStatus = status.key.participant || status.key.participantAlt || status.key.remoteJidAlt;
+        if (!autorStatus) continue;
+        const chaveStatus = `${status.key.id}:${autorStatus}`;
+        if (statusReagidos.has(chaveStatus)) continue;
+        statusReagidos.add(chaveStatus);
+        while (statusReagidos.size > 1500) statusReagidos.delete(statusReagidos.values().next().value);
+        sock.sendMessage('status@broadcast', {
+          react: { text: selecionarReacaoStatus(), key: status.key },
+        }).catch((erroReacao) => console.error('Falha ao reagir ao status:', erroReacao?.message || erroReacao));
+      }
+    }
     // Auto-visualizar (!visualizar on): marca mensagens e status como
     // vistos para não acumular notificação no número da Sants.
     if (CONFIG.autoVisualizar) {
@@ -26431,14 +26465,16 @@ async function iniciar() {
         salvarRpgThrottled();
       }
     }
-    // Cache para o anti-delete (só onde ele está ligado).
-    if (ehGrupoMsg && configGrupo(chatId).antidelete && msg.key.id) {
+    // Cache compartilhado pelos avisos anti-delete/anti-edição; mídia só é
+    // baixada quando o anti-delete precisa restaurar uma cópia apagada.
+    const cfgCacheMensagem = ehGrupoMsg ? configGrupo(chatId) : null;
+    if (ehGrupoMsg && (cfgCacheMensagem.antidelete || cfgCacheMensagem.antiedit) && msg.key.id) {
       const tipoMidia = msg.message?.imageMessage ? 'image'
         : msg.message?.videoMessage ? 'video'
         : msg.message?.audioMessage ? 'audio'
         : msg.message?.stickerMessage ? 'sticker' : null;
       let bufferCache = null;
-      if (tipoMidia) {
+      if (tipoMidia && cfgCacheMensagem.antidelete) {
         try {
           bufferCache = await downloadMediaMessage(msg, 'buffer', {});
           if (bufferCache && bufferCache.length > 12 * 1024 * 1024) bufferCache = null;
@@ -27500,14 +27536,14 @@ async function iniciar() {
       if (['on', '1', 'ligar', 'ativar'].includes(v)) {
         cfg[chave] = true;
         salvarConfig();
-        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antimencao','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antimencao','antipalavrao','antitrava','antifake','antidelete','antiedit','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
         await atualizarPainelAdminSeClicado();
         return;
       }
       if (['off', '0', 'desligar', 'desativar'].includes(v)) {
         cfg[chave] = false;
         salvarConfig();
-        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antimencao','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antimencao','antipalavrao','antitrava','antifake','antidelete','antiedit','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
         await atualizarPainelAdminSeClicado();
         return;
       }
@@ -36478,6 +36514,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // Comando criado com IA (!criarcomando): a IA responde seguindo a
       // instrução guardada. Não é código livre rodando no aparelho.
       if (CONFIG.comandosIA && CONFIG.comandosIA[comando]
+        && !['antiedit', 'antieditar', 'reagirstatus', 'statusreacao'].includes(comando)
         && !(souIrmao && deveIgnorarMensagemIrmao(chatId, timestampMensagemMs(msg)))) {
         const personalizado = CONFIG.comandosIA[comando];
         if (!iaConfigurada()) {
@@ -36853,6 +36890,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await toggleGrupo('antidelete', 'Anti-delete', 'antidelete');
         return;
       }
+      if (comando === 'antiedit' || comando === 'antieditar') {
+        if (!(await exigeAdminGrupo())) return;
+        await toggleGrupo('antiedit', 'Anti-edição', 'antiedit');
+        return;
+      }
       if (comando === 'antispam') {
         if (!(await exigeAdminGrupo())) return;
         await toggleGrupo('antispam', 'Anti-spam', 'antispam');
@@ -36928,6 +36970,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet').split(' '));
         for (const reservadoCassino of ['menucassino', 'tigrinho', 'aviator', 'plinko', 'keno', 'minas', 'bingo']) reservados.add(reservadoCassino);
+        for (const reservadoNativo of ['antiedit', 'antieditar', 'reagirstatus', 'statusreacao']) reservados.add(reservadoNativo);
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -37060,6 +37103,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `👻 Anti-fantasma: ${sim(g.antifantasma)}\n` +
             `🤬 Anti-palavrão: ${sim(g.antipalavrao)}\n` +
             `🕵️ Anti-delete: ${sim(g.antidelete)}\n` +
+            `📝 Anti-edição: ${sim(g.antiedit)}\n` +
             `🚫 Anti-spam: ${sim(g.antispam)}\n` +
             `🚨 Anti-raid (5 entradas/10s): ${sim(g.antiraid)}\n` +
             `📣 Anti-menção/status: ${sim(g.antimencao)}\n` +
@@ -40909,6 +40953,26 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await responder(CONFIG.autoVisualizar
           ? '👁️ Auto-visualizar ativado: vou marcar mensagens e status como vistos para não acumular notificação.'
           : '👁️ Auto-visualizar desativado.');
+        return;
+      }
+
+      // #reagirstatus on/off — reage com um emoji temático a cada status novo.
+      if (comando === 'reagirstatus' || comando === 'statusreacao') {
+        if (!souDonoOuSub) {
+          await responder('🏮 Só o dono ou a subdona podem mudar as reações automáticas da Sants.');
+          return;
+        }
+        const modoReacaoStatus = (args[0] || '').toLowerCase();
+        if (modoReacaoStatus === 'on' || modoReacaoStatus === '1') CONFIG.autoReagirStatus = true;
+        else if (modoReacaoStatus === 'off' || modoReacaoStatus === '0') CONFIG.autoReagirStatus = false;
+        else {
+          await responder(`🏮 Reação automática a status: ${CONFIG.autoReagirStatus ? 'ativada' : 'desativada'}.\nUse: !reagirstatus on/off`);
+          return;
+        }
+        salvarConfig();
+        await responder(CONFIG.autoReagirStatus
+          ? '✨ Pronto! Vou deixar uma reação aleatória da minha lanterninha nos status novos que eu receber. Para pausar: !reagirstatus off.'
+          : '🕯️ Reações automáticas a status pausadas.');
         return;
       }
 

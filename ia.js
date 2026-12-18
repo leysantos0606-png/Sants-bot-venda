@@ -3,7 +3,7 @@
  *
  * A Sants continua sendo a Sants: o modelo de IA só entra para entender a
  * conversa e responder no jeito dela. Sem dependência nova — usa o fetch
- * do Node 20+ e aceita Gemini ou Groq, com a chave guardada só no aparelho
+ * do Node 20+ e aceita Gemini, Groq ou Claude, com a chave guardada só no aparelho
  * (variável de ambiente ou arquivo .env local, que não vai para o GitHub).
  */
 import fs from 'node:fs';
@@ -53,11 +53,16 @@ function chaveGroq(env) {
   return String(env.GROQ_API_KEY || '').trim();
 }
 
+function chaveClaude(env) {
+  return String(env.ANTHROPIC_API_KEY || '').trim();
+}
+
 /** Provedores disponíveis, na ordem de tentativa. */
 export function provedoresIA(env = process.env) {
   const todos = [];
   if (chaveGemini(env)) todos.push('gemini');
   if (chaveGroq(env)) todos.push('groq');
+  if (chaveClaude(env)) todos.push('claude');
   const preferido = String(env.IA_PROVEDOR || '').trim().toLowerCase();
   if (preferido && todos.includes(preferido)) {
     return [preferido, ...todos.filter((p) => p !== preferido)];
@@ -73,6 +78,7 @@ export function nomeProvedorIA(env = process.env) {
   const [primeiro] = provedoresIA(env);
   if (primeiro === 'gemini') return 'Gemini';
   if (primeiro === 'groq') return 'Groq';
+  if (primeiro === 'claude') return 'Claude';
   return null;
 }
 
@@ -268,6 +274,34 @@ async function chamarProvedor(provedor, { sistema, historico, texto, env, fetchI
       throw ultimoErro || new Error('Gemini não respondeu');
     }
 
+    if (provedor === 'claude') {
+      const modelo = String(env.ANTHROPIC_MODEL || 'claude-haiku-5-5').trim();
+      const resposta = await fetchComTimeout(fetchImpl, 'https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': chaveClaude(env),
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: modelo,
+          max_tokens: 450,
+          system: sistema,
+          messages: [
+            ...historico,
+            { role: 'user', content: texto },
+          ],
+        }),
+      });
+      if (!resposta.ok) throw await erroDoProvedor('Claude', resposta);
+      const dados = await resposta.json();
+      return (dados?.content || [])
+        .filter((bloco) => bloco?.type === 'text')
+        .map((bloco) => bloco.text || '')
+        .join('')
+        .trim();
+    }
+
     const modelo = String(env.GROQ_MODEL || MODELO_GROQ_PADRAO).trim();
     const resposta = await fetchComTimeout(fetchImpl, 'https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -347,7 +381,8 @@ export async function responderComIA({
 
 /**
  * Transcreve um áudio (voz do WhatsApp) com o provedor configurado:
- * Gemini ouve o áudio direto; Groq usa o Whisper. Devolve o texto falado.
+ * Gemini ouve o áudio direto; Groq usa o Whisper. Claude é usado só para texto.
+ * Devolve o texto falado.
  */
 
 export async function analisarMidiaIA(buffer, mimetype = 'image/jpeg', pergunta = '', { env = process.env, fetchImpl = globalThis.fetch } = {}) {
@@ -382,10 +417,10 @@ export async function transcreverAudioIA(buffer, mimetype = 'audio/ogg', {
   env = process.env,
   fetchImpl = globalThis.fetch,
 } = {}) {
-  const provedores = provedoresIA(env);
+  const provedores = provedoresIA(env).filter((provedor) => provedor === 'gemini' || provedor === 'groq');
   if (!provedores.length) {
-    const erro = new Error('IA não configurada');
-    erro.codigo = 'IA_SEM_CHAVE';
+    const erro = new Error('Configure Gemini ou Groq para transcrever áudio');
+    erro.codigo = 'IA_AUDIO_SEM_PROVEDOR';
     throw erro;
   }
   const mime = String(mimetype || 'audio/ogg').split(';')[0].trim() || 'audio/ogg';
@@ -423,7 +458,7 @@ export async function transcreverAudioIA(buffer, mimetype = 'audio/ogg', {
           if (texto) return texto;
           ultimoErro = new Error('Gemini não transcreveu o áudio');
         }
-      } else {
+      } else if (provedor === 'groq') {
         const form = new FormData();
         form.append('file', new Blob([buffer], { type: mime }), 'audio.ogg');
         form.append('model', 'whisper-large-v3-turbo');

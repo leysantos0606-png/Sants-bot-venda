@@ -79,6 +79,15 @@ test('painel admin mostra estado atual e oferece o comando inverso permitido', (
   assert.match(antiPay.descricao, /toque para ligar/i);
 });
 
+test('painel admin inclui o controle temático de anti-edição', () => {
+  const indice = CONTROLES_MENU_ADMIN.findIndex((controle) => controle.id === 'antiedit');
+  assert.notEqual(indice, -1);
+  const pagina = construirPaginaMenuAdmin({}, Math.floor(indice / 6) + 1);
+  const antiEdit = pagina.itens.find((item) => item.id.startsWith('menuadmin:toggle:antiedit:'));
+  assert.match(antiEdit.id, /:on:/);
+  assert.match(antiEdit.titulo, /Anti-edição/);
+});
+
 test('painel admin pagina todos os controles sem ultrapassar 10 linhas do WhatsApp', () => {
   const primeiraPagina = construirPaginaMenuAdmin({});
   assert.equal(primeiraPagina.totalPaginas, Math.ceil(CONTROLES_MENU_ADMIN.length / 6));
