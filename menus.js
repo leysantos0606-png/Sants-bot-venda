@@ -49,21 +49,20 @@ function secaoMenu(titulo, linhas) {
 // ---------------------------------------------------------------------------
 export const MENUS_CLICAVEIS = [
   { secao: '👻 Jogar', itens: [
-    { comando: 'menuanomalia', titulo: '👻 Anomalia', descricao: 'Atalhos clicáveis para jogar, loja, missões e personagem' },
-    { comando: 'menujogos', titulo: '🕹️ Jogos', descricao: 'Toque para abrir Among Us, Lobisomem, Uno e outros jogos' },
-    { comando: 'menucassino', titulo: '🎰 Cassino', descricao: 'Aviator, Bingo, Mines, Plinko, Keno e outros na lista clicável; aposta só com Gold informado' },
-    { comando: 'menugold', titulo: '🌟 Gold', descricao: 'Atalhos clicáveis para saldo, diário, loja e rankings' },
+    { comando: 'menuanomalia', titulo: '👻 Anomalia', descricao: 'Jogar, classes, loja, chefe e ranking' },
+    { comando: 'menujogos', titulo: '🕹️ Jogos', descricao: 'Among Us, Lobisomem, Uno e muito mais' },
+    { comando: 'menugold', titulo: '🌟 Gold', descricao: 'Loja dourada, câmbio, cassino e ranks' },
     { comando: 'brincadeiras', titulo: '🎲 Brincadeiras', descricao: 'Rankings, medidores e diversão' },
   ] },
   { secao: '🏮 Grupo e família', itens: [
-    { comando: 'menuadm', titulo: '🛡️ Admin', descricao: 'Painel clicável de configurações do grupo' },
+    { comando: 'menuadm', titulo: '🛡️ Admin', descricao: 'Comandos de admin do grupo' },
     { comando: 'interacoesfamilia', titulo: '💕 Família', descricao: 'Interações de mãe/pai e filha' },
     { comando: 'menualuguel', titulo: '🏠 Aluguel', descricao: 'Aluguel da Sants por dias' },
   ] },
   { secao: '🧰 Ferramentas', itens: [
     { comando: 'menufigurinhas', titulo: '🖼️ Figurinhas', descricao: 'Tudo de figurinha' },
     { comando: 'menudownload', titulo: '⬇️ Downloads', descricao: 'Baixar TikTok, Instagram e YouTube' },
-    { comando: 'menuutilidades', titulo: '🧰 Utilidades', descricao: 'Toque para ver exemplos de clima, tradução, QR e mais' },
+    { comando: 'menuutilidades', titulo: '🧰 Utilidades', descricao: 'TTS, traduzir, clima, QR e edição' },
   ] },
   { secao: '👻 Sants', itens: [
     { comando: 'menu', titulo: '🏮 Menu principal', descricao: 'Voltar pro começo' },
@@ -71,153 +70,6 @@ export const MENUS_CLICAVEIS = [
     { comando: 'novidades', titulo: '✨ Novidades', descricao: 'O que chegou de novo na Sants' },
   ] },
 ];
-
-// Atalhos de um toque dentro dos submenus mais usados. As ações de cassino
-// apenas exibem como jogar; nunca iniciam uma aposta sem valor informado.
-export const ACOES_MENU_CLICAVEIS = {
-  menucassino: {
-    titulo: '🎰 Escolher jogo',
-    corpo: 'Toca em um jogo para ver como começar. A Sants não aposta Gold sem você informar o valor. 👇',
-    itens: [
-      { id: 'casino_gold', titulo: '🌟 Meu Gold', descricao: 'Ver saldo', comando: 'gold' },
-      { id: 'casino_aviator', titulo: '✈️ Aviator', descricao: 'Ver uso e exemplo', resposta: '✈️ Para jogar, envie: !aviator <Gold> <alvo>. Exemplo: !aviator 1000 2,5. O saque é automático na meta.' },
-      { id: 'casino_slots', titulo: '🐯 Tigrinho e Slots', descricao: 'Ver comandos', resposta: '🐯 Tigrinho: !tigrinho <Gold>\n🎰 Slots: !slots <Gold>\nInforme o valor em Gold no comando para jogar.' },
-      { id: 'casino_minas', titulo: '💣 Mines', descricao: 'Ver uso e comandos', resposta: '💣 Comece com !minas <Gold> [3|5|8|12]. Depois escolha uma casa com !minas <1-25> ou saque com !minas sacar.' },
-      { id: 'casino_plinko', titulo: '🎯 Plinko', descricao: 'Ver comando', resposta: '🎯 Para jogar, envie: !plinko <Gold>.' },
-      { id: 'casino_keno', titulo: '🎱 Keno', descricao: 'Ver uso e exemplo', resposta: '🎱 Envie !keno <Gold> <5 números de 1 a 40>. Exemplo: !keno 1000 3,7,12,19,25.' },
-      { id: 'casino_bingo', titulo: '🎱 Bingo', descricao: 'Ver comandos da sala', resposta: '🎱 !bingo abrir <Gold> cria a sala; !bingo entrar compra uma cartela. Quem abriu inicia com !bingo iniciar. Precisa de pelo menos 2 jogadores.' },
-      { id: 'casino_leilao', titulo: '🔨 Leilão', descricao: 'Abrir exclusivos ou ver catálogo', resposta: '🔨 Veja os itens com !leilao itens. Para abrir um leilão exclusivo, use !leilao exclusivo [id]. O item é entregue ao vencedor; o lance vencedor é consumido.' },
-      { id: 'casino_roleta', titulo: '🎡 Roleta', descricao: 'Ver comando', resposta: '🎡 Para jogar, envie !roleta <Gold> [vermelho|preto|verde]. A aposta só acontece depois que você informar o valor.' },
-    ],
-  },
-  menujogos: {
-    titulo: '🎮 Escolher jogo',
-    corpo: 'Toca em um jogo para abrir a sala ou começar uma rodada. 👇',
-    itens: [
-      { id: 'jogos_amongus', titulo: '🚀 Among Us', descricao: 'Abrir sala no grupo', comando: 'amongus' },
-      { id: 'jogos_lobisomem', titulo: '🐺 Lobisomem', descricao: 'Abrir vila no grupo', comando: 'lobisomem' },
-      { id: 'jogos_uno', titulo: '🃏 Uno', descricao: 'Abrir mesa no grupo', comando: 'uno' },
-      { id: 'jogos_emoji', titulo: '🎬 Quiz de Emoji', descricao: 'Começar o quiz no grupo', comando: 'emoji' },
-      { id: 'jogos_anagrama', titulo: '🔤 Anagrama', descricao: 'Começar desafio de palavras', comando: 'anagrama' },
-      { id: 'jogos_memoria', titulo: '🧠 Memória', descricao: 'Começar jogo de memória', comando: 'memoria' },
-      { id: 'jogos_forca', titulo: '🪢 Forca', descricao: 'Começar uma partida', comando: 'forca' },
-      { id: 'jogos_dado', titulo: '🎲 Dado', descricao: 'Rolar um dado', comando: 'dado' },
-    ],
-  },
-  menuanomalia: {
-    titulo: '👻 Ações da Anomalia',
-    corpo: 'Toca para abrir uma atividade ou consultar sua anomalia. 👇',
-    itens: [
-      { id: 'anomalia_jogar', titulo: '🌀 Jogar Anomalia', descricao: 'Começar uma exploração', comando: 'anomalia' },
-      { id: 'anomalia_chefe', titulo: '👹 Enfrentar Chefe', descricao: 'Abrir uma batalha', comando: 'chefe' },
-      { id: 'anomalia_missoes', titulo: '📜 Missões', descricao: 'Ver missões disponíveis', comando: 'missoes' },
-      { id: 'anomalia_investigar', titulo: '🔦 Investigar', descricao: 'Ver investigação paranormal', comando: 'investigar' },
-      { id: 'anomalia_inventario', titulo: '🎒 Inventário', descricao: 'Ver seus itens', comando: 'inventario' },
-      { id: 'anomalia_loja', titulo: '🛒 Loja', descricao: 'Ver a loja da Anomalia', comando: 'lojaanomalia' },
-      { id: 'anomalia_classes', titulo: '✨ Classes', descricao: 'Ver classes disponíveis', comando: 'classes' },
-      { id: 'anomalia_status', titulo: '🧾 Personagem', descricao: 'Ver seus status de RPG', comando: 'statusrpg' },
-    ],
-  },
-  menugold: {
-    titulo: '🌟 Atalhos Gold',
-    corpo: 'Toca para consultar seu saldo, ganhar Gold ou abrir a loja. 👇',
-    itens: [
-      { id: 'gold_saldo', titulo: '💰 Meu saldo', descricao: 'Ver Gold e moedas', comando: 'saldo' },
-      { id: 'gold_diario', titulo: '🎁 Resgatar Gold diário', descricao: 'Reivindicar recompensa diária', comando: 'dailygold' },
-      { id: 'gold_ranking', titulo: '🏆 Ranking Gold', descricao: 'Ver os mais ricos', comando: 'rankgold' },
-      { id: 'gold_ganhar', titulo: '🪙 Como ganhar Gold', descricao: 'Ver formas de ganhar', comando: 'ganhargold' },
-      { id: 'gold_loja', titulo: '✨ Loja Gold', descricao: 'Ver itens à venda', comando: 'lojagold' },
-      { id: 'gold_eventos', titulo: '🎉 Eventos', descricao: 'Ver evento e premiação', comando: 'evento' },
-      { id: 'gold_cassino', titulo: '🎰 Cassino', descricao: 'Abrir jogos em Gold', comando: 'menucassino' },
-    ],
-  },
-  menuutilidades: {
-    titulo: '🧰 Escolher utilidade',
-    corpo: 'Toca numa opção para ver o formato do comando. 👇',
-    itens: [
-      { id: 'util_clima', titulo: '🌦️ Clima', descricao: 'Consultar uma cidade', resposta: '🌦️ Envie !clima <cidade>. Exemplo: !clima São Paulo.' },
-      { id: 'util_traduzir', titulo: '🌐 Traduzir', descricao: 'Traduzir um texto', resposta: '🌐 Envie !traduzir <idioma> <texto>. Exemplo: !traduzir en bom dia.' },
-      { id: 'util_qr', titulo: '🔳 QR Code', descricao: 'Gerar QR Code', resposta: '🔳 Envie !qr <texto ou link> para gerar um QR Code.' },
-      { id: 'util_calculadora', titulo: '🧮 Calculadora', descricao: 'Calcular uma expressão', resposta: '🧮 Envie !calculadora <conta>. Exemplo: !calculadora 12*8+5.' },
-      { id: 'util_tts', titulo: '🔊 Texto em áudio', descricao: 'Fazer a Sants falar', resposta: '🔊 Envie !tts <texto> e a Sants responde em áudio.' },
-      { id: 'util_ouvir', titulo: '🎙️ Transcrever áudio', descricao: 'Responder um áudio', resposta: '🎙️ Responda a um áudio com !ouvir para receber a transcrição.' },
-      { id: 'util_ocr', titulo: '📝 Ler imagem', descricao: 'Extrair texto de uma imagem', resposta: '📝 Responda a uma imagem com !ocr para tentar extrair o texto.' },
-    ],
-  },
-};
-
-// Controles do painel administrativo. Cada ação reutiliza um comando que já
-// existe em index.js; o clique nunca altera a configuração diretamente.
-export const CONTROLES_MENU_ADMIN = [
-  { id: 'antilink', campo: 'antilink', comando: 'antilink', nome: 'Anti-link', emoji: '🔗' },
-  { id: 'antipay', campo: 'antipay', comando: 'antipay', nome: 'Anti-pay', emoji: '💸' },
-  { id: 'antifantasma', campo: 'antifantasma', comando: 'antifantasma', nome: 'Anti-fantasma', emoji: '👻' },
-  { id: 'antipalavrao', campo: 'antipalavrao', comando: 'antipalavrao', nome: 'Anti-palavrão', emoji: '🤬' },
-  { id: 'antilink2', campo: 'antilink2', comando: 'antilink2', nome: 'Anti-link 2', emoji: '🔗' },
-  { id: 'antilinkgp', campo: 'antilinkgp', comando: 'antilinkgp', nome: 'Anti-link GP', emoji: '👥' },
-  { id: 'antifake', campo: 'antifake', comando: 'antifake', nome: 'Anti-fake', emoji: '🌎' },
-  { id: 'antiroubo', campo: 'antiroubo', comando: 'antiroubo', nome: 'Anti-roubo', emoji: '🛡️' },
-  { id: 'antiraid', campo: 'antiraid', comando: 'antiraid', nome: 'Anti-raid', emoji: '🚨' },
-  { id: 'antimencao', campo: 'antimencao', comando: 'antimencao', nome: 'Anti-menção', emoji: '📣' },
-  { id: 'anticatalogo', campo: 'anticatalogo', comando: 'anticatalogo', nome: 'Anti-catálogo', emoji: '🛍️' },
-  { id: 'antiloc', campo: 'antiloc', comando: 'antiloc', nome: 'Anti-localização', emoji: '📍' },
-  { id: 'antistatus', campo: 'antistatus', comando: 'antistatus', nome: 'Anti-status', emoji: '📢' },
-  { id: 'antidelete', campo: 'antidelete', comando: 'antidelete', nome: 'Anti-delete', emoji: '🕵️' },
-  { id: 'antiedit', campo: 'antiedit', comando: 'antiedit', nome: 'Anti-edição', emoji: '📝' },
-  { id: 'antispam', campo: 'antispam', comando: 'antispam', nome: 'Anti-spam', emoji: '🚫' },
-  { id: 'antitrava', campo: 'antitrava', comando: 'antitrava', nome: 'Anti-trava', emoji: '🧱' },
-  { id: 'antivideo', campo: 'antivideo', comando: 'antivideo', nome: 'Anti-vídeo', emoji: '🎬' },
-  { id: 'antiimg', campo: 'antiimg', comando: 'antiimg', nome: 'Anti-imagem', emoji: '🖼️' },
-  { id: 'antiaudio', campo: 'antiaudio', comando: 'antiaudio', nome: 'Anti-áudio', emoji: '🎧' },
-  { id: 'antidoc', campo: 'antidoc', comando: 'antidoc', nome: 'Anti-documento', emoji: '📄' },
-  { id: 'antictt', campo: 'antictt', comando: 'antictt', nome: 'Anti-contato', emoji: '👤' },
-  { id: 'antisticker', campo: 'antisticker', comando: 'antisticker', nome: 'Anti-figurinha', emoji: '🏷️' },
-  { id: 'autofigu', campo: 'autofigu', comando: 'autofigu', nome: 'Autofigu', emoji: '🖼️' },
-  { id: 'welcome', campo: 'welcome', comando: 'welcome', nome: 'Boas-vindas', emoji: '👋' },
-  { id: 'despedida', campo: 'despedida', comando: 'despedida', nome: 'Despedida', emoji: '👋' },
-  { id: 'brincadeiras', campo: 'brincadeiras', comando: 'brincadeiras', nome: 'Brincadeiras', emoji: '🎲' },
-  { id: 'ia', campo: 'ia', comando: 'ia', nome: 'Conversa com IA', emoji: '👻', ativo: (cfg) => cfg.ia !== false },
-  { id: 'limitecaracteres', campo: 'limiteCaracteres', comando: 'limitecaracteres', nome: 'Limite de caracteres', emoji: '✂️', ativo: (cfg) => Number(cfg.limiteCaracteres) > 0, limite: true },
-  { id: 'sodono', campo: 'soDono', comando: 'mododono', nome: 'Modo só dono', emoji: '👑' },
-  { id: 'soadm', campo: 'soAdm', comando: 'soadm', nome: 'Modo só admin', emoji: '🛡️' },
-];
-
-const TAMANHO_PAGINA_MENU_ADMIN = 6;
-
-// Dados puros para o painel: o index.js usa somente os IDs gerados abaixo e
-// roteia cada clique para o comando existente, que revalida as permissões.
-export function construirPaginaMenuAdmin(configGrupo = {}, pagina = 1) {
-  const totalPaginas = Math.ceil(CONTROLES_MENU_ADMIN.length / TAMANHO_PAGINA_MENU_ADMIN);
-  const paginaValida = Number.isInteger(pagina) ? Math.min(totalPaginas, Math.max(1, pagina)) : 1;
-  const inicio = (paginaValida - 1) * TAMANHO_PAGINA_MENU_ADMIN;
-  const controles = CONTROLES_MENU_ADMIN.slice(inicio, inicio + TAMANHO_PAGINA_MENU_ADMIN);
-  const itens = controles.map((controle) => {
-    const ativo = controle.ativo ? controle.ativo(configGrupo) : Boolean(configGrupo[controle.campo]);
-    const descricao = controle.id === 'antiraid'
-      ? ativo ? 'Ativo; fecha se 5 entrarem em 10s' : 'Desligado; fecha se 5 entrarem em 10s'
-      : controle.limite && ativo
-      ? `Ativo (${configGrupo.limiteCaracteres}); toque para desligar`
-      : controle.limite
-        ? 'Desligado; ao ligar, define 500 caracteres'
-        : ativo ? 'Ativo; toque para desligar' : 'Desligado; toque para ligar';
-    return {
-      id: `menuadmin:toggle:${controle.id}:${ativo ? 'off' : 'on'}:${paginaValida}`,
-      titulo: `${ativo ? '✅' : '❌'} ${controle.nome === 'Limite de caracteres' ? 'Limite chars' : controle.nome}`,
-      descricao: `${controle.emoji} ${descricao}`,
-    };
-  });
-  const navegacao = [];
-  if (paginaValida > 1) navegacao.push({ titulo: '⬅️ Página anterior', descricao: `Voltar para ${paginaValida - 1}/${totalPaginas}`, id: `menuadmin:pagina:${paginaValida - 1}` });
-  if (paginaValida < totalPaginas) navegacao.push({ titulo: '➡️ Próxima página', descricao: `Abrir ${paginaValida + 1}/${totalPaginas}`, id: `menuadmin:pagina:${paginaValida + 1}` });
-  return {
-    pagina: paginaValida,
-    totalPaginas,
-    titulo: `🛡️ Admin ${paginaValida}/${totalPaginas}`,
-    corpo: `Painel do grupo — estado atual. Toque numa opção para ligar ou desligar; a permissão do comando será verificada. 👇`,
-    itens,
-    navegacao,
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Menu Anomalia — organizado no mesmo estilo dos outros menus.
@@ -578,17 +430,8 @@ export function textoMenuAdm(dono, prefixo = '!') {
       '┃ ⌁ !antidelete on/off',
       '┃   ↳ Mostra mensagem apagada no grupo',
       '┃',
-      '┃ ⌁ !antiedit on/off',
-      '┃   ↳ Mostra o texto antes e depois de uma edição',
-      '┃',
       '┃ ⌁ !antispam on/off',
       '┃   ↳ Flood dá advertência; 3 = ban',
-      '┃',
-      '┃ ⌁ !antiraid on/off',
-      '┃   ↳ 5 entradas em 10s fecham o grupo para mensagens; sem ban automático',
-      '┃',
-      '┃ ⌁ !antimencao on/off',
-      '┃   ↳ Status mention ou 10 marcações em massa: 3 advertências = ban',
       '┃',
       '┃ ⌁ !antitrava on/off',
       '┃   ↳ Bane trava de texto, figurinha, documento, mídia gigante, contato e menção em massa',
@@ -778,8 +621,6 @@ export function textoMenuDono(dono, prefixo = '!') {
       '┃   ↳ Reações ocasionais nas mensagens',
       '┃ ⌁ !visualizar on/off',
       '┃   ↳ Marca mensagens e status como vistos',
-      '┃ ⌁ !reagirstatus on/off',
-      '┃   ↳ Reage aos status novos com emoji da Sants (padrão desligado)',
       '┃',
       '┃ ⌁ !modopv on/off',
       '┃   ↳ No PV, só responde dono e subdona',
@@ -996,75 +837,6 @@ export function textoMenuDownload(dono, prefixo = '!') {
 // Menu RPG / economia.
 // ---------------------------------------------------------------------------
 
-export function textoMenuCassino(dono, prefixo = '!') {
-  return comPrefixo([
-    ...cabecalhoMenu('🎰 𝐂𝐀𝐒𝐒𝐈𝐍𝐎 𝐃𝐀 𝐒𝐀𝐍𝐓𝐒', dono),
-    ...secaoMenu('🌟 𝐆𝐎𝐋𝐃 𝐕𝐈𝐑𝐓𝐔𝐀𝐋', [
-      '┃ Todos os jogos abaixo apostam somente o Gold da sua carteira.',
-      '┃ Moedas não são debitadas nem convertidas automaticamente.',
-      '┃ ⌁ !gold — confira seu Gold · !saldo — confira toda a carteira',
-      '┃ Teto por aposta: 1.000.000.000.000 Gold.',
-      '┃ ⚠️ Gold e prêmios são virtuais; não têm valor em dinheiro real.',
-    ]),
-    ...secaoMenu('✈️ 𝐀𝐕𝐈𝐀𝐓𝐎𝐑 — 𝐒𝐀𝐐𝐔𝐄 𝐀𝐔𝐓𝐎𝐌Á𝐓𝐈𝐂𝐎', [
-      '┃ ⌁ !aviator <Gold> <alvo> — escolhe quando sacar (1,01x–100x)',
-      '┃ Ex.: !aviator 1000 2,5 — recebe 2.500 Gold se atingir 2,5x',
-      '┃ O saque é automático na meta; se o avião cair antes, perde a aposta.',
-      '┃ ⌁ !aviator status — acompanha o voo · !aviator sacar — saque antecipado opcional',
-      '┃ Retorno teórico aproximado: 99% — mais favorável, mas ainda arriscado.',
-    ]),
-    ...secaoMenu('🐯 𝐓𝐈𝐆𝐑𝐈𝐍𝐇𝐎 𝐄 𝐒𝐋𝐎𝐓𝐒', [
-      '┃ ⌁ !tigrinho <Gold> — gira os três símbolos',
-      '┃ 🐯🐯🐯 40x · 💎💎💎 20x · 7️⃣7️⃣7️⃣ 10x',
-      '┃ 🍀🍀🍀 7x · 🍒🍒🍒 4x · 🪙🪙🪙 2x',
-      '┃ Duplas também pagam: 🐯 4x · 💎 3x · 7️⃣ 2,5x · 🍀 2x · 🍒 1,5x · 🪙 1x.',
-      '┃ Prêmio bruto inclui a aposta · RTP teórico: 95,04%.',
-      '┃ ⌁ !slots <Gold> — caça-níquel clássico da Sants',
-    ]),
-    ...secaoMenu('💣 𝐌𝐈𝐍𝐄𝐒 — 𝐑𝐎𝐃𝐀𝐃𝐀 𝐈𝐍𝐓𝐄𝐑𝐀𝐓𝐈𝐕𝐀', [
-      '┃ ⌁ !minas <Gold> [3|5|8|12] — começa; padrão: 3 bombas',
-      '┃ ⌁ !minas <1-25> — abre uma casa da grade 5×5',
-      '┃ ⌁ !minas sacar — retira o prêmio bruto após uma casa segura',
-      '┃ Cada casa segura aumenta o multiplicador; bomba encerra e perde a aposta.',
-      '┃ Até 8 casas seguras por rodada; a aposta fica reservada até sacar ou perder.',
-    ]),
-    ...secaoMenu('🎯 𝐏𝐋𝐈𝐍𝐊𝐎 𝐄 𝐊𝐄𝐍𝐎', [
-      '┃ ⌁ !plinko <Gold> — solta a ficha por 8 fileiras',
-      '┃ Caçapas: 6x · 2x · 1,3x · 0,8x · 0,56x · 0,8x · 1,3x · 2x · 6x.',
-      '┃ RTP teórico do Plinko: 95,94% · prêmio bruto pode ser menor que a aposta.',
-      '┃ ⌁ !keno <Gold> <5 números de 1 a 40>',
-      '┃ Ex.: !keno 1000 3,7,12,19,25 — são sorteados 10 números.',
-      '┃ 3 acertos: 5x · 4 acertos: 40x · 5 acertos: 500x · RTP teórico: 97,11%.',
-    ]),
-    ...secaoMenu('🎱 𝐁𝐈𝐍𝐆𝐎 𝐃𝐄 𝐆𝐑𝐔𝐏𝐎', [
-      '┃ ⌁ !bingo abrir <Gold> — abre a sala e entra na rodada',
-      '┃ ⌁ !bingo entrar — compra a cartela · !bingo cartela — vê seus números',
-      '┃ Quem abriu inicia com !bingo iniciar; precisa de pelo menos 2 pessoas.',
-      '┃ O bot sorteia uma bola a cada 7s e reconhece linhas, colunas e diagonais completas.',
-      '┃ O pote é dividido entre vencedores simultâneos; cancelar a sala aberta devolve as apostas.',
-    ]),
-    ...secaoMenu('🔨 𝐋𝐄𝐈𝐋Ã𝐎 𝐄𝐌 𝐆𝐎𝐋𝐃', [
-      '┃ ⌁ !leilao itens — vê o catálogo de exclusivos e IDs',
-      '┃ ⌁ !leilao exclusivo [id] — abre exclusivo; sem ID, sorteia um',
-      '┃ O maior lance leva e recebe o item automaticamente; o Gold vencedor é consumido.',
-      '┃ Quem já tem o item não pode dar lance nele.',
-      '┃ ⌁ !leilao abrir <Gold inicial> <item> — anuncia um item no grupo',
-      '┃ ⌁ !leilao lance <Gold> — quem der o maior lance leva',
-      '┃ ⌁ !leilao status / !leilao cancelar — ver ou cancelar o anúncio',
-      '┃ O maior lance fica reservado; se alguém cobrir, o lance anterior volta.',
-      '┃ 60s por leilão; lance nos 20s finais prorroga 20s. Entrega combinada com quem anunciou.',
-      '┃ O leilão semanal da Sants continua separado e usando moedas.',
-    ]),
-    ...secaoMenu('🎰 𝐑𝐎𝐋𝐄𝐓𝐀 𝐄 𝐀𝐏𝐎𝐒𝐓𝐀 𝐑Á𝐏𝐈𝐃𝐀', [
-      '┃ ⌁ !cassino <Gold> [vermelho|preto|verde] — vermelho/preto 2x · verde 14x',
-      '┃ ⌁ !roleta <Gold> [vermelho|preto|verde] — atalho para a roleta',
-      '┃ ⌁ !apostargold <Gold> — aposta rápida: dobra ou triplica',
-      '┃ Sem cor, a roleta aposta no vermelho · retorno teórico: 93,33%.',
-    ]),
-    ...rodapeMenu(),
-  ].join('\n'), prefixo);
-}
-
 export function textoMenuGold(dono, prefixo = '!') {
   return comPrefixo([
     ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐆𝐎𝐋𝐃', dono),
@@ -1114,8 +886,7 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃ ⛏️ !comprargold picareta / 🎣 varapesca',
       '┃ ⚔️ !comprargold fichavinganca / 🍺 cachaca',
       '┃ 🏦 !comprargold passeassalto (máx. 2)',
-      '┃ 🎰 !menucassino — Aviator automático, Bingo, Tigrinho, Mines, Plinko, Keno e mais em Gold',
-      '┃ 🌟 !apostargold — aposta separada, somente em Gold',
+      '┃ 🎰 !cassino / !roleta / !apostargold',
       '┃ 💱 Troque moedas no câmbio da Sants',
     ]),
     ...secaoMenu('🪙 𝐄𝐂𝐎𝐍𝐎𝐌𝐈𝐀 𝐃𝐎 𝐆𝐑𝐔𝐏𝐎', [
@@ -1135,12 +906,12 @@ export function textoMenuGold(dono, prefixo = '!') {
       '┃   ↳ Atalhos temáticos da economia Gold',
     ]),
     ...secaoMenu('🎮 𝐉𝐎𝐆𝐎𝐒 𝐄 𝐒𝐎𝐂𝐈𝐀𝐋', [
-      '┃ ⌁ !slots <Gold>',
-      '┃   ↳ Caça-níquel com Gold',
-      '┃ ⌁ !menucassino',
-      '┃   ↳ Aviator automático, Bingo, Tigrinho, Mines, Plinko, Keno, slots e roleta em Gold',
+      '┃ ⌁ !slots <aposta>',
+      '┃   ↳ Caça-níquel com moedas',
       '┃ ⌁ !verdade / !desafio',
       '┃   ↳ Verdade ou desafio',
+      '┃ ⌁ !fact / !coinflip / !truth / !dare',
+      '┃   ↳ Plugins locais sem repetição rápida (!plugins lista tudo)',
       '┃ ⌁ !velha @pessoa',
       '┃   ↳ Jogo da velha: mande só o número (1-9)',
       '┃ ⌁ !resetvelha',
@@ -1248,6 +1019,8 @@ export function textoMenuUtilidades(dono, prefixo = '!') {
       '┃   ↳ Endereço pelo CEP e cidades do DDD',
       '┃ ⌁ !conselhobiblico / !ausentar <motivo>',
       '┃   ↳ Versículo do dia e aviso de ausência',
+      '┃ ⌁ !plugins / !admins / !gclink / !id',
+      '┃   ↳ Plugins locais; link só dono/subdona/admin e ID seguro',
     ]),
     ...secaoMenu('𝐋𝐎𝐆𝐎𝐒 𝐄 𝐄𝐃𝐈ÇÃ𝐎', [
       '┃ ⌁ !logo <texto> [1-4]',
@@ -1898,10 +1671,10 @@ export function temPalavrao(texto) {
   });
 }
 
-// Controles sem representação visível que podem zerar, reordenar ou camuflar
-// texto. Só escapes explícitos: não inserir caracteres invisíveis literais.
-const INVISIVEIS_REGEX = /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\u{E0000}-\u{E007F}]/gu;
-const CONTROLES_BIDI_SUSPEITOS_REGEX = /[\u202A-\u202E\u2066-\u2069]/u;
+// Caracteres invisíveis usados na "mensagem fantasma" (só preenchem a
+// mensagem, sem nada visível): zero-width, BOM, etc. — só escapes
+// explícitos aqui, nada de caractere invisível literal no arquivo.
+const INVISIVEIS_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u180E\u00AD]/g;
 
 export function ehMensagemFantasma(texto) {
   if (!texto || typeof texto !== 'string') return false;
@@ -1914,12 +1687,7 @@ export function ehMensagemFantasma(texto) {
 export function temMuitosInvisiveis(texto) {
   if (!texto || typeof texto !== 'string') return false;
   const invisiveis = (texto.match(INVISIVEIS_REGEX) || []).length;
-  // ZWJ é comum em emojis compostos; não o conte para a regra proporcional.
-  const juncoesEmoji = (texto.match(/\u200D/gu) || []).length;
-  const suspeitos = Math.max(0, invisiveis - juncoesEmoji);
-  return CONTROLES_BIDI_SUSPEITOS_REGEX.test(texto)
-    || suspeitos >= 20
-    || (suspeitos >= 8 && suspeitos / texto.length > 0.3);
+  return invisiveis >= 20 || (invisiveis >= 8 && invisiveis / texto.length > 0.3);
 }
 
 // Remove invisíveis para os filtros enxergarem o texto escondido.

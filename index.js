@@ -11,7 +11,7 @@
  * bot se chama Sants Bot, feito para o Haruki.
  *
  * Biblioteca: @whiskeysockets/baileys (oficial, multi-device).
- * A conversa com IA é opcional: usa Gemini, Groq ou Claude com a chave guardada
+ * A conversa com IA é opcional: usa Gemini ou Groq com a chave guardada
  * só no aparelho (.env local, fora do GitHub). Sem chave, os comandos
  * continuam funcionando normalmente.
  *
@@ -47,17 +47,6 @@ import qrcode from 'qrcode-terminal';
 import pino from 'pino';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
-import { registrarEntradasAntiRaid } from './anti-raid.js';
-import {
-  desembrulharMensagemWhatsApp,
-  extrairTextoMensagemWhatsApp,
-  JANELA_MENCOES_MS,
-  LIMIAR_MENCOES_MASSA,
-  obterMencoesMensagemWhatsApp,
-  registrarMencoesRecentes,
-  temMencaoStatusMensagemWhatsApp,
-} from './message-protection.js';
-import { ehStatusWhatsApp, obterMensagemEditada, selecionarReacaoStatus } from './whatsapp-extras.js';
 import { GIF_MORDER_B64 } from './gif-morder.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,15 +64,11 @@ import {
   assinaturaSants,
   textoMenuDownload,
   textoMenuFigurinhas,
-  textoMenuCassino,
   textoMenuGold,
   textoMenuUtilidades,
   textoMenuDono,
   textoMenuAnomalia,
   textoMenuJogos,
-  ACOES_MENU_CLICAVEIS,
-  CONTROLES_MENU_ADMIN,
-  construirPaginaMenuAdmin,
   MENUS_CLICAVEIS,
   textoDono,
   comPrefixo,
@@ -150,23 +135,6 @@ import {
   validarLinkDownload,
 } from './downloads.js';
 import { pedidoMusicaNatural, rankearCandidatos } from './musica.js';
-import { AVIATOR_MAX_BET_GOLD, estadoAlvoAviator, instanteResolucaoAviator, premioAviator, sortearCrashAviator } from './aviator.js';
-import { TIGRINHO_MAX_BET_GOLD, sortearTigrinho } from './tigrinho.js';
-import {
-  abrirCasaMinas, criarPartidaMinas, multiplicadorMinas, premioMinas,
-  sortearKeno, sortearPlinko, validarPartidaMinas,
-  MINAS_BOMBAS_VALIDAS, MINAS_MAX_ABERTURAS,
-} from './casino-games.js';
-import {
-  BINGO_INTERVALO_MS, BINGO_MAX_APOSTA_GOLD, BINGO_MAX_JOGADORES, BINGO_MIN_JOGADORES, BINGO_TOTAL_BOLAS,
-  calcularPremioBingo, criarSalaBingo, dividirPremioBingo, entrarSalaBingo,
-  iniciarSalaBingo, rotuloBolaBingo, sortearBolaBingo, textoCartelaBingo, validarSalaBingo,
-} from './bingo.js';
-import {
-  LEILAO_GOLD_DURACAO_INICIAL_MS, LEILAO_GOLD_LIMITE, LEILAO_GOLD_PRORROGACAO_MS,
-  cancelarLeilaoGold, criarLeilaoGold, finalizarLeilaoGold,
-  registrarLanceLeilaoGold, validarLeilaoGold,
-} from './gold-auction.js';
 import {
   CLASSES_RPG, DESAFIOS, LOJA_RPG, MISSOES_RPG, MONSTROS_RPG, PALAVRAS_FORCA, PROFISSOES_RPG, VERDADES, rolarClasseComPity, textoPityClasse, chanceMiticoNoRole, normalizarPityClasse, PITY_CLASSE,
   baixarImagemUrl, buscarAnime, buscarFutebol, buscarSerie, buscarWeb,
@@ -178,18 +146,10 @@ import {
   RACAS_RPG, ESTAGIOS_RACA, RACA_INICIAL_RPG, CUSTO_TROCA_RACA_RPG, custoTrocaRaca, racaDoJogador, bonusRaca, textoRacasRpg, textoNascimentoRaca, chanceNascimentoRaca, chanceTrocaRaca, sortearRacaTroca, migrarRacasNascimentoRpg, textoBonusRaca, habilidadesRaca, textoHabilidadesRaca, encontrarRaca,
 } from './extras.js';
 import { FIG_COREANA } from './figcoreana-data.js';
-import {
-  avaliarRespostaMemoria,
-  respostaPareceSequenciaMemoria,
-  sortearSequenciaMemoria,
-} from './memory-game.js';
+import { COMANDOS_PLUGIN_SANTS, executarPluginSants, listarPluginsSants } from './plugins/sants-compat.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(process.env.TMPDIR, { recursive: true });
-const aviatorGoldTimers = new WeakMap();
-const bingoTimers = new Map();
-const leilaoGoldTimers = new Map();
-const partidasMemoriaComando = new Map();
 // Chave da IA só no aparelho: .env local (não vai para o GitHub).
 carregarArquivoEnvIA(path.join(__dirname, '.env'));
 // Key de ativação: instalação nova só funciona com a senha no .env
@@ -231,7 +191,7 @@ function carregarConfig() {
   // advertências, placar do jokenpô, atividade, programação fechar/abrir).
   // gruposBanidos: grupos que não podem usar o bot (!bangp / !desbangp).
   // aluguelObrigatorio: quando ligado, grupo só funciona com aluguel ativo.
-  const padrao = { dono: null, donoLid: null, donoExtras: [], subdonos: [], subdonosLid: [], prefixo: '!', figBanHash: null, grupos: {}, gruposBanidos: [], aluguelObrigatorio: false, lembretes: [], pvSoDono: false, autoVisualizar: false, autoReagirStatus: false, nomeSubdona: '', botDesligado: false, haru: null, haruLid: null, conversarIrmao: false, blacklistCompartilhada: [], advertenciasCompartilhadas: {}, syncIrmaos: { blacklist: {}, adv: {}, ids: [] }, eventosRpg: { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] } };
+  const padrao = { dono: null, donoLid: null, donoExtras: [], subdonos: [], subdonosLid: [], prefixo: '!', figBanHash: null, grupos: {}, gruposBanidos: [], aluguelObrigatorio: false, lembretes: [], pvSoDono: false, autoVisualizar: false, nomeSubdona: '', botDesligado: false, haru: null, haruLid: null, conversarIrmao: false, blacklistCompartilhada: [], advertenciasCompartilhadas: {}, syncIrmaos: { blacklist: {}, adv: {}, ids: [] }, eventosRpg: { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] }, pluginsCompatHistorico: {} };
   // DONO_BOT no ambiente (ex.: DONO_BOT=5511999999999 npm start) vale
   // como dono inicial quando ainda não tem config salva.
   const donoEnv = String(process.env.DONO_BOT || '').replace(/\D/g, '');
@@ -254,7 +214,6 @@ function carregarConfig() {
         lembretes: Array.isArray(salvo.lembretes) ? salvo.lembretes : [],
         pvSoDono: salvo.pvSoDono === true,
         autoVisualizar: salvo.autoVisualizar === true,
-        autoReagirStatus: salvo.autoReagirStatus === true,
         nomeSubdona: typeof salvo.nomeSubdona === 'string' ? salvo.nomeSubdona : '',
         botDesligado: salvo.botDesligado === true,
         haru: typeof salvo.haru === 'string' ? salvo.haru : padrao.haru,
@@ -264,6 +223,7 @@ function carregarConfig() {
         advertenciasCompartilhadas: salvo.advertenciasCompartilhadas && typeof salvo.advertenciasCompartilhadas === 'object' ? salvo.advertenciasCompartilhadas : {},
         syncIrmaos: salvo.syncIrmaos && typeof salvo.syncIrmaos === 'object' ? salvo.syncIrmaos : { blacklist: {}, adv: {}, ids: [] },
         eventosRpg: salvo.eventosRpg && typeof salvo.eventosRpg === 'object' ? salvo.eventosRpg : { inicioSemana: Date.now(), ultimaPremiacao: 0, ultimosVencedores: [] },
+        pluginsCompatHistorico: salvo.pluginsCompatHistorico && typeof salvo.pluginsCompatHistorico === 'object' && !Array.isArray(salvo.pluginsCompatHistorico) ? salvo.pluginsCompatHistorico : {},
   });
   try {
     if (fs.existsSync(CAMINHO_CONFIG)) {
@@ -501,298 +461,6 @@ function salvarRpgThrottled() {
 // um nome que não existia no escopo deles — ReferenceError que derrubava o bot
 // e apagava o labirinto da memória. Agora é global do módulo.
 const salvarRpgAgora = () => salvarRpg(CAMINHO_RPG, RPG);
-function limparTimerAviatorGold(jogador) {
-  const timer = aviatorGoldTimers.get(jogador);
-  if (timer) clearTimeout(timer);
-  aviatorGoldTimers.delete(jogador);
-}
-function liquidarOuAgendarAviatorPersistido(sock, jid, jogador, partida) {
-  limparTimerAviatorGold(jogador);
-  const atual = jogador?.aviatorGold;
-  if (!atual || atual.id !== partida.id) return;
-  const estado = estadoAlvoAviator(atual, Date.now());
-  if (!estado.valida) {
-    const aposta = Number(atual.aposta);
-    jogador.aviatorGold = null;
-    const devolvida = Number.isSafeInteger(aposta) && aposta > 0 && aposta <= AVIATOR_MAX_BET_GOLD;
-    if (devolvida) jogador.gold = (jogador.gold || 0) + aposta;
-    salvarRpgAgora();
-    sock.sendMessage(jid, { text: `⚠️ Uma rodada Aviator persistida estava inválida e foi cancelada${devolvida ? '; a aposta válida foi devolvida' : ''}. Saldo: ${formatarGold(jogador.gold || 0)}.` }).catch(() => {});
-    return;
-  }
-  if (estado.saqueAutomatico) {
-    const premio = premioAviator(atual.aposta, atual.multiplicadorAlvo);
-    jogador.gold = (jogador.gold || 0) + premio;
-    jogador.aviatorGold = null;
-    salvarRpgAgora();
-    sock.sendMessage(jid, { text: [`✅ *AVIATOR RESOLVIDO APÓS RECONEXÃO!* A meta de ${Number(atual.multiplicadorAlvo).toFixed(2)}x foi atingida.`, `Retorno bruto: ${formatarGold(premio)} · aposta: ${formatarGold(atual.aposta)}.`, `🌟 Saldo: ${formatarGold(jogador.gold)}.`].join('\n') }).catch(() => {});
-    return;
-  }
-  if (estado.caiu) {
-    jogador.aviatorGold = null;
-    salvarRpgAgora();
-    sock.sendMessage(jid, { text: [`💥 *AVIATOR CAIU DURANTE A PARADA!* O avião caiu em ${estado.multiplicador.toFixed(2)}x antes da meta de ${Number(atual.multiplicadorAlvo).toFixed(2)}x.`, `A aposta de ${formatarGold(atual.aposta)} foi perdida.`, `🌟 Saldo: ${formatarGold(jogador.gold || 0)}.`].join('\n') }).catch(() => {});
-    return;
-  }
-  const timer = setTimeout(() => {
-    const emAndamento = jogador.aviatorGold;
-    if (!emAndamento || emAndamento.id !== partida.id) return;
-    liquidarOuAgendarAviatorPersistido(sock, jid, jogador, emAndamento);
-  }, Math.max(0, instanteResolucaoAviator(atual) - Date.now()));
-  timer.unref?.();
-  aviatorGoldTimers.set(jogador, timer);
-}
-function restaurarVoosAviatorGold(sock) {
-  for (const [jid, jogador] of Object.entries(RPG || {})) {
-    if (!jogador || typeof jogador !== 'object' || !jogador.aviatorGold) continue;
-    liquidarOuAgendarAviatorPersistido(sock, jid, jogador, jogador.aviatorGold);
-  }
-}
-function salasBingoPersistidas() {
-  const porGrupo = new Map();
-  for (const jogador of Object.values(RPG || {})) {
-    const salas = jogador?.bingoGoldRooms;
-    if (!salas || typeof salas !== 'object' || Array.isArray(salas)) continue;
-    for (const [grupo, sala] of Object.entries(salas)) {
-      if (!sala || typeof sala !== 'object') continue;
-      const atual = porGrupo.get(grupo);
-      const ativa = sala.status === 'lobby' || sala.status === 'running';
-      const atualAtiva = atual && (atual.sala.status === 'lobby' || atual.sala.status === 'running');
-      if (!atual || (ativa && !atualAtiva)
-          || (ativa === atualAtiva && Number(sala.criadaEm || 0) >= Number(atual.sala.criadaEm || 0))) {
-        porGrupo.set(grupo, { sala, donoSala: jogador });
-      }
-    }
-  }
-  return porGrupo;
-}
-function buscarSalaBingo(grupo) {
-  return salasBingoPersistidas().get(grupo) || null;
-}
-function limparTimerBingo(grupo) {
-  const timer = bingoTimers.get(grupo);
-  if (timer) clearTimeout(timer);
-  bingoTimers.delete(grupo);
-}
-function reembolsarSalaBingo(sala) {
-  if (!sala || typeof sala !== 'object') return 0;
-  limparTimerBingo(sala.grupo || '');
-  const aposta = Number(sala.aposta);
-  let devolvido = 0;
-  if (Number.isSafeInteger(aposta) && aposta > 0 && aposta <= BINGO_MAX_APOSTA_GOLD) {
-    const jogadores = sala.jogadores && typeof sala.jogadores === 'object' ? Object.keys(sala.jogadores) : [];
-    if (jogadores.length <= BINGO_MAX_JOGADORES) {
-      for (const jid of jogadores) {
-        if (!jid) continue;
-        const jogador = jogadorRpg(RPG, jid);
-        jogador.gold = (jogador.gold || 0) + aposta;
-        devolvido += aposta;
-      }
-    }
-  }
-  sala.status = 'cancelled';
-  sala.proximoSorteioEm = null;
-  sala.canceladaEm = Date.now();
-  return devolvido;
-}
-function agendarSorteioBingo(sock, grupo) {
-  const encontrada = buscarSalaBingo(grupo);
-  if (!encontrada || encontrada.sala.status !== 'running') return;
-  const { sala } = encontrada;
-  limparTimerBingo(grupo);
-  const timer = setTimeout(() => {
-    bingoTimers.delete(grupo);
-    const atual = buscarSalaBingo(grupo);
-    if (!atual || atual.sala.id !== sala.id || atual.sala.status !== 'running') return;
-    let resultado;
-    try {
-      resultado = sortearBolaBingo(atual.sala, (max) => crypto.randomInt(0, max), Date.now());
-    } catch (erro) {
-      reembolsarSalaBingo(atual.sala);
-      salvarRpgAgora();
-      sock.sendMessage(grupo, { text: `⚠️ O Bingo foi cancelado por um erro de estado. As apostas válidas foram devolvidas. (${String(erro?.message || erro).slice(0, 120)})` }).catch(() => {});
-      return;
-    }
-    if (resultado.vencedores.length) {
-      const premio = calcularPremioBingo(atual.sala);
-      const partes = dividirPremioBingo(premio, resultado.vencedores);
-      for (const [jid, valor] of Object.entries(partes)) {
-        const jogador = jogadorRpg(RPG, jid);
-        jogador.gold = (jogador.gold || 0) + valor;
-        jogador.totalGoldGanho = (jogador.totalGoldGanho || 0) + valor;
-      }
-      atual.sala.premioTotal = premio;
-      atual.sala.premios = partes;
-      atual.sala.terminadaEm = Date.now();
-      salvarRpgAgora();
-      const vencedoresTexto = resultado.vencedores.map((jid) => `@${jid.split('@')[0]}: ${formatarGold(partes[jid])}`).join('\n');
-      sock.sendMessage(grupo, {
-        text: [`🎉 *BINGO! CARTELA COMPLETA!*`, `Última bola: *${rotuloBolaBingo(resultado.bola)}* · ${resultado.chamadas.length}/${BINGO_TOTAL_BOLAS}.`, `Prêmio total: *${formatarGold(premio)}* — dividido entre ${resultado.vencedores.length} vencedor(es):`, vencedoresTexto].join('\n'),
-        mentions: resultado.vencedores,
-      }).catch(() => {});
-      return;
-    }
-    if (atual.sala.status === 'cancelled') {
-      const devolvido = reembolsarSalaBingo(atual.sala);
-      salvarRpgAgora();
-      sock.sendMessage(grupo, { text: `🎱 As ${BINGO_TOTAL_BOLAS} bolas foram sorteadas sem uma cartela vencedora válida. Bingo encerrado; ${formatarGold(devolvido)} foram devolvidos aos participantes.` }).catch(() => {});
-      return;
-    }
-    salvarRpgAgora();
-    const bola = rotuloBolaBingo(resultado.bola);
-    sock.sendMessage(grupo, { text: `🎱 *BOLA ${resultado.chamadas.length}/${BINGO_TOTAL_BOLAS}: ${bola}*\nPróxima bola em ${BINGO_INTERVALO_MS / 1000} segundos. Use ${PREFIXO}bingo cartela para conferir sua cartela.` }).catch(() => {});
-    agendarSorteioBingo(sock, grupo);
-  }, Math.max(0, Number(sala.proximoSorteioEm) - Date.now()));
-  timer.unref?.();
-  bingoTimers.set(grupo, timer);
-}
-function restaurarBingos(sock) {
-  for (const [grupo, { sala }] of salasBingoPersistidas()) {
-    if (sala.status !== 'lobby' && sala.status !== 'running') continue;
-    try {
-      validarSalaBingo(sala);
-    } catch {
-      reembolsarSalaBingo(sala);
-      salvarRpgAgora();
-      sock.sendMessage(grupo, { text: '⚠️ Uma sala de Bingo salva estava inválida e foi cancelada; as apostas válidas foram devolvidas.' }).catch(() => {});
-      continue;
-    }
-    if (sala.status === 'running') agendarSorteioBingo(sock, grupo);
-  }
-}
-function leiloesGoldPersistidos() {
-  const porGrupo = new Map();
-  for (const jogador of Object.values(RPG || {})) {
-    const salas = jogador?.leilaoGoldRooms;
-    if (!salas || typeof salas !== 'object' || Array.isArray(salas)) continue;
-    for (const [grupo, leilao] of Object.entries(salas)) {
-      if (!leilao || typeof leilao !== 'object') continue;
-      const atual = porGrupo.get(grupo);
-      const ativo = leilao.status === 'open';
-      const atualAtivo = atual?.leilao.status === 'open';
-      if (!atual || (ativo && !atualAtivo)
-          || (ativo === atualAtivo && Number(leilao.criadoEm || 0) >= Number(atual.leilao.criadoEm || 0))) {
-        porGrupo.set(grupo, { leilao, vendedorRegistro: jogador });
-      }
-    }
-  }
-  return porGrupo;
-}
-function buscarLeilaoGold(grupo) {
-  return leiloesGoldPersistidos().get(grupo) || null;
-}
-function limparTimerLeilaoGold(grupo) {
-  const timer = leilaoGoldTimers.get(grupo);
-  if (timer) clearTimeout(timer);
-  leilaoGoldTimers.delete(grupo);
-}
-function reembolsarLanceLeilaoGold(leilao) {
-  const valor = Number(leilao?.lanceAtual);
-  const jid = leilao?.lider;
-  if (!jid || !Number.isSafeInteger(valor) || valor <= 0 || valor > LEILAO_GOLD_LIMITE) return 0;
-  const jogador = jogadorRpg(RPG, jid);
-  const saldo = Number(jogador.gold || 0);
-  if (!Number.isSafeInteger(saldo) || !Number.isSafeInteger(saldo + valor)) return 0;
-  jogador.gold = saldo + valor;
-  return valor;
-}
-async function liquidarLeilaoGold(sock, grupo) {
-  const encontrada = buscarLeilaoGold(grupo);
-  if (!encontrada || encontrada.leilao.status !== 'open') return false;
-  const { leilao } = encontrada;
-  if (Date.now() < leilao.terminaEm) {
-    agendarFechamentoLeilaoGold(sock, grupo);
-    return false;
-  }
-  let resultado;
-  try {
-    resultado = finalizarLeilaoGold(leilao, Date.now());
-  } catch {
-    const devolvido = reembolsarLanceLeilaoGold(leilao);
-    leilao.status = 'cancelled';
-    leilao.encerradoEm = Date.now();
-    leilao.erroLiquidacao = 'estado inválido';
-    salvarRpgAgora();
-    limparTimerLeilaoGold(grupo);
-    sock.sendMessage(grupo, { text: `⚠️ O leilão foi cancelado por estado inválido.${devolvido ? ` ${formatarGold(devolvido)} Gold foi devolvido ao maior lance.` : ''}` }).catch(() => {});
-    return false;
-  }
-  limparTimerLeilaoGold(grupo);
-  let texto;
-  if (resultado.lider && resultado.lance > 0) {
-    if (leilao.tipo === 'exclusive') {
-      const item = ITENS_LEILAO.find((candidato) => candidato.id === leilao.itemId);
-      const vencedor = jogadorRpg(RPG, resultado.lider);
-      const colecao = lojaAnomalia(vencedor).exclusivos;
-      if (!item || colecao.includes(leilao.itemId)) {
-        const devolvido = reembolsarLanceLeilaoGold(leilao);
-        leilao.status = 'cancelled';
-        leilao.erroLiquidacao = item ? 'vencedor já possui o item exclusivo' : 'item exclusivo não encontrado';
-        leilao.lider = null;
-        leilao.lanceAtual = 0;
-        texto = `⚠️ O leilão exclusivo foi cancelado${devolvido ? ` e ${formatarGold(devolvido)} Gold foram devolvidos ao maior lance` : ''}; o item não pôde ser entregue.`;
-      } else {
-        colecao.push(item.id);
-        leilao.vencedor = resultado.lider;
-        leilao.lanceVencedor = resultado.lance;
-        texto = `🔨🏆 *ITEM EXCLUSIVO VENDIDO!* @${resultado.lider.split('@')[0]} venceu *${item.nome}* por *${formatarGold(resultado.lance)} Gold* e recebeu o item automaticamente na coleção da Sants. O lance vencedor foi consumido pelo leilão.`;
-      }
-    } else {
-      const vendedor = jogadorRpg(RPG, leilao.vendedor);
-      const saldoVendedor = Number(vendedor.gold || 0);
-      if (!Number.isSafeInteger(saldoVendedor) || !Number.isSafeInteger(saldoVendedor + resultado.lance)) {
-        const devolvido = reembolsarLanceLeilaoGold(leilao);
-        leilao.status = 'cancelled';
-        leilao.erroLiquidacao = 'saldo do anunciante fora do limite seguro';
-        leilao.lider = null;
-        leilao.lanceAtual = 0;
-        texto = `⚠️ O pagamento excederia o limite seguro de Gold. O leilão foi cancelado${devolvido ? ` e ${formatarGold(devolvido)} foram devolvidos ao maior lance` : ''}.`;
-      } else {
-        vendedor.gold = saldoVendedor + resultado.lance;
-        leilao.vencedor = resultado.lider;
-        leilao.lanceVencedor = resultado.lance;
-        texto = `🔨 *VENDIDO!* @${resultado.lider.split('@')[0]} venceu o leilão de *${leilao.item}* com *${formatarGold(resultado.lance)} Gold*. @${leilao.vendedor.split('@')[0]} recebeu o pagamento. A entrega do item é combinada com quem anunciou.`;
-      }
-    }
-  } else {
-    texto = `🔨 O prazo acabou e ninguém deu lance em *${leilao.item}*. O leilão foi encerrado sem venda.`;
-  }
-  salvarRpgAgora();
-  sock.sendMessage(grupo, { text: texto, mentions: [resultado.lider, ...(leilao.tipo === 'exclusive' ? [] : [leilao.vendedor])].filter(Boolean) }).catch(() => {});
-  return true;
-}
-function agendarFechamentoLeilaoGold(sock, grupo) {
-  const encontrada = buscarLeilaoGold(grupo);
-  if (!encontrada || encontrada.leilao.status !== 'open') return;
-  limparTimerLeilaoGold(grupo);
-  const id = encontrada.leilao.id;
-  const timer = setTimeout(() => {
-    leilaoGoldTimers.delete(grupo);
-    const atual = buscarLeilaoGold(grupo);
-    if (!atual || atual.leilao.id !== id || atual.leilao.status !== 'open') return;
-    liquidarLeilaoGold(sock, grupo).catch(() => {});
-  }, Math.max(0, Number(encontrada.leilao.terminaEm) - Date.now()));
-  timer.unref?.();
-  leilaoGoldTimers.set(grupo, timer);
-}
-function restaurarLeiloesGold(sock) {
-  for (const [grupo, { leilao }] of leiloesGoldPersistidos()) {
-    if (leilao.status !== 'open') continue;
-    try {
-      validarLeilaoGold(leilao);
-    } catch {
-      const devolvido = reembolsarLanceLeilaoGold(leilao);
-      leilao.status = 'cancelled';
-      leilao.encerradoEm = Date.now();
-      leilao.erroLiquidacao = 'estado persistido inválido';
-      salvarRpgAgora();
-      sock.sendMessage(grupo, { text: `⚠️ Um leilão salvo estava inválido e foi cancelado.${devolvido ? ` ${formatarGold(devolvido)} Gold foi devolvido ao maior lance.` : ''}` }).catch(() => {});
-      continue;
-    }
-    if (Date.now() >= leilao.terminaEm) liquidarLeilaoGold(sock, grupo).catch(() => {});
-    else agendarFechamentoLeilaoGold(sock, grupo);
-  }
-}
 // Progresso da missão diária. Era definido só dentro do bloco de comandos
 // (~linha 9606), mas o handler do vigia (#trabalhar, resposta "1"/"2") chama
 // ele antes — ReferenceError que consumia o turno sem responder nada
@@ -881,11 +549,7 @@ const jogosAdedonha = new Map();
 const partyRpg = new Map();
 const confessGrupos = new Map();
 const historicoSpam = new Map();
-const historicoEntradasAntiRaid = new Map();
-const ultimoFechamentoAntiRaid = new Map();
-const historicoMencoesMassa = new Map();
 const cacheMensagens = new Map();
-const statusReagidos = new Set();
 const ultimoXpPorUsuario = new Map();
 const timersLembretes = new Map();
 
@@ -1216,12 +880,12 @@ function configGrupo(chatId) {
   if (!CONFIG.grupos[chatId]) CONFIG.grupos[chatId] = {};
   const g = CONFIG.grupos[chatId];
   const padroes = {
-    antilink: false, antipay: false, antifantasma: false, antimencao: false,
+    antilink: false, antipay: false, antifantasma: false,
     antipalavrao: false, autofigu: false, welcome: false,
     despedida: false, ia: true,
     brincadeiras: true, cooldownSeg: 0,
     soDono: false, soAdm: false, aluguel: null,
-    antidelete: false, antiedit: false, antispam: false, antitrava: false, antiroubo: false, antiraid: false,
+    antidelete: false, antispam: false, antitrava: false, antiroubo: false,
     antivideo: false, antiimg: false, antiaudio: false, antidoc: false,
     antictt: false, antisticker: false,
     antilink2: false, antilinkgp: false, antifake: false,
@@ -1808,10 +1472,6 @@ async function enviarBotoesPlay(sock, chatId, msg, busca, info = null, token = n
 const COMANDOS_MENU_CLICAVEL = new Set(
   MENUS_CLICAVEIS.flatMap((s) => s.itens.map((i) => i.comando)),
 );
-const ACOES_MENU_POR_ID = new Map(
-  Object.values(ACOES_MENU_CLICAVEIS).flatMap((menu) => menu.itens.map((item) => [item.id, item])),
-);
-const CONTROLES_MENU_ADMIN_POR_ID = new Map(CONTROLES_MENU_ADMIN.map((controle) => [controle.id, controle]));
 async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
   const corpo = opcoes.corpo || '👻🏮 *SANTS BOT* 🏮👻\n\nToca no botão abaixo e escolhe o menu que você quer — sem precisar escrever nada! 👇';
   // Lista interativa corta em 10 linhas no total (mesmo teto das
@@ -1885,89 +1545,6 @@ async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
     return true;
   } catch (e) {
     console.error('Menu clicável falhou:', e?.message || e);
-    return false;
-  }
-}
-
-// Ações rápidas dentro de cada submenu (jogos, cassino, utilidades etc.).
-// As opções ficam limitadas ao catálogo local; nenhum texto vindo do usuário
-// pode virar um comando por meio de um ID de botão inventado.
-async function enviarListaAcoesMenu(sock, chatId, msg, chaveMenu) {
-  const menu = ACOES_MENU_CLICAVEIS[chaveMenu];
-  if (!menu) return false;
-  const rows = menu.itens.map((item) => ({
-    title: item.titulo,
-    description: item.descricao,
-    id: `menuacao:${item.id}`,
-  }));
-  rows.push({ title: '📋 Outros menus', description: 'Voltar ao seletor de menus', id: 'menuacao:outrosmenus' });
-  const botoes = [{
-    name: 'single_select',
-    buttonParamsJson: JSON.stringify({
-      title: menu.titulo,
-      sections: [{ title: 'Escolha uma opção', rows }],
-    }),
-  }];
-  try {
-    const conteudo = generateWAMessageFromContent(chatId, {
-      viewOnceMessage: { message: { interactiveMessage: {
-        body: { text: menu.corpo },
-        footer: { text: 'SANTS BOT 👻' },
-        nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
-      } } },
-    }, { quoted: msg });
-    await sock.relayMessage(chatId, conteudo.message, {
-      messageId: conteudo.key.id,
-      additionalNodes: [{
-        tag: 'biz', attrs: {}, content: [{
-          tag: 'interactive', attrs: { type: 'native_flow', v: '1' }, content: [{
-            tag: 'native_flow', attrs: { v: '9', name: 'mixed' },
-          }],
-        }],
-      }],
-    });
-    return true;
-  } catch (erro) {
-    console.error(`Lista interna do menu ${chaveMenu} falhou:`, erro?.message || erro);
-    return false;
-  }
-}
-
-// Painel administrativo do grupo. Os valores são calculados em cada abertura
-// e os IDs só carregam comandos fixos de CONTROLES_MENU_ADMIN.
-async function enviarPainelAdmin(sock, chatId, msg, pagina = 1) {
-  const menu = construirPaginaMenuAdmin(configGrupo(chatId), pagina);
-  const rows = menu.itens.map((item) => ({ title: item.titulo, description: item.descricao, id: item.id }));
-  rows.push(...menu.navegacao.map((item) => ({ title: item.titulo, description: item.descricao, id: item.id })));
-  rows.push({ title: '📋 Outros menus', description: 'Abrir o seletor geral de menus', id: 'menuacao:outrosmenus' });
-  const botoes = [{
-    name: 'single_select',
-    buttonParamsJson: JSON.stringify({
-      title: menu.titulo,
-      sections: [{ title: 'Configurações do grupo', rows }],
-    }),
-  }];
-  try {
-    const conteudo = generateWAMessageFromContent(chatId, {
-      viewOnceMessage: { message: { interactiveMessage: {
-        body: { text: menu.corpo },
-        footer: { text: 'SANTS BOT 👻' },
-        nativeFlowMessage: { buttons: botoes, messageParamsJson: '' },
-      } } },
-    }, { quoted: msg });
-    await sock.relayMessage(chatId, conteudo.message, {
-      messageId: conteudo.key.id,
-      additionalNodes: [{
-        tag: 'biz', attrs: {}, content: [{
-          tag: 'interactive', attrs: { type: 'native_flow', v: '1' }, content: [{
-            tag: 'native_flow', attrs: { v: '9', name: 'mixed' },
-          }],
-        }],
-      }],
-    });
-    return true;
-  } catch (erro) {
-    console.error('Painel administrativo clicável falhou:', erro?.message || erro);
     return false;
   }
 }
@@ -18875,11 +18452,33 @@ function textoAjudaWaifu(estado) {
 
 /** Extrai o texto de uma mensagem (texto simples, legenda ou texto estendido). */
 function extrairTexto(msg) {
-  return extrairTextoMensagemWhatsApp(msg);
+  let m = msg.message || {};
+  // Desembrulha marcação de status do grupo, status, efêmera e view-once:
+  // o texto escondido nesses formatos também passa pelos filtros.
+  for (let i = 0; i < 4; i++) {
+    const dentro = m.groupStatusMentionMessage?.message || m.statusMentionMessage?.message
+      || m.ephemeralMessage?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2?.message;
+    if (!dentro) break;
+    m = dentro;
+  }
+  return (
+    m.conversation ||
+    m.extendedTextMessage?.text ||
+    m.imageMessage?.caption ||
+    m.videoMessage?.caption ||
+    ''
+  ).trim();
 }
 
 function contextoDaMensagem(msg) {
-  const m = desembrulharMensagemWhatsApp(msg);
+  let m = msg.message || {};
+  for (let i = 0; i < 4; i++) {
+    const dentro = m.groupStatusMentionMessage?.message || m.statusMentionMessage?.message
+      || m.ephemeralMessage?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2?.message
+      || m.deviceSentMessage?.message || m.documentWithCaptionMessage?.message;
+    if (!dentro) break;
+    m = dentro;
+  }
   return (
     m.extendedTextMessage?.contextInfo ||
     m.imageMessage?.contextInfo ||
@@ -20087,7 +19686,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     if ((mNat = tMin.match(/(liga|desliga|ativa|desativa) (?:o |a |os |as )?(.+)/))) {
       const mapaToggle = {
         'anti link': 'antilink', 'antilink': 'antilink', 'anti link 2': 'antilink2', 'anti link grupo': 'antilinkgp',
-        'anti spam': 'antispam', 'antispam': 'antispam', 'anti raid': 'antiraid', 'antiraid': 'antiraid', 'anti mencao': 'antimencao', 'anti menção': 'antimencao', 'antimencao': 'antimencao', 'anti fake': 'antifake', 'antifake': 'antifake',
+        'anti spam': 'antispam', 'antispam': 'antispam', 'anti fake': 'antifake', 'antifake': 'antifake',
         'anti trava': 'antitrava', 'anti roubo': 'antiroubo', 'anti delete': 'antidelete', 'anti apagada': 'antidelete',
         'anti video': 'antivideo', 'anti vídeo': 'antivideo', 'anti imagem': 'antiimg', 'anti foto': 'antiimg',
         'anti audio': 'antiaudio', 'anti áudio': 'antiaudio', 'anti documento': 'antidoc', 'anti contato': 'antictt',
@@ -23603,9 +23202,6 @@ async function iniciar() {
       agendarTempoPg(sock);
       agendarAvisosAluguel(sock);
       agendarEventosRpg(sock);
-      restaurarVoosAviatorGold(sock);
-      restaurarBingos(sock);
-      restaurarLeiloesGold(sock);
       agendarLembretes(sock);
       preGerarImagensPets();
       agendarSaudadeMae(sock);
@@ -23834,47 +23430,6 @@ async function iniciar() {
             }).catch(() => {});
           }
         }
-        // Anti-raid opcional: cinco entradas distintas em dez segundos
-        // fecham o grupo para mensagens. Não expulsa ninguém; o admin reabre.
-        if (cfg.antiraid) {
-          const agoraRaid = Date.now();
-          const idsBotRaid = [sock.user?.id, sock.user?.lid].filter(Boolean);
-          const entradasValidas = [];
-          for (const p of participants || []) {
-            const jid = jidDoParticipante(p);
-            const jids = jidsDoParticipante(p);
-            if (!jid || paraRemover.some((removido) => jids.some((j) => mesmoJid(j, removido)))) continue;
-            if (jids.some((j) => idsBotRaid.some((idBot) => mesmoJid(j, idBot)))) continue;
-            if (await motivoProtegidoParticipante(sock, p)) continue;
-            entradasValidas.push(numeroRealSync(...jids) || jid);
-          }
-          const historicoAnteriorRaid = historicoEntradasAntiRaid.get(id) || new Map();
-          const resultadoRaid = registrarEntradasAntiRaid(historicoAnteriorRaid, entradasValidas, agoraRaid);
-          if (!historicoEntradasAntiRaid.has(id) && historicoEntradasAntiRaid.size >= 500) {
-            historicoEntradasAntiRaid.delete(historicoEntradasAntiRaid.keys().next().value);
-          }
-          historicoEntradasAntiRaid.set(id, resultadoRaid.historico);
-          const ultimoFechamento = ultimoFechamentoAntiRaid.get(id) || 0;
-          if (resultadoRaid.disparou && agoraRaid - ultimoFechamento >= 60_000) {
-            if (!ultimoFechamentoAntiRaid.has(id) && ultimoFechamentoAntiRaid.size >= 500) {
-              ultimoFechamentoAntiRaid.delete(ultimoFechamentoAntiRaid.keys().next().value);
-            }
-            ultimoFechamentoAntiRaid.set(id, agoraRaid);
-            try {
-              await sock.groupSettingUpdate(id, 'announcement');
-              await sock.sendMessage(id, {
-                text: `🚨 *Anti-raid acionado:* entraram 5 ou mais pessoas em 10 segundos. Fechei o grupo para mensagens; ninguém foi expulso automaticamente. Um admin pode reabrir com ${PREFIXO}abrirgp.`,
-              }).catch(() => {});
-            } catch {
-              await sock.sendMessage(id, {
-                text: '🚨 *Anti-raid detectou entradas em massa* (5 ou mais em 10 segundos), mas não consegui fechar o grupo. Preciso ser admin para aplicar o bloqueio; revisem o grupo e os convites.',
-              }).catch(() => {});
-            }
-          }
-        } else {
-          historicoEntradasAntiRaid.delete(id);
-          ultimoFechamentoAntiRaid.delete(id);
-        }
         // Saudação especial quando o dono ou uma subdona entra no grupo.
         const protegidos = new Set();
         for (const p of participants) {
@@ -23992,31 +23547,16 @@ async function iniciar() {
     }
   });
 
-  // Anti-delete e anti-edição: cada grupo escolhe quais avisos quer receber.
+  // Anti-delete: quando alguém apaga uma mensagem num grupo com
+  // !antidelete on, a Sants mostra o que era (texto ou mídia em cache).
   sock.ev.on('messages.update', async (updates) => {
     for (const { key, update } of updates || []) {
       try {
         if (!key?.remoteJid?.endsWith('@g.us')) continue;
-        const cfg = configGrupo(key.remoteJid);
-        const salva = cacheMensagens.get(`${key.remoteJid}:${key.id}`);
-        const tipoEdicao = proto?.Message?.ProtocolMessage?.Type?.MESSAGE_EDIT ?? 14;
-        const mensagemEditada = obterMensagemEditada(update, tipoEdicao);
-        if (cfg.antiedit && mensagemEditada && key.id) {
-          const remetenteEdicao = key.participant || key.participantAlt || salva?.remetente;
-          const quemEditou = remetenteEdicao ? `@${String(remetenteEdicao).split('@')[0]}` : 'alguém';
-          const original = salva?.texto || (salva?.tipoMidia ? `[${salva.tipoMidia} sem legenda]` : '[não estava no cache]');
-          const novoTexto = extrairTextoMensagemWhatsApp({ message: mensagemEditada }) || '[conteúdo editado sem texto]';
-          await sock.sendMessage(key.remoteJid, {
-            text: `📝🏮 ${quemEditou} editou uma mensagem.
-
-Antes: ${original.slice(0, 1200)}
-Agora: ${novoTexto.slice(0, 1200)}`,
-            mentions: remetenteEdicao ? [remetenteEdicao] : [],
-          });
-          continue;
-        }
         if (update?.messageStubType !== 1 && update?.messageStubType !== 'REVOKE') continue;
+        const cfg = configGrupo(key.remoteJid);
         if (!cfg.antidelete) continue;
+        const salva = cacheMensagens.get(`${key.remoteJid}:${key.id}`);
         if (!salva) continue;
         cacheMensagens.delete(`${key.remoteJid}:${key.id}`);
         const quem = `@${String(salva.remetente).split('@')[0]}`;
@@ -24038,22 +23578,6 @@ Agora: ${novoTexto.slice(0, 1200)}`,
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
     if (!globalThis.santsKeyOk) return;
-    // Reação a status é opcional e global; só reage depois que o dono ou a
-    // subdona ligar #reagirstatus on. A lista limitada evita reações duplicadas.
-    if (CONFIG.autoReagirStatus && !CONFIG.botDesligado) {
-      for (const status of messages || []) {
-        if (!ehStatusWhatsApp(status) || !status?.message || status.key?.fromMe || !status.key?.id) continue;
-        const autorStatus = status.key.participant || status.key.participantAlt || status.key.remoteJidAlt;
-        if (!autorStatus) continue;
-        const chaveStatus = `${status.key.id}:${autorStatus}`;
-        if (statusReagidos.has(chaveStatus)) continue;
-        statusReagidos.add(chaveStatus);
-        while (statusReagidos.size > 1500) statusReagidos.delete(statusReagidos.values().next().value);
-        sock.sendMessage('status@broadcast', {
-          react: { text: selecionarReacaoStatus(), key: status.key },
-        }).catch((erroReacao) => console.error('Falha ao reagir ao status:', erroReacao?.message || erroReacao));
-      }
-    }
     // Auto-visualizar (!visualizar on): marca mensagens e status como
     // vistos para não acumular notificação no número da Sants.
     if (CONFIG.autoVisualizar) {
@@ -24180,59 +23704,6 @@ Agora: ${novoTexto.slice(0, 1200)}`,
         || mM.listResponseMessage?.singleSelectReply?.selectedRowId || '';
       let idMenu = '';
       try { idMenu = JSON.parse(respM)?.id || ''; } catch { idMenu = String(respM || ''); }
-      if (idMenu.startsWith('menuadmin:')) {
-        const acaoAdmin = idMenu.match(/^menuadmin:toggle:([a-z0-9]+):(on|off):(\d+)$/);
-        const paginaAdmin = idMenu.match(/^menuadmin:pagina:(\d+)$/);
-        if (paginaAdmin) {
-          const paginaSolicitada = Number(paginaAdmin[1]);
-          const dadosPaginaAdmin = construirPaginaMenuAdmin({}, paginaSolicitada);
-          if (paginaSolicitada >= 1 && paginaSolicitada <= dadosPaginaAdmin.totalPaginas) {
-            await enviarPainelAdmin(sock, chatId, msg, paginaSolicitada);
-          }
-          return;
-        }
-        if (acaoAdmin) {
-          const [, idControle, estado, paginaControleTxt] = acaoAdmin;
-          const paginaControle = Number(paginaControleTxt);
-          const dadosPaginaControle = construirPaginaMenuAdmin({}, paginaControle);
-          if (paginaControle < 1 || paginaControle > dadosPaginaControle.totalPaginas) return;
-          const controle = CONTROLES_MENU_ADMIN_POR_ID.get(idControle);
-          if (!controle) return;
-          const comandoAdmin = `${PREFIXO}${controle.comando} ${estado}`;
-          console.log('Ação do painel administrativo:', idControle, estado);
-          sock.ev.emit('messages.upsert', { messages: [{
-            key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `paineladmin-${Date.now()}` },
-            pushName: msg.pushName,
-            messageTimestamp: Math.floor(Date.now() / 1000),
-            message: { conversation: comandoAdmin },
-            __quoted: msg,
-            __painelAdminClique: true,
-            __painelAdminPagina: paginaControle,
-          }] });
-        }
-        return;
-      }
-      if (idMenu === 'menuacao:outrosmenus') {
-        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Escolhe outro menu 👇', tituloBotao: '📋 Abrir menus' });
-        return;
-      }
-      if (idMenu.startsWith('menuacao:')) {
-        const acaoMenu = ACOES_MENU_POR_ID.get(idMenu.slice('menuacao:'.length));
-        if (acaoMenu?.comando) {
-          console.log('Ação de menu clicável:', acaoMenu.id);
-          sock.ev.emit('messages.upsert', { messages: [{
-            key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `menuacaobotao-${Date.now()}` },
-            pushName: msg.pushName,
-            messageTimestamp: Math.floor(Date.now() / 1000),
-            message: { conversation: `${PREFIXO}${acaoMenu.comando}` }, __quoted: msg,
-          }] });
-          return;
-        }
-        if (acaoMenu?.resposta) {
-          await sock.sendMessage(chatId, { text: comPrefixo(acaoMenu.resposta, PREFIXO) }, { quoted: msg }).catch(() => {});
-          return;
-        }
-      }
       if (!idMenu.startsWith('menuabrir:')) {
         const mJsonM = String(respM || '').match(/menuabrir:([a-z]+)/i);
         if (mJsonM && (mM.interactiveResponseMessage || mM.buttonsResponseMessage || mM.listResponseMessage)) {
@@ -26262,27 +25733,6 @@ Agora: ${novoTexto.slice(0, 1200)}`,
     // Com prefixo (!) ou sem prefixo (D, S, take, ban...).
     // Texto normal de conversa devolve null e o bot ignora em silêncio.
     let interpretado = interpretarComando(texto);
-    const chavesMemoria = [remetente, remetenteAlt].filter(Boolean).map((jid) => `${chatId}:${jid}`);
-    const partidaMemoria = chavesMemoria.map((chave) => partidasMemoriaComando.get(chave)).find(Boolean) || null;
-    const encerrarPartidaMemoria = (partida) => {
-      clearTimeout(partida.timerApagar);
-      clearTimeout(partida.timerExpirar);
-      for (const chave of partida.chaves) {
-        if (partidasMemoriaComando.get(chave) === partida) partidasMemoriaComando.delete(chave);
-      }
-    };
-    const responderPartidaMemoria = async (partida, resposta) => {
-      const acertou = avaliarRespostaMemoria(partida.sequencia, resposta);
-      encerrarPartidaMemoria(partida);
-      const textoResultado = acertou
-        ? '✅ Acertou a sequência! A fantasminha ficou impressionada com sua memória. 👻🧠'
-        : `❌ Não foi dessa vez! A sequência era: ${partida.sequencia.join(' ')}. Tenta de novo com ${PREFIXO}memoria.`;
-      await sock.sendMessage(chatId, { text: textoResultado }, { quoted: msg }).catch(() => {});
-    };
-    if (!interpretado && partidaMemoria?.fase === 'responder' && respostaPareceSequenciaMemoria(texto)) {
-      await responderPartidaMemoria(partidaMemoria, texto);
-      return;
-    }
     // Clique nos botões do play (ou responder áudio/vídeo/documento).
     // Fallback: o clique normalmente é tratado logo na entrada (com
     // feedback imediato); aqui só pega o que escapar de lá e a
@@ -26465,16 +25915,14 @@ Agora: ${novoTexto.slice(0, 1200)}`,
         salvarRpgThrottled();
       }
     }
-    // Cache compartilhado pelos avisos anti-delete/anti-edição; mídia só é
-    // baixada quando o anti-delete precisa restaurar uma cópia apagada.
-    const cfgCacheMensagem = ehGrupoMsg ? configGrupo(chatId) : null;
-    if (ehGrupoMsg && (cfgCacheMensagem.antidelete || cfgCacheMensagem.antiedit) && msg.key.id) {
+    // Cache para o anti-delete (só onde ele está ligado).
+    if (ehGrupoMsg && configGrupo(chatId).antidelete && msg.key.id) {
       const tipoMidia = msg.message?.imageMessage ? 'image'
         : msg.message?.videoMessage ? 'video'
         : msg.message?.audioMessage ? 'audio'
         : msg.message?.stickerMessage ? 'sticker' : null;
       let bufferCache = null;
-      if (tipoMidia && cfgCacheMensagem.antidelete) {
+      if (tipoMidia) {
         try {
           bufferCache = await downloadMediaMessage(msg, 'buffer', {});
           if (bufferCache && bufferCache.length > 12 * 1024 * 1024) bufferCache = null;
@@ -26584,12 +26032,23 @@ Agora: ${novoTexto.slice(0, 1200)}`,
         // Anti-mídia: vídeo/imagem/áudio/documento/contato/figurinha
         // proibidos no grupo — apaga e expulsa quem mandou.
         {
-          const conteudoMidia = desembrulharMensagemWhatsApp(msg);
+          let conteudoMidia = msg.message || {};
+          for (let i = 0; i < 4; i++) {
+            const dentro = conteudoMidia.ephemeralMessage?.message
+              || conteudoMidia.viewOnceMessage?.message
+              || conteudoMidia.viewOnceMessageV2?.message
+              || conteudoMidia.documentWithCaptionMessage?.message
+              || conteudoMidia.groupStatusMentionMessage?.message
+              || conteudoMidia.statusMentionMessage?.message;
+            if (!dentro) break;
+            conteudoMidia = dentro;
+          }
           if (cfgGrupo.antitrava) {
             const tam = (v) => Number(v?.fileLength?.toString?.() || v?.fileLength || 0);
-            const mencoes = obterMencoesMensagemWhatsApp(msg).length;
+            const ctxs = Object.values(conteudoMidia).map((v)=>v?.contextInfo).filter(Boolean);
+            const mencoes = Math.max(0, ...ctxs.map((c)=>(c.mentionedJid||[]).length));
             const ehTrava = texto.length > 3000 || /(.)\1{499,}/s.test(texto) || (texto.match(/[\u0300-\u036f\u200b-\u200f\ufeff]/g)||[]).length > 100 || texto.split('\n').length > 200 || mencoes > 20 || tam(conteudoMidia.documentMessage) > 20*1024*1024 || tam(conteudoMidia.stickerMessage) > 1024*1024 || tam(conteudoMidia.imageMessage) > 20*1024*1024 || tam(conteudoMidia.videoMessage) > 100*1024*1024 || (conteudoMidia.contactMessage?.vcard||'').length > 5000 || (conteudoMidia.contactsArrayMessage?.contacts||[]).length > 20 || (conteudoMidia.pollCreationMessage?.options||[]).length > 12 || Math.abs(conteudoMidia.locationMessage?.degreesLatitude||0)>90 || Math.abs(conteudoMidia.locationMessage?.degreesLongitude||0)>180 || Math.abs(conteudoMidia.liveLocationMessage?.degreesLatitude||0)>90 || Math.abs(conteudoMidia.liveLocationMessage?.degreesLongitude||0)>180 || (conteudoMidia.locationMessage?.name||'').length>500 || (conteudoMidia.locationMessage?.address||'').length>1000 || (conteudoMidia.imageMessage?.width||0)>10000 || (conteudoMidia.imageMessage?.height||0)>10000 || (conteudoMidia.videoMessage?.width||0)>10000 || (conteudoMidia.videoMessage?.height||0)>10000 || (conteudoMidia.videoMessage?.seconds||0)>86400 || (conteudoMidia.audioMessage?.seconds||0)>86400 || tam(conteudoMidia.audioMessage)>50*1024*1024 || !!(msg.message?.groupStatusMentionMessage||msg.message?.statusMentionMessage) || !!conteudoMidia.eventMessage && (conteudoMidia.eventMessage.name||'').length>500;
-            if (ehTrava || temMencaoStatusMensagemWhatsApp(msg) || ehMensagemFantasma(texto) || temMuitosInvisiveis(texto)) { const pp = await participantesDoGrupo(sock, chatId).catch(()=>[]); if (!ehAdmin(pp, remetente)) { await apagarAtual(); await expulsarPorProtecao('mandou trava/status ou texto invisível', '🧱 mensagem de trava, status ou invisível não é permitida aqui.'); return; } }
+            if (ehTrava) { const pp = await participantesDoGrupo(sock, chatId).catch(()=>[]); if (!ehAdmin(pp, remetente)) { await apagarAtual(); await expulsarPorProtecao('mandou trava', '🧱 trava não é permitida aqui.'); return; } }
           }
           const antiMidia = [
             ['antivideo', !!(conteudoMidia.videoMessage || conteudoMidia.ptvMessage), 'mandou vídeo no grupo'],
@@ -26600,7 +26059,7 @@ Agora: ${novoTexto.slice(0, 1200)}`,
             ['antisticker', !!conteudoMidia.stickerMessage, 'mandou figurinha no grupo'],
             ['anticatalogo', !!(conteudoMidia.catalogMessage || conteudoMidia.productMessage), 'mandou catálogo no grupo'],
             ['antiloc', !!(conteudoMidia.locationMessage || conteudoMidia.liveLocationMessage), 'mandou localização no grupo'],
-            ['antistatus', temMencaoStatusMensagemWhatsApp(msg), 'marcou o status do grupo'],
+            ['antistatus', !!(msg.message?.groupStatusMentionMessage || msg.message?.statusMentionMessage), 'marcou o status do grupo'],
           ].find(([chave, presente]) => presente && cfgGrupo[chave]);
           if (antiMidia) {
             const participantesMidia = await participantesDoGrupo(sock, chatId).catch(() => []);
@@ -26608,48 +26067,6 @@ Agora: ${novoTexto.slice(0, 1200)}`,
               await apagarAtual();
               await expulsarPorProtecao(antiMidia[2], `🚫 @${remetente.split('@')[0]} esse tipo de mídia não é permitido aqui.`);
               return;
-            }
-          }
-        }
-        // Anti-menção: status mention ou marcações em massa numa mensagem
-        // ou em várias mensagens curtas também são moderadas em janela móvel.
-        if (cfgGrupo.antimencao) {
-          const mencoesMensagem = obterMencoesMensagemWhatsApp(msg).length;
-          const statusMencionado = temMencaoStatusMensagemWhatsApp(msg);
-          if (mencoesMensagem > 0 || statusMencionado) {
-            const chaveMencoes = `${chatId}:${remetente}`;
-            const historicoMencoes = historicoMencoesMassa.get(chaveMencoes) || [];
-            const resultadoMencoes = registrarMencoesRecentes(historicoMencoes, mencoesMensagem, Date.now());
-            if (!historicoMencoesMassa.has(chaveMencoes) && historicoMencoesMassa.size >= 2000) {
-              historicoMencoesMassa.delete(historicoMencoesMassa.keys().next().value);
-            }
-            historicoMencoesMassa.set(chaveMencoes, resultadoMencoes.historico);
-            if (statusMencionado || resultadoMencoes.disparou) {
-              const participantesMencao = await participantesDoGrupo(sock, chatId).catch(() => []);
-              if (!ehAdmin(participantesMencao, remetente)) {
-                await apagarAtual();
-                const nAdvMencao = await registrarAdvertenciaCompartilhada(sock, cfgGrupo, remetente, remetenteAlt);
-                salvarConfig();
-                if (nAdvMencao >= 3) {
-                  delete cfgGrupo.advertencias[remetente];
-                  salvarConfig();
-                  try {
-                    await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                    await avisar(textoBanido(remetente, '3 advertências (menções/status em massa)'));
-                    await blacklistAutomaticaProtecao('3 advertências (menções/status em massa)');
-                  } catch {
-                    if (!cfgGrupo.mutes.includes(remetente)) cfgGrupo.mutes.push(remetente);
-                    salvarConfig();
-                    await avisar(`🚨 @${remetente.split('@')[0]} foi mutado após repetir marcações/status em massa; não consegui expulsar. Preciso ser admin do grupo.`);
-                  }
-                } else {
-                  const motivoMencao = statusMencionado
-                    ? 'menção ao status do grupo'
-                    : `${LIMIAR_MENCOES_MASSA}+ marcações em até ${JANELA_MENCOES_MS / 1000}s`;
-                  await avisar(`⚠️ @${remetente.split('@')[0]}: ${motivoMencao} não é permitido (${nAdvMencao}/3 advertências). Na terceira, é ban.`);
-                }
-                return;
-              }
             }
           }
         }
@@ -27454,6 +26871,26 @@ Agora: ${novoTexto.slice(0, 1200)}`,
     const responder = (textoResposta, opcoes = {}) =>
       sock.sendMessage(chatId, { text: comPrefixo(textoResposta, PREFIXO), ...opcoes }, { quoted: msg.__quoted || msg });
 
+    // Plugins locais compatíveis: registro fechado, sem eval/código remoto.
+    // #moeda/#desafio não entram aqui porque já têm handlers próprios abaixo.
+    if (comando === 'plugins' || comando === 'pluginlist') {
+      await responder(listarPluginsSants(PREFIXO));
+      return;
+    }
+    if (COMANDOS_PLUGIN_SANTS.has(comando)) {
+      if (!CONFIG.pluginsCompatHistorico || typeof CONFIG.pluginsCompatHistorico !== 'object') CONFIG.pluginsCompatHistorico = {};
+      const executado = await executarPluginSants(comando, args, {
+        sock, chatId, remetente, remetenteAlt, msg, responder, ehGrupoMsg, PREFIXO,
+        souDonoOuSub,
+        brincadeirasAtivas: brincadeirasAtivas(chatId),
+        historico: CONFIG.pluginsCompatHistorico,
+        aoAtualizarHistorico: salvarConfigThrottled,
+        obterMetaGrupo: () => metaGrupo(sock, chatId),
+        resolverNome: (jid) => nomesPorJid.get(jid),
+      });
+      if (executado) return;
+    }
+
     // Build travada durante expedição/Hall: o guerreiro é dimensionado
     // pela build do início — trocar classe/pet/arcana/aura/equipamento
     // no meio furava o dimensionamento (entrar pelado, equipar tudo).
@@ -27514,10 +26951,6 @@ Agora: ${novoTexto.slice(0, 1200)}`,
     // Atalhos usados pelos comandos de admin (dentro do try, abaixo):
     // exigeAdminGrupo() — só grupo + só admin; toggleGrupo() — liga/desliga
     // uma proteção do grupo (!antilink on/off e afins).
-    const atualizarPainelAdminSeClicado = async () => {
-      if (!msg.__painelAdminClique) return;
-      await enviarPainelAdmin(sock, chatId, msg, Number(msg.__painelAdminPagina) || 1);
-    };
     const exigeAdminGrupo = async () => {
       if (!ehGrupo(chatId)) {
         await responder('🛡️ Este comando só funciona em grupo.');
@@ -27536,15 +26969,13 @@ Agora: ${novoTexto.slice(0, 1200)}`,
       if (['on', '1', 'ligar', 'ativar'].includes(v)) {
         cfg[chave] = true;
         salvarConfig();
-        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antimencao','antipalavrao','antitrava','antifake','antidelete','antiedit','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
-        await atualizarPainelAdminSeClicado();
+        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
         return;
       }
       if (['off', '0', 'desligar', 'desativar'].includes(v)) {
         cfg[chave] = false;
         salvarConfig();
-        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antiraid','antimencao','antipalavrao','antitrava','antifake','antidelete','antiedit','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
-        await atualizarPainelAdminSeClicado();
+        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
         return;
       }
       await responder(`${cfg[chave] ? '✅' : '❌'} ${rotulo}: ${cfg[chave] ? 'ativado' : 'desativado'}.\nUse: !${nomeCmd} on/off`);
@@ -27597,16 +27028,8 @@ Agora: ${novoTexto.slice(0, 1200)}`,
       // !menuadm — menu de administração do grupo.
       if (comando === 'menuadm' || comando === 'adm') {
         const mencoesAdm = CONFIG.dono ? [CONFIG.dono] : [];
-        if (ehGrupo(chatId)) {
-          const enviadoPainel = await enviarPainelAdmin(sock, chatId, msg);
-          if (!enviadoPainel) {
-            await responder(textoMenuAdm(CONFIG.dono, PREFIXO), { mentions: mencoesAdm });
-            await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
-          }
-        } else {
-          await responder(textoMenuAdm(CONFIG.dono, PREFIXO), { mentions: mencoesAdm });
-          await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
-        }
+        await responder(textoMenuAdm(CONFIG.dono, PREFIXO), { mentions: mencoesAdm });
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
 
@@ -27833,16 +27256,12 @@ Agora: ${novoTexto.slice(0, 1200)}`,
       // !menuutilidades
       if (comando === 'menugold') {
         await responder(textoMenuGold(CONFIG.dono, PREFIXO), { mentions: CONFIG.dono ? [CONFIG.dono] : [] });
-        if (!(await enviarListaAcoesMenu(sock, chatId, msg, 'menugold'))) {
-          await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
-        }
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
       if (comando === 'menuutilidades' || comando === 'menuutil') {
         await responder(textoMenuUtilidades(CONFIG.dono, PREFIXO), { mentions: CONFIG.dono ? [CONFIG.dono] : [] });
-        if (!(await enviarListaAcoesMenu(sock, chatId, msg, 'menuutilidades'))) {
-          await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
-        }
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
 
@@ -29000,23 +28419,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // #menuanomalia — menu de tudo da anomalia.
       if (comando === 'menuanomalia') {
         await responder(textoMenuAnomalia(PREFIXO, CONFIG.dono));
-        if (!(await enviarListaAcoesMenu(sock, chatId, msg, 'menuanomalia'))) {
-          await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
-        }
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
       if (comando === 'menujogos') {
         await responder(textoMenuJogos(CONFIG.dono, PREFIXO));
-        if (!(await enviarListaAcoesMenu(sock, chatId, msg, 'menujogos'))) {
-          await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
-        }
-        return;
-      }
-      if (comando === 'menucassino') {
-        await responder(textoMenuCassino(CONFIG.dono, PREFIXO));
-        if (!(await enviarListaAcoesMenu(sock, chatId, msg, 'menucassino'))) {
-          await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
-        }
+        await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
         return;
       }
       // #investigar — cacada fantasma estilo Phasmophobia: 3 evidencias.
@@ -30282,7 +29690,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       const comandosExtras = [
         'carteira','saldo','meusaldo','dinheiro','grana','perfilrpg','statusrpg','personagem','classes','classe','rolarclasse','destaqueclasse','pity','minhasclasses','esquadrao','esquadrão','sombras','trocarclasse','descartarclasse','restaurarclasse','racas','raca','raças','raça','minharaca','minharaça','trocarrera','trocarraça','evoluirraca','evoluirraça','darraca','darraça','profissoes','profissao','dungeon','party','dungeonparty','boss','rankdungeon','equipar','equipamentos','ranklevel','ranks','evento','eventos','premiacao','top3semana','rankcasal','rankdupla','gold','saldogold','dailygold','lojagold','comprargold','trocargold','vendergold','transferirgold','rankgold','addgold','removegold','roubargold','escudogold','comprarbomba','usarbomba','bunker','statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','tirargold','zerargold','sorteiogold','zerarrankgold','auras','aura','arcanas','arcana','diariosants','girias','vidasants','rotina','diadela','sonho','sonhosants','interacoesfamilia','colo','beijotesta','pentear','lanchefilha','contarhistoria','cartinha','desenhomae','boanoitefilha','batalhapet','missoes','missoesdiarias','chefemundial','bater','trocar','pescar','minerar','cassino','roleta','apostargold','ganhargold','daily','diario','trabalhar','depositar','sacar',
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
-        'menucassino','tigrinho','plinko','keno','minas','aviator','bingo',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
@@ -30831,7 +30238,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(configGrupo(chatId).antiroubo
               ? '🛡️ Anti-roubo do grupo ATIVADO: só o dono e a subdona mexem nos admins. Se outro admin promover/rebaixar alguém, eu desfaço na hora.'
               : '🛡️ Anti-roubo do grupo desativado.');
-            await atualizarPainelAdminSeClicado();
             return;
           }
           if (ehGrupo(chatId) && modoGrupo === 'status') {
@@ -31120,316 +30526,24 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder(`${item.emoji} ${item.nome} usada: ${efeito}.`);
           return;
         }
-        if (comando === 'slots' || comando === 'tigrinho') {
-          if (CONFIG.modoGold === false) {
-            await responder('🌟 O Modo Gold está desligado pelo dono.');
-            return;
-          }
+        if (comando === 'slots') {
           const aposta = valorArg(0);
-          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD || aposta > (eu.gold || 0)) {
-            await responder(`🎰 Use: ${PREFIXO}${comando} <Gold>. Limite: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}. Seu saldo: ${formatarGold(eu.gold || 0)}.`);
+          if (!aposta || aposta > eu.moedas) {
+            await responder('🎰 Use: !slots <aposta> (moedas da carteira).');
             return;
           }
-          eu.gold = (eu.gold || 0) - aposta;
-          const sorteioCassino = () => crypto.randomInt(0, 1_000_000) / 1_000_000;
-          let resultadoJogo;
-          if (comando === 'tigrinho') {
-            resultadoJogo = sortearTigrinho(aposta, sorteioCassino);
-          } else {
-            resultadoJogo = girarSlots(aposta, sorteioCassino);
-            if (!resultadoJogo.premio && eu.equipamentos?.acessorio === 'amuleto' && crypto.randomInt(0, 1_000) < 150) {
-              resultadoJogo = girarSlots(aposta, sorteioCassino);
-            }
+          eu.moedas -= aposta;
+          let { rolos, premio } = girarSlots(aposta);
+          if (!premio && eu.equipamentos.acessorio === 'amuleto' && Math.random() < 0.15) {
+            ({ rolos, premio } = girarSlots(aposta));
           }
-          eu.gold += resultadoJogo.premio;
+          eu.moedas += premio;
           salvarRpgAgora();
-          if (comando === 'tigrinho') {
-            const lucro = resultadoJogo.premio - aposta;
-            await responder(`🐯 *TIGRINHO DA SANTS*\n${resultadoJogo.rolos.join('  |  ')}\nAposta: ${formatarGold(aposta)}${resultadoJogo.premio ? `\n🎉 ${resultadoJogo.combinacao === 'trinca' ? 'TRINCA' : 'DUPLA'} ${resultadoJogo.simbolo} · ${resultadoJogo.multiplicador}x\n💰 Prêmio bruto: ${formatarGold(resultadoJogo.premio)}${lucro > 0 ? ` (lucro líquido +${formatarGold(lucro)})` : lucro === 0 ? ' (aposta devolvida)' : ''}` : '\n😿 Sem combinação premiada — aposta perdida.'}\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
-          } else {
-            await responder(`🎰 ${resultadoJogo.rolos.join(' | ')}\n${resultadoJogo.premio ? `🎉 Você ganhou ${formatarGold(resultadoJogo.premio)}!` : '😢 Não foi dessa vez.'} Saldo: ${formatarGold(eu.gold)}.`);
-          }
+          await responder(`🎰 ${rolos.join(' | ')}\n${premio ? `🎉 Você ganhou ${formatarMoedas(premio)}!` : '😢 Não foi dessa vez.'} Carteira: ${formatarMoedas(eu.moedas)}.`);
           return;
         }
 
 
-
-        if (comando === 'plinko') {
-          if (CONFIG.modoGold === false) {
-            await responder('🌟 O Modo Gold está desligado pelo dono.');
-            return;
-          }
-          const aposta = valorArg(0);
-          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD) {
-            await responder(`🎯 Use: ${PREFIXO}plinko <Gold>. Teto: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}.`);
-            return;
-          }
-          if (aposta > (eu.gold || 0)) {
-            await responder(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)}.`);
-            return;
-          }
-          const resultado = sortearPlinko(aposta, () => crypto.randomInt(0, 1_000_000) / 1_000_000);
-          eu.gold = (eu.gold || 0) - aposta + resultado.premio;
-          salvarRpgAgora();
-          const lucro = resultado.premio - aposta;
-          await responder(`🎯 *PLINKO DA SANTS*\n${resultado.caminho.join(' ')}\nA ficha caiu na caçapa ${resultado.caçapa}/9 · *${resultado.multiplicador.toLocaleString('pt-BR')}x*.\n💰 Prêmio bruto: ${formatarGold(resultado.premio)}${lucro >= 0 ? ` · lucro +${formatarGold(lucro)}` : ` · perda líquida ${formatarGold(Math.abs(lucro))}`}\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
-          return;
-        }
-        if (comando === 'keno') {
-          if (CONFIG.modoGold === false) {
-            await responder('🌟 O Modo Gold está desligado pelo dono.');
-            return;
-          }
-          const aposta = valorArg(0);
-          const numeros = String(args.slice(1).join(' ') || '').split(/[\s,;]+/).filter(Boolean).map(Number);
-          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD
-              || numeros.length !== 5 || numeros.some((n) => !Number.isSafeInteger(n) || n < 1 || n > 40)
-              || new Set(numeros).size !== 5) {
-            await responder(`🎱 Use: ${PREFIXO}keno <Gold> <5 números únicos de 1 a 40>. Ex.: ${PREFIXO}keno 1000 3,7,12,19,25. Teto: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}.`);
-            return;
-          }
-          if (aposta > (eu.gold || 0)) {
-            await responder(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)}.`);
-            return;
-          }
-          const resultado = sortearKeno(aposta, numeros);
-          eu.gold = (eu.gold || 0) - aposta + resultado.premio;
-          salvarRpgAgora();
-          const lucro = resultado.premio - aposta;
-          await responder(`🎱 *KENO DA SANTS*\nSeus números: ${resultado.escolhas.join(' · ')}\nSorteados: ${resultado.sorteados.join(' · ')}\nAcertos: *${resultado.acertados.length}/5*${resultado.acertados.length ? ` (${resultado.acertados.join(', ')})` : ''} · prêmio: ${resultado.multiplicador}x.\n${resultado.premio ? `🎉 Prêmio bruto: ${formatarGold(resultado.premio)}${lucro > 0 ? ` · lucro +${formatarGold(lucro)}` : ''}` : '😿 Sem prêmio desta vez; aposta perdida.'}\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
-          return;
-        }
-        if (comando === 'minas') {
-          if (CONFIG.modoGold === false) {
-            await responder('🌟 O Modo Gold está desligado pelo dono.');
-            return;
-          }
-          const partida = eu.minasGold || null;
-          if (partida) {
-            try {
-              validarPartidaMinas(partida);
-            } catch {
-              const apostaValida = Number.isSafeInteger(partida.aposta) && partida.aposta > 0 && partida.aposta <= TIGRINHO_MAX_BET_GOLD;
-              eu.minasGold = null;
-              if (apostaValida) eu.gold = (eu.gold || 0) + partida.aposta;
-              salvarRpgAgora();
-              await responder(`⚠️ A rodada inválida de Mines foi cancelada${apostaValida ? ' e a aposta devolvida' : ''}. Saldo: ${formatarGold(eu.gold || 0)}.`);
-              return;
-            }
-            const acaoMinas = String(args[0] || '').toLowerCase();
-            if (!acaoMinas || acaoMinas === 'status') {
-              const abertas = partida.abertas.length;
-              const atual = abertas ? premioMinas(partida.aposta, partida.bombas, abertas) : 0;
-              const multiplicador = abertas ? multiplicadorMinas(partida.bombas, abertas) : 0;
-              await responder(`💣 *MINES — RODADA ATIVA*\nAposta reservada: ${formatarGold(partida.aposta)} · bombas: ${partida.bombas}/25.\nCasas seguras abertas: ${abertas}/${MINAS_MAX_ABERTURAS}${abertas ? ` · saque agora: ${formatarGold(atual)} (${multiplicador.toLocaleString('pt-BR')}x bruto)` : ''}.\nGrade: 01–05 · 06–10 · 11–15 · 16–20 · 21–25\nUse ${PREFIXO}minas <1-25> para abrir, ou ${PREFIXO}minas sacar depois de uma casa segura.`);
-              return;
-            }
-            if (acaoMinas === 'sacar') {
-              if (partida.abertas.length === 0) {
-                await responder(`💣 Abra ao menos uma casa segura antes de sacar. Use ${PREFIXO}minas <1-25>.`);
-                return;
-              }
-              const premio = premioMinas(partida.aposta, partida.bombas, partida.abertas.length);
-              const lucro = premio - partida.aposta;
-              eu.gold = (eu.gold || 0) + premio;
-              eu.minasGold = null;
-              salvarRpgAgora();
-              await responder(`💰 *MINES — SAQUE REALIZADO*\nCasas seguras: ${partida.abertas.join(', ')} · prêmio bruto: ${formatarGold(premio)} (${multiplicadorMinas(partida.bombas, partida.abertas.length).toLocaleString('pt-BR')}x).\nLucro líquido: +${formatarGold(lucro)} · saldo: ${formatarGold(eu.gold)}.`);
-              return;
-            }
-            const casaTexto = acaoMinas === 'abrir' ? args[1] : args[0];
-            const casa = Number(casaTexto);
-            if (!Number.isSafeInteger(casa) || casa < 1 || casa > 25 || (acaoMinas === 'abrir' && args.length < 2)) {
-              await responder(`💣 Use ${PREFIXO}minas <1-25> para abrir uma casa, ${PREFIXO}minas status ou ${PREFIXO}minas sacar.`);
-              return;
-            }
-            let resultado;
-            try {
-              resultado = abrirCasaMinas(partida, casa);
-            } catch {
-              await responder(`💣 A casa ${casa} já foi aberta. Escolha outra entre 1 e 25.`);
-              return;
-            }
-            if (!resultado.acertou) {
-              eu.minasGold = null;
-              salvarRpgAgora();
-              await responder(`💥 *MINES — BOMBA!* A casa ${casa} tinha uma bomba. Você perdeu a aposta de ${formatarGold(partida.aposta)}.\nCasas seguras: ${partida.abertas.length ? partida.abertas.join(', ') : 'nenhuma'} · saldo: ${formatarGold(eu.gold || 0)}.`);
-              return;
-            }
-            eu.minasGold = resultado.partida;
-            const seguras = resultado.partida.abertas.length;
-            const premio = premioMinas(partida.aposta, partida.bombas, seguras);
-            const multiplicador = multiplicadorMinas(partida.bombas, seguras);
-            if (seguras >= MINAS_MAX_ABERTURAS) {
-              eu.gold = (eu.gold || 0) + premio;
-              eu.minasGold = null;
-              salvarRpgAgora();
-              await responder(`💎 *MINES — LIMITE DE CASAS!* Você abriu ${seguras} casas seguras e recebeu automaticamente ${formatarGold(premio)} (${multiplicador.toLocaleString('pt-BR')}x bruto).\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
-              return;
-            }
-            salvarRpgAgora();
-            await responder(`💎 *MINES — CASA SEGURA!* Casa ${casa} aberta.\nCasas seguras: ${seguras}/${MINAS_MAX_ABERTURAS} · saque agora: ${formatarGold(premio)} (${multiplicador.toLocaleString('pt-BR')}x bruto).\nAbra outra com ${PREFIXO}minas <1-25> ou retire com ${PREFIXO}minas sacar.`);
-            return;
-          }
-          const aposta = valorArg(0);
-          const bombas = args[1] === undefined ? 3 : Number(args[1]);
-          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD || !MINAS_BOMBAS_VALIDAS.includes(bombas)) {
-            await responder(`💣 Use: ${PREFIXO}minas <Gold> [3|5|8|12]. Ex.: ${PREFIXO}minas 1000 5. Teto: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}.`);
-            return;
-          }
-          if (aposta > (eu.gold || 0)) {
-            await responder(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)}.`);
-            return;
-          }
-          const novaPartida = criarPartidaMinas(aposta, bombas, (max) => crypto.randomInt(0, max));
-          eu.gold = (eu.gold || 0) - aposta;
-          eu.minasGold = novaPartida;
-          salvarRpgAgora();
-          await responder(`💣 *MINES DA SANTS — RODADA ABERTA*\nAposta: ${formatarGold(aposta)} · bombas escondidas: ${bombas} · grade 5×5.\nCasas: 01 02 03 04 05\n06 07 08 09 10\n11 12 13 14 15\n16 17 18 19 20\n21 22 23 24 25\nEscolha uma casa com ${PREFIXO}minas <1-25>. Depois de uma casa segura, pode abrir mais ou sacar com ${PREFIXO}minas sacar. Máximo: ${MINAS_MAX_ABERTURAS} casas seguras. A aposta já foi reservada.`);
-          return;
-        }
-
-        if (comando === 'bingo') {
-          const usoBingo = [`🎱 *BINGO DE GRUPO — Gold virtual*`, `• ${PREFIXO}bingo abrir <Gold> — abre a sala e compra sua cartela`, `• ${PREFIXO}bingo entrar — entra na sala aberta`, `• ${PREFIXO}bingo iniciar — quem abriu começa (mínimo 2 pessoas)`, `• ${PREFIXO}bingo cartela / status / sair / cancelar`, `O bot sorteia uma bola a cada 7s; completa uma linha, coluna ou diagonal para ganhar. O pote é dividido em caso de empate.`].join('\n');
-          if (CONFIG.modoGold === false) {
-            await responder('🌟 O Modo Gold está desligado pelo dono.');
-            return;
-          }
-          if (!String(chatId).endsWith('@g.us')) {
-            await responder(`🎱 O Bingo é coletivo e só pode ser jogado em grupo. Use ${PREFIXO}bingo abrir <Gold> em um grupo.`);
-            return;
-          }
-          const acaoBingo = String(args[0] || '').toLowerCase();
-          const encontradaBingo = buscarSalaBingo(chatId);
-          const salaBingo = encontradaBingo?.sala || null;
-          if (acaoBingo === 'abrir') {
-            if (salaBingo && (salaBingo.status === 'lobby' || salaBingo.status === 'running')) {
-              await responder(`🎱 Já existe um Bingo ${salaBingo.status === 'lobby' ? 'aguardando jogadores' : 'em andamento'} neste grupo. Use ${PREFIXO}bingo status.`);
-              return;
-            }
-            const aposta = valorArg(1);
-            if (!aposta || aposta === 'tudo' || aposta > BINGO_MAX_APOSTA_GOLD) {
-              await responder(`🎱 Use ${PREFIXO}bingo abrir <Gold>. Limite por pessoa: ${formatarGold(BINGO_MAX_APOSTA_GOLD)}.`);
-              return;
-            }
-            if (aposta > (eu.gold || 0)) {
-              await responder(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)}.`);
-              return;
-            }
-            const novaSala = criarSalaBingo({
-              id: crypto.randomUUID(),
-              host: remetente,
-              aposta,
-              aleatorioInt: (max) => crypto.randomInt(0, max),
-              agora: Date.now(),
-            });
-            novaSala.grupo = chatId;
-            if (!eu.bingoGoldRooms || typeof eu.bingoGoldRooms !== 'object' || Array.isArray(eu.bingoGoldRooms)) eu.bingoGoldRooms = {};
-            eu.gold = (eu.gold || 0) - aposta;
-            eu.bingoGoldRooms[chatId] = novaSala;
-            salvarRpgAgora();
-            await responder(`🎱 *SALA DE BINGO ABERTA!*\n@${remetente.split('@')[0]} já entrou e recebeu uma cartela. Entrada: ${formatarGold(aposta)} por pessoa · limite: ${BINGO_MAX_JOGADORES} jogadores.\nOutros entram com ${PREFIXO}bingo entrar. Com pelo menos ${BINGO_MIN_JOGADORES} pessoas, quem abriu inicia com ${PREFIXO}bingo iniciar. Use ${PREFIXO}bingo cartela para ver seus números. Para cancelar antes do início, quem abriu usa ${PREFIXO}bingo cancelar.`, { mentions: [remetente] });
-            return;
-          }
-          if (!salaBingo) {
-            await responder(`🎱 Não há sala de Bingo neste grupo. Abra uma com ${PREFIXO}bingo abrir <Gold>.\n\n${usoBingo}`);
-            return;
-          }
-          if (acaoBingo === 'entrar') {
-            if (salaBingo.status !== 'lobby') {
-              await responder('🎱 As entradas fecharam: o sorteio já começou ou a partida terminou.');
-              return;
-            }
-            if (Object.prototype.hasOwnProperty.call(salaBingo.jogadores, remetente)) {
-              await responder(`🎱 Você já tem uma cartela nesta sala. Use ${PREFIXO}bingo cartela.`);
-              return;
-            }
-            if ((eu.gold || 0) < salaBingo.aposta) {
-              await responder(`🌟 Você precisa de ${formatarGold(salaBingo.aposta)} para entrar; seu saldo é ${formatarGold(eu.gold || 0)}.`);
-              return;
-            }
-            try {
-              entrarSalaBingo(salaBingo, remetente, (max) => crypto.randomInt(0, max));
-            } catch (erro) {
-              await responder(`🎱 ${erro.message}`);
-              return;
-            }
-            eu.gold = (eu.gold || 0) - salaBingo.aposta;
-            salvarRpgAgora();
-            await responder(`🎱 @${remetente.split('@')[0]} entrou no Bingo! Cartelas: ${Object.keys(salaBingo.jogadores).length}/${BINGO_MAX_JOGADORES} · pote: ${formatarGold(calcularPremioBingo(salaBingo))}. Veja sua cartela com ${PREFIXO}bingo cartela.`, { mentions: [remetente] });
-            return;
-          }
-          if (acaoBingo === 'cartela') {
-            const jogadorBingo = salaBingo.jogadores?.[remetente];
-            if (!jogadorBingo) {
-              await responder(`🎱 Você não está nesta sala. ${salaBingo.status === 'lobby' ? `Entre com ${PREFIXO}bingo entrar.` : ''}`);
-              return;
-            }
-            await responder(`🎱 *SUA CARTELA — ${salaBingo.status === 'running' ? `${salaBingo.bolas.length}/${BINGO_TOTAL_BOLAS} bolas sorteadas` : salaBingo.status === 'finished' ? 'partida encerrada' : 'aguardando início'}*\n${textoCartelaBingo(jogadorBingo.cartela)}\nO centro é livre (★). A Sants marca automaticamente os números sorteados.`);
-            return;
-          }
-          if (acaoBingo === 'iniciar') {
-            try {
-              iniciarSalaBingo(salaBingo, remetente, Date.now());
-            } catch (erro) {
-              await responder(`🎱 ${erro.message}`);
-              return;
-            }
-            salvarRpgAgora();
-            agendarSorteioBingo(sock, chatId);
-            await responder(`🎱 *BINGO INICIADO!* Participantes: ${Object.keys(salaBingo.jogadores).length} · pote atual: ${formatarGold(calcularPremioBingo(salaBingo))}. A primeira bola sai em 7 segundos. Prêmio para linha, coluna ou diagonal completa; empate divide o pote.`);
-            return;
-          }
-          if (acaoBingo === 'sair') {
-            if (salaBingo.status !== 'lobby') {
-              await responder('🎱 Só dá para sair antes do início do sorteio.');
-              return;
-            }
-            if (remetente === salaBingo.host) {
-              await responder(`🎱 Quem abriu a sala não pode sair sozinho; use ${PREFIXO}bingo cancelar para devolver todas as entradas.`);
-              return;
-            }
-            if (!Object.prototype.hasOwnProperty.call(salaBingo.jogadores, remetente)) {
-              await responder('🎱 Você não está nesta sala.');
-              return;
-            }
-            delete salaBingo.jogadores[remetente];
-            eu.gold = (eu.gold || 0) + salaBingo.aposta;
-            salvarRpgAgora();
-            await responder(`🎱 Você saiu da sala; ${formatarGold(salaBingo.aposta)} foram devolvidos. Pote atual: ${formatarGold(calcularPremioBingo(salaBingo))}.`);
-            return;
-          }
-          if (acaoBingo === 'cancelar') {
-            if (salaBingo.status !== 'lobby' || remetente !== salaBingo.host) {
-              await responder('🎱 Só quem abriu pode cancelar, e apenas antes de começar o sorteio.');
-              return;
-            }
-            const participantes = Object.keys(salaBingo.jogadores);
-            const devolvido = reembolsarSalaBingo(salaBingo);
-            salvarRpgAgora();
-            await responder(`🎱 Sala cancelada. ${formatarGold(devolvido)} foram devolvidos aos ${participantes.length} participante(s).`, { mentions: participantes });
-            return;
-          }
-          if (acaoBingo === 'status') {
-            const participantes = Object.keys(salaBingo.jogadores);
-            const nomes = participantes.map((jid) => `@${jid.split('@')[0]}`).join(', ');
-            const pote = calcularPremioBingo(salaBingo);
-            if (salaBingo.status === 'lobby') {
-              await responder(`🎱 *BINGO — AGUARDANDO JOGADORES*\nEntrada: ${formatarGold(salaBingo.aposta)} · pote atual: ${formatarGold(pote)} · participantes ${participantes.length}/${BINGO_MAX_JOGADORES}.\n${nomes}\n${PREFIXO}bingo entrar para participar · quem abriu usa ${PREFIXO}bingo iniciar quando houver pelo menos ${BINGO_MIN_JOGADORES}.`, { mentions: participantes });
-            } else if (salaBingo.status === 'running') {
-              const bolas = salaBingo.bolas.slice(-12).map(rotuloBolaBingo).join(', ') || 'nenhuma ainda';
-              await responder(`🎱 *BINGO EM ANDAMENTO*\nBolas sorteadas: ${salaBingo.bolas.length}/${BINGO_TOTAL_BOLAS} · entrada: ${formatarGold(salaBingo.aposta)} · pote: ${formatarGold(pote)}.\nÚltimas bolas: ${bolas}\nParticipantes: ${nomes}`, { mentions: participantes });
-            } else if (salaBingo.status === 'finished') {
-              const ganhadores = (salaBingo.vencedores || []).map((jid) => `@${jid.split('@')[0]} (${formatarGold(salaBingo.premios?.[jid] || 0)})`).join(', ');
-              await responder(`🎉 *ÚLTIMO BINGO ENCERRADO*\nBolas sorteadas: ${salaBingo.bolas.length}/${BINGO_TOTAL_BOLAS} · prêmio total: ${formatarGold(salaBingo.premioTotal || pote)}.\nVencedor(es): ${ganhadores || '—'}`, { mentions: salaBingo.vencedores || [] });
-            } else {
-              await responder(`🎱 A última sala foi cancelada e as apostas válidas foram devolvidas. Abra outra com ${PREFIXO}bingo abrir <Gold>.`);
-            }
-            return;
-          }
-          await responder(usoBingo);
-          return;
-        }
 
         // ----- Sistema Gold -----
         if (comando === 'gold' || comando === 'saldogold') {
@@ -31636,7 +30750,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
 
         const responderGold = async (textoGold, opcoesGold, imagemComando = comando) => {
-          if (comando === 'aviator') { await responder(textoGold, opcoesGold); return; }
           const imagemGold = await gerarImagemGold(imagemComando).catch(() => null);
           if (imagemGold) {
             await sock.sendMessage(chatId, { image: imagemGold, caption: comPrefixo(textoGold, PREFIXO), mentions: opcoesGold?.mentions || [] }, { quoted: msg });
@@ -31644,127 +30757,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(textoGold, opcoesGold);
           }
         };
-        if (['statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','aviator','modogold','sorteiogold','zerarrankgold'].includes(comando)) {
+        if (['statusgold','infogold','bancogold','depositargold','sacargold','doargold','pix','minerar_gold','pescargold','quiznumero','caraoucoroa','dadogold','raspadinha','roletadasorte','bolaogold','vingancagold','enviarcachaca','emprestargold','pagardivida','modogold','sorteiogold','zerarrankgold'].includes(comando)) {
           if (CONFIG.modoGold === false && comando !== 'modogold') { await responderGold('🪙 O Modo Gold está desligado pelo dono.'); return; }
           const alvoGold = extrairAlvo(msg, partes);
           const valorGold = valorArg(args.length - 1);
           if (alvoGold && [sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(alvoGold, idBot))) { await responderGold('👻 Comigo não, espertinho! Meu Gold ninguém leva.'); return; }
           if (comando === 'statusgold' || comando === 'infogold' || comando === 'bancogold') {
             await responderGold(`🪙 *MENU GOLD — ECONOMIA*\n👤 @${remetente.split('@')[0]}\n💰 Carteira: ${formatarGold(eu.gold || 0)} · 🏦 Cofre: ${formatarGold(eu.goldBanco || 0)} (Total: ${formatarGold((eu.gold || 0) + (eu.goldBanco || 0))})\nUse ${PREFIXO}menugold pra ver tudo.`, { mentions: [remetente] });
-          } else if (comando === 'aviator') {
-            const acaoAviator = String(args[0] || '').toLowerCase();
-            const partidaAviator = eu.aviatorGold || null;
-            const usoAviator = `✈️ *AVIATOR — saque automático em Gold virtual*\nUse: ${PREFIXO}aviator <Gold> <multiplicador-alvo>\nEx.: ${PREFIXO}aviator 1000 2.5 — aposta 1.000 Gold e recebe 2.500 Gold se atingir 2,50x.\nAlvo: 1,01x a 100x, com até 2 casas decimais. O saque acontece sozinho ao atingir o alvo; se o avião cair antes, perde a aposta. Use ${PREFIXO}aviator status para acompanhar. Saque antecipado: ${PREFIXO}aviator sacar. Limite: ${formatarGold(AVIATOR_MAX_BET_GOLD)}.`;
-            const limparTimerAviator = () => {
-              const timer = aviatorGoldTimers.get(eu);
-              if (timer) clearTimeout(timer);
-              aviatorGoldTimers.delete(eu);
-            };
-            const cancelarPartidaAviator = async (partida) => {
-              limparTimerAviator();
-              const apostaAnterior = Number(partida?.aposta);
-              eu.aviatorGold = null;
-              if (Number.isSafeInteger(apostaAnterior) && apostaAnterior > 0 && apostaAnterior <= AVIATOR_MAX_BET_GOLD) {
-                eu.gold = (eu.gold || 0) + apostaAnterior;
-              }
-              salvarRpgAgora();
-              await responderGold(`⚠️ A rodada inválida foi cancelada e a aposta válida foi devolvida. Saldo: ${formatarGold(eu.gold || 0)}.`);
-            };
-            const pagarAviator = async (partida, estado, automatico = false) => {
-              limparTimerAviator();
-              const multiplicador = automatico ? Number(partida.multiplicadorAlvo) : estado.multiplicador;
-              const premio = premioAviator(partida.aposta, multiplicador);
-              eu.gold = (eu.gold || 0) + premio;
-              eu.aviatorGold = null;
-              salvarRpgAgora();
-              const lucro = premio - partida.aposta;
-              const cabecalho = automatico ? '✅ *SAQUE AUTOMÁTICO!*' : '🛬 *SAQUE ANTECIPADO!*';
-              await sock.sendMessage(chatId, {
-                text: `${cabecalho} O voo ${automatico ? 'atingiu' : 'foi retirado em'} *${multiplicador.toFixed(2)}x*.\n💰 Retorno bruto: ${formatarGold(premio)} · aposta: ${formatarGold(partida.aposta)}.\n📈 Lucro líquido: +${formatarGold(lucro)}.\n🌟 Saldo: ${formatarGold(eu.gold)}.`,
-                mentions: [remetente],
-              }).catch(() => {});
-            };
-            const perderAviator = async (partida, estado) => {
-              limparTimerAviator();
-              eu.aviatorGold = null;
-              salvarRpgAgora();
-              await sock.sendMessage(chatId, {
-                text: `💥 *AVIATOR CAIU!* O avião caiu em *${estado.multiplicador.toFixed(2)}x*, antes da meta automática de *${Number(partida.multiplicadorAlvo).toFixed(2)}x*. A aposta de ${formatarGold(partida.aposta)} foi perdida.\n🌟 Saldo: ${formatarGold(eu.gold || 0)}.`,
-                mentions: [remetente],
-              }).catch(() => {});
-            };
-            const concluirSeProntoAviator = async (partida, estado) => {
-              if (!estado.valida) {
-                await cancelarPartidaAviator(partida);
-                return true;
-              }
-              if (estado.saqueAutomatico) {
-                await pagarAviator(partida, estado, true);
-                return true;
-              }
-              if (estado.caiu) {
-                await perderAviator(partida, estado);
-                return true;
-              }
-              return false;
-            };
-            const agendarAviator = (partida) => {
-              limparTimerAviator();
-              const instanteFinal = instanteResolucaoAviator(partida);
-              const timer = setTimeout(async () => {
-                const atual = eu.aviatorGold;
-                if (!atual || atual.id !== partida.id) return;
-                const estado = estadoAlvoAviator(atual, Date.now());
-                if (await concluirSeProntoAviator(atual, estado)) return;
-                agendarAviator(atual);
-              }, Math.max(0, instanteFinal - Date.now()));
-              aviatorGoldTimers.set(eu, timer);
-            };
-
-            if (partidaAviator) {
-              const estado = estadoAlvoAviator(partidaAviator, Date.now());
-              if (await concluirSeProntoAviator(partidaAviator, estado)) return;
-              if (acaoAviator === 'status') {
-                agendarAviator(partidaAviator);
-                await responderGold(`✈️ O voo está em *${estado.multiplicador.toFixed(2)}x* e vai sacar automaticamente em *${Number(partidaAviator.multiplicadorAlvo).toFixed(2)}x*. Aposta em risco: ${formatarGold(partidaAviator.aposta)}. Se o crash vier primeiro, a aposta é perdida.`);
-              } else if (acaoAviator === 'sacar') {
-                await pagarAviator(partidaAviator, estado, false);
-              } else {
-                agendarAviator(partidaAviator);
-                await responderGold(`✈️ Você já está voando em *${estado.multiplicador.toFixed(2)}x*; a meta automática é *${Number(partidaAviator.multiplicadorAlvo).toFixed(2)}x*. Use ${PREFIXO}aviator status para acompanhar.`);
-              }
-            } else if (acaoAviator === 'status' || acaoAviator === 'sacar') {
-              await responderGold(`✈️ Você não tem voo em andamento.\n${usoAviator}`);
-            } else {
-              const deslocamento = acaoAviator === 'apostar' ? 1 : 0;
-              const apostaAviator = valorArg(deslocamento);
-              const textoAlvo = String(args[deslocamento + 1] || '').replace(',', '.');
-              const multiplicadorAlvo = Number(textoAlvo);
-              const alvoValido = Number.isFinite(multiplicadorAlvo)
-                && multiplicadorAlvo >= 1.01
-                && multiplicadorAlvo <= 100
-                && Math.abs(Math.round(multiplicadorAlvo * 100) / 100 - multiplicadorAlvo) < 1e-9;
-              if (!apostaAviator || apostaAviator === 'tudo' || apostaAviator > AVIATOR_MAX_BET_GOLD || !alvoValido) {
-                await responderGold(usoAviator);
-              } else if ((eu.gold || 0) < apostaAviator) {
-                await responderGold(`🌟 Saldo insuficiente. Você tem ${formatarGold(eu.gold || 0)} e tentou apostar ${formatarGold(apostaAviator)}.`);
-              } else {
-                const inicioAviator = Date.now();
-                const novaPartidaAviator = {
-                  id: crypto.randomUUID(),
-                  aposta: apostaAviator,
-                  inicio: inicioAviator,
-                  quedaEm: sortearCrashAviator(() => crypto.randomInt(0, 1_000_000) / 1_000_000),
-                  multiplicadorAlvo,
-                };
-                eu.gold -= apostaAviator;
-                eu.aviatorGold = novaPartidaAviator;
-                salvarRpgAgora();
-                const premioAlvo = premioAviator(apostaAviator, multiplicadorAlvo);
-                await responderGold(`✈️ *AVIATOR DECOLOU!*\nAposta: ${formatarGold(apostaAviator)} · meta automática: *${multiplicadorAlvo.toFixed(2)}x*.\nSe atingir a meta antes do crash, recebe ${formatarGold(premioAlvo)} (retorno bruto). Se o avião cair primeiro, perde a aposta. Use ${PREFIXO}aviator status para acompanhar.\n🪙 Gold virtual — retorno teórico aproximado do jogo: 99%.`);
-                agendarAviator(novaPartidaAviator);
-              }
-            }
           } else if (comando === 'depositargold' || comando === 'sacargold') {
             const qtd = valorGold === 'tudo' ? (comando === 'depositargold' ? eu.gold || 0 : eu.goldBanco || 0) : valorGold;
             if (!qtd) await responderGold(`🏦 Use: ${PREFIXO}${comando} <valor|tudo>`);
@@ -31893,7 +30892,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             '🎣 !pescar — peixes, moedas e chance de Gold (sem espera, 15/dia)',
             '⛏️ !minerar — minérios, moedas e chance de Gold',
             '🦹 !roubargold @pessoa — roubar Gold de alguém',
-            '🎰 !menucassino — Aviator automático, Bingo, Tigrinho, Mines, Plinko, Keno e mais em Gold',
+            '🎰 !cassino / !roleta / !apostargold — apostar',
             '💱 !trocargold — trocar moedas por Gold',
             '🏆 Top 3 da semana ganha Gold no !evento',
           ].join('\n'));
@@ -32097,46 +31096,37 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'cassino' || comando === 'roleta') {
-          if (comando === 'cassino' && !args[0]) {
-            await responder(textoMenuCassino(CONFIG.dono, PREFIXO));
-            return;
-          }
-          if (CONFIG.modoGold === false) {
-            await responder('🌟 O Modo Gold está desligado pelo dono.');
-            return;
-          }
           const aposta = valorArg(0);
           const corEscolhida = String(args[1] || '').toLowerCase();
-          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD || aposta > (eu.gold || 0)
-              || (corEscolhida && !['vermelho', 'preto', 'verde'].includes(corEscolhida))) {
-            await responder(`🎰 Use: ${PREFIXO}cassino <Gold> [vermelho|preto|verde]\nVermelho/preto paga 2x. Verde paga 14x. Limite: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}. Saldo: ${formatarGold(eu.gold || 0)}.`);
+          if (!aposta || aposta === 'tudo' || aposta > eu.moedas) {
+            await responder('🎰 Use: !cassino <moedas> [vermelho|preto|verde]\nVermelho/preto paga 2x. Verde paga 14x.');
             return;
           }
           const cor = ['vermelho', 'preto', 'verde'].includes(corEscolhida) ? corEscolhida : 'vermelho';
-          eu.gold = (eu.gold || 0) - aposta;
-          const sorteio = crypto.randomInt(0, 15);
-          const resultado = sorteio === 0 ? 'verde' : sorteio <= 7 ? 'vermelho' : 'preto';
+          eu.moedas -= aposta;
+          const sorteio = Math.random();
+          const resultado = sorteio < 1 / 15 ? 'verde' : sorteio < 8 / 15 ? 'vermelho' : 'preto';
           const emojiCor = resultado === 'verde' ? '🟢' : resultado === 'vermelho' ? '🔴' : '⚫';
           if (resultado === cor) {
             const premio = aposta * (cor === 'verde' ? 14 : 2);
-            eu.gold += premio;
+            eu.moedas += premio;
             eu.pontosSemana = (eu.pontosSemana || 0) + 2;
             salvarRpgAgora();
-            await responder(`🎰 Roleta da Sants: ${emojiCor} *${resultado}*!\n🎉 Prêmio bruto: ${formatarGold(premio)}.\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
+            await responder(`🎰 Roleta da Sants: ${emojiCor} *${resultado}*!\n🎉 Você ganhou ${formatarMoedas(premio)}! Carteira: ${formatarMoedas(eu.moedas)}.`);
           } else {
             salvarRpgAgora();
-            await responder(`🎰 Roleta da Sants: ${emojiCor} *${resultado}*.\n😢 Você perdeu ${formatarGold(aposta)}.\n🌟 Saldo: ${formatarGold(eu.gold)}.`);
+            await responder(`🎰 Roleta da Sants: ${emojiCor} *${resultado}*.\n😢 Você perdeu ${formatarMoedas(aposta)}. Carteira: ${formatarMoedas(eu.moedas)}.`);
           }
           return;
         }
         if (comando === 'apostargold') {
           const aposta = valorArg(0);
-          if (!aposta || aposta === 'tudo' || aposta > TIGRINHO_MAX_BET_GOLD || (eu.gold || 0) < aposta) {
-            await responder(`🌟 Use: ${PREFIXO}apostargold <Gold>. 42% dobra, 3% triplica. Teto: ${formatarGold(TIGRINHO_MAX_BET_GOLD)}.`);
+          if (!aposta || aposta === 'tudo' || (eu.gold || 0) < aposta) {
+            await responder('🌟 Use: !apostargold <quantidade>\n42% dobra, 3% triplica.');
             return;
           }
           eu.gold -= aposta;
-          const sorteio = crypto.randomInt(0, 10_000) / 10_000;
+          const sorteio = Math.random();
           if (sorteio < 0.03) {
             eu.gold += aposta * 3;
             eu.pontosSemana = (eu.pontosSemana || 0) + 5;
@@ -32373,183 +31363,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               await responder([
                 '🔨 *ITENS EXCLUSIVOS DO LEILÃO* ✨',
                 'Não vendem em loja nenhuma — só aparecem no #leilao!',
-                `Para leiloar em Gold, use ${PREFIXO}leilao exclusivo <id>. Sem ID, a Sants escolhe um item aleatório.`,
                 '',
-                ...ITENS_LEILAO.map((i) => `${meus.includes(i.id) ? '✅' : '⬜'} *${i.nome}* — ID: \`${i.id}\` (${i.raridade})\n   ↳ Lance inicial: ${formatarGold(Math.floor(i.preco / 100))} Gold · ${i.desc.replace('EXCLUSIVO DO LEILÃO: ', '')}`),
+                ...ITENS_LEILAO.map((i) => `${meus.includes(i.id) ? '✅' : '⬜'} *${i.nome}* (${i.raridade}, vale ~${formatarMoedas(i.preco)})\n   ↳ ${i.desc.replace('EXCLUSIVO DO LEILÃO: ', '')}`),
               ].join('\n'));
-              return;
-            }
-            if (['ajuda', 'abrir', 'exclusivo', 'lance', 'status', 'cancelar'].includes(argJ)) {
-              const ajudaGold = `🔨 *LEILÃO EM GOLD*\n• ${PREFIXO}leilao itens — catálogo de itens exclusivos da Sants\n• ${PREFIXO}leilao exclusivo [id] — leiloa um item exclusivo; sem ID, sorteia um\n• ${PREFIXO}leilao abrir <Gold inicial> <item> — anuncia item próprio no grupo. Ex.: ${PREFIXO}leilao abrir 500 espada lendária\n• ${PREFIXO}leilao lance <Gold> — dá um lance maior; quem der mais leva\n• ${PREFIXO}leilao status — confere item, líder e tempo\n• ${PREFIXO}leilao cancelar — quem abriu pode cancelar e devolver o lance reservado\nLances em Gold ficam reservados: se alguém cobrir, o anterior é devolvido. Duração: ${LEILAO_GOLD_DURACAO_INICIAL_MS / 1000}s; lance perto do fim prorroga ${LEILAO_GOLD_PRORROGACAO_MS / 1000}s. Itens exclusivos são entregues automaticamente ao vencedor; o lance vencedor é consumido. Nos itens próprios, a entrega é combinada com quem anunciou. O leilão semanal antigo não muda e continua usando moedas.`;
-              if (argJ === 'ajuda') { await responder(ajudaGold); return; }
-              if (!ehGrupoMsg) { await responder(`🔨 Esse leilão funciona em grupo. Use ${PREFIXO}leilao abrir dentro do grupo.`); return; }
-              if (['abrir', 'exclusivo', 'lance'].includes(argJ) && CONFIG.modoGold === false) {
-                await responder('🌟 O Modo Gold está desligado pelo dono.');
-                return;
-              }
-              let encontradaGold = buscarLeilaoGold(chatId);
-              let leilaoGold = encontradaGold?.leilao || null;
-              if (argJ === 'abrir') {
-                if (leilaoPorChat.has(chatId)) {
-                  await responder('🔨 O leilão semanal da Sants já está acontecendo neste grupo; aguarde o fim antes de abrir outro.');
-                  return;
-                }
-                if (leilaoGold?.status === 'open') {
-                  await responder(`🔨 Já existe um leilão aberto neste grupo. Use ${PREFIXO}leilao status ou ${PREFIXO}leilao lance <Gold>.`);
-                  return;
-                }
-                const lanceInicial = valorArg(1);
-                const itemLeilao = String(args.slice(2).join(' ')).replace(/\s+/g, ' ').trim();
-                if (!lanceInicial || lanceInicial === 'tudo' || lanceInicial > LEILAO_GOLD_LIMITE || !itemLeilao || itemLeilao.length > 100) {
-                  await responder(`🔨 Use ${PREFIXO}leilao abrir <Gold inicial> <item>. O item deve ter até 100 caracteres e o lance inicial não pode passar de ${formatarGold(LEILAO_GOLD_LIMITE)}. Ex.: ${PREFIXO}leilao abrir 500 espada lendária.`);
-                  return;
-                }
-                try {
-                  leilaoGold = criarLeilaoGold({
-                    id: crypto.randomUUID(), grupo: chatId, vendedor: remetente,
-                    item: itemLeilao, lanceInicial, agora: Date.now(),
-                  });
-                } catch (erro) {
-                  await responder(`🔨 ${erro.message}`);
-                  return;
-                }
-                if (!eu.leilaoGoldRooms || typeof eu.leilaoGoldRooms !== 'object' || Array.isArray(eu.leilaoGoldRooms)) eu.leilaoGoldRooms = {};
-                eu.leilaoGoldRooms[chatId] = leilaoGold;
-                salvarRpgAgora();
-                agendarFechamentoLeilaoGold(sock, chatId);
-                await responder(`🔨 *LEILÃO ABERTO!*\nItem: *${leilaoGold.item}*\nLance inicial: *${formatarGold(lanceInicial)} Gold* · duração: ${LEILAO_GOLD_DURACAO_INICIAL_MS / 1000}s.\nDê um lance com ${PREFIXO}leilao lance <Gold>. Quem anunciou entrega o item ao vencedor; o Gold do lance vencedor é pago automaticamente.`, { mentions: [remetente] });
-                return;
-              }
-              if (argJ === 'exclusivo') {
-                if (leilaoPorChat.has(chatId)) {
-                  await responder('🔨 O leilão semanal da Sants já está acontecendo neste grupo; aguarde o fim antes de abrir outro.');
-                  return;
-                }
-                if (leilaoGold?.status === 'open') {
-                  await responder(`🔨 Já existe um leilão aberto neste grupo. Use ${PREFIXO}leilao status ou ${PREFIXO}leilao lance <Gold>.`);
-                  return;
-                }
-                const idItem = String(args[1] || '').toLowerCase();
-                const itemExclusivo = idItem
-                  ? ITENS_LEILAO.find((item) => item.id === idItem)
-                  : ITENS_LEILAO[crypto.randomInt(0, ITENS_LEILAO.length)];
-                if (!itemExclusivo) {
-                  await responder(`🔨 Não encontrei esse ID. Consulte ${PREFIXO}leilao itens e tente ${PREFIXO}leilao exclusivo <id>.`);
-                  return;
-                }
-                const lanceInicial = Math.max(1, Math.floor(itemExclusivo.preco / 100));
-                try {
-                  leilaoGold = criarLeilaoGold({
-                    id: crypto.randomUUID(), grupo: chatId, vendedor: remetente,
-                    item: itemExclusivo.nome, itemId: itemExclusivo.id, tipo: 'exclusive',
-                    lanceInicial, agora: Date.now(),
-                  });
-                } catch (erro) {
-                  await responder(`🔨 ${erro.message}`);
-                  return;
-                }
-                if (!eu.leilaoGoldRooms || typeof eu.leilaoGoldRooms !== 'object' || Array.isArray(eu.leilaoGoldRooms)) eu.leilaoGoldRooms = {};
-                eu.leilaoGoldRooms[chatId] = leilaoGold;
-                salvarRpgAgora();
-                agendarFechamentoLeilaoGold(sock, chatId);
-                await responder(`🔨 *LEILÃO DE ITEM EXCLUSIVO ABERTO!*\n${itemExclusivo.nome}\nLance inicial: *${formatarGold(lanceInicial)} Gold* · duração: ${LEILAO_GOLD_DURACAO_INICIAL_MS / 1000}s.\nUse ${PREFIXO}leilao lance <Gold>. O maior lance recebe o item automaticamente; o Gold vencedor é consumido pelo leilão. Quem já possui este item não pode dar lance nele.`, { mentions: [remetente] });
-                return;
-              }
-              if (argJ === 'lance') {
-                if (!leilaoGold || leilaoGold.status !== 'open') {
-                  await responder(`🔨 Não há leilão aberto neste grupo. Instruções: ${PREFIXO}leilao ajuda.`);
-                  return;
-                }
-                if (Date.now() >= leilaoGold.terminaEm) {
-                  await liquidarLeilaoGold(sock, chatId);
-                  return;
-                }
-                if (leilaoGold.tipo === 'exclusive' && lojaAnomalia(eu).exclusivos.includes(leilaoGold.itemId)) {
-                  await responder(`🔨 Você já possui este item exclusivo; não pode dar lance nele.`);
-                  return;
-                }
-                const valorLance = valorArg(1);
-                if (!valorLance || valorLance === 'tudo' || valorLance > LEILAO_GOLD_LIMITE) {
-                  await responder(`🔨 Use ${PREFIXO}leilao lance <Gold>. Limite por lance: ${formatarGold(LEILAO_GOLD_LIMITE)}.`);
-                  return;
-                }
-                const minimoLance = leilaoGold.lider ? leilaoGold.lanceAtual + 1 : leilaoGold.lanceInicial;
-                if (valorLance < minimoLance) {
-                  await responder(`🔨 O próximo lance precisa ser de pelo menos ${formatarGold(minimoLance)} Gold.`);
-                  return;
-                }
-                const debitoLance = leilaoGold.lider === remetente ? valorLance - leilaoGold.lanceAtual : valorLance;
-                const saldoLicitante = Number(eu.gold || 0);
-                if (!Number.isSafeInteger(saldoLicitante) || saldoLicitante < debitoLance) {
-                  await responder(`🌟 Você precisa de mais ${formatarGold(debitoLance)} Gold disponível para esse lance. Saldo: ${formatarGold(saldoLicitante || 0)}.`);
-                  return;
-                }
-                const liderAnterior = leilaoGold.lider;
-                const valorAnterior = leilaoGold.lanceAtual;
-                const registroAnterior = liderAnterior && liderAnterior !== remetente ? jogadorRpg(RPG, liderAnterior) : null;
-                const saldoAnterior = registroAnterior ? Number(registroAnterior.gold || 0) : 0;
-                if (registroAnterior && (!Number.isSafeInteger(saldoAnterior) || !Number.isSafeInteger(saldoAnterior + valorAnterior))) {
-                  await responder('⚠️ Não consegui devolver com segurança o lance anterior; nenhum novo lance foi aceito.');
-                  return;
-                }
-                try {
-                  registrarLanceLeilaoGold(leilaoGold, { jid: remetente, valor: valorLance, agora: Date.now() });
-                } catch (erro) {
-                  await responder(`🔨 ${erro.message}`);
-                  return;
-                }
-                eu.gold = saldoLicitante - debitoLance;
-                if (registroAnterior) registroAnterior.gold = saldoAnterior + valorAnterior;
-                salvarRpgAgora();
-                agendarFechamentoLeilaoGold(sock, chatId);
-                const segundos = Math.ceil((leilaoGold.terminaEm - Date.now()) / 1000);
-                await responder(`🔨 @${remetente.split('@')[0]} está na frente com *${formatarGold(valorLance)} Gold* por *${leilaoGold.item}*. ${liderAnterior && liderAnterior !== remetente ? `${formatarGold(valorAnterior)} Gold foram devolvidos ao lance anterior. ` : ''}Restam ${segundos}s; para cobrir, dê ${PREFIXO}leilao lance <Gold>.`, { mentions: [remetente, liderAnterior].filter(Boolean) });
-                return;
-              }
-              if (argJ === 'cancelar') {
-                if (!leilaoGold || leilaoGold.status !== 'open') {
-                  await responder('🔨 Não há leilão aberto para cancelar.');
-                  return;
-                }
-                if (Date.now() >= leilaoGold.terminaEm) {
-                  await liquidarLeilaoGold(sock, chatId);
-                  return;
-                }
-                let lanceCancelado;
-                try {
-                  lanceCancelado = cancelarLeilaoGold(leilaoGold, remetente, Date.now());
-                } catch (erro) {
-                  await responder(`🔨 ${erro.message}`);
-                  return;
-                }
-                const devolvido = reembolsarLanceLeilaoGold(leilaoGold);
-                limparTimerLeilaoGold(chatId);
-                salvarRpgAgora();
-                await responder(`🔨 Leilão de *${leilaoGold.item}* cancelado.${devolvido ? ` ${formatarGold(devolvido)} Gold do maior lance foi devolvido.` : ' Não havia lance a devolver.'}`, { mentions: lanceCancelado.lider ? [lanceCancelado.lider] : [] });
-                return;
-              }
-              if (argJ === 'status') {
-                if (!leilaoGold) { await responder(`🔨 Nenhum leilão registrado neste grupo. Abra um com ${PREFIXO}leilao abrir <Gold> <item>.`); return; }
-                if (leilaoGold.status === 'open' && Date.now() >= leilaoGold.terminaEm) {
-                  await liquidarLeilaoGold(sock, chatId);
-                  return;
-                }
-                if (leilaoGold.status === 'open') {
-                  const restante = Math.max(0, Math.ceil((leilaoGold.terminaEm - Date.now()) / 1000));
-                  await responder(`🔨 *LEILÃO ABERTO*\nItem: *${leilaoGold.item}*\n${leilaoGold.lider ? `Maior lance: *${formatarGold(leilaoGold.lanceAtual)} Gold* de @${leilaoGold.lider.split('@')[0]}` : `Lance inicial: *${formatarGold(leilaoGold.lanceInicial)} Gold*`}\nRestam ${restante}s. Dê ${PREFIXO}leilao lance <Gold> para cobrir.`, { mentions: leilaoGold.lider ? [leilaoGold.lider] : [] });
-                } else if (leilaoGold.status === 'finished' && leilaoGold.vencedor) {
-                  await responder(`🔨 *LEILÃO ENCERRADO*\nItem: *${leilaoGold.item}*\nVencedor: @${leilaoGold.vencedor.split('@')[0]} · pago: ${formatarGold(leilaoGold.lanceVencedor || 0)} Gold.`, { mentions: [leilaoGold.vencedor] });
-                } else if (leilaoGold.status === 'finished') {
-                  await responder(`🔨 O leilão de *${leilaoGold.item}* terminou sem lances.`);
-                } else {
-                  await responder(`🔨 O leilão de *${leilaoGold.item}* foi cancelado. O maior lance foi devolvido.`);
-                }
-                return;
-              }
-            }
-            const leilaoGoldAtivo = buscarLeilaoGold(chatId);
-            if (leilaoGoldAtivo?.leilao.status === 'open') {
-              await responder(`🔨 Já há um leilão entre jogadores aberto aqui. Use ${PREFIXO}leilao status ou ${PREFIXO}leilao lance <Gold>.`);
               return;
             }
             let jogo = leilaoPorChat.get(chatId);
@@ -36514,7 +35330,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // Comando criado com IA (!criarcomando): a IA responde seguindo a
       // instrução guardada. Não é código livre rodando no aparelho.
       if (CONFIG.comandosIA && CONFIG.comandosIA[comando]
-        && !['antiedit', 'antieditar', 'reagirstatus', 'statusreacao'].includes(comando)
         && !(souIrmao && deveIgnorarMensagemIrmao(chatId, timestampMensagemMs(msg)))) {
         const personalizado = CONFIG.comandosIA[comando];
         if (!iaConfigurada()) {
@@ -36848,12 +35663,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           cfgLimite.limiteCaracteres = 0;
           salvarConfig();
           await responder('❌ Limite de caracteres desativado neste grupo.');
-          await atualizarPainelAdminSeClicado();
         } else if (vLimite === 'on' || vLimite === 'ligar' || vLimite === 'ativar') {
           if (!cfgLimite.limiteCaracteres) cfgLimite.limiteCaracteres = 500;
           salvarConfig();
           await responder(`✅ Limite de caracteres ativado: ${cfgLimite.limiteCaracteres} caracteres. Quem passar é expulso.`);
-          await atualizarPainelAdminSeClicado();
         } else if (/^\d+$/.test(vLimite)) {
           const nLimite = parseInt(vLimite, 10);
           if (nLimite < 50 || nLimite > 10000) {
@@ -36890,24 +35703,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await toggleGrupo('antidelete', 'Anti-delete', 'antidelete');
         return;
       }
-      if (comando === 'antiedit' || comando === 'antieditar') {
-        if (!(await exigeAdminGrupo())) return;
-        await toggleGrupo('antiedit', 'Anti-edição', 'antiedit');
-        return;
-      }
       if (comando === 'antispam') {
         if (!(await exigeAdminGrupo())) return;
         await toggleGrupo('antispam', 'Anti-spam', 'antispam');
-        return;
-      }
-      if (comando === 'antimencao' || comando === 'antimenção') {
-        if (!(await exigeAdminGrupo())) return;
-        await toggleGrupo('antimencao', 'Anti-menção em massa/status', 'antimencao');
-        return;
-      }
-      if (comando === 'antiraid') {
-        if (!(await exigeAdminGrupo())) return;
-        await toggleGrupo('antiraid', 'Anti-raid (5 entradas em 10s)', 'antiraid');
         return;
       }
       if (comando === 'antitrava') {
@@ -36969,8 +35767,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet').split(' '));
-        for (const reservadoCassino of ['menucassino', 'tigrinho', 'aviator', 'plinko', 'keno', 'minas', 'bingo']) reservados.add(reservadoCassino);
-        for (const reservadoNativo of ['antiedit', 'antieditar', 'reagirstatus', 'statusreacao']) reservados.add(reservadoNativo);
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -37103,10 +35899,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `👻 Anti-fantasma: ${sim(g.antifantasma)}\n` +
             `🤬 Anti-palavrão: ${sim(g.antipalavrao)}\n` +
             `🕵️ Anti-delete: ${sim(g.antidelete)}\n` +
-            `📝 Anti-edição: ${sim(g.antiedit)}\n` +
             `🚫 Anti-spam: ${sim(g.antispam)}\n` +
-            `🚨 Anti-raid (5 entradas/10s): ${sim(g.antiraid)}\n` +
-            `📣 Anti-menção/status: ${sim(g.antimencao)}\n` +
             `🧱 Anti-trava: ${sim(g.antitrava)}\n` +
             `🛡️ Anti-roubo do grupo: ${sim(g.antiroubo)}\n` +
             `🎬 Anti-vídeo: ${sim(g.antivideo)}\n` +
@@ -37550,51 +36343,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
       if (comando === 'morte') { await responder(`💀 A fantasminha consultou o além: daqui a ${20 + Math.floor(Math.random() * 60)} anos, velhinho e tranquilo. 👻🏮`); return; }
       if (comando === 'capinar') { await responder('🌿👻 A Sants entregou a enxada: capina esse lote direitinho, mortal!'); return; }
-      if (comando === 'memoria') {
-        if (args.length) {
-          if (partidaMemoria?.fase === 'responder') await responderPartidaMemoria(partidaMemoria, args.join(' '));
-          else await responder(`🧠 Para começar uma rodada, envie ${PREFIXO}memoria sem argumentos.`);
-          return;
-        }
-        if (partidaMemoria) {
-          await responder(partidaMemoria.fase === 'responder'
-            ? '🧠 Sua sequência já foi escondida! Envie os emojis na ordem, sem prefixo.'
-            : '🧠 Já tem uma sequência aparecendo pra você. Decore e espere eu esconder!');
-          return;
-        }
-        const sequenciaMemoria = sortearSequenciaMemoria();
-        const mensagemSequencia = await responder(`🧠 *Memória da fantasminha*\nDecore rápido: ${sequenciaMemoria.join(' ')}`);
-        const partidaNova = {
-          chaves: [...new Set(chavesMemoria)],
-          fase: 'memorizar',
-          sequencia: sequenciaMemoria,
-          timerApagar: null,
-          timerExpirar: null,
-        };
-        for (const chave of partidaNova.chaves) partidasMemoriaComando.set(chave, partidaNova);
-        partidaNova.timerApagar = setTimeout(async () => {
-          if (partidasMemoriaComando.get(partidaNova.chaves[0]) !== partidaNova) return;
-          partidaNova.fase = 'responder';
-          if (mensagemSequencia?.key) {
-            await sock.sendMessage(chatId, { delete: mensagemSequencia.key }).catch((erro) => {
-              console.error('Não consegui apagar a sequência do jogo memória:', erro?.message || erro);
-            });
-          }
-          await sock.sendMessage(chatId, {
-            text: '⏱️ A sequência sumiu! Envie os 5 emojis na ordem, sem prefixo. Você tem 20 segundos. 👇',
-          }, { quoted: msg }).catch(() => {});
-          partidaNova.timerExpirar = setTimeout(async () => {
-            if (partidasMemoriaComando.get(partidaNova.chaves[0]) !== partidaNova) return;
-            encerrarPartidaMemoria(partidaNova);
-            await sock.sendMessage(chatId, {
-              text: `⌛ O tempo acabou! A sequência era: ${sequenciaMemoria.join(' ')}. Use ${PREFIXO}memoria para tentar outra vez.`,
-            }, { quoted: msg }).catch(() => {});
-          }, 20_000);
-          partidaNova.timerExpirar.unref?.();
-        }, 2_500);
-        partidaNova.timerApagar.unref?.();
-        return;
-      }
+      if (comando === 'memoria') { await responder('🧠 *Memória da fantasminha*\nDecore a sequência: 👻 🏮 🌸 🦋 ✨\nDaqui a pouco eu pergunto!'); return; }
       if (comando === 'detector') {
         const alvoDet = extrairAlvo(msg, partes);
         await responder(`🕵️👻 *Detector da Sants*${alvoDet ? ` @${alvoDet.split('@')[0]}` : ''}: ${Math.random() < .5 ? 'VERDADE ✅ a lanterninha ficou verde!' : 'MENTIRA ❌ a fantasminha sentiu o cheiro!'}`,
@@ -37767,6 +36516,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-17', texto: '🧩🏮 *PLUGINS LOCAIS DA SANTS!* Chegaram *#fact/#fato*, *#coinflip*, *#truth/#verdadeplugin* e *#dare* com listas grandes e *baralho sem repetição por chat*: fato, verdade e desafio só repetem depois de esgotar a lista inteira! Também tem *#plugins/#pluginlist* pra ver tudo, *#admins* sem vazar LID cru, *#gclink* protegido (só dono/subdona/admin recebe o link) e *#id* seguro (membro comum vê só número mascarado; ID cru só dono/subdona). *#moeda* e *#desafio* continuam exatamente como já eram 👻' },
           { data: '2026-12-17', texto: '💸🤑 *#DIVIDIR COM A MESA MAIS GORDA!* As chances de valor bom no *Dividir ou Ficar* subiram de novo: a mediana da mesa foi de *~11,3 mil* pra *~13,9 mil*, valor de *50 mil+* agora aparece em *~9,3%* das rodadas (era 6,6%) e *100 mil+* em *~4,1%* (era 1%)! O jackpot de *500 mil a 1 milhão* subiu só um tiquinho e continua raríssimo (*0,15%*), e os tetos seguem iguais: *3 rodadas* por partida e *10 partidas por dia*. Mesa maior, traição mais tentadora 😈' },
           { data: '2026-12-17', texto: '👁️⚖️🌌 *7 EXCLUSIVOS NOVOS NA #LOJAANOMALIA — CADA UM REI DE UM SISTEMA!* Chegaram os itens de nicho, com cópia numerada e teto pra não quebrar nada: *👁️ Olho da Anomalia Primordial* (ÚNICO, 2.800.000 — sua anomalia sobe pro teto da Coroa/Lâmina SEM somar com elas: +10% de lendária, drop 45%, final bom +50%, cursed sempre anulada; quem já tem as duas não ganha nada dele), *⚖️ Trono do Duelo Eterno* (ÚNICO, 2.400.000 — só #pvp/#arena: +5% de dano e, contra nível MAIOR que o seu, até +25% de dano e -12% de dano sofrido; o azarão senta no trono), *🌌 Véu do Terror Cósmico* (3 cópias, 1.800.000 — no #halldafama a resistência cósmica cai de 22% pra 12% e o dano verdadeiro entra 25% menor), *🔮 Coração de Mana Primordial* (3 cópias, 1.500.000 — habilidade custa 15% menos mana, regen +2% da mana máxima/rodada e cura própria +12% com teto de 42%), *⚔️ Estandarte do Senhor da Guerra* (5 cópias, 1.250.000 — recrutamento com +8% de aceite, ajudantes/tanque +15% de apoio e tanque interceptando 60%), *🏰 Chave da Masmorra Profunda* (5 cópias, 1.100.000 — descanso de 40%, loot +20% e cair levando 75% na #masmorra/#dupla) e *💎 Anel da Colecionadora Eterna* (5 cópias, 900.000 — pity de waifu mais curto, claim/carinho +50% e coleção valendo +10% de pontos). Esgotou, só volta se o dono vender no #mercado 👻' },
           { data: '2026-12-17', texto: '💚🩸 *POÇÕES REBALANCEADAS!* A *Poção de Cura Sombria* caiu de 12.000 pra *8.000 moedas* — agora ela é a *restauração completa mais barata* da #lojaanomalia (enche HP e mana); a *Água de Amêndoa* continua 12.000 porque faz o mesmo *e ainda dá +200 XP*. E a *Poção de Sangue* finalmente vale o nome: era 20.000 moedas por só +400 XP, agora é *15.000 moedas por +1.500 XP* de uma vez (10 moedas por XP — a Poção de XP do inventário continua mais barata por XP, a de Sangue é o atalho em lote), com *teto de 3 por dia* pra não virar torneira de XP. Compra e bebe na hora, igual antes 👻' },
@@ -40956,26 +39706,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
 
-      // #reagirstatus on/off — reage com um emoji temático a cada status novo.
-      if (comando === 'reagirstatus' || comando === 'statusreacao') {
-        if (!souDonoOuSub) {
-          await responder('🏮 Só o dono ou a subdona podem mudar as reações automáticas da Sants.');
-          return;
-        }
-        const modoReacaoStatus = (args[0] || '').toLowerCase();
-        if (modoReacaoStatus === 'on' || modoReacaoStatus === '1') CONFIG.autoReagirStatus = true;
-        else if (modoReacaoStatus === 'off' || modoReacaoStatus === '0') CONFIG.autoReagirStatus = false;
-        else {
-          await responder(`🏮 Reação automática a status: ${CONFIG.autoReagirStatus ? 'ativada' : 'desativada'}.\nUse: !reagirstatus on/off`);
-          return;
-        }
-        salvarConfig();
-        await responder(CONFIG.autoReagirStatus
-          ? '✨ Pronto! Vou deixar uma reação aleatória da minha lanterninha nos status novos que eu receber. Para pausar: !reagirstatus off.'
-          : '🕯️ Reações automáticas a status pausadas.');
-        return;
-      }
-
       // !modopv on/off — no privado, só dono/subdona recebem resposta.
       if (comando === 'modopv' || comando === 'pvdonos') {
         if (!souDono) {
@@ -41012,12 +39742,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           g.soDono = true;
           salvarConfig();
           await responder('👑 Modo só dono ativado neste grupo. Só o dono pode usar os comandos agora.');
-          await atualizarPainelAdminSeClicado();
         } else if (['off', '0', 'desligar', 'desativar'].includes(v)) {
           g.soDono = false;
           salvarConfig();
           await responder('👑 Modo só dono desativado neste grupo. Todo mundo pode usar o bot de novo.');
-          await atualizarPainelAdminSeClicado();
         } else {
           await responder(`👑 Modo só dono: ${g.soDono ? 'ativado' : 'desativado'}.\nUse: !mododono on/off`);
         }
@@ -41191,12 +39919,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           g.soAdm = true;
           salvarConfig();
           await responder('🛡️ Modo só adm ativado neste grupo. Só admins podem usar o bot agora.');
-          await atualizarPainelAdminSeClicado();
         } else if (['off', '0', 'desligar', 'desativar'].includes(v)) {
           g.soAdm = false;
           salvarConfig();
           await responder('🛡️ Modo só adm desativado neste grupo. Todo mundo pode usar o bot de novo.');
-          await atualizarPainelAdminSeClicado();
         } else {
           await responder(`🛡️ Modo só adm: ${g.soAdm ? 'ativado' : 'desativado'}.\nUse: !soadm on/off`);
         }
