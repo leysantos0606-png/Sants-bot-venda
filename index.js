@@ -169,7 +169,7 @@ import {
   registrarInteracaoPv, nivelAfinidade, humorPendenteHoje, registrarHumor,
   listaProtecoes, alternarProtecao, linhaSyncProtecoes,
   criarConfirmacaoAdm, consumirConfirmacaoAdm, cancelarConfirmacaoAdm,
-  completarPetsRestauradosSants,
+  completarPetsRestauradosSants, completarEsquadraoRestauradoMomor,
 } from './interativa.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
@@ -15414,6 +15414,41 @@ function semearPetsSantsJogadora() {
     return null;
   }
 }
+// Restaura o Esquadrão das Sombras da mãe/subdona (estado de antes da
+// perda, lista do dono 2026-12-18) em UNIÃO com o atual: completa os
+// 20 nomes conhecidos (5 ativos + 15), ativos voltam a ser os de
+// antes, nada do que ela já tem agora é apagado nem rebaixado.
+// Aplica em todos os registros dela (número + LIDs equivalentes).
+function semearEsquadraoMomor() {
+  try {
+    const ids = [...new Set([...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].filter(Boolean))];
+    if (!ids.length) return null;
+    const registros = new Set();
+    for (const id of ids) {
+      const jog = RPG[id];
+      if (!jog) continue;
+      registros.add(jog);
+      for (const equiv of jog.idsEquivalentesRpg || []) if (RPG[equiv]) registros.add(RPG[equiv]);
+    }
+    let mudou = false;
+    const resumo = [];
+    for (const jog of registros) {
+      const r = completarEsquadraoRestauradoMomor(jog, CHEFES_ANOMALIA, (boss) => habilidadesDoChefe(boss)[0] || null);
+      if (r.jaSemeado) continue;
+      mudou = true;
+      carimbarRpg(jog);
+      resumo.push(`+${r.adicionados.length} sombra(s), fortalecidas [${r.fortalecidos.join(', ') || 'nenhuma'}], total ${r.total}, extrações ${r.extracoes}, ativos [${r.ativos.join(', ')}]`);
+    }
+    if (mudou) {
+      salvarRpgAgora();
+      console.log(`🖤 Esquadrão das Sombras da mãe restaurado (união): ${resumo.join(' | ')}`);
+    }
+    return resumo;
+  } catch (erro) {
+    console.error('Semear esquadrão da mãe falhou:', erro.message);
+    return null;
+  }
+}
 const sorteioNpc = (min, max) => Math.floor(min + Math.random() * (max - min + 1));
 const chanceNpc = (p) => Math.random() < p;
 function poderEquipNpc(it) {
@@ -15717,6 +15752,7 @@ function progressarNpcsOcultos() {
 function agendarNpcsOcultos(sock) {
   aprenderIdsSants(sock);
   semearPetsSantsJogadora();
+  semearEsquadraoMomor();
   progressarNpcsOcultos();
   garantirTimesNpc();
   if (timerNpcOculto) clearInterval(timerNpcOculto);

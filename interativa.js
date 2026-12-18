@@ -700,3 +700,101 @@ export function completarPetsRestauradosSants(jog, loja, xpParaNivel) {
   }
   return { adicionados, xpAjustados, ativos: [...loja.petsAtivos], total: loja.pets.length };
 }
+
+// ------------------------------------------------------------------
+// Esquadrão das Sombras restaurado da Momor (subdona, Necromante).
+// Estado de ANTES da perda (lista do dono, 2026-12-18): 34 capturados,
+// 35 extrações; a página conhecida traz 20 nomes (5 ativos + 15).
+// A lista de AGORA (29 capturados/79 extrações) NÃO é alvo: a
+// semeadura é UNIÃO — completa os de antes sem apagar nenhum dos
+// atuais, nunca rebaixa poder/essência/extrações, e os ATIVOS voltam
+// a ser os 5 de antes. Roda uma vez por registro (flag), pra ela
+// poder trocar os ativos depois sem a semeadura desfazer.
+// Nomes exatos do CHEFES_ANOMALIA (index.js); Morcego de Pedra é
+// monstro da masmorra, entra com o nome dele mesmo.
+// ------------------------------------------------------------------
+export const ESQUADRAO_RESTAURADO_MOMOR = {
+  extracoes: 35,
+  ativos: [
+    { nome: '🌑 Rei Demônio Amaldiçoado', poder: 10, essencias: 1 },
+    { nome: '👁️ Makima, o Demônio do Controle', poder: 9, essencias: 0 },
+    { nome: '🌍 O Caçador de Poderes', poder: 9, essencias: 0 },
+    { nome: '🦀 Gotou, o Corpo de Cinco Parasitas', poder: 9, essencias: 0 },
+    { nome: '🪨 Roshan, o Guardião do Aegis', poder: 9, essencias: 0 },
+  ],
+  colecao: [
+    { nome: '🔥 Signora, a Dama das Chamas', poder: 9, essencias: 0 },
+    { nome: '🌱 Broccoli, a Árvore Divina', poder: 9, essencias: 0 },
+    { nome: '🏫 A Maldição da Turma 3-3, o Ano que Não Acaba', poder: 9, essencias: 0 },
+    { nome: '🐉 Dvalin, o Dragão do Vento', poder: 8, essencias: 0 },
+    { nome: '🪽 Kakine Teitoku, o Dark Matter', poder: 8, essencias: 0 },
+    { nome: '🕊️ Satan, o Anjo que Amou Tarde Demais', poder: 8, essencias: 0 },
+    { nome: '🐋 Baleia Branca, a Névoa que Apaga Nomes', poder: 8, essencias: 0 },
+    { nome: '🕷️ Saigomo', poder: 8, essencias: 0 },
+    { nome: '🌋 Jogo, a Maldição do Vulcão', poder: 7, essencias: 0 },
+    { nome: '🌲 O Ser da Floresta', poder: 7, essencias: 0 },
+    { nome: '😈 Pazuzu', poder: 7, essencias: 0 },
+    { nome: '🦈 O Reaper Leviathan', poder: 7, essencias: 0 },
+    { nome: '🎩 Pyramid Head', poder: 7, essencias: 0 },
+    { nome: '😈 O Demônio de Verônica', poder: 7, essencias: 0 },
+    { nome: '🦇 Morcego de Pedra', poder: 6, essencias: 0 },
+  ],
+};
+const normalizarNomeEsquadrao = (nome) => String(nome || '')
+  .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/\s+/g, ' ').trim();
+// jog = registro RPG dela; catalogo = CHEFES_ANOMALIA do index.js;
+// habilidadeDe = habilidadesDoChefe(boss)[0] do index.js.
+// Só completa: entrada existente mantém o maior poder/essência/nível,
+// sombra atual fora da lista fica, extrações nunca caem.
+export function completarEsquadraoRestauradoMomor(jog, catalogo = [], habilidadeDe = () => null) {
+  const vazio = { adicionados: [], fortalecidos: [], ativos: [], total: 0, extracoes: 0, jaSemeado: false };
+  if (!jog || typeof jog !== 'object') return vazio;
+  if (jog.esquadraoRestauradoMomor === true) {
+    return { ...vazio, jaSemeado: true, total: (jog.esquadraoSombras || []).length, extracoes: jog.sombrasExtraidas || 0, ativos: [...(jog.sombrasAtivas || [])] };
+  }
+  if (!Array.isArray(jog.esquadraoSombras)) jog.esquadraoSombras = [];
+  const porNome = new Map(jog.esquadraoSombras.map((s) => [normalizarNomeEsquadrao(s?.nome), s]));
+  const bossPorNome = new Map((catalogo || []).map((b) => [normalizarNomeEsquadrao(b?.nome), b]));
+  const adicionados = [];
+  const fortalecidos = [];
+  for (const alvo of [...ESQUADRAO_RESTAURADO_MOMOR.ativos, ...ESQUADRAO_RESTAURADO_MOMOR.colecao]) {
+    const chave = normalizarNomeEsquadrao(alvo.nome);
+    const boss = bossPorNome.get(chave);
+    const atual = porNome.get(chave);
+    if (!atual) {
+      const entrada = {
+        nome: alvo.nome,
+        nivel: Math.max(1, Math.min(20, Math.floor(Number(boss?.nivel) || 10))),
+        poder: alvo.poder,
+        habilidade: boss ? (habilidadeDe(boss) || null) : (alvo.nome.includes('Morcego') ? 'dreno' : null),
+        essencias: alvo.essencias,
+        origem: 'restaurado',
+        capturadoEm: 0,
+        atualizadoEm: 0,
+      };
+      jog.esquadraoSombras.push(entrada);
+      porNome.set(chave, entrada);
+      adicionados.push(alvo.nome);
+    } else {
+      const antes = `${atual.poder}/${atual.essencias || 0}`;
+      atual.poder = Math.max(Math.floor(Number(atual.poder) || 1), alvo.poder);
+      atual.essencias = Math.max(Math.floor(Number(atual.essencias) || 0), alvo.essencias);
+      if (!atual.habilidade && boss) atual.habilidade = habilidadeDe(boss) || null;
+      if (`${atual.poder}/${atual.essencias}` !== antes) fortalecidos.push(alvo.nome);
+    }
+  }
+  jog.sombrasExtraidas = Math.max(Math.floor(Number(jog.sombrasExtraidas) || 0), ESQUADRAO_RESTAURADO_MOMOR.extracoes);
+  // Ativos = os 5 de antes (ordem da lista), sem tocar na coleção.
+  jog.sombrasAtivas = ESQUADRAO_RESTAURADO_MOMOR.ativos.map((a) => a.nome);
+  jog.sombrasAtivasDefinidas = true;
+  jog.esquadraoRestauradoMomor = true;
+  return {
+    adicionados,
+    fortalecidos,
+    ativos: [...jog.sombrasAtivas],
+    total: jog.esquadraoSombras.length,
+    extracoes: jog.sombrasExtraidas,
+    jaSemeado: false,
+  };
+}

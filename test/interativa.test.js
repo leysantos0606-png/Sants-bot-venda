@@ -282,3 +282,54 @@ test('integração estática: comandos, whitelist e travas no index.js', () => {
   // Kick/rebaixar por comando não executam direto mais.
   assert.doesNotMatch(index, /comando === 'kick'[\s\S]{0,3000}groupParticipantsUpdate\(chatId, \[alvo\], 'remove'\)/);
 });
+
+test('esquadrão Momor: união com o atual, ativos de antes, sem rebaixar', async () => {
+  const { ESQUADRAO_RESTAURADO_MOMOR, completarEsquadraoRestauradoMomor } = await import('../interativa.js');
+  assert.equal(ESQUADRAO_RESTAURADO_MOMOR.ativos.length, 5);
+  assert.equal(ESQUADRAO_RESTAURADO_MOMOR.colecao.length, 15);
+  assert.equal(ESQUADRAO_RESTAURADO_MOMOR.extracoes, 35);
+  // Estado de AGORA: 29 capturados/79 extrações, ativos diferentes.
+  const atuais = Array.from({ length: 29 }, (_, i) => ({
+    nome: i === 0 ? '🌑 Rei Demônio Amaldiçoado' : `Boss Atual ${i}`,
+    nivel: 10, poder: i === 0 ? 9 : 6, habilidade: null, essencias: 0,
+    origem: 'chefe', capturadoEm: 1, atualizadoEm: 1,
+  }));
+  const jog = {
+    classe: 'necromante', esquadraoSombras: atuais, sombrasExtraidas: 79,
+    sombrasAtivas: ['Boss Atual 1'], sombrasAtivasDefinidas: true,
+  };
+  const catalogo = [{ nome: '👁️ Makima, o Demônio do Controle', nivel: 13 }];
+  const r = completarEsquadraoRestauradoMomor(jog, catalogo, () => 'medo');
+  // União: 29 atuais + 19 novos (Rei já existia) = 48, nada apagado.
+  assert.equal(r.total, 48);
+  assert.equal(r.adicionados.length, 19);
+  assert.ok(jog.esquadraoSombras.some((s) => s.nome === 'Boss Atual 28'));
+  // Rei fortalecido pra 10/essência x1; extrações não caem (79 > 35).
+  const rei = jog.esquadraoSombras.find((s) => s.nome.includes('Rei Demônio'));
+  assert.equal(rei.poder, 10);
+  assert.equal(rei.essencias, 1);
+  assert.equal(jog.sombrasExtraidas, 79);
+  // Ativos = os 5 de antes, na ordem.
+  assert.deepEqual(jog.sombrasAtivas, ESQUADRAO_RESTAURADO_MOMOR.ativos.map((a) => a.nome));
+  const makima = jog.esquadraoSombras.find((s) => s.nome.includes('Makima'));
+  assert.equal(makima.poder, 9);
+  assert.equal(makima.nivel, 13);
+  assert.equal(makima.habilidade, 'medo');
+  // Segunda vez não desfaz troca dela depois.
+  jog.sombrasAtivas = ['Boss Atual 2'];
+  const r2 = completarEsquadraoRestauradoMomor(jog, catalogo, () => 'medo');
+  assert.equal(r2.jaSemeado, true);
+  assert.deepEqual(jog.sombrasAtivas, ['Boss Atual 2']);
+  // Registro zerado: entra os 20 conhecidos e 35 extrações.
+  const zerado = { classe: 'necromante' };
+  const r3 = completarEsquadraoRestauradoMomor(zerado, [], () => null);
+  assert.equal(r3.total, 20);
+  assert.equal(zerado.sombrasExtraidas, 35);
+  // Nomes (menos Morcego de Pedra) existem no CHEFES_ANOMALIA.
+  const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  for (const s of [...ESQUADRAO_RESTAURADO_MOMOR.ativos, ...ESQUADRAO_RESTAURADO_MOMOR.colecao]) {
+    if (s.nome.includes('Morcego de Pedra')) continue;
+    assert.ok(index.includes(`nome: '${s.nome}'`), s.nome);
+  }
+  assert.ok(index.includes('semearEsquadraoMomor();'));
+});
