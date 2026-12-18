@@ -9,6 +9,7 @@ cookies.txt
 config.json
 rpg.json
 waifus.json
+waifus-estado.json
 choices.json
 exclusivos-anomalia.json
 mercado-anomalia.json
@@ -35,6 +36,7 @@ musicas-cache/
 tmp/
 .tmp/
 *.tmp
+*.tmp-*
 erros-crash.log
 .atualizacao-pendente.json
 .aviso-dono.txt

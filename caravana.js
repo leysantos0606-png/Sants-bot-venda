@@ -208,7 +208,7 @@ export function garantirCaravana(jog, hoje) {
   const c = jog.caravana;
   c.rep = inteiro(c.rep);
   if (!c.seen || typeof c.seen !== 'object') c.seen = {};
-  if (!c.dia || typeof c.dia !== 'object' || c.dia.dayKey !== hoje) {
+  if (!c.dia || typeof c.dia !== 'object' || (c.dia.dayKey !== hoje && !c.viagem)) {
     c.dia = { dayKey: hoje, viagens: 0, extremaUsada: false, liquido: 0, gold: 0 };
   }
   c.dia.viagens = inteiro(c.dia.viagens);

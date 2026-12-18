@@ -293,6 +293,35 @@ function escreverJsonAtomico(caminho, dados) {
   fs.renameSync(tmp, caminho);
 }
 const ARQ_AVISO_DONO = path.join(__dirname, '.aviso-dono.txt');
+const itemProprio = (mapa, chave) => (mapa && Object.prototype.hasOwnProperty.call(mapa, chave) ? mapa[chave] : null);
+const timerSeguro = (fn) => () => { try { const r = fn(); if (r?.catch) r.catch((e) => console.error('[timer]', e?.message || e)); } catch (e) { console.error('[timer]', e?.message || e); } };
+const ehObjetoJson = (d) => !!d && typeof d === 'object' && !Array.isArray(d);
+function lerJsonSecundario(caminho, validar) {
+  if (!fs.existsSync(caminho)) return undefined;
+  try {
+    const dados = JSON.parse(fs.readFileSync(caminho, 'utf8'));
+    if (!validar || validar(dados)) return dados;
+    throw new Error('formato invalido');
+  } catch {}
+  const nome = path.basename(caminho);
+  const guardar = () => { try { fs.renameSync(caminho, path.join(__dirname, `${nome.replace(/\.json$/, '')}-corrompido-${Date.now()}.json`)); } catch {} };
+  try {
+    for (const diaBk of fs.readdirSync(path.join(__dirname, 'backups')).sort().reverse()) {
+      try {
+        const salvo = JSON.parse(fs.readFileSync(path.join(__dirname, 'backups', diaBk, nome), 'utf8'));
+        if (validar && !validar(salvo)) continue;
+        guardar(); escreverJsonAtomico(caminho, salvo);
+        console.log(`⚠️ ${nome} corrompido — restaurei backup de ${diaBk}.`);
+        try { fs.appendFileSync(ARQ_AVISO_DONO, `⚠️ Mestre, o ${nome} estava corrompido e restaurei o backup de ${diaBk}. 👻\n`); } catch {}
+        return salvo;
+      } catch {}
+    }
+  } catch {}
+  guardar();
+  console.log(`⚠️ ${nome} corrompido sem backup — comecando vazio (guardado).`);
+  try { fs.appendFileSync(ARQ_AVISO_DONO, `⚠️ Mestre, o ${nome} estava corrompido sem backup valido. Guardei e comecei vazio. 👻\n`); } catch {}
+  return undefined;
+}
 let CONECTOU_NESTA_SUBIDA = false;
 let timerWatchdogAtualizacao = null;
 let timerConfirmarVersao = null;
@@ -1044,11 +1073,10 @@ function agendarTempoPg(sock) {
 }
 let PREFIXO = CONFIG.prefixo;
 function ehDono(userId) {
-  // O dono pode ter mais de um número (!adddono) — todos valem como dono.
-  return !!CONFIG.dono && (userId === CONFIG.dono || (CONFIG.donoExtras || []).includes(userId));
+  return !!userId && [CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])].some((id) => mesmoJid(userId, id));
 }
 function ehSubdono(userId) {
-  return CONFIG.subdonos.includes(userId);
+  return !!userId && [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].some((id) => mesmoJid(userId, id));
 }
 function ehDonoOuSub(userId) {
   return ehDono(userId) || ehSubdono(userId);
@@ -4094,7 +4122,8 @@ function sanitizarExclusivosAnomalia(d) {
   return base;
 }
 function carregarExclusivosAnomalia() {
-  try { exclusivosAnomalia = sanitizarExclusivosAnomalia(JSON.parse(fs.readFileSync(CAMINHO_EXCLUSIVOS_ANOMALIA, 'utf8'))); } catch {}
+  const dadosExc = lerJsonSecundario(CAMINHO_EXCLUSIVOS_ANOMALIA, ehObjetoJson);
+  if (dadosExc) exclusivosAnomalia = sanitizarExclusivosAnomalia(dadosExc);
 }
 function copiasLimitadoAnomalia(id) { if (!Array.isArray(exclusivosAnomalia.limitados[id])) exclusivosAnomalia.limitados[id] = []; return exclusivosAnomalia.limitados[id]; }
 function salvarExclusivosAnomalia() { try { escreverJsonAtomico(CAMINHO_EXCLUSIVOS_ANOMALIA, exclusivosAnomalia); } catch {} }
@@ -4107,7 +4136,7 @@ function salvarChoicesAtivos() {
 }
 function carregarChoicesAtivos() {
   try {
-    const dados = JSON.parse(fs.readFileSync(CAMINHO_CHOICES, 'utf8'));
+    const dados = lerJsonSecundario(CAMINHO_CHOICES, ehObjetoJson);
     for (const [k, v] of Object.entries(dados || {})) {
       if (!v || Date.now() - (v.ts || 0) > 2 * 60 * 60000) continue;
       const hist = CHOICES_HISTORIAS.find((h) => h.nome === v.historia);
@@ -9308,7 +9337,7 @@ function salvarPendentes() {
 function carregarPendentes() {
   try {
     if (!fs.existsSync(ARQ_PENDENTES)) return;
-    const obj = JSON.parse(fs.readFileSync(ARQ_PENDENTES, 'utf8') || '{}');
+    const obj = lerJsonSecundario(ARQ_PENDENTES, ehObjetoJson) || {};
     // Re-liga chaves que apontavam pro mesmo objeto (número e LID): agrupa
     // pelo conteúdo, pra contagem de "estados distintos" continuar certa.
     const carregarMapa = (mapa, dados) => {
@@ -9667,8 +9696,7 @@ async function encerrarAmong(jogo, vitoriaTripulacao, motivo) {
   const xpPremio = vitoriaTripulacao ? 50 : 80;
   for (const v of vencedores) {
     const jog = jogadorRpg(RPG, v.id);
-    jog.moedas = (jog.moedas || 0) + premio;
-    jog.xp = (jog.xp || 0) + xpPremio;
+    aplicarPremioJogoDia(jog, 'amongus', premio, xpPremio, 5);
     jog.pontosSemana = (jog.pontosSemana || 0) + 5;
   }
   if (vencedores.length) salvarRpgAgora();
@@ -9714,7 +9742,7 @@ async function faseMorteAmong(jogo) {
       }).catch(() => {});
     }
   }
-  jogo.timer = setTimeout(() => resolverMorteAmong(jogo), 60000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverMorteAmong(jogo)), 60000);
 }
 function talvezResolverMorteAmong(jogo) {
   const impostores = impostoresVivosAmong(jogo);
@@ -9771,7 +9799,7 @@ async function resolverMorteAmong(jogo) {
     }, 8000 + i * 12000 + Math.random() * 5000);
     jogo.timers.push(t);
   });
-  jogo.timer = setTimeout(() => faseVotacaoAmong(jogo), 45000);
+  jogo.timer = setTimeout(timerSeguro(() => faseVotacaoAmong(jogo)), 45000);
 }
 async function faseVotacaoAmong(jogo) {
   if (amongUsPorGrupo.get(jogo.chatId) !== jogo) return;
@@ -9780,7 +9808,7 @@ async function faseVotacaoAmong(jogo) {
   jogo.votos = new Map();
   await enviarAmong(jogo, `🗳️ *VOTAÇÃO!* Quem sai da nave?\n\n${listaVivosAmong(jogo)}\n\nVota com *#votar <número>*, *#votar @pessoa* ou *#votar pular*. Vocês têm 60s!`,
     vivosAmong(jogo).filter((j) => !j.npc).map((j) => j.id));
-  jogo.timer = setTimeout(() => apurarVotosAmong(jogo), 60000);
+  jogo.timer = setTimeout(timerSeguro(() => apurarVotosAmong(jogo)), 60000);
 }
 async function apurarVotosAmong(jogo) {
   if (amongUsPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'votacao') return;
@@ -9977,7 +10005,7 @@ function lojaSkinsJogo(eu, jogo, comando, argSkin) {
     return `🎨 *SKINS* — suas moedas: *${formatarMoedas(eu.moedas || 0)}*\n\n${linhas.join('\n')}\n\nComprar/equipar: *#${comando} skin <nome>*`;
   }
   const skinId = String(argSkin).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const skin = SKINS_JOGOS[jogo][skinId];
+  const skin = itemProprio(SKINS_JOGOS[jogo], skinId);
   if (!skin) return `🎨 Skin não encontrada. Vê a lista com *#${comando} skins*`;
   if (!eu.skinsJogos[jogo].includes(skinId)) {
     if ((eu.moedas || 0) < skin.preco) {
@@ -10108,7 +10136,7 @@ async function rodarRoyale(jogo) {
     text: `💀 ${evento}\n👥 Restam *${restantes}* vivos.`,
     mentions: [morto, matador].filter((j) => j && !j.npc).map((j) => j.id),
   }).catch(() => {});
-  jogo.timer = setTimeout(() => rodarRoyale(jogo), 7000);
+  jogo.timer = setTimeout(timerSeguro(() => rodarRoyale(jogo)), 7000);
 }
 async function iniciarRoyale(jogo) {
   if (jogo.timer) clearTimeout(jogo.timer);
@@ -10124,7 +10152,7 @@ async function iniciarRoyale(jogo) {
     text: `${(SKINS_JOGOS.royale[jogo.skin] || SKINS_JOGOS.royale.anomalia).nome} — *BATTLE ROYALE COMEÇOU!* ${jogo.jogadores.length} lutadores na arena:\n\n${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n')}\n\nQue a lanterna proteja vocês... ou não. 👻`,
     mentions: jogo.jogadores.filter((j) => !j.npc).map((j) => j.id),
   }).catch(() => {});
-  jogo.timer = setTimeout(() => rodarRoyale(jogo), 5000);
+  jogo.timer = setTimeout(timerSeguro(() => rodarRoyale(jogo)), 5000);
 }
 
 // --- Corrida de Pets ---
@@ -10172,7 +10200,7 @@ async function rodarCorrida(jogo) {
   await jogo.sock.sendMessage(jogo.chatId, {
     text: `🐾 *Volta ${jogo.volta}/5* — ${evento}\n\n${linhas.join('\n')}`,
   }).catch(() => {});
-  jogo.timer = setTimeout(() => rodarCorrida(jogo), 6000);
+  jogo.timer = setTimeout(timerSeguro(() => rodarCorrida(jogo)), 6000);
 }
 async function iniciarCorrida(jogo) {
   if (jogo.timer) clearTimeout(jogo.timer);
@@ -10194,7 +10222,7 @@ async function iniciarCorrida(jogo) {
     text: `${(SKINS_JOGOS.corrida[jogo.skin] || SKINS_JOGOS.corrida.floresta).nome} — *CORRIDA DE PETS COMEÇOU!* ${jogo.corredores.length} corredores na pista:\n\n${jogo.corredores.map((c) => `• ${c.petNome} (${nomeJogadorAmong(c.dono)})`).join('\n')}\n\n5 voltas. Que vença o pet mais rápido! 🏁`,
     mentions: jogo.corredores.filter((c) => !c.dono.npc).map((c) => c.dono.id),
   }).catch(() => {});
-  jogo.timer = setTimeout(() => rodarCorrida(jogo), 5000);
+  jogo.timer = setTimeout(timerSeguro(() => rodarCorrida(jogo)), 5000);
 }
 
 // --- Quiz do Milhão ---
@@ -10365,8 +10393,7 @@ async function encerrarUno(jogo, vencedor) {
   unoPorGrupo.delete(jogo.chatId);
   if (!vencedor.npc) {
     const jog = jogadorRpg(RPG, vencedor.id);
-    jog.moedas = (jog.moedas || 0) + 2000;
-    jog.xp = (jog.xp || 0) + 80;
+    aplicarPremioJogoDia(jog, 'uno', 2000, 80, 5);
     jog.pontosSemana = (jog.pontosSemana || 0) + 5;
     salvarRpgAgora();
   }
@@ -10388,7 +10415,7 @@ async function anunciarTurnoUno(jogo) {
     mentions: atual.npc ? [] : [atual.id],
   }).catch(() => {});
   if (atual.npc) {
-    jogo.timer = setTimeout(() => turnoNpcUno(jogo), 4000);
+    jogo.timer = setTimeout(timerSeguro(() => turnoNpcUno(jogo)), 4000);
   } else {
     await enviarMaoUno(jogo, atual);
     jogo.timer = setTimeout(async () => {
@@ -10530,8 +10557,7 @@ async function encerrarLobo(jogo, vitoriaAldeia, motivo) {
   const xpPremio = vitoriaAldeia ? 60 : 80;
   for (const v of vencedores) {
     const jog = jogadorRpg(RPG, v.id);
-    jog.moedas = (jog.moedas || 0) + premio;
-    jog.xp = (jog.xp || 0) + xpPremio;
+    aplicarPremioJogoDia(jog, 'lobisomem', premio, xpPremio, 5);
     jog.pontosSemana = (jog.pontosSemana || 0) + 5;
   }
   if (vencedores.length) salvarRpgAgora();
@@ -10607,7 +10633,7 @@ async function faseNoiteLobo(jogo) {
       }
     }
   }
-  jogo.timer = setTimeout(() => resolverNoiteLobo(jogo), 60000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverNoiteLobo(jogo)), 60000);
 }
 function talvezResolverNoiteLobo(jogo) {
   const lobos = lobosVivos(jogo);
@@ -10661,7 +10687,7 @@ async function resolverNoiteLobo(jogo) {
     }, 8000 + i * 12000 + Math.random() * 5000);
     jogo.timers.push(t);
   });
-  jogo.timer = setTimeout(() => faseVotacaoLobo(jogo), 45000);
+  jogo.timer = setTimeout(timerSeguro(() => faseVotacaoLobo(jogo)), 45000);
 }
 async function faseVotacaoLobo(jogo) {
   if (lobisomemPorGrupo.get(jogo.chatId) !== jogo) return;
@@ -10671,7 +10697,7 @@ async function faseVotacaoLobo(jogo) {
   const lista = vivosLobo(jogo).map((j, i) => `${i + 1}. ${nomeJogadorAmong(j)}`).join('\n');
   await enviarLobo(jogo, `🗳️ *VOTAÇÃO DA ALDEIA!* Quem é expulso?\n\n${lista}\n\nVota com *#votar <número>*, *#votar @pessoa* ou *#votar pular*. 60s!`,
     vivosLobo(jogo).filter((j) => !j.npc).map((j) => j.id));
-  jogo.timer = setTimeout(() => apurarVotosLobo(jogo), 60000);
+  jogo.timer = setTimeout(timerSeguro(() => apurarVotosLobo(jogo)), 60000);
 }
 async function apurarVotosLobo(jogo) {
   if (lobisomemPorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'votacao') return;
@@ -10799,16 +10825,9 @@ async function encerrarBuck(jogo, vencedor) {
   let premioTxt = '';
   if (!vencedor.npc) {
     const jog = jogadorRpg(RPG, vencedor.id);
-    if (perdedor && !perdedor.npc) {
-      const premio = aplicarPremioJogoDia(jog, 'pvp', 2000, 100, 5);
-      if (!premio.esgotado) jog.pontosSemana = (jog.pontosSemana || 0) + 5;
-      premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *2.000 moedas* + 100 XP';
-    } else {
-      jog.moedas = (jog.moedas || 0) + 2000;
-      jog.xp = (jog.xp || 0) + 100;
-      jog.pontosSemana = (jog.pontosSemana || 0) + 5;
-      premioTxt = '\n💰 Prêmio: *2.000 moedas* + 100 XP';
-    }
+    const premio = aplicarPremioJogoDia(jog, 'pvp', 2000, 100, 5);
+    if (!premio.esgotado) jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+    premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *2.000 moedas* + 100 XP';
     salvarRpgAgora();
   }
   await enviarBuck(jogo, `💀 *${nomeJogadorAmong(perdedor)}* caiu. *${nomeJogadorAmong(vencedor)}* venceu o Buckshot Roulette! 🔫${premioTxt}\n\nOutra partida? #buckshot`,
@@ -10820,7 +10839,7 @@ async function anunciarTurnoBuck(jogo) {
   await enviarBuck(jogo, `${estadoBuck(jogo)}\n\n▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — *#buckshot eu* (atira em si) · *#buckshot oponente* · *#buckshot item <nº>*'}`,
     atual.npc ? [] : [atual.id]);
   if (atual.npc) {
-    jogo.timer = setTimeout(() => turnoNpcBuck(jogo), 3500);
+    jogo.timer = setTimeout(timerSeguro(() => turnoNpcBuck(jogo)), 3500);
   }
 }
 async function atirarBuck(jogo, atirador, alvo) {
@@ -10990,16 +11009,9 @@ async function encerrarSalgadinho(jogo, vencedor) {
   let premioTxt = '';
   if (!vencedor.npc) {
     const jog = jogadorRpg(RPG, vencedor.id);
-    if (perdedor && !perdedor.npc) {
-      const premio = aplicarPremioJogoDia(jog, 'pvp', 2000, 100, 5);
-      if (!premio.esgotado) jog.pontosSemana = (jog.pontosSemana || 0) + 5;
-      premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *2.000 moedas* + 100 XP';
-    } else {
-      jog.moedas = (jog.moedas || 0) + 2000;
-      jog.xp = (jog.xp || 0) + 100;
-      jog.pontosSemana = (jog.pontosSemana || 0) + 5;
-      premioTxt = '\n💰 Prêmio: *2.000 moedas* + 100 XP';
-    }
+    const premio = aplicarPremioJogoDia(jog, 'pvp', 2000, 100, 5);
+    if (!premio.esgotado) jog.pontosSemana = (jog.pontosSemana || 0) + 5;
+    premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *2.000 moedas* + 100 XP';
     salvarRpgAgora();
   }
   await enviarSalg(jogo, `💥 *${nomeJogadorAmong(perdedor)}* escolheu as 3 bombas e perdeu todos os corações!\n🏆 *${nomeJogadorAmong(vencedor)}* venceu os Salgadinhos com Bomba! 🍟${premioTxt}\n\nOutra partida? #salgadinho`,
@@ -11011,7 +11023,7 @@ async function anunciarTurnoSalgadinho(jogo) {
   const oponente = jogo.jogadores[1 - jogo.turnoIdx];
   await enviarSalg(jogo, `${estadoSalgadinho(jogo)}\n\n${skinSalgadinho(oponente).nome} de ${nomeJogadorAmong(oponente)}:\n${gradeSalgadinho(jogo, oponente)}\n\n▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — escolhe um com *#salgadinho <nº>* (loja: #salgadinho comprar escudo/scanner/coracao)'}`,
     atual.npc ? [] : [atual.id]);
-  if (atual.npc) jogo.timer = setTimeout(() => turnoNpcSalgadinho(jogo), 3500);
+  if (atual.npc) jogo.timer = setTimeout(timerSeguro(() => turnoNpcSalgadinho(jogo)), 3500);
 }
 async function escolherSalgadinho(jogo, jogador, numero) {
   if (jogo.resolvendo || jogo.encerrado) return;
@@ -11127,7 +11139,7 @@ async function rodadaDivisao(jogo) {
       }).catch(() => {});
     }
   }
-  jogo.timer = setTimeout(() => resolverDivisao(jogo), 60000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverDivisao(jogo)), 60000);
 }
 function talvezResolverDivisao(jogo) {
   if (jogo.jogadores.every((j) => jogo.escolhas.has(j.id))) resolverDivisao(jogo);
@@ -11302,7 +11314,7 @@ async function rodadaPenaltis(jogo) {
       }).catch(() => {});
     }
   }
-  jogo.timer = setTimeout(() => resolverPenaltis(jogo), 60000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverPenaltis(jogo)), 60000);
 }
 function talvezResolverPenaltis(jogo) {
   if (jogo.jogadores.every((j) => jogo.escolhas.has(j.id))) resolverPenaltis(jogo);
@@ -11338,8 +11350,7 @@ async function resolverPenaltis(jogo) {
     let premioTxt = '';
     if (!vencedor.npc) {
       const registro = jogadorRpg(RPG, vencedor.id);
-      registro.moedas = (registro.moedas || 0) + 1500;
-      registro.xp = (registro.xp || 0) + 60;
+      aplicarPremioJogoDia(registro, 'pvp', 1500, 60, 5);
       salvarRpgAgora();
       premioTxt = '\n💰 Prêmio: *1.500 moedas* + 60 XP';
     }
@@ -11452,14 +11463,8 @@ async function atirarNaval(jogo, atirador, x, y) {
     let premioTxt = '';
     if (!atirador.npc) {
       const registro = jogadorRpg(RPG, atirador.id);
-      if (oponente && !oponente.npc) {
-        const premio = aplicarPremioJogoDia(registro, 'pvp', 2000, 80, 5);
-        premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *2.000 moedas* + 80 XP';
-      } else {
-        registro.moedas = (registro.moedas || 0) + 2000;
-        registro.xp = (registro.xp || 0) + 80;
-        premioTxt = '\n💰 Prêmio: *2.000 moedas* + 80 XP';
-      }
+      const premio = aplicarPremioJogoDia(registro, 'pvp', 2000, 80, 5);
+      premioTxt = premio.esgotado ? notaPremioEsgotado(premio) : '\n💰 Prêmio: *2.000 moedas* + 80 XP';
       salvarRpgAgora();
     }
     await enviarNaval(jogo, `🏆 *${nomeJogadorAmong(atirador)} afundou toda a frota de ${nomeJogadorAmong(oponente)} e venceu a Batalha Naval!*${premioTxt}\n\nOutra batalha? #naval`,
@@ -11470,7 +11475,7 @@ async function atirarNaval(jogo, atirador, x, y) {
   const atual = jogo.jogadores[jogo.turnoIdx];
   await enviarNaval(jogo, `▶️ Vez de *${nomeJogadorAmong(atual)}*${atual.npc ? '...' : ' — atira com *#naval <coordenada>* (ex.: #naval B3)'}`,
     atual.npc ? [] : [atual.id]);
-  if (atual.npc) jogo.timer = setTimeout(() => turnoNpcNaval(jogo), 3500);
+  if (atual.npc) jogo.timer = setTimeout(timerSeguro(() => turnoNpcNaval(jogo)), 3500);
   else {
     jogo.timer = setTimeout(async () => {
       if (navalPorChat.get(jogo.chatId) !== jogo || jogo.jogadores[jogo.turnoIdx] !== atual) return;
@@ -11505,7 +11510,7 @@ async function iniciarNaval(jogo) {
   const atual = jogo.jogadores[jogo.turnoIdx];
   await enviarNaval(jogo, `▶️ *${nomeJogadorAmong(atual)}* começa${atual.npc ? '...' : ' — atira com *#naval <coordenada>* (ex.: #naval B3)'}`,
     atual.npc ? [] : [atual.id]);
-  if (atual.npc) jogo.timer = setTimeout(() => turnoNpcNaval(jogo), 3500);
+  if (atual.npc) jogo.timer = setTimeout(timerSeguro(() => turnoNpcNaval(jogo)), 3500);
   else {
     jogo.timer = setTimeout(async () => {
       if (navalPorChat.get(jogo.chatId) !== jogo || jogo.jogadores[jogo.turnoIdx] !== atual) return;
@@ -11559,7 +11564,7 @@ async function rodadaDesastre(jogo) {
   for (const jog of vivos.filter((j) => j.npc)) {
     jogo.escolhas.set(jog.id, Math.floor(Math.random() * 3));
   }
-  jogo.timer = setTimeout(() => resolverDesastre(jogo), 30000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverDesastre(jogo)), 30000);
 }
 async function resolverDesastre(jogo) {
   if (desastrePorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'escolhendo') return;
@@ -11659,7 +11664,7 @@ async function iniciarEsconde(jogo) {
     }
   }
   jogo.fase = 'escondendo';
-  jogo.timer = setTimeout(() => comecarBuscasEsconde(jogo), 60000);
+  jogo.timer = setTimeout(timerSeguro(() => comecarBuscasEsconde(jogo)), 60000);
 }
 async function comecarBuscasEsconde(jogo) {
   if (escondePorGrupo.get(jogo.chatId) !== jogo || jogo.fase !== 'escondendo') return;
@@ -11670,7 +11675,7 @@ async function comecarBuscasEsconde(jogo) {
   jogo.fase = 'procurando';
   await enviarEsc(jogo, `🔍 *${nomeJogadorAmong(jogo.procurador)}* terminou de contar! Hora de procurar (${jogo.buscasRestantes} buscas).\n${LUGARES_ESCONDE.map((l, i) => `${i + 1}. ${l}`).join('\n')}${jogo.procurador.npc ? '' : '\n\nProcura com *#esconde <nº>*'}`,
     jogo.procurador.npc ? [] : [jogo.procurador.id]);
-  if (jogo.procurador.npc) jogo.timer = setTimeout(() => buscaNpcEsconde(jogo), 4000);
+  if (jogo.procurador.npc) jogo.timer = setTimeout(timerSeguro(() => buscaNpcEsconde(jogo)), 4000);
   else agendarBuscaEsconde(jogo);
 }
 function agendarBuscaEsconde(jogo) {
@@ -11731,7 +11736,7 @@ async function buscarEsconde(jogo, numero) {
     }
     return;
   }
-  if (jogo.procurador.npc) jogo.timer = setTimeout(() => buscaNpcEsconde(jogo), 4000);
+  if (jogo.procurador.npc) jogo.timer = setTimeout(timerSeguro(() => buscaNpcEsconde(jogo)), 4000);
   else agendarBuscaEsconde(jogo);
   } finally { jogo.resolvendo = false; }
 }
@@ -11757,8 +11762,7 @@ async function encerrarR6(jogo, vencedores, motivo) {
   const premio = reais.length ? Math.floor(5000 / reais.length) : 0;
   for (const v of reais) {
     const registro = jogadorRpg(RPG, v.id);
-    registro.moedas = (registro.moedas || 0) + premio;
-    registro.xp = (registro.xp || 0) + 100;
+    aplicarPremioJogoDia(registro, 'round6', premio, 100, 5);
     salvarRpgAgora();
   }
   await enviarR6(jogo, `${motivo}\n🏆 Vencedor(es): *${vencedores.map(nomeJogadorAmong).join(', ')}*${premio ? `\n💰 Prêmio: *${formatarMoedas(premio)}* cada + 100 XP` : ''}\n\nOutra edição? #round6`,
@@ -11781,7 +11785,7 @@ async function faseBatatinhaR6(jogo) {
   for (const jog of vivos.filter((j) => j.npc && !j.livre)) {
     jogo.escolhas.set(jog.id, Math.random() < 0.65 ? 'correr' : 'parar');
   }
-  jogo.timer = setTimeout(() => resolverBatatinhaR6(jogo), 20000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverBatatinhaR6(jogo)), 20000);
 }
 async function resolverBatatinhaR6(jogo) {
   if (round6PorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'batatinha') return;
@@ -11822,10 +11826,10 @@ async function resolverBatatinhaR6(jogo) {
       return;
     }
     jogo.fileira = 0;
-    jogo.timer = setTimeout(() => fasePonteR6(jogo), 5000);
+    jogo.timer = setTimeout(timerSeguro(() => fasePonteR6(jogo)), 5000);
     return;
   }
-  jogo.timer = setTimeout(() => faseBatatinhaR6(jogo), 5000);
+  jogo.timer = setTimeout(timerSeguro(() => faseBatatinhaR6(jogo)), 5000);
 }
 async function fasePonteR6(jogo) {
   jogo.fase = 'ponte';
@@ -11843,7 +11847,7 @@ async function fasePonteR6(jogo) {
   for (const jog of vivos.filter((j) => j.npc)) {
     jogo.escolhas.set(jog.id, Math.random() < 0.5 ? 'esquerda' : 'direita');
   }
-  jogo.timer = setTimeout(() => resolverPonteR6(jogo), 25000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverPonteR6(jogo)), 25000);
 }
 async function resolverPonteR6(jogo) {
   if (round6PorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'ponte') return;
@@ -11865,10 +11869,10 @@ async function resolverPonteR6(jogo) {
     return;
   }
   if (jogo.fileira >= 5) {
-    jogo.timer = setTimeout(() => faseBolinhasR6(jogo), 5000);
+    jogo.timer = setTimeout(timerSeguro(() => faseBolinhasR6(jogo)), 5000);
     return;
   }
-  jogo.timer = setTimeout(() => fasePonteR6(jogo), 5000);
+  jogo.timer = setTimeout(timerSeguro(() => fasePonteR6(jogo)), 5000);
 }
 async function faseBolinhasR6(jogo) {
   jogo.fase = 'bolinhas';
@@ -11884,7 +11888,7 @@ async function faseBolinhasR6(jogo) {
   for (const jog of vivos.filter((j) => j.npc)) {
     jogo.escolhas.set(jog.id, Math.random() < 0.5 ? 'par' : 'impar');
   }
-  jogo.timer = setTimeout(() => resolverBolinhasR6(jogo), 25000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverBolinhasR6(jogo)), 25000);
 }
 async function resolverBolinhasR6(jogo) {
   if (round6PorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'bolinhas') return;
@@ -11918,7 +11922,7 @@ async function iniciarRound6(jogo) {
   await enviarR6(jogo, `${skin.emoji} *ROUND 6 COMEÇOU!* ${jogo.jogadores.length} jogadores, 3 jogos, um pote de *5.000 moedas*.\n${jogo.jogadores.map((j) => `• ${nomeJogadorAmong(j)}`).join('\n')}\n\nBoa sorte. Vocês vão precisar. 🦑`,
     jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
   jogo.rodadaBatatinha = 0;
-  jogo.timer = setTimeout(() => faseBatatinhaR6(jogo), 4000);
+  jogo.timer = setTimeout(timerSeguro(() => faseBatatinhaR6(jogo)), 4000);
 }
 
 // --- Palavra Encadeada ---
@@ -11948,8 +11952,7 @@ async function turnoEncadeada(jogo) {
     let premioTxt = '';
     if (vencedor && !vencedor.npc) {
       const registro = jogadorRpg(RPG, vencedor.id);
-      registro.moedas = (registro.moedas || 0) + 2000;
-      registro.xp = (registro.xp || 0) + 60;
+      aplicarPremioJogoDia(registro, 'encadeada', 2000, 60, 5);
       salvarRpgAgora();
       premioTxt = '\n💰 Prêmio: *2.000 moedas* + 60 XP';
     }
@@ -12237,7 +12240,7 @@ async function iniciarEspiao(jogo) {
         : `📍 O lugar secreto é: *${jogo.lugar.nome}*\nDescobre quem é o espião sem entregar o lugar nas respostas!`,
     }).catch(() => {});
   }
-  jogo.timer = setTimeout(() => proximaPerguntaEspiao(jogo), 5000);
+  jogo.timer = setTimeout(timerSeguro(() => proximaPerguntaEspiao(jogo)), 5000);
 }
 const PERGUNTAS_NPC_ESPIAO = [
   'Você vem aqui com frequência?', 'O que você tá vestindo pra esse lugar?',
@@ -12350,7 +12353,7 @@ async function registrarPerguntaEspiao(jogo, autor, textoPergunta) {
   jogo.fatoUsado = false;
   jogo.filaRespostas = jogo.jogadores.filter((j) => j !== autor);
   await enviarEsp(jogo, `❓ *Pergunta ${jogo.turnoPergunta + 1}/${Math.min(jogo.ordem.length, jogo.maxPerguntas || 3)}*\n💬 ${nomeJogadorAmong(autor)} pergunta pra todo mundo: "${textoPergunta}"\n\nAgora cada um responde na sua vez! 👀`, autor.npc ? [] : [autor.id]);
-  jogo.timer = setTimeout(() => proximaRespostaEspiao(jogo), 2500);
+  jogo.timer = setTimeout(timerSeguro(() => proximaRespostaEspiao(jogo)), 2500);
 }
 async function proximaRespostaEspiao(jogo) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
@@ -12360,7 +12363,7 @@ async function proximaRespostaEspiao(jogo) {
     if (await talvezChutarEspiaoNpc(jogo)) return;
     jogo.turnoPergunta++;
     jogo.aguardando = null;
-    jogo.timer = setTimeout(() => proximaPerguntaEspiao(jogo), 3000);
+    jogo.timer = setTimeout(timerSeguro(() => proximaPerguntaEspiao(jogo)), 3000);
     return;
   }
   jogo.aguardando = proximo;
@@ -12393,7 +12396,7 @@ async function registrarRespostaEspiao(jogo, autor, textoResposta) {
   } else {
     avaliarRespostaEspiao(jogo, autor, textoResposta);
   }
-  jogo.timer = setTimeout(() => proximaRespostaEspiao(jogo), 2000);
+  jogo.timer = setTimeout(timerSeguro(() => proximaRespostaEspiao(jogo)), 2000);
 }
 async function faseVotacaoEspiao(jogo) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'perguntas') return;
@@ -12421,7 +12424,7 @@ async function faseVotacaoEspiao(jogo) {
     }
     jogo.votos.set(jog.id, alvo.id);
   }
-  jogo.timer = setTimeout(() => apurarEspiao(jogo), 60000);
+  jogo.timer = setTimeout(timerSeguro(() => apurarEspiao(jogo)), 60000);
 }
 async function apurarEspiao(jogo) {
   if (espiaoPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'votacao') return;
@@ -12440,8 +12443,7 @@ async function apurarEspiao(jogo) {
     const premio = inocentes.length ? Math.floor(3000 / inocentes.length) : 0;
     for (const v of inocentes) {
       const registro = jogadorRpg(RPG, v.id);
-      registro.moedas = (registro.moedas || 0) + premio;
-      registro.xp = (registro.xp || 0) + 60;
+      aplicarPremioJogoDia(registro, 'espiao', premio, 60, 5);
       salvarRpgAgora();
     }
     await enviarEsp(jogo, `🎉 *ESPIÃO DESCOBERTO!* Era ${nomeJogadorAmong(jogo.espiao)}! O lugar era *${jogo.lugar.nome}*.\n${premio ? `💰 Inocentes dividem *${formatarMoedas(premio)}* cada + 60 XP` : ''}\n\nOutra partida? #espiao`,
@@ -12450,8 +12452,7 @@ async function apurarEspiao(jogo) {
     let premioTxt = '';
     if (!jogo.espiao.npc) {
       const registro = jogadorRpg(RPG, jogo.espiao.id);
-      registro.moedas = (registro.moedas || 0) + 3000;
-      registro.xp = (registro.xp || 0) + 80;
+      aplicarPremioJogoDia(registro, 'espiao', 3000, 80, 5);
       salvarRpgAgora();
       premioTxt = '\n💰 Prêmio do espião: *3.000 moedas* + 80 XP';
     }
@@ -12515,7 +12516,7 @@ async function ondaZumbi(jogo) {
     '*#zumbi curar* — recupera a base um pouco e atira fraco',
   ].join('\n'), jogo.jogadores.filter((j) => !j.npc).map((j) => j.id));
   escolherAcoesNpcZumbi(jogo);
-  jogo.timer = setTimeout(() => resolverOndaZumbi(jogo), 30000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverOndaZumbi(jogo)), 30000);
 }
 async function resolverOndaZumbi(jogo) {
   if (zumbiPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'escolhendo') return;
@@ -12568,8 +12569,7 @@ async function resolverOndaZumbi(jogo) {
     const premio = reais.length ? Math.floor(4000 / reais.length) : 0;
     for (const v of reais) {
       const registro = jogadorRpg(RPG, v.id);
-      registro.moedas = (registro.moedas || 0) + premio;
-      registro.xp = (registro.xp || 0) + 100;
+      aplicarPremioJogoDia(registro, 'zumbi', premio, 100, 5);
       salvarRpgAgora();
     }
     await enviarZum(jogo, `🏆 *VOCÊS SOBREVIVERAM ÀS 10 ONDAS!* A base aguentou com ❤️ ${jogo.baseHp}/100.${premio ? `\n💰 Prêmio: *${formatarMoedas(premio)}* cada + 100 XP` : ''}\n\nOutra defesa? #zumbi`,
@@ -12669,7 +12669,7 @@ async function etapaPoker(jogo) {
   for (const jog of ativos.filter((j) => j.npc)) {
     jogo.decisoes.set(jog.id, Math.random() < 0.72 ? 'pagar' : 'correr');
   }
-  jogo.timer = setTimeout(() => resolverEtapaPoker(jogo), 45000);
+  jogo.timer = setTimeout(timerSeguro(() => resolverEtapaPoker(jogo)), 45000);
 }
 async function resolverEtapaPoker(jogo) {
   if (pokerPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'apostando') return;
@@ -12829,7 +12829,7 @@ async function rodadaEmoji(jogo) {
     if (emojiPorChat.get(jogo.chatId) !== jogo || jogo.fase !== 'esperando') return;
     jogo.fase = 'resolvendo';
     await jogo.sock.sendMessage(jogo.chatId, { text: `⏰ Tempo esgotado! Era *${jogo.atual.respostas[0]}*.` }).catch(() => {});
-    jogo.timer = setTimeout(() => rodadaEmoji(jogo), 4000);
+    jogo.timer = setTimeout(timerSeguro(() => rodadaEmoji(jogo)), 4000);
   }, 45000);
 }
 
@@ -12891,6 +12891,7 @@ async function encerrarLeilao(jogo) {
   if (leilaoPorChat.get(jogo.chatId) !== jogo) return;
   if (jogo.rodadaAtual >= jogo.totalRodadas) {
     leilaoPorChat.delete(jogo.chatId);
+    limparSessaoLeilao(jogo.chatId);
     await jogo.sock.sendMessage(jogo.chatId, {
       text: `🔨🏁 *FIM DO LEILÃO!* Foram as *${jogo.totalRodadas} rodadas* de hoje — o próximo leilão neste grupo é daqui a *7 dias*. Vê o catálogo de exclusivos com #leilao itens`,
     }).catch(() => {});
@@ -12898,6 +12899,7 @@ async function encerrarLeilao(jogo) {
   }
   jogo.rodadaAtual += 1;
   prepararRodadaLeilao(jogo);
+  persistirSessaoLeilao(jogo);
   agendarFimLeilao(jogo, 60000);
   await jogo.sock.sendMessage(jogo.chatId, { text: textoRodadaLeilao(jogo) }).catch(() => {});
 }
@@ -12956,7 +12958,17 @@ async function resolverRodadaLeilao(jogo) {
 }
 function agendarFimLeilao(jogo, ms) {
   if (jogo.timer) clearTimeout(jogo.timer);
-  jogo.timer = setTimeout(() => encerrarLeilao(jogo), ms);
+  jogo.timer = setTimeout(timerSeguro(() => encerrarLeilao(jogo)), ms);
+}
+function persistirSessaoLeilao(jogo) {
+  try {
+    if (!CONFIG.leilaoSessaoPorChat) CONFIG.leilaoSessaoPorChat = {};
+    CONFIG.leilaoSessaoPorChat[jogo.chatId] = { rodadaAtual: jogo.rodadaAtual, totalRodadas: jogo.totalRodadas, itensUsados: jogo.itensUsados, itemId: jogo.item?.id || null, lanceAtual: jogo.lanceAtual, vencedor: jogo.vencedor, iniciadoEm: jogo.iniciadoEm || Date.now() };
+    salvarConfig();
+  } catch {}
+}
+function limparSessaoLeilao(chatId) {
+  try { if (CONFIG.leilaoSessaoPorChat?.[chatId]) { delete CONFIG.leilaoSessaoPorChat[chatId]; salvarConfig(); } } catch {}
 }
 
 // --- Fazendinha ---
@@ -12998,7 +13010,7 @@ function textoFazenda(eu) {
 const duplasAnomalia = new Map();
 const CAMINHO_MERCADO_ANOMALIA = path.join(__dirname, 'mercado-anomalia.json');
 let mercadoAnomalia = [];
-function carregarMercadoAnomalia() { try { const d = JSON.parse(fs.readFileSync(CAMINHO_MERCADO_ANOMALIA, 'utf8')); if (Array.isArray(d)) mercadoAnomalia = d; } catch {} }
+function carregarMercadoAnomalia() { const d = lerJsonSecundario(CAMINHO_MERCADO_ANOMALIA, Array.isArray); if (d) mercadoAnomalia = d; }
 function salvarMercadoAnomalia() {
   // Save atomico tmp+rename: crash no meio nao corrompe o mercado.
   try {
@@ -16931,11 +16943,10 @@ function fazerBackupAutomatico() {
   try {
     const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     const dir = path.join(__dirname, 'backups', hoje);
-    if (fs.existsSync(path.join(dir, 'config.json'))) return;
     fs.mkdirSync(dir, { recursive: true });
-    for (const arq of ['config.json', 'rpg.json', 'waifus.json', 'waifus-estado.json']) {
+    for (const arq of ['config.json', 'rpg.json', 'waifus.json', 'waifus-estado.json', 'exclusivos-anomalia.json', 'mercado-anomalia.json', 'pendentes.json', 'choices.json', 'memoria-pessoas.json', 'nomes.json', 'presentes-sants.json', 'historico-ia.json']) {
       const origem = path.join(__dirname, arq);
-      if (fs.existsSync(origem)) fs.copyFileSync(origem, path.join(dir, arq));
+      try { JSON.parse(fs.readFileSync(origem, 'utf8')); fs.copyFileSync(origem, path.join(dir, arq)); } catch {}
     }
     const dias = fs.readdirSync(path.join(__dirname, 'backups')).sort();
     while (dias.length > 7) fs.rmSync(path.join(__dirname, 'backups', dias.shift()), { recursive: true, force: true });
@@ -17126,12 +17137,12 @@ process.on('unhandledRejection', (erro) => registrarCrash('unhandledRejection', 
 // antes de sair, em vez de morrer no meio e perder o que estava so na
 // memoria (saves throttled de ate 10s).
 let encerrandoSants = false;
-for (const sinal of ['SIGTERM']) { // SIGINT (Ctrl+C) fica livre: parar na mao tem que parar
+for (const sinal of ['SIGTERM', 'SIGINT']) {
   process.on(sinal, () => {
-    if (encerrandoSants) return;
+    if (encerrandoSants) { process.exit(0); return; }
     encerrandoSants = true;
     console.log(`Recebi ${sinal} — salvando e saindo...`);
-    try { salvarConfig(); salvarRpgAgora(); salvarChoicesAtivos(); } catch {}
+    for (const salvar of [salvarConfig, salvarRpgAgora, salvarChoicesAtivos, salvarPendentes, salvarExclusivosAnomalia, salvarMercadoAnomalia, salvarWaifus, salvarEstadoWaifus, salvarMemoriaPessoas, salvarPresentesSants, salvarNomesAgora, salvarHistoricoIA]) { try { salvar(); } catch {} }
     setTimeout(() => process.exit(0), 300);
   });
 }
@@ -17625,13 +17636,14 @@ const nomesRecentes = new Map();
 const nomesPorJid = new Map();
 // Nomes aprendidos das mensagens (pushName) persistidos: sem isso o
 // #atualizar zerava a memória e o #qc voltava a mostrar @número.
-try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'nomes.json'), 'utf8')))) if (k && v) nomesPorJid.set(k, String(v).slice(0, 60)); } catch {}
+for (const [k, v] of Object.entries(lerJsonSecundario(path.join(__dirname, 'nomes.json'), ehObjetoJson) || {})) if (k && v) nomesPorJid.set(k, String(v).slice(0, 60));
 let salvarNomesTimer = null;
+function salvarNomesAgora() { try { escreverJsonAtomico(path.join(__dirname, 'nomes.json'), Object.fromEntries([...nomesPorJid.entries()].slice(-2000))); } catch {} }
 function salvarNomesQc() {
   if (salvarNomesTimer) return;
   salvarNomesTimer = setTimeout(() => {
     salvarNomesTimer = null;
-    try { fs.writeFileSync(path.join(__dirname, 'nomes.json'), JSON.stringify(Object.fromEntries([...nomesPorJid.entries()].slice(-2000)))); } catch {}
+    salvarNomesAgora();
   }, 5000);
 }
 const midiasViewOnce = new Map();
@@ -17641,9 +17653,9 @@ const mensagensGuardadas = new Map();
 // presentes-sants.json. fotoId = id da mensagem da foto (presente por
 // foto não duplica se citarem a mesma foto de novo).
 const presentesSants = [];
-try { const listaP = JSON.parse(fs.readFileSync(path.join(__dirname, 'presentes-sants.json'), 'utf8')); if (Array.isArray(listaP)) for (const p of listaP) if (p && p.presente) presentesSants.push({ jid: String(p.jid || ''), nome: String(p.nome || '').slice(0, 60), presente: String(p.presente).slice(0, 200), data: String(p.data || ''), ...(p.fotoId ? { fotoId: String(p.fotoId).slice(0, 80) } : {}) }); } catch {}
+try { const listaP = lerJsonSecundario(path.join(__dirname, 'presentes-sants.json'), Array.isArray); if (Array.isArray(listaP)) for (const p of listaP) if (p && p.presente) presentesSants.push({ jid: String(p.jid || ''), nome: String(p.nome || '').slice(0, 60), presente: String(p.presente).slice(0, 200), data: String(p.data || ''), ...(p.fotoId ? { fotoId: String(p.fotoId).slice(0, 80) } : {}) }); } catch {}
 function salvarPresentesSants() {
-  try { fs.writeFileSync(path.join(__dirname, 'presentes-sants.json'), JSON.stringify(presentesSants.slice(-100))); } catch {}
+  try { escreverJsonAtomico(path.join(__dirname, 'presentes-sants.json'), presentesSants.slice(-100)); } catch {}
 }
 function textoPresentesSantsIA() {
   if (!presentesSants.length) return '';
@@ -18023,7 +18035,8 @@ async function processarPresenteFoto({
   }, { quoted: msg }).catch(() => {});
   return true;
 }
-try { for (const [k,v] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname,'historico-ia.json'),'utf8')))) if (Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v); } catch {}
+for (const [k,v] of Object.entries(lerJsonSecundario(path.join(__dirname,'historico-ia.json'), ehObjetoJson) || {})) if (v && Date.now()-(v.atualizadoEm||0) < 3*24*60*60*1000) historicoIA.set(k,v);
+function salvarHistoricoIA() { try { escreverJsonAtomico(path.join(__dirname,'historico-ia.json'), Object.fromEntries([...historicoIA].filter(([,v])=>Date.now()-(v.atualizadoEm||0)<3*24*60*60*1000))); } catch {} }
 const ultimoMedidor = new Map();
 const ultimoUsoIA = new Map();
 const ultimoAvisoIASemChave = new Map();
@@ -18178,48 +18191,14 @@ function fundirListasWaifu(listas) {
  *  Duplicadas antigas viram constelação já na leitura (só grava no
  *  próximo claim/carinho — sem mutação, o arquivo fica como estava). */
 function carregarWaifus() {
-  try {
-    const dados = JSON.parse(fs.readFileSync(ARQUIVO_WAIFUS, 'utf8'));
-    if (dados && typeof dados === 'object') {
-      for (const [userId, lista] of Object.entries(dados)) {
-        if (Array.isArray(lista)) colecao.set(userId, fundirListasWaifu([lista]));
-      }
-    }
-  } catch {} // ainda não existe: começa vazia
-}
-
-/** Salva a coleção em waifus.json (escrita atômica via arquivo temporário). */
-function salvarWaifus() {
-  try {
-    const tmp = `${ARQUIVO_WAIFUS}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(colecao), null, 2));
-    fs.renameSync(tmp, ARQUIVO_WAIFUS);
-    return true;
-  } catch { return false; }
-}
-
-// Estado (pity/contadores/carinho/aliases) — arquivo próprio, atômico.
-const estadoWaifus = { usuarios: {} };
-function sanitizarEstadoWaifu(bruto) {
-  const b = bruto && typeof bruto === 'object' ? bruto : {};
-  const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
-  return {
-    pityEpica: Math.min(PITY_EPICA_WAIFU, num(b.pityEpica)),
-    pityLendaria: Math.min(PITY_LENDARIA_WAIFU, num(b.pityLendaria)),
-    rolls: num(b.rolls),
-    claims: num(b.claims),
-    carinhoDia: typeof b.carinhoDia === 'string' ? b.carinhoDia : '',
-    carinhoStreak: num(b.carinhoStreak),
-    aliases: Array.isArray(b.aliases) ? [...new Set(b.aliases.filter((x) => typeof x === 'string'))].slice(0, 12) : [],
-  };
+  const dados = lerJsonSecundario(ARQUIVO_WAIFUS, ehObjetoJson);
+  for (const [userId, lista] of Object.entries(dados || {})) {
+    if (Array.isArray(lista)) colecao.set(userId, fundirListasWaifu([lista]));
+  }
 }
 function carregarEstadoWaifus() {
-  try {
-    const dados = JSON.parse(fs.readFileSync(ARQUIVO_WAIFUS_ESTADO, 'utf8'));
-    if (dados?.usuarios && typeof dados.usuarios === 'object') {
-      for (const [id, bruto] of Object.entries(dados.usuarios)) estadoWaifus.usuarios[id] = sanitizarEstadoWaifu(bruto);
-    }
-  } catch {}
+  const dados = lerJsonSecundario(ARQUIVO_WAIFUS_ESTADO, (d) => ehObjetoJson(d) && ehObjetoJson(d.usuarios));
+  for (const [id, bruto] of Object.entries(dados?.usuarios || {})) estadoWaifus.usuarios[id] = sanitizarEstadoWaifu(bruto);
 }
 function salvarEstadoWaifus() {
   try {
@@ -19381,7 +19360,7 @@ function textoObjetivoVida(vida, { resumoDia = false } = {}) {
 }
 const CAMINHO_MEMORIA_PESSOAS = path.join(__dirname, 'memoria-pessoas.json');
 let MEMORIA_PESSOAS = {};
-try { MEMORIA_PESSOAS = JSON.parse(fs.readFileSync(CAMINHO_MEMORIA_PESSOAS, 'utf8')); } catch {}
+MEMORIA_PESSOAS = lerJsonSecundario(CAMINHO_MEMORIA_PESSOAS, ehObjetoJson) || {};
 function salvarMemoriaPessoas() { try { escreverJsonAtomico(CAMINHO_MEMORIA_PESSOAS, MEMORIA_PESSOAS); } catch {} }
 function aprenderSobrePessoa(jid, nome, textoUsuario) {
   const t = String(textoUsuario || '').trim();
@@ -19903,7 +19882,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       const maisAntiga = [...historicoIA.entries()].sort((a, b) => a[1].atualizadoEm - b[1].atualizadoEm)[0]?.[0];
       if (maisAntiga) historicoIA.delete(maisAntiga);
     }
-    try { fs.writeFileSync(path.join(__dirname,'historico-ia.json'), JSON.stringify(Object.fromEntries([...historicoIA].filter(([,v])=>Date.now()-(v.atualizadoEm||0)<3*24*60*60*1000)))); } catch {}
+    salvarHistoricoIA();
     if (false) {
     }
   } catch (erro) {
@@ -20057,7 +20036,7 @@ async function participantesDoGrupo(sock, chatId) {
 }
 
 function ehAdmin(participantes, userId) {
-  const p = participantes.find((x) => x.id === userId);
+  const p = participantes.find((x) => jidsDoParticipante(x).some((j) => mesmoJid(j, userId)));
   return !!(p && (p.admin === 'admin' || p.admin === 'superadmin'));
 }
 
@@ -20183,7 +20162,7 @@ async function converterParaSticker(buffer) {
         '-y', '-i', tmpIn,
         '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=black@0', '-quality', '60',
         '-vframes', '1', tmpOut,
-      ]);
+      ], { timeout: 30000 });
       return fs.readFileSync(tmpOut);
     } finally {
       try { fs.unlinkSync(tmpIn); } catch {}
@@ -20215,7 +20194,7 @@ async function converterVideoParaSticker(buffer, recortarQuadrado = false) {
           '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
           '-q:v', String(qualidade), '-preset', 'default',
           '-an', '-vsync', '0', tmpOut,
-        ]);
+        ], { timeout: 30000 });
         const out = fs.readFileSync(tmpOut);
         if (out.length <= 500 * 1024) return out;
       } catch {}
@@ -20795,12 +20774,12 @@ async function buscarGifAcao(comando, opcoes = {}) {
       '-crf', '18', '-preset', 'fast',
       '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
       '-an', tmpMp4,
-    ]);
+    ], { timeout: 30000 });
     const video = fs.readFileSync(tmpMp4);
     if (!video.length || video.length > 16 * 1024 * 1024) return null;
     let thumb = null;
     try {
-      await execFileAsync('ffmpeg', ['-y', '-i', tmpMp4, '-vframes', '1', '-q:v', '5', tmpThumb]);
+      await execFileAsync('ffmpeg', ['-y', '-i', tmpMp4, '-vframes', '1', '-q:v', '5', tmpThumb], { timeout: 30000 });
       thumb = fs.readFileSync(tmpThumb);
     } catch {}
     salvarCacheGif(categoria, video, thumb);
@@ -21009,7 +20988,7 @@ async function converterAudioParaOgg(buffer) {
           '-vn', '-map', '0:a:0',
           '-c:a', 'libopus', '-ac', '1', '-ar', '48000',
           '-b:a', `${bitrate}k`, tmpOut,
-        ]);
+        ], { timeout: 30000 });
         const out = fs.readFileSync(tmpOut);
         if (out.length > 0 && out.length <= 1000000) return out;
       } catch {}
@@ -23314,7 +23293,8 @@ async function iniciar() {
       // se tentarem remover o dono/subdona/a Sants, ela coloca de volta.
       if (cfg.antiroubo && author) {
         const idsBotAR = [sock.user?.id, sock.user?.lid].filter(Boolean);
-        const autorProtegido = ehDono(author) || ehSubdono(author)
+        const tipoAutorAR = await motivoProtegido(sock, author);
+        const autorProtegido = tipoAutorAR === 'dono' || tipoAutorAR === 'subdona'
           || idsBotAR.some((idBot) => mesmoJid(author, idBot));
         // Se rebaixarem a própria Sants sem autorização, ela não consegue
         // se promover de volta (o WhatsApp exige admin para isso): avisa
@@ -23335,7 +23315,7 @@ async function iniciar() {
           return;
         }
         if (!autorProtegido && (action === 'promote' || action === 'demote')) {
-          const alvos = participants.map((p) => jidDoParticipante(p)).filter(Boolean);
+          const alvos = participants.map((p) => jidTelefoneDoParticipante(p) || jidDoParticipante(p)).filter(Boolean);
           if (alvos.length) {
             await sock.groupParticipantsUpdate(id, alvos, action === 'promote' ? 'demote' : 'promote').catch(() => {});
             // Quem mexe nos admins sem autorização é rebaixado
@@ -23599,9 +23579,17 @@ async function iniciar() {
     // o diagnóstico ficava limpo). Processa todas; erro numa não
     // derruba as outras nem some sem log.
     for (const msgLote of messages || []) {
-      processarMensagemSants(msgLote).catch((erroLote) => {
+      // Fila por remetente: comandos da mesma pessoa rodam um de cada
+      // vez, na ordem. Sem isso, mandar #transferir/#roubar/#usarbomba
+      // 2x rápido passava nas checagens antes do débito (criava moeda).
+      const chaveFila = String(msgLote.key?.participantAlt || msgLote.key?.participant || msgLote.key?.remoteJidAlt || msgLote.key?.remoteJid || 'sem-remetente');
+      const filas = globalThis.__filasRemetente || (globalThis.__filasRemetente = new Map());
+      const anterior = filas.get(chaveFila) || Promise.resolve();
+      const atual = anterior.catch(() => {}).then(() => processarMensagemSants(msgLote)).catch((erroLote) => {
         console.error('Erro ao processar mensagem:', erroLote?.message || erroLote);
       });
+      filas.set(chaveFila, atual);
+      atual.finally(() => { if (filas.get(chaveFila) === atual) filas.delete(chaveFila); });
     }
   });
 
@@ -23943,7 +23931,7 @@ async function iniciar() {
         }).catch(() => {});
       }
     }
-    const ehAdminOuDono = (participantes) => souDonoOuSub || ehAdmin(participantes, remetente);
+    const ehAdminOuDono = (participantes) => souDonoOuSub || ehAdmin(participantes, remetente) || (remetenteAlt ? ehAdmin(participantes, remetenteAlt) : false);
 
     // ------------------------------------------------------------------
     // Proteção do grupo (antes dos comandos): mutes, blacklist, anti-link,
@@ -24109,6 +24097,7 @@ async function iniciar() {
           || /\b(nos|nos meus|em)\s+(contatos|ctt)\b/.test(tContNorm)
           || /\bo numero\s+\+?\d/.test(tContNorm));
       if (souDonoOuSub && !CONFIG.botDesligado && !pedidoProIrmao && (cmdCont || fraseCont)) {
+        if (ehGrupoMsg) { await sock.sendMessage(chatId, { text: '📇 Contato é coisa de PV — me pede no privado que eu mostro/salvo sem espalhar número. 👻' }, { quoted: msg }).catch(() => {}); return; }
         if (tContNorm.startsWith(`${PREFIXO}contatos`)) {
           const salvos = Object.entries(CONFIG.contatosSalvos || {});
           await sock.sendMessage(chatId, {
@@ -24568,7 +24557,7 @@ async function iniciar() {
             text: `🎉 *${nome}* acertou! Era *${jogoEmoji.atual.respostas[0]}* ${jogoEmoji.atual.emojis} (+500 moedas)`,
             mentions: [remetente],
           }).catch(() => {});
-          jogoEmoji.timer = setTimeout(() => rodadaEmoji(jogoEmoji), 4000);
+          jogoEmoji.timer = setTimeout(timerSeguro(() => rodadaEmoji(jogoEmoji)), 4000);
           return;
         }
       }
@@ -29037,6 +29026,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (itemK.cat === 'Pets' && lojaAnomalia(jogK).pets.length >= limitePetsGuardados(jogK)) { await responder(`📦 Seu armazenamento de pets tá cheio (${limitePetsGuardados(jogK)}/${limitePetsGuardados(jogK)})! Vende um no #mercado pra liberar lugar.${limitePetsGuardados(jogK) < 20 ? '\n🏠 Ou compra a *Casinha Ampliada da Matilha* na #lojaanomalia e cabe 20!' : ''}`); return; }
         const vendK = await jogadorTerceiroUnificado(sock, of.vendedor, remetente, remetenteAlt);
         if (vendK === jogK) { await responder(`🏴‍☠️ É o seu próprio anúncio (número e LID são a mesma pessoa). Pra tirar: #cancelarmercado ${numK}`); return; }
+        if (!mercadoAnomalia.includes(of)) { await responder('🏴‍☠️ Esse anúncio acabou de sair do mercado. Vê os outros no #mercado.'); return; }
+        if ((jogK.moedas || 0) < of.preco) { await responder('🏴‍☠️ Seu saldo mudou e não cobre mais esse anúncio.'); return; }
+        if (lojaAnomalia(jogK)[listaK].includes(itemK.id)) { await responder(`🏴‍☠️ Você já tem *${itemK.nome}*.`); return; }
         const moedasAntesK = jogK.moedas || 0;
         const moedasVendAntesK = vendK.moedas || 0;
         let anuncioRemovidoK = false;
@@ -29048,7 +29040,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (of.copia) { if (!jogK.anomaliaCopias || typeof jogK.anomaliaCopias !== 'object') jogK.anomaliaCopias = {}; jogK.anomaliaCopias[itemK.id] = of.copia; if (!Array.isArray(jogK.titulos)) jogK.titulos = []; if (of.copia === 1) { const titK = `🥇 Primeira Cópia — ${itemK.nome}`; if (!jogK.titulos.includes(titK)) jogK.titulos.push(titK); } }
           if (TITULOS_EXCLUSIVOS_NOVOS[itemK.id]) { if (!Array.isArray(jogK.titulos)) jogK.titulos = []; if (!jogK.titulos.includes(TITULOS_EXCLUSIVOS_NOVOS[itemK.id])) jogK.titulos.push(TITULOS_EXCLUSIVOS_NOVOS[itemK.id]); }
           if (itemK.unico || itemK.limitado) transferirExclusivoAnomalia(itemK.id, of.vendedor, remetente);
-          mercadoAnomalia.splice(numK - 1, 1);
+          mercadoAnomalia.splice(mercadoAnomalia.indexOf(of), 1);
           anuncioRemovidoK = true;
           if (!salvarMercadoAnomalia()) throw new Error('falha ao salvar mercado');
           carimbarRpg(jogK, vendK);
@@ -29073,6 +29065,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // !diagnostico — saúde da bot (só dono/subdona).
       if (comando === 'diagnostico' || comando === 'diagnóstico') {
         if (!souDonoOuSub) { await responder('👻 Só meu mestre e a subdona podem ver o diagnóstico.'); return; }
+        if (ehGrupo(chatId)) { await responder('🩺 Diagnóstico só no PV — ele mostra número/LID e jogos pendentes. 👻'); return; }
         const checar = async (cmd, argsCmd) => {
           try { const { stdout } = await execFileAsync(cmd, argsCmd, { timeout: 15000 }); return String(stdout).split('\n')[0].slice(0, 60); }
           catch { return null; }
@@ -29304,11 +29297,22 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🗑️ Para apagar, responda a mensagem com D.');
           return;
         }
+        const autorEhQuemPediu = mesmoJid(autorCitada, remetente) || (!!remetenteAlt && mesmoJid(autorCitada, remetenteAlt));
+        let podeApagar = souDonoOuSub || autorEhQuemPediu;
+        if (!podeApagar && ehGrupo(chatId)) {
+          const participantesDel = await participantesDoGrupo(sock, chatId);
+          podeApagar = ehAdmin(participantesDel, remetente) || (!!remetenteAlt && ehAdmin(participantesDel, remetenteAlt));
+        }
+        if (podeApagar && !souDonoOuSub && autorCitada && ['dono', 'subdona'].includes(await motivoProtegido(sock, autorCitada))) podeApagar = false;
+        if (!podeApagar) {
+          await responder('🗑️ Só admin, meu mestre/subdona ou o autor da mensagem pode apagar com D.');
+          return;
+        }
         try {
           await sock.sendMessage(chatId, {
             delete: {
               remoteJid: chatId,
-              fromMe: autorCitada === sock.user?.id,
+              fromMe: mesmoJid(autorCitada, sock.user?.id) || mesmoJid(autorCitada, sock.user?.lid),
               id: idCitada,
               ...(autorCitada ? { participant: autorCitada } : {}),
             },
@@ -30300,7 +30304,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'profissao') {
           const id = String(args[0] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-          const profissao = PROFISSOES_RPG[id];
+          const profissao = itemProprio(PROFISSOES_RPG, id);
           if (!profissao) {
             await responder(textoProfissoesRpg());
             return;
@@ -30583,7 +30587,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'comprar') {
           const id = (args[0] || '').toLowerCase();
-          const item = LOJA_RPG[id];
+          const item = itemProprio(LOJA_RPG, id);
           if (item?.dropOnly) { await responder(`🎁 ${item.nome} só cai de DROP na #anomalia — não vende na loja!`); return; }
           if (item?.precoGold) {
             await responder(`🌟 ${item.nome} é da Loja Gold. Use !comprargold ${id} (${item.precoGold} Gold).`);
@@ -31030,7 +31034,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (!eu.raspadinhasDia || eu.raspadinhasDia.dia !== dataHojeAnomalia()) eu.raspadinhasDia = { dia: dataHojeAnomalia(), usados: 0 };
             if (eu.raspadinhasDia.usados >= 10) await responderGold('🎟️ Você já raspou *10 raspadinhas* hoje! Volta amanhã 🎟️');
             else if ((eu.gold || 0) < 2500) await responderGold('🎟️ A raspadinha custa 2.500 Gold.');
-            else { eu.raspadinhasDia.usados++; eu.gold -= 2500; const premio = [0,0,0,1000,2500,5000,10000,30000][Math.floor(Math.random() * 8)]; eu.gold += premio; salvarRpgAgora(); await responderGold(`🎟️ Raspadinha (${eu.raspadinhasDia.usados}/10 hoje): ${premio ? `+${formatarGold(premio)}!` : 'nada dessa vez.'} Saldo: ${formatarGold(eu.gold)}`); }
+            else { eu.raspadinhasDia.usados++; eu.gold -= 2500; const premio = [0,0,0,0,1000,2500,5000,10000][Math.floor(Math.random() * 8)]; eu.gold += premio; salvarRpgAgora(); await responderGold(`🎟️ Raspadinha (${eu.raspadinhasDia.usados}/10 hoje): ${premio ? `+${formatarGold(premio)}!` : 'nada dessa vez.'} Saldo: ${formatarGold(eu.gold)}`); }
           } else if (comando === 'roletadasorte' || comando === 'vingancagold' || comando === 'enviarcachaca') {
             if (!alvoGold || alvoGold === remetente || alvoGold === remetenteAlt) await responderGold(`🎡 Use: ${PREFIXO}${comando} @pessoa`);
             else {
@@ -31479,7 +31483,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const f = eu.fazenda;
           if (argJ === 'plantar') {
             const culturaId = String(args[1] || '').toLowerCase();
-            const cultura = CULTURAS_FAZENDA[culturaId];
+            const cultura = itemProprio(CULTURAS_FAZENDA, culturaId);
             if (!cultura) {
               await responder(`🌱 Planta o quê? Opções: ${Object.keys(CULTURAS_FAZENDA).join(', ')}\nExemplo: *#fazenda plantar tomate*`);
               return;
@@ -31547,6 +31551,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (!CONFIG.leilaoUltimoPorChat) CONFIG.leilaoUltimoPorChat = {};
             const tinhaCooldown = (CONFIG.leilaoUltimoPorChat[chatId] || 0) > Date.now() - LEILAO_INTERVALO_MS;
             delete CONFIG.leilaoUltimoPorChat[chatId];
+            if (!leilaoPorChat.has(chatId)) limparSessaoLeilao(chatId);
             const salvouReset = salvarConfig();
             const rolando = leilaoPorChat.has(chatId);
             await responder(`🔨✨ Pronto, ${souDono ? 'mestre' : 'mãe'}! Cooldown do leilão ${tinhaCooldown ? 'resetado' : 'já tava liberado'} neste grupo.${rolando ? ' O leilão que tá rolando continua até o fim — quando acabar, já dá pra abrir outro na hora.' : ' Já pode abrir com *#leilao*.'}${salvouReset ? '' : '\n⚠️ Não consegui salvar no disco agora, mas vale enquanto eu tiver ligada.'}`);
@@ -31582,6 +31587,21 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             let jogo = leilaoPorChat.get(chatId);
             if (!jogo) {
+              const sessaoSalva = CONFIG.leilaoSessaoPorChat?.[chatId];
+              const itemSalvo = sessaoSalva && Date.now() - (sessaoSalva.iniciadoEm || 0) < 24 * 60 * 60 * 1000
+                ? [...ITENS_LEILAO, ...LOJA_ANOMALIA].find((i) => i.id === sessaoSalva.itemId) : null;
+              if (itemSalvo) {
+                jogo = { chatId, sock, item: itemSalvo, lanceAtual: sessaoSalva.lanceAtual || Math.floor(itemSalvo.preco * 0.1), vencedor: sessaoSalva.vencedor || null, timer: null, rodadaAtual: sessaoSalva.rodadaAtual || 1, totalRodadas: sessaoSalva.totalRodadas || LEILAO_RODADAS, itensUsados: sessaoSalva.itensUsados || [itemSalvo.id], fase: 'aberto', iniciadoEm: sessaoSalva.iniciadoEm };
+                leilaoPorChat.set(chatId, jogo);
+                agendarFimLeilao(jogo, 60000);
+                await responder(`🔨♻️ Retomei o leilão que tava rolando (rodada ${jogo.rodadaAtual}/${jogo.totalRodadas}) — o reinício não queimou a sessão!\n\n${textoRodadaLeilao(jogo)}`);
+                return;
+              }
+              if (sessaoSalva) {
+                const nadaResolvido = (sessaoSalva.rodadaAtual || 1) <= 1;
+                limparSessaoLeilao(chatId);
+                if (nadaResolvido && CONFIG.leilaoUltimoPorChat) { delete CONFIG.leilaoUltimoPorChat[chatId]; salvarConfig(); }
+              }
               // Leilao: sessao de 5 rodadas a cada 7 dias em cada grupo.
               if (!CONFIG.leilaoUltimoPorChat) CONFIG.leilaoUltimoPorChat = {};
               const ultimoLeilao = CONFIG.leilaoUltimoPorChat[chatId] || 0;
@@ -31596,10 +31616,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               jogo = {
                 chatId, sock, item: null, lanceAtual: 0, vencedor: null,
                 timer: null, rodadaAtual: 1, totalRodadas: LEILAO_RODADAS,
-                itensUsados: [], fase: 'aberto',
+                itensUsados: [], fase: 'aberto', iniciadoEm: Date.now(),
               };
               prepararRodadaLeilao(jogo);
               leilaoPorChat.set(chatId, jogo);
+              persistirSessaoLeilao(jogo);
               agendarFimLeilao(jogo, 60000);
               await responder(`🔨✨ Começou o leilão da semana: *${LEILAO_RODADAS} rodadas*, um item por rodada!\n\n${textoRodadaLeilao(jogo)}`);
               return;
@@ -31616,6 +31637,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if ((eu.moedas || 0) < lance) { await responder(`🔨 Você tem ${formatarMoedas(eu.moedas || 0)} e tentou dar lance de ${formatarMoedas(lance)}.`); return; }
             jogo.lanceAtual = lance;
             jogo.vencedor = { id: remetente, ids: [remetente, remetenteAlt].filter(Boolean), nome: meuNome, npc: false, haru: false };
+            persistirSessaoLeilao(jogo);
             agendarFimLeilao(jogo, 25000);
             await responder(`🔨 *${meuNome}* deu lance de *${formatarMoedas(lance)}* na rodada ${jogo.rodadaAtual}/${jogo.totalRodadas}! Alguém cobre? (25s)`);
             return;
@@ -31742,8 +31764,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               (jogo.timersNpc || []).forEach(clearTimeout);
               if (chute && chute === lugarNorm) {
                 const registro = jogadorRpg(RPG, euJog.id);
-                registro.moedas = (registro.moedas || 0) + 3000;
-                registro.xp = (registro.xp || 0) + 80;
+                aplicarPremioJogoDia(registro, 'espiao', 3000, 80, 5);
                 salvarRpgAgora();
                 await responder(`🕵️🎉 *O ESPIÃO ACERTOU O LUGAR!* Era *${jogo.lugar.nome}* mesmo!\n💰 Prêmio: *3.000 moedas* + 80 XP\n\nOutra partida? #espiao`);
               } else {
@@ -31751,8 +31772,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 const premio = inocentes.length ? Math.floor(3000 / inocentes.length) : 0;
                 for (const v of inocentes) {
                   const registro = jogadorRpg(RPG, v.id);
-                  registro.moedas = (registro.moedas || 0) + premio;
-                  registro.xp = (registro.xp || 0) + 60;
+                  aplicarPremioJogoDia(registro, 'espiao', premio, 60, 5);
                   salvarRpgAgora();
                 }
                 await responder(`🕵️💥 *O ESPIÃO CHUTOU ERRADO!* O lugar era *${jogo.lugar.nome}*.\n${premio ? `💰 Inocentes dividem *${formatarMoedas(premio)}* cada + 60 XP` : ''}\n\nOutra partida? #espiao`);
@@ -33904,7 +33924,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'presente') {
           const chave = String(args[0] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-          const presente = PRESENTES_CASAL[chave];
+          const presente = itemProprio(PRESENTES_CASAL, chave);
           if (!presente) {
             await responder(textoLojaPresentesCasal());
             return;
@@ -35373,8 +35393,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
 
-      // !roleta — sorteia um membro do grupo.
-      if (comando === 'roleta') {
+      // !roletamembro — sorteia um membro do grupo.
+      if (comando === 'roletamembro') {
         if (!brincadeirasAtivas(chatId)) {
           await responder('🎲 As brincadeiras estão desativadas neste grupo. Um admin pode ativar com !brincadeiras on.');
           return;
@@ -36166,6 +36186,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'rebaixar' || comando === 'demote' || comando === 'sermembro' || comando === 'sermbro') {
         if (!(await exigeAdminGrupo())) return;
         const alvo = extrairAlvo(msg, partes) || (comando === 'sermembro' || comando === 'sermbro' ? remetente : null);
+        if (alvo && !souDonoOuSub && (['dono', 'subdona'].includes(await motivoProtegido(sock, alvo)) || mesmoJid(alvo, sock.user?.id) || mesmoJid(alvo, sock.user?.lid))) { await responder('🛡️ Não rebaixo meu mestre, a subdona nem eu mesma. 👻', { mentions: [alvo] }); return; }
         if (alvo && ehDonoDoGrupo(chatId, alvo) && !souDono) { await responder(fraseDonoGrupo(chatId), { mentions: [alvo] }); return; }
         if (!alvo) {
           await responder('🛡️ Use: !rebaixar @pessoa');
@@ -36185,7 +36206,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (!(await exigeAdminGrupo())) return;
         try {
           const codigo = await sock.groupInviteCode(chatId);
-          await responder(`🔗 Link do grupo:\nhttps://chat.whatsapp.com/${codigo}`);
+          await sock.sendMessage(remetenteAlt || remetente, { text: `🔗 Link do grupo:\nhttps://chat.whatsapp.com/${codigo}` });
+          await responder('🔗 Mandei o link do grupo no seu PV! 👻');
         } catch {
           await responder('⚠️ Não consegui gerar o link do grupo.');
         }
@@ -39724,16 +39746,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const sorteio = CONFIG.sorteio;
         if (!sorteio) { await responder('🎁 Não tem sorteio aberto agora.'); return; }
         if (comando === 'participar') {
-          if (!sorteio.participantes.includes(remetente)) sorteio.participantes.push(remetente);
+          const jaEntrou = sorteio.participantes.some((pp) => pp === remetente || (remetenteAlt && pp === remetenteAlt) || chavePessoaRpg(pp) === chavePessoaRpg(remetente) || (remetenteAlt && chavePessoaRpg(pp) === chavePessoaRpg(remetenteAlt)));
+          if (!jaEntrou) sorteio.participantes.push(remetente);
           salvarConfig();
           await responder(`🎁 Você entrou no sorteio! (${sorteio.participantes.length} participantes)`);
           return;
         }
         if (!souDonoOuSub) { await responder('🎁 Só dono/subdona sorteia.'); return; }
         if (!sorteio.participantes.length) { await responder('🎁 Ninguém participou ainda.'); return; }
-        const ganhador = sorteio.participantes[Math.floor(Math.random() * sorteio.participantes.length)];
-        const j = jogadorRpg(RPG, ganhador); j.gold = (j.gold || 0) + sorteio.premio;
-        const premio = sorteio.premio; CONFIG.sorteio = null; salvarConfig(); salvarRpgAgora();
+        const participantesUnicos = [...new Map(sorteio.participantes.map((pp) => [chavePessoaRpg(pp), pp])).values()];
+        const ganhador = participantesUnicos[Math.floor(Math.random() * participantesUnicos.length)];
+        const premio = sorteio.premio; CONFIG.sorteio = null; salvarConfig();
+        const j = jogadorRpg(RPG, ganhador); j.gold = (j.gold || 0) + premio; salvarRpgAgora();
         await responder(`🎉 *GANHADOR DO SORTEIO!*\n\n🏆 @${ganhador.split('@')[0]} ganhou ${premio} Gold!`, { mentions: [ganhador] });
         return;
       }
@@ -39762,7 +39786,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         else await responder(textoCard, { mentions: [alvo] });
         return;
       }
-      if (comando === '67' || comando === 'aura' || comando === 'farmoura') {
+      if (comando === '67' || comando === 'farmoura') {
         const alvo = extrairAlvo(msg, partes) || remetente;
         const quem = alvo === remetente && souDono ? 'mestre' : `@${alvo.split('@')[0]}`;
         if (comando === '67') { await responder(`SIX SEVENNN 6️⃣7️⃣ ${quem} 👻`, { mentions: [alvo] }); return; }
@@ -39804,6 +39828,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // !addsticker — salva a figurinha respondida na pasta stickers/.
       if (comando === 'addsticker') {
+        if (!souDonoOuSub) { await responder('🏷️ Só meu mestre e a subdona salvam figurinha no meu pack. 👻'); return; }
         const citada = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
         const stickerCitada = citada?.stickerMessage;
         const stickerDireta = msg.message?.stickerMessage;
@@ -39836,6 +39861,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('👑 Só o dono pode fazer backup.');
           return;
         }
+        if (ehGrupo(chatId)) { await responder('📦 Backup só no meu PV, mestre — config não se posta em grupo. 👻'); return; }
         try {
           const resumo =
             `📦 *Backup do Sants Bot*\n\n` +
@@ -40400,8 +40426,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // !dono — quadro imponente com o dono e as subdonas do bot.
       if (comando === 'dono') {
         await responder(
-          textoDono(CONFIG.dono, CONFIG.subdonos, CONFIG.donoExtras, PREFIXO),
-          { mentions: [CONFIG.dono, ...(CONFIG.donoExtras || []), ...CONFIG.subdonos].filter(Boolean) },
+          souDonoOuSub ? textoDono(CONFIG.dono, CONFIG.subdonos, CONFIG.donoExtras, PREFIXO)
+            : '👑 A Sants pertence ao meu mestre, com a subdona do lado dele. Os números deles eu não espalho. 👻',
+          souDonoOuSub ? { mentions: [CONFIG.dono, ...(CONFIG.donoExtras || []), ...CONFIG.subdonos].filter(Boolean) } : {},
         );
         return;
       }
@@ -40441,11 +40468,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('👑 Use: !deldono @pessoa  (ou !deldono <número com DDD>)');
           return;
         }
-        if (alvo === CONFIG.dono) {
+        if (mesmoJid(alvo, CONFIG.dono) || mesmoJid(alvo, CONFIG.donoLid)) {
           await responder('👑 Esse é o dono principal — para trocar ele, use !setdono @pessoa');
           return;
         }
-        CONFIG.donoExtras = (CONFIG.donoExtras || []).filter((d) => d !== alvo);
+        const pnAlvoDono = String(alvo).endsWith('@s.whatsapp.net') ? alvo : await pnDeJid(sock, alvo).catch(() => null);
+        const extrasRestantes = [];
+        for (const d of (CONFIG.donoExtras || [])) {
+          const ehAlvoDono = mesmoJid(d, alvo) || (!!pnAlvoDono && (mesmoJid(d, pnAlvoDono) || mesmoJid(await pnDeJid(sock, d).catch(() => null), pnAlvoDono)));
+          if (!ehAlvoDono) extrasRestantes.push(d);
+        }
+        CONFIG.donoExtras = extrasRestantes;
         salvarConfig();
         await responder(`👑 @${alvo.split('@')[0]} não é mais dono do bot.`, { mentions: [alvo] });
         return;
@@ -40469,7 +40502,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('👑 Use: !setdono @pessoa  (ou responda a mensagem dela com !setdono)');
           return;
         }
-        CONFIG.dono = alvo;
+        const pnNovoDono = String(alvo).endsWith('@s.whatsapp.net') ? alvo : await pnDeJid(sock, alvo).catch(() => null);
+        CONFIG.dono = pnNovoDono || alvo;
+        CONFIG.donoLid = String(alvo).endsWith('@lid') ? alvo : null;
+        CONFIG.donoExtras = [];
         salvarConfig();
         await responder(`👑 O dono do bot agora é @${alvo.split('@')[0]}!`, { mentions: [alvo] });
         return;
@@ -40509,7 +40545,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('👑 Use: !delsubdono @pessoa');
           return;
         }
-        CONFIG.subdonos = CONFIG.subdonos.filter((s) => s !== alvo);
+        const pnAlvoSub = String(alvo).endsWith('@s.whatsapp.net') ? alvo : await pnDeJid(sock, alvo).catch(() => null);
+        const ehAlvoSub = async (j) => mesmoJid(j, alvo) || (!!pnAlvoSub && (mesmoJid(j, pnAlvoSub) || mesmoJid(await pnDeJid(sock, j).catch(() => null), pnAlvoSub)));
+        const subsRestantes = [];
+        for (const s of CONFIG.subdonos) if (!(await ehAlvoSub(s))) subsRestantes.push(s);
+        CONFIG.subdonos = subsRestantes;
+        const lidsRestantes = [];
+        for (const s of (CONFIG.subdonosLid || [])) if (!(await ehAlvoSub(s))) lidsRestantes.push(s);
+        CONFIG.subdonosLid = lidsRestantes;
         salvarConfig();
         await responder(`🤝 @${alvo.split('@')[0]} não é mais subdona do bot.`, { mentions: [alvo] });
         return;
@@ -40517,10 +40560,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // !subdonos — lista as subdonas do bot.
       if (comando === 'subdonos') {
-        const lista = CONFIG.subdonos.length
-          ? CONFIG.subdonos.map((s, i) => `${i + 1}. @${s.split('@')[0]}`).join('\n')
-          : 'Nenhuma subdona ainda. O dono adiciona com !addsubdono @pessoa';
-        await responder(`🤝 *Subdonas do Sants Bot:*\n\n${lista}`, { mentions: CONFIG.subdonos });
+        const lista = !souDonoOuSub
+          ? 'A subdona existe e manda aqui com o mestre — o número dela eu não espalho. 👻'
+          : CONFIG.subdonos.length
+            ? CONFIG.subdonos.map((s, i) => `${i + 1}. @${s.split('@')[0]}`).join('\n')
+            : 'Nenhuma subdona ainda. O dono adiciona com !addsubdono @pessoa';
+        await responder(`🤝 *Subdonas do Sants Bot:*\n\n${lista}`, { mentions: souDonoOuSub ? CONFIG.subdonos : [] });
         return;
       }
 

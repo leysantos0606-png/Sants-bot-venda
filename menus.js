@@ -1449,7 +1449,7 @@ export function textoMenuBrincadeiras(dono, prefixo = '!') {
       '┃ ⌁ !rankjkp',
       '┃   ↳ Ranking do Jokenpô',
       '┃',
-      '┃ ⌁ !roleta',
+      '┃ ⌁ !roletamembro',
       '┃   ↳ Sorteia um membro do grupo',
       '┃',
       '┃ ⌁ !moeda',
