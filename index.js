@@ -18196,6 +18196,7 @@ function carregarWaifus() {
     if (Array.isArray(lista)) colecao.set(userId, fundirListasWaifu([lista]));
   }
 }
+const estadoWaifus = { usuarios: {} };
 function carregarEstadoWaifus() {
   const dados = lerJsonSecundario(ARQUIVO_WAIFUS_ESTADO, (d) => ehObjetoJson(d) && ehObjetoJson(d.usuarios));
   for (const [id, bruto] of Object.entries(dados?.usuarios || {})) estadoWaifus.usuarios[id] = sanitizarEstadoWaifu(bruto);
