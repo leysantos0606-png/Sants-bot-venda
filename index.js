@@ -15365,9 +15365,22 @@ function jogadorNpcOculto(quem, criar = true) {
     }
   }
   if (!jog) {
+    // Registro comum sob o número/LID dele/dela (ex.: voltou de backup
+    // sem o marcador npcOculto, já com pets/progressão): ADOTA em vez
+    // de apagar — a estreia zerando aqui era um caminho pra sumir pet
+    // e progresso dela. Só marca o NPC e completa o que falta.
+    const comum = ids.map((id) => RPG[id]).find((j) => j && typeof j === 'object') || null;
+    if (comum) {
+      jog = comum;
+      jog.npcOculto = { quem, criadoEm: Date.now(), ultimoTick: Date.now() - NPC_OCULTO_BLOCO_MS + 10 * 60 * 1000, sessoes: 0, chefeDia: null };
+      if (!jog.profissao) jog.profissao = quem === 'haru' ? 'cacador' : 'alquimista';
+      if (!jog.classe) { jog.classe = rolarClasseComPity(jog, eventoNatalAtivo()).id; jog.roleGratisClasseUsado = true; }
+      estreiaNpc = true; // salva a adoção na hora, igual estreia
+    }
+  }
+  if (!jog) {
     if (!criar) return null;
-    // Estreia: começa do zero igual player novo (apaga registro antigo
-    // que ele/ela possa ter de jogos soltos) e sorteia a raça de
+    // Estreia: começa do zero igual player novo e sorteia a raça de
     // nascimento — sem anúncio pendente, ninguém vê.
     for (const id of ids) delete RPG[id];
     jog = jogadorRpg(RPG, canonico);
@@ -15402,13 +15415,40 @@ function semearPetsSantsJogadora() {
   try {
     const jog = jogadorNpcOculto('sants');
     if (!jog) return null;
-    const r = completarPetsRestauradosSants(jog, lojaAnomalia(jog), xpParaNivelPet);
-    if (r.adicionados.length || r.xpAjustados.length) {
-      carimbarRpg(jog);
-      salvarRpgAgora();
-      console.log(`🐾 Pets da Sants jogadora restaurados: +${r.adicionados.length} pet(s) [${r.adicionados.join(', ') || 'nenhum'}], XP ajustado [${r.xpAjustados.join(', ') || 'nenhum'}], em uso [${r.ativos.join(', ')}], total ${r.total}.`);
+    // TODOS os registros dela, não só o que jogadorNpcOculto devolveu:
+    // após restart o rpg.json volta com uma cópia por chave (número e
+    // LID objetos separados) e pode existir cópia sob chave velha —
+    // semear só uma deixava a leitura (#meuspets/status pela outra
+    // chave) sem os pets, que foi o que o dono viu. União em todas:
+    // completa faltantes sem apagar pet atual (Leshy/Morcego ficam).
+    const ids = idsNpcOculto('sants');
+    const canonico = ids.find((id) => String(id).endsWith('@s.whatsapp.net')) || ids[0];
+    if (canonico) {
+      for (const id of idsEquivalentesConhecidos(canonico)) {
+        if (id !== canonico) unificarRegistroRpg(canonico, id);
+      }
     }
-    return r;
+    const registros = new Set([jog]);
+    for (const reg of Object.values(RPG)) {
+      if (ehRegistroNpcOculto(reg, 'sants')) registros.add(reg);
+    }
+    for (const id of [...ids, ...(jog.idsEquivalentesRpg || [])]) {
+      if (RPG[id] && typeof RPG[id] === 'object') registros.add(RPG[id]);
+    }
+    let mudou = false;
+    const resumo = [];
+    for (const reg of registros) {
+      const r = completarPetsRestauradosSants(reg, lojaAnomalia(reg), xpParaNivelPet);
+      if (!r.mudou) continue;
+      mudou = true;
+      carimbarRpg(reg);
+      resumo.push(`+${r.adicionados.length} pet(s) [${r.adicionados.join(', ') || 'nenhum'}], XP ajustado [${r.xpAjustados.join(', ') || 'nenhum'}], em uso [${r.ativos.join(', ')}], total ${r.total}`);
+    }
+    if (mudou) {
+      salvarRpgAgora();
+      console.log(`🐾 Pets da Sants jogadora restaurados (união, ${resumo.length} registro(s)): ${resumo.join(' | ')}`);
+    }
+    return resumo;
   } catch (erro) {
     console.error('Semear pets da Sants jogadora falhou:', erro.message);
     return null;
@@ -15756,7 +15796,10 @@ function agendarNpcsOcultos(sock) {
   progressarNpcsOcultos();
   garantirTimesNpc();
   if (timerNpcOculto) clearInterval(timerNpcOculto);
-  timerNpcOculto = setInterval(() => { try { progressarNpcsOcultos(); garantirTimesNpc(); } catch {} }, 15 * 60 * 1000);
+  // Semeadura dos pets também no timer: se na conexão os ids dela
+  // ainda não eram conhecidos (config zerado), ela aplica depois sem
+  // precisar reiniciar/#atualizar de novo. Idempotente (união).
+  timerNpcOculto = setInterval(() => { try { semearPetsSantsJogadora(); progressarNpcsOcultos(); garantirTimesNpc(); } catch {} }, 15 * 60 * 1000);
   timerNpcOculto.unref?.();
 }
 // Pet real do NPC pra corrida: o primeiro em uso, com velocidade pela
@@ -15798,6 +15841,9 @@ function resolverAlvoNpcOculto(alvo, partes, sock) {
   else if (palavra === 'haru') quem = 'haru';
   else if (palavra === 'sants') quem = 'sants';
   if (!quem) return null;
+  // Ler ela (#statusrpg sants etc.) já garante os pets restaurados,
+  // sem depender só do momento da conexão.
+  if (quem === 'sants') semearPetsSantsJogadora();
   const jog = progressarNpcOculto(quem) || jogadorNpcOculto(quem);
   if (!jog) return null;
   const ids = idsNpcOculto(quem);
@@ -28683,11 +28729,23 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
       // #meuspets / #ativarpet / #desativarpet — time de pets (até 3 em uso, até 10 guardados).
       if (comando === 'meuspets') {
+        // #meuspets sants (ou marcando ela): pets DELA, sem botões —
+        // botão de ativar/desativar mexeria no time de quem clicou.
+        const npcPets = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
+        if (npcPets) {
+          await responder(`🐾 *Pets da ${npcPets.nome}*\n\n${textoMeusPets(npcPets.jog)}`, { mentions: [npcPets.alvo] });
+          return;
+        }
         const jogMeusPets = jogadorRpg(RPG, remetente);
         await enviarInventarioClicavel(sock, chatId, msg, jogMeusPets, ['pets', (args || [])[0] || '1'], [remetente, remetenteAlt], textoMeusPets(jogMeusPets));
         return;
       }
       if (comando === 'pet' || comando === 'pets') {
+        const npcPet = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);
+        if (npcPet) {
+          await responder(`🐾 *Pets da ${npcPet.nome}*\n\n${textoMeusPets(npcPet.jog)}`, { mentions: [npcPet.alvo] });
+          return;
+        }
         const jogPet = jogadorRpg(RPG, remetente);
         const ativosPet = petsAtivosAnomalia(jogPet);
         if (!ativosPet.length) { await responder('🐾 Você não tem nenhum pet em uso ainda! Compra na #lojaanomalia e ativa com #ativarpet.'); return; }

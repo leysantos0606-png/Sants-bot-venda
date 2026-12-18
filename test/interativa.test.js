@@ -259,6 +259,31 @@ test('pets restaurados da Sants: ids/nivel exatos, só completa faltantes', () =
   assert.ok(loja.pets.includes('mokke'));
   assert.equal(jog.petsXp.xeno, 99999);
   assert.deepEqual(loja.petsAtivos, ['xeno', 'herobrine', 'sombra-eterna']);
+  // Print real de 2026-12-18 (pets não voltaram): em uso Leshy nv10 +
+  // Mini Sants nv10; guardados Morcego nv1, Gato nv8, Freddy nv10,
+  // Sombra nv1. União: faltantes entram, atuais ficam, nível maior
+  // (Gato nv8) não rebaixa, Sombra sobe pra nv7, trio volta ao uso.
+  const jogPrint = {
+    npcOculto: { quem: 'sants' },
+    petsXp: { leshy: 8100, 'mini-sants': 8100, morcego: 0, gato: 4900, freddy: 8100, 'sombra-eterna': 0 },
+  };
+  const lojaPrint = {
+    pets: ['leshy', 'mini-sants', 'morcego', 'gato', 'freddy', 'sombra-eterna'],
+    petsAtivos: ['leshy', 'mini-sants'],
+  };
+  const rPrint = completarPetsRestauradosSants(jogPrint, lojaPrint, xpParaNivel);
+  assert.deepEqual([...rPrint.adicionados].sort(),
+    ['fantasminha', 'gamabunta', 'hamsuke', 'herobrine', 'huggy', 'scp173', 'xeno']);
+  assert.equal(lojaPrint.pets.length, 13);
+  assert.ok(lojaPrint.pets.includes('leshy') && lojaPrint.pets.includes('morcego'));
+  assert.deepEqual(lojaPrint.petsAtivos, ['xeno', 'herobrine', 'sombra-eterna']);
+  assert.equal(jogPrint.petsXp.gato, 4900); // nv8 preservado
+  assert.equal(jogPrint.petsXp['sombra-eterna'], 3600); // nv7
+  assert.equal(jogPrint.petsXp.xeno, 8100); // nv10
+  assert.equal(jogPrint.petsXp.herobrine, 3600); // nv7
+  assert.equal(rPrint.mudou, true);
+  // Idempotente: segunda passada não muda nada (não salva à toa).
+  assert.equal(completarPetsRestauradosSants(jogPrint, lojaPrint, xpParaNivel).mudou, false);
   // Ids existem na LOJA_ANOMALIA como Pets.
   const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
   for (const pet of [...PETS_RESTAURADOS_SANTS.emUso, ...PETS_RESTAURADOS_SANTS.guardados]) {
@@ -276,6 +301,9 @@ test('integração estática: comandos, whitelist e travas no index.js', () => {
     'contextoAntiRepeticao(estadoFalasChat)',
     'semearPetsSantsJogadora();',
     'petsRestaurados',
+    // pets dela: semeia em todos os registros/cópias e #meuspets sants lê ela
+    'ehRegistroNpcOculto(reg, \'sants\')',
+    'const npcPets = resolverAlvoNpcOculto(extrairAlvo(msg, partes), partes, sock);',
     // botões da caravana liberados na whitelist (antes clicava e nada acontecia)
     '/^(rota|cargas|rotas|reputacao|rankingrota)$/',
   ]) assert.ok(index.includes(trecho), trecho);

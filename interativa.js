@@ -674,7 +674,9 @@ export const PETS_RESTAURADOS_SANTS = {
 // jog = registro RPG dela; loja = lojaAnomalia(jog) ({pets, petsAtivos}).
 // xpParaNivel = xpParaNivelPet do index.js ((nv-1)^2*100).
 export function completarPetsRestauradosSants(jog, loja, xpParaNivel) {
-  if (!jog || !loja) return { adicionados: [], xpAjustados: [], ativos: [] };
+  if (!jog || !loja) return { adicionados: [], xpAjustados: [], ativos: [], mudou: false };
+  const ativosAntes = Array.isArray(loja.petsAtivos) ? [...loja.petsAtivos] : null;
+  const flagAntes = jog.npcOculto?.petsRestaurados === true;
   if (!Array.isArray(loja.pets)) loja.pets = [];
   if (!jog.petsXp || typeof jog.petsXp !== 'object' || Array.isArray(jog.petsXp)) jog.petsXp = {};
   const adicionados = [];
@@ -698,7 +700,12 @@ export function completarPetsRestauradosSants(jog, loja, xpParaNivel) {
   if (jog.npcOculto && typeof jog.npcOculto === 'object') {
     jog.npcOculto.petsRestaurados = true;
   }
-  return { adicionados, xpAjustados, ativos: [...loja.petsAtivos], total: loja.pets.length };
+  // mudou inclui ativos/flag: sem isso, registro que já tinha os pets
+  // mas com o time errado não era salvo e o trio sumia no restart.
+  const mudou = adicionados.length > 0 || xpAjustados.length > 0 || !flagAntes
+    || !ativosAntes || ativosAntes.length !== loja.petsAtivos.length
+    || ativosAntes.some((id, i) => id !== loja.petsAtivos[i]);
+  return { adicionados, xpAjustados, ativos: [...loja.petsAtivos], total: loja.pets.length, mudou };
 }
 
 // ------------------------------------------------------------------
