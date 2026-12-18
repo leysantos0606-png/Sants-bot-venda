@@ -154,6 +154,7 @@ import {
   rankCaravana, descontoCustoCaravana, tetoRestanteCaravana,
   barraIntegridade, progressoEncontros, fmtMoedas,
 } from './caravana.js';
+import { gerarZip } from './backup-externo.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -16949,8 +16950,43 @@ function fazerBackupAutomatico() {
       try { JSON.parse(fs.readFileSync(origem, 'utf8')); fs.copyFileSync(origem, path.join(dir, arq)); } catch {}
     }
     const dias = fs.readdirSync(path.join(__dirname, 'backups')).sort();
-    while (dias.length > 7) fs.rmSync(path.join(__dirname, 'backups', dias.shift()), { recursive: true, force: true });
+    while (dias.length > 30) fs.rmSync(path.join(__dirname, 'backups', dias.shift()), { recursive: true, force: true });
   } catch {}
+}
+// Backup EXTERNO: zip de todos os dados no PV do dono (sai da máquina).
+// Diário às 04:00 SP (ou no boot se >24h) e antes de todo #atualizar.
+let enviandoBackupExterno = false;
+async function enviarBackupExterno(sock, motivo = 'diário') {
+  if (enviandoBackupExterno) return false;
+  const dono = CONFIG.dono;
+  if (!dono || !sock) return false;
+  enviandoBackupExterno = true;
+  try {
+    try { salvarRpg(CAMINHO_RPG, RPG); salvarConfig(); salvarChoicesAtivos(); } catch {}
+    fazerBackupAutomatico();
+    const { zip, arquivos } = gerarZip(__dirname);
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    await sock.sendMessage(dono, {
+      document: zip,
+      fileName: `sants-backup-${hoje}.zip`,
+      mimetype: 'application/zip',
+      caption: `📦 Backup ${motivo} da Sants (${arquivos.length} arquivos). Guarda esse zip, mestre — é ele que restaura tudo se a hospedagem apagar. 👻`,
+    });
+    CONFIG.ultimoBackupExterno = Date.now();
+    salvarConfig();
+    return true;
+  } catch (e) {
+    console.error('Backup externo falhou:', e?.message || e);
+    return false;
+  } finally { enviandoBackupExterno = false; }
+}
+function backupExternoVencido() {
+  const ultimo = CONFIG.ultimoBackupExterno || 0;
+  if (Date.now() - ultimo > 24 * 60 * 60 * 1000) return true;
+  const agoraSP = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  if (agoraSP.getHours() < 4) return false;
+  const diaUltimo = ultimo ? new Date(ultimo).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) : '';
+  return diaUltimo !== agoraSP.toLocaleDateString('en-CA');
 }
 let timerEventosRpg = null;
 function agendarEventosRpg(sock) {
@@ -16958,7 +16994,8 @@ function agendarEventosRpg(sock) {
   if (timerEventosRpg) clearInterval(timerEventosRpg);
   verificarPremiacaoSemanal(sock).catch(() => {});
   fazerBackupAutomatico();
-  timerEventosRpg = setInterval(() => { verificarPremiacaoSemanal(sock).catch(() => {}); verificarAniversarios(sock).catch(() => {}); verificarMurais(sock).catch(() => {}); fazerBackupAutomatico(); }, 60 * 60 * 1000);
+  if (backupExternoVencido()) enviarBackupExterno(sock, 'diário').catch(() => {});
+  timerEventosRpg = setInterval(() => { verificarPremiacaoSemanal(sock).catch(() => {}); verificarAniversarios(sock).catch(() => {}); verificarMurais(sock).catch(() => {}); fazerBackupAutomatico(); if (backupExternoVencido()) enviarBackupExterno(sock, 'diário').catch(() => {}); }, 60 * 60 * 1000);
 }
 
 // Resolve um JID (LID ou PN) para o número de telefone, quando o
@@ -39871,15 +39908,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `❗ Prefixo: ${PREFIXO}\n` +
             `👥 Grupos configurados: ${Object.keys(CONFIG.grupos || {}).length}`;
           await responder(resumo);
-          await sock.sendMessage(
-            chatId,
-            {
-              document: fs.readFileSync(CAMINHO_CONFIG),
-              fileName: 'sants-bot-config.json',
-              mimetype: 'application/json',
-            },
-            { quoted: msg },
-          );
+          const okBk = await enviarBackupExterno(sock, 'manual');
+          await responder(okBk ? '📦 Zip completo enviado aqui no PV, mestre. 👻' : '⚠️ Não consegui enviar o zip agora.');
         } catch {
           await responder('⚠️ Não consegui gerar o backup.');
         }
@@ -40629,7 +40659,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (ATUALIZANDO_SANTS) { await responder('🔄 Já estou atualizando, mestre... Espera ela terminar e reiniciar, não precisa mandar de novo.'); return; }
         ATUALIZANDO_SANTS = true;
-        await responder('🔄 Atualizando a Sants pelo GitHub, mestre...');
+        await responder('📦 Fazendo backup completo antes de atualizar, mestre...');
+        const backupOk = await enviarBackupExterno(sock, 'pré-atualização');
+        if (!backupOk) {
+          ATUALIZANDO_SANTS = false;
+          await responder('⚠️ Backup falhou — NÃO atualizei, pra não arriscar perder nada. Tenta de novo daqui a pouco.');
+          return;
+        }
+        await responder('🔄 Backup no seu PV. Atualizando a Sants pelo GitHub, mestre...');
         // Rollback: guarda o commit atual ANTES de baixar o novo. Se a
         // versao nova crashar em loop ao subir, o start.sh volta pra ca.
         let commitAnterior = null;
