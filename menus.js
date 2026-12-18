@@ -1051,23 +1051,24 @@ export function textoMenuUtilidades(dono, prefixo = '!') {
 // em destaque, com o quadro no mesmo estilo dos menus.
 // ---------------------------------------------------------------------------
 export function textoDono(dono, subdonas, extras = [], prefixo = '!') {
-  const donoTxt = dono ? `@${String(dono).split('@')[0]}` : 'ninguém ainda';
-  const subsTxt = (subdonas || []).length
-    ? subdonas.map((s) => `@${String(s).split('@')[0]}`).join(', ')
-    : 'nenhuma';
-  const extrasTxt = (extras || []).length
-    ? extras.map((e) => `@${String(e).split('@')[0]}`).join(', ')
-    : null;
+  // Nunca expõe número, LID, menção nem nome real: dono é só
+  // Haruki/mestre e subdona é só a mãe/subdona.
+  const donoTxt = dono ? 'Haruki (mestre)' : 'ninguém ainda';
+  const qtdSubdonas = Array.isArray(subdonas) ? subdonas.filter(Boolean).length : 0;
+  const subsTxt = qtdSubdonas === 1
+    ? 'Mãe (subdona)'
+    : qtdSubdonas > 1
+      ? `${qtdSubdonas} subdonas cadastradas`
+      : 'nenhuma';
   return comPrefixo([
     '┏╾═╼❋╾═╼⟡╾═╼❋╾═╼┓',
     '┃ 👑 𝐃𝐎𝐍𝐎 𝐃𝐎 𝐒𝐀𝐍𝐓𝐒 𝐁𝐎𝐓 👑',
-    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
+    '┣┄┄┅┄┄┅┄┄┅┄┄┅┄┄┫',
     `┃ 👑 Dono: ${donoTxt}`,
-    ...(extrasTxt ? [`┃ 📱 Outros números do dono: ${extrasTxt}`] : []),
-    `┃ 🤝 Subdonas: ${subsTxt}`,
-    '┣┄┄┅┄┅┄┅┄┅┄┅┄┄┫',
-    '┃ ✨ A Sants pertence ao dono.',
-    '┃    Só ele manda aqui.',
+    `┃ 🤝 Subdona: ${subsTxt}`,
+    '┣┄┄┅┄┄┅┄┄┅┄┄┅┄┄┫',
+    '┃ ✨ A Sants pertence ao mestre.',
+    '┃    Só ele e a mãe mandam aqui.',
     '┃',
     '┃ Trocar o dono:',
     '┃ !setdono @pessoa',

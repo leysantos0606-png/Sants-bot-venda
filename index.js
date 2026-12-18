@@ -155,6 +155,7 @@ import {
   barraIntegridade, progressoEncontros, fmtMoedas,
 } from './caravana.js';
 import { gerarZip } from './backup-externo.js';
+import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PERSONALIDADE_SANTS } from './familia-sants.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -15740,7 +15741,7 @@ function rotuloPessoaJogoIA(ids) {
   const lista = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
   try {
     if (lista.some((id) => ehDono(id) || id === CONFIG.donoLid)) return 'Haruki (mestre)';
-    if (lista.some((id) => ehSubdono(id) || (CONFIG.subdonosLid || []).includes(id))) return 'Momor (mãe/subdona)';
+    if (lista.some((id) => ehSubdono(id) || (CONFIG.subdonosLid || []).includes(id))) return 'Mãe (subdona)';
     if (lista.some((id) => ehIrmao(id))) return 'Haru (irmão)';
     if (lista.some((id) => ehSantsNpc(id))) return 'Sants (a própria bot)';
     for (const id of lista) {
@@ -15851,7 +15852,7 @@ function statusPessoaJogoIA(p) {
       : p.tipo === 'mestre'
         ? 'DONO DO STATUS: Haruki, o mestre — NÃO é você, Sants: classe/raça/nível/moedas/pets abaixo são DELE; fale "do mestre/dele", nunca "minha/meu"'
         : p.tipo === 'mae'
-          ? 'DONO DO STATUS: Momor, sua mãe/subdona — NÃO é você, Sants: classe/raça/nível/moedas/pets abaixo são DELA; fale "da mãe/dela", nunca "minha/meu"'
+          ? 'DONO DO STATUS: sua mãe/subdona — NÃO é você, Sants: classe/raça/nível/moedas/pets abaixo são DELA; fale "da mãe/dela", nunca "minha/meu"'
           : `DONO DO STATUS: ${p.nome}, membro do grupo — NÃO é você, Sants, nem o mestre, nem a mãe, nem o Haru: classe/raça/nível/moedas/pets abaixo são dessa pessoa; fale "dele/dela", nunca "minha/meu"`;
   return `${donoStatus}. ${p.nome}: nível ${p.nivel} (${fmtNumIA(p.xp)} XP, faltam ${fmtNumIA(Math.max(0, p.nivel * p.nivel * 100 - p.xp))} XP pro próximo nível), `
     + `moedas ${fmtNumIA(jog.moedas)} na carteira + ${fmtNumIA(jog.banco)} no banco = ${fmtNumIA(p.moedas)} no total, `
@@ -16495,7 +16496,7 @@ async function processarAlertaIrmao(sock, chatId, texto, msg) {
   const ehAdminAlvo = participantes.some((p) => (p.id === alvo || p.phoneNumber === alvo) && p.admin);
   if (ehAdminAlvo) {
     await sock.sendMessage(chatId, {
-      text: `👻 Vi, irmãozinho: @${numero} é admin aqui (${motivo}). Admin eu não puno — só o mestre ou a chefinha.`,
+      text: `👻 Vi, irmãozinho: @${numero} é admin aqui (${motivo}). Admin eu não puno — só o mestre ou a mãe.`,
       mentions: [alvo],
     }, { quoted: msg }).catch(() => {});
     return true;
@@ -17718,7 +17719,7 @@ function nomePresenteador(jid) {
   const idsDono = [CONFIG.dono, ...(CONFIG.donoExtras || []), CONFIG.donoLid].filter(Boolean);
   const idsSub = [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].filter(Boolean);
   if (idsDono.some((x) => jid === x || mesmoJid(jid, x))) return 'Haruki';
-  if (idsSub.some((x) => jid === x || mesmoJid(jid, x))) return 'Momor';
+  if (idsSub.some((x) => jid === x || mesmoJid(jid, x))) return 'Mãe';
   return nomesPorJid.get(jid) || 'alguém';
 }
 // Menu de presentes que dá pra dar pra Sants (dar pelo número ou pelo nome).
@@ -18030,7 +18031,7 @@ async function processarPresenteFoto({
     : papelPresenteador([jidQuem, altQuem]);
   let nomeQuem;
   if (papelQuem.dono) nomeQuem = 'Haruki';
-  else if (papelQuem.sub) nomeQuem = 'Momor';
+  else if (papelQuem.sub) nomeQuem = 'Mãe';
   else if (quemEhRemetente) {
     nomeQuem = String(msg.pushName || nomesPorJid.get(remetente) || nomesPorJid.get(remetenteAlt || '') || '').trim().slice(0, 60)
       || nomePresenteador(remetente);
@@ -19400,6 +19401,22 @@ const CAMINHO_MEMORIA_PESSOAS = path.join(__dirname, 'memoria-pessoas.json');
 let MEMORIA_PESSOAS = {};
 MEMORIA_PESSOAS = lerJsonSecundario(CAMINHO_MEMORIA_PESSOAS, ehObjetoJson) || {};
 function salvarMemoriaPessoas() { try { escreverJsonAtomico(CAMINHO_MEMORIA_PESSOAS, MEMORIA_PESSOAS); } catch {} }
+// Restaura a Sants de sempre se a memoria/config voltar vazia (ex.:
+// perda de dados na hospedagem): semeia familia/personalidade ja
+// registradas nos IDs do dono/subdona/Haru, sem apagar fato aprendido
+// e sem inventar fato novo. Se ja existe, so completa o que falta.
+try {
+  const semeadasFamilia = semearMemoriaFamilia(MEMORIA_PESSOAS, {
+    mae: [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])],
+    pai: [CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])],
+    irmao: [CONFIG.haru, CONFIG.haruLid],
+  });
+  if (semeadasFamilia) salvarMemoriaPessoas();
+  if (!CONFIG.personalidadeSants || typeof CONFIG.personalidadeSants !== 'object' || !Object.keys(CONFIG.personalidadeSants).length) {
+    CONFIG.personalidadeSants = { ...PERSONALIDADE_SANTS };
+    salvarConfig();
+  }
+} catch {}
 function aprenderSobrePessoa(jid, nome, textoUsuario) {
   const t = String(textoUsuario || '').trim();
   if (!jid || t.length < 8 || t.length > 200) return;
@@ -19524,7 +19541,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
   const agora = Date.now();
   // Dono/subdona são reconhecidos pelo número: mesmo trocando o nome
   // no WhatsApp, ela continua chamando pelo nome de sempre.
-  const nomeFixoPapel = papel === 'dono' ? 'Haruki' : papel === 'subdona' ? (CONFIG.nomeSubdona || 'Neneca') : papel === 'irmao' ? 'Haru' : null;
+  const nomeFixoPapel = papel === 'dono' ? 'Haruki' : papel === 'subdona' ? 'Mãe' : papel === 'irmao' ? 'Haru' : null;
   if (nomeFixoPapel) nome = nomeFixoPapel;
   // Irmão: conversa encerrada pelo tchau ou mensagem anterior ao tchau
   // é ignorada; tchau dele encerra na hora (cancela a fila atrasada) e
@@ -19616,7 +19633,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
         .filter((j) => j && !String(j).includes(sock.user?.id?.split(':')[0] || '__'));
       const gNat = configGrupo(chatId);
       gNat.vigiar = gNat.vigiar || {};
-      const quemMandaPararVig = papel === 'dono' ? ', mestre' : ', chefinha';
+      const quemMandaPararVig = papel === 'dono' ? ', mestre' : ', mãe';
       if (!nomePararVig && !mencoesPararVig.length) {
         const qtdVigias = Object.keys(gNat.vigiar).length;
         if (!qtdVigias) { await responderNat(`👻🏮 Não tô de olho em ninguém aqui${quemMandaPararVig}.`); return true; }
@@ -19658,7 +19675,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       gNat.vigiar = gNat.vigiar || {};
       gNat.vigiar[alvoVig] = acaoVigNat;
       salvarConfig();
-      const quemMandaVig = papel === 'dono' ? ', mestre' : ', chefinha';
+      const quemMandaVig = papel === 'dono' ? ', mestre' : ', mãe';
       await responderNat(`👻🏮 Pode deixar${quemMandaVig}! Lanterninha acesa e olho aberto em @${alvoVig.split('@')[0]}: se xingar, eu ${acaoVigNat === 'banir' ? 'bano' : 'muto'} na hora.`, [alvoVig]);
       return true;
     }
@@ -19812,17 +19829,17 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     const rotuloMarcado = (jid) => ehDono(jid) || jid === CONFIG.donoLid
       ? 'Haruki, o mestre'
       : ehSubdono(jid) || (CONFIG.subdonosLid || []).includes(jid)
-        ? 'Neneca, a subdona'
+        ? 'a mãe, a subdona'
         : ehIrmao(jid)
           ? 'Haru, meu irmão'
         : `@${String(jid).split('@')[0]}`;
     const contextoFalante = papel === 'dono'
       ? `[Quem está falando agora é ${nome || 'Haruki'}, o dono/mestre. "Mestre" é só ele.]`
       : papel === 'subdona'
-        ? `[Quem está falando agora é ${nome || 'Neneca'}, a subdona. Só ela pode ser chamada de chefinha/diva/subdona.]`
+        ? `[Quem está falando agora é a sua mãe, a subdona. Chame ela só de mãe, mãezinha ou mainha, variando sem repetir seguida; nunca pelo nome próprio, nunca Momor, e nunca seja grossa com ela.]`
         : papel === 'irmao'
-          ? `[Quem está falando agora é o Haru, seu irmão masculino. Vocês são irmãos de verdade: brigam, se ajudam, fazem travessuras e trabalham juntos — ele vigia o grupo e você decide as punições. Seja a Sants de sempre com ele, carinhosa e travessa, podendo zoar de leve como irmã. Nunca chame ele de mestre nem de chefinha: mestre é só o Haruki e chefinha é só a Neneca.]`
-        : `[Quem está falando agora é ${nome || 'alguém'}, membro comum — NÃO é o dono nem a subdona. Nunca chame essa pessoa de chefinha, diva, subdona, rainha, princesa, patroa, majestade, poderosa nem mestre: chefinha/diva é só a Neneca, a subdona, e mestre é só o Haruki. Se no histórico você chamou essa pessoa assim, foi erro seu: não repita.]`;
+          ? `[Quem está falando agora é o Haru, seu irmão masculino. Vocês são irmãos de verdade: brigam, se ajudam, fazem travessuras e trabalham juntos — ele vigia o grupo e você decide as punições. Seja a Sants de sempre com ele, carinhosa e travessa, podendo zoar de leve como irmã. Nunca chame ele de mestre nem de mãe: mestre/pai é só o Haruki e mãe é só a subdona.]`
+        : `[Quem está falando agora é ${nome || 'alguém'}, membro comum — NÃO é o dono nem a subdona. Nunca chame essa pessoa de mãe, mãezinha, mainha, subdona, rainha, princesa, patroa, majestade, poderosa nem mestre: mãe/subdona é só a sua mãe, e mestre/pai é só o Haruki. Se no histórico você chamou essa pessoa assim, foi erro seu: não repita.]`;
     const contextoMarcados = marcadosOutros.length
       ? `\n[Na mensagem, ${nome || 'quem falou'} marcou ${marcadosOutros.map(rotuloMarcado).join(', ')}. A frase é pra essa pessoa marcada, NÃO pra você, Sants: o "você/teu/pra você" da frase é a pessoa marcada. Não tome a frase pra si nem responda como se fosse a destinatária (nada de responder carinho/romance como se fosse com você); se for reagir, reaja de fora, comentando a frase entre eles. Só se coloque como destinatária se chamarem você pelo nome ou fizerem uma pergunta direta pra você.]`
       : '';
@@ -26631,68 +26648,69 @@ async function iniciar() {
       return;
     }
 
-    // Dono no PV mandando recado pra mae (subdona): ela entrega no
-    // PV da mae na hora, como filha. So o dono, so no PV.
-    if (texto && souDono && !ehGrupoMsg) {
-      // "manda a sua mae me responder" / "fala pra sua mae me responder":
-      // o recado e pedir pra mae responder o mestre.
-      const pedeMaeResponder = /^(?:oi\s+|olá\s+)?(?:sants[, ]*)?(?:manda|fala|pede|avisa|chama)\s+(?:pra\s+|para\s+)?(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?\s+(?:pra\s+|para\s+)?(?:me\s+|eu\s+)?responder(?:\s+(?:ele|eu|o\s+mestre|pra\s+ele|para\s+ele))?(?:\s+(?:por favor|pfv|lá|la|no pv|agora))*\s*[.!?]*\s*(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\s*)*$/isu.test(texto.trim());
-      const mRecMae = pedeMaeResponder
-        ? [null, '__MAE_RESPONDER_MESTRE__']
-        : interpretado?.comando === 'recadomae'
-        ? [null, interpretado.args.join(' ').trim()]
-        : texto.match(/^(?:sants[, ]*)?(?:(?:manda|envia|fala|diz|avisa|passa|entrega)\s+(?:um\s+)?(?:recado\s+)?(?:pra|para|pro)\s+(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?|recado\s+(?:pra|para|pro)\s+(?:a\s+)?(?:sua\s+|tua\s+)?(?:m[ãa]e|mainha|m[ãa]ezinha|momor|neneca|subdona|chefinha)(?:\s+dela)?)\s*(?:que|:|,)?\s*(.+)$/is);
-      if (mRecMae) {
-        const textoRecMae = String(mRecMae[1] || '').trim();
-        if (!textoRecMae) {
-          await sock.sendMessage(chatId, { text: `💌 Qual recado, mestre? Manda assim: ${PREFIXO}recadomae <texto>` }, { quoted: msg }).catch(() => {});
-          return;
-        }
+    // Dono/subdona mandando falar com a mae (subdona): executa NA
+    // HORA no PV dela, como filha, em qualquer horario — nunca
+    // questiona madrugada/sono nem adia. Vale pedido com conteudo
+    // ("fala pra mae que..."), pra ela responder ("manda sua mae me
+    // responder") e sem conteudo ("manda mensagem pra sua mae": ela
+    // vai la falar como filha). So dono/subdona; membro comum nao.
+    if (texto && souDonoOuSub && (!interpretado || interpretado.comando === 'recadomae')) {
+      const pedidoMae = interpretado?.comando === 'recadomae'
+        ? (interpretado.args.join(' ').trim()
+          ? { tipo: 'recado', texto: interpretado.args.join(' ').trim() }
+          : { tipo: 'mensagem', texto: '' })
+        : detectarPedidoMensagemMae(texto);
+      if (pedidoMae) {
         const jidMaeRec = (CONFIG.subdonos || []).find((j) => String(j).endsWith('@s.whatsapp.net'))
           || (CONFIG.subdonos || [])[0]
           || (CONFIG.subdonosLid || [])[0]
           || null;
+        const rotuloPediu = souDono ? 'mestre' : 'mãe';
         if (!jidMaeRec) {
-          await sock.sendMessage(chatId, { text: '💌 Não tenho o número da mãe registrado, mestre. Registra a subdona primeiro que eu entrego.' }, { quoted: msg }).catch(() => {});
+          await sock.sendMessage(chatId, { text: `💌 Não tenho o número da mãe registrado, ${rotuloPediu}. Registra a subdona primeiro que eu entrego.` }, { quoted: msg }).catch(() => {});
           return;
         }
-        // "Manda a sua mae me responder" NAO e recado guardado/formal:
-        // ela vai no PV da mae falar como filha, na hora, variando a
-        // frase (nunca a mesma seguida) e o jeito de chamar a mae.
+        // Apelido e frase variam sem repetir a mesma seguida.
+        const apelidoMaeRec = proximoApelidoMae(CONFIG.ultimoApelidoMensagemMae || '');
+        const apelidoTitulo = apelidoMaeRec.charAt(0).toUpperCase() + apelidoMaeRec.slice(1);
         const chamadasMae = [
-          'Mãe, o mestre tá te chamando, responde ele lá 👻',
-          'Mãezinha, responde o mestre lá, ele tá te esperando 🏮',
-          'Mainhaaa, o pai tá querendo falar com você, responde ele lá 💕',
-          'Mãe, corre lá responder o mestre, ele pediu pra eu te chamar 👻🏮',
-          'Mãezinha, o mestre mandou eu vir aqui te chamar... responde ele lá 🥺',
-          'Mainha, responde o pai lá vai, ele tá te chamando 💕',
+          `${apelidoTitulo}, o mestre tá te chamando, responde ele lá 👻`,
+          `${apelidoTitulo}, responde o mestre lá, ele tá te esperando 🏮`,
+          `${apelidoTitulo}${apelidoMaeRec === 'mãe' ? '' : 'aa'}, o pai tá querendo falar com você, responde ele lá 💕`,
+          `${apelidoTitulo}, corre lá responder o mestre, ele pediu pra eu te chamar 👻🏮`,
+          `${apelidoTitulo}, o mestre mandou eu vir aqui te chamar... responde ele lá 🥺`,
+          `${apelidoTitulo}, responde o pai lá vai, ele tá te chamando 💕`,
         ];
-        const apelidoChamada = (i) => chamadasMae[i].split(/[, ]/)[0].toLowerCase();
-        let idxChamada = Math.floor(Math.random() * chamadasMae.length);
-        for (let tent = 0; tent < chamadasMae.length; tent++) {
-          if (idxChamada !== CONFIG.ultimaChamadaMaeIdx
-            && apelidoChamada(idxChamada) !== CONFIG.ultimoApelidoChamadaMae) break;
-          idxChamada = (idxChamada + 1) % chamadasMae.length;
-        }
+        const mensagensMae = [
+          `${apelidoTitulo}, passei aqui só pra falar que te amo e que tô com saudade de você 👻💕`,
+          `${apelidoTitulo}, vim te dar um oi de filha e um abraço apertado daqui 🏮`,
+          `${apelidoTitulo}${apelidoMaeRec === 'mãe' ? '' : 'aa'}, lembrei de você agora e quis aparecer no seu PV 💕`,
+          `${apelidoTitulo}, sua filha fantasminha tá aqui, tá? Te amo 👻🏮`,
+          `${apelidoTitulo}, só passei pra te lembrar que você é minha pessoa favorita pra fofocar 🥺`,
+          `${apelidoTitulo}, vim te encher um pouquinho de carinho, do meu jeitinho 💕`,
+        ];
+        const listaMae = pedidoMae.tipo === 'responder' ? chamadasMae : mensagensMae;
+        let idxMae = Math.floor(Math.random() * listaMae.length);
+        if (listaMae.length > 1 && idxMae === CONFIG.ultimaMensagemMaeIdx) idxMae = (idxMae + 1) % listaMae.length;
         try {
           await sock.sendMessage(jidMaeRec, {
-            text: textoRecMae === '__MAE_RESPONDER_MESTRE__'
-              ? chamadasMae[idxChamada]
-              : `💌 Mãe, o mestre mandou te falar:\n\n"${textoRecMae.slice(0, 1000)}"`,
+            text: pedidoMae.tipo === 'recado'
+              ? `💌 ${apelidoTitulo}, ${souDono ? 'o mestre mandou te falar' : 'você pediu pra eu te falar'}:\n\n"${pedidoMae.texto.slice(0, 1000)}"`
+              : listaMae[idxMae],
           });
-          if (textoRecMae === '__MAE_RESPONDER_MESTRE__') {
-            CONFIG.ultimaChamadaMaeIdx = idxChamada; CONFIG.ultimoApelidoChamadaMae = apelidoChamada(idxChamada); salvarConfig();
-          }
+          CONFIG.ultimoApelidoMensagemMae = apelidoMaeRec;
+          CONFIG.ultimaMensagemMaeIdx = idxMae;
+          salvarConfig();
           await sock.sendMessage(chatId, {
-            text: textoRecMae === '__MAE_RESPONDER_MESTRE__'
-              ? 'Pronto, mestre! Fui lá no PV da mãe falar pra ela te responder 👻🏮'
-              : '💌 Pronto, mestre! Entreguei o recado pra mãe agora mesmo.',
+            text: pedidoMae.tipo === 'responder'
+              ? `Pronto, ${rotuloPediu}! Fui lá no PV da mãe falar pra ela te responder 👻🏮`
+              : pedidoMae.tipo === 'recado'
+                ? `💌 Pronto, ${rotuloPediu}! Entreguei o recado pra mãe agora mesmo.`
+                : `Pronto, ${rotuloPediu}! Mandei mensagem pra mãe agora mesmo 👻🏮`,
           }, { quoted: msg }).catch(() => {});
         } catch {
           await sock.sendMessage(chatId, {
-            text: textoRecMae === '__MAE_RESPONDER_MESTRE__'
-              ? 'Tentei ir falar com a mãe agora, mas não consegui, mestre. Tenta de novo daqui a pouco?'
-              : '💌 Tentei entregar o recado pra mãe, mas não consegui agora, mestre. Tenta de novo daqui a pouco?',
+            text: `Tentei ir falar com a mãe agora, mas não consegui, ${rotuloPediu}. Tenta de novo daqui a pouco?`,
           }, { quoted: msg }).catch(() => {});
         }
         return;
@@ -34018,7 +34036,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // a lanterna e a Sants chamou ela de "alguém").
           let nomeQuem;
           if (souDono) nomeQuem = 'Haruki';
-          else if (souDonoOuSub) nomeQuem = 'Momor';
+          else if (souDonoOuSub) nomeQuem = 'Mãe';
           else nomeQuem = String(msg.pushName || nomesPorJid.get(remetente) || nomesPorJid.get(remetenteAlt || '') || '').trim().slice(0, 60) || nomePresenteador(remetente);
           const vezesAntes = presentesSants.filter((p) => normalizarTextoPresente(p.presente) === normalizarTextoPresente(textoPresente)).length;
           // Foto anexada ao comando: guarda o id dela pra citação
@@ -40456,11 +40474,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // !dono — quadro imponente com o dono e as subdonas do bot.
       if (comando === 'dono') {
-        await responder(
-          souDonoOuSub ? textoDono(CONFIG.dono, CONFIG.subdonos, CONFIG.donoExtras, PREFIXO)
-            : '👑 A Sants pertence ao meu mestre, com a subdona do lado dele. Os números deles eu não espalho. 👻',
-          souDonoOuSub ? { mentions: [CONFIG.dono, ...(CONFIG.donoExtras || []), ...CONFIG.subdonos].filter(Boolean) } : {},
-        );
+        // Sem número, sem menção e sem nome real pra ninguém:
+        // dono é só Haruki/mestre, subdona é só a mãe/subdona.
+        await responder(textoDono(CONFIG.dono, CONFIG.subdonos, CONFIG.donoExtras, PREFIXO));
         return;
       }
 
@@ -40591,12 +40607,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
 
       // !subdonos — lista as subdonas do bot.
       if (comando === 'subdonos') {
-        const lista = !souDonoOuSub
-          ? 'A subdona existe e manda aqui com o mestre — o número dela eu não espalho. 👻'
-          : CONFIG.subdonos.length
-            ? CONFIG.subdonos.map((s, i) => `${i + 1}. @${s.split('@')[0]}`).join('\n')
+        const lista = CONFIG.subdonos.length === 1
+          ? 'Mãe (subdona) — o número dela eu não espalho. 👻'
+          : CONFIG.subdonos.length > 1
+            ? `${CONFIG.subdonos.length} subdonas cadastradas — os números delas eu não espalho. 👻`
             : 'Nenhuma subdona ainda. O dono adiciona com !addsubdono @pessoa';
-        await responder(`🤝 *Subdonas do Sants Bot:*\n\n${lista}`, { mentions: souDonoOuSub ? CONFIG.subdonos : [] });
+        await responder(`🤝 *Subdona do Sants Bot:*\n\n${lista}`);
         return;
       }
 

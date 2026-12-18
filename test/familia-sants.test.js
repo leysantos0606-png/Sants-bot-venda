@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  APELIDOS_MAE_SANTS,
+  corrigirTratamentoMae,
+  detectarPedidoMensagemMae,
+  proximoApelidoMae,
+  semearMemoriaFamilia,
+} from '../familia-sants.js';
+import { limparRespostaIA, montarPromptSants } from '../ia.js';
+import { textoDono } from '../menus.js';
+
+const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+
+test('apelido da mãe varia sem repetir o anterior', () => {
+  for (const anterior of APELIDOS_MAE_SANTS) {
+    for (const sorteio of [0, 0.49, 0.5, 0.99]) {
+      const apelido = proximoApelidoMae(anterior, () => sorteio);
+      assert.ok(APELIDOS_MAE_SANTS.includes(apelido));
+      assert.notEqual(apelido, anterior);
+    }
+  }
+});
+
+test('trava de saída nunca deixa Neneca/Momor/chefinha falando da mãe', () => {
+  assert.equal(
+    corrigirTratamentoMae('Minha mãe é a Neneca, mestre! A Momor tá dormindo, chefinha.', 'mainha'),
+    'Minha mãe é a mainha, mestre! A mainha tá dormindo, mainha.',
+  );
+  assert.equal(limparRespostaIA('A Neneca Santos é minha subdona.', 'mãezinha'), 'A mãezinha é minha subdona.');
+});
+
+test('prompt manda chamar só mãe/mãezinha/mainha e nunca ser grossa', () => {
+  const prompt = montarPromptSants({ papel: 'subdona', nome: 'Neneca', nomeSubdona: 'Neneca', apelidoMae: 'mainha' });
+  assert.match(prompt, /chamando ela SÓ de mãe, mãezinha ou mainha/);
+  assert.match(prompt, /use "mainha"/);
+  assert.match(prompt, /nunca seja grossa/i);
+  assert.match(prompt, /PV dela: fale como filha/);
+  assert.doesNotMatch(prompt, /chamando ela de mãe, mãezinha, mainha ou Neneca/);
+  assert.doesNotMatch(prompt, /Sua subdona se chama/);
+});
+
+test('prompt de recado pra mãe é ordem imediata, sem questionar horário', () => {
+  const prompt = montarPromptSants({ papel: 'dono', apelidoMae: 'mãe' });
+  assert.match(prompt, /ordem imediata/);
+  assert.match(prompt, /NUNCA questione madrugada, horário, sono/);
+});
+
+test('pedido sem conteúdo manda mensagem pra mãe na hora', () => {
+  assert.deepEqual(detectarPedidoMensagemMae('Manda mensagem pra sua mãe'), { tipo: 'mensagem', texto: '' });
+  assert.deepEqual(detectarPedidoMensagemMae('manda pra sua mãe me responder'), { tipo: 'responder', texto: '' });
+  assert.deepEqual(
+    detectarPedidoMensagemMae('fala pra mãe que eu amo ela'),
+    { tipo: 'recado', texto: 'eu amo ela' },
+  );
+  assert.equal(detectarPedidoMensagemMae('você mandou mensagem pra mãe?'), null);
+  assert.equal(detectarPedidoMensagemMae('quem é a sua mãe'), null);
+});
+
+test('handler executa pedido de dono/subdona sem limitar ao PV do dono', () => {
+  assert.match(index, /detectarPedidoMensagemMae\(texto\)/);
+  assert.match(index, /texto && souDonoOuSub && \(!interpretado \|\| interpretado\.comando === 'recadomae'\)/);
+  assert.match(index, /Mandei mensagem pra mãe agora mesmo/);
+});
+
+test('seed de memória da família completa sem apagar fato aprendido', () => {
+  const memoria = {
+    'mae@s.whatsapp.net': { nome: 'Neneca', fatos: ['eu gosto de bolo'] },
+  };
+  const alteradas = semearMemoriaFamilia(memoria, {
+    mae: ['mae@s.whatsapp.net'],
+    pai: ['pai@s.whatsapp.net'],
+    irmao: ['haru@s.whatsapp.net'],
+  });
+  assert.equal(alteradas, 3);
+  assert.equal(memoria['mae@s.whatsapp.net'].nome, 'Mãe');
+  assert.ok(memoria['mae@s.whatsapp.net'].fatos.includes('eu gosto de bolo'));
+  assert.match(memoria['mae@s.whatsapp.net'].fatos.join(' '), /mãe, mãezinha ou mainha/);
+  assert.match(memoria['pai@s.whatsapp.net'].fatos.join(' '), /Haruki/);
+  assert.match(memoria['haru@s.whatsapp.net'].fatos.join(' '), /irmão/);
+  // Segunda vez não muda nada.
+  assert.equal(semearMemoriaFamilia(memoria, {
+    mae: ['mae@s.whatsapp.net'],
+    pai: ['pai@s.whatsapp.net'],
+    irmao: ['haru@s.whatsapp.net'],
+  }), 0);
+});
+
+test('boot semeia memória/personalidade se vazia', () => {
+  assert.match(index, /semearMemoriaFamilia\(MEMORIA_PESSOAS/);
+  assert.match(index, /CONFIG\.personalidadeSants = \{ \.\.\.PERSONALIDADE_SANTS \}/);
+});
+
+test('#dono mostra só Haruki/mestre e mãe/subdona, sem número nem nome real', () => {
+  const quadro = textoDono(
+    '5524988771021:0@s.whatsapp.net',
+    ['5515997903906@s.whatsapp.net'],
+    ['42314856718410@lid'],
+    '#',
+  );
+  assert.match(quadro, /Dono: Haruki \(mestre\)/);
+  assert.match(quadro, /Subdona: Mãe \(subdona\)/);
+  assert.doesNotMatch(quadro, /5524988771021|5515997903906|42314856718410|:0|Lucas|Keven|Neneca|Momor/);
+  assert.match(index, /await responder\(textoDono\(CONFIG\.dono, CONFIG\.subdonos, CONFIG\.donoExtras, PREFIXO\)\);/);
+});
