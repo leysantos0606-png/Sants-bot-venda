@@ -53,6 +53,7 @@ export const MENUS_CLICAVEIS = [
     { comando: 'menujogos', titulo: '🕹️ Jogos', descricao: 'Among Us, Lobisomem, Uno e muito mais' },
     { comando: 'menugold', titulo: '🌟 Gold', descricao: 'Loja dourada, câmbio, cassino e ranks' },
     { comando: 'brincadeiras', titulo: '🎲 Brincadeiras', descricao: 'Rankings, medidores e diversão' },
+    { comando: 'menuinterativa', titulo: '🏮 Interativa', descricao: 'Polêmica, tribunal, história, selo e enquete' },
   ] },
   { secao: '🏮 Grupo e família', itens: [
     { comando: 'menuadm', titulo: '🛡️ Admin', descricao: 'Comandos de admin do grupo' },
@@ -416,6 +417,16 @@ export function textoMenuAdm(dono, prefixo = '!') {
       '┃',
       '┃ ⌁ !status / !d',
       '┃   ↳ Mostra as proteções ativas neste grupo',
+      '┃',
+      '┃ ⌁ !protecoes',
+      '┃   ↳ 🛡️ Lista clicável: liga/desliga cada anti* tocando (admins)',
+      '┃',
+      '┃ ⌁ !interativa on/off',
+      '┃   ↳ 🏮 Liga/desliga a Sants interativa neste grupo (admins)',
+      '┃   ↳ Desligada: sem fala espontânea nem brincadeiras novas',
+      '┃',
+      '┃ ⌁ !kick / !ban / !rebaixar @pessoa',
+      '┃   ↳ Agora pede confirmação em botão antes de executar (60s)',
     ]),
     ...secaoMenu('𝐏𝐑𝐎𝐓𝐄ÇÃ𝐎 𝐄 𝐒𝐄𝐆𝐔𝐑𝐀𝐍Ç𝐀', [
       '┃ ⌁ !antilink on/off',
@@ -553,6 +564,57 @@ export function textoMenuAdm(dono, prefixo = '!') {
       '┃   ↳ Cria enquete no grupo',
       '┃ ⌁ !lembrete <minutos> <texto>',
       '┃   ↳ Lembrete nesta conversa',
+    ]),
+    ...rodapeMenu(),
+  ].join('\n'), prefixo);
+}
+
+// ---------------------------------------------------------------------------
+// Menu Interativa — grupo sem moeda (zero prêmio) + PV + admin clicável.
+// ---------------------------------------------------------------------------
+export function textoMenuInterativa(dono, prefixo = '!') {
+  return comPrefixo([
+    ...cabecalhoMenu('𝐌𝐄𝐍𝐔 𝐈𝐍𝐓𝐄𝐑𝐀𝐓𝐈𝐕𝐀', dono),
+    ...secaoMenu('🏮 𝐍𝐎 𝐆𝐑𝐔𝐏𝐎 (𝐙𝐄𝐑𝐎 𝐌𝐎𝐄𝐃𝐀)', [
+      '┃ ⌁ !polemica',
+      '┃   ↳ 🔥 Pergunta polêmica do dia — vota tocando no botão (1/dia)',
+      '┃',
+      '┃ ⌁ !impossivel',
+      '┃   ↳ 🤔 Escolha impossível — o grupo decide nos botões',
+      '┃',
+      '┃ ⌁ !tribunal @pessoa',
+      '┃   ↳ ⚖️ Tribunal da Sants: acusação boba, júri do grupo, sentença de zoeira',
+      '┃   ↳ !tribunal veredito — fecha o julgamento (quem abriu ou admin)',
+      '┃',
+      '┃ ⌁ !historia',
+      '┃   ↳ 📖 História coletiva: cada um continua com !historia <trecho>',
+      '┃   ↳ !historia fim encerra e mostra a história inteira',
+      '┃',
+      '┃ ⌁ !selo',
+      '┃   ↳ 🏅 Seu selo de zoeira do dia (um por pessoa, sem repetir)',
+      '┃',
+      '┃ ⌁ !enqueterelampago',
+      '┃   ↳ ⚡ Enquete relâmpago da Sants — 15 min pra votar nos botões',
+      '┃',
+      '┃ ⌁ !voto <tipo> <nº>',
+      '┃   ↳ Votar escrevendo, sem botão: !voto polemica 1',
+    ]),
+    ...secaoMenu('💕 𝐍𝐎 𝐏𝐕 𝐂𝐎𝐌 𝐀 𝐒𝐀𝐍𝐓𝐒', [
+      '┃ ⌁ !checkin on/off',
+      '┃   ↳ 🌸 Ela pergunta seu humor 1x/dia no PV (só se você quiser)',
+      '┃',
+      '┃ ⌁ !afinidade',
+      '┃   ↳ 💕 Seu laço com a Sants: nível por conversa, sem saldo nenhum',
+    ]),
+    ...secaoMenu('🛡️ 𝐀𝐃𝐌𝐈𝐍𝐈𝐒𝐓𝐑𝐀ÇÃ𝐎 𝐈𝐍𝐓𝐄𝐑𝐀𝐓𝐈𝐕𝐀', [
+      '┃ ⌁ !protecoes',
+      '┃   ↳ Lista clicável dos anti* do grupo (dono/subdona/admin)',
+      '┃',
+      '┃ ⌁ !interativa on/off',
+      '┃   ↳ Chave geral da interativa neste grupo (dono/subdona/admin)',
+      '┃',
+      '┃ ⌁ !kick / !ban / !rebaixar @pessoa',
+      '┃   ↳ Pede confirmação em botão antes — nada de ban sem querer',
     ]),
     ...rodapeMenu(),
   ].join('\n'), prefixo);

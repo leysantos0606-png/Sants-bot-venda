@@ -69,6 +69,7 @@ import {
   textoMenuDono,
   textoMenuAnomalia,
   textoMenuJogos,
+  textoMenuInterativa,
   MENUS_CLICAVEIS,
   textoDono,
   comPrefixo,
@@ -156,6 +157,20 @@ import {
 } from './caravana.js';
 import { gerarZip } from './backup-externo.js';
 import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PERSONALIDADE_SANTS } from './familia-sants.js';
+import {
+  POLEMICAS, IMPOSSIVEIS, ENQUETES, TRIBUNAL_CASOS, SENTENCAS_CULPADO, SENTENCAS_INOCENTE,
+  HISTORIA_INICIOS, HUMORES_CHECKIN, MAX_TRECHOS_HISTORIA,
+  garantirInterativaGrupo, garantirInterativaPv, fundirInterativaPv,
+  registrarFalaInterativa, contextoAntiRepeticao,
+  podeFalarEspontaneo, registrarEspontanea, registrarAtividadeHumana,
+  sortearInedito, abrirVotacao, votacaoAberta, resultadoVotacao, votarInterativa, encerrarVotacao,
+  iniciarHistoria, adicionarTrechoHistoria, textoHistoria, seloDoDia,
+  cooldownRestanteMs, marcarCooldown,
+  registrarInteracaoPv, nivelAfinidade, humorPendenteHoje, registrarHumor,
+  listaProtecoes, alternarProtecao, linhaSyncProtecoes,
+  criarConfirmacaoAdm, consumirConfirmacaoAdm, cancelarConfirmacaoAdm,
+  completarPetsRestauradosSants,
+} from './interativa.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.TMPDIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(process.env.TMPDIR, { recursive: true });
@@ -1512,7 +1527,7 @@ const COMANDOS_MENU_CLICAVEL = new Set(
 async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
   const corpo = opcoes.corpo || '👻🏮 *SANTS BOT* 🏮👻\n\nToca no botão abaixo e escolhe o menu que você quer — sem precisar escrever nada! 👇';
   // Lista interativa corta em 10 linhas no total (mesmo teto das
-  // arcanas/auras): são 13 menus, então pagina 9 + "Mais menus" pra
+  // arcanas/auras): são 14 menus, então pagina 9 + "Mais menus" pra
   // última seção (Menu principal/Dono/Novidades) não sumir do botão.
   const paginaMenus = opcoes.pagina === 2 ? 2 : 1;
   const itensMenus = MENUS_CLICAVEIS.flatMap((s) => s.itens.map((i) => ({ ...i, secao: s.secao })));
@@ -1743,6 +1758,59 @@ async function enviarBotoesEscolha(sock, chatId, msg, texto, opcoes, extras = {}
     if (!textoLongo) await enviarTextoPuro().catch(() => {});
     return false;
   }
+}
+
+// ===== Sants Interativa: helpers de integração (lógica em interativa.js) =====
+// Confirmações de kick/ban/rebaixar pendentes (memória, expiram em 60s;
+// restart cancela — nunca executa ação velha).
+const confirmacoesAdm = new Map();
+// Chave do PV interativo: número de telefone quando houver (número+LID =
+// um registro só, igual RPG/Gold).
+function chavePvInterativa(remetente, remetenteAlt, chatId) {
+  const ids = [remetente, remetenteAlt, chatId].filter(Boolean).map(String);
+  return ids.find((id) => id.endsWith('@s.whatsapp.net')) || ids[0] || '';
+}
+function estadoPvInterativa(remetente, remetenteAlt, chatId) {
+  const chave = chavePvInterativa(remetente, remetenteAlt, chatId);
+  const outra = [remetente, remetenteAlt, chatId].filter(Boolean).map(String)
+    .find((id) => id !== chave && CONFIG.interativaPv?.[id]);
+  return fundirInterativaPv(CONFIG, chave, outra);
+}
+function estadoInterativaDoChat(chatId, remetente, remetenteAlt) {
+  return String(chatId).endsWith('@g.us')
+    ? garantirInterativaGrupo(configGrupo(chatId))
+    : estadoPvInterativa(remetente, remetenteAlt, chatId);
+}
+// Pede confirmação em botão antes de kick/ban/rebaixar. Só quem pediu
+// confirma (botão amarrado ao autor + token + expiração de 60s).
+async function pedirConfirmacaoAdm(sock, chatId, msg, autorIds, acao, alvo, rotuloAlvo) {
+  const token = crypto.randomBytes(4).toString('hex');
+  criarConfirmacaoAdm(confirmacoesAdm, { chatId, autorIds, acao, alvo, token });
+  const verbo = acao === 'rebaixar' ? 'rebaixar' : 'expulsar do grupo';
+  await enviarBotoesEscolha(sock, chatId, msg,
+    `⚠️ *Confirma?* Você quer ${verbo} ${rotuloAlvo}?\nIsso vale por *60 segundos* e só você confirma.`,
+    [
+      { rotulo: '✅ Confirmar', comando: `confirmaradm ${token}` },
+      { rotulo: '❌ Cancelar', comando: `cancelaradm ${token}` },
+    ],
+    { donos: autorIds, mentions: [alvo].filter(Boolean) });
+  return token;
+}
+// Grupo pode receber fala espontânea? (kill switch + orçamento +
+// cooldown + silêncio sem resposta — interativa.js)
+function grupoPodeEspontanea(chatId) {
+  try {
+    const e = garantirInterativaGrupo(configGrupo(chatId));
+    return podeFalarEspontaneo(e, Date.now(), dataHojeAnomalia()).ok;
+  } catch { return true; }
+}
+function registrarEspontaneaGrupo(chatId, texto) {
+  try {
+    const e = garantirInterativaGrupo(configGrupo(chatId));
+    registrarEspontanea(e, Date.now(), dataHojeAnomalia());
+    if (texto) registrarFalaInterativa(e, texto);
+    salvarConfigThrottled();
+  } catch {}
 }
 
 // Checagem do Haru SÓ sob demanda (pedido do Lucas, 2026-12-15): ping
@@ -15324,6 +15392,28 @@ function jogadorNpcOculto(quem, criar = true) {
   if (estreiaNpc) { try { carimbarRpg(jog); salvarRpgAgora(); } catch {} }
   return jog;
 }
+// Restaura os pets exatos da Sants jogadora (lista do dono, 2026-12-18,
+// depois da perda do rpg.json): em uso Xenomorfo nv10, Herobrine nv7 e
+// Sombra Eterna nv7 + 8 guardados. Só completa faltantes e sobe XP até
+// o nível da lista — nunca apaga pet que ela ganhar depois nem rebaixa
+// XP maior. Roda no boot/conexão (agendarNpcsOcultos), depois de
+// aprender os ids dela; sem ids ainda, espera a próxima conexão.
+function semearPetsSantsJogadora() {
+  try {
+    const jog = jogadorNpcOculto('sants');
+    if (!jog) return null;
+    const r = completarPetsRestauradosSants(jog, lojaAnomalia(jog), xpParaNivelPet);
+    if (r.adicionados.length || r.xpAjustados.length) {
+      carimbarRpg(jog);
+      salvarRpgAgora();
+      console.log(`🐾 Pets da Sants jogadora restaurados: +${r.adicionados.length} pet(s) [${r.adicionados.join(', ') || 'nenhum'}], XP ajustado [${r.xpAjustados.join(', ') || 'nenhum'}], em uso [${r.ativos.join(', ')}], total ${r.total}.`);
+    }
+    return r;
+  } catch (erro) {
+    console.error('Semear pets da Sants jogadora falhou:', erro.message);
+    return null;
+  }
+}
 const sorteioNpc = (min, max) => Math.floor(min + Math.random() * (max - min + 1));
 const chanceNpc = (p) => Math.random() < p;
 function poderEquipNpc(it) {
@@ -15411,10 +15501,23 @@ function gastarNpcOculto(jog, quem) {
       }
     }
   }
-  // Em uso: os 3 pets mais caros que tem (os mais fortes).
-  loja.petsAtivos = [...loja.pets]
-    .sort((a, b) => (LOJA_ANOMALIA.find((i) => i.id === b)?.preco || 0) - (LOJA_ANOMALIA.find((i) => i.id === a)?.preco || 0))
-    .slice(0, 3);
+  // Em uso: os 3 pets mais caros que tem (os mais fortes). Exceção:
+  // Sants com pets restaurados mantém o trio exato da lista do dono
+  // (Xenomorfo/Herobrine/Sombra Eterna) — pet novo que ela ganhar fica
+  // guardado; só preenche vaga se algum ativo sumir da coleção.
+  if (jog.npcOculto?.petsRestaurados && Array.isArray(loja.petsAtivos) && loja.petsAtivos.length) {
+    loja.petsAtivos = loja.petsAtivos.filter((id) => loja.pets.includes(id)).slice(0, 3);
+    if (loja.petsAtivos.length < 3) {
+      const vagas = [...loja.pets]
+        .filter((id) => !loja.petsAtivos.includes(id))
+        .sort((a, b) => (LOJA_ANOMALIA.find((i) => i.id === b)?.preco || 0) - (LOJA_ANOMALIA.find((i) => i.id === a)?.preco || 0));
+      while (loja.petsAtivos.length < 3 && vagas.length) loja.petsAtivos.push(vagas.shift());
+    }
+  } else {
+    loja.petsAtivos = [...loja.pets]
+      .sort((a, b) => (LOJA_ANOMALIA.find((i) => i.id === b)?.preco || 0) - (LOJA_ANOMALIA.find((i) => i.id === a)?.preco || 0))
+      .slice(0, 3);
+  }
   // Aura: a dele/dela primeiro; depois a do Monarca quando ficar rico.
   if (!Array.isArray(jog.auras)) jog.auras = [];
   const auraTematica = quem === 'haru' ? 'trevas' : 'lanterna';
@@ -15613,6 +15716,7 @@ function progressarNpcsOcultos() {
 }
 function agendarNpcsOcultos(sock) {
   aprenderIdsSants(sock);
+  semearPetsSantsJogadora();
   progressarNpcsOcultos();
   garantirTimesNpc();
   if (timerNpcOculto) clearInterval(timerNpcOculto);
@@ -19118,8 +19222,11 @@ function textoCartaoVidaSants() {
     `💭 Opinião dela sobre *${vida.opiniao.tema}*: ${vida.opiniao.posicao}`,
   ].join('\n');
 }
-function gruposParaVidaSants() {
-  return Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 24 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel))).map(([g]) => g);
+function gruposParaVidaSants(semTravaInterativa = false) {
+  // Trava interativa: kill switch/orçamento/cooldown/silêncio do grupo
+  // valem pra fala espontânea. Objetivo cobrado pelo pai/mãe (forçado)
+  // passa sem a trava — ordem deles não é fala espontânea.
+  return Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 24 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel)) && (semTravaInterativa || grupoPodeEspontanea(g))).map(([g]) => g);
 }
 // Ela puxa assunto no grupo contando o dia dela (2x/dia, slots sorteados,
 // persistentes: reiniciar não reenvia). Frase sempre nova, com historico.
@@ -19151,6 +19258,7 @@ function agendarVidaSants(sock) {
       CONFIG.ultimaVidaGrupo = Date.now();
       salvarConfig();
       await sock.sendMessage(grupos[0], { text: frase });
+      registrarEspontaneaGrupo(grupos[0], frase);
     } catch {}
   }, 10 * 60000);
 }
@@ -19306,9 +19414,9 @@ async function montarEntregaObjetivo(vida, estado) {
   const texto = await textoIAObjetivo(`Voce e a Sants, fantasminha no grupo. Seu objetivo bobo de hoje era: ${vida.objetivo}. Voce esta cumprindo ele AGORA no grupo: conte/mostre o cumprimento em 1-2 frases, no seu jeitinho.`) || `🎯 objetivo de hoje cumprido: ${vida.objetivo}! 👻🏮`;
   return { texto, detalhe: `cumpriu o objetivo no grupo: ${vida.objetivo}` };
 }
-function destinoObjetivo(estado) {
+function destinoObjetivo(estado, forcado = false) {
   const mae = (CONFIG.subdonos || [])[0] || null;
-  const grupo = gruposParaVidaSants()[0] || null;
+  const grupo = gruposParaVidaSants(forcado)[0] || null;
   if (estado.tipo === 'mae' || estado.tipo === 'boazinha') return mae ? { destino: 'mae', jid: mae } : grupo ? { destino: 'grupo', jid: grupo } : null;
   if (estado.tipo === 'segredo') return grupo ? { destino: 'grupo', jid: grupo } : mae ? { destino: 'mae', jid: mae } : { destino: 'diario', jid: null };
   return grupo ? { destino: 'grupo', jid: grupo } : mae ? { destino: 'mae', jid: mae } : null;
@@ -19321,7 +19429,7 @@ async function cumprirObjetivoSants(sock, { forcado = false } = {}) {
   if (!estado || estado.estado === 'cumprido') return false;
   const agora = agoraSP();
   const min = agora.getHours() * 60 + agora.getMinutes();
-  const alvo = destinoObjetivo(estado);
+  const alvo = destinoObjetivo(estado, forcado);
   if (!alvo) return false; // sem mãe/grupo pra entregar: tenta no próximo tick
   if (!forcado) {
     if (min < estado.horaAlvoMin || min < 8 * 60 || min > 22 * 60 + 59) return false;
@@ -19466,7 +19574,7 @@ function agendarAudioEspontaneo(sock) {
       if (CONFIG.botDesligado || Math.random() > 0.35) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
       if (hora < 9 || hora >= 22) return;
-      const grupos = Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 6 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel))).map(([g]) => g);
+      const grupos = Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 6 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel)) && grupoPodeEspontanea(g)).map(([g]) => g);
       if (!grupos.length) return;
       const grupo = grupos[Math.floor(Math.random() * grupos.length)];
       const h = humorSantsHoje();
@@ -19477,6 +19585,7 @@ function agendarAudioEspontaneo(sock) {
         if (CONFIG.audioEspontaneoHistorico.length > 40) CONFIG.audioEspontaneoHistorico = CONFIG.audioEspontaneoHistorico.slice(-40);
         salvarConfig();
         await enviarVozSants(sock, grupo, undefined, frase);
+        registrarEspontaneaGrupo(grupo, frase);
       }
     } catch {}
   }, 90 * 60000);
@@ -19500,6 +19609,7 @@ async function postarDiarioSants(sock, grupo, forcado = false) {
   if (CONFIG.diarioSantsHistorico.length > 30) CONFIG.diarioSantsHistorico = CONFIG.diarioSantsHistorico.slice(-30);
   salvarConfig();
   await sock.sendMessage(grupo, { text: `📓 *Diário da Sants*\n\n${texto}` });
+  if (!forcado) registrarEspontaneaGrupo(grupo, texto);
   return true;
 }
 function agendarDiarioSants(sock) {
@@ -19509,7 +19619,7 @@ function agendarDiarioSants(sock) {
       if (CONFIG.botDesligado) return;
       const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false }));
       if (hora < 20 || hora > 22) return; // janela: reiniciar depois das 20h nao perde o diario do dia
-      const grupos = Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 24 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel))).map(([g]) => g);
+      const grupos = Object.entries(CONFIG.gruposRecentes || {}).filter(([g, ts]) => Date.now() - ts < 24 * 60 * 60000 && !(CONFIG.gruposBanidos || []).includes(g) && configGrupo(g).ia !== false && (!CONFIG.aluguelObrigatorio || aluguelAtivo(configGrupo(g).aluguel)) && grupoPodeEspontanea(g)).map(([g]) => g);
       if (grupos.length) await postarDiarioSants(sock, grupos[0]);
     } catch {}
   }, 30 * 60000);
@@ -19726,9 +19836,12 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       const gNat = configGrupo(chatId);
       if (/desmuta/i.test(mNat[1])) { gNat.mutes = gNat.mutes.filter((id) => id !== alvoMais); if (gNat.muteChato) delete gNat.muteChato[alvoMais]; salvarConfig(); await responderNat(`Pronto! Desmutei o ${mNat[2]}.`); }
       else if (/adverte/i.test(mNat[1])) { const totalNat = await registrarAdvertenciaCompartilhada(sock, gNat, alvoMais); salvarConfig(); await responderNat(`Adverti o ${mNat[2]}. Ele está com ${totalNat} advertência(s).`); }
-      else {
-        try { await sock.groupParticipantsUpdate(chatId, [alvoMais], /promove/i.test(mNat[1]) ? 'promote' : 'demote'); await responderNat(/promove/i.test(mNat[1]) ? `Pronto! Promovi o ${mNat[2]} a admin.` : `Pronto! Rebaixei o ${mNat[2]}.`); }
+      else if (/promove/i.test(mNat[1])) {
+        try { await sock.groupParticipantsUpdate(chatId, [alvoMais], 'promote'); await responderNat(`Pronto! Promovi o ${mNat[2]} a admin.`); }
         catch { await responderNat('Não consegui. Preciso ser admin do grupo.'); }
+      } else {
+        // Rebaixar pede confirmação em botão (admin interativa).
+        await pedirConfirmacaoAdm(sock, chatId, msg, [remetente, remetenteAlt], 'rebaixar', alvoMais, `@${String(alvoMais).split('@')[0]}`);
       }
       return true;
     }
@@ -19770,8 +19883,8 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       const alvoDir = acharPorNome(mNat[2]);
       if (!alvoDir) { await responderNat(`Não sei quem é ${mNat[2]} ainda. Marca a pessoa pra mim.`); return true; }
       if (/bane|expulsa/i.test(mNat[1])) {
-        try { await sock.groupParticipantsUpdate(chatId, [alvoDir], 'remove'); await responderNat(`Pronto! Bani o ${mNat[2]}.`); }
-        catch { await responderNat('Não consegui banir. Preciso ser admin do grupo.'); }
+        // Banir pede confirmação em botão (admin interativa).
+        await pedirConfirmacaoAdm(sock, chatId, msg, [remetente, remetenteAlt], 'kick', alvoDir, `@${String(alvoDir).split('@')[0]}`);
       } else {
         const gNat = configGrupo(chatId);
         if (!gNat.mutes.includes(alvoDir)) { gNat.mutes.push(alvoDir); salvarConfig(); }
@@ -19859,6 +19972,10 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     const contextoAbraco = pediuAbracoAntes
       ? '\n[Na sua última resposta você já pediu abraço/carinho. NESTA resposta NÃO peça abraço, carinho, cafuné nem colo de novo: varie o fechamento — comente o assunto, faça uma pergunta diferente, brinque de outro jeito ou só responda, sem pedir nada.]'
       : '\n[Não fique pedindo abraço/carinho pra fechar toda resposta: isso é só de vez em quando, quando o clima for de carinho de verdade. Varie os fechamentos e nunca peça abraço em duas respostas seguidas.]';
+    // Anti-repetição por chat (persistido): últimas falas dela neste
+    // chat entram no prompt pra ela inventar jeito novo, sempre.
+    let estadoFalasChat = null;
+    try { estadoFalasChat = estadoInterativaDoChat(chatId, remetente, remetenteAlt); } catch {}
     // Objetivo bobo é de verdade: se o mestre ou a mãe cobrarem ("cadê a
     // coisinha?", "já fez o objetivo?"), ela cumpre e entrega NA HORA,
     // antes de responder — a resposta já sai com o estado real cumprido.
@@ -19888,7 +20005,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       ? '\n[PERGUNTA DIRETA PRA VOCE — RESPONDA, SEM MURO E SEM NADA A VER: a sua PRIMEIRA frase ja responde o que foi perguntado, escolhendo UMA opcao/nome ou dizendo sim/nao/sua opiniao de verdade. PROIBIDO "os dois", "depende", "nao sei escolher", "tanto faz", "nao posso opinar", devolver a pergunta, mudar de assunto ou falar do seu dia/rotina/cansaco/objetivo (a pergunta nao e sobre isso). Comparacao/escolha ("entre eu e seu pai, quem e mais inocente?") = escolha UM, com um motivo curtinho e brincalhao, sem ofender ninguem e sem empate. Depois da resposta, no maximo uma frase curta de brincadeira/explicacao, sem desfazer a escolha. Varias perguntas = responda todas, na ordem, curtinho. So nao escolha se for fato que voce realmente nao sabe (diga direto que nao sabe, sem inventar nem enrolar) ou se a pergunta for impossivel de entender mesmo com o contexto.]'
       : '';
     const resposta = await responderComIA({
-      texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoUltimoDueloSants(textoUsuario)}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}${ordemPergunta}${textoFioConversa({ historico, chatId, msgAtualId: msg?.key?.id || null, textoUsuario })}`,
+      texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoUltimoDueloSants(textoUsuario)}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}${estadoFalasChat ? contextoAntiRepeticao(estadoFalasChat) : ''}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}${ordemPergunta}${textoFioConversa({ historico, chatId, msgAtualId: msg?.key?.id || null, textoUsuario })}`,
       historico,
       nome,
       papel,
@@ -19931,6 +20048,9 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     // Ela mesma deu tchau: encerra e cancela qualquer outra pendente.
     if (papel === 'irmao' && ehTchauConversa(resposta.texto)) {
       encerrarConversaIrmao(chatId);
+    }
+    if (estadoFalasChat) {
+      try { registrarFalaInterativa(estadoFalasChat, resposta.texto); salvarConfigThrottled(); } catch {}
     }
     if (falaDoMedidor) ultimoMedidor.delete(chatId);
     historicoIA.set(chave, {
@@ -23722,7 +23842,19 @@ async function iniciar() {
             || /^recrutamento levar( \d+| \d+@(s\.whatsapp\.net|lid))?$/.test(comandoBotao)
             || /^recrutamento tanque \d+$/.test(comandoBotao)
             || /^recrutamento (aceitarcompanhia|recusarcompanhia) \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao)
-            || /^entrartime \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao);
+            || /^entrartime \d+@(s\.whatsapp\.net|lid)$/.test(comandoBotao)
+            || /^(rota|cargas|rotas|reputacao|rankingrota)$/.test(comandoBotao)
+            || /^(comprarcarga|viajar) \d+$/.test(comandoBotao)
+            || /^escolher \d+\.\d+$/.test(comandoBotao)
+            || /^(menuinterativa|polemica|impossivel|historia|selo|enqueterelampago|relampago|afinidade)$/.test(comandoBotao)
+            || /^voto (polemica|impossivel|tribunal|enquete) [1-4]$/.test(comandoBotao)
+            || /^tribunal veredito$/.test(comandoBotao)
+            || /^historia fim$/.test(comandoBotao)
+            || /^(protecoes( [123])?|interativa( (on|off))?)$/.test(comandoBotao)
+            || /^protecao [a-z0-9]+( [123])?$/.test(comandoBotao)
+            || /^(confirmaradm|cancelaradm) [a-z0-9]{4,12}$/.test(comandoBotao)
+            || /^checkin (on|off)$/.test(comandoBotao)
+            || /^humor (otimo|bem|maisomenos|mal|cansado)$/.test(comandoBotao);
           if (comandoClicavelPermitido) {
             textoReemitido = `${PREFIXO}${comandoBotao}`;
           } else {
@@ -24024,6 +24156,43 @@ async function iniciar() {
       return;
     }
     const texto = extrairTexto(msg);
+    // Interativa: humano falou no grupo = ela não tá falando sozinha
+    // (zera contador de espontâneas sem resposta e o silêncio).
+    if (ehGrupoMsg && texto) {
+      try {
+        const eInt = garantirInterativaGrupo(configGrupo(chatId));
+        if (eInt.espontaneas.semResposta || eInt.espontaneas.silencioAte) {
+          registrarAtividadeHumana(eInt);
+          salvarConfigThrottled();
+        }
+      } catch {}
+    }
+    // Interativa PV: afinidade por conversa (sem saldo, teto diário) e
+    // check-in de humor opt-in (pergunta 1x/dia, só quem ligou).
+    if (!ehGrupoMsg && !souIrmao && texto && !CONFIG.botDesligado) {
+      try {
+        const pvInt = estadoPvInterativa(remetente, remetenteAlt, chatId);
+        const hojeInt = dataHojeAnomalia();
+        const interacaoInt = registrarInteracaoPv(pvInt, hojeInt);
+        if (interacaoInt.ganhou) salvarConfigThrottled();
+        if (interacaoInt.subiuNivel) {
+          const tratamentoInt = souDono ? ', mestre' : souDonoOuSub ? `, ${proximoApelidoMae(CONFIG.ultimoApelidoMensagemMae || '')}` : '';
+          await sock.sendMessage(chatId, {
+            text: `${interacaoInt.nivel.atual.emoji} *Nosso laço subiu de nível${tratamentoInt}!* Agora é *${interacaoInt.nivel.atual.nome}* (${interacaoInt.pontos} pontos de afinidade). Sem moeda, sem prêmio — só conversa de verdade 👻🏮`,
+          }, { quoted: msg }).catch(() => {});
+          salvarConfig();
+        }
+        if (humorPendenteHoje(pvInt, hojeInt) && !texto.startsWith(PREFIXO)) {
+          pvInt.humor.perguntadoDia = hojeInt;
+          salvarConfig();
+          const tratamentoHumor = souDono ? 'mestre' : souDonoOuSub ? proximoApelidoMae(CONFIG.ultimoApelidoMensagemMae || '') : null;
+          await enviarBotoesEscolha(sock, chatId, msg,
+            `🌸 ${tratamentoHumor ? `Oi, ${tratamentoHumor}! ` : 'Oi! '}Check-in da Sants: como você tá hoje de verdade? Toca numa opção 👇`,
+            HUMORES_CHECKIN.map((h) => ({ rotulo: `${h.emoji} ${h.nome}`, comando: `humor ${h.id}` })),
+            { donos: [remetente, remetenteAlt], forcarLista: true, tituloBotao: '🌸 Como tô hoje' });
+        }
+      } catch {}
+    }
     if (ehGrupoMsg) registrarMemoriaCurtaGrupo(chatId, msg, remetente, String(msg.pushName || '').trim(), texto);
     if (ehGrupoMsg && texto && !texto.startsWith(PREFIXO)) aprenderGiriasGrupo(chatId, remetente, texto);
     if (!ehGrupoMsg && (ehSubdono(remetente) || (remetenteAlt && ehSubdono(remetenteAlt))) && maeEstaBrava(texto)) {
@@ -27119,6 +27288,512 @@ async function iniciar() {
         return;
       }
 
+
+      // ===== Sants Interativa + Administração Interativa =====
+      // Grupo sem moeda (zero prêmio), PV com afinidade/check-in e
+      // proteções clicáveis. Lógica pura em interativa.js; estado em
+      // CONFIG.grupos[chat].interativa / CONFIG.interativaPv.
+      if (['menuinterativa', 'interativa', 'protecoes', 'protecao', 'confirmaradm', 'cancelaradm',
+        'polemica', 'impossivel', 'tribunal', 'historia', 'selo', 'enqueterelampago', 'relampago',
+        'voto', 'checkin', 'humor', 'afinidade'].includes(comando)) {
+        const hojeInt = dataHojeAnomalia();
+        const tratamentoInt = souDono ? 'mestre' : souDonoOuSub ? proximoApelidoMae(CONFIG.ultimoApelidoMensagemMae || '') : null;
+        const oiInt = tratamentoInt ? `, ${tratamentoInt}` : '';
+        const barraVotos = (pct) => '█'.repeat(Math.round(pct / 10)) + '░'.repeat(10 - Math.round(pct / 10));
+        const textoVotacaoInt = (titulo, v, rodape) => {
+          const r = resultadoVotacao(v);
+          return [
+            titulo,
+            '',
+            `❓ *${v.pergunta}*`,
+            '',
+            ...v.opcoes.map((op, i) => `*${i + 1})* ${op} — ${r.contagens[i]} voto(s) ${barraVotos(r.percentuais[i])} ${r.percentuais[i]}%`),
+            '',
+            `🗳️ ${r.total} voto(s)${r.liderIdx !== null ? ` · ganhando: *${v.opcoes[r.liderIdx]}*` : r.total ? ' · empate!' : ''}`,
+            rodape,
+          ].filter(Boolean).join('\n');
+        };
+        const botoesVotacaoInt = (tipo, v) => v.opcoes.map((op, i) => ({
+          rotulo: `${i + 1} ${op}`, comando: `voto ${tipo} ${i + 1}`,
+        }));
+        const enviarVotacaoInt = async (tipo, titulo, rodape) => {
+          const e = garantirInterativaGrupo(configGrupo(chatId));
+          const v = e.votacoes[tipo];
+          await enviarBotoesEscolha(sock, chatId, msg, textoVotacaoInt(titulo, v, rodape),
+            botoesVotacaoInt(tipo, v), { forcarLista: v.opcoes.length > 3, tituloBotao: '🗳️ Votar' });
+        };
+
+        if (comando === 'menuinterativa') {
+          await responder(textoMenuInterativa(CONFIG.dono, PREFIXO),
+            { mentions: CONFIG.dono ? [CONFIG.dono] : [] });
+          await enviarListaMenus(sock, chatId, msg, { corpo: '📋 Quer outro menu? Toca no botão e escolhe 👇', tituloBotao: '📋 Outros menus' });
+          return;
+        }
+
+        // --- PV: check-in opt-in + afinidade sem saldo ---
+        if (comando === 'checkin' || comando === 'humor' || comando === 'afinidade') {
+          if (ehGrupoMsg) {
+            await responder(`🌸 Isso é coisa de PV${oiInt} — me chama no privado que a gente conversa sem plateia 👻`);
+            return;
+          }
+          const pv = estadoPvInterativa(remetente, remetenteAlt, chatId);
+          if (comando === 'afinidade') {
+            const n = nivelAfinidade(pv.afinidade.pontos);
+            await responder([
+              `💕 *NOSSO LAÇO${oiInt ? `, ${tratamentoInt}` : ''}* 💕`,
+              '',
+              `${n.atual.emoji} *${n.atual.nome}* — ${n.pontos} pontos de afinidade`,
+              n.proximo
+                ? `📈 Próximo nível: ${n.proximo.emoji} *${n.proximo.nome}* (faltam ${n.faltam} pontos) ${barraVotos(n.progressoPct)} ${n.progressoPct}%`
+                : '♾️ Nível máximo: laço de lanterninha pra sempre!',
+              `📅 Dias conversando comigo: *${pv.afinidade.diasAtivos}*`,
+              pv.humor.dia === hojeInt && pv.humor.valor
+                ? `🌸 Check-in de hoje: ${HUMORES_CHECKIN.find((h) => h.id === pv.humor.valor)?.emoji || ''} ${HUMORES_CHECKIN.find((h) => h.id === pv.humor.valor)?.nome || ''} (sequência de ${pv.humor.sequencia} dia(s))`
+                : `🌸 Check-in: ${pv.checkin ? 'ligado' : `desligado — liga com *${PREFIXO}checkin on*`}`,
+              '',
+              '_Afinidade é só conversa de verdade: sem moeda, sem prêmio, sem farm._ 👻',
+            ].join('\n'));
+            return;
+          }
+          if (comando === 'humor') {
+            const r = registrarHumor(pv, (args[0] || '').toLowerCase(), hojeInt);
+            if (r.erro) {
+              await enviarBotoesEscolha(sock, chatId, msg,
+                `🌸 Como você tá hoje de verdade${oiInt}? Toca numa opção 👇`,
+                HUMORES_CHECKIN.map((h) => ({ rotulo: `${h.emoji} ${h.nome}`, comando: `humor ${h.id}` })),
+                { donos: [remetente, remetenteAlt], forcarLista: true, tituloBotao: '🌸 Como tô hoje' });
+              return;
+            }
+            pv.humor.perguntadoDia = hojeInt;
+            salvarConfig();
+            await responder(`${r.humor.emoji} Anotado${oiInt}: hoje você tá *${r.humor.nome.toLowerCase()}*${r.sequencia > 1 ? ` (sequência de ${r.sequencia} dias de check-in!)` : ''}.\n${r.humor.resposta}`);
+            return;
+          }
+          const argCheckin = (args[0] || '').toLowerCase();
+          if (['on', '1', 'ligar', 'ativar'].includes(argCheckin)) {
+            pv.checkin = true;
+            salvarConfig();
+            if (pv.humor.dia !== hojeInt) {
+              pv.humor.perguntadoDia = hojeInt;
+              salvarConfig();
+              await enviarBotoesEscolha(sock, chatId, msg,
+                `🌸 Check-in ligado${oiInt}! Todo dia eu pergunto como você tá, 1x só, sem insistir.\n\nE hoje, como você tá de verdade? 👇`,
+                HUMORES_CHECKIN.map((h) => ({ rotulo: `${h.emoji} ${h.nome}`, comando: `humor ${h.id}` })),
+                { donos: [remetente, remetenteAlt], forcarLista: true, tituloBotao: '🌸 Como tô hoje' });
+            } else {
+              await responder(`🌸 Check-in ligado${oiInt}! Amanhã eu pergunto como você tá. Pra desligar: *${PREFIXO}checkin off*`);
+            }
+            return;
+          }
+          if (['off', '0', 'desligar', 'desativar'].includes(argCheckin)) {
+            pv.checkin = false;
+            salvarConfig();
+            await responder(`🌸 Check-in desligado${oiInt}. Não pergunto mais — mas continuo aqui pra conversar 👻`);
+            return;
+          }
+          await responder(`🌸 Check-in de humor: *${pv.checkin ? 'ligado' : 'desligado'}*${oiInt}.\nUse *${PREFIXO}checkin on/off* — ligado, eu pergunto como você tá 1x/dia no PV.`);
+          return;
+        }
+
+        // Daqui pra baixo é grupo.
+        if (!ehGrupoMsg) {
+          await responder(`🏮 Isso é brincadeira de grupo${oiInt} — me chama num grupo! No PV tem *${PREFIXO}checkin* e *${PREFIXO}afinidade* 👻`);
+          return;
+        }
+        const gInt = configGrupo(chatId);
+        const eInt = garantirInterativaGrupo(gInt);
+
+        // --- Kill switch + proteções clicáveis (dono/subdona/admin) ---
+        if (comando === 'interativa') {
+          if (!(await exigeAdminGrupo())) return;
+          const argInt = (args[0] || '').toLowerCase();
+          if (['on', '1', 'ligar', 'ativar'].includes(argInt)) {
+            eInt.ativo = true;
+            salvarConfig();
+            await responder(`🏮 *Sants interativa LIGADA* neste grupo${oiInt}! Polêmica, tribunal, história, selo, enquete e falas espontâneas com orçamento — tudo sem moeda. Menu: *${PREFIXO}menuinterativa*`);
+            return;
+          }
+          if (['off', '0', 'desligar', 'desativar'].includes(argInt)) {
+            eInt.ativo = false;
+            salvarConfig();
+            await responder(`🔇 *Sants interativa DESLIGADA* neste grupo${oiInt}. Nada de fala espontânea nem brincadeira nova — comandos e conversa chamada continuam. Religa com *${PREFIXO}interativa on*`);
+            return;
+          }
+          const espInt = eInt.espontaneas;
+          await responder([
+            `🏮 *SANTS INTERATIVA:* ${eInt.ativo === false ? '🔇 desligada' : '✅ ligada'} neste grupo${oiInt}`,
+            `🗣️ Falas espontâneas hoje: *${espInt.dia === hojeInt ? espInt.usadas : 0}/3* (cooldown de 3h entre elas)`,
+            espInt.silencioAte > Date.now()
+              ? '🤫 Em silêncio: falei e ninguém respondeu — só volto a puxar assunto quando o grupo falar.'
+              : '👻 Sem silêncio no momento.',
+            `Use *${PREFIXO}interativa on/off* (dono/subdona/admin).`,
+          ].join('\n'));
+          return;
+        }
+        if (comando === 'protecoes' || comando === 'protecao') {
+          if (!(await exigeAdminGrupo())) return;
+          let avisoProtecao = '';
+          if (comando === 'protecao') {
+            const r = alternarProtecao(gInt, (args[0] || '').toLowerCase());
+            if (r.erro) {
+              await responder(`🛡️ Proteção desconhecida${oiInt}. Vê a lista com *${PREFIXO}protecoes*`);
+              return;
+            }
+            salvarConfig();
+            avisoProtecao = `${r.ativo ? '✅' : '❌'} *${r.emoji} ${r.rotulo}* ${r.ativo ? 'ATIVADO' : 'DESATIVADO'} neste grupo${oiInt}!\n${linhaSyncProtecoes(gInt)}\n\n`;
+          }
+          const listaProt = listaProtecoes(gInt);
+          // 8 por página: lista interativa corta em 10 linhas no total
+          // (proteções + navegação precisam caber).
+          const porPaginaProt = 8;
+          const totalPaginasProt = Math.ceil(listaProt.length / porPaginaProt);
+          const paginaPedidaProt = comando === 'protecao' ? Number(args[1]) : Number(args[0]);
+          const paginaProt = Number.isInteger(paginaPedidaProt)
+            ? Math.min(totalPaginasProt, Math.max(1, paginaPedidaProt)) : 1;
+          const visiveisProt = listaProt.slice((paginaProt - 1) * porPaginaProt, paginaProt * porPaginaProt);
+          const opcoesProt = visiveisProt.map((pr) => ({
+            rotulo: `${pr.ativo ? '✅' : '❌'} ${pr.rotulo}`,
+            descricao: `${pr.descricao} · toque pra ${pr.ativo ? 'desligar' : 'ligar'}`,
+            comando: `protecao ${pr.chave} ${paginaProt}`,
+            secao: `Proteções (${paginaProt}/${totalPaginasProt})`,
+          }));
+          if (paginaProt < totalPaginasProt) {
+            opcoesProt.push({ rotulo: '➡️ Mais proteções', descricao: 'Próxima página', comando: `protecoes ${paginaProt + 1}`, secao: 'Navegação' });
+          }
+          if (paginaProt > 1) {
+            opcoesProt.push({ rotulo: '⬅️ Voltar', descricao: 'Página anterior', comando: `protecoes ${paginaProt - 1}`, secao: 'Navegação' });
+          }
+          const ativasProt = listaProt.filter((pr) => pr.ativo).length;
+          await enviarBotoesEscolha(sock, chatId, msg,
+            `${avisoProtecao}🛡️ *PROTEÇÕES DO GRUPO* (${ativasProt}/${listaProt.length} ativas) — página ${paginaProt}/${totalPaginasProt}\nToca numa proteção pra ligar/desligar na hora 👇`,
+            opcoesProt,
+            { donos: [remetente, remetenteAlt], forcarLista: true, tituloBotao: '🛡️ Proteções' });
+          return;
+        }
+
+        // --- Confirmação de kick/ban/rebaixar ---
+        if (comando === 'confirmaradm' || comando === 'cancelaradm') {
+          const tokenAdm = (args[0] || '').toLowerCase();
+          const autoresAdm = [remetente, remetenteAlt].filter(Boolean);
+          if (comando === 'cancelaradm') {
+            const r = cancelarConfirmacaoAdm(confirmacoesAdm, { chatId, token: tokenAdm, autorIds: autoresAdm });
+            await responder(r.ok
+              ? `👻 Cancelado${oiInt}! Ninguém foi ${r.pendente.acao === 'rebaixar' ? 'rebaixado' : 'expulso'}. A lanterninha guarda a calma.`
+              : r.erro === 'autor-diferente'
+                ? '👻 Só quem pediu a ação pode cancelar, mortal!'
+                : '👻 Essa confirmação já expirou ou não existe mais.');
+            return;
+          }
+          const r = consumirConfirmacaoAdm(confirmacoesAdm, { chatId, token: tokenAdm, autorIds: autoresAdm });
+          if (!r.ok) {
+            await responder(r.erro === 'autor-diferente'
+              ? '👻 Só quem pediu a ação pode confirmar, mortal!'
+              : '👻 Essa confirmação expirou (60s) ou não existe mais. Pede de novo se ainda quiser.');
+            return;
+          }
+          const pend = r.pendente;
+          // Revalida tudo na execução: cargo de quem confirma e proteção do alvo.
+          const participantesAdm = await participantesDoGrupo(sock, chatId);
+          if (!ehAdminOuDono(participantesAdm)) {
+            await responder('🛡️ Você não é mais admin/dono/subdona aqui — ação cancelada.');
+            return;
+          }
+          const protegidoAdm = await motivoProtegido(sock, pend.alvo);
+          if (protegidoAdm === 'dono' || protegidoAdm === 'subdona') {
+            await responder(protegidoAdm === 'dono' ? '👑 Não vou mexer com meu mestre!' : '🤝 Não vou mexer com a subdona!');
+            return;
+          }
+          if (ehDonoDoGrupo(chatId, pend.alvo) && !souDono) {
+            await responder(fraseDonoGrupo(chatId), { mentions: [pend.alvo] });
+            return;
+          }
+          if (pend.acao === 'kick' && ehHerdeiro(pend.alvo) && !souDonoOuSub) {
+            await responder('🏮 Não vou banir um Herdeiro da Lanterna, filho do dono!', { mentions: [pend.alvo] });
+            return;
+          }
+          try {
+            if (pend.acao === 'rebaixar') {
+              await sock.groupParticipantsUpdate(chatId, [pend.alvo], 'demote');
+              await responder(`⬇️ @${String(pend.alvo).split('@')[0]} não é mais admin${oiInt}.`, { mentions: [pend.alvo] });
+            } else {
+              await sock.groupParticipantsUpdate(chatId, [pend.alvo], 'remove');
+              try {
+                const figBanAdm = await obterFigBan();
+                if (figBanAdm) await sock.sendMessage(chatId, { sticker: figBanAdm }, { quoted: msg });
+              } catch {}
+              await responder(textoBanido(pend.alvo), { mentions: [pend.alvo] });
+              if (gInt.blacklist.includes(pend.alvo)) {
+                await responder(`🚫 @${String(pend.alvo).split('@')[0]} já está na lista negra. Se entrar de novo, eu expulso automaticamente! 👻`, { mentions: [pend.alvo] });
+              } else {
+                perguntaBlacklist.set(chatId, { alvo: pend.alvo, quando: Date.now() });
+                await enviarBotoesEscolha(sock, chatId, msg,
+                  `👻 ${souDono ? 'Mestre' : `@${String(remetente).split('@')[0]}`}, quer que eu coloque @${String(pend.alvo).split('@')[0]} na lista negra? Se entrar de novo, eu expulso automaticamente.\nResponda *sim* ou *não* aqui no grupo.`,
+                  OPCOES_BOTOES_SIM_NAO, { mentions: [pend.alvo, remetente] });
+              }
+            }
+          } catch {
+            await responder('⚠️ Não consegui executar. O bot também precisa ser admin do grupo.');
+          }
+          return;
+        }
+
+        // Kill switch: brincadeiras novas só com a interativa ligada.
+        if (eInt.ativo === false) {
+          await responder(`🔇 A Sants interativa tá desligada neste grupo${oiInt}. Admin religa com *${PREFIXO}interativa on* 👻`);
+          return;
+        }
+
+        if (comando === 'voto') {
+          const tipoVoto = (args[0] || '').toLowerCase();
+          const nVoto = Number(args[1]);
+          if (!['polemica', 'impossivel', 'tribunal', 'enquete'].includes(tipoVoto) || !Number.isInteger(nVoto)) {
+            await responder(`🗳️ Use: *${PREFIXO}voto <polemica|impossivel|tribunal|enquete> <nº>* — ou toca no botão da votação 👻`);
+            return;
+          }
+          if (tipoVoto === 'polemica' && eInt.votacoes.polemica && eInt.votacoes.polemica.dia !== hojeInt) {
+            await responder(`🔥 A polêmica de ontem fechou${oiInt} — abre a de hoje com *${PREFIXO}polemica* 👻`);
+            return;
+          }
+          const r = votarInterativa(eInt, tipoVoto, remetente, nVoto - 1);
+          if (r.erro) {
+            await responder(r.erro === 'opcao-invalida'
+              ? `🗳️ Opção inválida${oiInt} — olha os números da votação.`
+              : `🗳️ Essa votação não tá aberta${oiInt}. Abre uma com *${PREFIXO}${tipoVoto === 'enquete' ? 'enqueterelampago' : tipoVoto}* 👻`);
+            return;
+          }
+          salvarConfig();
+          const titulosVoto = { polemica: '🔥 *POLÊMICA DO DIA*', impossivel: '🤔 *ESCOLHA IMPOSSÍVEL*', tribunal: '⚖️ *TRIBUNAL DA SANTS*', enquete: '⚡ *ENQUETE RELÂMPAGO*' };
+          await enviarVotacaoInt(tipoVoto, titulosVoto[tipoVoto],
+            `${r.jaEra ? 'Você já tinha votado nisso' : r.trocou ? 'Voto trocado' : 'Voto registrado'}${oiInt}: *${r.votacao.opcoes[nVoto - 1]}* 👻`);
+          return;
+        }
+
+        if (comando === 'polemica') {
+          const atual = eInt.votacoes.polemica;
+          if (!atual || atual.dia !== hojeInt) {
+            const idx = sortearInedito(eInt, 'polemica', POLEMICAS.length);
+            abrirVotacao(eInt, 'polemica', { pergunta: POLEMICAS[idx].pergunta, opcoes: POLEMICAS[idx].opcoes, dia: hojeInt });
+            salvarConfig();
+            await enviarVotacaoInt('polemica', '🔥 *POLÊMICA DO DIA* 🔥',
+              `Uma por dia, sem repetir até esgotar o baralho — e zero moeda, é só pra tretar com carinho 👻`);
+            return;
+          }
+          await enviarVotacaoInt('polemica', '🔥 *POLÊMICA DO DIA* 🔥',
+            `A de hoje já tá no ar${oiInt} — vota aí! Amanhã tem outra, inédita 👻`);
+          return;
+        }
+
+        if (comando === 'impossivel') {
+          const aberta = votacaoAberta(eInt, 'impossivel');
+          const restoCd = cooldownRestanteMs(eInt, 'impossivel', Date.now(), 2 * 60 * 60 * 1000);
+          if (!aberta && restoCd > 0) {
+            await responder(`🤔 A escolha impossível tá descansando${oiInt} — volta em *${Math.ceil(restoCd / 60000)} min*. Enquanto isso: *${PREFIXO}polemica* ou *${PREFIXO}selo* 👻`);
+            return;
+          }
+          if (!aberta) {
+            const idx = sortearInedito(eInt, 'impossivel', IMPOSSIVEIS.length);
+            abrirVotacao(eInt, 'impossivel', {
+              pergunta: IMPOSSIVEIS[idx].pergunta, opcoes: IMPOSSIVEIS[idx].opcoes,
+              duracaoMs: 2 * 60 * 60 * 1000, dia: hojeInt,
+            });
+            marcarCooldown(eInt, 'impossivel');
+            salvarConfig();
+          }
+          await enviarVotacaoInt('impossivel', '🤔 *ESCOLHA IMPOSSÍVEL* 🤔',
+            'Sem resposta certa, sem moeda — só o grupo se dividindo com estilo 👻');
+          return;
+        }
+
+        if (comando === 'enqueterelampago' || comando === 'relampago') {
+          const aberta = votacaoAberta(eInt, 'enquete');
+          const restoCd = cooldownRestanteMs(eInt, 'enquete', Date.now(), 60 * 60 * 1000);
+          if (!aberta && restoCd > 0) {
+            const anterior = eInt.votacoes.enquete;
+            await responder(anterior
+              ? `${textoVotacaoInt('⚡ *ÚLTIMA ENQUETE RELÂMPAGO* ⚡', anterior, '')}\n\n⏳ Nova enquete em *${Math.ceil(restoCd / 60000)} min*${oiInt} 👻`
+              : `⚡ Enquete relâmpago descansando${oiInt} — volta em *${Math.ceil(restoCd / 60000)} min* 👻`);
+            return;
+          }
+          if (!aberta) {
+            const idx = sortearInedito(eInt, 'enquete', ENQUETES.length);
+            const v = abrirVotacao(eInt, 'enquete', {
+              pergunta: ENQUETES[idx].pergunta, opcoes: ENQUETES[idx].opcoes,
+              duracaoMs: 15 * 60 * 1000, dia: hojeInt,
+            });
+            marcarCooldown(eInt, 'enquete');
+            salvarConfig();
+            // Anuncia o resultado quando fechar (se o bot reiniciar, o
+            // resultado aparece na próxima chamada do comando).
+            const idEnquete = v.id;
+            const timerEnquete = setTimeout(async () => {
+              try {
+                const eDepois = garantirInterativaGrupo(configGrupo(chatId));
+                if (eDepois.ativo === false || eDepois.votacoes.enquete?.id !== idEnquete || eDepois.votacoes.enquete.encerrada) return;
+                const fim = encerrarVotacao(eDepois, 'enquete');
+                salvarConfig();
+                const r = fim.resultado;
+                await sock.sendMessage(chatId, {
+                  text: `${textoVotacaoInt('⚡ *ENQUETE RELÂMPAGO ENCERRADA* ⚡', fim.votacao, '')}\n\n${r.liderIdx !== null ? `🏆 Venceu: *${fim.votacao.opcoes[r.liderIdx]}*` : r.total ? '🤝 Empate técnico!' : '👻 Ninguém votou... a lanterninha ficou no vácuo.'}`,
+                }).catch(() => {});
+              } catch {}
+            }, 15 * 60 * 1000);
+            timerEnquete.unref?.();
+          }
+          await enviarVotacaoInt('enquete', '⚡ *ENQUETE RELÂMPAGO* ⚡',
+            'Fecha em 15 minutos e eu anuncio o resultado — zero moeda, só opinião 👻');
+          return;
+        }
+
+        if (comando === 'tribunal') {
+          const subTribunal = (args[0] || '').toLowerCase();
+          if (subTribunal === 'veredito') {
+            const v = eInt.votacoes.tribunal;
+            if (!v || v.encerrada) {
+              await responder(`⚖️ Nenhum julgamento aberto${oiInt}. Abre um com *${PREFIXO}tribunal @pessoa* 👻`);
+              return;
+            }
+            const participantesTrib = await participantesDoGrupo(sock, chatId);
+            const podeFechar = souDonoOuSub || ehAdminOuDono(participantesTrib)
+              || v.extra?.abertoPor === remetente || (remetenteAlt && v.extra?.abertoPor === remetenteAlt);
+            if (!podeFechar) {
+              await responder(`⚖️ Só quem abriu o tribunal ou um admin fecha o julgamento${oiInt} 👻`);
+              return;
+            }
+            const rAntes = resultadoVotacao(v);
+            if (rAntes.total < 3 && Date.now() - v.abertaEm < 10 * 60 * 1000) {
+              await responder(`⚖️ Calma, meritíssimo${oiInt}: precisa de *3 votos* ou *10 minutos* de julgamento (agora: ${rAntes.total} voto(s)). Chama o júri! 👻`);
+              return;
+            }
+            const fim = encerrarVotacao(eInt, 'tribunal');
+            salvarConfig();
+            const nomeAcusado = `@${String(v.extra.alvo).split('@')[0]}`;
+            const culpado = fim.resultado.contagens[0] > fim.resultado.contagens[1];
+            const empate = fim.resultado.contagens[0] === fim.resultado.contagens[1];
+            const sentenca = empate
+              ? `⚖️ *EMPATE NO TRIBUNAL!* ${nomeAcusado} escapa por um fio de lanterninha — nem culpado, nem inocente. A zoeira continua 👻`
+              : (culpado ? SENTENCAS_CULPADO : SENTENCAS_INOCENTE)[Math.floor(Math.random() * (culpado ? SENTENCAS_CULPADO : SENTENCAS_INOCENTE).length)]
+                .replaceAll('{nome}', nomeAcusado);
+            await responder(
+              `${textoVotacaoInt('⚖️ *TRIBUNAL DA SANTS — VEREDITO* ⚖️', v, '')}\n\n${sentenca}`,
+              { mentions: [v.extra.alvo] });
+            return;
+          }
+          const abertaTrib = votacaoAberta(eInt, 'tribunal');
+          if (abertaTrib) {
+            await enviarVotacaoInt('tribunal', '⚖️ *TRIBUNAL DA SANTS* ⚖️',
+              `Julgamento em andamento: @${String(abertaTrib.extra.alvo).split('@')[0]} — vota aí! Fecha com *${PREFIXO}tribunal veredito* 👻`);
+            return;
+          }
+          const restoCdTrib = cooldownRestanteMs(eInt, 'tribunal', Date.now(), 30 * 60 * 1000);
+          if (restoCdTrib > 0) {
+            await responder(`⚖️ O tribunal tá em recesso${oiInt} — volta em *${Math.ceil(restoCdTrib / 60000)} min* 👻`);
+            return;
+          }
+          const alvoTrib = extrairAlvo(msg, partes);
+          if (!alvoTrib) {
+            await responder(`⚖️ Use: *${PREFIXO}tribunal @pessoa* — eu invento a acusação boba e o grupo julga nos botões 👻`);
+            return;
+          }
+          if (alvoTrib === remetente || (remetenteAlt && alvoTrib === remetenteAlt)) {
+            await responder(`⚖️ Se auto-acusar não vale${oiInt}! Marca outra pessoa 👻`);
+            return;
+          }
+          const protegidoTrib = await motivoProtegido(sock, alvoTrib);
+          if (protegidoTrib === 'dono' || protegidoTrib === 'subdona' || ehSantsNpc(alvoTrib)) {
+            await responder(protegidoTrib === 'dono'
+              ? '⚖️ Meu mestre não vai a tribunal nenhum! Caso encerrado 👑'
+              : protegidoTrib === 'subdona'
+                ? `⚖️ Minha ${proximoApelidoMae(CONFIG.ultimoApelidoMensagemMae || '')} não vai a tribunal nenhum! Caso encerrado 💕`
+                : '⚖️ Eu mesma no tribunal? A juíza sou eu, mortal 👻');
+            return;
+          }
+          const idxCaso = sortearInedito(eInt, 'tribunal', TRIBUNAL_CASOS.length);
+          abrirVotacao(eInt, 'tribunal', {
+            pergunta: `@${String(alvoTrib).split('@')[0]} ${TRIBUNAL_CASOS[idxCaso]}. Culpado(a) ou inocente?`,
+            opcoes: ['🔨 Culpado(a)', '🕊️ Inocente'],
+            duracaoMs: 60 * 60 * 1000,
+            dia: hojeInt,
+            extra: { alvo: alvoTrib, abertoPor: remetente },
+          });
+          marcarCooldown(eInt, 'tribunal');
+          salvarConfig();
+          await enviarBotoesEscolha(sock, chatId, msg,
+            `${textoVotacaoInt('⚖️ *TRIBUNAL DA SANTS* ⚖️', eInt.votacoes.tribunal, '')}\n\n👩‍⚖️ Júri do grupo, votem nos botões! Veredito com *${PREFIXO}tribunal veredito* (3+ votos ou 10 min). Sentença é só zoeira, zero moeda 👻`,
+            botoesVotacaoInt('tribunal', eInt.votacoes.tribunal),
+            { mentions: [alvoTrib] });
+          return;
+        }
+
+        if (comando === 'historia') {
+          const restoHistoria = args.join(' ').trim();
+          const subHistoria = restoHistoria.toLowerCase();
+          if (subHistoria === 'fim' || subHistoria === 'encerrar') {
+            if (!eInt.historia) {
+              await responder(`📖 Nenhuma história aberta${oiInt}. Começa uma com *${PREFIXO}historia* 👻`);
+              return;
+            }
+            const participantesHist = await participantesDoGrupo(sock, chatId);
+            const podeEncerrar = souDonoOuSub || ehAdminOuDono(participantesHist)
+              || eInt.historia.abertaPor === remetente
+              || eInt.historia.trechos.length >= MAX_TRECHOS_HISTORIA;
+            if (!podeEncerrar) {
+              await responder(`📖 Só quem abriu a história ou um admin encerra${oiInt} — ou continua ela com *${PREFIXO}historia <trecho>* 👻`);
+              return;
+            }
+            const historiaFim = eInt.historia;
+            eInt.historia = null;
+            salvarConfig();
+            await responder(`📖 *HISTÓRIA COLETIVA — FIM* 📖\n\n${textoHistoria(historiaFim)}\n\n👻 ${historiaFim.trechos.length} trecho(s) do grupo. Nova história: *${PREFIXO}historia*`);
+            return;
+          }
+          if (!eInt.historia) {
+            const restoCdHist = cooldownRestanteMs(eInt, 'historia', Date.now(), 60 * 60 * 1000);
+            if (restoCdHist > 0 && !souDonoOuSub) {
+              await responder(`📖 A contadora de histórias tá descansando${oiInt} — nova história em *${Math.ceil(restoCdHist / 60000)} min* 👻`);
+              return;
+            }
+            const idxInicio = sortearInedito(eInt, 'historia', HISTORIA_INICIOS.length);
+            iniciarHistoria(eInt, HISTORIA_INICIOS[idxInicio], remetente);
+            marcarCooldown(eInt, 'historia');
+            salvarConfig();
+            await responder(`📖 *HISTÓRIA COLETIVA* 📖\n\n${HISTORIA_INICIOS[idxInicio]}\n\n✍️ Continua com *${PREFIXO}historia <seu trecho>* (um de cada vez, até ${MAX_TRECHOS_HISTORIA} trechos). Zero moeda, só imaginação 👻`);
+            return;
+          }
+          if (!restoHistoria) {
+            await responder(`📖 *HISTÓRIA COLETIVA* (${eInt.historia.trechos.length}/${MAX_TRECHOS_HISTORIA} trechos)\n\n${textoHistoria(eInt.historia)}\n\n✍️ Continua com *${PREFIXO}historia <seu trecho>* 👻`);
+            return;
+          }
+          const r = adicionarTrechoHistoria(eInt, remetente, restoHistoria);
+          if (r.erro) {
+            await responder(r.erro === 'mesmo-autor'
+              ? `📖 Você escreveu o último trecho${oiInt} — deixa outra pessoa continuar! 👻`
+              : r.erro === 'historia-completa'
+                ? `📖 História completa${oiInt}! Encerra com *${PREFIXO}historia fim* pra ver ela inteira 👻`
+                : `📖 Trecho curtinho demais${oiInt} — escreve um pouquinho mais 👻`);
+            return;
+          }
+          salvarConfig();
+          await responder(r.completa
+            ? `📖 *HISTÓRIA COMPLETA!* (${MAX_TRECHOS_HISTORIA}/${MAX_TRECHOS_HISTORIA})\n\n${textoHistoria(eInt.historia)}\n\n👻 Encerra com *${PREFIXO}historia fim*`
+            : `📖 Trecho ${eInt.historia.trechos.length}/${MAX_TRECHOS_HISTORIA} registrado${oiInt}!\n\n${textoHistoria(eInt.historia)}\n\n✍️ Quem continua? *${PREFIXO}historia <trecho>*`);
+          return;
+        }
+
+        if (comando === 'selo') {
+          const alvoSelo = extrairAlvo(msg, partes) || remetente;
+          const protegidoSelo = await motivoProtegido(sock, alvoSelo);
+          const { selo, novo } = seloDoDia(eInt, alvoSelo, hojeInt);
+          salvarConfig();
+          const quemSelo = protegidoSelo === 'dono' ? 'Meu mestre'
+            : protegidoSelo === 'subdona' ? `Minha ${proximoApelidoMae(CONFIG.ultimoApelidoMensagemMae || '')}`
+              : alvoSelo === remetente ? 'Você' : `@${String(alvoSelo).split('@')[0]}`;
+          await responder(
+            `🏅 *SELO DO DIA* 🏅\n\n${quemSelo} ${alvoSelo === remetente && !protegidoSelo ? 'ganhou' : 'recebe'} o selo ${selo.emoji} *${selo.nome}* — ${selo.desc}!\n\n${novo ? 'Selo novinho, sorteado sem repetir até esgotar o baralho.' : 'Esse já era o selo de hoje — amanhã tem outro.'} Zero moeda, só honra e zoeira 👻`,
+            { mentions: [alvoSelo] });
+          return;
+        }
+        return;
+      }
 
       // Irmão Haru: registrar número e liberar conversa/jogo/trabalho.
       if (comando === 'setharu') {
@@ -35767,24 +36442,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (ehHerdeiro(alvo) && !souDonoOuSub) { await responder('🏮 Não vou banir um Herdeiro da Lanterna, filho do dono!', { mentions: [alvo] }); return; }
-        try {
-          await sock.groupParticipantsUpdate(chatId, [alvo], 'remove');
-          // Figurinha de banido junto com a expulsão — se falhar, o
-          // texto abaixo ainda é enviado, o ban não depende da figurinha.
-          try {
-            const figBan = await obterFigBan();
-            if (figBan) await sock.sendMessage(chatId, { sticker: figBan }, { quoted: msg });
-          } catch {}
-          await responder(comandoNaturalSants ? `${fraseNatural('remover')}\n${textoBanido(alvo)}` : textoBanido(alvo), { mentions: [alvo] });
-          if (configGrupo(chatId).blacklist.includes(alvo)) {
-            await responder(`🚫 @${alvo.split('@')[0]} já está na lista negra. Se entrar de novo, eu expulso automaticamente! 👻`, { mentions: [alvo] });
-          } else {
-            perguntaBlacklist.set(chatId, { alvo, quando: Date.now() });
-            await enviarBotoesEscolha(sock, chatId, msg, `👻 ${souDono ? 'Mestre' : `@${remetente.split('@')[0]}`}, quer que eu coloque @${alvo.split('@')[0]} na lista negra? Se entrar de novo, eu expulso automaticamente.\nResponda *sim* ou *não* aqui no grupo.`, OPCOES_BOTOES_SIM_NAO, { mentions: [alvo, remetente] });
-          }
-        } catch {
-          await responder('⚠️ Não consegui remover. O bot também precisa ser admin do grupo.');
-        }
+        // Administração interativa: confirmação em botão antes de
+        // expulsar (60s, só quem pediu confirma; execução revalida
+        // cargo e proteção do alvo em #confirmaradm).
+        await pedirConfirmacaoAdm(sock, chatId, msg, [remetente, remetenteAlt], 'kick', alvo, `@${alvo.split('@')[0]}`);
         return;
       }
 
@@ -36073,7 +36734,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🤖 Use: !criarcomando nome | o que ele faz\nEx.: !criarcomando sorte | manda uma frase de sorte do dia');
           return;
         }
-        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet').split(' '));
+        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet menuinterativa interativa protecoes protecao confirmaradm cancelaradm polemica impossivel tribunal historia selo enqueterelampago relampago voto checkin humor afinidade').split(' '));
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -36267,12 +36928,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🛡️ Use: !rebaixar @pessoa');
           return;
         }
-        try {
-          await sock.groupParticipantsUpdate(chatId, [alvo], 'demote');
-          await responder(comandoNaturalSants ? `${fraseNatural('rebaixar')} @${alvo.split('@')[0]} não é mais admin.` : `⬇️ @${alvo.split('@')[0]} não é mais admin.`, { mentions: [alvo] });
-        } catch {
-          await responder('⚠️ Não consegui rebaixar. O bot também precisa ser admin do grupo.');
-        }
+        // Administração interativa: confirmação em botão antes de
+        // rebaixar (60s, só quem pediu confirma).
+        await pedirConfirmacaoAdm(sock, chatId, msg, [remetente, remetenteAlt], 'rebaixar', alvo, `@${alvo.split('@')[0]}`);
         return;
       }
 
@@ -36825,6 +37483,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'novidades') {
         // Cada novidade tem a data em que entrou; depois de 7 dias ela some sozinha.
         const novidades = [
+          { data: '2026-12-18', texto: '🏮👻 *SANTS INTERATIVA + ADMINISTRAÇÃO CLICÁVEL!* Chegou o *#menuinterativa*: *#polemica* do dia, *#impossivel*, *#tribunal @pessoa* (júri do grupo, sentença de zoeira), *#historia* coletiva, *#selo* do dia e *#enqueterelampago* — tudo votando nos botões, conteúdo inédito primeiro sem repetir e *zero moeda* (é diversão, não farm!). No PV: *#checkin on* pra ela perguntar seu humor 1x/dia e *#afinidade* pra ver o laço com ela, sem saldo nenhum. Pros admins: *#protecoes* é a lista clicável de todos os anti* (liga/desliga tocando), *#interativa on/off* é a chave geral do grupo e *#kick/#ban/#rebaixar* agora pedem *confirmação em botão* antes de executar. Ela também ganhou trava anti-repetição e orçamento de fala espontânea: nada de repetir frase nem falar sozinha sem parar 👻' },
           { data: '2026-12-17', texto: '🧩🏮 *PLUGINS LOCAIS DA SANTS!* Chegaram *#fact/#fato*, *#coinflip*, *#truth/#verdadeplugin* e *#dare* com listas grandes e *baralho sem repetição por chat*: fato, verdade e desafio só repetem depois de esgotar a lista inteira! Também tem *#plugins/#pluginlist* pra ver tudo, *#admins* sem vazar LID cru, *#gclink* protegido (só dono/subdona/admin recebe o link) e *#id* seguro (membro comum vê só número mascarado; ID cru só dono/subdona). *#moeda* e *#desafio* continuam exatamente como já eram 👻' },
           { data: '2026-12-17', texto: '💸🤑 *#DIVIDIR COM A MESA MAIS GORDA!* As chances de valor bom no *Dividir ou Ficar* subiram de novo: a mediana da mesa foi de *~11,3 mil* pra *~13,9 mil*, valor de *50 mil+* agora aparece em *~9,3%* das rodadas (era 6,6%) e *100 mil+* em *~4,1%* (era 1%)! O jackpot de *500 mil a 1 milhão* subiu só um tiquinho e continua raríssimo (*0,15%*), e os tetos seguem iguais: *3 rodadas* por partida e *10 partidas por dia*. Mesa maior, traição mais tentadora 😈' },
           { data: '2026-12-17', texto: '👁️⚖️🌌 *7 EXCLUSIVOS NOVOS NA #LOJAANOMALIA — CADA UM REI DE UM SISTEMA!* Chegaram os itens de nicho, com cópia numerada e teto pra não quebrar nada: *👁️ Olho da Anomalia Primordial* (ÚNICO, 2.800.000 — sua anomalia sobe pro teto da Coroa/Lâmina SEM somar com elas: +10% de lendária, drop 45%, final bom +50%, cursed sempre anulada; quem já tem as duas não ganha nada dele), *⚖️ Trono do Duelo Eterno* (ÚNICO, 2.400.000 — só #pvp/#arena: +5% de dano e, contra nível MAIOR que o seu, até +25% de dano e -12% de dano sofrido; o azarão senta no trono), *🌌 Véu do Terror Cósmico* (3 cópias, 1.800.000 — no #halldafama a resistência cósmica cai de 22% pra 12% e o dano verdadeiro entra 25% menor), *🔮 Coração de Mana Primordial* (3 cópias, 1.500.000 — habilidade custa 15% menos mana, regen +2% da mana máxima/rodada e cura própria +12% com teto de 42%), *⚔️ Estandarte do Senhor da Guerra* (5 cópias, 1.250.000 — recrutamento com +8% de aceite, ajudantes/tanque +15% de apoio e tanque interceptando 60%), *🏰 Chave da Masmorra Profunda* (5 cópias, 1.100.000 — descanso de 40%, loot +20% e cair levando 75% na #masmorra/#dupla) e *💎 Anel da Colecionadora Eterna* (5 cópias, 900.000 — pity de waifu mais curto, claim/carinho +50% e coleção valendo +10% de pontos). Esgotou, só volta se o dono vender no #mercado 👻' },
