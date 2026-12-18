@@ -625,7 +625,7 @@ export function textoMenuDono(dono, prefixo = '!') {
       '┃ ⌁ !visualizar on/off',
       '┃   ↳ Marca mensagens e status como vistos',
       '┃',
-      '┃ ⌁ !modopv on/off',
+      '┃ ⌁ #antipv on/off',
       '┃   ↳ No PV, só responde dono e subdona',
       '┃',
       '┃ ⌁ !solicitacoes / !aceitar / !recusar',

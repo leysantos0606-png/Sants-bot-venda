@@ -20018,6 +20018,8 @@ function interpretarComando(texto) {
       }
     }
   }
+  const mAntipv = natural.match(/^(ativa|ativar|liga|ligar|desativa|desativar|desliga|desligar)( o)? ?anti-?pv\b/);
+  if (mAntipv) return { comando: 'antipv', args: [/^(des|desliga)/.test(mAntipv[1]) ? 'off' : 'on'], partes: ['antipv'], natural: true };
   const mapaNatural = [
     [/^(fecha|fechar)( o)? (grupo|gp)\b/, 'fechargp'],
     [/^(abre|abrir)( o)? (grupo|gp)\b/, 'abrirgp'],
@@ -24001,9 +24003,18 @@ async function iniciar() {
       salvarConfig();
     }
     if (ehGrupoMsg && !CONFIG.botDesligado) verificarAniversarioGrupo(sock, chatId).catch(() => {});
-    // Modo PV só dono (!modopv on): no privado, ela ignora em silêncio
-    // quem não é dono/subdona — comandos e conversa com IA.
-    if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub) return;
+    // Anti-PV (#antipv on / !modopv on): no privado, membro comum recebe
+    // um aviso (1x por pessoa) e depois é ignorado; dono/subdona passam.
+    if (!ehGrupoMsg && CONFIG.pvSoDono && !souDonoOuSub && !souIrmao) {
+      if (!CONFIG.antipvAvisados) CONFIG.antipvAvisados = {};
+      const chaveAviso = String(remetenteAlt || remetente || chatId);
+      if (!CONFIG.antipvAvisados[chaveAviso]) {
+        CONFIG.antipvAvisados[chaveAviso] = Date.now();
+        salvarConfig();
+        await sock.sendMessage(chatId, { text: '🔒 O anti-PV tá ligado: no privado eu só falo com o mestre e com a mãe. Me chama no grupo! 👻' }).catch(() => {});
+      }
+      return;
+    }
     const texto = extrairTexto(msg);
     if (ehGrupoMsg) registrarMemoriaCurtaGrupo(chatId, msg, remetente, String(msg.pushName || '').trim(), texto);
     if (ehGrupoMsg && texto && !texto.startsWith(PREFIXO)) aprenderGiriasGrupo(chatId, remetente, texto);
@@ -39994,22 +40005,22 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       }
 
       // !modopv on/off — no privado, só dono/subdona recebem resposta.
-      if (comando === 'modopv' || comando === 'pvdonos') {
-        if (!souDono) {
-          await responder('👑 Só o dono pode ligar o modo PV.');
+      if (comando === 'modopv' || comando === 'pvdonos' || comando === 'antipv') {
+        if (!souDonoOuSub) {
+          await responder('👑 Só o dono e a subdona podem mexer no anti-PV.');
           return;
         }
         const modoPv = (args[0] || '').toLowerCase();
-        if (modoPv === 'on' || modoPv === '1') CONFIG.pvSoDono = true;
-        else if (modoPv === 'off' || modoPv === '0') CONFIG.pvSoDono = false;
+        if (modoPv === 'on' || modoPv === '1' || modoPv === 'ativar' || modoPv === 'liga') CONFIG.pvSoDono = true;
+        else if (modoPv === 'off' || modoPv === '0' || modoPv === 'desativar' || modoPv === 'desliga') { CONFIG.pvSoDono = false; CONFIG.antipvAvisados = {}; }
         else {
-          await responder(`🔒 Modo PV só dono/subdona: ${CONFIG.pvSoDono ? 'ativado' : 'desativado'}.\nUse: !modopv on/off`);
+          await responder(`🔒 Anti-PV: ${CONFIG.pvSoDono ? 'ativado' : 'desativado'}.\nUse: #antipv on/off`);
           return;
         }
         salvarConfig();
         await responder(CONFIG.pvSoDono
-          ? '🔒 Modo PV ativado: no privado, só respondo o dono e a subdona. O resto eu ignoro em silêncio.'
-          : '🔓 Modo PV desativado: volto a responder todo mundo no privado.');
+          ? '🔒 Anti-PV ativado: no privado, só falo com o mestre e com a mãe. Membro comum recebe um aviso e depois é ignorado.'
+          : '🔓 Anti-PV desativado: volto a responder todo mundo no privado.');
         return;
       }
 
