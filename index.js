@@ -137,6 +137,12 @@ import {
 } from './downloads.js';
 import { pedidoMusicaNatural, rankearCandidatos } from './musica.js';
 import {
+  PLAYERS_SANDRO, COMANDOS_PLAYERS_SANDRO, planoPlayer,
+  svgAttp, svgEmojimix, extrairEmojis, EFEITOS_AUDIO_SANDRO, EFEITOS_VIDEO_SANDRO, COMANDOS_EFEITO_VIDEO,
+  comandoBloqueadoGrupo, bloquearComandoGrupo, desbloquearComandoGrupo, listaBloqueadosGrupo,
+  ehMensagemNota,
+} from './sandro-port.js';
+import {
   CLASSES_RPG, DESAFIOS, LOJA_RPG, MISSOES_RPG, MONSTROS_RPG, PALAVRAS_FORCA, PROFISSOES_RPG, VERDADES, rolarClasseComPity, textoPityClasse, chanceMiticoNoRole, normalizarPityClasse, PITY_CLASSE,
   baixarImagemUrl, buscarAnime, buscarFutebol, buscarSerie, buscarWeb,
   calcularExpressao, carregarRpg, climaCidade, formatarMoedas,
@@ -943,6 +949,7 @@ function configGrupo(chatId) {
     antictt: false, antisticker: false,
     antilink2: false, antilinkgp: false, antifake: false,
     anticatalogo: false, antiloc: false, antistatus: false,
+    antinotas: false, antiligar: false, comandosBloqueados: [],
     limiteCaracteres: 0,
     autorespostas: {}, welcomeTexto: null, despedidaTexto: null,
     mutes: [], blacklist: [], advertencias: {}, jokenpo: {}, recadosPendentes: [],
@@ -954,6 +961,7 @@ function configGrupo(chatId) {
   if (!Array.isArray(g.recadosPendentes)) g.recadosPendentes = [];
   if (!Array.isArray(g.mutes)) g.mutes = [];
   if (!Array.isArray(g.blacklist)) g.blacklist = [];
+  if (!Array.isArray(g.comandosBloqueados)) g.comandosBloqueados = [];
   if (!g.autorespostas || typeof g.autorespostas !== 'object') g.autorespostas = {};
   return g;
 }
@@ -19950,6 +19958,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
         'anti localizacao': 'antiloc', 'anti localização': 'antiloc', 'anti status': 'antistatus',
         'anti palavrão': 'antipalavrao', 'anti xingamento': 'antipalavrao', 'anti fantasma': 'antifantasma',
         'anti pay': 'antipay', 'anti pagamento': 'antipay',
+        'anti notas': 'antinotas', 'antinotas': 'antinotas', 'anti enquete': 'antinotas', 'anti ligar': 'antiligar', 'antiligar': 'antiligar', 'anti ligacao': 'antiligar', 'anti ligação': 'antiligar', 'anti chamada': 'antiligar',
         'bem vindo': 'welcome', 'boas vindas': 'welcome', 'welcome': 'welcome',
         'saida': 'despedida', 'saída': 'despedida', 'despedida': 'despedida',
         'so adm': 'soAdm', 'só adm': 'soAdm', 'soadm': 'soAdm', 'só adms': 'soAdm',
@@ -23414,6 +23423,23 @@ async function iniciar() {
       ];
       await sock.sendMessage(quemLigou, { text: frasesLigacao[Math.floor(Math.random() * frasesLigacao.length)] }).catch(() => {});
       try { await sock.updateBlockStatus(quemLigou, 'block'); } catch {}
+      // Anti-ligar (item 1 Sandro): se o grupo ligou a proteção e quem
+      // ligou é membro dele, avisa no grupo. Recusa/bloqueio já eram o
+      // comportamento dela pra ligação de estranho; dono/subdona fora.
+      try {
+        const gruposLigacao = Object.values(await sock.groupFetchAllParticipating());
+        for (const grupoLig of gruposLigacao) {
+          if (!configGrupo(grupoLig.id).antiligar) continue;
+          const membroLig = (grupoLig.participants || []).some((part) => mesmoJid(part.id, quemLigou)
+            || (part.lid && mesmoJid(part.lid, quemLigou)) || (part.phoneNumber && mesmoJid(part.phoneNumber, quemLigou)));
+          if (membroLig) {
+            await sock.sendMessage(grupoLig.id, {
+              text: `📞🚫 @${String(quemLigou).split('@')[0]} ligou pra Sants e foi recusado e bloqueado (anti-ligar ativo aqui). 👻`,
+              mentions: [quemLigou],
+            }).catch(() => {});
+          }
+        }
+      } catch {}
     }
   });
 
@@ -26393,6 +26419,7 @@ async function iniciar() {
             ['anticatalogo', !!(conteudoMidia.catalogMessage || conteudoMidia.productMessage), 'mandou catálogo no grupo'],
             ['antiloc', !!(conteudoMidia.locationMessage || conteudoMidia.liveLocationMessage), 'mandou localização no grupo'],
             ['antistatus', !!(msg.message?.groupStatusMentionMessage || msg.message?.statusMentionMessage), 'marcou o status do grupo'],
+            ['antinotas', ehMensagemNota(conteudoMidia), 'mandou enquete/nota no grupo'],
           ].find(([chave, presente]) => presente && cfgGrupo[chave]);
           if (antiMidia) {
             const participantesMidia = await participantesDoGrupo(sock, chatId).catch(() => []);
@@ -27205,6 +27232,51 @@ async function iniciar() {
     const responder = (textoResposta, opcoes = {}) =>
       sock.sendMessage(chatId, { text: comPrefixo(textoResposta, PREFIXO), ...opcoes }, { quoted: msg.__quoted || msg });
 
+    // Item 3 Sandro: comando bloqueado neste grupo (#blockcmdgp).
+    // Dono/subdona passam; gestão do bloqueio nunca é bloqueável.
+    if (ehGrupoMsg && !souDonoOuSub && comandoBloqueadoGrupo(configGrupo(chatId), comando)) {
+      await responder(`🚫 O comando *${PREFIXO}${comando}* está bloqueado neste grupo. 👻`);
+      return;
+    }
+    if (['blockcmdgp', 'unblockcmdgp', 'listbcmdgp', 'bloquearcomando', 'desbloquearcomando', 'comandosbloqueados'].includes(comando)) {
+      if (!ehGrupo(chatId)) { await responder('🛡️ Este comando só funciona em grupo.'); return; }
+      const participantesBlk = await participantesDoGrupo(sock, chatId);
+      if (!ehAdminOuDono(participantesBlk)) { await responder('🛡️ Só admins do grupo podem bloquear comando aqui.'); return; }
+      const cfgBlk = configGrupo(chatId);
+      if (comando === 'listbcmdgp' || comando === 'comandosbloqueados') {
+        const listaBlk = listaBloqueadosGrupo(cfgBlk);
+        await responder(listaBlk.length
+          ? `🚫 *Comandos bloqueados neste grupo (${listaBlk.length}):*\n${listaBlk.map((c) => `• ${PREFIXO}${c}`).join('\n')}\n\nDesbloquear: ${PREFIXO}unblockcmdgp <comando>`
+          : `🚫 Nenhum comando bloqueado neste grupo. Bloquear: ${PREFIXO}blockcmdgp <comando>`);
+        return;
+      }
+      if (comando === 'blockcmdgp' || comando === 'bloquearcomando') {
+        const rBlk = bloquearComandoGrupo(cfgBlk, args[0]);
+        if (!rBlk.ok) {
+          await responder(rBlk.motivo === 'nao-bloqueavel'
+            ? `🚫 *${PREFIXO}${rBlk.nome}* é comando de sistema/gestão e não pode ser bloqueado.`
+            : rBlk.motivo === 'limite' ? '🚫 Limite de 100 comandos bloqueados neste grupo.'
+            : `🚫 Use: ${PREFIXO}blockcmdgp <comando>\nEx.: ${PREFIXO}blockcmdgp play`);
+          return;
+        }
+        salvarConfig();
+        await responder(rBlk.jaEstava
+          ? `🚫 *${PREFIXO}${rBlk.nome}* já estava bloqueado neste grupo.`
+          : `🚫 *${PREFIXO}${rBlk.nome}* bloqueado neste grupo. Dono/subdona continuam podendo usar. 👻`);
+        return;
+      }
+      const rDesblk = desbloquearComandoGrupo(cfgBlk, args[0]);
+      if (!rDesblk.ok) {
+        await responder(rDesblk.motivo === 'nao-bloqueado'
+          ? `🚫 *${PREFIXO}${rDesblk.nome}* não está bloqueado neste grupo. Vê com ${PREFIXO}listbcmdgp`
+          : `🚫 Use: ${PREFIXO}unblockcmdgp <comando>`);
+        return;
+      }
+      salvarConfig();
+      await responder(`✅ *${PREFIXO}${rDesblk.nome}* desbloqueado neste grupo. 👻`);
+      return;
+    }
+
     // Plugins locais compatíveis: registro fechado, sem eval/código remoto.
     // #moeda/#desafio não entram aqui porque já têm handlers próprios abaixo.
     if (comando === 'plugins' || comando === 'pluginlist') {
@@ -27303,13 +27375,13 @@ async function iniciar() {
       if (['on', '1', 'ligar', 'ativar'].includes(v)) {
         cfg[chave] = true;
         salvarConfig();
-        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await responder(`✅ ${rotulo} ativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo','antinotas','antiligar'].filter((k) => cfg[k]).join(',')}`);
         return;
       }
       if (['off', '0', 'desligar', 'desativar'].includes(v)) {
         cfg[chave] = false;
         salvarConfig();
-        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo'].filter((k) => cfg[k]).join(',')}`);
+        await responder(`❌ ${rotulo} desativado neste grupo.\n[SANTS-PROTECOES] ${['antilink','antilink2','antilinkgp','antispam','antipalavrao','antitrava','antifake','antidelete','antivideo','antiimg','antiaudio','antidoc','antictt','antisticker','anticatalogo','antiloc','antistatus','antipay','antifantasma','antiroubo','antinotas','antiligar'].filter((k) => cfg[k]).join(',')}`);
         return;
       }
       await responder(`${cfg[chave] ? '✅' : '❌'} ${rotulo}: ${cfg[chave] ? 'ativado' : 'desativado'}.\nUse: !${nomeCmd} on/off`);
@@ -28141,6 +28213,72 @@ async function iniciar() {
           const webp = await sharp(Buffer.from(svg)).blur(1.2).webp({ quality: 90 }).toBuffer();
           await sock.sendMessage(chatId, { sticker: webp }, { quoted: msg });
         } catch { await responder('👻 Não consegui fazer o brat agora.'); }
+        return;
+      }
+      // Item 6 Sandro: #attp/#attp1-9 texto animado, #ttp parado,
+      // #emojimix 😀+🔥 — figurinha gerada aqui, sem API/chave.
+      if (/^attp[1-9]?$/.test(comando) || comando === 'ttp') {
+        const textoAttp = args.join(' ').trim();
+        if (!textoAttp) { await responder(`✨ Uso: ${PREFIXO}${comando} seu texto`); return; }
+        const estiloAttp = comando === 'ttp' ? 1 : Number(comando.slice(4)) || 1;
+        try {
+          const { default: sharp } = await import('sharp');
+          if (comando === 'ttp') {
+            const webpTtp = await sharp(Buffer.from(svgAttp(textoAttp, estiloAttp, 0))).webp({ quality: 90 }).toBuffer();
+            await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpTtp, 'Sants Bot', 'Sants') }, { quoted: msg });
+            return;
+          }
+          // Animado: 6 quadros SVG -> PNG -> ffmpeg vira WebP animado.
+          const sufixoAttp = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+          const pastaAttp = path.join(__dirname, `.attp-${sufixoAttp}`);
+          fs.mkdirSync(pastaAttp, { recursive: true });
+          try {
+            for (let q = 0; q < 6; q++) {
+              const pngQ = await sharp(Buffer.from(svgAttp(textoAttp, estiloAttp, q))).png().toBuffer();
+              fs.writeFileSync(path.join(pastaAttp, `q${q}.png`), pngQ);
+            }
+            const saidaAttp = path.join(pastaAttp, 'saida.webp');
+            await execFileAsync('ffmpeg', ['-y', '-framerate', '8', '-i', path.join(pastaAttp, 'q%d.png'),
+              '-vf', 'scale=512:512', '-loop', '0', '-c:v', 'libwebp', '-quality', '80', saidaAttp], { timeout: 60000 });
+            const webpAttp = fs.readFileSync(saidaAttp);
+            if (!webpAttp.length) throw new Error('webp vazio');
+            await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpAttp, 'Sants Bot', 'Sants') }, { quoted: msg });
+          } finally {
+            try { fs.rmSync(pastaAttp, { recursive: true, force: true }); } catch {}
+          }
+        } catch (eAttp) {
+          console.error('attp:', eAttp?.message || eAttp);
+          // Reserva: figurinha parada do mesmo texto/estilo.
+          try {
+            let webpReserva = null;
+            try {
+              const { default: sharp } = await import('sharp');
+              webpReserva = await sharp(Buffer.from(svgAttp(textoAttp, estiloAttp, 0))).webp({ quality: 90 }).toBuffer();
+            } catch {
+              const tmpSvgAttp = path.join(__dirname, `.attp-${Date.now()}.svg`);
+              const tmpWebpAttp = tmpSvgAttp.replace(/\.svg$/, '.webp');
+              try {
+                fs.writeFileSync(tmpSvgAttp, svgAttp(textoAttp, estiloAttp, 0));
+                await execFileAsync('ffmpeg', ['-y', '-i', tmpSvgAttp, '-vf', 'scale=512:512', '-c:v', 'libwebp', '-quality', '90', tmpWebpAttp], { timeout: 60000 });
+                webpReserva = fs.readFileSync(tmpWebpAttp);
+              } finally {
+                try { fs.unlinkSync(tmpSvgAttp); } catch {}
+                try { fs.unlinkSync(tmpWebpAttp); } catch {}
+              }
+            }
+            await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpReserva, 'Sants Bot', 'Sants') }, { quoted: msg });
+          } catch { await responder('👻 Não consegui fazer o attp agora.'); }
+        }
+        return;
+      }
+      if (comando === 'emojimix') {
+        const emojisMix = extrairEmojis(args.join(' '));
+        if (emojisMix.length < 2) { await responder(`😀 Uso: ${PREFIXO}emojimix 😀+🔥`); return; }
+        try {
+          const { default: sharp } = await import('sharp');
+          const webpMix = await sharp(Buffer.from(svgEmojimix(emojisMix[0], emojisMix[1]))).webp({ quality: 90 }).toBuffer();
+          await sock.sendMessage(chatId, { sticker: escreverExifFigurinha(webpMix, 'Sants Bot', 'Sants') }, { quoted: msg });
+        } catch { await responder('👻 Não consegui misturar esses emojis agora.'); }
         return;
       }
       // #getfoto @pessoa — foto de perfil.
@@ -30219,6 +30357,102 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await responder(apagou ? '🗑️ Apaguei essa do cache, mestre. Na próxima busco outra versão. 👻' : '🎵 Essa não estava no cache.');
         return;
       }
+      // Item 7 Sandro: players sem chave via yt-dlp (mesmo motor do
+      // #play, sem card/botão: baixa direto e manda). Só link público
+      // de plataforma conhecida ou busca pelo nome no YouTube.
+      if (COMANDOS_PLAYERS_SANDRO.includes(comando)) {
+        const defPlayer = PLAYERS_SANDRO[comando];
+        const entradaPlayer = args.join(' ').trim();
+        const plano = planoPlayer(comando, entradaPlayer);
+        if (!plano.ok) {
+          const usoPlayer = defPlayer.aceitaNome
+            ? `🎵 Use: ${PREFIXO}${comando} <nome ou link>`
+            : `🎵 Use: ${PREFIXO}${comando} <link do ${defPlayer.rotulo.split(' ')[0]}>`;
+          await responder(plano.motivo === 'troca'
+            ? `🎵 Esse link não é do ${defPlayer.rotulo.split(' ')[0]}. ${usoPlayer}`
+            : plano.motivo === 'plataforma' ? '🔒 Só baixo link público de plataforma conhecida (YouTube, TikTok, Instagram, Twitter/X, SoundCloud...).'
+            : plano.motivo === 'precisa-link' ? usoPlayer
+            : plano.motivo === 'sem-nome-apple' ? `🍎 Não achei o nome nesse link. Usa ${PREFIXO}applemusic <nome da música>`
+            : usoPlayer);
+          return;
+        }
+        try { await execFileAsync('yt-dlp', ['--version'], { timeout: 10000 }); }
+        catch { await responder('🎵 Para os players funcionarem, instale o yt-dlp no Termux:\n\npip install yt-dlp'); return; }
+        if (plano.tipo === 'lista') {
+          try {
+            const { stdout: saidaLista } = await execFileAsync('yt-dlp', [
+              '--flat-playlist', '--no-warnings', '--ignore-errors', '--socket-timeout', '8',
+              '--playlist-end', '20', '--print', '%(title)s\t%(url)s', plano.fonte,
+            ], { timeout: 60000, maxBuffer: 4 * 1024 * 1024 });
+            const itensLista = saidaLista.trim().split('\n').filter(Boolean).map((l) => l.split('\t'))
+              .filter((par) => par[0] && par[1]);
+            if (!itensLista.length) { await responder('🎵 Não achei nada nessa playlist. Confere o link/nome 👻'); return; }
+            await responder(`🎧 *Playlist${plano.titulo ? ` — ${plano.titulo.slice(0, 60)}` : ''}* (${itensLista.length})\n\n`
+              + itensLista.map((par, i) => `${i + 1}. ${par[0].slice(0, 70)}\n${par[1]}`).join('\n')
+              + `\n\nBaixar uma: ${PREFIXO}ytmp3 <link> · vídeo: ${PREFIXO}ytmp4 <link>`);
+          } catch { await responder('⚠️ Não consegui ler essa playlist. Link público? Tenta de novo 👻'); }
+          return;
+        }
+        const slotPlayer = await adquirirSlotDownload(chatId);
+        if (slotPlayer.erro) {
+          await responder(slotPlayer.erro === 'ja-baixando'
+            ? '🎵 Já tô baixando uma música aqui, espera ela chegar 👻'
+            : '🎵 Tem muita música baixando agora, tenta de novo daqui a pouco 👻');
+          return;
+        }
+        const sufixoPlayer = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+        const basePlayer = path.join(__dirname, `.play-${sufixoPlayer}`);
+        await responder(plano.tipo === 'video' ? '🎬 Baixando o vídeo... 👻' : '🎵 Baixando o áudio... 🎧').catch(() => {});
+        try {
+          const comumPlayer = ['--no-playlist', '--no-warnings', '--socket-timeout', '8', '--retries', '2',
+            '--max-filesize', plano.tipo === 'video' ? '45M' : '25M', '--write-info-json',
+            '-o', `${basePlayer}.%(ext)s`];
+          const formatoPlayer = plano.tipo === 'video'
+            ? ['-f', 'bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b', '--merge-output-format', 'mp4']
+            : ['-f', 'bestaudio[ext=m4a]/bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', '128K'];
+          const optsPlayer = { timeout: plano.tipo === 'video' ? 240000 : 180000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
+          try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
+          try {
+            await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer, plano.fonte], optsPlayer);
+          } catch (ePlayer1) {
+            // Mesmo fallback do #play quando o YouTube bloqueia o cliente.
+            if (/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)/i.test(plano.fonte) || plano.fonte.startsWith('ytsearch')) {
+              await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer,
+                '--extractor-args', 'youtube:player_client=android_vr,mweb,ios', plano.fonte], optsPlayer);
+            } else throw ePlayer1;
+          }
+          const arqPlayer = fs.readdirSync(__dirname).find((f) => f.startsWith(`.play-${sufixoPlayer}.`)
+            && !/\.(json|part|ytdl|temp)$/i.test(f));
+          if (!arqPlayer) throw new Error('yt-dlp não gerou arquivo');
+          let tituloPlayer = plano.titulo || defPlayer.rotulo;
+          try {
+            const infoPlayer = JSON.parse(fs.readFileSync(`${basePlayer}.info.json`, 'utf8'));
+            if (infoPlayer.title) tituloPlayer = infoPlayer.title;
+          } catch {}
+          const bufferPlayer = fs.readFileSync(path.join(__dirname, arqPlayer));
+          if (plano.tipo === 'video') {
+            await sock.sendMessage(chatId, { video: bufferPlayer, mimetype: 'video/mp4', caption: `🎬 *${tituloPlayer.slice(0, 80)}* 👻` }, { quoted: msg });
+          } else if (plano.tipo === 'documento') {
+            await sock.sendMessage(chatId, { document: bufferPlayer, mimetype: 'audio/mpeg', fileName: `${tituloPlayer.slice(0, 50)}.mp3`, caption: `🎵 *${tituloPlayer.slice(0, 80)}* 👻` }, { quoted: msg });
+          } else {
+            await sock.sendMessage(chatId, { audio: bufferPlayer, mimetype: 'audio/mpeg', fileName: `${tituloPlayer.slice(0, 50)}.mp3` }, { quoted: msg });
+          }
+        } catch (ePlayer) {
+          console.error('Player Sandro:', comando, String(ePlayer.stderr || ePlayer.message || ePlayer).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
+          const detalhePlayer = String(ePlayer.stderr || ePlayer.message || '').toLowerCase();
+          await responder(/login|private|sign in|cookies/.test(detalhePlayer)
+            ? '🔒 Esse link pede login ou é privado. Só consigo baixar link público.'
+            : '⚠️ Não consegui baixar. Confere o link/nome e tenta de novo 👻');
+        } finally {
+          slotPlayer.liberar();
+          try {
+            for (const f of fs.readdirSync(__dirname)) {
+              if (f.startsWith(`.play-${sufixoPlayer}.`)) fs.unlinkSync(path.join(__dirname, f));
+            }
+          } catch {}
+        }
+        return;
+      }
       if (comando === 'play') {
         let formatoPlay = null;
         let argsPlay = args;
@@ -30768,7 +31002,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'prasants','darpresente','presentesants','menupresentes','arena','pvparena','dupla','batalhadupla','dungeondupla','amongus','entrar','iniciar','votar','addharu','addsants','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','resetarleilao','resetleilao','zerarleilao','fazenda',
         'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
-        'efeitoaudio','meme','comprimir',
+        'efeitoaudio','meme','comprimir','efeitovideo','videolento','videorapido','videocontrario',
       ];
       if (comandosExtras.includes(comando)) {
         const eu = jogadorRpg(RPG, remetente);
@@ -35664,10 +35898,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             agudo: 'asetrate=44100*1.4,aresample=44100',
             robo: 'afftfilt=real=\'hypot(re,im)*sin(0)\':imag=\'hypot(re,im)*cos(0)\':win_size=512:overlap=0.75',
             eco: 'aecho=0.8:0.9:1000:0.3',
+            ...EFEITOS_AUDIO_SANDRO,
           };
           const midia = await baixarMidiaCitada(['audio', 'video']);
           if (!filtros[efeito] || !midia) {
-            await responder('🎧 Responda um áudio com !efeitoaudio <grave|agudo|robo|eco>');
+            await responder('🎧 Responda um áudio com !efeitoaudio <grave|agudo|robo|eco|esquilo|estourar|bass|vozmenino|grave2>');
             return;
           }
           try {
@@ -35676,6 +35911,24 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           } catch {
             await responder('⚠️ Não consegui aplicar o efeito no áudio.');
           }
+          return;
+        }
+        if (comando === 'efeitovideo' || COMANDOS_EFEITO_VIDEO[comando]) {
+          const efeitoVid = COMANDOS_EFEITO_VIDEO[comando] || (args[0] || '').toLowerCase();
+          const filtroVid = EFEITOS_VIDEO_SANDRO[efeitoVid];
+          const midiaVid = await baixarMidiaCitada(['video']);
+          if (!filtroVid || !midiaVid) {
+            await responder('🎬 Responda um vídeo com !efeitovideo <lento|rapido|contrario> (ou !videolento, !videorapido, !videocontrario)');
+            return;
+          }
+          try {
+            const videoEfeito = await rodarFfmpegBuffer(midiaVid.buffer, 'mp4', 'mp4', [
+              '-vf', `${filtroVid.vf},scale=640:-2`, '-af', filtroVid.af,
+              '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-c:a', 'aac', '-b:a', '96k',
+              '-movflags', 'faststart',
+            ]);
+            await sock.sendMessage(chatId, { video: videoEfeito, mimetype: 'video/mp4', caption: `🎬 Efeito ${efeitoVid} aplicado 👻` }, { quoted: msg });
+          } catch { await responder('⚠️ Não consegui aplicar o efeito no vídeo. Vídeo muito longo/pesado?'); }
           return;
         }
         if (comando === 'meme') {
@@ -36722,6 +36975,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         anticatalogo: ['anticatalogo', 'Anti-catálogo'],
         antiloc: ['antiloc', 'Anti-localização'],
         antistatus: ['antistatus', 'Anti-status'],
+        antinotas: ['antinotas', 'Anti-notas'],
+        antiligar: ['antiligar', 'Anti-ligar'],
       };
       if (antiExtrasComandos[comando]) {
         if (!(await exigeAdminGrupo())) return;
@@ -36840,7 +37095,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('🤖 Use: !criarcomando nome | o que ele faz\nEx.: !criarcomando sorte | manda uma frase de sorte do dia');
           return;
         }
-        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet menuinterativa interativa protecoes protecao confirmaradm cancelaradm polemica impossivel tribunal historia selo enqueterelampago relampago voto checkin humor afinidade').split(' '));
+        const reservados = new Set(('criarcomando delcomando listacomandos menu menuadm menudono brincadeiras ia sants perguntar dono setdono addsubdono delsubdono subdonos setprefix bc transmitir reiniciar restart kick banir remover promover rebaixar seradm sermembro figurinha sticker play todos tagall marcar totag ping ajuda aluguel menualuguel download baixar tiktok insta instagram yt youtube roll claim reivindicar liberarwaifu perfil minhaswaifus colecao waifu waifus album ranking rankwaifu favorita favoritawaifu cuidarwaifu carinhowaifu menuwaifu ajudawaifu waifupity antivideo antiimg antiimagem antiaudio antidoc antictt anticontato antisticker antifigurinha antilink2 antilinkgp antipalavrao antifake anticatalogo antiloc limitecaracteres limitechars antistatus antinotas antiligar blockcmdgp unblockcmdgp listbcmdgp ytmp3 ytmp4 ytdoc playvideo playlist playmix applemusic tiktokaudio instagramaudio twitteraudio attp ttp emojimix videolento videorapido videocontrario efeitovideo presentes presente interagir pontoscasal bonuscasal statusrpg personagem classes classe profissoes profissao cacar atacar habilidade fugir curar missao resgatarmissao equipar equipamentos ranklevel rankrpg ranks evento eventos premiacao top3semana rankcasal rankmonstros rankmissoes rankvitorias saldo meusaldo dinheiro grana carteira gold saldogold dailygold lojagold comprargold trocargold vendergold transferirgold rankgold addgold removegold roubargold escudogold pescar minerar cassino roleta apostargold ganhargold menugold namorar aceitarnamoro recusarnamoro relacionamento casar aceitarcasamento recusarcasamento divorcio terminar presentear criartime criarcla criaralianca time cla meutime meucla times clas listatimes listaclas entrartime entrarcla juntartime sairtime saircla convidartime convidarcla aceitartime aceitarcla recusartime recusarcla pedidostime aceitarpedido recusarpedido expulsartime expulsarcla passarlideranca lideranca abrirtime fechartime lematime lemacla desfazertime desfazercla ranktime rankcla alianca aliancas aceitaralianca recusaralianca desfazeralianca recrutamento recrutarmonstro recrutardemonio monstrostime demoniosdotime expulsarmonstro soltarmonstro cargos cargostime bracodireito general removercargo fichaguerreiro fichamonstro guerreiro renomeartime trocarnometime mudarnometime renomearcla removermembro removerdotime expulsarmembro missoestime missoesdotime missaotime supervisionar supervisao supervisionartime treinartime treino treinotime trabalhartime treinarguerreiro missoesguerreiros missoesmonstros missaoguerreiro halldafama hallfama halldagloria fama evoluirpet evolucaopet evoluirpets evolucaopets meuspets ativarpet desativarpet batalhapet menuinterativa interativa protecoes protecao confirmaradm cancelaradm polemica impossivel tribunal historia selo enqueterelampago relampago voto checkin humor afinidade').split(' '));
         if (reservados.has(nomeNovo) || MEDIDORES[nomeNovo] || ACOES[nomeNovo] || RANKS[nomeNovo]) {
           await responder(`🤖 O nome !${nomeNovo} já é de um comando meu. Escolha outro nome.`);
           return;
@@ -36989,6 +37244,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `📍 Anti-localização: ${sim(g.antiloc)}\n` +
             `✂️ Limite de caracteres: ${g.limiteCaracteres ? `✅ ${g.limiteCaracteres}` : '❌ desativado'}\n` +
             `📢 Anti-status: ${sim(g.antistatus)}\n` +
+            `📝 Anti-notas: ${sim(g.antinotas)}\n` +
+            `📞 Anti-ligar: ${sim(g.antiligar)}\n` +
+            `🚫 Comandos bloqueados: ${listaBloqueadosGrupo(g).length ? listaBloqueadosGrupo(g).map((c) => PREFIXO + c).join(', ') : 'nenhum'}\n` +
             `🖼️ Autofigu: ${sim(g.autofigu)}\n` +
             `👋 Boas-vindas: ${sim(g.welcome)}\n` +
             `👋 Despedida: ${sim(g.despedida)}\n` +

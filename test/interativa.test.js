@@ -186,7 +186,7 @@ test('PV: número+LID fundem num registro só', () => {
 test('proteções: catálogo bate com configGrupo, alterna e linha de sync', () => {
   const g = {};
   for (const p of PROTECOES_INTERATIVA) g[p.chave] = false;
-  assert.equal(listaProtecoes(g).length, 20);
+  assert.equal(listaProtecoes(g).length, 22);
   const r = alternarProtecao(g, 'antilink');
   assert.equal(r.ok, true);
   assert.equal(r.ativo, true);
