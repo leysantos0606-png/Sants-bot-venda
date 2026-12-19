@@ -40,3 +40,15 @@ test('caravana: viagem ativa segura o dia (sem teto dobrado na meia-noite)', () 
   assert.equal(c2.dia.dayKey, '2026-12-18');
   assert.equal(c2.dia.liquido, 0);
 });
+
+test('auditoria estabilidade 18/12: waifus, tempo-pg, open, upsert, premiacao', () => {
+  assert.match(index, /function sanitizarEstadoWaifu\(/);
+  assert.match(index, /function salvarWaifus\(/);
+  assert.match(index, /cancelarTempoPg\(chatId\)/);
+  assert.match(index, /for \(const agendar of \[agendarTempoPg/);
+  assert.match(index, /type === 'append'/);
+  assert.match(index, /premiacaoSemanalRodando/);
+  assert.match(index, /groupMetadata timeout/);
+  assert.match(index, /auth-apagada-/);
+  assert.doesNotMatch(index, /rmSync\(PASTA_AUTH/);
+});

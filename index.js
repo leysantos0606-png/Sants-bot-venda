@@ -1065,8 +1065,18 @@ function salvarConfigThrottled() {
 // O mapa evita agendar o mesmo horário duas vezes (ex.: !tempo-pg
 // digitado de novo): o timer antigo é cancelado antes.
 const timersTempoPg = new Map();
+function cancelarTempoPg(gid) {
+  for (const chave of ['fecharEm', 'abrirEm']) {
+    const chaveTimer = `${gid}:${chave}`;
+    if (timersTempoPg.has(chaveTimer)) { clearTimeout(timersTempoPg.get(chaveTimer)); timersTempoPg.delete(chaveTimer); }
+  }
+}
 function agendarUmTempoPg(sock, gid, chave, hhmm, modo) {
-  if (!hhmm) return;
+  if (!hhmm) {
+    const chaveTimerOff = `${gid}:${chave}`;
+    if (timersTempoPg.has(chaveTimerOff)) { clearTimeout(timersTempoPg.get(chaveTimerOff)); timersTempoPg.delete(chaveTimerOff); }
+    return;
+  }
   const [h, m] = String(hhmm).split(':').map(Number);
   if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return;
   const agora = new Date();
@@ -1085,7 +1095,9 @@ function agendarUmTempoPg(sock, gid, chave, hhmm, modo) {
           : ['🌅 Bom dia, grupo! A lanterninha da Sants acende de novo. Grupo aberto, mestre mandou! 👻', '☀️ Portões abertos! A Sants libera a conversa, como o mestre programou. 👻', '🏮 Bom dia! A Sants abre o grupo pra vocês. 👻'][Math.floor(Math.random() * 3)],
       });
     } catch {}
-    agendarUmTempoPg(sock, gid, chave, hhmm, modo);
+    // So reagenda se a programacao continua ligada no config (!tempo-pg off cancela de verdade).
+    if ((CONFIG.grupos?.[gid] || {})[chave] === hhmm) agendarUmTempoPg(sock, gid, chave, hhmm, modo);
+    else timersTempoPg.delete(chaveTimer);
   }, delay);
   timersTempoPg.set(chaveTimer, timer);
 }
@@ -17074,7 +17086,13 @@ function estadoEventosRpg() {
   if (!Array.isArray(CONFIG.eventosRpg.ultimosVencedores)) CONFIG.eventosRpg.ultimosVencedores = [];
   return CONFIG.eventosRpg;
 }
+let premiacaoSemanalRodando = false;
 async function verificarPremiacaoSemanal(sock) {
+  if (premiacaoSemanalRodando) return;
+  premiacaoSemanalRodando = true;
+  try { await verificarPremiacaoSemanalInterna(sock); } finally { premiacaoSemanalRodando = false; }
+}
+async function verificarPremiacaoSemanalInterna(sock) {
   const estado = estadoEventosRpg();
   const agora = Date.now();
   if (agora - estado.inicioSemana < 7 * 24 * 60 * 60 * 1000) return;
@@ -17092,6 +17110,9 @@ async function verificarPremiacaoSemanal(sock) {
     .sort((a, b) => b.pontos - a.pontos)
     .slice(0, 3);
   const vencedores = [];
+  // Fecha a semana ANTES de creditar/enviar: flap de conexao nao paga 2x.
+  estado.inicioSemana = agora;
+  estado.ultimaPremiacao = agora;
   for (let i = 0; i < top.length; i++) {
     const { jid, jogador, pontos } = top[i];
     const premio = premios[i];
@@ -17109,8 +17130,6 @@ async function verificarPremiacaoSemanal(sock) {
     }).catch(() => {});
   }
   for (const jogador of Object.values(RPG)) jogador.pontosSemana = 0;
-  estado.inicioSemana = agora;
-  estado.ultimaPremiacao = agora;
   estado.ultimosVencedores = vencedores;
   salvarRpg(CAMINHO_RPG, RPG);
   salvarConfig();
@@ -17154,7 +17173,12 @@ function fazerBackupAutomatico() {
     fs.mkdirSync(dir, { recursive: true });
     for (const arq of ['config.json', 'rpg.json', 'waifus.json', 'waifus-estado.json', 'exclusivos-anomalia.json', 'mercado-anomalia.json', 'pendentes.json', 'choices.json', 'memoria-pessoas.json', 'nomes.json', 'presentes-sants.json', 'historico-ia.json']) {
       const origem = path.join(__dirname, arq);
-      try { JSON.parse(fs.readFileSync(origem, 'utf8')); fs.copyFileSync(origem, path.join(dir, arq)); } catch {}
+      try {
+        const tmpBk = path.join(dir, `${arq}.tmp-${process.pid}`);
+        fs.copyFileSync(origem, tmpBk);
+        JSON.parse(fs.readFileSync(tmpBk, 'utf8')); // so promove copia integra
+        fs.renameSync(tmpBk, path.join(dir, arq));
+      } catch { try { fs.unlinkSync(path.join(dir, `${arq}.tmp-${process.pid}`)); } catch {} }
     }
     const dias = fs.readdirSync(path.join(__dirname, 'backups')).sort();
     while (dias.length > 30) fs.rmSync(path.join(__dirname, 'backups', dias.shift()), { recursive: true, force: true });
@@ -17173,12 +17197,15 @@ async function enviarBackupExterno(sock, motivo = 'diário') {
     fazerBackupAutomatico();
     const { zip, arquivos } = gerarZip(__dirname);
     const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-    await sock.sendMessage(dono, {
+    await Promise.race([
+      sock.sendMessage(dono, {
       document: zip,
       fileName: `sants-backup-${hoje}.zip`,
       mimetype: 'application/zip',
       caption: `📦 Backup ${motivo} da Sants (${arquivos.length} arquivos). Guarda esse zip, mestre — é ele que restaura tudo se a hospedagem apagar. 👻`,
-    });
+      }),
+      new Promise((_, rejeitar) => setTimeout(() => rejeitar(new Error('backup externo timeout')), 120000).unref?.()),
+    ]);
     CONFIG.ultimoBackupExterno = Date.now();
     salvarConfig();
     return true;
@@ -18441,6 +18468,34 @@ function carregarWaifus() {
   }
 }
 const estadoWaifus = { usuarios: {} };
+// Sanitiza o estado salvo (pity/contadores/carinho/aliases). Sem esta
+// funcao, carregarEstadoWaifus lancava ReferenceError no boot quando
+// waifus-estado.json tinha usuarios — e estadoDaPessoaWaifu idem.
+function sanitizarEstadoWaifu(bruto) {
+  const b = bruto && typeof bruto === 'object' ? bruto : {};
+  const num = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+  return {
+    pityEpica: num(b.pityEpica, PITY_EPICA_WAIFU),
+    pityLendaria: num(b.pityLendaria, PITY_LENDARIA_WAIFU),
+    rolls: num(b.rolls, 1000000000),
+    claims: num(b.claims, 1000000000),
+    carinhoStreak: num(b.carinhoStreak, 100000),
+    carinhoDia: typeof b.carinhoDia === 'string' ? b.carinhoDia.slice(0, 10) : '',
+    aliases: Array.isArray(b.aliases) ? [...new Set(b.aliases.filter((a) => typeof a === 'string' && a))].slice(0, 12) : [],
+  };
+}
+// Salva a colecao (Map userId -> lista) atomico. Sem esta funcao,
+// claim/carinho/favorita lancavam ReferenceError e a colecao nao gravava.
+function salvarWaifus() {
+  try {
+    const dados = {};
+    for (const [userId, lista] of colecao.entries()) if (Array.isArray(lista) && lista.length) dados[userId] = lista;
+    const tmp = `${ARQUIVO_WAIFUS}.tmp-${process.pid}`;
+    fs.writeFileSync(tmp, JSON.stringify(dados, null, 2));
+    fs.renameSync(tmp, ARQUIVO_WAIFUS);
+    return true;
+  } catch { return false; }
+}
 function carregarEstadoWaifus() {
   const dados = lerJsonSecundario(ARQUIVO_WAIFUS_ESTADO, (d) => ehObjetoJson(d) && ehObjetoJson(d.usuarios));
   for (const [id, bruto] of Object.entries(dados?.usuarios || {})) estadoWaifus.usuarios[id] = sanitizarEstadoWaifu(bruto);
@@ -20298,7 +20353,10 @@ async function metaGrupo(sock, chatId) {
   const entrada = cacheMetaGrupo.get(chatId);
   if (entrada?.meta && Date.now() - entrada.quando < 60 * 1000) return entrada.meta;
   if (entrada?.promessa) return entrada.promessa;
-  const promessa = sock.groupMetadata(chatId).then((meta) => {
+  const promessa = Promise.race([
+    sock.groupMetadata(chatId),
+    new Promise((_, rejeitar) => setTimeout(() => rejeitar(new Error('groupMetadata timeout')), 15000).unref?.()),
+  ]).then((meta) => {
     if (cacheMetaGrupo.get(chatId)?.promessa === promessa) cacheMetaGrupo.set(chatId, { meta, quando: Date.now() });
     return meta;
   }).catch((erro) => {
@@ -23490,20 +23548,12 @@ async function iniciar() {
       console.log('✅ Sants Bot conectado! 👻');
       console.log(`   Prefixo: ${PREFIXO}   |   Comandos: !menu, !menuadm, !brincadeiras, !menudono, !ping, !figurinha, !roll, !dado, !ppt, !quiz, !todos, !regras, !kick, !promover, !play, !fechargp, !abrirgp   |   Sem prefixo: D, S, take, ban, play, fechar gp, abrir gp`);
       // Reativa as programações de fechar/abrir (!tempo-pg) salvas.
-      agendarTempoPg(sock);
-      agendarAvisosAluguel(sock);
-      agendarEventosRpg(sock);
-      agendarLembretes(sock);
-      preGerarImagensPets();
-      agendarSaudadeMae(sock);
-      agendarPerguntasMae(sock);
-      agendarAudioEspontaneo(sock);
-      agendarDiarioSants(sock);
-      agendarCulturaMae(sock);
-      agendarDiarioMae(sock);
-      agendarVidaSants(sock);
-      agendarObjetivoSants(sock);
-      restaurarTimersDupla(sock);
+      // Cada agendar isolado: um que lanca (config malformado) nao pode
+      // derrubar os seguintes nem a confirmacao de versao (watchdog).
+      for (const agendar of [agendarTempoPg, agendarAvisosAluguel, agendarEventosRpg, agendarLembretes, agendarSaudadeMae, agendarPerguntasMae, agendarAudioEspontaneo, agendarDiarioSants, agendarCulturaMae, agendarDiarioMae, agendarVidaSants, agendarObjetivoSants, restaurarTimersDupla]) {
+        try { agendar(sock); } catch (e) { console.error('Agendar no open falhou:', agendar.name, e?.message || e); }
+      }
+      try { preGerarImagensPets(); } catch {}
       confirmarVersaoBoa(sock).catch(() => {});
     }
 
@@ -23513,6 +23563,7 @@ async function iniciar() {
       // conflito (stream error) e loop de queda. Um por vez.
       if (sock !== SOCK_ATUAL || RECONEXAO_AGENDADA) return;
       RECONEXAO_AGENDADA = true;
+      invalidarMetaGrupo();
       try { sock.ev.removeAllListeners(); } catch {}
       try { sock.ws?.close?.(); } catch {}
       const motivo = lastDisconnect?.error?.output?.statusCode;
@@ -23522,9 +23573,9 @@ async function iniciar() {
         // 401 = sessão inválida / desconectado. A pasta auth ficou suja
         // depois das tentativas que falharam, e sem apagar ela o erro
         // se repete toda vez. Apaga sozinho para a próxima tentativa já vir limpa.
-        try { fs.rmSync(PASTA_AUTH, { recursive: true, force: true }); } catch {}
+        try { fs.renameSync(PASTA_AUTH, `auth-apagada-${Date.now()}`); } catch {} // renomeia, nao apaga: sessao guardada
         console.log('   Você foi desconectado (erro 401).');
-        console.log('   Apaguei a pasta "auth" suja. Saindo pro start.sh religar limpo:');
+        console.log('   Guardei a pasta "auth" antiga renomeada (nao apaguei). Saindo pro start.sh religar limpo:');
         console.log('   na volta, escolha 1 para QR ou 2 para código.');
         // Desconexao definitiva: sair de verdade. Sem exit ela virava zumbi
         // offline (processo vivo, sem conexao) e o loop do start.sh nunca
@@ -23868,7 +23919,9 @@ async function iniciar() {
     }
   });
 
-  sock.ev.on('messages.upsert', async ({ messages }) => {
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    // Lote offline/historico (append) nao reexecuta comando velho no reconnect.
+    if (type === 'append' || type === 'prepend') return;
     if (!globalThis.santsKeyOk) return;
     // Auto-visualizar (!visualizar on): marca mensagens e status como
     // vistos para não acumular notificação no número da Sants.
@@ -23884,6 +23937,8 @@ async function iniciar() {
     // o diagnóstico ficava limpo). Processa todas; erro numa não
     // derruba as outras nem some sem log.
     for (const msgLote of messages || []) {
+      const tsMsg = Number(msgLote.messageTimestamp || 0) * 1000;
+      if (tsMsg && Date.now() - tsMsg > 10 * 60 * 1000) continue; // velha demais: nao reexecuta
       // Fila por remetente: comandos da mesma pessoa rodam um de cada
       // vez, na ordem. Sem isso, mandar #transferir/#roubar/#usarbomba
       // 2x rápido passava nas checagens antes do débito (criava moeda).
@@ -36931,7 +36986,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               '-an', tmpOutGif,
             ], { timeout: 60000 });
             if (!fs.statSync(tmpOutGif).size) throw new Error('gif vazio');
-            const thumbOk = await execFileAsync('ffmpeg', ['-y', '-i', tmpOutGif, '-vframes', '1', '-q:v', '5', tmpThumbGif]).then(() => true).catch(() => false);
+            const thumbOk = await execFileAsync('ffmpeg', ['-y', '-i', tmpOutGif, '-vframes', '1', '-q:v', '5', tmpThumbGif], { timeout: 30000 }).then(() => true).catch(() => false);
             fs.renameSync(tmpOutGif, finalGif);
             if (thumbOk) fs.renameSync(tmpThumbGif, finalThumbGif);
             else try { fs.unlinkSync(finalThumbGif); } catch {} // sem thumb nova, nao mantem a do GIF antigo
@@ -37620,6 +37675,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (acao === 'off' || acao === 'cancelar') {
           g.fecharEm = null;
           g.abrirEm = null;
+          cancelarTempoPg(chatId);
           salvarConfig();
           await responder('🕐 Programação de fechar/abrir cancelada.');
           return;
