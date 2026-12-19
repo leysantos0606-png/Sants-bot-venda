@@ -52,3 +52,11 @@ test('auditoria estabilidade 18/12: waifus, tempo-pg, open, upsert, premiacao', 
   assert.match(index, /auth-apagada-/);
   assert.doesNotMatch(index, /rmSync\(PASTA_AUTH/);
 });
+
+test('auditoria estabilidade 2: ia timeout corpo, fila canonica, backup flush', () => {
+  const ia = fs.readFileSync(new URL('../ia.js', import.meta.url), 'utf8');
+  assert.match(ia, /AbortSignal\.timeout\(TIMEOUT_MS\)/);
+  assert.match(index, /__pendentesFila/);
+  assert.match(index, /save falhou antes do backup/);
+  assert.match(index, /slice\(0, 2000\)/);
+});

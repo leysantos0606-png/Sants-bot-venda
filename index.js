@@ -17193,7 +17193,10 @@ async function enviarBackupExterno(sock, motivo = 'diário') {
   if (!dono || !sock) return false;
   enviandoBackupExterno = true;
   try {
-    try { salvarRpg(CAMINHO_RPG, RPG); salvarConfig(); salvarChoicesAtivos(); } catch {}
+    // Flush de TODOS os dados antes do zip; save que falha (disco cheio)
+    // aborta o backup em vez de liberar #atualizar com zip velho.
+    for (const salvar of [salvarChoicesAtivos, salvarPendentes, salvarExclusivosAnomalia, salvarMercadoAnomalia, salvarWaifus, salvarEstadoWaifus, salvarMemoriaPessoas, salvarPresentesSants, salvarNomesAgora, salvarHistoricoIA]) { try { salvar(); } catch {} }
+    if (!salvarRpg(CAMINHO_RPG, RPG) || !salvarConfig()) throw new Error('save falhou antes do backup');
     fazerBackupAutomatico();
     const { zip, arquivos } = gerarZip(__dirname);
     const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -21355,7 +21358,7 @@ async function duracaoOggMs(ogg) {
     const { stdout } = await execFileAsync('ffprobe', [
       '-v', 'error', '-show_entries', 'format=duration',
       '-of', 'default=noprint_wrappers=1:nokey=1', tmp,
-    ]);
+    ], { timeout: 30000 });
     const s = parseFloat(stdout.trim());
     return Number.isFinite(s) && s > 0 ? Math.round(s * 1000) : null;
   } catch {
@@ -23942,14 +23945,24 @@ async function iniciar() {
       // Fila por remetente: comandos da mesma pessoa rodam um de cada
       // vez, na ordem. Sem isso, mandar #transferir/#roubar/#usarbomba
       // 2x rápido passava nas checagens antes do débito (criava moeda).
-      const chaveFila = String(msgLote.key?.participantAlt || msgLote.key?.participant || msgLote.key?.remoteJidAlt || msgLote.key?.remoteJid || 'sem-remetente');
+      // Chave canonica: prefere o JID de telefone entre os 4 campos, senao
+      // a mesma pessoa caia em 2 filas (PN x LID) e o duplo comando passava.
+      const idsFila = [msgLote.key?.participantAlt, msgLote.key?.participant, msgLote.key?.remoteJidAlt, msgLote.key?.remoteJid].filter(Boolean).map(String);
+      const chaveFila = idsFila.find((j) => j.endsWith('@s.whatsapp.net')) || idsFila[0] || 'sem-remetente';
       const filas = globalThis.__filasRemetente || (globalThis.__filasRemetente = new Map());
+      const pendentesFila = globalThis.__pendentesFila || (globalThis.__pendentesFila = new Map());
+      if ((pendentesFila.get(chaveFila) || 0) >= 20) continue; // teto: spam nao enfileira comando velho
+      pendentesFila.set(chaveFila, (pendentesFila.get(chaveFila) || 0) + 1);
       const anterior = filas.get(chaveFila) || Promise.resolve();
       const atual = anterior.catch(() => {}).then(() => processarMensagemSants(msgLote)).catch((erroLote) => {
         console.error('Erro ao processar mensagem:', erroLote?.message || erroLote);
       });
       filas.set(chaveFila, atual);
-      atual.finally(() => { if (filas.get(chaveFila) === atual) filas.delete(chaveFila); });
+      atual.finally(() => {
+        if (filas.get(chaveFila) === atual) filas.delete(chaveFila);
+        const restam = (pendentesFila.get(chaveFila) || 1) - 1;
+        if (restam > 0) pendentesFila.set(chaveFila, restam); else pendentesFila.delete(chaveFila);
+      });
     }
   });
 
@@ -26625,7 +26638,7 @@ async function iniciar() {
         }
         // Filtros de texto (só se a mensagem tem texto/legenda).
         const textoBrutoFiltro = extrairTexto(msg);
-        const textoFiltro = textoSemInvisiveis(textoBrutoFiltro);
+        const textoFiltro = textoSemInvisiveis(textoBrutoFiltro).slice(0, 2000); // teto: regex de protecao em texto gigante travava o event loop
         const precisaChecarAdmin =
           (cfgGrupo.antilink && LINK_REGEX.test(textoFiltro)) ||
           (cfgGrupo.antilink2 && LINK2_REGEX.test(textoFiltro)) ||
@@ -40891,7 +40904,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (['sorteio', 'participar', 'sortear'].includes(comando)) {
         if (comando === 'sorteio') {
           if (!souDonoOuSub) { await responder('🎁 Só dono/subdona abre sorteio.'); return; }
-          const premio = Math.floor(Number(args[0]) || 0);
+          const premio = Math.min(1000000000, Math.floor(Number(args[0]) || 0));
+          if (!Number.isFinite(premio)) { await responder('🎁 Use: #sorteio <quantidade de Gold>'); return; }
           if (premio <= 0) { await responder('🎁 Use: #sorteio <quantidade de Gold>'); return; }
           CONFIG.sorteio = { premio, participantes: [], chatId }; salvarConfig();
           await responder(`🎁 *SORTEIO DE ${premio} GOLD!*\n\nQuem quiser participar: #participar`);

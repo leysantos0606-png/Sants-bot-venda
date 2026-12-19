@@ -212,13 +212,10 @@ async function erroDoProvedor(nome, resposta) {
 // controller unico cobria todos os modelos — se o 1o modelo estourava o
 // timeout, o signal ja abortado matava o fallback pros proximos.
 async function fetchComTimeout(fetchImpl, url, opcoes = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    return await fetchImpl(url, { ...opcoes, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+  // AbortSignal.timeout continua valendo durante a leitura do corpo;
+  // o controller manual com clearTimeout no finally deixava resposta.json()
+  // sem prazo (header chega, corpo trava = fila do remetente morta).
+  return fetchImpl(url, { ...opcoes, signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
 
 async function chamarProvedor(provedor, { sistema, historico, texto, env, fetchImpl }) {
