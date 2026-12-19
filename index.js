@@ -162,6 +162,7 @@ import {
   barraIntegridade, progressoEncontros, fmtMoedas,
 } from './caravana.js';
 import { gerarZip } from './backup-externo.js';
+import { registrarApostaPendente, limparApostaPendente, reembolsarApostasPendentes } from './apostas-pendentes.js';
 import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PERSONALIDADE_SANTS } from './familia-sants.js';
 import {
   POLEMICAS, IMPOSSIVEIS, ENQUETES, TRIBUNAL_CASOS, SENTENCAS_CULPADO, SENTENCAS_INOCENTE,
@@ -477,6 +478,15 @@ setInterval(limparTemporariosAntigos, 6 * 60 * 60 * 1000).unref?.();
 // RPG/economia salvo em rpg.json (não vai para o GitHub).
 const CAMINHO_RPG = path.join(__dirname, 'rpg.json');
 let RPG = carregarRpgComBackup(CAMINHO_RPG);
+// Aposta de blackjack/poker debitada e partida morta no restart:
+// devolve antes de qualquer comando (jogo em memoria nao sobrevive).
+try {
+  const reembolsoApostas = reembolsarApostasPendentes(RPG);
+  if (reembolsoApostas.total > 0) {
+    salvarRpg(CAMINHO_RPG, RPG);
+    console.log(`🃏 Reembolsei ${reembolsoApostas.total} moedas de apostas pendentes pra ${reembolsoApostas.jogadores} jogador(es) (restart no meio da partida).`);
+  }
+} catch (erro) { console.error('Reembolso de apostas pendentes falhou:', erro.message); }
 // Estreia oficial das racas: quem ja existia e tava no Humano padrao sem
 // ter escolhido recebe a raca aleatoria de nascimento nesta atualizacao
 // (uma vez so; quem escolheu/trocou/evoluiu mantem). Numero/LID do dono,
@@ -12775,6 +12785,7 @@ async function resolverEtapaPoker(jogo) {
       const registro = jogadorRpg(RPG, jog.id);
       if ((registro.moedas || 0) >= 100) {
         registro.moedas -= 100;
+        registrarApostaPendente(registro, 'poker', jogo.chatId, 100);
         jogo.pote += 100;
         salvarRpgAgora();
       } else {
@@ -12785,10 +12796,13 @@ async function resolverEtapaPoker(jogo) {
       jogo.pote += 100;
     }
   }
+  for (const jog of correram) if (!jog.npc) limparApostaPendente(jogadorRpg(RPG, jog.id), 'poker', jogo.chatId);
   const ativos = jogo.jogadores.filter((j) => j.ativo);
   if (correram.length) await enviarPok(jogo, `🏃 Correram: ${correram.map(nomeJogadorAmong).join(', ')}`);
   if (ativos.length <= 1) {
     pokerPorChat.delete(jogo.chatId);
+    for (const jog of jogo.jogadores) if (!jog.npc) limparApostaPendente(jogadorRpg(RPG, jog.id), 'poker', jogo.chatId);
+    salvarRpgAgora();
     const vencedor = ativos[0];
     let notaPoker = '';
     if (vencedor && !vencedor.npc) {
@@ -12808,6 +12822,8 @@ async function resolverEtapaPoker(jogo) {
 }
 async function showdownPoker(jogo) {
   pokerPorChat.delete(jogo.chatId);
+  for (const jog of jogo.jogadores) if (!jog.npc) limparApostaPendente(jogadorRpg(RPG, jog.id), 'poker', jogo.chatId);
+  salvarRpgAgora();
   const ativos = jogo.jogadores.filter((j) => j.ativo);
   const resultados = ativos.map((jog) => ({ jog, mao: avaliarMaoPoker([...jog.cartas, ...jogo.mesa]) }))
     .sort((a, b) => b.mao.pontos - a.mao.pontos);
@@ -12852,6 +12868,7 @@ async function iniciarPoker(jogo) {
         continue;
       }
       registro.moedas -= 500;
+      registrarApostaPendente(registro, 'poker', jogo.chatId, 500);
       salvarRpgAgora();
       await jogo.sock.sendMessage(jog.id, { text: `🂡 *Suas cartas do Poker:* ${jog.cartas.map(textoCartaPoker).join(' ')}\nEntrada de 500 paga. Boa sorte!` }).catch(() => {});
     }
@@ -31560,6 +31577,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const outroTransf = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
           if (outroTransf === eu) { await responder('🪙 Você não pode transferir pra você mesmo (número e LID são a mesma pessoa).'); return; }
+          // Reconferir apos o await: saldo pode ter mudado em comando
+          // concorrente; sem isso debitava no negativo (cunhagem).
+          if (!valor || valor > (eu.moedas || 0)) { await responder('🪙 Saldo insuficiente na carteira pra essa transferência.'); return; }
           eu.moedas -= valor;
           outroTransf.moedas = (outroTransf.moedas || 0) + valor;
           carimbarRpg(eu, outroTransf);
@@ -32013,6 +32033,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           const outro = await jogadorTerceiroUnificado(sock, alvo, remetente, remetenteAlt);
           if (outro === eu) { await responder('🌟 Você não pode transferir pra você mesmo (número e LID são a mesma pessoa).'); return; }
+          if (!quantidade || quantidade > (eu.gold || 0)) { await responder('🌟 Saldo de Gold insuficiente pra essa transferência.'); return; }
           eu.gold -= quantidade;
           outro.gold = (outro.gold || 0) + quantidade;
           carimbarRpg(eu, outro);
@@ -32149,6 +32170,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             else {
               const outro = await jogadorTerceiroUnificado(sock, alvoGold, remetente, remetenteAlt);
               if (outro === eu) await responderGold('🪙 Pra você mesmo não (número e LID são a mesma pessoa).');
+              else if (!valorGold || valorGold > (eu.gold || 0)) await responderGold('🪙 Saldo de Gold insuficiente.');
               else {
                 eu.gold -= valorGold;
                 outro.gold = (outro.gold || 0) + valorGold;
@@ -32233,14 +32255,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 if (!pagamento) await responderGold(`🪙 Você deve ${formatarGold(devido)} pra @${credor.split('@')[0]}, mas tá sem Gold na carteira.`, { mentions: [credor] });
                 else {
                   const outro = await jogadorTerceiroUnificado(sock, credor, remetente, remetenteAlt);
-                  eu.gold -= pagamento;
-                  if (devido - pagamento > 0) dividas[credor] = devido - pagamento;
+                  // Reconferir divida e saldo apos o await (pagamento
+                  // concorrente nao pode quitar duas vezes nem negativar).
+                  const devidoAtual = dividasGoldDe(eu)[credor] || 0;
+                  const pagamentoFinal = Math.min(pagamento, devidoAtual, eu.gold || 0);
+                  if (!pagamentoFinal) { await responderGold('🪙 Essa dívida já foi paga ou você tá sem Gold na carteira.', { mentions: [credor] }); return; }
+                  eu.gold -= pagamentoFinal;
+                  if (devidoAtual - pagamentoFinal > 0) dividas[credor] = devidoAtual - pagamentoFinal;
                   else delete dividas[credor];
                   sincronizarDividaGold(eu);
-                  outro.gold = (outro.gold || 0) + pagamento;
+                  outro.gold = (outro.gold || 0) + pagamentoFinal;
                   carimbarRpg(eu, outro);
                   salvarRpgAgora();
-                  await responderGold(`🪙 Pagou ${formatarGold(pagamento)} da dívida para @${credor.split('@')[0]}. Dívida restante: ${formatarGold(eu.dividaGold)}${eu.dividaGold ? ` (credores: ${Object.entries(dividasGoldDe(eu)).map(([c, v]) => `@${c.split('@')[0]} ${formatarGold(v)}`).join(', ')})` : ' — quitou tudo! 🎉'}`, { mentions: [credor, ...Object.keys(dividasGoldDe(eu))] });
+                  await responderGold(`🪙 Pagou ${formatarGold(pagamentoFinal)} da dívida para @${credor.split('@')[0]}. Dívida restante: ${formatarGold(eu.dividaGold)}${eu.dividaGold ? ` (credores: ${Object.entries(dividasGoldDe(eu)).map(([c, v]) => `@${c.split('@')[0]} ${formatarGold(v)}`).join(', ')})` : ' — quitou tudo! 🎉'}`, { mentions: [credor, ...Object.keys(dividasGoldDe(eu))] });
                 }
               }
             }
@@ -33546,6 +33573,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           };
           const encerrarBj = async (texto, pagamento) => {
             blackjackPorJogador.delete(chaveBj);
+            limparApostaPendente(eu, 'blackjack', chatId);
             if (pagamento > 0) eu.moedas = (eu.moedas || 0) + pagamento;
             salvarRpgAgora();
             await responder(texto);
@@ -33556,6 +33584,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (aposta < 50) { await responder('🃏 Aposta mínima de 50 moedas. Usa *#21 <aposta>*'); return; }
             if ((eu.moedas || 0) < aposta) { await responder(`🃏 Você tem ${formatarMoedas(eu.moedas || 0)} e tentou apostar ${formatarMoedas(aposta)}.`); return; }
             eu.moedas -= aposta;
+            registrarApostaPendente(eu, 'blackjack', chatId, aposta);
             jogo = { aposta, maoJogador: [comprarCartaBj(), comprarCartaBj()], maoDealer: [comprarCartaBj(), comprarCartaBj()] };
             blackjackPorJogador.set(chaveBj, jogo);
             salvarRpgAgora();
@@ -33572,6 +33601,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           if (argBj === 'pedir' || argBj === 'dobrar') {
             if (argBj === 'dobrar') {
               if ((eu.moedas || 0) < jogo.aposta) { await responder('🃏 Sem moedas pra dobrar!'); return; }
+              registrarApostaPendente(eu, 'blackjack', chatId, jogo.aposta);
               eu.moedas -= jogo.aposta;
               jogo.aposta *= 2;
             }
