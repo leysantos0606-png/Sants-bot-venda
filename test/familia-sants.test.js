@@ -41,6 +41,15 @@ test('prompt manda chamar só mãe/mãezinha/mainha e nunca ser grossa', () => {
   assert.doesNotMatch(prompt, /Sua subdona se chama/);
 });
 
+test('Sants sabe xingar, mas nunca dono/subdona', () => {
+  const prompt = montarPromptSants({ papel: 'membro' });
+  assert.match(prompt, /VOCÊ SABE XINGAR/);
+  assert.match(prompt, /NUNCA xinga.*mestre.*mãe/s);
+  assert.equal(limparRespostaIA('Vai se fuder, seu merda!', 'mãe', 'membro'), 'Vai se fuder, seu merda!');
+  assert.doesNotMatch(limparRespostaIA('Porra, mestre, que merda!', 'mãe', 'dono'), /porra|merda/i);
+  assert.doesNotMatch(limparRespostaIA('Caralho, mãe!', 'mainha', 'subdona'), /caralho/i);
+});
+
 test('prompt de recado pra mãe é ordem imediata, sem questionar horário', () => {
   const prompt = montarPromptSants({ papel: 'dono', apelidoMae: 'mãe' });
   assert.match(prompt, /ordem imediata/);
