@@ -11,6 +11,8 @@ import {
   pedidoFigurinhaSants,
   deveConfirmarSalvamento,
   textoAcervoVazioSants,
+  salvarFigSantsLigado,
+  interpretarSalvarFig,
 } from '../figurinhas-sants.js';
 import { coletarArquivos } from '../backup-externo.js';
 
@@ -150,7 +152,8 @@ test('acervo entra no backup externo e fica fora do GitHub/update', () => {
 
 test('handler: PV dono/mãe salva, membro não, comando e pedido enviam', () => {
   // Salvar automático só no PV de dono/subdona.
-  assert.match(index, /if \(!ehGrupoMsg && souDonoOuSub\) \{\s*\n\s*try \{\s*\n\s*const bufferFigPv = await downloadMediaMessage\(msg, 'buffer', \{\}\);/);
+  assert.match(index, /if \(!salvarFigSantsLigado\(CONFIG\)\) return;/);
+  assert.match(index, /const bufferFigPv = await downloadMediaMessage\(msg, 'buffer', \{\}\);/);
   assert.match(index, /salvarFigurinhaSants\(__dirname, bufferFigPv\)/);
   assert.match(index, /deveConfirmarSalvamento\(\{ total: salvaFigPv\.total/);
   // Comando claro + pedido natural + conversa (figauto) usam o acervo.
@@ -158,4 +161,22 @@ test('handler: PV dono/mãe salva, membro não, comando e pedido enviam', () => 
   assert.match(index, /pedidoFigurinhaSants\(texto\)/);
   assert.match(index, /enviarFigurinhaSants\(sock, chatId, msg\)/);
   assert.match(index, /textoAcervoVazioSants\(PREFIXO\)/);
+});
+
+test('#salvarfig off/on: padrão ligado, persistente, só dono/mãe', () => {
+  assert.equal(salvarFigSantsLigado({}), true);
+  assert.equal(salvarFigSantsLigado({ salvarFigSants: true }), true);
+  assert.equal(salvarFigSantsLigado({ salvarFigSants: false }), false);
+  assert.equal(interpretarSalvarFig('off'), false);
+  assert.equal(interpretarSalvarFig('parar'), false);
+  assert.equal(interpretarSalvarFig('on'), true);
+  assert.equal(interpretarSalvarFig('ligar'), true);
+  assert.equal(interpretarSalvarFig(''), null);
+  assert.equal(interpretarSalvarFig('talvez'), null);
+  // Comando grava no config (persistente) e exige dono/subdona.
+  assert.match(index, /comando === 'salvarfig' \|\| comando === 'salvarfigurinha' \|\| comando === 'salvarfigsants'/);
+  assert.match(index, /CONFIG\.salvarFigSants = novoEstado; salvarConfig\(\);/);
+  assert.match(index, /Só meu mestre e a mãe ligam\/desligam isso/);
+  // #figsants continua existindo independente do off.
+  assert.match(index, /comando === 'figsants'/);
 });

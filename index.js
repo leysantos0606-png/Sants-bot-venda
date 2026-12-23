@@ -169,7 +169,7 @@ import { extrairAudioCitado, ouvirAudioCitado, montarTextoAudioCitado } from './
 import {
   escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
   pedidoFigurinhaSants, salvarFigurinhaSants, sortearFigurinhaSants,
-  deveConfirmarSalvamento, textoAcervoVazioSants,
+  deveConfirmarSalvamento, textoAcervoVazioSants, salvarFigSantsLigado, interpretarSalvarFig,
 } from './figurinhas-sants.js';
 import {
   POLEMICAS, IMPOSSIVEIS, ENQUETES, TRIBUNAL_CASOS, SENTENCAS_CULPADO, SENTENCAS_INOCENTE,
@@ -26852,6 +26852,8 @@ async function iniciar() {
       // salva no acervo dela (stickers/sants/, dedupe por hash).
       // Membro não salva; em grupo figurinha continua só ban/silêncio.
       if (!ehGrupoMsg && souDonoOuSub) {
+        // #salvarfig off: não guarda nem confirma (silêncio total).
+        if (!salvarFigSantsLigado(CONFIG)) return;
         try {
           const bufferFigPv = await downloadMediaMessage(msg, 'buffer', {});
           const salvaFigPv = bufferFigPv ? salvarFigurinhaSants(__dirname, bufferFigPv) : { ok: false, motivo: 'download' };
@@ -41065,6 +41067,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (sub === 'on' || sub === 'off') { CONFIG.figautoPv = sub === 'on'; salvarConfig(); }
         await responder(`🏷️ Figurinha automática no PV: ${CONFIG.figautoPv !== false ? '✅ ligada' : '❌ desligada'} (#figauto on/off)`);
+        return;
+      }
+      // #salvarfig on/off — dono/mãe ligam/desligam guardar figurinha
+      // que chega no PV dela. Persistente no config; padrão ligado.
+      // Off não apaga acervo e #figsants continua mandando.
+      if (comando === 'salvarfig' || comando === 'salvarfigurinha' || comando === 'salvarfigsants') {
+        if (!souDonoOuSub) { await responder('🏷️ Só meu mestre e a mãe ligam/desligam isso. 👻'); return; }
+        const novoEstado = interpretarSalvarFig(args[0]);
+        if (novoEstado !== null) { CONFIG.salvarFigSants = novoEstado; salvarConfig(); }
+        await responder(salvarFigSantsLigado(CONFIG)
+          ? `🏷️ Salvar figurinha do PV: ✅ ligado — mando no meu PV que eu guardo (${PREFIXO}salvarfig off pra parar)`
+          : `🏷️ Salvar figurinha do PV: ❌ desligado — não guardo mais (${PREFIXO}salvarfig on pra voltar, ${PREFIXO}figsants continua mandando)`);
         return;
       }
       // #figsants — manda uma figurinha do acervo dela (packs que o

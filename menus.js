@@ -843,6 +843,8 @@ export function textoMenuFigurinhas(dono, prefixo = '!') {
       '┃   ↳ Salva a figurinha respondida',
       '┃ ⌁ !figsants',
       '┃   ↳ Manda uma figurinha dela (pack Sants)',
+      '┃ ⌁ !salvarfig on/off',
+      '┃   ↳ Liga/desliga guardar fig do PV (mestre/mãe)',
       '┃ ⌁ !figs',
       '┃   ↳ Lista as figurinhas salvas',
       '┃ ⌁ !fig <número>',

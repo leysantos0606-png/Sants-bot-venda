@@ -214,6 +214,18 @@ export function deveConfirmarSalvamento({ total, ultimaConfirmacao = 0, agora = 
   return agora - ultimaConfirmacao >= 20000;
 }
 
+// #salvarfig on/off (dono/mãe): padrão ligado; off para de guardar
+// figurinha que chega no PV, sem apagar acervo nem travar #figsants.
+export function salvarFigSantsLigado(config) {
+  return config?.salvarFigSants !== false;
+}
+export function interpretarSalvarFig(arg) {
+  const a = String(arg || '').toLowerCase();
+  if (['on', 'ligar', 'liga', 'ativar', 'ativa'].includes(a)) return true;
+  if (['off', 'desligar', 'desliga', 'desativar', 'desativa', 'parar', 'para'].includes(a)) return false;
+  return null;
+}
+
 export function textoAcervoVazioSants(prefixo = '#') {
   return `🏷️ Ainda não tenho figurinha minha, mestre e mãe ainda não mandaram os packs no meu PV. Manda uma por uma lá que eu guardo e depois mando com ${prefixo}figsants 👻`;
 }
