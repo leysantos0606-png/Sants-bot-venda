@@ -28,6 +28,7 @@ ban.webp
 casal.jpg
 casal.mp4
 stickers/*.webp
+stickers/sants/
 
 # Cache e temporários gerados em runtime
 pets-img/

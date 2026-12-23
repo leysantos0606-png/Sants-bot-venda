@@ -841,6 +841,8 @@ export function textoMenuFigurinhas(dono, prefixo = '!') {
       '┃   ↳ Renomeia a figurinha respondida',
       '┃ ⌁ !addsticker',
       '┃   ↳ Salva a figurinha respondida',
+      '┃ ⌁ !figsants',
+      '┃   ↳ Manda uma figurinha dela (pack Sants)',
       '┃ ⌁ !figs',
       '┃   ↳ Lista as figurinhas salvas',
       '┃ ⌁ !fig <número>',

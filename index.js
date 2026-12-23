@@ -167,6 +167,11 @@ import { registrarApostaPendente, limparApostaPendente, reembolsarApostasPendent
 import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PERSONALIDADE_SANTS } from './familia-sants.js';
 import { extrairAudioCitado, ouvirAudioCitado, montarTextoAudioCitado } from './audio-citado.js';
 import {
+  escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
+  pedidoFigurinhaSants, salvarFigurinhaSants, sortearFigurinhaSants,
+  deveConfirmarSalvamento, textoAcervoVazioSants,
+} from './figurinhas-sants.js';
+import {
   POLEMICAS, IMPOSSIVEIS, ENQUETES, TRIBUNAL_CASOS, SENTENCAS_CULPADO, SENTENCAS_INOCENTE,
   HISTORIA_INICIOS, HUMORES_CHECKIN, MAX_TRECHOS_HISTORIA,
   garantirInterativaGrupo, garantirInterativaPv, fundirInterativaPv,
@@ -20579,56 +20584,6 @@ async function converterVideoParaSticker(buffer, recortarQuadrado = false) {
   }
 }
 
-/**
- * Escreve o nome do pack e o autor no EXIF de um webp de figurinha.
- * O Baileys 7 NÃO grava EXIF: os campos packname/author do sendMessage
- * são ignorados (não existem no código do Baileys 7.1.0) — por isso o
- * `take` não trocava o nome. O bot grava o EXIF ele mesmo antes de
- * mandar a figurinha. Se o buffer não for webp, devolve ele intacto.
- * O EXIF antigo (da figurinha original) é substituído, não duplicado.
- */
-function escreverExifFigurinha(buffer, packname, author) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return buffer;
-  if (buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WEBP') return buffer;
-  const json = JSON.stringify({
-    'sticker-pack-id': `sants-bot-${String(packname).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pack'}`,
-    'sticker-pack-name': packname,
-    'sticker-pack-publisher': author,
-    'android-app-store-link': 'https://play.google.com/store/apps/details?id=com.whatsapp',
-    'ios-app-store-link': 'https://apps.apple.com/app/whatsapp-messenger/id310633997',
-  });
-  const jsonBuf = Buffer.from(json, 'utf8');
-  // Cabeçalho TIFF do EXIF (22 bytes; bytes 14-17 = tamanho do JSON).
-  const cabecalho = Buffer.from([0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00]);
-  cabecalho.writeUInt32LE(jsonBuf.length, 14);
-  const dadosExif = Buffer.concat([cabecalho, jsonBuf]);
-  const chunkExif = Buffer.alloc(8 + dadosExif.length + (dadosExif.length % 2));
-  chunkExif.write('EXIF', 0, 'ascii');
-  chunkExif.writeUInt32LE(dadosExif.length, 4);
-  dadosExif.copy(chunkExif, 8);
-  // Percorre os chunks: descarta EXIF antigo e insere o novo depois
-  // do VP8X (ou depois do primeiro chunk, se não houver VP8X).
-  const partes = [buffer.subarray(0, 12)];
-  let offset = 12;
-  let inserido = false;
-  while (offset + 8 <= buffer.length) {
-    const tag = buffer.toString('ascii', offset, offset + 4);
-    const tamanho = buffer.readUInt32LE(offset + 4);
-    const fim = offset + 8 + tamanho + (tamanho % 2);
-    if (tag === 'EXIF') { offset = fim; continue; }
-    partes.push(buffer.subarray(offset, Math.min(fim, buffer.length)));
-    if (!inserido && tag === 'VP8X') { partes.push(chunkExif); inserido = true; }
-    offset = fim;
-  }
-  // WebP simples (só VP8/VP8L, sem VP8X) não aceita chunk EXIF:
-  // inserir corrompe o arquivo e a figurinha fica cinza no WhatsApp.
-  // Nesse caso devolve o original (sem nome, mas aparecendo).
-  if (!inserido) return buffer;
-  const saida = Buffer.concat(partes);
-  saida.writeUInt32LE(saida.length - 8, 4); // tamanho do RIFF
-  return saida;
-}
-
 // GIFs de anime para as ações (!beijo, !tapa...): categoria da API
 // gratuita nekos.best (sem chave) para cada ação que tem equivalente.
 // O !foda usa 'kabedon' (encurralar na parede, clássico romântico de
@@ -21032,17 +20987,36 @@ function temaFigurinhaConversa(texto) {
   for (const [regex, tema, acao, frase] of temas) if (regex.test(t)) return { tema, acao, frase };
   return null;
 }
+// Última figurinha dela por conversa (não repete a mesma seguida) e
+// última confirmação de salvamento no PV (pack chega uma por uma).
+const ultimaFigurinhaSants = new Map();
+const ultimaConfirmacaoFigSants = new Map();
+
+/** Manda uma figurinha do acervo dela (pacote/autor Sants). false = vazio. */
+async function enviarFigurinhaSants(sock, chatId, msg) {
+  const sorteada = sortearFigurinhaSants(__dirname, { evitar: ultimaFigurinhaSants.get(chatId) });
+  if (!sorteada) return false;
+  ultimaFigurinhaSants.set(chatId, sorteada.arquivo);
+  await sock.sendMessage(chatId, { sticker: sorteada.buffer }, { quoted: msg });
+  return true;
+}
+
 async function enviarFigurinhaConversa(sock, chatId, msg, texto) {
   const achado = temaFigurinhaConversa(texto);
   if (!achado) return false;
   if (Date.now() - (figautoCooldown.get(chatId) || 0) < 3 * 60 * 1000) return false;
   figautoCooldown.set(chatId, Date.now());
+  // Acervo dela primeiro: figurinha que o mestre/mãe mandaram no PV,
+  // com pacote/autor Sants. Cooldown acima segura o spam.
+  try {
+    if (await enviarFigurinhaSants(sock, chatId, msg)) return true;
+  } catch {}
   // Figurinha salva com o tema no nome tem prioridade.
   try {
     const pasta = path.join(__dirname, 'stickers');
     const arquivo = fs.readdirSync(pasta).find((f) => f.toLowerCase().includes(achado.tema) && f.endsWith('.webp'));
     if (arquivo) {
-      await sock.sendMessage(chatId, { sticker: fs.readFileSync(path.join(pasta, arquivo)) }, { quoted: msg });
+      await sock.sendMessage(chatId, { sticker: figurinhaSantsParaEnviar(fs.readFileSync(path.join(pasta, arquivo))) }, { quoted: msg });
       return true;
     }
   } catch {}
@@ -26874,6 +26848,35 @@ async function iniciar() {
       }
     }
     if (stickerMsg) {
+      // Pack dela: mestre/mãe mandando figurinha uma por uma no PV
+      // salva no acervo dela (stickers/sants/, dedupe por hash).
+      // Membro não salva; em grupo figurinha continua só ban/silêncio.
+      if (!ehGrupoMsg && souDonoOuSub) {
+        try {
+          const bufferFigPv = await downloadMediaMessage(msg, 'buffer', {});
+          const salvaFigPv = bufferFigPv ? salvarFigurinhaSants(__dirname, bufferFigPv) : { ok: false, motivo: 'download' };
+          if (salvaFigPv.ok) {
+            // ✅ em cada uma; texto com total só de vez em quando,
+            // pra confirmação não virar spam enquanto o pack chega.
+            await sock.sendMessage(chatId, { react: { text: '✅', key: msg.key } }).catch(() => {});
+            if (deveConfirmarSalvamento({ total: salvaFigPv.total, ultimaConfirmacao: ultimaConfirmacaoFigSants.get(chatId) || 0 })) {
+              ultimaConfirmacaoFigSants.set(chatId, Date.now());
+              await sock.sendMessage(chatId, {
+                text: salvaFigPv.nova
+                  ? `🏷️ Guardei, ${souDono ? 'mestre' : 'mãe'}! Já tenho ${salvaFigPv.total} figurinha${salvaFigPv.total === 1 ? '' : 's'} minha${salvaFigPv.total === 1 ? '' : 's'} 👻`
+                  : `🏷️ Essa eu já tinha, ${souDono ? 'mestre' : 'mãe'} — continuo com ${salvaFigPv.total} 👻`,
+              }, { quoted: msg }).catch(() => {});
+            }
+          } else if (salvaFigPv.motivo === 'limite') {
+            await sock.sendMessage(chatId, { text: `🏷️ Meu acervo encheu (${salvaFigPv.total}), ${souDono ? 'mestre' : 'mãe'} — não guardei essa. 👻` }, { quoted: msg }).catch(() => {});
+          } else {
+            await sock.sendMessage(chatId, { text: '⚠️ Não consegui guardar essa figurinha.' }, { quoted: msg }).catch(() => {});
+          }
+        } catch {
+          await sock.sendMessage(chatId, { text: '⚠️ Não consegui guardar essa figurinha.' }, { quoted: msg }).catch(() => {});
+        }
+        return;
+      }
       const hashFigBan = await obterHashFigBan();
       if (hashFigBan && ehFigBan(stickerMsg, hashFigBan)) {
         // responder ainda não existe aqui, então manda direto.
@@ -27156,6 +27159,33 @@ async function iniciar() {
           await sock.sendMessage(chatId, {
             text: `💌 Tentei mandar o recado pra ${rotuloAlvo}, mas não consegui agora. Tenta de novo daqui a pouco?`,
           }, { quoted: msg }).catch(() => {});
+        }
+        return;
+      }
+    }
+
+    // Pedido natural de figurinha dela ("manda uma figurinha sua"):
+    // envia do acervo com pacote/autor Sants; vazio, ela avisa que
+    // mestre/mãe ainda não mandaram os packs no PV. No grupo, só
+    // conversando com ela (marcada/respondida/chamada pelo nome).
+    if (!interpretado && texto && pedidoFigurinhaSants(texto)) {
+      let conversandoFigSants = !ehGrupoMsg;
+      if (ehGrupoMsg) {
+        const ctxFigSants = contextoDaMensagem(msg);
+        const idsBotFigSants = [sock.user?.id, sock.user?.lid].filter(Boolean);
+        conversandoFigSants = detectarChamadaIA({
+          texto, ehGrupo: true,
+          mencionadoBot: (ctxFigSants?.mentionedJid || []).some((jid) => idsBotFigSants.some((id) => mesmoJid(jid, id))),
+          respondeuBot: !!ctxFigSants?.participant && idsBotFigSants.some((id) => mesmoJid(ctxFigSants.participant, id)),
+        }).chamar;
+      }
+      if (conversandoFigSants) {
+        try {
+          if (!(await enviarFigurinhaSants(sock, chatId, msg))) {
+            await sock.sendMessage(chatId, { text: textoAcervoVazioSants(PREFIXO) }, { quoted: msg }).catch(() => {});
+          }
+        } catch {
+          await sock.sendMessage(chatId, { text: '⚠️ Não consegui mandar minha figurinha agora.' }, { quoted: msg }).catch(() => {});
         }
         return;
       }
@@ -41037,18 +41067,31 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await responder(`🏷️ Figurinha automática no PV: ${CONFIG.figautoPv !== false ? '✅ ligada' : '❌ desligada'} (#figauto on/off)`);
         return;
       }
+      // #figsants — manda uma figurinha do acervo dela (packs que o
+      // mestre/mãe mandaram uma por uma no PV), pacote/autor Sants.
+      if (comando === 'figsants' || comando === 'figurinhasants' || comando === 'figminha') {
+        try {
+          if (!(await enviarFigurinhaSants(sock, chatId, msg))) {
+            await responder(textoAcervoVazioSants(PREFIXO));
+          }
+        } catch {
+          await responder('⚠️ Não consegui mandar minha figurinha agora.');
+        }
+        return;
+      }
       if (comando === 'figs' || comando === 'fig') {
         const pasta = path.join(__dirname, 'stickers');
         let arquivos = [];
         try { arquivos = fs.readdirSync(pasta).filter((f) => f.endsWith('.webp')).sort(); } catch {}
-        if (!arquivos.length) { await responder('🏷️ Nenhuma figurinha salva. Responda uma com #addsticker.'); return; }
+        const totalDela = listarFigurinhasSants(__dirname).length;
+        if (!arquivos.length && !totalDela) { await responder('🏷️ Nenhuma figurinha salva. Responda uma com #addsticker, ou manda os packs no meu PV.'); return; }
         if (comando === 'figs') {
-          await responder(`🏷️ *Figurinhas salvas* (${arquivos.length})\n\n${arquivos.map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n#fig <número> pra enviar`);
+          await responder(`🏷️ *Figurinhas salvas* (${arquivos.length})\n\n${arquivos.map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n#fig <número> pra enviar\n👻 Minhas: ${totalDela} — ${PREFIXO}figsants manda uma`);
           return;
         }
         const n = Math.floor(Number(args[0]) || 0);
         if (n < 1 || n > arquivos.length) { await responder(`🏷️ Use: #fig <1 a ${arquivos.length}>`); return; }
-        await sock.sendMessage(chatId, { sticker: fs.readFileSync(path.join(pasta, arquivos[n - 1])) }, { quoted: msg }).catch(() => {});
+        await sock.sendMessage(chatId, { sticker: figurinhaSantsParaEnviar(fs.readFileSync(path.join(pasta, arquivos[n - 1]))) }, { quoted: msg }).catch(() => {});
         return;
       }
 
@@ -41070,11 +41113,20 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           const temaSalvar = String(args[0] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-          const pasta = temaSalvar ? path.join(__dirname, 'stickers', temaSalvar) : path.join(__dirname, 'stickers');
+          if (!temaSalvar) {
+            // Sem tema = acervo dela (mesmo do PV), com dedupe.
+            const salvaDela = salvarFigurinhaSants(__dirname, buffer);
+            await responder(salvaDela.ok
+              ? (salvaDela.nova ? `✅ Figurinha guardada no meu acervo! Já tenho ${salvaDela.total} 👻` : `🏷️ Essa eu já tinha — continuo com ${salvaDela.total} 👻`)
+              : salvaDela.motivo === 'limite' ? `🏷️ Meu acervo encheu (${salvaDela.total}) — não guardei essa. 👻`
+              : '⚠️ Não consegui salvar essa figurinha.');
+            return;
+          }
+          const pasta = path.join(__dirname, 'stickers', temaSalvar);
           fs.mkdirSync(pasta, { recursive: true });
           const hash = crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 12);
           fs.writeFileSync(path.join(pasta, `${hash}.webp`), buffer);
-          await responder(temaSalvar ? `✅ Figurinha salva no tema ${temaSalvar}! Ela entra no !fig${temaSalvar}.` : `✅ Figurinha salva como ${hash}.webp`);
+          await responder(`✅ Figurinha salva no tema ${temaSalvar}! Ela entra no !fig${temaSalvar}.`);
         } catch {
           await responder('⚠️ Não consegui salvar essa figurinha.');
         }
