@@ -134,3 +134,37 @@ test('#dono mostra só Haruki/mestre e mãe/subdona, sem número nem nome real',
   assert.doesNotMatch(quadro, /5524988771021|5515997903906|42314856718410|:0|Lucas|Keven|Neneca|Momor/);
   assert.match(index, /await responder\(textoDono\(CONFIG\.dono, CONFIG\.subdonos, CONFIG\.donoExtras, PREFIXO\)\);/);
 });
+
+import { detectarSotaqueBrasil, gerarAudioSants, SOTAQUES_BRASIL_SANTS } from '../ia.js';
+
+test('Sants sabe sotaques do Brasil inteiro e xinga no sotaque', () => {
+  assert.ok(SOTAQUES_BRASIL_SANTS.length >= 30);
+  for (const pedido of [
+    'fala com sotaque baiano', 'imita sotaque carioca', 'fala como paulista',
+    'sotaque mineiro por favor', 'fala gaúcho', 'sotaque cearense',
+    'fala paraense', 'sotaque goiano', 'imita manezinho', 'sotaque caipira',
+  ]) assert.ok(detectarSotaqueBrasil(pedido), pedido);
+  const baiano = detectarSotaqueBrasil('fala com sotaque baiano e xinga ele');
+  const prompt = montarPromptSants({ papel: 'membro', sotaque: baiano });
+  assert.match(prompt, /SOTAQUE PEDIDO — baiano/);
+  assert.match(prompt, /xingamento sai nesse sotaque/);
+  assert.match(prompt, /sem censurar nem suavizar/);
+  assert.equal(limparRespostaIA('Oxe, vai se fuder, seu arrombado!', 'mãe', 'membro'), 'Oxe, vai se fuder, seu arrombado!');
+  assert.doesNotMatch(limparRespostaIA('Oxe, porra, vai tomar no cu, mestre!', 'mãe', 'dono'), /porra|tomar no cu/i);
+  assert.doesNotMatch(limparRespostaIA('Caralho, mainha, que peste!', 'mainha', 'subdona'), /caralho|peste/i);
+});
+
+test('áudio recebe instrução do sotaque e palavrão inteiro', async () => {
+  let corpo = '';
+  const fetchImpl = async (_url, opcoes) => {
+    corpo = opcoes.body;
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from('RIFFxxxx').toString('base64'), mimeType: 'audio/wav' } }] } }] }) };
+  };
+  await gerarAudioSants('Oxe, vai se fuder!', {
+    sotaque: detectarSotaqueBrasil('fala com sotaque baiano'),
+    env: { GEMINI_API_KEY: 'teste' },
+    fetchImpl,
+  });
+  assert.match(corpo, /SOTAQUE PEDIDO — baiano/);
+  assert.match(corpo, /palavrão inteiro/);
+});

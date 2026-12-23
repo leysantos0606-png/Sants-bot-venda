@@ -118,6 +118,7 @@ import {
   responderComIA,
   transcreverAudioIA, analisarMidiaIA,
   gerarAudioSants,
+  detectarSotaqueBrasil,
 } from './ia.js';
 import {
   adicionarDiasAluguel,
@@ -18888,8 +18889,8 @@ function textoQuantosComandosMenu(textoUsuario, papel) {
 }
 
 
-async function enviarVozSants(sock, chatId, msg, texto) {
-  const gerado = await gerarAudioSants(String(texto).replace(/[👻🕯️🏮🌸🦋✨🌙💀🎙️]/g, '').slice(0, 300), { voz: 'Leda' });
+async function enviarVozSants(sock, chatId, msg, texto, sotaque = null) {
+  const gerado = await gerarAudioSants(String(texto).replace(/[👻🕯️🏮🌸🦋✨🌙💀🎙️]/g, '').slice(0, 300), { voz: 'Leda', sotaque });
   let audioFinal = gerado.audio;
   let mimeFinal = gerado.mimetype;
   try {
@@ -20213,7 +20214,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       let vozEnviada = false;
       let erroVoz = null;
       for (let tentativa = 0; tentativa < 3 && !vozEnviada; tentativa++) {
-        try { await enviarVozSants(sock, chatId, msg, resposta.texto); vozEnviada = true; }
+        try { await enviarVozSants(sock, chatId, msg, resposta.texto, resposta.sotaque || null); vozEnviada = true; }
         catch (e) { erroVoz = e; if (String(e?.message || e).includes('429')) break; }
       }
       if (!vozEnviada) {
@@ -35643,7 +35644,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let textoTts = args.join(' ').trim().slice(0, 300);
           if (!textoTts) textoTts = 'Oi, mestre! Eu sou a Sants, sua fantasminha.';
           try {
-            const gerado = await gerarAudioSants(textoTts, { voz });
+            const gerado = await gerarAudioSants(textoTts, { voz, sotaque: detectarSotaqueBrasil(textoTts) });
             console.log(`Voz da Sants gerada (${voz}, ${gerado.audio.length} bytes), convertendo...`);
             let audioFinal = gerado.audio;
             let mimeFinal = gerado.mimetype;

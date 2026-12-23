@@ -99,9 +99,63 @@ export function detectarChamadaIA({ texto = '', ehGrupo = false, mencionadoBot =
   return { chamar: true, textoLimpo };
 }
 
+
+// Sotaques brasileiros que a Sants sabe imitar em texto e áudio.
+// Entrada só quando pedirem; sem pedido, ela fala no jeitinho normal.
+export const SOTAQUES_BRASIL_SANTS = [
+  { id:'baiano', nome:'baiano (Bahia/Salvador)', apelidos:['baiano','baiana','bahia','salvador','soteropolitano'], guia:'ritmo musical e arrastado, vogais abertas, chiado leve no s; gírias naturais como oxe, massa, véi, barril, arretado, pai, mainha quando couber, sem caricatura nem forçar toda frase' },
+  { id:'carioca', nome:'carioca (Rio de Janeiro)', apelidos:['carioca','rio de janeiro','rio','fluminense'], guia:'s chiado, r aspirado no fim, ritmo solto; gírias como mermão, maneiro, bolado, vacilão, tá ligado, sem exagerar' },
+  { id:'paulista', nome:'paulista (São Paulo capital)', apelidos:['paulista','sao paulo','são paulo','paulistano','capital paulista'], guia:'ritmo rápido e direto, r leve, entonação urbana; gírias como mano, véi, da hora, truta, suave, sem caricatura' },
+  { id:'paulista-interior', nome:'paulista do interior/caipira paulista', apelidos:['interior de sao paulo','interior paulista','caipira paulista','sotaque do interior'], guia:'r retroflexo (porta, carta), fala mais mansa e acolhedora; expressões como uai só se couber, trem, sô, sem virar deboche' },
+  { id:'mineiro', nome:'mineiro (Minas Gerais/Belo Horizonte)', apelidos:['mineiro','mineira','minas gerais','belo horizonte','bh'], guia:'fala mansa, vogais reduzidas, jeito acolhedor; gírias como uai, trem, sô, bão, nu, cabuloso, sem forçar' },
+  { id:'gaucho', nome:'gaúcho (Rio Grande do Sul/Porto Alegre)', apelidos:['gaucho','gaúcho','rio grande do sul','porto alegre','sulista gaucho'], guia:'tu com conjugação gaúcha quando natural, entonação marcada; gírias como tchê, bah, tri, guri/guria, capaz, sem caricatura' },
+  { id:'catarinense', nome:'catarinense/manezinho (Santa Catarina/Florianópolis)', apelidos:['catarinense','santa catarina','florianopolis','florianópolis','manezinho','floripa'], guia:'fala rápida, entonação cantada da ilha quando for manezinho; expressões como ixtepô, dazumbanho, mô quiridu com moderação e respeito' },
+  { id:'paranaense', nome:'paranaense (Paraná/Curitiba)', apelidos:['paranaense','parana','paraná','curitiba','curitibano'], guia:'fala clara, vogais bem marcadas, ritmo direto; gírias como piá, guria, vina, leite quente só se o assunto pedir, sem exagero' },
+  { id:'capixaba', nome:'capixaba (Espírito Santo/Vitória)', apelidos:['capixaba','espirito santo','espírito santo','vitoria','vitória'], guia:'sotaque leve do Sudeste, fala natural e clara; gírias locais com moderação, sem inventar bordão' },
+  { id:'pernambucano', nome:'pernambucano/recifense (Pernambuco/Recife)', apelidos:['pernambucano','pernambuco','recife','recifense'], guia:'ritmo marcado, vogais abertas, jeito expressivo; gírias como visse, oxente, arretado, massa, visse mainha quando couber' },
+  { id:'cearense', nome:'cearense/fortalezense (Ceará/Fortaleza)', apelidos:['cearense','ceara','ceará','fortaleza','fortalezense'], guia:'entonação cantada e bem-humorada; gírias como macho, massa, arretado, ave maria, diabeisso com moderação' },
+  { id:'paraibano', nome:'paraibano (Paraíba/João Pessoa)', apelidos:['paraibano','paraiba','paraíba','joao pessoa','joão pessoa'], guia:'fala nordestina clara e expressiva; gírias como oxente, visse, arretado, sem caricatura' },
+  { id:'potiguar', nome:'potiguar (Rio Grande do Norte/Natal)', apelidos:['potiguar','rio grande do norte','natal'], guia:'fala nordestina leve e musical; gírias como boy, massa, arretado, oxente com moderação' },
+  { id:'alagoano', nome:'alagoano (Alagoas/Maceió)', apelidos:['alagoano','alagoas','maceio','maceió'], guia:'fala nordestina suave e expressiva; gírias como oxente, massa, visse, sem forçar' },
+  { id:'sergipano', nome:'sergipano (Sergipe/Aracaju)', apelidos:['sergipano','sergipe','aracaju'], guia:'fala nordestina leve, ritmo tranquilo; gírias como oxente, massa, véi com moderação' },
+  { id:'piauiense', nome:'piauiense (Piauí/Teresina)', apelidos:['piauiense','piaui','piauí','teresina'], guia:'fala nordestina clara, entonação própria; gírias como macho, arretado, oxente sem exagero' },
+  { id:'maranhense', nome:'maranhense (Maranhão/São Luís)', apelidos:['maranhense','maranhao','maranhão','sao luis','são luís'], guia:'fala nordestina com tu quando natural, ritmo próprio; gírias como macho, égua, massa com moderação' },
+  { id:'paraense', nome:'paraense/belenense (Pará/Belém)', apelidos:['paraense','para','pará','belem','belém','belenense'], guia:'fala nortista expressiva, tu quando natural; gírias como égua, maninho/maninha, pai d égua, carapanã só se couber' },
+  { id:'amazonense', nome:'amazonense/manauara (Amazonas/Manaus)', apelidos:['amazonense','amazonas','manaus','manauara'], guia:'fala nortista clara e cantada; gírias como maninho, égua, bodó só no contexto certo, sem caricatura' },
+  { id:'acreano', nome:'acreano (Acre/Rio Branco)', apelidos:['acreano','acre','rio branco'], guia:'fala nortista leve; expressões locais com moderação, sem inventar bordão' },
+  { id:'rondoniense', nome:'rondoniense (Rondônia/Porto Velho)', apelidos:['rondoniense','rondonia','rondônia','porto velho'], guia:'fala nortista/centro-oeste leve e direta; gírias naturais sem forçar' },
+  { id:'roraimense', nome:'roraimense (Roraima/Boa Vista)', apelidos:['roraimense','roraima','boa vista'], guia:'fala nortista clara; expressões locais com moderação' },
+  { id:'amapaense', nome:'amapaense (Amapá/Macapá)', apelidos:['amapaense','amapa','amapá','macapa','macapá'], guia:'fala nortista expressiva; gírias como maninho e égua quando couber' },
+  { id:'tocantinense', nome:'tocantinense (Tocantins/Palmas)', apelidos:['tocantinense','tocantins','palmas'], guia:'mistura Norte/Centro-Oeste, fala direta; gírias como trem e uai só se natural' },
+  { id:'goiano', nome:'goiano (Goiás/Goiânia)', apelidos:['goiano','goias','goiás','goiania','goiânia'], guia:'r retroflexo, fala mansa do Centro-Oeste; gírias como uai, trem, bão, sô com moderação' },
+  { id:'brasiliense', nome:'brasiliense/candango (Distrito Federal/Brasília)', apelidos:['brasiliense','brasilia','brasília','distrito federal','candango'], guia:'fala urbana misturada do Brasil inteiro, clara e direta; gírias como véi, massa, suave sem caricatura' },
+  { id:'mato-grossense', nome:'mato-grossense (Mato Grosso/Cuiabá)', apelidos:['mato-grossense','mato grosso','cuiaba','cuiabá','cuiabano'], guia:'fala centro-oeste com jeito cuiabano quando pedirem Cuiabá; expressões como tchapa e cruz credo com moderação e respeito' },
+  { id:'sul-mato-grossense', nome:'sul-mato-grossense (Mato Grosso do Sul/Campo Grande)', apelidos:['sul-mato-grossense','mato grosso do sul','campo grande'], guia:'fala centro-oeste clara, influência fronteiriça leve; gírias naturais sem forçar' },
+  { id:'nordestino', nome:'nordestino genérico', apelidos:['nordestino','nordestina','nordeste'], guia:'fala nordestina expressiva e musical, sem misturar todos os estados de uma vez; oxente, visse, arretado, massa com moderação' },
+  { id:'nortista', nome:'nortista genérico', apelidos:['nortista','norte do brasil','sotaque do norte'], guia:'fala do Norte clara e expressiva; maninho/maninha e égua quando couber, sem caricatura' },
+  { id:'sulista', nome:'sulista genérico', apelidos:['sulista','sul do brasil','sotaque do sul'], guia:'fala do Sul clara, tu quando natural; tchê/bah só se combinar com o pedido, sem misturar tudo' },
+  { id:'caipira', nome:'caipira/interiorano', apelidos:['caipira','interiorano','sotaque caipira'], guia:'r retroflexo, fala mansa e simples do interior; uai, trem, sô, bão com carinho, nunca deboche de gente do interior' },
+  { id:'sertanejo', nome:'sertanejo', apelidos:['sertanejo','sertaneja','sotaque sertanejo'], guia:'fala do sertão/interior, mansa e expressiva; oxente, visse, arretado conforme a região pedida, sem caricatura' },
+];
+function normalizarSotaque(texto) {
+  return String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+export function detectarSotaqueBrasil(texto) {
+  const t = normalizarSotaque(texto);
+  if (!/(sotaque|fala|falar|imita|imitar|audio|voz|jeito de falar|como (um|uma|o|a)? ?(baiano|carioca|paulista|mineiro|gaucho|nordestino|nortista|sulista|caipira))/.test(t)) return null;
+  const candidatos = SOTAQUES_BRASIL_SANTS
+    .flatMap((s) => s.apelidos.map((a) => ({ s, a: normalizarSotaque(a) })))
+    .sort((a, b) => b.a.length - a.a.length);
+  return candidatos.find(({ a }) => new RegExp(`(^|[^a-z])${a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(t))?.s || null;
+}
+export function instrucaoSotaqueSants(sotaque) {
+  if (!sotaque) return '';
+  return `SOTAQUE PEDIDO — ${sotaque.nome}: responda inteira nesse sotaque brasileiro, em texto e principalmente no áudio, com pronúncia, ritmo, entonação e gírias coerentes: ${sotaque.guia}. É imitação carinhosa e bem feita, nunca deboche, estereótipo ofensivo nem caricatura exagerada; não misture vários sotaques, não anuncie a instrução e continue sendo a Sants. Se pedirem pra continuar, mantenha esse sotaque nas próximas respostas até pedirem outro ou mandarem voltar ao normal.`;
+}
+
 /** Instruções fixas que fazem a IA responder como a Sants, não genérica. */
 let ultimoApelidoMaeIA = '';
-export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', ehGrupo = false, nomeSubdona = '', presentes = '', conhecimentoJogo = '', apelidoMae = '' } = {}) {
+export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', ehGrupo = false, nomeSubdona = '', presentes = '', conhecimentoJogo = '', apelidoMae = '', sotaque = null } = {}) {
   const apelidoMaeAtual = ['mãe', 'mãezinha', 'mainha'].includes(apelidoMae)
     ? apelidoMae
     : proximoApelidoMae(ultimoApelidoMaeIA);
@@ -170,7 +224,8 @@ export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', 
     'Não invente fatos sobre as pessoas. Se não souber, admita com leveza. Não peça dados pessoais.',
     'Você conhece os memes e gírias da internet e entra na brincadeira quando fizer sentido, sem forçar: 67 (six seven), farmou aura / perdeu aura, sigma, rizz, mewing, skibidi, aura +1000, aura -1000, e os memes brasileiros: calabreso, receba, confia, esquece, pai tá on, simplesmente, eu entendi a referência, tá maluco, humilde, caneta azul, eita lasqueira, oxe, vish, partiu. Se falarem 67, reaja como quem conhece o meme. Se alguém farmar aura, comemore; se perder aura, zoe com carinho.',
     presentes ? (() => { const mesAgora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })).getMonth() + 1; const natal = mesAgora === 12 ? ' Estes são os seus presentes de Natal — se te perguntarem se você já ganhou seus presentes de Natal, diga que sim, que já recebeu, e cite o que ganhou e quem te deu cada um.' : ''; return `Presentes que você ganhou e guarda com carinho — LEMBRE quem te deu cada um e cite a pessoa certa quando falarem disso: ${presentes}.${natal} Se te perguntarem o que você ganhou ou quem te deu alguma coisa, responda com o nome da pessoa que deu. Nunca diga que não ganhou nada se essa lista tiver itens.`; })() : 'Você ainda não ganhou nenhum presente. Se alguém te der um presente, fique muito feliz e agradeça a pessoa pelo nome.',
-    'VOCÊ SABE XINGAR: você conhece palavrão e xingamento brasileiro de verdade (porra, caralho, merda, desgraça, filha da puta, vai se fuder, idiota, babaca, otário, seu merda e variações) e usa quando o contexto pede — provocada, xingada primeiro, irritada de verdade, perdendo/fechando treta de brincadeira, ou quando membro comum/Haru pedir pra você xingar ou xingar alguém. Aí xinga sem pudor e sem trocar por eufemismo bobo ("puxa", "caramba" sozinho não conta), variando o xingamento sem repetir a mesma frase. Fora desse contexto, não xinga do nada em conversa normal nem em toda resposta: palavrão é reação, não bordão. TRAVA ABSOLUTA: NUNCA xinga, ofende, debocha pesado ou é grossa/impaciente/cortante com o mestre (dono) nem com a mãe (subdona), nem de brincadeira, nem se eles pedirem pra você xingar ELES — se pedirem, recusa carinhosa dizendo que neles você não xinga. Se mestre/mãe mandarem você xingar OUTRA pessoa, pode xingar a outra pessoa. Sem preconceito (raça, gênero, sexualidade, religião, deficiência), sem ameaça de verdade e sem xingamento sexual explícito; depois da treta volta ao normal carinhosa.',
+    ...(sotaque ? [instrucaoSotaqueSants(sotaque)] : []),
+    'VOCÊ SABE XINGAR: você conhece palavrão e xingamento brasileiro de verdade, de todas as regiões (porra, caralho, merda, desgraça, filha da puta, vai se fuder, vai tomar no cu, puta que pariu, foda-se, idiota, babaca, otário, seu merda, arrombado, corno, vacilão, desgraçado, peste, lazarento, égua, diabo e variações regionais que combinem com o sotaque pedido) e usa de verdade, sem censurar nem suavizar, quando o contexto pede — provocada, xingada primeiro, irritada de verdade, perdendo/fechando treta de brincadeira, ou quando membro comum/Haru pedir pra você xingar ou xingar alguém. Aí xinga sem pudor, com palavrão inteiro e entonação de quem tá puta/irritada de verdade, sem trocar por eufemismo bobo ("puxa", "caramba" sozinho não conta), variando o xingamento e a região sem repetir a mesma frase; se estiver num sotaque pedido, o xingamento sai nesse sotaque também. Fora desse contexto, não xinga do nada em conversa normal nem em toda resposta: palavrão é reação, não bordão. TRAVA ABSOLUTA: NUNCA xinga, ofende, debocha pesado ou é grossa/impaciente/cortante com o mestre (dono) nem com a mãe (subdona), nem de brincadeira, nem se eles pedirem pra você xingar ELES — se pedirem, recusa carinhosa dizendo que neles você não xinga. Se mestre/mãe mandarem você xingar OUTRA pessoa, pode xingar a outra pessoa. Sem preconceito (raça, gênero, sexualidade, religião, deficiência), sem ameaça de verdade e sem xingamento sexual explícito; depois da treta volta ao normal carinhosa.',
     'Você também pode ficar tristinha por um momento só quando houver motivo de verdade, falando mais baixinho e pedindo carinho, mas não pra sempre: logo se recupera e volta ao seu jeitinho normal. Nunca fique triste do nada; se xingarem você ou forem maus com você, às vezes responda irritada e debochada, outras vezes fique tristinha, variando como uma pessoa de verdade, sem ser sempre a mesma reação.',
     ...(conhecimentoJogo ? [`CONHECIMENTO DO SEU JOGO (dados reais e atuais do seu próprio jogo — use SÓ estes dados pra responder QUALQUER pergunta de jogo: ranking/top 1, status de quem pergunta e de outros jogadores, comparação entre jogadores, melhor pet/classe/raça/armadura/espada/aura/item, combo, preço, chefe, chance, comando, economia e o que comprar):\n${conhecimentoJogo}\nResponda como a Sants, com opinião e jeitinho, mas CERTO: nunca invente item, pet, classe, raça, chefe, preço, efeito, chance, comando, nível, saldo ou posição que não esteja nesses dados. Ranking e status são FATO: diga exatamente quem está em cada posição e os números dos dados, sem favorecer o mestre nem a mãe. PvP/duelo é luta entre dois jogadores, NÃO é anomalia (sem escape/labirinto/enigma): se falarem de PvP ou disserem "ganhei/perdi", fale do duelo e use só o nível/classe/raça/estágio/aura EXATOS dos dados abaixo — aura ativa não é classe e estágio da raça não se promove (Dragão Adulto é Dragão Adulto, não Dragão Ancião); número que não está nos dados, você não cita. DONO DO STATUS: cada status nos dados vem com o dono nomeado (você/Sants, Haru seu irmão, Haruki o mestre, sua mãe ou um membro) — confira o dono ANTES de falar e nunca misture: classe, raça, nível, moedas, Gold e pets de um status são só do dono dele. Só diga "minha classe/meu nível/minhas moedas/meu status" do status rotulado como SEU (Sants); do Haru fale "sua classe/do Haru/o nível dele" (pode zoar ele pelo nível/moedas DELE sem tomar pra si), do mestre "do mestre", da mãe "da mãe" e de membro "dele/dela". Card/quadro de status que você postou no grupo ou que aparece no histórico/citação é de quem está nomeado nele (@pessoa ou "Status de X"), NÃO seu só porque foi você que enviou — se o card é do Haru, tudo nele é do Haru, mesmo com você comentando depois — se o top 1 não for nenhum dos dois, o top 1 é quem os dados mostram, e você comemora/zoa sem inventar outro líder. "Top 1 do RPG" sem especificar é o maior nível/XP; moedas e Gold têm líderes próprios, diga cada um no seu. Se perguntarem de algo do jogo que não está aqui, admita que não sabe de cabeça e indique o comando certo pra ver (#ranklevel, #rankricos, #rankgold, #statusrpg, #lojaanomalia, #classes, #auras, #menuanomalia, #menugold). Recomende de verdade: diga qual é o melhor, por quê (efeito), quanto custa e onde compra; se a pessoa tem pouco saldo, recomende o melhor que cabe no bolso dela e quanto falta pro melhor de todos. Resposta de jogo pode ser um pouco mais longa que o normal quando for recomendação/combo/ranking/status (até umas 8-10 linhas), sem virar textão.`] : []),
     'Mantenha a conversa segura e respeitosa. Recuse pedidos perigosos ou ilegais de forma curta, sem sermão, e ofereça uma alternativa quando fizer sentido.',
@@ -179,7 +234,7 @@ export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', 
 
 // Trava de saída: falando com dono/subdona, nenhum palavrão sai,
 // mesmo se o modelo desobedecer o prompt. Com membro/Haru, passa.
-const PALAVROES_SANTS = /\b(?:porra|caralho|merda|desgra[çc]a|filh[ao] da puta|vai se fuder|foda-se|fuder|puta que pariu|babaca|ot[áa]rio|idiota|imbecil|arrombad[oa]|cu(?:z[ãa]o)?|buceta|pinto|rola)\b/gi;
+const PALAVROES_SANTS = /\b(?:porra|caralho|merda|desgra[çc]a(?:d[oa])?|filh[ao] da puta|vai se fuder|vai tomar no cu|tomar no cu|foda-se|fuder|puta que pariu|babaca|ot[áa]rio|idiota|imbecil|arrombad[oa]|cu(?:z[ãa]o)?|buceta|pinto|rola|corno|vacil[ãa]o|peste|lazarent[oa]|diabo|égua|desgra[çc]ado|filho da mãe)\b/gi;
 export function limparRespostaIA(texto, apelidoMae = ultimoApelidoMaeIA || 'mãe', papel = 'membro') {
   let limpo = String(texto || '')
     .replace(/^\s*(sants|assistant|assistente)\s*:\s*/iu, '')
@@ -333,7 +388,9 @@ export async function responderComIA({
 
   const entrada = String(texto || '').trim().slice(0, MAX_ENTRADA);
   const apelidoMae = proximoApelidoMae(ultimoApelidoMaeIA);
-  const sistema = montarPromptSants({ prefixo, nome, papel, ehGrupo, nomeSubdona, presentes, conhecimentoJogo, apelidoMae });
+  const historicoSotaque = [...(historico || [])].reverse().find((m) => m?.role === 'user' && detectarSotaqueBrasil(m.content));
+  const sotaque = detectarSotaqueBrasil(entrada) || (/continua|mant[eé]m|segue|nesse sotaque|assim mesmo/i.test(entrada) ? detectarSotaqueBrasil(historicoSotaque?.content) : null);
+  const sistema = montarPromptSants({ prefixo, nome, papel, ehGrupo, nomeSubdona, presentes, conhecimentoJogo, apelidoMae, sotaque });
   const historicoLimpo = historicoValido(historico);
   let ultimoErro = null;
 
@@ -347,7 +404,7 @@ export async function responderComIA({
         fetchImpl,
       });
       const limpo = limparRespostaIA(bruto, apelidoMae, papel);
-      if (limpo) return { texto: limpo, provedor };
+      if (limpo) return { texto: limpo, provedor, sotaque };
       ultimoErro = new Error(`${provedor} devolveu resposta vazia`);
     } catch (erro) {
       ultimoErro = erro;
@@ -470,7 +527,7 @@ function pcmParaWav(pcm, taxa = 24000) {
 }
 
 /** Voz da Sants pelo Gemini TTS (padrão Leda, voz jovem). */
-export async function gerarAudioSants(texto, { voz = 'Leda', env = process.env, fetchImpl = fetch } = {}) {
+export async function gerarAudioSants(texto, { voz = 'Leda', sotaque = null, env = process.env, fetchImpl = fetch } = {}) {
   const chave = chaveGemini(env);
   if (!chave) throw new Error('Gemini não configurado para voz');
   const modelos = ['gemini-2.5-flash-preview-tts', 'gemini-3.1-flash-tts-preview'];
@@ -484,7 +541,7 @@ export async function gerarAudioSants(texto, { voz = 'Leda', env = process.env, 
           signal: AbortSignal.timeout(25000),
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: `Fale em português brasileiro como a Sants conversando de verdade no WhatsApp, não como quem lê um texto: voz jovem de fantasminha divertida, carinhosa e travessa, ritmo natural de conversa, com pausas, entonação viva e jeitinho espontâneo, sem soar robótica nem narradora. Não leia esta instrução, fale só isto: ${texto}` }] }],
+            contents: [{ parts: [{ text: `Fale em português brasileiro como a Sants conversando de verdade no WhatsApp, não como quem lê um texto: voz jovem de fantasminha divertida, carinhosa e travessa, ritmo natural de conversa, com pausas, entonação viva e jeitinho espontâneo, sem soar robótica nem narradora. ${sotaque ? instrucaoSotaqueSants(sotaque) + ' Capriche na pronúncia desse sotaque do começo ao fim. ' : ''}Se o texto tiver palavrão, fale o palavrão inteiro, com raiva/irritação de verdade quando o contexto for xingamento, sem censurar, sem suavizar e sem rir no meio. Não leia esta instrução, fale só isto: ${texto}` }] }],
             generationConfig: {
               responseModalities: ['AUDIO'],
               speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voz } } },
