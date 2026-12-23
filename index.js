@@ -165,6 +165,7 @@ import {
 import { gerarZip } from './backup-externo.js';
 import { registrarApostaPendente, limparApostaPendente, reembolsarApostasPendentes } from './apostas-pendentes.js';
 import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PERSONALIDADE_SANTS } from './familia-sants.js';
+import { extrairAudioCitado, ouvirAudioCitado, montarTextoAudioCitado } from './audio-citado.js';
 import {
   POLEMICAS, IMPOSSIVEIS, ENQUETES, TRIBUNAL_CASOS, SENTENCAS_CULPADO, SENTENCAS_INOCENTE,
   HISTORIA_INICIOS, HUMORES_CHECKIN, MAX_TRECHOS_HISTORIA,
@@ -1164,7 +1165,7 @@ const COOLDOWN_CONVERSA_IRMAO_MS = 10 * 60 * 1000;
 const conversaIrmaoPorGrupo = new Map();
 function normalizarTchau(texto = '') {
   return String(texto || '')
-    .replace(/^\[A pessoa mandou um áudio dizendo:\s*/i, '')
+    .replace(/^\[A pessoa (?:mandou|citou) um áudio dizendo:\s*/i, '')
     .replace(/\]$/, '')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .toLowerCase().replace(/\s+/g, ' ').trim();
@@ -19878,7 +19879,9 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
 
   // Dono/subdona conversando (texto ou áudio) podem mandar ela agir no grupo.
   if (ehGrupoMsg && (papel === 'dono' || papel === 'subdona')) {
-    const tNat = textoUsuario.replace(/^\[A pessoa mandou um áudio dizendo: (.*)\]$/s, '$1').trim();
+    const tNat = textoUsuario
+      .replace(/^\[A pessoa (?:mandou|citou) um áudio dizendo: ([^\]]*)\](?:\n\[A pessoa escreveu citando esse áudio: [^\]]*\])?$/s, '$1')
+      .trim();
     const tMin = tNat.toLowerCase();
     const responderNat = async (textoResp, mentionsNat) => {
       if (responderAudio) { try { await enviarVozSants(sock, chatId, msg, textoResp); return; } catch {} }
@@ -27275,7 +27278,29 @@ async function iniciar() {
           || /(?:(?:para|pare|(?:pd|pode)\s+parar|deixa\s+de|n[aã]o\s+precisa\s+mais)\s+(?:de\s+)?(?:ficar\s+de\s+olho|ficar\s+vigiando|vigiar|vigiando)|(?:pd|pode)\s+parar\s+de\s+olhar)\b/iu.test(texto));
       if (((chamada.chamar && iaLigada) || pedidoVigiar) && respeitaModoDono) {
         const citada = textoDaMensagemCitada(msg);
-        const textoParaIA = pedidoVigiar && !chamada.chamar
+        // Áudio/PTT citado: ela OUVE a citada (baixa + transcreve) e
+        // responde ao conteúdo, sem pedir pra mandar de novo. Vale
+        // dono/mãe/membro nas mesmas regras de chamada acima; a
+        // resposta sai em áudio Leda, igual áudio direto.
+        let textoAudioCitado = null;
+        if (chamada.chamar && iaConfigurada() && extrairAudioCitado(msg, { chatId, idsBot })) {
+          const ouvido = await ouvirAudioCitado(msg, {
+            chatId, idsBot,
+            download: downloadMediaMessage,
+            transcrever: transcreverAudioIA,
+          });
+          if (ouvido && !ouvido.ok) {
+            await sock.sendMessage(chatId, {
+              text: ouvido.motivo === 'longo'
+                ? '🎧 Esse áudio citado é longo demais pra mim ouvir (máx. 5 minutos).'
+                : '🎧 Não consegui ouvir esse áudio citado agora.',
+            }, { quoted: msg }).catch(() => {});
+            return;
+          }
+          if (ouvido?.ok) textoAudioCitado = montarTextoAudioCitado(chamada.textoLimpo, ouvido.transcricao);
+        }
+        const textoParaIA = textoAudioCitado ? textoAudioCitado
+          : pedidoVigiar && !chamada.chamar
           ? texto
           : maeChamouFilha && !chamadaNome.chamar
             ? `[${souDono
@@ -27294,6 +27319,7 @@ async function iniciar() {
           nome: String(msg.pushName || '').trim().slice(0, 40),
           papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : souIrmao ? 'irmao' : 'membro',
           ehGrupoMsg,
+          responderAudio: !!textoAudioCitado,
         });
         return;
       }
