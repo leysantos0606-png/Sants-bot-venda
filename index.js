@@ -168,6 +168,10 @@ import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PER
 import { extrairAudioCitado, ouvirAudioCitado, montarTextoAudioCitado } from './audio-citado.js';
 import { rpgLigadoGrupo, interpretarRpg, ehComandoRpg, migrarRpgGruposExistentes } from './rpg-grupo.js';
 import {
+  idsDonoGrupo, ehDonoGrupoIds, registrarDonoGrupo, aprenderIdsDonoGrupo,
+  removerDonoGrupo, ehCriadorGrupo, decidirAntiroubo,
+} from './antiroubo-grupo.js';
+import {
   escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
   pedidoFigurinhaSants, salvarFigurinhaSants, sortearFigurinhaSants,
   deveConfirmarSalvamento, textoAcervoVazioSants, salvarFigSantsLigado, interpretarSalvarFig,
@@ -17292,11 +17296,12 @@ async function motivoProtegido(sock, userId) {
 // como OBJETO ({ id, lid, phoneNumber/pn }), não como string JID.
 // Tratar como string faz o dono nunca ser reconhecido (e o @ virar
 // "[object Object]"). Normaliza para os JIDs conhecidos dele.
+// Dono do grupo designado pelo mestre/mãe (#donogrupo ou "esse é o
+// dono do grupo @pessoa"): imune ao anti-roubo e às proteções neste
+// grupo, reconhecido por número E LID (donoGrupoIds).
 function ehDonoDoGrupo(chatId, userId) {
   if (!chatId || !userId || !chatId.endsWith('@g.us')) return false;
-  const dono = configGrupo(chatId).donoGrupo;
-  if (!dono) return false;
-  return dono === userId || dono.split('@')[0] === String(userId).split('@')[0];
+  return ehDonoGrupoIds(configGrupo(chatId), userId);
 }
 function fraseDonoGrupo(chatId) {
   const fem = chatId && configGrupo(chatId).donoGrupoGenero === 'f';
@@ -17335,6 +17340,15 @@ async function motivoProtegidoParticipante(sock, p) {
     if (tipo) return tipo;
   }
   return null;
+}
+// Imune ao anti-roubo/proteções NESTE grupo: dono designado pelo
+// mestre/mãe ou criador do grupo no WhatsApp (superadmin/owner).
+async function ehImuneGrupo(sock, chatId, ids, meta = null) {
+  const lista = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
+  if (!lista.length || !chatId?.endsWith('@g.us')) return false;
+  if (ehDonoGrupoIds(configGrupo(chatId), lista)) return true;
+  const metaGrupoAtual = meta || await metaGrupo(sock, chatId).catch(() => null);
+  return ehCriadorGrupo(metaGrupoAtual, lista);
 }
 function jidDeNumero(numero) {
   const digitos = String(numero || '').replace(/\D/g, '');
@@ -20348,6 +20362,11 @@ function interpretarComando(texto) {
     [/^(esse|essa) (e|é) (o|a)? ?(dono|dona) do grupo\b/, 'donogrupo'],
   ];
   for (const [re, cmd] of mapaNatural) if (chamouSantsNatural && re.test(natural)) return { comando: cmd, args: [], partes: [cmd], natural: true };
+  // "esse é o dono do grupo @pessoa" vale mesmo sem chamar a Sants
+  // antes; o handler só aceita do mestre/mãe.
+  if (/^(esse|essa) (e|é) (o|a)? ?(dono|dona) do grupo\b/.test(natural)) {
+    return { comando: 'donogrupo', args: [], partes: ['donogrupo'], natural: true };
+  }
   const textoMin = texto.trim().toLowerCase();
   for (const [frase, mapeado] of Object.entries(FRASES_SEM_PREFIXO)) {
     if (textoMin === frase || textoMin.startsWith(frase + ' ')) {
@@ -23646,22 +23665,45 @@ async function iniciar() {
         }
         return;
       }
-      // Anti-roubo do grupo (!antiroubo on): só o dono/subdona mexe nos
-      // admins. Se outro admin promover/rebaixar alguém, a Sants desfaz;
-      // se tentarem remover o dono/subdona/a Sants, ela coloca de volta.
+      // Anti-roubo do grupo (!antiroubo on): só o dono deste grupo
+      // (designado ou criador), o mestre e a mãe mexem nos admins —
+      // eles são imunes e nunca são afetados pelo anti-roubo. Se outro
+      // admin promover/rebaixar alguém, a Sants desfaz e rebaixa quem
+      // fez; se tentarem remover um imune, ela coloca de volta.
       if (cfg.antiroubo && author) {
         const idsBotAR = [sock.user?.id, sock.user?.lid].filter(Boolean);
+        const metaAR = await metaGrupo(sock, id).catch(() => null);
+        const autorPnAR = await pnDeJid(sock, author).catch(() => null);
+        const idsAutorAR = [author, autorPnAR].filter(Boolean);
+        if (aprenderIdsDonoGrupo(cfg, idsAutorAR)) salvarConfig();
         const tipoAutorAR = await motivoProtegido(sock, author);
-        const autorProtegido = tipoAutorAR === 'dono' || tipoAutorAR === 'subdona'
-          || idsBotAR.some((idBot) => mesmoJid(author, idBot));
+        const autorImune = tipoAutorAR === 'dono' || tipoAutorAR === 'subdona'
+          || idsBotAR.some((idBot) => mesmoJid(author, idBot))
+          || await ehImuneGrupo(sock, id, idsAutorAR, metaAR);
+        const botRebaixada = action === 'demote' && participants.some((p) =>
+          jidsDoParticipante(p).some((j) => idsBotAR.some((idBot) => mesmoJid(j, idBot))));
+        const alvosAR = [];
+        for (const p of participants) {
+          const jidsP = jidsDoParticipante(p);
+          if (aprenderIdsDonoGrupo(cfg, jidsP)) salvarConfig();
+          const tipoProt = await motivoProtegidoParticipante(sock, p);
+          const protegido = !!tipoProt
+            || jidsP.some((j) => idsBotAR.some((idBot) => mesmoJid(j, idBot)))
+            || await ehImuneGrupo(sock, id, jidsP, metaAR);
+          let jid = jidTelefoneDoParticipante(p);
+          if (!jid && tipoProt === 'dono') jid = CONFIG.dono;
+          if (!jid && ehDonoGrupoIds(cfg, jidsP)) {
+            jid = idsDonoGrupo(cfg).find((j) => j.endsWith('@s.whatsapp.net')) || null;
+          }
+          if (!jid) jid = jidDoParticipante(p);
+          if (jid) alvosAR.push({ jid, protegido });
+        }
+        const decisaoAR = decidirAntiroubo({ action, autorImune, botRebaixada, alvos: alvosAR });
         // Se rebaixarem a própria Sants sem autorização, ela não consegue
         // se promover de volta (o WhatsApp exige admin para isso): avisa
         // o mestre no PV na hora para ele devolver o admin dela.
-        const botRebaixada = action === 'demote' && participants.some((p) =>
-          jidsDoParticipante(p).some((j) => idsBotAR.some((idBot) => mesmoJid(j, idBot))));
-        if (!autorProtegido && botRebaixada && CONFIG.dono) {
-          let nomeGrupoAR = id;
-          try { nomeGrupoAR = (await metaGrupo(sock, id)).subject || id; } catch {}
+        if (decisaoAR.avisarBotRebaixada && CONFIG.dono) {
+          const nomeGrupoAR = metaAR?.subject || id;
           await sock.sendMessage(CONFIG.dono, {
             text: `🚨 *Anti-roubo, mestre!* @${String(author).split('@')[0]} me rebaixou no grupo "${nomeGrupoAR}" sem autorização. Me coloca de admin de novo para eu continuar protegendo o grupo.`,
             mentions: [author],
@@ -23672,66 +23714,56 @@ async function iniciar() {
           }).catch(() => {});
           return;
         }
-        if (!autorProtegido && (action === 'promote' || action === 'demote')) {
-          const alvos = participants.map((p) => jidTelefoneDoParticipante(p) || jidDoParticipante(p)).filter(Boolean);
-          if (alvos.length) {
-            await sock.groupParticipantsUpdate(id, alvos, action === 'promote' ? 'demote' : 'promote').catch(() => {});
-            // Quem mexe nos admins sem autorização é rebaixado
-            // (perde o próprio admin, sem ser expulso).
-            await sock.groupParticipantsUpdate(id, [author], 'demote').catch(() => {});
-            await sock.sendMessage(id, {
-              text: action === 'demote'
-                ? `🛡️ *Anti-roubo:* @${String(author).split('@')[0]} tentou rebaixar um admin sem autorização. Devolvi o admin de quem foi rebaixado e rebaixei quem fez isso. Só o dono e a subdona mexem nos admins deste grupo.`
-                : `🛡️ *Anti-roubo:* @${String(author).split('@')[0]} tentou promover alguém sem autorização, eu desfiz e rebaixei quem fez isso. Só o dono e a subdona mexem nos admins deste grupo.`,
-              mentions: [author, ...alvos],
-            }).catch(() => {});
+        if (decisaoAR.reverter || (decisaoAR.rebaixarAutor && (action === 'promote' || action === 'demote'))) {
+          if (decisaoAR.reverter) {
+            await sock.groupParticipantsUpdate(id, decisaoAR.reverter.alvos, decisaoAR.reverter.acao).catch(() => {});
           }
+          // Quem mexe nos admins sem autorização é rebaixado
+          // (perde o próprio admin, sem ser expulso). Autor imune
+          // nunca cai aqui: decidirAntiroubo ignora o evento dele.
+          if (decisaoAR.rebaixarAutor) {
+            await sock.groupParticipantsUpdate(id, [author], 'demote').catch(() => {});
+          }
+          await sock.sendMessage(id, {
+            text: action === 'demote'
+              ? `🛡️ *Anti-roubo:* @${String(author).split('@')[0]} tentou rebaixar um admin sem autorização. Devolvi o admin de quem foi rebaixado e rebaixei quem fez isso. Só o dono deste grupo, meu mestre e a mãe mexem nos admins daqui.`
+              : `🛡️ *Anti-roubo:* @${String(author).split('@')[0]} tentou promover alguém sem autorização, eu desfiz e rebaixei quem fez isso. Só o dono deste grupo, meu mestre e a mãe mexem nos admins daqui.`,
+            mentions: [author, ...alvosAR.map((a) => a.jid)],
+          }).catch(() => {});
           return;
         }
-        if (!autorProtegido && action === 'remove') {
-          const paraVoltar = [];
-          for (const p of participants) {
-            const tipoProt = await motivoProtegidoParticipante(sock, p);
-            const ehBotAR = jidsDoParticipante(p).some((j) => idsBotAR.some((idBot) => mesmoJid(j, idBot)));
-            if (!ehBotAR && !tipoProt) continue;
-            // Adicionar pelo número de telefone; pelo LID o WhatsApp recusa.
-            let jid = jidTelefoneDoParticipante(p);
-            if (!jid && tipoProt === 'dono') jid = CONFIG.dono;
-            if (!jid) jid = jidDoParticipante(p);
-            if (jid && !paraVoltar.includes(jid)) paraVoltar.push(jid);
+        if (decisaoAR.recolocar.length) {
+          const paraVoltar = decisaoAR.recolocar;
+          // Quem remove imune sem autorização é rebaixado
+          // (perde o admin, sem ser expulso).
+          await sock.groupParticipantsUpdate(id, [author], 'demote').catch(() => {});
+          let voltou = false;
+          try {
+            const resultado = await sock.groupParticipantsUpdate(id, paraVoltar, 'add');
+            voltou = !Array.isArray(resultado) || resultado.some((r) => String(r?.status || '200') === '200');
+            console.log('Anti-roubo: recolocar no grupo', paraVoltar, JSON.stringify(resultado));
+          } catch (erro) {
+            console.error('Anti-roubo: erro ao recolocar no grupo:', erro.message);
           }
-          if (paraVoltar.length) {
-            // Quem remove o dono/subdona/Sants sem autorização é
-            // rebaixado (perde o admin, sem ser expulso).
-            await sock.groupParticipantsUpdate(id, [author], 'demote').catch(() => {});
-            let voltou = false;
-            try {
-              const resultado = await sock.groupParticipantsUpdate(id, paraVoltar, 'add');
-              voltou = !Array.isArray(resultado) || resultado.some((r) => String(r?.status || '200') === '200');
-              console.log('Anti-roubo: recolocar no grupo', paraVoltar, JSON.stringify(resultado));
-            } catch (erro) {
-              console.error('Anti-roubo: erro ao recolocar no grupo:', erro.message);
-            }
-            if (voltou) {
-              await sock.sendMessage(id, {
-                text: `🛡️ *Anti-roubo:* @${String(author).split('@')[0]} tentou remover quem protege o grupo, eu coloquei de volta e rebaixei quem fez isso.`,
-                mentions: [author],
-              }).catch(() => {});
-            } else {
-              // Não conseguiu adicionar (privacidade do número): manda o
-              // link de convite no PV de quem foi removido.
-              let linkConvite = '';
-              try { linkConvite = `https://chat.whatsapp.com/${await sock.groupInviteCode(id)}`; } catch {}
-              for (const jid of paraVoltar) {
-                await sock.sendMessage(jid, {
-                  text: `🚨 *Anti-roubo:* tentaram te remover do grupo e eu não consegui te colocar de volta direto.${linkConvite ? `\nEntra por aqui: ${linkConvite}` : ''}`,
-                }).catch(() => {});
-              }
-              await sock.sendMessage(id, {
-                text: `🛡️ *Anti-roubo:* @${String(author).split('@')[0]} tentou remover quem protege o grupo e foi rebaixado. Não consegui colocar de volta direto, já mandei o convite no PV.`,
-                mentions: [author],
+          if (voltou) {
+            await sock.sendMessage(id, {
+              text: `🛡️ *Anti-roubo:* @${String(author).split('@')[0]} tentou remover quem protege o grupo, eu coloquei de volta e rebaixei quem fez isso.`,
+              mentions: [author],
+            }).catch(() => {});
+          } else {
+            // Não conseguiu adicionar (privacidade do número): manda o
+            // link de convite no PV de quem foi removido.
+            let linkConvite = '';
+            try { linkConvite = `https://chat.whatsapp.com/${await sock.groupInviteCode(id)}`; } catch {}
+            for (const jid of paraVoltar) {
+              await sock.sendMessage(jid, {
+                text: `🚨 *Anti-roubo:* tentaram te remover do grupo e eu não consegui te colocar de volta direto.${linkConvite ? `\nEntra por aqui: ${linkConvite}` : ''}`,
               }).catch(() => {});
             }
+            await sock.sendMessage(id, {
+              text: `🛡️ *Anti-roubo:* @${String(author).split('@')[0]} tentou remover quem protege o grupo e foi rebaixado. Não consegui colocar de volta direto, já mandei o convite no PV.`,
+              mentions: [author],
+            }).catch(() => {});
           }
         }
       }
@@ -23746,11 +23778,14 @@ async function iniciar() {
             text: `👻 Oi! Eu sou a Sants. Neste grupo eu funciono com aluguel ativo. Para ativar ou renovar, fale com o dono. Veja quem é com ${PREFIXO}dono e o status com ${PREFIXO}aluguel.`,
           }).catch(() => {});
         }
-        // O dono/subdona nunca é expulso por blacklist.
+        // Mestre/mãe, dono designado e criador do grupo nunca são
+        // expulsos por blacklist/anti-fake ao entrar.
+        const metaAdd = await metaGrupo(sock, id).catch(() => null);
         const paraRemover = [];
         const fakesRemovidos = [];
         for (const p of participants) {
           const jids = jidsDoParticipante(p);
+          if (aprenderIdsDonoGrupo(cfg, jids)) salvarConfig();
           const naBlacklist = jids.some((j) => cfg.blacklist.includes(j)) || jids.some((j) => numeroRealSync(j) && (garantirSyncIrmaos().blacklistCompartilhada || []).includes(numeroRealSync(j)));
           // Anti-fake: número de fora do Brasil (+55) que entra é expulso.
           // Sem número conhecido (só LID), não expulsa para não errar.
@@ -23758,7 +23793,8 @@ async function iniciar() {
           const ehFake = cfg.antifake && telefoneFake
             && !String(telefoneFake).split('@')[0].startsWith('55')
             && !jids.some((j) => idsBot.includes(j));
-          if ((naBlacklist || ehFake) && !(await motivoProtegidoParticipante(sock, p))) {
+          if ((naBlacklist || ehFake) && !(await motivoProtegidoParticipante(sock, p))
+            && !(await ehImuneGrupo(sock, id, jids, metaAdd))) {
             const jid = jidDoParticipante(p);
             if (jid) {
               paraRemover.push(jid);
@@ -31725,7 +31761,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             configGrupo(chatId).antiroubo = modoGrupo === 'on' || modoGrupo === '1';
             salvarConfig();
             await responder(configGrupo(chatId).antiroubo
-              ? '🛡️ Anti-roubo do grupo ATIVADO: só o dono e a subdona mexem nos admins. Se outro admin promover/rebaixar alguém, eu desfaço na hora.'
+              ? '🛡️ Anti-roubo do grupo ATIVADO: só o dono deste grupo, meu mestre e a mãe mexem nos admins. Se outro admin promover/rebaixar alguém, eu desfaço e rebaixo quem fez.'
               : '🛡️ Anti-roubo do grupo desativado.');
             return;
           }
@@ -36928,25 +36964,68 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
 
+      // #donogrupo @pessoa (ou "Sants, esse é o dono do grupo
+      // @pessoa", marcando ou citando): dono designado deste grupo,
+      // persistente por grupo com número+LID. Com o anti-roubo ativo
+      // ele pode promover/rebaixar admin igual ao criador do grupo.
+      // #donogrupo sem alvo lista quem é; #donogrupo remover tira.
       if (comando === 'donogrupo' || comando === 'setdonogrupo') {
         if (!ehGrupo(chatId)) { await responder('👑 Isso só vale em grupo.'); return; }
-        if (!souDonoOuSub) { await responder('🛡️ Só meu mestre pode dizer quem é o dono do grupo.'); return; }
-        const alvo = extrairAlvo(msg, partes);
-        if (!alvo) { await responder('👑 Marca a pessoa: sants esse é o dono do grupo @pessoa'); return; }
-        configGrupo(chatId).donoGrupo = alvo;
-        configGrupo(chatId).donoGrupoGenero = /\bdona\b/i.test(texto || '') ? 'f' : 'm';
+        if (!souDonoOuSub) { await responder('🛡️ Só meu mestre e a mãe podem dizer quem é o dono do grupo.'); return; }
+        const cfgDonoGrupo = configGrupo(chatId);
+        const argDonoGrupo = String(args[0] || '').toLowerCase();
+        if (['remover', 'tirar', 'off', 'limpar'].includes(argDonoGrupo)) {
+          const tinha = removerDonoGrupo(cfgDonoGrupo);
+          if (tinha) salvarConfig();
+          await responder(tinha
+            ? '👑 Tirei o dono designado deste grupo. O criador do grupo continua podendo mexer nos admins.'
+            : '👑 Este grupo não tinha dono designado.');
+          return;
+        }
+        // Alvo: mencionado (sem ser a própria Sants) ou citado.
+        const ctxDonoGrupo = contextoDaMensagem(msg) || {};
+        const idsBotDG = [sock.user?.id, sock.user?.lid].filter(Boolean);
+        const mencionadosDG = (ctxDonoGrupo.mentionedJid || [])
+          .filter((j) => !idsBotDG.some((idBot) => mesmoJid(j, idBot)));
+        const alvo = mencionadosDG[0] || ctxDonoGrupo.participant || extrairAlvo(msg, partes);
+        if (!alvo) {
+          const atual = idsDonoGrupo(cfgDonoGrupo);
+          await responder(atual.length
+            ? `👑 Dono deste grupo: @${String(cfgDonoGrupo.donoGrupo).split('@')[0]}. Ele pode promover/rebaixar admin mesmo com o anti-roubo ativo. Pra trocar: #donogrupo @pessoa · pra tirar: #donogrupo remover`
+            : '👑 Este grupo ainda não tem dono designado. Marca a pessoa: #donogrupo @pessoa (ou "Sants, esse é o dono do grupo @pessoa")',
+          atual.length ? { mentions: [cfgDonoGrupo.donoGrupo] } : {});
+          return;
+        }
+        // Número+LID da mesma pessoa: participante do grupo traz os
+        // dois; sem ele, resolve pelo mapeamento do Baileys.
+        const idsAlvoDG = [alvo, ctxDonoGrupo.participant, ctxDonoGrupo.participantAlt].filter(Boolean);
+        const metaDG = await metaGrupo(sock, chatId).catch(() => null);
+        const participanteDG = (metaDG?.participants || []).find((pp) =>
+          jidsDoParticipante(pp).some((j) => idsAlvoDG.some((x) => mesmoJid(j, x))));
+        if (participanteDG) idsAlvoDG.push(...jidsDoParticipante(participanteDG));
+        for (const j of [...idsAlvoDG]) {
+          try {
+            if (String(j).endsWith('@lid')) {
+              const pn = await pnDeJid(sock, j).catch(() => null);
+              if (pn) idsAlvoDG.push(pn);
+            } else if (String(j).endsWith('@s.whatsapp.net')) {
+              const lid = await sock.signalRepository?.lidMapping?.getLIDForPN?.(j).catch(() => null);
+              if (lid) idsAlvoDG.push(lid);
+            }
+          } catch {}
+        }
+        const fem = /\b(dona|essa)\b/i.test(texto || '');
+        const principalDG = registrarDonoGrupo(cfgDonoGrupo, idsAlvoDG, fem ? 'f' : 'm');
         salvarConfig();
-        const fem = configGrupo(chatId).donoGrupoGenero === 'f';
+        const quemMandouDG = souDono ? 'mestre' : 'mãe';
         const frases = fem ? [
-          `👑 Entendido, mestre! @${alvo.split('@')[0]} é a chefona daqui. Ninguém mexe com ela! 👻`,
-          `🛡️ Anotado, mestre! @${alvo.split('@')[0]} manda neste grupo e está sob minha proteção.`,
-          `👻 Pode deixar, mestre! @${alvo.split('@')[0]} é a dona do grupo, intocável.`,
+          `👑 Entendido, ${quemMandouDG}! @${principalDG.split('@')[0]} é a dona deste grupo: pode promover e rebaixar admin mesmo com o anti-roubo ativo, e ninguém mexe com ela! 👻`,
+          `🛡️ Anotado, ${quemMandouDG}! @${principalDG.split('@')[0]} manda neste grupo e está sob minha proteção.`,
         ] : [
-          `👑 Entendido, mestre! @${alvo.split('@')[0]} é o chefão daqui. Ninguém mexe com ele! 👻`,
-          `🛡️ Anotado, mestre! @${alvo.split('@')[0]} manda neste grupo e está sob minha proteção.`,
-          `👻 Pode deixar, mestre! @${alvo.split('@')[0]} é o dono do grupo, intocável.`,
+          `👑 Entendido, ${quemMandouDG}! @${principalDG.split('@')[0]} é o dono deste grupo: pode promover e rebaixar admin mesmo com o anti-roubo ativo, e ninguém mexe com ele! 👻`,
+          `🛡️ Anotado, ${quemMandouDG}! @${principalDG.split('@')[0]} manda neste grupo e está sob minha proteção.`,
         ];
-        await responder(frases[Math.floor(Math.random() * frases.length)], { mentions: [alvo] });
+        await responder(frases[Math.floor(Math.random() * frases.length)], { mentions: [principalDG] });
         return;
       }
 

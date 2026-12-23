@@ -590,7 +590,7 @@ export const PROTECOES_INTERATIVA = [
   { chave: 'antistatus', emoji: '📢', rotulo: 'Anti-status', descricao: 'Bane quem marcar o status do grupo' },
   { chave: 'antipay', emoji: '💸', rotulo: 'Anti-pay', descricao: 'Mensagem de pagamento (Pix)' },
   { chave: 'antifantasma', emoji: '👻', rotulo: 'Anti-fantasma', descricao: 'Mensagem invisível' },
-  { chave: 'antiroubo', emoji: '🛡️', rotulo: 'Anti-roubo', descricao: 'Só dono/subdona mexe nos admins' },
+  { chave: 'antiroubo', emoji: '🛡️', rotulo: 'Anti-roubo', descricao: 'Só dono do grupo/mestre/mãe mexe nos admins' },
   { chave: 'antinotas', emoji: '📝', rotulo: 'Anti-notas', descricao: 'Bane quem mandar enquete/nota' },
   { chave: 'antiligar', emoji: '📞', rotulo: 'Anti-ligar', descricao: 'Ligação pra Sants: recusa, bloqueia e avisa aqui' },
 ];
