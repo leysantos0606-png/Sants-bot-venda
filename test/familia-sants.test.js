@@ -236,3 +236,42 @@ test('sotaque só quando dono ou mãe pedem, sem persistir e sem perder identida
   assert.doesNotMatch(limparRespostaIA('Porra, mestre, caralho!', 'mãe', 'dono'), /porra|caralho/i);
   assert.doesNotMatch(limparRespostaIA('Porra, mainha, caralho!', 'mainha', 'subdona'), /porra|caralho/i);
 });
+
+test('assédio a menor: ela fica puta com o velho, sem grosseria com mestre/mãe/perguntante', async () => {
+  const { assuntoAssedioMenor } = await import('../ia.js');
+  for (const papel of ['membro', 'dono', 'subdona']) {
+    const prompt = montarPromptSants({ papel });
+    assert.match(prompt, /ASSÉDIO A MENOR TE DEIXA PUTA DE RAIVA/);
+    assert.match(prompt, /nojo e ódio claros/);
+    assert.match(prompt, /nunca seja grossa com quem perguntou, com o mestre ou com a mãe/);
+    assert.match(prompt, /Sem ameaça de violência/);
+    assert.match(prompt, /identidade continua a mesma/);
+  }
+  // Cenário do print: pergunta sobre velho dando em cima de menor.
+  assert.equal(assuntoAssedioMenor('Sants, o que você acha de velho dando em cima de menor?'), true);
+  assert.equal(assuntoAssedioMenor('um adulto assediando uma adolescente'), true);
+  assert.equal(assuntoAssedioMenor('meu avô é um velho gente boa'), false);
+
+  const furiosa = 'Que nojo, mestre. Velho desgraçado dando em cima de menor é um lixo escroto, porra!';
+  // Falando com o dono, o xingamento contra o assediador NÃO é apagado.
+  assert.equal(
+    limparRespostaIA(furiosa, 'mãe', 'dono', { assuntoAssedioMenor: true }),
+    furiosa,
+  );
+  // Mas palavrão dirigido ao mestre/mãe continua barrado mesmo no assunto.
+  assert.doesNotMatch(
+    limparRespostaIA('Porra, mestre! Velho desgraçado assediando menor!', 'mãe', 'dono', { assuntoAssedioMenor: true }),
+    /^Porra, mestre/,
+  );
+  assert.doesNotMatch(
+    limparRespostaIA('Caralho, mainha! Que velho nojento!', 'mainha', 'subdona', { assuntoAssedioMenor: true }),
+    /^Caralho, mainha/,
+  );
+  // Ameaça de violência sai; a fúria fica.
+  const semAmeaca = limparRespostaIA(
+    'Velho desgraçado! Vou matar esse lixo. Que nojo de assediador de menor!',
+    'mãe', 'membro', { assuntoAssedioMenor: true },
+  );
+  assert.doesNotMatch(semAmeaca, /matar/i);
+  assert.match(semAmeaca, /desgraçado/i);
+});

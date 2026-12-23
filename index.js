@@ -173,6 +173,10 @@ import {
   removerDonoGrupo, ehCriadorGrupo, decidirAntiroubo,
 } from './antiroubo-grupo.js';
 import {
+  criarEstadoListaNegra, registrarPerguntaListaNegra,
+  interpretarRespostaListaNegra, decidirRespostaListaNegra,
+} from './lista-negra-pendente.js';
+import {
   escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
   pedidoFigurinhaSants, salvarFigurinhaSants, sortearFigurinhaSants,
   deveConfirmarSalvamento, textoAcervoVazioSants, salvarFigSantsLigado, interpretarSalvarFig,
@@ -18830,11 +18834,18 @@ function mesmoJid(a, b) {
 }
 
 function textoDaMensagemCitada(msg) {
-  const citada = contextoDaMensagem(msg)?.quotedMessage;
+  let citada = contextoDaMensagem(msg)?.quotedMessage;
   if (!citada) return '';
+  for (let i = 0; i < 4; i++) {
+    const dentro = citada.viewOnceMessage?.message || citada.viewOnceMessageV2?.message
+      || citada.ephemeralMessage?.message || citada.deviceSentMessage?.message;
+    if (!dentro) break;
+    citada = dentro;
+  }
   return (
     citada.conversation ||
     citada.extendedTextMessage?.text ||
+    citada.interactiveMessage?.body?.text ||
     citada.imageMessage?.caption ||
     citada.videoMessage?.caption ||
     ''
@@ -21004,7 +21015,7 @@ function salvarCacheGif(categoria, video, thumb) {
 const figautoCooldown = new Map();
 const memeCooldown = new Map();
 const ultimaReacaoSants = new Map();
-const perguntaBlacklist = new Map();
+const estadoListaNegra = criarEstadoListaNegra();
 function temaFigurinhaConversa(texto) {
   const t = String(texto || '').toLowerCase();
   const temas = [
@@ -23876,10 +23887,11 @@ async function iniciar() {
           } else if (author && !jidsDoParticipante(p).includes(author)
             && ![sock.user?.id, sock.user?.lid].filter(Boolean).some((idBot) => mesmoJid(author, idBot))) {
             // Admin removeu manualmente pelo WhatsApp: pergunta da lista negra.
-            if (cfg.blacklist.includes(jid)) {
+            const alvoIdsBl = jidsDoParticipante(p);
+            if (alvoIdsBl.some((j) => cfg.blacklist.includes(j))) {
               await sock.sendMessage(id, { text: `🚫 @${jid.split('@')[0]} já está na lista negra. Se entrar de novo, eu expulso automaticamente! 👻`, mentions: [jid] }).catch(() => {});
             } else {
-              perguntaBlacklist.set(id, { alvo: jid, quando: Date.now() });
+              registrarPerguntaListaNegra(estadoListaNegra, id, alvoIdsBl);
               await enviarBotoesEscolha(sock, id, null, `👻 Vi que @${String(author).split('@')[0]} removeu @${jid.split('@')[0]}. Quer que eu coloque na lista negra? Se entrar de novo, eu expulso automaticamente.\nResponda *sim* ou *não* aqui no grupo.`, OPCOES_BOTOES_SIM_NAO, { mentions: [author, jid] });
             }
           } else if (cfg.despedida && (!author || jidsDoParticipante(p).includes(author))) {
@@ -27284,29 +27296,52 @@ async function iniciar() {
     }
 
     // Resposta sim/não da pergunta de lista negra depois de um ban.
-    if (!interpretado && ehGrupoMsg && perguntaBlacklist.has(chatId)
-      && /^(sim|s|n[aã]o|n)$/i.test((texto || '').trim())) {
-      const pendenteBl = perguntaBlacklist.get(chatId);
-      if (Date.now() - pendenteBl.quando > 2 * 60 * 1000) {
-        perguntaBlacklist.delete(chatId);
-      } else {
-        const participantesBl = await participantesDoGrupo(sock, chatId).catch(() => []);
-        if (souDonoOuSub || ehAdmin(participantesBl, remetente)) {
-          perguntaBlacklist.delete(chatId);
-          const gBl = configGrupo(chatId);
-          if (/^(sim|s)$/i.test(texto.trim())) {
-            if (gBl.blacklist.includes(pendenteBl.alvo)) {
-              await responder(`🚫 @${pendenteBl.alvo.split('@')[0]} já estava na lista negra. Se entrar de novo, eu expulso na hora! 👻`, { mentions: [pendenteBl.alvo] });
-            } else {
-              gBl.blacklist.push(pendenteBl.alvo); salvarConfig();
-              await sincronizarBlacklistLocal(sock, numeroRealSync(await pnDeJid(sock, pendenteBl.alvo).catch(() => null), pendenteBl.alvo), 'blacklist-add').catch(() => {});
-              await responder(`🚫 Pronto! @${pendenteBl.alvo.split('@')[0]} entrou pra lista negra. Se voltar pro grupo, eu expulso automaticamente! 👻\nPra tirar: ${PREFIXO}unblacklist (mostra a lista numerada)`, { mentions: [pendenteBl.alvo] });
-            }
-          } else {
-            await responder('👻 Entendido! Não coloquei na lista negra.');
+    // Vale citando a pergunta ("✅ Sim", igual ao botão) ou solta logo
+    // depois. Só admin/dono/mãe decide; membro não consome a pendência.
+    // NÃO usar `responder` aqui: ele só é declarado mais abaixo, depois
+    // do `if (!interpretado) return` — chamar antes caía em TDZ e ela
+    // ficava muda (bug do print, 2026-12-23).
+    if (!interpretado && ehGrupoMsg && interpretarRespostaListaNegra(texto)) {
+      const participantesBl = souDonoOuSub ? [] : await participantesDoGrupo(sock, chatId).catch(() => []);
+      const podeDecidirBl = souDonoOuSub
+        || ehAdmin(participantesBl, remetente)
+        || (remetenteAlt ? ehAdmin(participantesBl, remetenteAlt) : false);
+      const decisaoBl = decidirRespostaListaNegra(estadoListaNegra, {
+        chatId, texto, textoCitado: textoDaMensagemCitada(msg), podeDecidir: podeDecidirBl,
+      });
+      if (decisaoBl.acao !== 'ignorar') {
+        const enviarBl = (textoBl, mentionsBl) => sock.sendMessage(chatId,
+          { text: comPrefixo(textoBl, PREFIXO), ...(mentionsBl?.length ? { mentions: mentionsBl } : {}) },
+          { quoted: msg }).catch(() => {});
+        if (decisaoBl.acao === 'adicionar') {
+          const pendenteBl = decisaoBl.pendente;
+          const alvoIdsBl = [...pendenteBl.alvoIds];
+          for (const idBl of [...alvoIdsBl]) {
+            try {
+              const parBl = String(idBl).endsWith('@lid')
+                ? await pnDeJid(sock, idBl).catch(() => null)
+                : await sock.signalRepository?.lidMapping?.getLIDForPN?.(idBl).catch(() => null);
+              if (parBl && !alvoIdsBl.includes(parBl)) alvoIdsBl.push(parBl);
+            } catch {}
           }
-          return;
+          const gBl = configGrupo(chatId);
+          if (!Array.isArray(gBl.blacklist)) gBl.blacklist = [];
+          const jaEstavaBl = alvoIdsBl.some((j) => gBl.blacklist.includes(j));
+          for (const j of alvoIdsBl) if (!gBl.blacklist.includes(j)) gBl.blacklist.push(j);
+          salvarConfig();
+          await sincronizarBlacklistLocal(sock, numeroRealSync(...alvoIdsBl), 'blacklist-add').catch(() => {});
+          const alvoBl = alvoIdsBl.find((j) => String(j).endsWith('@s.whatsapp.net')) || pendenteBl.alvo;
+          await enviarBl(jaEstavaBl
+            ? `🚫 @${alvoBl.split('@')[0]} já estava na lista negra. Se entrar de novo, eu expulso na hora! 👻`
+            : `🚫 Pronto! @${alvoBl.split('@')[0]} entrou pra lista negra. Se voltar pro grupo, eu expulso automaticamente! 👻\nPra tirar: ${PREFIXO}unblacklist (mostra a lista numerada)`,
+          [alvoBl]);
+        } else if (decisaoBl.acao === 'cancelar') {
+          await enviarBl('👻 Entendido! Não coloquei na lista negra.');
+        } else if (decisaoBl.acao === 'expirada') {
+          await enviarBl('👻 Essa pergunta da lista negra já expirou. Se quiser, usa ' + PREFIXO + 'blacklist @pessoa.');
         }
+        // sem-permissao / ja-resolvida: silêncio, sem cair na IA.
+        return;
       }
     }
 
@@ -27919,7 +27954,14 @@ async function iniciar() {
               if (gInt.blacklist.includes(pend.alvo)) {
                 await responder(`🚫 @${String(pend.alvo).split('@')[0]} já está na lista negra. Se entrar de novo, eu expulso automaticamente! 👻`, { mentions: [pend.alvo] });
               } else {
-                perguntaBlacklist.set(chatId, { alvo: pend.alvo, quando: Date.now() });
+                const alvoIdsKickBl = [pend.alvo];
+                try {
+                  const parKickBl = String(pend.alvo).endsWith('@lid')
+                    ? await pnDeJid(sock, pend.alvo).catch(() => null)
+                    : await sock.signalRepository?.lidMapping?.getLIDForPN?.(pend.alvo).catch(() => null);
+                  if (parKickBl) alvoIdsKickBl.push(parKickBl);
+                } catch {}
+                registrarPerguntaListaNegra(estadoListaNegra, chatId, alvoIdsKickBl);
                 await enviarBotoesEscolha(sock, chatId, msg,
                   `👻 ${souDono ? 'Mestre' : `@${String(remetente).split('@')[0]}`}, quer que eu coloque @${String(pend.alvo).split('@')[0]} na lista negra? Se entrar de novo, eu expulso automaticamente.\nResponda *sim* ou *não* aqui no grupo.`,
                   OPCOES_BOTOES_SIM_NAO, { mentions: [pend.alvo, remetente] });

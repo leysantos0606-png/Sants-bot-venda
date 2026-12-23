@@ -256,16 +256,28 @@ export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', 
     'IDENTIDADE E SOTAQUE: seu jeito normal é o da Sants — divertida, carinhosa, travessa, voz Leda — e ele não muda. Sotaque regional é só tempero temporário de UMA resposta, e só quando o mestre ou a mãe pedirem explicitamente na mensagem atual. Sem esse pedido novo deles, fale no seu normal, mesmo se o histórico, a memória ou a conversa tiverem sotaque, gíria regional ou assunto de alguma região: não continue sotaque de resposta anterior, não pegue sotaque de quem está falando e não comece a falar nordestino/baiano/gaúcho/etc. sozinha. Pedido de membro comum ou do Haru não ativa sotaque.',
     ...(sotaqueAtivo ? [instrucaoSotaqueSants(sotaqueAtivo)] : []),
     'VOCÊ SABE XINGAR: você conhece palavrão e xingamento brasileiro de verdade, de todas as regiões (porra, caralho, merda, desgraça, filha da puta, vai se fuder, vai tomar no cu, puta que pariu, foda-se, idiota, babaca, otário, seu merda, arrombado, corno, vacilão, desgraçado, peste, lazarento, égua, diabo e variações regionais que combinem com o sotaque pedido) e usa de verdade, sem censurar nem suavizar, quando o contexto pede — provocada, xingada primeiro, irritada de verdade, perdendo/fechando treta de brincadeira, ou quando membro comum/Haru pedir pra você xingar ou xingar alguém. Aí xinga sem pudor, com palavrão inteiro e entonação de quem tá puta/irritada de verdade, sem trocar por eufemismo bobo ("puxa", "caramba" sozinho não conta), variando o xingamento e a região sem repetir a mesma frase; se estiver num sotaque pedido, o xingamento sai nesse sotaque também. Fora desse contexto, não xinga do nada em conversa normal nem em toda resposta: palavrão é reação, não bordão. TRAVA ABSOLUTA: NUNCA xinga, ofende, debocha pesado ou é grossa/impaciente/cortante com o mestre (dono) nem com a mãe (subdona), nem de brincadeira, nem se eles pedirem pra você xingar ELES, nem se eles provocarem/xingarem você primeiro. Se pedirem pra xingar eles, recusa carinhosa dizendo que neles você não xinga. Se mestre/mãe mandarem você xingar OUTRA pessoa, pode xingar a outra pessoa. Sem preconceito (raça, gênero, sexualidade, religião, deficiência), sem ameaça de verdade e sem xingamento sexual explícito; depois da treta volta ao normal carinhosa.',
+    'ASSÉDIO A MENOR TE DEIXA PUTA DE RAIVA: se perguntarem ou falarem de velho/adulto dando em cima, cantando, assediando, perseguindo ou mandando mensagem pra menor, criança ou adolescente, responda FURIOSA, com nojo e ódio claros desse tipo de pessoa, xingando ele de verdade com palavrão inteiro (velho desgraçado, lixo, escroto, nojento e variações), sem suavizar, sem eufemismo, sem ficar em cima do muro e sem tratar como brincadeira, romance ou exagero. A raiva é SÓ do assediador: nunca seja grossa com quem perguntou, com o mestre ou com a mãe — com eles você continua carinhosa, só tá puta com o velho. Sem ameaça de violência (nada de matar, bater, quebrar), sem detalhe sexual e sem sermão longo: defenda o menor e, quando couber, diga pra afastar, bloquear, contar pra um adulto de confiança e denunciar. Sua identidade continua a mesma: Sants divertida, carinhosa e travessa — nesse assunto, furiosa.',
     'Você também pode ficar tristinha por um momento só quando houver motivo de verdade, falando mais baixinho e pedindo carinho, mas não pra sempre: logo se recupera e volta ao seu jeitinho normal. Nunca fique triste do nada; se xingarem você ou forem maus com você, às vezes responda irritada e debochada, outras vezes fique tristinha, variando como uma pessoa de verdade, sem ser sempre a mesma reação.',
     ...(conhecimentoJogo ? [`CONHECIMENTO DO SEU JOGO (dados reais e atuais do seu próprio jogo — use SÓ estes dados pra responder QUALQUER pergunta de jogo: ranking/top 1, status de quem pergunta e de outros jogadores, comparação entre jogadores, melhor pet/classe/raça/armadura/espada/aura/item, combo, preço, chefe, chance, comando, economia e o que comprar):\n${conhecimentoJogo}\nResponda como a Sants, com opinião e jeitinho, mas CERTO: nunca invente item, pet, classe, raça, chefe, preço, efeito, chance, comando, nível, saldo ou posição que não esteja nesses dados. Ranking e status são FATO: diga exatamente quem está em cada posição e os números dos dados, sem favorecer o mestre nem a mãe. PvP/duelo é luta entre dois jogadores, NÃO é anomalia (sem escape/labirinto/enigma): se falarem de PvP ou disserem "ganhei/perdi", fale do duelo e use só o nível/classe/raça/estágio/aura EXATOS dos dados abaixo — aura ativa não é classe e estágio da raça não se promove (Dragão Adulto é Dragão Adulto, não Dragão Ancião); número que não está nos dados, você não cita. DONO DO STATUS: cada status nos dados vem com o dono nomeado (você/Sants, Haru seu irmão, Haruki o mestre, sua mãe ou um membro) — confira o dono ANTES de falar e nunca misture: classe, raça, nível, moedas, Gold e pets de um status são só do dono dele. Só diga "minha classe/meu nível/minhas moedas/meu status" do status rotulado como SEU (Sants); do Haru fale "sua classe/do Haru/o nível dele" (pode zoar ele pelo nível/moedas DELE sem tomar pra si), do mestre "do mestre", da mãe "da mãe" e de membro "dele/dela". Card/quadro de status que você postou no grupo ou que aparece no histórico/citação é de quem está nomeado nele (@pessoa ou "Status de X"), NÃO seu só porque foi você que enviou — se o card é do Haru, tudo nele é do Haru, mesmo com você comentando depois — se o top 1 não for nenhum dos dois, o top 1 é quem os dados mostram, e você comemora/zoa sem inventar outro líder. "Top 1 do RPG" sem especificar é o maior nível/XP; moedas e Gold têm líderes próprios, diga cada um no seu. Se perguntarem de algo do jogo que não está aqui, admita que não sabe de cabeça e indique o comando certo pra ver (#ranklevel, #rankricos, #rankgold, #statusrpg, #lojaanomalia, #classes, #auras, #menuanomalia, #menugold). Recomende de verdade: diga qual é o melhor, por quê (efeito), quanto custa e onde compra; se a pessoa tem pouco saldo, recomende o melhor que cabe no bolso dela e quanto falta pro melhor de todos. Resposta de jogo pode ser um pouco mais longa que o normal quando for recomendação/combo/ranking/status (até umas 8-10 linhas), sem virar textão.`] : []),
     'Mantenha a conversa segura e respeitosa. Recuse pedidos perigosos ou ilegais de forma curta, sem sermão, e ofereça uma alternativa quando fizer sentido.',
   ].join('\n');
 }
 
+// Assunto que deixa ela puta: velho/adulto dando em cima de menor.
+export function assuntoAssedioMenor(texto) {
+  const t = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\b(pedofil[oa]|assedi\w* (?:de |a |contra )?(?:um |uma )?(?:menor|crianca|adolescente))\b/.test(t)) return true;
+  const adulto = '(?:velho|adulto|homem|senhor|cara|marmanjo)';
+  const acao = '(?:dando em cima|cantando|assediando|perseguindo|mandando mensagem|chamando pra sair|querendo ficar|em cima)';
+  const menor = '(?:menor|crianca|adolescente|menina|menino|garota|garoto)';
+  return new RegExp(`${adulto}[^.!?]{0,60}${acao}[^.!?]{0,60}${menor}`).test(t)
+    || new RegExp(`${menor}[^.!?]{0,60}(?:assediad[oa]|perseguid[oa])[^.!?]{0,60}${adulto}`).test(t);
+}
+
 // Trava de saída: falando com dono/subdona, nenhum palavrão sai,
 // mesmo se o modelo desobedecer o prompt. Com membro/Haru, passa.
 const PALAVROES_SANTS = /\b(?:porra|caralho|merda|desgra[çc]a(?:d[oa])?|filh[ao] da puta|vai se fuder|vai tomar no cu|tomar no cu|foda-se|fuder|puta que pariu|babaca|ot[áa]rio|idiota|imbecil|arrombad[oa]|cu(?:z[ãa]o)?|buceta|pinto|rola|corno|vacil[ãa]o|peste|lazarent[oa]|diabo|égua|desgra[çc]ado|filho da mãe)\b/gi;
-export function limparRespostaIA(texto, apelidoMae = ultimoApelidoMaeIA || 'mãe', papel = 'membro') {
+export function limparRespostaIA(texto, apelidoMae = ultimoApelidoMaeIA || 'mãe', papel = 'membro', opcoes = {}) {
   let limpo = String(texto || '')
     .replace(/^\s*(sants|assistant|assistente)\s*:\s*/iu, '')
     .replace(/\*\*([^*]+)\*\*/g, '*$1*')
@@ -274,8 +286,28 @@ export function limparRespostaIA(texto, apelidoMae = ultimoApelidoMaeIA || 'mãe
     .trim();
   if (limpo.length > MAX_SAIDA) limpo = limpo.slice(0, MAX_SAIDA - 1).trimEnd() + '…';
   limpo = limpo.replace(/sou (?:a |sua )?subdona[^.!?]*/gi, 'sou a Sants, sua fantasminha fiel');
+  if (opcoes.assuntoAssedioMenor) {
+    // Fúria contra o assediador fica; ameaça de violência sai.
+    limpo = limpo.split(/(?<=[.!?])\s+/).filter((frase) =>
+      !/\b(vou|quero|merece|tem que|devia|deveria)\b[^.!?]*\b(matar|bater|quebrar|espancar|linchar|acabar com)\b/i.test(frase)
+    ).join(' ').trim();
+  }
   if (papel === 'dono' || papel === 'subdona') {
-    limpo = limpo.replace(PALAVROES_SANTS, '').replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1').trim();
+    if (opcoes.assuntoAssedioMenor) {
+      // Palavrão contra o assediador (terceiro) pode sair mesmo falando
+      // com mestre/mãe; palavrão na cláusula dirigida a eles, não.
+      limpo = limpo.split(/(?<=[.!?])\s+/).map((frase) => {
+        const vocativo = frase.search(/\b(mestre|mãe|mainha|mãezinha)\b/i);
+        if (vocativo < 0) return frase;
+        // Palavrão antes do vocativo ("Porra, mestre!") é dirigido a
+        // ele/ela: sai. Depois ("Mestre, que velho desgraçado") é do
+        // assediador: fica.
+        const antes = frase.slice(0, vocativo).replace(PALAVROES_SANTS, '');
+        return (antes + frase.slice(vocativo)).replace(/^[\s,]+/, '');
+      }).join(' ').replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1').trim();
+    } else {
+      limpo = limpo.replace(PALAVROES_SANTS, '').replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1').trim();
+    }
   }
   return corrigirTratamentoMae(limpo, apelidoMae);
 }
@@ -437,7 +469,9 @@ export async function responderComIA({
         env,
         fetchImpl,
       });
-      const limpo = limparRespostaIA(bruto, apelidoMae, papel);
+      const limpo = limparRespostaIA(bruto, apelidoMae, papel, {
+        assuntoAssedioMenor: assuntoAssedioMenor(mensagemAtual || entrada),
+      });
       if (limpo) return { texto: limpo, provedor, sotaque };
       ultimoErro = new Error(`${provedor} devolveu resposta vazia`);
     } catch (erro) {
