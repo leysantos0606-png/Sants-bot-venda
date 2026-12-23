@@ -50,6 +50,17 @@ test('Sants sabe xingar, mas nunca dono/subdona', () => {
   assert.doesNotMatch(limparRespostaIA('Caralho, mãe!', 'mainha', 'subdona'), /caralho/i);
 });
 
+test('clbc/clb significa cala a boca, não calabreso', () => {
+  for (const papel of ['membro', 'dono', 'subdona']) {
+    const prompt = montarPromptSants({ papel });
+    assert.match(prompt, /"clbc" e "clb" são abreviações de "cala a boca", NÃO significam calabreso/);
+    assert.match(prompt, /calabreso só é o meme quando a pessoa escrever "calabreso" mesmo/);
+  }
+  // Trava de respeito com dono/mãe continua valendo.
+  assert.doesNotMatch(limparRespostaIA('Porra, mestre!', 'mãe', 'dono'), /porra/i);
+  assert.doesNotMatch(limparRespostaIA('Porra, mainha!', 'mainha', 'subdona'), /porra/i);
+});
+
 test('prompt de recado pra mãe é ordem imediata, sem questionar horário', () => {
   const prompt = montarPromptSants({ papel: 'dono', apelidoMae: 'mãe' });
   assert.match(prompt, /ordem imediata/);
