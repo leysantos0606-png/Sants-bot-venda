@@ -167,6 +167,7 @@ import { registrarApostaPendente, limparApostaPendente, reembolsarApostasPendent
 import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PERSONALIDADE_SANTS } from './familia-sants.js';
 import { extrairAudioCitado, ouvirAudioCitado, montarTextoAudioCitado } from './audio-citado.js';
 import { rpgLigadoGrupo, interpretarRpg, ehComandoRpg, migrarRpgGruposExistentes } from './rpg-grupo.js';
+import { dadosFlamengo, textoFlamengo, pedidoFlamengoNatural } from './flamengo.js';
 import {
   idsDonoGrupo, ehDonoGrupoIds, registrarDonoGrupo, aprenderIdsDonoGrupo,
   removerDonoGrupo, ehCriadorGrupo, decidirAntiroubo,
@@ -19888,6 +19889,17 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     return true;
   }
 
+  // Flamengo ao vivo: pergunta natural responde com dado real, sem IA inventar.
+  const focoFlamengo = pedidoFlamengoNatural(textoUsuario);
+  if (focoFlamengo) {
+    let textoFla;
+    try { textoFla = textoFlamengo(await dadosFlamengo(), focoFlamengo); }
+    catch { textoFla = '🔴⚫ Não consegui buscar os dados do meu Mengão agora. Tenta de novo daqui a pouco!'; }
+    if (responderAudio) { try { await enviarVozSants(sock, chatId, msg, textoFla); return true; } catch {} }
+    await sock.sendMessage(chatId, { text: textoFla }, { quoted: msg }).catch(() => {});
+    return true;
+  }
+
   if (!iaConfigurada()) {
     if (agora - (ultimoAvisoIASemChave.get(chatId) || 0) > 10 * 60 * 1000) {
       ultimoAvisoIASemChave.set(chatId, agora);
@@ -31216,7 +31228,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
         'prasants','darpresente','presentesants','menupresentes','arena','pvparena','dupla','batalhadupla','dungeondupla','amongus','entrar','iniciar','votar','addharu','addsants','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','resetarleilao','resetleilao','zerarleilao','fazenda',
-        'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol',
+        'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol','flamengo','mengao','proximojogoflamengo','ultimojogoflamengo',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir','efeitovideo','videolento','videorapido','videocontrario',
       ];
@@ -35870,6 +35882,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (comando === 'calculadora' || comando === 'calc') {
           const resultado = calcularExpressao(args.join(' '));
           await responder(resultado === null ? '🧮 Use: !calculadora <conta>\nEx.: !calculadora 12*8+5' : `🧮 Resultado: *${resultado}*`);
+          return;
+        }
+        if (comando === 'flamengo' || comando === 'mengao' || comando === 'proximojogoflamengo' || comando === 'ultimojogoflamengo') {
+          const foco = comando === 'proximojogoflamengo' ? 'proximo' : comando === 'ultimojogoflamengo' ? 'ultimo' : 'geral';
+          try {
+            await responder(textoFlamengo(await dadosFlamengo(), foco));
+          } catch {
+            await responder('🔴⚫ Não consegui buscar os dados do meu Mengão agora. Tenta de novo daqui a pouco, sem inventar placar por aqui!');
+          }
           return;
         }
         if (comando === 'futebol') {
