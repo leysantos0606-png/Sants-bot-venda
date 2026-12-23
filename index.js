@@ -166,6 +166,7 @@ import { gerarZip } from './backup-externo.js';
 import { registrarApostaPendente, limparApostaPendente, reembolsarApostasPendentes } from './apostas-pendentes.js';
 import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PERSONALIDADE_SANTS } from './familia-sants.js';
 import { extrairAudioCitado, ouvirAudioCitado, montarTextoAudioCitado } from './audio-citado.js';
+import { rpgLigadoGrupo, interpretarRpg, ehComandoRpg, migrarRpgGruposExistentes } from './rpg-grupo.js';
 import {
   escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
   pedidoFigurinhaSants, salvarFigurinhaSants, sortearFigurinhaSants,
@@ -246,7 +247,7 @@ function carregarConfig() {
         subdonosLid: Array.isArray(salvo.subdonosLid) ? salvo.subdonosLid : [],
         prefixo: typeof salvo.prefixo === 'string' && salvo.prefixo ? salvo.prefixo : '!',
         figBanHash: typeof salvo.figBanHash === 'string' ? salvo.figBanHash : null,
-        grupos: salvo.grupos && typeof salvo.grupos === 'object' ? salvo.grupos : {},
+        grupos: migrarRpgGruposExistentes(salvo.grupos && typeof salvo.grupos === 'object' ? salvo.grupos : {}),
         gruposBanidos: Array.isArray(salvo.gruposBanidos) ? salvo.gruposBanidos : [],
         aluguelObrigatorio: salvo.aluguelObrigatorio === true,
         lembretes: Array.isArray(salvo.lembretes) ? salvo.lembretes : [],
@@ -959,7 +960,7 @@ function configGrupo(chatId) {
     antilink: false, antipay: false, antifantasma: false,
     antipalavrao: false, autofigu: false, welcome: false,
     despedida: false, ia: true,
-    brincadeiras: true, cooldownSeg: 0,
+    brincadeiras: true, rpg: false, cooldownSeg: 0,
     soDono: false, soAdm: false, aluguel: null,
     antidelete: false, antispam: false, antitrava: false, antiroubo: false,
     antivideo: false, antiimg: false, antiaudio: false, antidoc: false,
@@ -1567,7 +1568,9 @@ async function enviarListaMenus(sock, chatId, msg, opcoes = {}) {
   // arcanas/auras): são 14 menus, então pagina 9 + "Mais menus" pra
   // última seção (Menu principal/Dono/Novidades) não sumir do botão.
   const paginaMenus = opcoes.pagina === 2 ? 2 : 1;
-  const itensMenus = MENUS_CLICAVEIS.flatMap((s) => s.itens.map((i) => ({ ...i, secao: s.secao })));
+  // Grupo com #rpg off: menu anomalia/gold nem aparece na lista.
+  const itensMenus = MENUS_CLICAVEIS.flatMap((s) => s.itens.map((i) => ({ ...i, secao: s.secao })))
+    .filter((i) => !(ehGrupo(chatId) && !rpgLigadoGrupo(configGrupo(chatId)) && ehComandoRpg(i.comando)));
   const visiveisMenus = paginaMenus === 2 ? itensMenus.slice(9) : itensMenus.slice(0, 9);
   const secoesMenus = [];
   for (const i of visiveisMenus) {
@@ -24320,6 +24323,10 @@ async function iniciar() {
     // Só vale em grupo; admins e dono/subdona são isentos das exclusões.
     // ------------------------------------------------------------------
     const ehGrupoMsg = ehGrupo(chatId);
+    // #rpg off (ou grupo novo, padrão desligado): sem RPG/anomalia/
+    // economia neste grupo. Conversa, proteções, play e figurinhas
+    // continuam; progresso global intacto.
+    const rpgOffGrupo = ehGrupoMsg && !rpgLigadoGrupo(configGrupo(chatId));
     if (ehGrupoMsg) { if (!CONFIG.gruposRecentes) CONFIG.gruposRecentes = {}; if (!CONFIG.gruposRecentes[chatId] || Date.now() - CONFIG.gruposRecentes[chatId] > 30 * 60000) { CONFIG.gruposRecentes[chatId] = Date.now(); salvarConfig(); } }
     if (!ehGrupoMsg && (ehSubdono(remetente) || (typeof remetenteAlt !== 'undefined' && remetenteAlt && ehSubdono(remetenteAlt)))) {
       CONFIG.ultimaConversaMae = Date.now();
@@ -24995,9 +25002,9 @@ async function iniciar() {
       const chaveVAlt = remetenteAlt ? `${chatId}:${remetenteAlt}` : null;
       // Acha o turno mesmo com o identificador trocado (número <-> LID):
       // senão a resposta "1"/"2" é ignorada em silêncio, igual ao bug da rolagem.
-      let vig = vigiasTrabalho.get(chaveV) || (chaveVAlt ? vigiasTrabalho.get(chaveVAlt) : null);
+      let vig = rpgOffGrupo ? null : (vigiasTrabalho.get(chaveV) || (chaveVAlt ? vigiasTrabalho.get(chaveVAlt) : null));
       let chaveVigia = vig ? (vigiasTrabalho.get(chaveV) ? chaveV : chaveVAlt) : null;
-      if (!vig) {
+      if (!vig && !rpgOffGrupo) {
         const idsV = [remetente, remetenteAlt].filter(Boolean);
         for (const cand of [...idsV]) {
           try {
@@ -25016,7 +25023,7 @@ async function iniciar() {
           if (v) { vig = v; chaveVigia = ch; break; }
         }
       }
-      if (!vig) {
+      if (!vig && !rpgOffGrupo) {
         // Último recurso: se só UM turno distinto existe neste grupo, a
         // resposta só pode ser dele. (Um turno pode ocupar 2 chaves, então
         // conta turnos distintos, não entradas — igual à rolagem de classe.)
@@ -25125,7 +25132,7 @@ async function iniciar() {
       // rolagem óbvia por chave — senão a resolução de identidade rodaria em
       // toda mensagem do grupo.
       let achado = null;
-      if (escolha || rolagemClassePendente.has(chaveR) || (chaveRAlt && rolagemClassePendente.has(chaveRAlt))) {
+      if (!rpgOffGrupo && (escolha || rolagemClassePendente.has(chaveR) || (chaveRAlt && rolagemClassePendente.has(chaveRAlt)))) {
         achado = await acharRolagemClasse(sock, chatId, remetente, remetenteAlt);
       }
       const rol = achado ? achado.rol : null;
@@ -25198,7 +25205,7 @@ async function iniciar() {
     // Resposta do #choices (15 fases, 5 finais).
     {
       const chaveCh = `${chatId}:${remetente}`;
-      const ch = choicesPendentes.get(chaveCh);
+      const ch = rpgOffGrupo ? null : choicesPendentes.get(chaveCh);
       const tCh = String(texto || '').trim();
       // "ajuda" durante o #choices: a Sants ajuda de verdade — mostra a
       // situação e aponta a opção mais segura da fase atual (1x por fase).
@@ -25384,7 +25391,7 @@ async function iniciar() {
     // (atacar/defender/fugir). Vem ANTES das ondas pra resposta não se
     // misturar; começar uma bloqueia a outra.
     {
-      const achadoMs = await acharPendenteAnomalia(masmorrasAnomalia, sock, chatId, remetente, remetenteAlt);
+      const achadoMs = rpgOffGrupo ? null : await acharPendenteAnomalia(masmorrasAnomalia, sock, chatId, remetente, remetenteAlt);
       const estMs = achadoMs ? achadoMs.valor : null;
       const chaveMs = achadoMs ? achadoMs.chave : `${chatId}:${remetente}`;
       const tMs = String(texto || '').trim();
@@ -25552,7 +25559,7 @@ async function iniciar() {
     // Combate do #ondas: escolha de modo (1 manual / 2 automatico), turno
     // manual (1 atacar / 2 defender) e 3 sai em qualquer modo.
     {
-      const achadoOd = await acharPendenteAnomalia(ondasAnomalia, sock, chatId, remetente, remetenteAlt);
+      const achadoOd = rpgOffGrupo ? null : await acharPendenteAnomalia(ondasAnomalia, sock, chatId, remetente, remetenteAlt);
       const estOd = achadoOd ? achadoOd.valor : null;
       const chaveOd = achadoOd ? achadoOd.chave : `${chatId}:${remetente}`;
       const tOd = String(texto || '').trim();
@@ -25615,7 +25622,7 @@ async function iniciar() {
     {
       // Acha o chefe mesmo com o identificador trocado (número <-> LID),
       // senão o "1"/"2"/"3" é ignorado em silêncio — mesmo bug da rolagem/vigia.
-      const achadoCh = await acharPendenteAnomalia(chefesAnomalia, sock, chatId, remetente, remetenteAlt);
+      const achadoCh = rpgOffGrupo ? null : await acharPendenteAnomalia(chefesAnomalia, sock, chatId, remetente, remetenteAlt);
       const chf = achadoCh ? achadoCh.valor : null;
       const chaveCh = achadoCh ? achadoCh.chave : `${chatId}:${remetente}`;
       const tCh = String(texto || '').trim();
@@ -25846,7 +25853,7 @@ async function iniciar() {
     {
       // Acha o labirinto mesmo com o identificador trocado (número <-> LID),
       // senão o "1"/"2" é ignorado em silêncio — mesmo bug da rolagem/vigia.
-      const achadoEsc = await acharPendenteAnomalia(escolhasPendentes, sock, chatId, remetente, remetenteAlt);
+      const achadoEsc = rpgOffGrupo ? null : await acharPendenteAnomalia(escolhasPendentes, sock, chatId, remetente, remetenteAlt);
       const esc = achadoEsc ? achadoEsc.valor : null;
       const chaveEsc = achadoEsc ? achadoEsc.chave : `${chatId}:${remetente}`;
       const tEsc = String(texto || '').trim();
@@ -25964,7 +25971,7 @@ async function iniciar() {
     {
       // Acha o enigma mesmo com o identificador trocado (número <-> LID),
       // senão a resposta é ignorada em silêncio — mesmo bug da rolagem/vigia.
-      const achadoEn = await acharPendenteAnomalia(enigmasPendentes, sock, chatId, remetente, remetenteAlt);
+      const achadoEn = rpgOffGrupo ? null : await acharPendenteAnomalia(enigmasPendentes, sock, chatId, remetente, remetenteAlt);
       const en = achadoEn ? achadoEn.valor : null;
       const chaveEn = achadoEn ? achadoEn.chave : `${chatId}:${remetente}`;
       const tEn = String(texto || '').trim().toLowerCase();
@@ -26056,7 +26063,7 @@ async function iniciar() {
     }
     // Enigma em dupla da #anomaliadupla: so os dois podem responder.
     {
-      const duo = duplasAnomalia.get(chatId);
+      const duo = rpgOffGrupo ? null : duplasAnomalia.get(chatId);
       const tD = String(texto || '').trim().toLowerCase();
       if (duo && tD && !tD.startsWith(PREFIXO) && Date.now() - duo.ts < 10 * 60000 && (remetente === duo.j1 || remetente === duo.j2)) {
         const normD = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -26079,7 +26086,7 @@ async function iniciar() {
     }
     // Enigma em grupo da #anomaliagrupo: primeiro que acertar ganha.
     {
-      const enG = enigmasGrupo.get(chatId);
+      const enG = rpgOffGrupo ? null : enigmasGrupo.get(chatId);
       const tG = String(texto || '').trim().toLowerCase();
       if (enG && tG && !tG.startsWith(PREFIXO) && Date.now() - enG.ts < 10 * 60000) {
         const normG = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -26321,7 +26328,7 @@ async function iniciar() {
     }
 
     // XP do RPG: conversar rende XP (1x por minuto por pessoa).
-    if (texto && Date.now() - (ultimoXpPorUsuario.get(remetente) || 0) > 60000) {
+    if (texto && !rpgOffGrupo && Date.now() - (ultimoXpPorUsuario.get(remetente) || 0) > 60000) {
       ultimoXpPorUsuario.set(remetente, Date.now());
       const jogConversa = jogadorRpg(RPG, remetente);
       jogConversa.xp += 5;
@@ -27376,6 +27383,34 @@ async function iniciar() {
     // para as ajudas/erros combinarem com o prefixo que o dono escolheu.
     const responder = (textoResposta, opcoes = {}) =>
       sock.sendMessage(chatId, { text: comPrefixo(textoResposta, PREFIXO), ...opcoes }, { quoted: msg.__quoted || msg });
+
+    // #rpg on/off por grupo: grupo novo nasce desligado, cada grupo
+    // ativa o seu (admin/dono/mãe). Desligado bloqueia comando/menu
+    // RPG, anomalia e economia aqui — conversa, proteções, play e
+    // figurinhas continuam, progresso global intacto.
+    if (comando === 'rpg') {
+      if (!ehGrupoMsg) { await responder('🎮 No PV o RPG tá sempre ligado, mortal! O #rpg on/off é por grupo. 👻'); return; }
+      const cfgRpg = configGrupo(chatId);
+      const novoRpg = interpretarRpg(args[0]);
+      if (novoRpg === null) {
+        await responder(rpgLigadoGrupo(cfgRpg)
+          ? `🎮 RPG neste grupo: ✅ ligado. Desligar: ${PREFIXO}rpg off (admin)`
+          : `🎮 RPG neste grupo: ❌ desligado. Ativar: ${PREFIXO}rpg on (admin) — progresso de todo mundo tá guardado.`);
+        return;
+      }
+      const participantesRpg = await participantesDoGrupo(sock, chatId);
+      if (!ehAdminOuDono(participantesRpg)) { await responder('🛡️ Só admin do grupo, o mestre ou a mãe podem ligar/desligar o RPG aqui.'); return; }
+      cfgRpg.rpg = novoRpg;
+      salvarConfig();
+      await responder(novoRpg
+        ? `🎮✅ RPG ativado neste grupo! Anomalia, classes, lojas e economia liberados — vê no ${PREFIXO}menuanomalia 👻`
+        : '🎮❌ RPG desativado neste grupo. Conversa, proteções, play e figurinhas continuam; progresso de todo mundo tá guardado.');
+      return;
+    }
+    if (rpgOffGrupo && ehComandoRpg(comando)) {
+      await responder(`🎮 RPG desligado neste grupo. Admin ativa com ${PREFIXO}rpg on — progresso guardado, nada se perdeu. 👻`);
+      return;
+    }
 
     // Item 3 Sandro: comando bloqueado neste grupo (#blockcmdgp).
     // Dono/subdona passam; gestão do bloqueio nunca é bloqueável.
