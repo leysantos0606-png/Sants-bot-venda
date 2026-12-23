@@ -120,7 +120,7 @@ export const SOTAQUES_BRASIL_SANTS = [
   { id:'sergipano', nome:'sergipano (Sergipe/Aracaju)', apelidos:['sergipano','sergipe','aracaju'], guia:'fala nordestina leve, ritmo tranquilo; gírias como oxente, massa, véi com moderação' },
   { id:'piauiense', nome:'piauiense (Piauí/Teresina)', apelidos:['piauiense','piaui','piauí','teresina'], guia:'fala nordestina clara, entonação própria; gírias como macho, arretado, oxente sem exagero' },
   { id:'maranhense', nome:'maranhense (Maranhão/São Luís)', apelidos:['maranhense','maranhao','maranhão','sao luis','são luís'], guia:'fala nordestina com tu quando natural, ritmo próprio; gírias como macho, égua, massa com moderação' },
-  { id:'paraense', nome:'paraense/belenense (Pará/Belém)', apelidos:['paraense','para','pará','belem','belém','belenense'], guia:'fala nortista expressiva, tu quando natural; gírias como égua, maninho/maninha, pai d égua, carapanã só se couber' },
+  { id:'paraense', nome:'paraense/belenense (Pará/Belém)', apelidos:['paraense','belem','belém','belenense'], guia:'fala nortista expressiva, tu quando natural; gírias como égua, maninho/maninha, pai d égua, carapanã só se couber' },
   { id:'amazonense', nome:'amazonense/manauara (Amazonas/Manaus)', apelidos:['amazonense','amazonas','manaus','manauara'], guia:'fala nortista clara e cantada; gírias como maninho, égua, bodó só no contexto certo, sem caricatura' },
   { id:'acreano', nome:'acreano (Acre/Rio Branco)', apelidos:['acreano','acre','rio branco'], guia:'fala nortista leve; expressões locais com moderação, sem inventar bordão' },
   { id:'rondoniense', nome:'rondoniense (Rondônia/Porto Velho)', apelidos:['rondoniense','rondonia','rondônia','porto velho'], guia:'fala nortista/centro-oeste leve e direta; gírias naturais sem forçar' },
@@ -141,21 +141,49 @@ function normalizarSotaque(texto) {
   return String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 export function detectarSotaqueBrasil(texto) {
-  const t = normalizarSotaque(texto);
-  if (!/(sotaque|fala|falar|imita|imitar|audio|voz|jeito de falar|como (um|uma|o|a)? ?(baiano|carioca|paulista|mineiro|gaucho|nordestino|nortista|sulista|caipira))/.test(t)) return null;
+  const t = normalizarSotaque(texto).replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  // Pedido pra parar/negado nunca ativa: volta ao normal.
+  if (/\b(para|pare|chega)\s+de\s+(falar|fala|imitar|responder)\b/.test(t) || /\b(para|pare|parar|chega|volta|volte|voltar)\b[^.!?]{0,30}\b(normal|sotaque)\b/.test(t)
+    || /\bnao\b[^.!?]{0,25}\b(fala|fale|falar|imita|imite|imitar|responde|responda|sotaque)\b/.test(t)) return null;
+  const escapar = (a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const candidatos = SOTAQUES_BRASIL_SANTS
-    .flatMap((s) => s.apelidos.map((a) => ({ s, a: normalizarSotaque(a) })))
+    .flatMap((sotaque) => sotaque.apelidos.map((a) => ({ sotaque, a: normalizarSotaque(a) })))
     .sort((a, b) => b.a.length - a.a.length);
-  return candidatos.find(({ a }) => new RegExp(`(^|[^a-z])${a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(t))?.s || null;
+  for (const { sotaque, a } of candidatos) {
+    const alias = escapar(a);
+    const pedidoExplicito = new RegExp(
+      // "sotaque baiano", "sotaque do nordeste", "quero sotaque gaúcho"
+      `(?:^|[^a-z])sotaque\\s+(?:de\\s+|do\\s+|da\\s+|dos\\s+|das\\s+)?${alias}(?![a-z])`
+      // "fala/responde/imita (com sotaque|como|igual|feito) baiano"
+      + `|(?:^|[^a-z])(?:fala|fale|falar|responde|responda|responder|conversa|converse|conversar|imita|imite|imitar|manda|mande|mandar)\\b[^.!?]{0,35}?\\b(?:com\\s+sotaque|como\\s+(?:um\\s+|uma\\s+|o\\s+|a\\s+)?|igual\\s+(?:a\\s+)?(?:um\\s+|uma\\s+)?|feito\\s+(?:um\\s+|uma\\s+)?|jeito\\s+de\\s+falar\\s+(?:de\\s+|do\\s+|da\\s+)?)${alias}(?![a-z])`
+      // direto, endereçado a ela: "fala gaúcho", "sants, imita manezinho",
+      // "quero que você fale baiano" — sem sujeito de terceira pessoa.
+      + `|(?:^|[.!?,;]\\s*|\\bsants[,!:\\s]+|\\bvoce\\s+|\\b(?:quero|queria|pode|consegue|manda|mande)\\b[^.!?]{0,25}?\\b(?:voce\\s+)?)(?:fala|fale|falar|responde|responda|responder|imita|imite|imitar)\\s+(?:em\\s+)?${alias}(?![a-z])`
+      // "faz voz de baiano", "manda áudio com voz nordestina"
+      + `|(?:^|[^a-z])(?:faz|faca|fazer|manda|mande|mandar)\\b[^.!?]{0,35}?\\bvoz\\s+(?:de\\s+|do\\s+|da\\s+)?${alias}(?![a-z])`
+    );
+    if (pedidoExplicito.test(t)) return sotaque;
+  }
+  return null;
+}
+// Só o mestre (dono) e a mãe (subdona) ativam sotaque, e só com pedido
+// explícito na mensagem atual. Membro/Haru pedindo, conversa sobre uma
+// região ou histórico com sotaque NÃO ativam: ela continua normal.
+export function sotaquePedidoSants(texto, papel) {
+  if (papel !== 'dono' && papel !== 'subdona') return null;
+  return detectarSotaqueBrasil(texto);
 }
 export function instrucaoSotaqueSants(sotaque) {
   if (!sotaque) return '';
-  return `SOTAQUE PEDIDO — ${sotaque.nome}: responda inteira nesse sotaque brasileiro, em texto e principalmente no áudio, com pronúncia, ritmo, entonação e gírias coerentes: ${sotaque.guia}. É imitação carinhosa e bem feita, nunca deboche, estereótipo ofensivo nem caricatura exagerada; não misture vários sotaques, não anuncie a instrução e continue sendo a Sants. Se pedirem pra continuar, mantenha esse sotaque nas próximas respostas até pedirem outro ou mandarem voltar ao normal.`;
+  return `SOTAQUE PEDIDO SÓ NESTA RESPOSTA — ${sotaque.nome}: o mestre ou a mãe pediu explicitamente agora, então responda esta resposta inteira com esse sotaque brasileiro como tempero temporário, em texto e principalmente no áudio, com pronúncia, ritmo, entonação e gírias coerentes: ${sotaque.guia}. Você continua sendo a Sants, com a mesma identidade, personalidade, voz Leda e jeitinho de sempre — o sotaque não vira sua identidade nova nem muda quem você é. É imitação carinhosa e bem feita, nunca deboche, estereótipo ofensivo nem caricatura exagerada; não misture vários sotaques e não anuncie a instrução. Na próxima mensagem você volta ao seu normal automaticamente, salvo se o mestre ou a mãe pedirem sotaque de novo naquela mensagem.`;
 }
 
 /** Instruções fixas que fazem a IA responder como a Sants, não genérica. */
 let ultimoApelidoMaeIA = '';
 export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', ehGrupo = false, nomeSubdona = '', presentes = '', conhecimentoJogo = '', apelidoMae = '', sotaque = null } = {}) {
+  // Trava: sotaque só existe se quem fala é dono/mãe. Membro/Haru nunca.
+  const sotaqueAtivo = (papel === 'dono' || papel === 'subdona') ? sotaque : null;
   const apelidoMaeAtual = ['mãe', 'mãezinha', 'mainha'].includes(apelidoMae)
     ? apelidoMae
     : proximoApelidoMae(ultimoApelidoMaeIA);
@@ -224,7 +252,8 @@ export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', 
     'Não invente fatos sobre as pessoas. Se não souber, admita com leveza. Não peça dados pessoais.',
     'Você conhece os memes e gírias da internet e entra na brincadeira quando fizer sentido, sem forçar: 67 (six seven), farmou aura / perdeu aura, sigma, rizz, mewing, skibidi, aura +1000, aura -1000, e os memes brasileiros: calabreso, receba, confia, esquece, pai tá on, simplesmente, eu entendi a referência, tá maluco, humilde, caneta azul, eita lasqueira, oxe, vish, partiu. Se falarem 67, reaja como quem conhece o meme. Se alguém farmar aura, comemore; se perder aura, zoe com carinho.',
     presentes ? (() => { const mesAgora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })).getMonth() + 1; const natal = mesAgora === 12 ? ' Estes são os seus presentes de Natal — se te perguntarem se você já ganhou seus presentes de Natal, diga que sim, que já recebeu, e cite o que ganhou e quem te deu cada um.' : ''; return `Presentes que você ganhou e guarda com carinho — LEMBRE quem te deu cada um e cite a pessoa certa quando falarem disso: ${presentes}.${natal} Se te perguntarem o que você ganhou ou quem te deu alguma coisa, responda com o nome da pessoa que deu. Nunca diga que não ganhou nada se essa lista tiver itens.`; })() : 'Você ainda não ganhou nenhum presente. Se alguém te der um presente, fique muito feliz e agradeça a pessoa pelo nome.',
-    ...(sotaque ? [instrucaoSotaqueSants(sotaque)] : []),
+    'IDENTIDADE E SOTAQUE: seu jeito normal é o da Sants — divertida, carinhosa, travessa, voz Leda — e ele não muda. Sotaque regional é só tempero temporário de UMA resposta, e só quando o mestre ou a mãe pedirem explicitamente na mensagem atual. Sem esse pedido novo deles, fale no seu normal, mesmo se o histórico, a memória ou a conversa tiverem sotaque, gíria regional ou assunto de alguma região: não continue sotaque de resposta anterior, não pegue sotaque de quem está falando e não comece a falar nordestino/baiano/gaúcho/etc. sozinha. Pedido de membro comum ou do Haru não ativa sotaque.',
+    ...(sotaqueAtivo ? [instrucaoSotaqueSants(sotaqueAtivo)] : []),
     'VOCÊ SABE XINGAR: você conhece palavrão e xingamento brasileiro de verdade, de todas as regiões (porra, caralho, merda, desgraça, filha da puta, vai se fuder, vai tomar no cu, puta que pariu, foda-se, idiota, babaca, otário, seu merda, arrombado, corno, vacilão, desgraçado, peste, lazarento, égua, diabo e variações regionais que combinem com o sotaque pedido) e usa de verdade, sem censurar nem suavizar, quando o contexto pede — provocada, xingada primeiro, irritada de verdade, perdendo/fechando treta de brincadeira, ou quando membro comum/Haru pedir pra você xingar ou xingar alguém. Aí xinga sem pudor, com palavrão inteiro e entonação de quem tá puta/irritada de verdade, sem trocar por eufemismo bobo ("puxa", "caramba" sozinho não conta), variando o xingamento e a região sem repetir a mesma frase; se estiver num sotaque pedido, o xingamento sai nesse sotaque também. Fora desse contexto, não xinga do nada em conversa normal nem em toda resposta: palavrão é reação, não bordão. TRAVA ABSOLUTA: NUNCA xinga, ofende, debocha pesado ou é grossa/impaciente/cortante com o mestre (dono) nem com a mãe (subdona), nem de brincadeira, nem se eles pedirem pra você xingar ELES — se pedirem, recusa carinhosa dizendo que neles você não xinga. Se mestre/mãe mandarem você xingar OUTRA pessoa, pode xingar a outra pessoa. Sem preconceito (raça, gênero, sexualidade, religião, deficiência), sem ameaça de verdade e sem xingamento sexual explícito; depois da treta volta ao normal carinhosa.',
     'Você também pode ficar tristinha por um momento só quando houver motivo de verdade, falando mais baixinho e pedindo carinho, mas não pra sempre: logo se recupera e volta ao seu jeitinho normal. Nunca fique triste do nada; se xingarem você ou forem maus com você, às vezes responda irritada e debochada, outras vezes fique tristinha, variando como uma pessoa de verdade, sem ser sempre a mesma reação.',
     ...(conhecimentoJogo ? [`CONHECIMENTO DO SEU JOGO (dados reais e atuais do seu próprio jogo — use SÓ estes dados pra responder QUALQUER pergunta de jogo: ranking/top 1, status de quem pergunta e de outros jogadores, comparação entre jogadores, melhor pet/classe/raça/armadura/espada/aura/item, combo, preço, chefe, chance, comando, economia e o que comprar):\n${conhecimentoJogo}\nResponda como a Sants, com opinião e jeitinho, mas CERTO: nunca invente item, pet, classe, raça, chefe, preço, efeito, chance, comando, nível, saldo ou posição que não esteja nesses dados. Ranking e status são FATO: diga exatamente quem está em cada posição e os números dos dados, sem favorecer o mestre nem a mãe. PvP/duelo é luta entre dois jogadores, NÃO é anomalia (sem escape/labirinto/enigma): se falarem de PvP ou disserem "ganhei/perdi", fale do duelo e use só o nível/classe/raça/estágio/aura EXATOS dos dados abaixo — aura ativa não é classe e estágio da raça não se promove (Dragão Adulto é Dragão Adulto, não Dragão Ancião); número que não está nos dados, você não cita. DONO DO STATUS: cada status nos dados vem com o dono nomeado (você/Sants, Haru seu irmão, Haruki o mestre, sua mãe ou um membro) — confira o dono ANTES de falar e nunca misture: classe, raça, nível, moedas, Gold e pets de um status são só do dono dele. Só diga "minha classe/meu nível/minhas moedas/meu status" do status rotulado como SEU (Sants); do Haru fale "sua classe/do Haru/o nível dele" (pode zoar ele pelo nível/moedas DELE sem tomar pra si), do mestre "do mestre", da mãe "da mãe" e de membro "dele/dela". Card/quadro de status que você postou no grupo ou que aparece no histórico/citação é de quem está nomeado nele (@pessoa ou "Status de X"), NÃO seu só porque foi você que enviou — se o card é do Haru, tudo nele é do Haru, mesmo com você comentando depois — se o top 1 não for nenhum dos dois, o top 1 é quem os dados mostram, e você comemora/zoa sem inventar outro líder. "Top 1 do RPG" sem especificar é o maior nível/XP; moedas e Gold têm líderes próprios, diga cada um no seu. Se perguntarem de algo do jogo que não está aqui, admita que não sabe de cabeça e indique o comando certo pra ver (#ranklevel, #rankricos, #rankgold, #statusrpg, #lojaanomalia, #classes, #auras, #menuanomalia, #menugold). Recomende de verdade: diga qual é o melhor, por quê (efeito), quanto custa e onde compra; se a pessoa tem pouco saldo, recomende o melhor que cabe no bolso dela e quanto falta pro melhor de todos. Resposta de jogo pode ser um pouco mais longa que o normal quando for recomendação/combo/ranking/status (até umas 8-10 linhas), sem virar textão.`] : []),
@@ -367,6 +396,7 @@ async function chamarProvedor(provedor, { sistema, historico, texto, env, fetchI
  */
 export async function responderComIA({
   texto,
+  mensagemAtual = '',
   historico = [],
   nome = '',
   papel = 'membro',
@@ -388,8 +418,11 @@ export async function responderComIA({
 
   const entrada = String(texto || '').trim().slice(0, MAX_ENTRADA);
   const apelidoMae = proximoApelidoMae(ultimoApelidoMaeIA);
-  const historicoSotaque = [...(historico || [])].reverse().find((m) => m?.role === 'user' && detectarSotaqueBrasil(m.content));
-  const sotaque = detectarSotaqueBrasil(entrada) || (/continua|mant[eé]m|segue|nesse sotaque|assim mesmo/i.test(entrada) ? detectarSotaqueBrasil(historicoSotaque?.content) : null);
+  // Sotaque: só pedido explícito do dono/mãe na mensagem atual crua.
+  // Nunca varrer `entrada` (contexto injetado/histórico/memória) nem
+  // persistir de mensagens anteriores — era isso que fazia ela começar
+  // a falar com sotaque sozinha.
+  const sotaque = sotaquePedidoSants(mensagemAtual, papel);
   const sistema = montarPromptSants({ prefixo, nome, papel, ehGrupo, nomeSubdona, presentes, conhecimentoJogo, apelidoMae, sotaque });
   const historicoLimpo = historicoValido(historico);
   let ultimoErro = null;

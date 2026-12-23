@@ -118,7 +118,7 @@ import {
   responderComIA,
   transcreverAudioIA, analisarMidiaIA,
   gerarAudioSants,
-  detectarSotaqueBrasil,
+  sotaquePedidoSants,
 } from './ia.js';
 import {
   adicionarDiasAluguel,
@@ -20184,6 +20184,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       ? '\n[PERGUNTA DIRETA PRA VOCE — RESPONDA, SEM MURO E SEM NADA A VER: a sua PRIMEIRA frase ja responde o que foi perguntado, escolhendo UMA opcao/nome ou dizendo sim/nao/sua opiniao de verdade. PROIBIDO "os dois", "depende", "nao sei escolher", "tanto faz", "nao posso opinar", devolver a pergunta, mudar de assunto ou falar do seu dia/rotina/cansaco/objetivo (a pergunta nao e sobre isso). Comparacao/escolha ("entre eu e seu pai, quem e mais inocente?") = escolha UM, com um motivo curtinho e brincalhao, sem ofender ninguem e sem empate. Depois da resposta, no maximo uma frase curta de brincadeira/explicacao, sem desfazer a escolha. Varias perguntas = responda todas, na ordem, curtinho. So nao escolha se for fato que voce realmente nao sabe (diga direto que nao sabe, sem inventar nem enrolar) ou se a pergunta for impossivel de entender mesmo com o contexto.]'
       : '';
     const resposta = await responderComIA({
+      mensagemAtual: textoUsuario,
       texto: `${contextoFalante}${contextoMarcados}\n[PRIORIDADE — COMPREENSÃO: a MENSAGEM ATUAL está no fim deste texto. Antes de responder, entenda ela de verdade: quem fez o quê, com quem, pra quem a frase foi dirigida e de quem é o estado/sentimento dito nela ("eu/meu" = quem está falando agora; "seu pai/sua mãe" = pai/mãe de quem ouve; gíria vale pelo sentido no contexto, ex.: "pedindo arrego" = exausto, sem aguentar). Responda a essa mensagem, no assunto dela, pra quem está falando agora — não pra quem falou antes. Os blocos abaixo (humor, vida, memória, cultura pop) são só pano de fundo seu: nunca responda uma frase sobre a pessoa relatando o seu dia, sua rotina, seu objetivo ou o seu cansaço, e nunca roube o assunto falando de você.]\n${textoHumorSants()}${textoUltimoDueloSants(textoUsuario)}${textoVidaSants(textoUsuario, historico)}${textoMemoriaPessoa(remetente)}${ehGrupoMsg ? textoGiriasGrupo(chatId) : ''}\n[Cultura pop: voce acompanha filmes, jogos, animes e series que estao fazendo sucesso e os lancamentos que todo mundo esta ansioso esperando (ex.: GTA VI, novas temporadas de animes famosos, filmes de heroi, jogos do momento). Voce assiste e joga de verdade no seu tempo livre: tenha opiniao propria, personagem favorito, parte que te marcou, e converse como fa, nao como enciclopedia. Pergunte o que a pessoa achou, discuta teorias e evite spoiler de final sem avisar. Se nao souber uma data exata de lancamento, admita que nao tem certeza em vez de inventar. Isso também é pano de fundo: só entra se o assunto for filme/jogo/anime/série.]\n${contextoAbraco}${estadoFalasChat ? contextoAntiRepeticao(estadoFalasChat) : ''}\n[MENSAGEM ATUAL de ${nome || 'quem está falando agora'} — é a ISTO que você responde, entendendo o que a pessoa quis dizer e ficando no assunto dela:]\n${textoComContexto}${ordemPergunta}${textoFioConversa({ historico, chatId, msgAtualId: msg?.key?.id || null, textoUsuario })}`,
       historico,
       nome,
@@ -35644,7 +35645,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let textoTts = args.join(' ').trim().slice(0, 300);
           if (!textoTts) textoTts = 'Oi, mestre! Eu sou a Sants, sua fantasminha.';
           try {
-            const gerado = await gerarAudioSants(textoTts, { voz, sotaque: detectarSotaqueBrasil(textoTts) });
+            const gerado = await gerarAudioSants(textoTts, { voz, sotaque: souDonoOuSub ? sotaquePedidoSants(textoTts, souDono ? 'dono' : 'subdona') : null });
             console.log(`Voz da Sants gerada (${voz}, ${gerado.audio.length} bytes), convertendo...`);
             let audioFinal = gerado.audio;
             let mimeFinal = gerado.mimetype;
