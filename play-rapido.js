@@ -177,7 +177,9 @@ export function argsFormatoPlayRapido({ tipo = 'audio', soundcloud = false } = {
 
 export function argsComunsPlayRapido({ tipo = 'audio', aria2 = false } = {}) {
   const args = [
-    '--no-playlist', '--no-warnings', '--socket-timeout', '6',
+    // Sem --no-warnings: o aviso de PO token/SABR é justamente o
+    // diagnóstico de por que os formatos sumiram (vai pro resumo).
+    '--no-playlist', '--socket-timeout', '6',
     '--retries', '1', '--fragment-retries', '2', '--extractor-retries', '1',
     '--concurrent-fragments', '4', '--http-chunk-size', '1M',
     '--max-filesize', tipo === 'video' ? '45M' : '18M',
@@ -223,15 +225,53 @@ export function textoProgressoPlay(formato, pct, fase = 'baixando') {
 }
 
 /**
- * Escada de tentativas do download: nunca desistir na primeira
- * falha. Formato rápido no cliente padrão primeiro (caminho feliz
- * igual), depois outro cliente do YouTube, formato qualquer,
- * combinado sem cookies e por último extração MP3. Cada tentativa
- * só roda se a anterior falhar.
+ * Configuração opcional do host (sem segredo no código/log):
+ * - YTDLP_COOKIES_FILE ou YOUTUBE_COOKIES_FILE: cookies.txt exportado
+ *   pelo dono (conta descartável; cookie velho pode cair no
+ *   experimento SABR, por isso a escada também tenta sem cookies).
+ * - YTDLP_POT_PROVIDER_URL: bgutil-ytdlp-pot-provider HTTP
+ *   (ex.: http://127.0.0.1:4416) — gera GVS PO token por vídeo.
+ * - YTDLP_POT_SCRIPT_PATH: provider em script (generate_once.js).
+ * - YTDLP_PROXY: proxy do dono (nunca vai pro diagnóstico).
+ * Token manual colado não entra: em 2026 o GVS é vinculado ao
+ * vídeo, provider é o caminho mantido pelo yt-dlp.
  */
-export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false } = {}) {
+export function configDownloadPlay(env = {}, { cookiesPadrao = null } = {}) {
+  const cookies = env.YTDLP_COOKIES_FILE || env.YOUTUBE_COOKIES_FILE || cookiesPadrao || null;
+  const potUrl = String(env.YTDLP_POT_PROVIDER_URL || env.YOUTUBE_POT_PROVIDER_URL || '').trim();
+  const potScript = String(env.YTDLP_POT_SCRIPT_PATH || '').trim();
+  const proxy = String(env.YTDLP_PROXY || '').trim();
+  const argsCookies = cookies ? ['--cookies', String(cookies)] : [];
+  const argsPot = [];
+  if (/^https?:\/\/[^\s]+$/i.test(potUrl)) {
+    argsPot.push('--extractor-args', `youtubepot-bgutilhttp:base_url=${potUrl.replace(/\/+$/, '')}`);
+  }
+  if (potScript) {
+    argsPot.push('--extractor-args', `youtubepot-bgutilscript:script_path=${potScript}`);
+  }
+  const argsProxy = proxy ? ['--proxy', proxy] : [];
+  return {
+    args: [...argsCookies, ...argsPot, ...argsProxy],
+    argsSemCookies: [...argsPot, ...argsProxy],
+    temCookies: Boolean(cookies),
+    temPot: argsPot.length > 0,
+    temProxy: Boolean(proxy),
+  };
+}
+
+/**
+ * Escada de tentativas (yt-dlp 2026.12.12): os clientes padrão
+ * mantidos primeiro — forçar cliente velho (ios/tv) era o erro:
+ * ios exige PO token de player impossível fora do aparelho e tv
+ * pede login/DRM. Padrão sem login em dez/2026 é tv_samsung +
+ * visionos; com cookies, tv_downgraded + web. mweb só rende com
+ * GVS PO token (provider) ou cookies. android_vr fica de reserva.
+ * Cada tentativa só roda se a anterior falhar.
+ */
+export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, config = null } = {}) {
   const js = ['--js-runtimes', 'node'];
-  const cliente = (nome) => [...js, '--extractor-args', `youtube:player_client=${nome}`];
+  const cfg = config || configDownloadPlay({});
+  const cliente = (nome, base = cfg.argsSemCookies) => [...js, ...base, '--extractor-args', `youtube:player_client=${nome}`];
   if (soundcloud) {
     return [
       { rotulo: 'soundcloud-rapido', formato: argsFormatoPlayRapido({ tipo, soundcloud: true }), extra: [] },
@@ -241,18 +281,68 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false } = 
   }
   if (tipo === 'video') {
     return [
-      { rotulo: 'video-rapido', formato: argsFormatoPlayRapido({ tipo }), extra: js },
-      { rotulo: 'video-android-vr', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: cliente('android_vr') },
-      { rotulo: 'video-mweb-sem-cookies', formato: ['-f', 'b'], extra: [...js, '--no-cookies', '--extractor-args', 'youtube:player_client=mweb'] },
+      { rotulo: 'video-padrao', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...cfg.args] },
+      { rotulo: 'video-padrao-sem-cookies', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: [...js, '--no-cookies', ...cfg.argsSemCookies] },
+      { rotulo: 'video-tv-samsung-visionos', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: cliente('tv_samsung,visionos') },
+      { rotulo: 'video-mweb', formato: ['-f', 'b[height<=720]/b'], extra: cliente('mweb', cfg.args) },
+      { rotulo: 'video-android-vr', formato: ['-f', 'b[height<=720]/b'], extra: cliente('android_vr') },
     ];
   }
   return [
-    { rotulo: 'audio-rapido', formato: argsFormatoPlayRapido({ tipo }), extra: js },
-    { rotulo: 'audio-android-vr', formato: argsFormatoPlayRapido({ tipo }), extra: cliente('android_vr') },
-    { rotulo: 'audio-qualquer-mweb', formato: ['-f', 'ba/b'], extra: cliente('mweb') },
-    { rotulo: 'audio-combinado-ios', formato: ['-f', 'b'], extra: [...js, '--no-cookies', '--extractor-args', 'youtube:player_client=ios'] },
-    { rotulo: 'audio-mp3-tv', formato: ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '5'], extra: cliente('tv') },
+    { rotulo: 'audio-padrao', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...cfg.args] },
+    { rotulo: 'audio-padrao-sem-cookies', formato: ['-f', 'ba/b'], extra: [...js, '--no-cookies', ...cfg.argsSemCookies] },
+    { rotulo: 'audio-tv-samsung-visionos', formato: ['-f', 'ba/b'], extra: cliente('tv_samsung,visionos') },
+    { rotulo: 'audio-mweb', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.args) },
+    { rotulo: 'audio-tv-downgraded-web', formato: ['-f', 'ba/b'], extra: cliente('tv_downgraded,web', cfg.args) },
+    { rotulo: 'audio-android-vr', formato: ['-f', 'ba/b'], extra: cliente('android_vr') },
+    { rotulo: 'audio-mp3-padrao', formato: ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '5'], extra: [...js, ...cfg.args] },
   ];
+}
+
+/** Classe curta do erro do play, pra diagnóstico sem despejar log. */
+export function classificarErroPlay(texto) {
+  const s = String(texto || '');
+  if (/sign in to confirm|not a bot|confirm you.?re not a bot/i.test(s)) return 'bot-check/sign-in (IP ou cookies)';
+  if (/po token|proof of origin/i.test(s)) return 'PO token ausente/exigido';
+  if (/sabr|missing a url|forcing sabr/i.test(s)) return 'SABR sem URL direta';
+  if (/http error 403|403: forbidden/i.test(s)) return 'HTTP 403';
+  if (/requested format is not available|no video formats|format.*not available/i.test(s)) return 'formato indisponível';
+  if (/js runtime|javascript runtime|deno|node.*not found|challenge solver|ejs/i.test(s)) return 'runtime JS/desafio';
+  if (/private video|video unavailable|removed|copyright/i.test(s)) return 'vídeo indisponível/permanente';
+  if (/age|login required|sign in/i.test(s)) return 'login/idade';
+  if (/timeout|timed out/i.test(s)) return 'timeout';
+  if (/ffmpeg|ffprobe|postprocess/i.test(s)) return 'ffmpeg/pós-processo';
+  if (/getaddrinfo|econn|network|connection|socket|name resolution|temporary failure/i.test(s)) return 'rede/DNS';
+  if (/não gerou arquivo|nao gerou arquivo/i.test(s)) return 'yt-dlp sem arquivo';
+  return 'outro';
+}
+
+/**
+ * Resumo seguro do último erro: última linha ERROR/WARNING
+ * relevante, sem token/cookie/proxy/URL com query. É o que entra
+ * no #diagnostico — nunca o stderr cru.
+ */
+export function resumirErroPlay(texto, rotulo = '') {
+  const bruto = String(texto || '');
+  const linhas = bruto.split('\n').map((l) => l.trim()).filter(Boolean);
+  const relevantes = linhas.filter((l) => /^(error|warning):/i.test(l)
+    || /po token|sabr|403|sign in|not a bot|format.*not available|timeout/i.test(l));
+  let linha = relevantes.filter((l) => /^error:/i.test(l)).slice(-1)[0]
+    || relevantes.slice(-1)[0]
+    || linhas.slice(-1)[0]
+    || 'erro desconhecido';
+  linha = linha
+    .replace(/po_token=[^\s"']+/gi, 'po_token=[oculto]')
+    .replace(/(visitor_data|pot|token|signature|sig|cookie|sapisid|authorization)[=:]\s*[^\s,;"']+/gi, '$1=[oculto]')
+    .replace(/--cookies\s+\S+/gi, '--cookies [oculto]')
+    .replace(/--proxy\s+\S+/gi, '--proxy [oculto]')
+    .replace(/https?:\/\/[^\s"']+/gi, (u) => {
+      try { const x = new URL(u); return `${x.origin}${x.pathname}`; } catch { return '[url]'; }
+    })
+    .replace(/\s+/g, ' ')
+    .slice(0, 220);
+  const classe = classificarErroPlay(bruto);
+  return `${rotulo ? `${rotulo}: ` : ''}[${classe}] ${linha}`;
 }
 
 /**

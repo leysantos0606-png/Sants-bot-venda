@@ -107,9 +107,11 @@ test('clique do card baixa url direta, fallback só se link falhar', () => {
 
 test('download falhou: escada de formatos/clientes e próximo candidato', () => {
   const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-  assert.match(index, /tentativasDownloadPlay\(\{ tipo: formatoPlay, soundcloud: ehSoundCloud \}\)/);
+  assert.match(index, /tentativasDownloadPlay\(\{ tipo: formatoPlay, soundcloud: ehSoundCloud, config: configYtPlay\(\) \}\)/);
   assert.match(index, /erroPermanenteDownloadPlay\(detalheYt\)/);
   assert.match(index, /urlsTentadasPlay\.has\(c\.url\)/);
   assert.match(index, /slice\(0, 5\)/);
   assert.match(index, /buscaOriginalPlay/);
+  assert.match(index, /Último erro play:/);
+  assert.match(index, /registrarErroPlay\(detalheYt, tentativaYt\.rotulo\)/);
 });

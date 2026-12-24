@@ -18,10 +18,17 @@ if [ ! -x ./yt-dlp-bin ]; then
 fi
 cat > yt-dlp <<'WRAPPER'
 #!/bin/sh
-if [ -f ./cookies.txt ]; then
-  exec ./yt-dlp-bin --js-runtimes node --cookies ./cookies.txt "$@"
+# Caminho absoluto: o wrapper é chamado de qualquer cwd e
+# ./cookies.txt relativo sumia (ou pegava o de outra pasta).
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+set -- --js-runtimes node "$@"
+if [ -n "$YTDLP_POT_PROVIDER_URL" ]; then
+  set -- --extractor-args "youtubepot-bgutilhttp:base_url=$YTDLP_POT_PROVIDER_URL" "$@"
+fi
+if [ -f "$DIR/cookies.txt" ]; then
+  exec "$DIR/yt-dlp-bin" --cookies "$DIR/cookies.txt" "$@"
 else
-  exec ./yt-dlp-bin --js-runtimes node "$@"
+  exec "$DIR/yt-dlp-bin" "$@"
 fi
 WRAPPER
 chmod +x yt-dlp

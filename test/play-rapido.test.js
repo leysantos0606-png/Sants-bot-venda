@@ -7,6 +7,7 @@ import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, extrairProgressoPlay,
   tentativasDownloadPlay, erroPermanenteDownloadPlay,
+  configDownloadPlay, resumirErroPlay, classificarErroPlay,
   deveEditarProgressoPlay, textoProgressoPlay, tamanhoEstimadoAudio,
 } from '../play-rapido.js';
 
@@ -81,23 +82,57 @@ test('benchmark mock: cache hit é ordens mais rápido que processo externo', ()
   assert.ok(ms < 1000, `200 cache hits levaram ${ms}ms`);
 });
 
-test('escada de download: outros formatos e clientes antes de desistir', () => {
+test('escada de download: clientes atuais 2026.12, sem ios/tv mortos', () => {
   const audio = tentativasDownloadPlay();
-  assert.ok(audio.length >= 5);
+  assert.ok(audio.length >= 6);
   assert.match(audio[0].formato.join(' '), /acodec=opus/);
+  assert.equal(audio[0].rotulo, 'audio-padrao');
+  assert.doesNotMatch(audio[0].extra.join(' '), /player_client=/);
   const tudo = audio.map((t) => [...t.formato, ...t.extra].join(' ')).join('\n');
-  assert.match(tudo, /player_client=android_vr/);
+  assert.match(tudo, /player_client=tv_samsung,visionos/);
   assert.match(tudo, /player_client=mweb/);
-  assert.match(tudo, /player_client=ios/);
+  assert.match(tudo, /player_client=tv_downgraded,web/);
+  assert.match(tudo, /player_client=android_vr/);
+  assert.doesNotMatch(tudo, /player_client=(ios|tv)(,|\s|$)/);
   assert.match(tudo, /--no-cookies/);
   assert.match(tudo, /-f ba\/b/);
   assert.match(tudo, /--audio-format mp3/);
   const video = tentativasDownloadPlay({ tipo: 'video' });
-  assert.ok(video.length >= 3);
+  assert.ok(video.length >= 4);
   assert.match(video.map((t) => t.formato.join(' ')).join('\n'), /height<=720/);
   const sc = tentativasDownloadPlay({ soundcloud: true });
   assert.ok(sc.length >= 3);
   assert.doesNotMatch(sc.map((t) => t.extra.join(' ')).join('\n'), /player_client/);
+});
+
+test('config do host: cookies/provider/proxy por ambiente, sem vazar', () => {
+  const cfg = configDownloadPlay({
+    YTDLP_COOKIES_FILE: '/host/cookies.txt',
+    YTDLP_POT_PROVIDER_URL: 'http://127.0.0.1:4416/',
+    YTDLP_PROXY: 'http://user:senha@proxy:8080',
+  });
+  assert.equal(cfg.temCookies, true);
+  assert.equal(cfg.temPot, true);
+  assert.match(cfg.args.join(' '), /youtubepot-bgutilhttp:base_url=http:\/\/127\.0\.0\.1:4416/);
+  assert.doesNotMatch(cfg.argsSemCookies.join(' '), /--cookies/);
+  const audio = tentativasDownloadPlay({ config: cfg });
+  assert.match(audio[0].extra.join(' '), /--cookies \/host\/cookies\.txt/);
+  assert.match(audio[1].extra.join(' '), /--no-cookies/);
+  assert.equal(configDownloadPlay({}).temPot, false);
+});
+
+test('resumo de erro: classe certa e nenhum segredo', () => {
+  const stderr = [
+    'WARNING: [youtube] abc: mweb client https formats require a GVS PO Token which was not provided.',
+    'ERROR: unable to download video data: HTTP Error 403: Forbidden po_token=SEGREDO123 https://rr1.googlevideo.com/videoplayback?expire=1&sig=SEGREDO',
+  ].join('\n');
+  const resumo = resumirErroPlay(stderr, 'audio-mweb');
+  assert.match(resumo, /audio-mweb:/);
+  assert.match(resumo, /403/);
+  assert.doesNotMatch(resumo, /SEGREDO/);
+  assert.equal(classificarErroPlay("Sign in to confirm you're not a bot"), 'bot-check/sign-in (IP ou cookies)');
+  assert.equal(classificarErroPlay('Some tv_samsung client https formats have been skipped as they are missing a URL. SABR'), 'SABR sem URL direta');
+  assert.doesNotMatch(resumirErroPlay('ERROR: x --cookies /host/cookies.txt --proxy http://u:p@h'), /cookies\.txt|u:p/);
 });
 
 test('erro permanente pula candidato; bloqueio/formato tenta de novo', () => {

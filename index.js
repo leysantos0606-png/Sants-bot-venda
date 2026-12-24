@@ -141,6 +141,7 @@ import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, mimeAudioPlay,
   tentativasDownloadPlay, erroPermanenteDownloadPlay,
+  configDownloadPlay, resumirErroPlay,
   extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
 } from './play-rapido.js';
 import {
@@ -1346,6 +1347,24 @@ function adquirirSlotDownload(chatId) {
 // chegou, em que formato e se tinha pendente — clique que some em
 // silêncio não deixa rastro nenhum sem isso).
 const ULTIMO_CLIQUE_PLAY = { quando: 0, formato: null, pendente: false, resultado: '' };
+// Último erro do #play resumido e sanitizado (classe + linha do
+// yt-dlp, sem token/cookie/proxy): download que falha no grupo
+// tem que deixar a causa no #diagnostico.
+const ULTIMO_ERRO_PLAY = { quando: 0, resumo: '', tentativas: 0 };
+function registrarErroPlay(texto, rotulo = '') {
+  ULTIMO_ERRO_PLAY.quando = Date.now();
+  ULTIMO_ERRO_PLAY.resumo = resumirErroPlay(texto, rotulo);
+  ULTIMO_ERRO_PLAY.tentativas += 1;
+}
+// Config do yt-dlp do host: cookies.txt do lado do bot (se houver)
+// + provider de PO token/proxy por variável de ambiente. Nada de
+// segredo no código nem no diagnóstico (só sim/não).
+function configYtPlay() {
+  const cookiesLocal = path.join(__dirname, 'cookies.txt');
+  return configDownloadPlay(process.env, {
+    cookiesPadrao: fs.existsSync(cookiesLocal) ? cookiesLocal : null,
+  });
+}
 function textoBaixandoPlay(formato) {
   return textoProgressoPlay(formato, 0);
 }
@@ -1398,7 +1417,8 @@ async function buscarCandidatosPlay(fonte, comExtras = false) {
     ? [[]]
     : [
       ['--js-runtimes', 'node'],
-      ['--js-runtimes', 'node', '--extractor-args', 'youtube:player_client=android_vr,mweb,ios'],
+      ['--js-runtimes', 'node', '--extractor-args', 'youtube:player_client=tv_samsung,visionos,mweb'],
+      ['--js-runtimes', 'node', '--no-cookies'],
       [],
     ];
   let ultimoErro = null;
@@ -30518,6 +30538,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `👻 Prefixo: ${PREFIXO} | Bot: ${CONFIG.botDesligado ? 'desligada' : 'ligada'}`,
           `🎵 Músicas na fila: ${filaTotal}`,
           `🎧 Último clique play: ${ULTIMO_CLIQUE_PLAY.quando ? `${new Date(ULTIMO_CLIQUE_PLAY.quando).toLocaleTimeString('pt-BR')} formato=${ULTIMO_CLIQUE_PLAY.formato || '?'} pendente=${ULTIMO_CLIQUE_PLAY.pendente ? 'sim' : 'não'} (${ULTIMO_CLIQUE_PLAY.resultado})` : 'nenhum desde que liguei'} | pendente neste chat: ${(playPendente.get(chatId) || CONFIG.playPendente?.[chatId]) ? 'sim' : 'não'}`,
+          `🎧 Último erro play: ${ULTIMO_ERRO_PLAY.quando ? `${new Date(ULTIMO_ERRO_PLAY.quando).toLocaleTimeString('pt-BR')} ${ULTIMO_ERRO_PLAY.resumo}` : 'nenhum desde que liguei'} | cookies: ${configYtPlay().temCookies ? 'sim' : 'não'} | PO token provider: ${configYtPlay().temPot ? 'sim' : 'não'}`,
           '', '🔍 *Jogos pendentes neste chat:*',
           pendentesDbg,
           '', '⚠️ *Últimos erros:*',
@@ -30849,12 +30870,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const optsPlayer = { timeout: plano.tipo === 'video' ? 180000 : 105000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
           try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
           try {
-            await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer, plano.fonte], optsPlayer);
+            await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer, '--js-runtimes', 'node', ...configYtPlay().args, plano.fonte], optsPlayer);
           } catch (ePlayer1) {
             // Mesmo fallback do #play quando o YouTube bloqueia o cliente.
             if (/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)/i.test(plano.fonte) || plano.fonte.startsWith('ytsearch')) {
               await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer,
-                '--extractor-args', 'youtube:player_client=android_vr,mweb,ios', plano.fonte], optsPlayer);
+                '--js-runtimes', 'node', '--no-cookies', '--extractor-args', 'youtube:player_client=tv_samsung,visionos,mweb', plano.fonte], optsPlayer);
             } else throw ePlayer1;
           }
           const arqPlayer = fs.readdirSync(__dirname).find((f) => f.startsWith(`.play-${sufixoPlayer}.`)
@@ -31119,7 +31140,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               procYt.on('close', (codeYt) => {
                 clearTimeout(timerYt); clearTimeout(timerPreparando);
                 if (codeYt === 0) resolveYt();
-                else { const eYt = new Error(erroYt.split('\n')[0] || `yt-dlp ${codeYt}`); eYt.stderr = erroYt; rejectYt(eYt); }
+                else { const eYt = new Error(resumirErroPlay(erroYt) || `yt-dlp ${codeYt}`); eYt.stderr = erroYt; rejectYt(eYt); }
               });
             });
             // Escada de tentativas: formato rápido/cliente padrão,
@@ -31128,7 +31149,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // Só erro permanente deste vídeo (privado/removido) pula
             // direto pro próximo candidato; o resto tenta a próxima.
             const baseArgsYt = [...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s'];
-            const tentativasYt = tentativasDownloadPlay({ tipo: formatoPlay, soundcloud: ehSoundCloud });
+            const tentativasYt = tentativasDownloadPlay({ tipo: formatoPlay, soundcloud: ehSoundCloud, config: configYtPlay() });
             let erroYtFinal = null;
             for (let iYt = 0; iYt < tentativasYt.length; iYt++) {
               if (prazoPlay - Date.now() < 15000) break;
@@ -31149,8 +31170,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                     break;
                   } catch (e2) { erroYtFinal = e2; limparTemp(); }
                 }
+                registrarErroPlay(detalheYt, tentativaYt.rotulo);
                 if (erroPermanenteDownloadPlay(detalheYt)) break;
-                console.error('Play download falhou em', tentativaYt.rotulo, '- tentando próxima:', detalheYt.split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
+                console.error('Play download falhou em', tentativaYt.rotulo, '- tentando próxima:', ULTIMO_ERRO_PLAY.resumo);
               }
             }
             if (erroYtFinal) throw erroYtFinal;
@@ -31364,7 +31386,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
         } catch (e) {
           const detalhePlay = String(e.stderr || e.message || '').split('\n').filter(Boolean).slice(-2).join(' | ').slice(0, 300);
-          console.error('Erro no play:', detalhePlay || e.message);
+          registrarErroPlay(`${e.stderr || ''} ${e.message || ''}`, 'play');
+          console.error('Erro no play:', ULTIMO_ERRO_PLAY.resumo);
           if (/timeout/i.test(String(e.message || ''))) {
             await responder('⚠️ O download demorou demais e eu cancelei pra não travar. Tenta de novo que costuma ir 👻');
           } else if (/403|forbidden|sign in|login|cookies|po token|not a bot|confirm you|unavailable|private|age|format.*not available|no video formats|não gerou arquivo/i.test(detalhePlay)) {
@@ -31432,13 +31455,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const argsDl = (extra=[]) => ['--no-playlist','--no-warnings','--no-progress','--max-filesize','45M','--match-filter','duration <= 600','-f','bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b','--merge-output-format','mp4',...extra,'-o',`${base}.%(ext)s`,url];
           const optsDl = { timeout: 240000, maxBuffer: 8 * 1024 * 1024 };
           const inicioDl = Date.now();
-          try { await execFileAsync('yt-dlp', argsDl(), optsDl); }
+          try { await execFileAsync('yt-dlp', argsDl(['--js-runtimes','node', ...configYtPlay().args]), optsDl); }
           catch (eDl) {
             // Retry com outro cliente so se falhou rapido (bloqueio):
             // apos timeout longo, repetir dobrava a espera pra 8 min.
             if (Date.now() - inicioDl > 120000) throw eDl;
             console.error('Download falhou, tentando outro cliente:', String(eDl.stderr || eDl.message || '').split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
-            await execFileAsync('yt-dlp', argsDl(['--extractor-args','youtube:player_client=android_vr,mweb,ios']), optsDl);
+            await execFileAsync('yt-dlp', argsDl(['--js-runtimes','node','--no-cookies','--extractor-args','youtube:player_client=tv_samsung,visionos,mweb']), optsDl);
           }
           const arquivos = fs.readdirSync(__dirname)
             .filter((f) => f.startsWith(`.download-${sufixo}.`))
