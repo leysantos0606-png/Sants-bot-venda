@@ -1115,6 +1115,8 @@ export function textoMenuUtilidades(dono, prefixo = '!') {
       '┃   ↳ Ex.: !calculadora 12*8+5',
       '┃ ⌁ !futebol <time>',
       '┃   ↳ Time, liga e próximo jogo',
+      '┃ ⌁ #cantar [tema]',
+      '┃   ↳ Eu componho e canto uma musiquinha em áudio',
       '┃ ⌁ #flamengo',
       '┃   ↳ Meu Mengão: último jogo, próximo e tabela',
       '┃ ⌁ #proximojogoflamengo / #ultimojogoflamengo',

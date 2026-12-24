@@ -117,7 +117,7 @@ import {
   nomeProvedorIA,
   responderComIA,
   transcreverAudioIA, analisarMidiaIA,
-  gerarAudioSants,
+  gerarAudioSants, gerarAudioReservaGratis,
   sotaquePedidoSants,
 } from './ia.js';
 import {
@@ -168,6 +168,10 @@ import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PER
 import { extrairAudioCitado, ouvirAudioCitado, montarTextoAudioCitado } from './audio-citado.js';
 import { rpgLigadoGrupo, interpretarRpg, ehComandoRpg, migrarRpgGruposExistentes } from './rpg-grupo.js';
 import { dadosFlamengo, textoFlamengo, pedidoFlamengoNatural } from './flamengo.js';
+import {
+  pedidoCantarNatural, gerarCantoSants, podeCantar, marcarCanto,
+  gerarBaseMusicalWav, duracaoWavSeg,
+} from './cantar.js';
 import {
   idsDonoGrupo, ehDonoGrupoIds, registrarDonoGrupo, aprenderIdsDonoGrupo,
   removerDonoGrupo, ehCriadorGrupo, decidirAntiroubo,
@@ -18941,6 +18945,71 @@ async function enviarVozSants(sock, chatId, msg, texto, sotaque = null) {
   await sock.sendMessage(chatId, { audio: audioFinal, mimetype: mimeFinal, ptt: true }, { quoted: msg });
 }
 
+/**
+ * Voz falhou de vez: áudio curto pedindo pra mandar de novo (reserva
+ * grátis). Nunca texto, nunca erro técnico no grupo. Se nem a reserva
+ * sair, silêncio + log — sem expor quota/429 pra ninguém.
+ */
+async function enviarAudioPedirDeNovo(sock, chatId, msg) {
+  try {
+    const gerado = await gerarAudioReservaGratis('Oi! Minha voz falhou agora. Manda de novo pra mim?');
+    await sock.sendMessage(chatId, { audio: gerado.audio, mimetype: gerado.mimetype, ptt: true }, { quoted: msg });
+    return true;
+  } catch (erro) {
+    console.error('Voz reserva também falhou:', erro?.message || erro);
+    return false;
+  }
+}
+
+/**
+ * Sants cantando: compõe letra original, canta na voz Leda com melodia/
+ * ritmo no prompt do TTS e mixa base musical local suave sob a voz.
+ * Sem anunciar nada antes: o áudio chega cantando.
+ */
+async function enviarCantoSants(sock, chatId, msg, { tema = '', papel = 'membro', chaveCooldown = chatId } = {}) {
+  const isento = papel === 'dono' || papel === 'subdona';
+  const trava = podeCantar(chaveCooldown, { isento });
+  if (!trava.pode) {
+    await sock.sendMessage(chatId, { text: `🎵 Calma, deixa eu recuperar o fôlego! Canto de novo em ${trava.esperaSeg}s 👻` }, { quoted: msg }).catch(() => {});
+    return true;
+  }
+  marcarCanto(chaveCooldown, { isento });
+  const canto = await gerarCantoSants({
+    tema,
+    papel,
+    comporLetra: async (prompt) => (await responderComIA({ texto: prompt, papel, prefixo: PREFIXO })).texto,
+    gerarAudio: (letra) => gerarAudioSants(letra, { voz: 'Leda', cantar: true }),
+  });
+  let audioFinal = canto.audio;
+  let mimeFinal = canto.mimetype;
+  const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const tmpVoz = path.join(__dirname, `.canto-sants-${sufixo}.wav`);
+  const tmpBase = path.join(__dirname, `.canto-base-${sufixo}.wav`);
+  const tmpOgg = path.join(__dirname, `.canto-sants-${sufixo}.ogg`);
+  try {
+    fs.writeFileSync(tmpVoz, canto.audio);
+    fs.writeFileSync(tmpBase, gerarBaseMusicalWav(duracaoWavSeg(canto.audio) || 25));
+    await execFileAsync('ffmpeg', [
+      '-y', '-i', tmpVoz, '-i', tmpBase,
+      '-filter_complex', '[0:a]volume=1.0[voz];[1:a]volume=0.35[base];[voz][base]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[a]',
+      '-map', '[a]', '-c:a', 'libopus', '-b:a', '48k', tmpOgg,
+    ], { timeout: 60000 });
+    audioFinal = fs.readFileSync(tmpOgg);
+    mimeFinal = 'audio/ogg; codecs=opus';
+  } catch {
+    // Mix falhou: manda a voz cantando pura, nunca texto no lugar.
+    try {
+      await execFileAsync('ffmpeg', ['-y', '-i', tmpVoz, '-c:a', 'libopus', '-b:a', '48k', tmpOgg], { timeout: 60000 });
+      audioFinal = fs.readFileSync(tmpOgg);
+      mimeFinal = 'audio/ogg; codecs=opus';
+    } catch {}
+  } finally {
+    for (const tmp of [tmpVoz, tmpBase, tmpOgg]) fs.rmSync(tmp, { force: true });
+  }
+  await sock.sendMessage(chatId, { audio: audioFinal, mimetype: mimeFinal, ptt: true }, { quoted: msg });
+  return true;
+}
+
 // --- Sants viva: humor do dia, memoria das pessoas, audio espontaneo ---
 const HUMORES_SANTS = [
   { id: 'animada', desc: 'animada e empolgada, falando com energia' },
@@ -19900,13 +19969,28 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     return true;
   }
 
+  // Cantar: pedido natural compõe letra original e manda áudio cantando.
+  const pedidoCanto = pedidoCantarNatural(textoUsuario);
+  if (pedidoCanto) {
+    try {
+      await enviarCantoSants(sock, chatId, msg, { tema: pedidoCanto.tema, papel, chaveCooldown: `${chatId}:${remetente}` });
+    } catch {
+      await enviarAudioPedirDeNovo(sock, chatId, msg);
+    }
+    return true;
+  }
+
   // Flamengo ao vivo: pergunta natural responde com dado real, sem IA inventar.
   const focoFlamengo = pedidoFlamengoNatural(textoUsuario);
   if (focoFlamengo) {
     let textoFla;
     try { textoFla = textoFlamengo(await dadosFlamengo(), focoFlamengo); }
     catch { textoFla = '🔴⚫ Não consegui buscar os dados do meu Mengão agora. Tenta de novo daqui a pouco!'; }
-    if (responderAudio) { try { await enviarVozSants(sock, chatId, msg, textoFla); return true; } catch {} }
+    if (responderAudio) {
+      try { await enviarVozSants(sock, chatId, msg, textoFla); }
+      catch { await enviarAudioPedirDeNovo(sock, chatId, msg); }
+      return true;
+    }
     await sock.sendMessage(chatId, { text: textoFla }, { quoted: msg }).catch(() => {});
     return true;
   }
@@ -19929,7 +20013,11 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       .trim();
     const tMin = tNat.toLowerCase();
     const responderNat = async (textoResp, mentionsNat) => {
-      if (responderAudio) { try { await enviarVozSants(sock, chatId, msg, textoResp); return; } catch {} }
+      if (responderAudio) {
+        try { await enviarVozSants(sock, chatId, msg, textoResp); }
+        catch { await enviarAudioPedirDeNovo(sock, chatId, msg); }
+        return;
+      }
       await sock.sendMessage(chatId, { text: textoResp, ...(mentionsNat?.length ? { mentions: mentionsNat } : {}) }, { quoted: msg }).catch(() => {});
     };
     const acharPorNome = (nomeBusca) => { const menc=(contextoDaMensagem(msg)?.mentionedJid||[]).filter(j=>j&&!String(j).includes(sock.user?.id?.split(':')[0]||'__')); if(menc.length) return menc[0];
@@ -20260,15 +20348,18 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     if (papel === 'irmao' && !conversaIrmaoAtiva(chatId, geracaoIrmao)) return false;
     const querAudio = responderAudio || /manda (um )?áudio|fala em áudio|responde em áudio|quero ouvir sua voz/i.test(textoUsuario);
     if (querAudio) {
+      // Era áudio: sai áudio. gerarAudioSants já rotaciona chaves/modelos,
+      // espera quota e cai na reserva grátis; se tudo falhar, áudio curto
+      // pedindo de novo — nunca texto, nunca erro técnico no grupo.
       let vozEnviada = false;
       let erroVoz = null;
       for (let tentativa = 0; tentativa < 3 && !vozEnviada; tentativa++) {
         try { await enviarVozSants(sock, chatId, msg, resposta.texto, resposta.sotaque || null); vozEnviada = true; }
-        catch (e) { erroVoz = e; if (String(e?.message || e).includes('429')) break; }
+        catch (e) { erroVoz = e; }
       }
       if (!vozEnviada) {
         console.error('Erro na voz da Sants:', erroVoz?.message || erroVoz);
-        await sock.sendMessage(chatId, { text: resposta.texto + '\n\n(voz falhou: ' + String(erroVoz?.message || 'erro').slice(0, 120) + ')' }, { quoted: msg }).catch(() => {});
+        await enviarAudioPedirDeNovo(sock, chatId, msg);
       }
     } else {
       await sock.sendMessage(chatId, { text: resposta.texto }, { quoted: msg });
@@ -27031,7 +27122,7 @@ async function iniciar() {
           });
         } catch (erro) {
           console.error('Erro ao ouvir áudio:', erro?.message || erro);
-          await sock.sendMessage(chatId, { text: '🎧 Não consegui ouvir esse áudio agora. Tenta de novo?' }, { quoted: msg }).catch(() => {});
+          await enviarAudioPedirDeNovo(sock, chatId, msg);
         }
         return;
       }
@@ -27412,11 +27503,11 @@ async function iniciar() {
             transcrever: transcreverAudioIA,
           });
           if (ouvido && !ouvido.ok) {
-            await sock.sendMessage(chatId, {
-              text: ouvido.motivo === 'longo'
-                ? '🎧 Esse áudio citado é longo demais pra mim ouvir (máx. 5 minutos).'
-                : '🎧 Não consegui ouvir esse áudio citado agora.',
-            }, { quoted: msg }).catch(() => {});
+            try {
+              await enviarVozSants(sock, chatId, msg, ouvido.motivo === 'longo'
+                ? 'Esse áudio citado é longo demais pra mim ouvir, no máximo cinco minutos.'
+                : 'Não consegui ouvir esse áudio citado agora. Manda de novo pra mim?');
+            } catch { await enviarAudioPedirDeNovo(sock, chatId, msg); }
             return;
           }
           if (ouvido?.ok) textoAudioCitado = montarTextoAudioCitado(chamada.textoLimpo, ouvido.transcricao);
@@ -31270,7 +31361,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
         'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
         'prasants','darpresente','presentesants','menupresentes','arena','pvparena','dupla','batalhadupla','dungeondupla','amongus','entrar','iniciar','votar','addharu','addsants','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','resetarleilao','resetleilao','zerarleilao','fazenda',
-        'tts','voz','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol','flamengo','mengao','proximojogoflamengo','ultimojogoflamengo',
+        'tts','voz','cantar','musiquinha','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol','flamengo','mengao','proximojogoflamengo','ultimojogoflamengo',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
         'efeitoaudio','meme','comprimir','efeitovideo','videolento','videorapido','videocontrario',
       ];
@@ -35823,6 +35914,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           return;
         }
+        if (comando === 'cantar' || comando === 'musiquinha') {
+          try {
+            await enviarCantoSants(sock, chatId, msg, {
+              tema: args.join(' ').trim().slice(0, 80),
+              papel: souDono ? 'dono' : souDonoOuSub ? 'subdona' : 'membro',
+              chaveCooldown: `${chatId}:${remetente}`,
+            });
+          } catch (erro) {
+            console.error('Erro no canto da Sants:', erro?.message || erro);
+            await enviarAudioPedirDeNovo(sock, chatId, msg);
+          }
+          return;
+        }
         if (comando === 'tts' || comando === 'voz') {
           const voz = 'Leda';
           let textoTts = args.join(' ').trim().slice(0, 300);
@@ -35848,12 +35952,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             console.log('Voz da Sants enviada.');
           } catch (erro) {
             console.error('Erro na voz da Sants:', erro.message);
-            try {
-              const audio = await baixarImagemUrl(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-BR&q=${encodeURIComponent(textoTts.slice(0, 200))}`);
-              await sock.sendMessage(chatId, { audio, mimetype: 'audio/mpeg', ptt: true }, { quoted: msg });
-            } catch {
-              await responder('⚠️ Não consegui gerar o áudio agora.');
-            }
+            await enviarAudioPedirDeNovo(sock, chatId, msg);
           }
           return;
         }

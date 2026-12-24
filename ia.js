@@ -8,6 +8,7 @@
  */
 import fs from 'node:fs';
 import { corrigirTratamentoMae, proximoApelidoMae } from './familia-sants.js';
+import { instrucaoCantoSants } from './cantar.js';
 
 // Modelo atual para chaves novas. O 2.5 Flash deixou de aceitar projetos
 // novos; se o Lite não estiver liberado, tenta o Flash seguinte.
@@ -46,8 +47,20 @@ export function carregarArquivoEnvIA(caminho, env = process.env) {
   return true;
 }
 
+/** Todas as chaves Gemini já configuradas (lista ou numeradas), sem repetir. */
+export function chavesGemini(env = process.env) {
+  const brutas = [
+    ...String(env.GEMINI_API_KEYS || '').split(/[,;\s]+/),
+    ...String(env.GOOGLE_API_KEYS || '').split(/[,;\s]+/),
+    env.GEMINI_API_KEY, env.GEMINI_API_KEY_2, env.GEMINI_API_KEY_3,
+    env.GEMINI_API_KEY_4, env.GEMINI_API_KEY_5,
+    env.GOOGLE_API_KEY, env.GOOGLE_AI_API_KEY,
+  ];
+  return [...new Set(brutas.map((c) => String(c || '').trim()).filter(Boolean))];
+}
+
 function chaveGemini(env) {
-  return String(env.GEMINI_API_KEY || env.GOOGLE_API_KEY || env.GOOGLE_AI_API_KEY || '').trim();
+  return chavesGemini(env)[0] || '';
 }
 
 function chaveGroq(env) {
@@ -594,39 +607,116 @@ function pcmParaWav(pcm, taxa = 24000) {
   return Buffer.concat([cabecalho, pcm]);
 }
 
-/** Voz da Sants pelo Gemini TTS (padrão Leda, voz jovem). */
-export async function gerarAudioSants(texto, { voz = 'Leda', sotaque = null, env = process.env, fetchImpl = fetch } = {}) {
-  const chave = chaveGemini(env);
-  if (!chave) throw new Error('Gemini não configurado para voz');
-  const modelos = ['gemini-2.5-flash-preview-tts', 'gemini-3.1-flash-tts-preview'];
-  let ultimoErro = null;
-  for (const modelo of modelos) {
-    try {
-      const resposta = await fetchImpl(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
-        {
-          method: 'POST',
-          signal: AbortSignal.timeout(25000),
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `Fale em português brasileiro como a Sants conversando de verdade no WhatsApp, não como quem lê um texto: voz jovem de fantasminha divertida, carinhosa e travessa, ritmo natural de conversa, com pausas, entonação viva e jeitinho espontâneo, sem soar robótica nem narradora. ${sotaque ? instrucaoSotaqueSants(sotaque) + ' Capriche na pronúncia desse sotaque do começo ao fim. ' : ''}Se o texto tiver palavrão, fale o palavrão inteiro, com raiva/irritação de verdade quando o contexto for xingamento, sem censurar, sem suavizar e sem rir no meio. Não leia esta instrução, fale só isto: ${texto}` }] }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voz } } },
-            },
-          }),
-        },
-      );
-      if (!resposta.ok) { ultimoErro = await erroDoProvedor('Gemini TTS', resposta); continue; }
-      const dados = await resposta.json();
-      const parte = (dados?.candidates?.[0]?.content?.parts || []).find((x) => x?.inlineData?.data);
-      if (!parte) { ultimoErro = new Error('Gemini TTS não devolveu áudio'); continue; }
-      const bruto = Buffer.from(parte.inlineData.data, 'base64');
-      const mime = String(parte.inlineData.mimeType || '');
-      if (mime.includes('wav') || bruto.subarray(0, 4).toString() === 'RIFF') return { audio: bruto, mimetype: 'audio/wav' };
-      const taxa = Number((mime.match(/rate=(\d+)/) || [])[1]) || 24000;
-      return { audio: pcmParaWav(bruto, taxa), mimetype: 'audio/wav' };
-    } catch (erro) { ultimoErro = erro; }
+const MODELOS_TTS_SANTS = [
+  'gemini-2.5-flash-preview-tts',
+  'gemini-3.1-flash-tts-preview',
+  'gemini-2.5-pro-preview-tts',
+];
+
+function esperaQuotaMs(erro, rodada) {
+  const m = String(erro?.message || '').match(/retry(?:Delay| in)?[^0-9]*([0-9]+(?:\.[0-9]+)?)\s*s/i);
+  if (m) return Math.min(10000, Math.max(1000, Number(m[1]) * 1000));
+  return 3000 * (rodada + 1);
+}
+
+/**
+ * Reserva grátis sem chave (Google Translate TTS, já usado no #voz):
+ * só entra quando o Gemini/Leda esgota chaves e modelos — áudio sempre,
+ * nunca texto no lugar. Voz não é a Leda aqui, por isso é o último recurso.
+ */
+export async function gerarAudioReservaGratis(texto, { fetchImpl = fetch } = {}) {
+  const limpo = String(texto || '').replace(/\s+/g, ' ').trim();
+  if (!limpo) throw new Error('Sem texto para a voz reserva');
+  const trechos = [];
+  let resto = limpo;
+  while (resto.length > 180) {
+    let corte = resto.lastIndexOf('. ', 180);
+    if (corte < 60) corte = resto.lastIndexOf(' ', 180);
+    if (corte < 60) corte = 180;
+    trechos.push(resto.slice(0, corte + 1).trim());
+    resto = resto.slice(corte + 1).trim();
   }
-  throw ultimoErro || new Error('Gemini TTS não respondeu');
+  if (resto) trechos.push(resto);
+  const partes = [];
+  for (const trecho of trechos.slice(0, 6)) {
+    const resposta = await fetchImpl(
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=pt-BR&q=${encodeURIComponent(trecho)}`,
+      { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0' } },
+    );
+    if (!resposta.ok) throw await erroDoProvedor('Voz reserva', resposta);
+    partes.push(Buffer.from(await resposta.arrayBuffer()));
+  }
+  const audio = Buffer.concat(partes);
+  if (!audio.length) throw new Error('Voz reserva não devolveu áudio');
+  return { audio, mimetype: 'audio/mpeg', reserva: true };
+}
+
+/**
+ * Voz da Sants pelo Gemini TTS (padrão Leda, voz jovem).
+ * 429/quota: rotaciona modelos e chaves já configuradas, com backoff
+ * entre rodadas; esgotou tudo, cai na reserva grátis. Erro técnico
+ * nunca vai pro grupo — quem chama manda áudio curto pedindo de novo.
+ */
+export async function gerarAudioSants(texto, {
+  voz = 'Leda', sotaque = null, cantar = false, env = process.env,
+  fetchImpl = fetch, dormir = (ms) => new Promise((r) => setTimeout(r, ms)),
+} = {}) {
+  const chaves = chavesGemini(env);
+  const modelos = env.GEMINI_TTS_MODEL
+    ? [String(env.GEMINI_TTS_MODEL).trim(), ...MODELOS_TTS_SANTS.filter((m) => m !== String(env.GEMINI_TTS_MODEL).trim())]
+    : MODELOS_TTS_SANTS;
+  const prompt = cantar
+    ? `${instrucaoCantoSants()}\n${texto}`
+    : `Fale em português brasileiro como a Sants conversando de verdade no WhatsApp, não como quem lê um texto: voz jovem de fantasminha divertida, carinhosa e travessa, ritmo natural de conversa, com pausas, entonação viva e jeitinho espontâneo, sem soar robótica nem narradora. ${sotaque ? instrucaoSotaqueSants(sotaque) + ' Capriche na pronúncia desse sotaque do começo ao fim. ' : ''}Se o texto tiver palavrão, fale o palavrão inteiro, com raiva/irritação de verdade quando o contexto for xingamento, sem censurar, sem suavizar e sem rir no meio. Não leia esta instrução, fale só isto: ${texto}`;
+  let ultimoErro = null;
+  for (let rodada = 0; rodada < 2 && chaves.length; rodada++) {
+    let houveQuota = false;
+    for (const chave of chaves) {
+      for (const modelo of modelos) {
+        try {
+          const resposta = await fetchImpl(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
+            {
+              method: 'POST',
+              signal: AbortSignal.timeout(cantar ? 60000 : 25000),
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voz } } },
+                },
+              }),
+            },
+          );
+          if (!resposta.ok) {
+            ultimoErro = await erroDoProvedor('Gemini TTS', resposta);
+            if (ultimoErro.status === 429) houveQuota = true;
+            continue;
+          }
+          const dados = await resposta.json();
+          const parte = (dados?.candidates?.[0]?.content?.parts || []).find((x) => x?.inlineData?.data);
+          if (!parte) { ultimoErro = new Error('Gemini TTS não devolveu áudio'); continue; }
+          const bruto = Buffer.from(parte.inlineData.data, 'base64');
+          const mime = String(parte.inlineData.mimeType || '');
+          if (mime.includes('wav') || bruto.subarray(0, 4).toString() === 'RIFF') return { audio: bruto, mimetype: 'audio/wav' };
+          const taxa = Number((mime.match(/rate=(\d+)/) || [])[1]) || 24000;
+          return { audio: pcmParaWav(bruto, taxa), mimetype: 'audio/wav' };
+        } catch (erro) {
+          ultimoErro = erro;
+          if (erro?.status === 429) houveQuota = true;
+        }
+      }
+    }
+    if (rodada === 0 && houveQuota) await dormir(esperaQuotaMs(ultimoErro, rodada));
+    else break;
+  }
+  if (String(env.SANTS_TTS_RESERVA || '').trim().toLowerCase() !== 'off') {
+    try {
+      return await gerarAudioReservaGratis(texto, { fetchImpl });
+    } catch (erroReserva) {
+      ultimoErro = erroReserva;
+    }
+  }
+  throw ultimoErro || new Error('Gemini não configurado para voz');
 }
