@@ -138,6 +138,11 @@ import {
 } from './downloads.js';
 import { pedidoMusicaNatural, rankearCandidatos } from './musica.js';
 import {
+  chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
+  argsComunsPlayRapido, argsFormatoPlayRapido, mimeAudioPlay,
+  extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
+} from './play-rapido.js';
+import {
   PLAYERS_SANDRO, COMANDOS_PLAYERS_SANDRO, planoPlayer,
   svgAttp, svgEmojimix, extrairEmojis, EFEITOS_AUDIO_SANDRO, EFEITOS_VIDEO_SANDRO, COMANDOS_EFEITO_VIDEO,
   comandoBloqueadoGrupo, bloquearComandoGrupo, desbloquearComandoGrupo, listaBloqueadosGrupo,
@@ -1341,16 +1346,48 @@ function adquirirSlotDownload(chatId) {
 // silêncio não deixa rastro nenhum sem isso).
 const ULTIMO_CLIQUE_PLAY = { quando: 0, formato: null, pendente: false, resultado: '' };
 function textoBaixandoPlay(formato) {
-  return formato === 'video'
-    ? '🎬 Baixando o vídeo...\n🌑🌑🌑🌑🌑 0% 👻'
-    : '🎵 Baixando o áudio... 🎧\n🌑🌑🌑🌑🌑 0% 👻';
+  return textoProgressoPlay(formato, 0);
 }
+// aria2 acelera alguns hosts, mas só entra se existir de verdade;
+// checa uma vez por processo, nunca a cada música.
+let aria2PlayPromise = null;
+function temAria2Play() {
+  if (!aria2PlayPromise) {
+    aria2PlayPromise = execFileAsync('aria2c', ['--version'], { timeout: 2000 })
+      .then(() => true).catch(() => false);
+  }
+  return aria2PlayPromise;
+}
+// WebM/Opus do YouTube vira OGG só trocando a caixa (-c copy, sem
+// recodificar); M4A/MP3/OGG vão como vieram. Outro formato raro é
+// convertido uma vez pra Opus 96k, menor que o MP3/M4A 128k antigo.
+async function prepararAudioPlayRapido(caminho) {
+  const ext = path.extname(caminho).toLowerCase();
+  if (['.m4a', '.mp3', '.ogg', '.opus', '.aac'].includes(ext)) return caminho;
+  const saida = caminho.replace(/\.[^.]+$/, '.ogg');
+  const args = ext === '.webm'
+    ? ['-y', '-v', 'error', '-i', caminho, '-vn', '-c:a', 'copy', saida]
+    : ['-y', '-v', 'error', '-i', caminho, '-vn', '-c:a', 'libopus', '-b:a', '96k', saida];
+  try {
+    await execFileAsync('ffmpeg', args, { timeout: 60000 });
+  } catch {
+    try { fs.unlinkSync(saida); } catch {}
+    return caminho; // manda como veio em vez de perder a música
+  }
+  try { fs.unlinkSync(caminho); } catch {}
+  return saida;
+}
+const cacheBuscaPlay = new Map();
+const musicasBaixandoPlay = new Set();
 // Busca do play (card e download conferido) com os mesmos fallbacks
 // que o download já tinha e a busca não: --js-runtimes e outro
 // cliente do YouTube quando bloqueia (403/sign in/PO token). Sem
 // isso, a busca voltava vazia/bloqueada, o card saía sem canal/link
 // e o clique caía em "não achei essa música" mesmo ela existindo.
 async function buscarCandidatosPlay(fonte, comExtras = false) {
+  const chaveBusca = String(fonte).toLowerCase().trim();
+  const buscaCacheada = cacheBuscaPlay.get(chaveBusca);
+  if (buscaCacheada && Date.now() - buscaCacheada.quando < 10 * 60000) return buscaCacheada.candidatos;
   // view_count SEMPRE (nao so no card): o ranking prioriza o resultado
   // que bate com o nome e tem mais visualizacoes (pedido do Lucas,
   // ex.: "nosso santo bateu") — sem views na busca do download, o
@@ -1368,9 +1405,10 @@ async function buscarCandidatosPlay(fonte, comExtras = false) {
     const inicio = Date.now();
     try {
       const { stdout } = await execFileAsync('yt-dlp', [
-        '--flat-playlist', '--no-warnings', '--ignore-errors', '--socket-timeout', '8',
+        '--flat-playlist', '--no-warnings', '--ignore-errors', '--socket-timeout', '6',
+        '--retries', '1', '--extractor-retries', '1',
         ...extra, '--print', print, fonte,
-      ], { timeout: 30000, maxBuffer: 4 * 1024 * 1024 });
+      ], { timeout: 18000, maxBuffer: 4 * 1024 * 1024 });
       const candidatos = stdout.trim().split('\n').filter(Boolean).map((l) => l.split('\t'))
         .filter((p) => p[1] && /^https?:\/\//i.test(p[1]))
         .map(([titulo, url, duracao, canal, thumb, views]) => ({
@@ -1378,14 +1416,18 @@ async function buscarCandidatosPlay(fonte, comExtras = false) {
           thumb: thumb && thumb !== 'NA' ? thumb : null,
           views: Number(views) || 0,
         }));
-      if (candidatos.length) return candidatos;
+      if (candidatos.length) {
+        cacheBuscaPlay.set(chaveBusca, { quando: Date.now(), candidatos });
+        if (cacheBuscaPlay.size > 100) cacheBuscaPlay.delete(cacheBuscaPlay.keys().next().value);
+        return candidatos;
+      }
       ultimoErro = new Error('busca sem resultados');
     } catch (e) {
       ultimoErro = e;
       const detalhe = String(e.stderr || e.message || e).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180);
       console.error('Play busca falhou:', fonte.slice(0, 60), '-', detalhe);
       // Timeout longo não repete igual nas outras variantes.
-      if (Date.now() - inicio > 25000) break;
+      if (Date.now() - inicio > 16000) break;
     }
   }
   if (ultimoErro) throw ultimoErro;
@@ -1429,7 +1471,8 @@ function rankearComFallbackPlay(busca, candidatos) {
     return pontas.reduce((s, p) => s + (conjunto.has(p) ? (p === 'mc' ? 0.5 : 1) : 0), 0);
   };
   const achados = [...uniao.values()]
-    .sort((x, y) => scoreArtista(y) - scoreArtista(x)
+    .sort((x, y) => (y.faixa || 0) - (x.faixa || 0)
+      || scoreArtista(y) - scoreArtista(x)
       || (Number(y.viewsEfetivas ?? y.views) || 0) - (Number(x.viewsEfetivas ?? x.views) || 0)
       || (y.pontos || 0) - (x.pontos || 0));
   console.error('Play ranking fallback:', busca, '| escolheu:', achados[0].titulo, '|', achados[0].canal);
@@ -30711,10 +30754,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       if (comando === 'musicaerrada') {
         const ultimaBusca = CONFIG.ultimaBuscaMusica?.[chatId];
         if (!ultimaBusca) { await responder('🎵 Nenhuma música recente pra apagar do cache.'); return; }
-        const chaveCache = crypto.createHash('sha1').update(ultimaBusca.toLowerCase().trim()).digest('hex');
         const dirCache = path.join(__dirname, 'musicas-cache');
-        let apagou = false;
-        try { for (const f of fs.readdirSync(dirCache)) if (f.startsWith(chaveCache)) { fs.unlinkSync(path.join(dirCache, f)); apagou = true; } } catch {}
+        const apagou = apagarCachePlay(dirCache, [ultimaBusca]);
         await responder(apagou ? '🗑️ Apaguei essa do cache, mestre. Na próxima busco outra versão. 👻' : '🎵 Essa não estava no cache.');
         return;
       }
@@ -30737,8 +30778,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             : usoPlayer);
           return;
         }
-        try { await execFileAsync('yt-dlp', ['--version'], { timeout: 10000 }); }
-        catch { await responder('🎵 Para os players funcionarem, instale o yt-dlp no Termux:\n\npip install yt-dlp'); return; }
         if (plano.tipo === 'lista') {
           try {
             const { stdout: saidaLista } = await execFileAsync('yt-dlp', [
@@ -30754,6 +30793,24 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           } catch { await responder('⚠️ Não consegui ler essa playlist. Link público? Tenta de novo 👻'); }
           return;
         }
+        const dirCachePlayer = path.join(__dirname, 'musicas-cache');
+        if (plano.tipo !== 'video') {
+          const cachePlayer = acharCachePlay(dirCachePlayer, [plano.fonte, entradaPlayer, plano.titulo]);
+          if (cachePlayer) {
+            const extCachePlayer = path.extname(cachePlayer.arquivo).toLowerCase();
+            const tituloCachePlayer = cachePlayer.meta?.titulo || plano.titulo || defPlayer.rotulo;
+            try { const agora = new Date(); fs.utimesSync(cachePlayer.caminho, agora, agora); } catch {}
+            const bufferCachePlayer = fs.readFileSync(cachePlayer.caminho);
+            if (plano.tipo === 'documento') {
+              await sock.sendMessage(chatId, { document: bufferCachePlayer, mimetype: mimeAudioPlay(extCachePlayer), fileName: `${String(tituloCachePlayer).slice(0, 50)}${extCachePlayer}`, caption: `🎵 *${String(tituloCachePlayer).slice(0, 80)}* 👻` }, { quoted: msg });
+            } else {
+              await sock.sendMessage(chatId, { audio: bufferCachePlayer, mimetype: mimeAudioPlay(extCachePlayer), fileName: `${String(tituloCachePlayer).slice(0, 50)}${extCachePlayer}` }, { quoted: msg });
+            }
+            return;
+          }
+        }
+        try { await execFileAsync('yt-dlp', ['--version'], { timeout: 5000 }); }
+        catch { await responder('🎵 Para os players funcionarem, instale o yt-dlp no Termux:\n\npip install yt-dlp'); return; }
         const slotPlayer = await adquirirSlotDownload(chatId);
         if (slotPlayer.erro) {
           await responder(slotPlayer.erro === 'ja-baixando'
@@ -30765,13 +30822,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const basePlayer = path.join(__dirname, `.play-${sufixoPlayer}`);
         await responder(plano.tipo === 'video' ? '🎬 Baixando o vídeo... 👻' : '🎵 Baixando o áudio... 🎧').catch(() => {});
         try {
-          const comumPlayer = ['--no-playlist', '--no-warnings', '--socket-timeout', '8', '--retries', '2',
-            '--max-filesize', plano.tipo === 'video' ? '45M' : '25M', '--write-info-json',
-            '-o', `${basePlayer}.%(ext)s`];
-          const formatoPlayer = plano.tipo === 'video'
-            ? ['-f', 'bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b', '--merge-output-format', 'mp4']
-            : ['-f', 'bestaudio[ext=m4a]/bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', '128K'];
-          const optsPlayer = { timeout: plano.tipo === 'video' ? 240000 : 180000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
+          const comumPlayer = [...argsComunsPlayRapido({ tipo: plano.tipo, aria2: await temAria2Play() }),
+            '--write-info-json', '-o', `${basePlayer}.%(ext)s`];
+          const formatoPlayer = argsFormatoPlayRapido({ tipo: plano.tipo });
+          const optsPlayer = { timeout: plano.tipo === 'video' ? 180000 : 105000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
           try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
           try {
             await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer, plano.fonte], optsPlayer);
@@ -30790,13 +30844,27 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const infoPlayer = JSON.parse(fs.readFileSync(`${basePlayer}.info.json`, 'utf8'));
             if (infoPlayer.title) tituloPlayer = infoPlayer.title;
           } catch {}
-          const bufferPlayer = fs.readFileSync(path.join(__dirname, arqPlayer));
+          let caminhoPlayer = path.join(__dirname, arqPlayer);
+          if (plano.tipo !== 'video') caminhoPlayer = await prepararAudioPlayRapido(caminhoPlayer);
+          const extPlayer = path.extname(caminhoPlayer).toLowerCase();
+          const bufferPlayer = fs.readFileSync(caminhoPlayer);
+          if (plano.tipo !== 'video') {
+            try {
+              fs.mkdirSync(dirCachePlayer, { recursive: true });
+              const nomeCachePlayer = `${chaveCachePlay(plano.fonte)}${extPlayer}`;
+              fs.copyFileSync(caminhoPlayer, path.join(dirCachePlayer, nomeCachePlayer));
+              registrarCachePlay(dirCachePlayer, nomeCachePlayer,
+                [plano.fonte, entradaPlayer, plano.titulo, tituloPlayer],
+                { titulo: tituloPlayer, canal: '', url: plano.fonte });
+              podarCachePlay(dirCachePlayer);
+            } catch {}
+          }
           if (plano.tipo === 'video') {
             await sock.sendMessage(chatId, { video: bufferPlayer, mimetype: 'video/mp4', caption: `🎬 *${tituloPlayer.slice(0, 80)}* 👻` }, { quoted: msg });
           } else if (plano.tipo === 'documento') {
-            await sock.sendMessage(chatId, { document: bufferPlayer, mimetype: 'audio/mpeg', fileName: `${tituloPlayer.slice(0, 50)}.mp3`, caption: `🎵 *${tituloPlayer.slice(0, 80)}* 👻` }, { quoted: msg });
+            await sock.sendMessage(chatId, { document: bufferPlayer, mimetype: mimeAudioPlay(extPlayer), fileName: `${tituloPlayer.slice(0, 50)}${extPlayer}`, caption: `🎵 *${tituloPlayer.slice(0, 80)}* 👻` }, { quoted: msg });
           } else {
-            await sock.sendMessage(chatId, { audio: bufferPlayer, mimetype: 'audio/mpeg', fileName: `${tituloPlayer.slice(0, 50)}.mp3` }, { quoted: msg });
+            await sock.sendMessage(chatId, { audio: bufferPlayer, mimetype: mimeAudioPlay(extPlayer), fileName: `${tituloPlayer.slice(0, 50)}${extPlayer}` }, { quoted: msg });
           }
         } catch (ePlayer) {
           console.error('Player Sandro:', comando, String(ePlayer.stderr || ePlayer.message || ePlayer).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
@@ -30832,8 +30900,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const ehLinkPlay = /^https?:\/\//i.test(busca);
             // 30 resultados: a versão verdadeira (mais vista) precisa
             // estar na lista pro ranking por views poder escolher ela.
-            const candidatosPlay = await buscarCandidatosPlay(ehLinkPlay ? busca : `ytsearch30:${busca}`, true);
-            const ranqueadosPlay = ehLinkPlay ? candidatosPlay : rankearComFallbackPlay(busca, candidatosPlay);
+            const cacheCard = acharCachePlay(path.join(__dirname, 'musicas-cache'), [busca]);
+            if (cacheCard?.meta?.titulo) {
+              infoPlay = {
+                titulo: cacheCard.meta.titulo, canal: cacheCard.meta.canal || '',
+                url: cacheCard.meta.url || busca, thumb: cacheCard.meta.thumb || null,
+                duracao: cacheCard.meta.duracao || 0, views: 0,
+              };
+            }
+            const candidatosPlay = infoPlay ? [] : await buscarCandidatosPlay(ehLinkPlay ? busca : `ytsearch30:${busca}`, true);
+            const ranqueadosPlay = infoPlay ? [infoPlay] : ehLinkPlay ? candidatosPlay : rankearComFallbackPlay(busca, candidatosPlay);
             if (ranqueadosPlay.length) {
               infoPlay = ranqueadosPlay[0];
               console.error('Play card escolheu:', infoPlay.titulo, '|', infoPlay.canal,
@@ -30880,15 +30956,24 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         CONFIG.ultimaBuscaMusica = CONFIG.ultimaBuscaMusica || {};
         CONFIG.ultimaBuscaMusica[chatId] = busca; salvarConfigThrottled();
-        const chaveCachePlay = crypto.createHash('sha1').update(busca.toLowerCase().trim()).digest('hex');
+        const chaveCachePlayAtual = chaveCachePlay(busca);
         const dirCachePlay = path.join(__dirname, 'musicas-cache');
+        // Mesma música pedida em outro chat: espera o download que já
+        // está rodando e pega do cache, em vez de baixar duas vezes.
+        if (formatoPlay === 'audio' && musicasBaixandoPlay.has(chaveCachePlayAtual)) {
+          for (let esperaCache = 0; esperaCache < 60 && musicasBaixandoPlay.has(chaveCachePlayAtual); esperaCache++) {
+            await new Promise((r) => setTimeout(r, 2000));
+          }
+        }
         try {
-          const arqCache = formatoPlay === 'audio' ? fs.readdirSync(dirCachePlay).find((f) => f.startsWith(chaveCachePlay) && !f.endsWith('.json') && fs.statSync(path.join(dirCachePlay, f)).size > 1024) : null;
+          const cacheAchado = formatoPlay === 'audio'
+            ? acharCachePlay(dirCachePlay, [busca, tituloPendentePlay, pendentePlay?.titulo, pendentePlay?.buscaOriginal])
+            : null;
+          const arqCache = cacheAchado?.arquivo || null;
           if (arqCache) {
-            let metaCache = {};
-            try { metaCache = JSON.parse(fs.readFileSync(path.join(dirCachePlay, `${chaveCachePlay}.json`), 'utf8')); } catch {}
+            const metaCache = cacheAchado.meta || {};
             const extCache = path.extname(arqCache).toLowerCase();
-            const mimeCache = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg; codecs=opus', '.opus': 'audio/ogg; codecs=opus' }[extCache] || 'audio/mpeg';
+            const mimeCache = mimeAudioPlay(extCache);
             const textoCachePlay = `🎵 *${metaCache.titulo || busca}*${metaCache.canal ? `\n🎤 Canal: ${metaCache.canal}` : ''}\n⚡ Do cache da Sants 👻`;
             // Veio do clique: edita o "baixando" imediato em vez de
             // deixar ele parado em 0% e mandar outra mensagem.
@@ -30898,8 +30983,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             } else {
               await responder(textoCachePlay);
             }
-            try { const agoraCache = new Date(); fs.utimesSync(path.join(dirCachePlay, arqCache), agoraCache, agoraCache); } catch {}
-            await sock.sendMessage(chatId, { audio: fs.readFileSync(path.join(dirCachePlay, arqCache)), mimetype: mimeCache, fileName: `${String(metaCache.titulo || busca).slice(0, 50)}${extCache}` }, { quoted: msg.__quoted || msg });
+            try { const agoraCache = new Date(); fs.utimesSync(cacheAchado.caminho, agoraCache, agoraCache); } catch {}
+            await sock.sendMessage(chatId, { audio: fs.readFileSync(cacheAchado.caminho), mimetype: mimeCache, fileName: `${String(metaCache.titulo || busca).slice(0, 50)}${extCache}` }, { quoted: msg.__quoted || msg });
             CONFIG.ultimaMusica = CONFIG.ultimaMusica || {};
             CONFIG.ultimaMusica[chatId] = metaCache.titulo || busca; salvarConfigThrottled();
             return;
@@ -30910,7 +30995,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           console.error('Play cache falhou, baixando de novo:', eCachePlay?.message || eCachePlay);
         }
         try {
-          await execFileAsync('yt-dlp', ['--version'], { timeout: 10000 });
+          await execFileAsync('yt-dlp', ['--version'], { timeout: 5000 });
         } catch {
           await responder(
             [
@@ -30939,7 +31024,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         // Prazo TOTAL do download (todas as fontes/candidatos/retries
         // somados): sem isso o pior caso passava de 20 min em silencio.
-        const prazoPlay = Date.now() + (formatoPlay === 'video' ? 360000 : 300000);
+        if (formatoPlay === 'audio') musicasBaixandoPlay.add(chaveCachePlayAtual);
+        const prazoPlay = Date.now() + (formatoPlay === 'video' ? 300000 : 180000);
         const msgBaixando = msg.__msgBaixandoKey
           ? { key: msg.__msgBaixandoKey }
           : await responder(textoBaixandoPlay(formatoPlay)).catch(async (eBaixando) => {
@@ -30949,7 +31035,6 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const sufixo = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
         const base = path.join(__dirname, `.play-${sufixo}`);
         const ehLink = /^https?:\/\//i.test(busca);
-        const buscaOriginal = `${busca} audio oficial`;
         let escolhida = null; // o que foi de fato baixado: { titulo, canal, duracao, thumb }
         const limparTemp = () => {
           try {
@@ -30967,14 +31052,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         try {
           try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
           const baixarMusica = async (fonte, ehSoundCloud) => {
-            const comum = ['--no-playlist', '--no-warnings', '--max-filesize', formatoPlay === 'video' ? '45M' : '25M', '--socket-timeout', '8', '--retries', '2', '--fragment-retries', '2'];
-            const formato = formatoPlay === 'video'
-              ? ['-f', 'bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b', '--merge-output-format', 'mp4']
-              : ehSoundCloud
-                ? ['-f', 'bestaudio[ext=mp3]/bestaudio[ext=m4a]/bestaudio', '--ignore-errors']
-                : ['-f', 'bestaudio[ext=m4a]/bestaudio/best', '-x', '--audio-format', 'm4a', '--audio-quality', '128K'];
+            const comum = argsComunsPlayRapido({ tipo: formatoPlay, aria2: await temAria2Play() });
+            const formato = argsFormatoPlayRapido({ tipo: formatoPlay, soundcloud: ehSoundCloud });
             const saida = ['--write-info-json', '-o', `${base}.%(ext)s`, fonte];
-            const opts = { timeout: formatoPlay === 'video' ? 240000 : 180000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
+            const opts = { timeout: formatoPlay === 'video' ? 180000 : 105000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
             const rodarYt = (argsYt) => new Promise((resolveYt, rejectYt) => {
               const restanteYt = prazoPlay - Date.now();
               if (restanteYt < 15000) { rejectYt(new Error('timeout yt-dlp (prazo total do play)')); return; }
@@ -30982,30 +31063,35 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               // ffmpeg filho (merge/extracao), que senao ficava orfao
               // comendo CPU e escrevendo no temporario.
               const procYt = spawn('yt-dlp', argsYt, { env: opts.env, detached: true });
-              let erroYt = ''; let ultimoPct = -1; let ultimoEdit = 0;
+              let erroYt = ''; let ultimoProgresso = { pct: -1, quando: 0 }; let viuPct = false;
+              const timerPreparando = setTimeout(() => {
+                if (!viuPct && msgBaixando?.key) {
+                  sock.sendMessage(chatId, { text: textoProgressoPlay(formatoPlay, null, 'preparando'), edit: msgBaixando.key }).catch(() => {});
+                }
+              }, 4000);
+              timerPreparando.unref?.();
               const timerYt = setTimeout(() => {
                 try { process.kill(-procYt.pid, 'SIGKILL'); } catch { try { procYt.kill('SIGKILL'); } catch {} }
                 rejectYt(new Error('timeout yt-dlp'));
               }, Math.min(opts.timeout, restanteYt));
               const aoProgressoYt = (dYt) => {
-                const mPct = String(dYt).match(/(\d+(?:\.\d+)?)%/);
-                if (!mPct || !msgBaixando?.key) return;
-                const pct = Math.min(100, Math.floor(Number(mPct[1])));
-                // Edit no maximo a cada 2,5s e em passos de 5%: edit a
-                // cada 800ms por minutos e spam/rate-limit no WhatsApp.
-                if (pct < ultimoPct + 5 && pct < 100) return;
-                if (Date.now() - ultimoEdit < 2500 && pct < 100) return;
-                ultimoPct = pct; ultimoEdit = Date.now();
-                const cheios = Math.round(pct / 20);
-                const barra = '🏮'.repeat(cheios) + '🌑'.repeat(5 - cheios);
-                sock.sendMessage(chatId, { text: `${formatoPlay === 'video' ? '🎬 Baixando o vídeo...' : '🎵 Baixando o áudio... 🎧'}\n${barra} ${pct}% 👻`, edit: msgBaixando.key }).catch(() => {});
+                const progresso = extrairProgressoPlay(dYt);
+                if (!progresso || !msgBaixando?.key) return;
+                if (progresso.pct === null) {
+                  if (!viuPct) sock.sendMessage(chatId, { text: textoProgressoPlay(formatoPlay, null, 'preparando'), edit: msgBaixando.key }).catch(() => {});
+                  return;
+                }
+                viuPct = true;
+                if (!deveEditarProgressoPlay(ultimoProgresso, progresso.pct)) return;
+                ultimoProgresso = { pct: progresso.pct, quando: Date.now() };
+                sock.sendMessage(chatId, { text: textoProgressoPlay(formatoPlay, progresso.pct), edit: msgBaixando.key }).catch(() => {});
               };
               procYt.stdout.on('data', aoProgressoYt);
               procYt.stderr.on('data', aoProgressoYt);
               procYt.stderr.on('data', (dYt) => { erroYt = (erroYt + dYt).slice(-32768); });
-              procYt.on('error', (eYt) => { clearTimeout(timerYt); rejectYt(eYt); });
+              procYt.on('error', (eYt) => { clearTimeout(timerYt); clearTimeout(timerPreparando); rejectYt(eYt); });
               procYt.on('close', (codeYt) => {
-                clearTimeout(timerYt);
+                clearTimeout(timerYt); clearTimeout(timerPreparando);
                 if (codeYt === 0) resolveYt();
                 else { const eYt = new Error(erroYt.split('\n')[0] || `yt-dlp ${codeYt}`); eYt.stderr = erroYt; rejectYt(eYt); }
               });
@@ -31039,7 +31125,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   break;
                 }
                 const bloqueioYt = /403|forbidden|sign in|login|cookies|po token|not a bot|confirm you|age|private|unavailable|format.*not available|no video formats/i.test(detalheYt);
-                if (ehSoundCloud || !bloqueioYt || Date.now() - inicioYt > 120000) throw e;
+                if (ehSoundCloud || !bloqueioYt || Date.now() - inicioYt > 60000) throw e;
                 console.error('Play yt-dlp bloqueado, tentando outro cliente:', detalheYt.split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
                 limparTemp();
               }
@@ -31073,6 +31159,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // (até 3 candidatos). Sem resultado certo, vai para a próxima fonte
           // em vez de mandar música parecida errada.
           const baixarBuscaConferida = async (prefixo, termo, ehSC, conferencia = busca) => {
+            // Mesma busca (30) e mesmo ranking do card: download escolhe
+            // a mesma música que o card mostrou.
             const candidatos = await buscarCandidatosPlay(`${prefixo}30:${termo}`);
             const ranqueados = rankearComFallbackPlay(conferencia, candidatos);
             if (!ranqueados.length) {
@@ -31103,16 +31191,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               ...(tituloPendentePlay && !/^https?:\/\//i.test(tituloPendentePlay)
                 ? [
                   ['ytsearch', tituloPendentePlay],
-                  ['ytsearch', `${tituloPendentePlay} audio oficial`],
                   ['scsearch', tituloPendentePlay],
                 ]
                 : []),
             ]
             : [
               ['ytsearch', busca],
-              ['ytsearch', buscaOriginal],
               ['scsearch', busca],
-              ['scsearch', buscaOriginal],
               ...(process.env.PLAY_AUDIUS === '1' ? [['audius', '']] : []),
             ];
           let ultimoErro = null;
@@ -31137,7 +31222,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('⚠️ Não achei o áudio. Tente outro nome ou link.');
             return;
           }
-          const arquivo = path.join(__dirname, nomeArquivo);
+          let arquivo = path.join(__dirname, nomeArquivo);
+          if (formatoPlay !== 'video') arquivo = await prepararAudioPlayRapido(arquivo);
           if (fs.statSync(arquivo).size > 30 * 1024 * 1024) {
             await responder('⚠️ O áudio ficou grande demais para enviar no WhatsApp.');
             return;
@@ -31188,8 +31274,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
           }
           if (msgBaixando?.key) sock.sendMessage(chatId, { text: `${formatoPlay === 'video' ? '🎬 Baixando o vídeo...' : '🎵 Baixando o áudio... 🎧'}\n🏮🏮🏮🏮🏮 100% 👻`, edit: msgBaixando.key }).catch(() => {});
-          const ext = path.extname(nomeArquivo).toLowerCase();
-          const mimetype = { '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg; codecs=opus', '.opus': 'audio/ogg; codecs=opus' }[ext] || 'audio/mpeg';
+          const ext = path.extname(arquivo).toLowerCase();
+          const mimetype = mimeAudioPlay(ext);
           const bufferPlay = fs.readFileSync(arquivo);
           const nomePlay = `${String(tituloMusica).slice(0, 50)}${ext}`;
           try {
@@ -31210,17 +31296,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           try {
             fs.mkdirSync(dirCachePlay, { recursive: true });
-            fs.copyFileSync(arquivo, path.join(dirCachePlay, `${chaveCachePlay}${ext}`));
-            fs.writeFileSync(path.join(dirCachePlay, `${chaveCachePlay}.json`), JSON.stringify({ titulo: tituloMusica, canal: infoMusica?.uploader || infoMusica?.channel || '' }));
-            const arquivosCache = fs.readdirSync(dirCachePlay).filter((f) => !f.endsWith('.json'))
-              .map((f) => { const stC = fs.statSync(path.join(dirCachePlay, f)); return { f, t: stC.mtimeMs, tam: stC.size }; }).sort((a, b) => a.t - b.t);
-            let totalCache = arquivosCache.reduce((somaC, aC) => somaC + aC.tam, 0);
-            while (arquivosCache.length > 50 || totalCache > 300 * 1024 * 1024) {
-              const velho = arquivosCache.shift();
-              totalCache -= velho.tam;
-              fs.unlinkSync(path.join(dirCachePlay, velho.f));
-              try { fs.unlinkSync(path.join(dirCachePlay, velho.f.replace(/\.[^.]+$/, '.json'))); } catch {}
-            }
+            const nomeCachePlay = `${chaveCachePlayAtual}${ext}`;
+            fs.copyFileSync(arquivo, path.join(dirCachePlay, nomeCachePlay));
+            registrarCachePlay(dirCachePlay, nomeCachePlay,
+              [busca, tituloPendentePlay, pendentePlay?.titulo, pendentePlay?.buscaOriginal, tituloMusica, infoMusica?.webpage_url, infoMusica?.id],
+              {
+                titulo: tituloMusica, canal: infoMusica?.uploader || infoMusica?.channel || '',
+                url: infoMusica?.webpage_url || busca, thumb: infoMusica?.thumbnail || null,
+                duracao: infoMusica?.duration || 0,
+              });
+            podarCachePlay(dirCachePlay);
           } catch {}
           if (!infoMusica && !formatoPlay) await responder(assinaturaSants());
           // Fila automática: quando esta música acabar (duração dela),
@@ -31252,6 +31337,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         } finally {
           // Limpa os arquivos temporários do download e libera o slot.
           limparTemp();
+          musicasBaixandoPlay.delete(chaveCachePlayAtual);
           slotPlay.liberar();
         }
         return;

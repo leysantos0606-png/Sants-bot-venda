@@ -26,6 +26,7 @@ const RUIDO_TITULO = new Set([
 const TAGS_INDESEJADAS = [
   ['sub','espanol'],['sub','español'],['espanol'],['español'],['react'],['reagindo'],['analise'],['análise'],['sped', 'up'], ['speed', 'up'], ['slowed'], ['nightcore'], ['remix'], ['edit'], ['edited'],
   ['cover'], ['karaoke'], ['reverb'], ['8d'], ['mashup'], ['instrumental'],
+  ['tributo'], ['tribute'], ['parodia'], ['reaction'],
 ];
 // "Ao vivo"/"live" NÃO é barreira: no sertanejo/pagode a versão oficial
 // mais vista costuma ser a do DVD ao vivo (ex.: "Matheus & Kauan - O
@@ -56,13 +57,17 @@ function temTag(titTokens, tag) {
  * Escolhe e ordena candidatos. Cada candidato: { titulo, url, duracao?, canal?, views? }.
  * Regras: todas as palavras da busca precisam aparecer (título + canal) como
  * palavras inteiras; versões alteradas (remix, sped up, cover...) só se pedidas;
- * duração fora de 45s–15min é descartada. Entre os que batem com o nome,
- * ganha o de MAIS visualizações (pedido do Lucas: "nosso santo bateu" tem
- * que vir a versão mais vista, não a primeira da busca) — título muito
- * poluído (medley/coletânea com o nome no meio) fica numa faixa abaixo,
- * pra views de outro conteúdo não roubarem a música pedida. Artista na
- * frente do título ("Matheus & Kauan - ...") e nome do canal não contam
- * como poluição, e "ao vivo" não é barrado: só tem as views divididas
+ * duração fora de 45s–15min é descartada. Relevância primeiro (pedido do
+ * Lucas): título com todas as palavras da busca, canal do artista
+ * (canal/Topic contido na busca), artista na frente do título contido
+ * na busca e marca oficial sobem a faixa de relevância; cover/versão
+ * errada não ganha só por views. Dentro da MESMA faixa de relevância,
+ * ganha o de MAIS visualizações ("nosso santo bateu" tem que vir a
+ * versão mais vista, não a primeira da busca) — título muito poluído
+ * (medley/coletânea com o nome no meio) cai de faixa, pra views de
+ * outro conteúdo não roubarem a música pedida. Artista na frente do
+ * título ("Matheus & Kauan - ...") e nome do canal não contam como
+ * poluição, e "ao vivo" não é barrado: só tem as views divididas
  * por 10 (ver TAGS_AO_VIVO).
  */
 export function rankearCandidatos(busca, candidatos) {
@@ -100,12 +105,28 @@ export function rankearCandidatos(busca, candidatos) {
     if (aoVivo) pontos -= 2;
     const coletanea = titTokens.some((t) => PALAVRAS_COLETANEA.has(t) && !buscaSet.has(t))
       || (String(c.titulo || '').match(/[|/]/g) || []).length >= 2;
-    // Faixa de confiança: título limpo (poucas palavras fora da busca)
-    // = faixa 1; coletânea/medley, título poluído ou canal de lives =
-    // faixa 0. Dentro da faixa, manda quem tem mais views (ao vivo com
-    // desconto de 10x, pra estúdio parecido ganhar mas o DVD oficial
-    // esmagadoramente mais visto não perder pra gravação de outro artista).
-    const faixa = (extras <= 4 && !coletanea && pontos > -50) ? 1 : 0;
+    // Faixa de relevância (nome/artista primeiro, views desempatam):
+    // +3 título tem todas as palavras da busca; +4 canal é o do artista
+    // (tokens do canal, sem "topic", todos na busca — ex.: busca com o
+    // artista e canal oficial/Topic dele; vale mais que repost citando
+    // o artista no título) e +1 se é canal Topic; +1 artista na frente do
+    // título contido na busca; +1 marca oficial no título. Cover sem
+    // tag de outro canal citando o artista no título fica abaixo do
+    // oficial mesmo com mais views. Coletânea/título poluído/canal de
+    // lives derruba a faixa. Dentro da faixa, manda quem tem mais views
+    // (ao vivo com desconto de 10x, pra estúdio parecido ganhar mas o
+    // DVD oficial esmagadoramente mais visto não perder pra gravação de
+    // outro artista quando o nome bate igual).
+    const canalLimpo = [...canalSet].filter((t) => t !== 'topic' && !RUIDO_TITULO.has(t));
+    let faixa = 0;
+    if (palavras.every((p) => titTokens.includes(p))) faixa += 3;
+    if (canalLimpo.length && canalLimpo.every((t) => buscaSet.has(t))) {
+      faixa += 4;
+      if (/topic$/i.test(String(c.canal || '').trim())) faixa += 1;
+    }
+    if (prefixoArtista.size && [...prefixoArtista].every((t) => buscaSet.has(t) || RUIDO_TITULO.has(t))) faixa += 1;
+    if (/\b(official|oficial)\b/i.test(normalizar(c.titulo))) faixa += 1;
+    if (coletanea || extras > 6 || pontos <= -50) faixa -= 4;
     const views = Number(c.views) || 0;
     const viewsEfetivas = aoVivo ? views / 10 : views;
     resultado.push({ ...c, pontos, faixa, views, viewsEfetivas, aoVivo });

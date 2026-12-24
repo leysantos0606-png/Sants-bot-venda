@@ -1,0 +1,228 @@
+/**
+ * Caminho rápido do #play/players: cache por música (não só pela URL
+ * exata), formato de áudio direto e menor, progresso sem spam e
+ * prazos curtos. Lógica pura/testável; download/envio ficam no index.
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export function normalizarBuscaPlay(texto) {
+  return String(texto || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\b(audio|video|oficial|official|lyrics?|letra)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim().replace(/\s+/g, ' ');
+}
+
+export function idYoutubePlay(texto) {
+  const s = String(texto || '');
+  return s.match(/(?:youtube\.com\/(?:watch\?[^#\s]*v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i)?.[1]
+    || s.match(/^[A-Za-z0-9_-]{11}$/)?.[0]
+    || null;
+}
+
+function identidadeFontePlay(texto) {
+  const s = String(texto || '').trim();
+  const yt = idYoutubePlay(s);
+  if (yt) return `yt:${yt}`;
+  try {
+    const u = new URL(s);
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    if (host.endsWith('soundcloud.com')) return `sc:${u.pathname.replace(/\/+$/, '').toLowerCase()}`;
+    if (host.endsWith('youtube.com') || host === 'youtu.be') return null;
+    return `url:${host}${u.pathname.replace(/\/+$/, '').toLowerCase()}`;
+  } catch { return null; }
+}
+
+/** Chave estável: mesmo vídeo por link curto/longo ou mesma busca. */
+export function chaveCachePlay(entrada) {
+  const identidade = identidadeFontePlay(entrada) || `busca:${normalizarBuscaPlay(entrada)}`;
+  return crypto.createHash('sha1').update(identidade).digest('hex');
+}
+
+export function chavesCachePlay(entradas = []) {
+  return [...new Set(entradas.filter(Boolean).map(chaveCachePlay))];
+}
+
+function lerIndiceCache(dir) {
+  try {
+    const dados = JSON.parse(fs.readFileSync(path.join(dir, 'indice.json'), 'utf8'));
+    return dados && typeof dados === 'object' ? dados : {};
+  } catch { return {}; }
+}
+
+function gravarIndiceCache(dir, indice) {
+  const tmp = path.join(dir, `.indice-${process.pid}-${Date.now()}.tmp`);
+  fs.writeFileSync(tmp, JSON.stringify(indice));
+  fs.renameSync(tmp, path.join(dir, 'indice.json'));
+}
+
+/**
+ * Acha áudio já baixado por qualquer alias (busca, título ou link).
+ * Compatível com o cache antigo `<sha1>.<ext>` + `<sha1>.json`.
+ */
+export function acharCachePlay(dir, entradas = []) {
+  let arquivos;
+  try { arquivos = fs.readdirSync(dir); } catch { return null; }
+  const indice = lerIndiceCache(dir);
+  for (const chave of chavesCachePlay(entradas)) {
+    const registrado = indice[chave];
+    const candidatos = [
+      registrado?.arquivo,
+      ...arquivos.filter((f) => f.startsWith(chave) && !f.endsWith('.json')),
+    ].filter(Boolean);
+    for (const arquivo of candidatos) {
+      const caminho = path.join(dir, path.basename(arquivo));
+      try {
+        const st = fs.statSync(caminho);
+        if (!st.isFile() || st.size <= 1024) continue;
+        let meta = registrado?.meta || {};
+        try { meta = { ...JSON.parse(fs.readFileSync(path.join(dir, `${chave}.json`), 'utf8')), ...meta }; } catch {}
+        return { chave, arquivo: path.basename(arquivo), caminho, tamanho: st.size, meta };
+      } catch {}
+    }
+  }
+  return null;
+}
+
+/** Registra o mesmo arquivo sob busca/título/link, sem copiar o áudio. */
+export function registrarCachePlay(dir, arquivo, entradas = [], meta = {}) {
+  fs.mkdirSync(dir, { recursive: true });
+  const indice = lerIndiceCache(dir);
+  const nome = path.basename(arquivo);
+  for (const chave of chavesCachePlay(entradas)) {
+    indice[chave] = { arquivo: nome, meta, atualizadoEm: Date.now() };
+    try { fs.writeFileSync(path.join(dir, `${chave}.json`), JSON.stringify(meta)); } catch {}
+  }
+  gravarIndiceCache(dir, indice);
+  return indice;
+}
+
+export function apagarCachePlay(dir, entradas = []) {
+  const chaves = new Set(chavesCachePlay(entradas));
+  let apagou = false;
+  try {
+    const indice = lerIndiceCache(dir);
+    const arquivos = new Set();
+    for (const chave of chaves) {
+      if (indice[chave]?.arquivo) arquivos.add(path.basename(indice[chave].arquivo));
+      delete indice[chave];
+      try { fs.unlinkSync(path.join(dir, `${chave}.json`)); apagou = true; } catch {}
+    }
+    // Só apaga o áudio se nenhum outro alias ainda aponta pra ele.
+    const restantes = new Set(Object.values(indice).map((v) => path.basename(v?.arquivo || '')));
+    for (const arquivo of arquivos) {
+      if (!restantes.has(arquivo)) {
+        try { fs.unlinkSync(path.join(dir, arquivo)); apagou = true; } catch {}
+      }
+    }
+    for (const f of fs.readdirSync(dir)) {
+      if ([...chaves].some((chave) => f.startsWith(chave))) {
+        try { fs.unlinkSync(path.join(dir, f)); apagou = true; } catch {}
+      }
+    }
+    gravarIndiceCache(dir, indice);
+  } catch {}
+  return apagou;
+}
+
+/** Poda por quantidade/tamanho sem deixar alias órfão no índice. */
+export function podarCachePlay(dir, { maxArquivos = 80, maxBytes = 300 * 1024 * 1024 } = {}) {
+  try {
+    const indice = lerIndiceCache(dir);
+    const arquivos = fs.readdirSync(dir)
+      .filter((f) => !f.endsWith('.json') && !f.startsWith('.'))
+      .map((f) => {
+        const st = fs.statSync(path.join(dir, f));
+        return { f, t: st.mtimeMs, tam: st.size };
+      }).sort((a, b) => a.t - b.t);
+    let total = arquivos.reduce((soma, a) => soma + a.tam, 0);
+    const removidos = new Set();
+    while (arquivos.length > maxArquivos || total > maxBytes) {
+      const velho = arquivos.shift();
+      if (!velho) break;
+      total -= velho.tam;
+      removidos.add(velho.f);
+      try { fs.unlinkSync(path.join(dir, velho.f)); } catch {}
+    }
+    if (removidos.size) {
+      for (const [chave, valor] of Object.entries(indice)) {
+        if (removidos.has(path.basename(valor?.arquivo || ''))) {
+          delete indice[chave];
+          try { fs.unlinkSync(path.join(dir, `${chave}.json`)); } catch {}
+        }
+      }
+      gravarIndiceCache(dir, indice);
+    }
+    return removidos.size;
+  } catch { return 0; }
+}
+
+/**
+ * Áudio direto, sem -x/MP3: Opus até ~112k (menor e já é o formato
+ * nativo do YouTube) ou M4A até ~112k. WebM/Opus só troca a caixa
+ * pra OGG com ffmpeg -c copy no index; M4A vai como veio.
+ */
+export function argsFormatoPlayRapido({ tipo = 'audio', soundcloud = false } = {}) {
+  if (tipo === 'video') {
+    return ['-f', 'bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b',
+      '--merge-output-format', 'mp4'];
+  }
+  if (soundcloud) return ['-f', 'ba[ext=mp3]/ba[ext=m4a]/ba[acodec=opus]/ba', '--ignore-errors'];
+  return ['-f', 'ba[acodec=opus][abr<=112]/ba[ext=m4a][abr<=112]/ba[abr<=112]/ba/b'];
+}
+
+export function argsComunsPlayRapido({ tipo = 'audio', aria2 = false } = {}) {
+  const args = [
+    '--no-playlist', '--no-warnings', '--socket-timeout', '6',
+    '--retries', '1', '--fragment-retries', '2', '--extractor-retries', '1',
+    '--concurrent-fragments', '4', '--http-chunk-size', '1M',
+    '--max-filesize', tipo === 'video' ? '45M' : '18M',
+  ];
+  // aria2 só quando o host realmente tem: 4 conexões sem virar spam.
+  if (aria2) args.push('--downloader', 'aria2c', '--downloader-args', 'aria2c:-x 4 -s 4 -k 1M --console-log-level=error');
+  return args;
+}
+
+export function mimeAudioPlay(ext) {
+  return {
+    '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg; codecs=opus',
+    '.opus': 'audio/ogg; codecs=opus', '.webm': 'audio/webm; codecs=opus',
+    '.aac': 'audio/aac', '.wav': 'audio/wav',
+  }[String(ext || '').toLowerCase()] || 'audio/mpeg';
+}
+
+export function extrairProgressoPlay(texto) {
+  const s = String(texto || '');
+  const pct = s.match(/(\d+(?:\.\d+)?)%/)?.[1];
+  if (pct !== undefined) return { fase: 'baixando', pct: Math.min(100, Math.floor(Number(pct))) };
+  if (/\[ExtractAudio\]|\[Merger\]|Destination:.*\.(?:ogg|opus|m4a|mp3)/i.test(s)) {
+    return { fase: 'preparando', pct: 100 };
+  }
+  if (/\[download\] Destination:|\[youtube\]|\[soundcloud\]/i.test(s)) {
+    return { fase: 'preparando', pct: null };
+  }
+  return null;
+}
+
+export function deveEditarProgressoPlay(ultimo, pct, agora = Date.now()) {
+  if (!ultimo || ultimo.pct < 0) return true;
+  if (pct >= 100) return ultimo.pct < 100;
+  return pct >= ultimo.pct + 2 && agora - ultimo.quando >= 1200;
+}
+
+export function textoProgressoPlay(formato, pct, fase = 'baixando') {
+  const cabeca = formato === 'video' ? '🎬 Baixando o vídeo...' : '🎵 Baixando o áudio... 🎧';
+  if (fase === 'preparando' && pct === null) return `${cabeca}\n🏮🌑🌑🌑🌑 preparando 👻`;
+  const valor = Math.max(0, Math.min(100, Math.floor(pct || 0)));
+  const cheios = Math.round(valor / 20);
+  return `${cabeca}\n${'🏮'.repeat(cheios)}${'🌑'.repeat(5 - cheios)} ${valor}% 👻`;
+}
+
+/** Estimativa pra benchmark: 112k Opus vs 128k M4A/MP3. */
+export function tamanhoEstimadoAudio(segundos, kbps) {
+  return Math.round((Number(segundos) || 0) * (Number(kbps) || 0) * 1000 / 8);
+}
