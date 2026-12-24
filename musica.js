@@ -39,6 +39,34 @@ const TAGS_AO_VIVO = [['ao', 'vivo'], ['live']];
 // Título de coletânea/medley: mesmo contendo o nome, não é só aquela
 // música — fica na faixa de baixo e views de outro conteúdo não roubam.
 const PALAVRAS_COLETANEA = new Set(['coletanea', 'medley', 'playlist', 'melhores']);
+// Cara de set/coletânea de funk: "BLOQUINHO TUDO LIMPO 1.0 [DEZEMBRO
+// DE 2K26]" (canal "Mt Atualizações", 1.830 views) ganhou da música
+// certa porque o título tinha todas as palavras da busca. Frase de
+// set, mês+ano e versão "1.0" são marca de coletânea, não da música.
+const FRASES_SET = [['tudo', 'limpo'], ['sem', 'vinheta'], ['versao', 'atualizada']];
+const MESES = new Set(['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']);
+function caraDeSet(titTokens) {
+  if (FRASES_SET.some((f) => temTag(titTokens, f))) return true;
+  const temMes = titTokens.some((t) => MESES.has(t));
+  const temAno = titTokens.some((t) => /^(2k\d{2}|20\d{2})$/.test(t));
+  return temMes && temAno;
+}
+// Termos genéricos de set que a pessoa joga na busca ("mt vitorinha
+// bloquinho"): a música certa ("Bailão do MT... A Vitorinha Tá") não
+// tem "bloquinho" no título, então a busca expandida sem esses termos
+// é o que traz ela pra lista de candidatos.
+const TERMOS_GENERICOS_BUSCA = new Set(['bloquinho', 'tudo', 'limpo', 'atualizado',
+  'atualizada', 'atualizacoes', 'coletanea', 'medley', 'playlist', 'melhores', 'set']);
+export function expandirBuscas(busca) {
+  const original = String(busca || '').trim();
+  if (!original || /^https?:\/\//i.test(original)) return original ? [original] : [];
+  const semGenericos = tokens(original).filter((t) => !TERMOS_GENERICOS_BUSCA.has(t)).join(' ');
+  const variantes = [original];
+  if (semGenericos && semGenericos !== normalizar(original).trim()
+    && semGenericos.split(' ').length >= 2) variantes.push(semGenericos);
+  return variantes;
+}
 
 export function palavrasDaBusca(busca) {
   const todas = tokens(busca);
@@ -78,7 +106,13 @@ export function rankearCandidatos(busca, candidatos) {
   for (const c of candidatos) {
     const titTokens = tokens(c.titulo);
     const conjunto = new Set([...titTokens, ...tokens(c.canal)]);
-    if (!palavras.every((p) => conjunto.has(p))) continue;
+    // Parcial controlado: faltando 1 palavra de busca com 3+ (ex.:
+    // "bloquinho" que a pessoa acrescentou e a música certa não tem
+    // no título), o candidato entra com penalidade de faixa — exato
+    // limpo continua ganhando, mas exato-coletânea poluído não barra
+    // mais a versão certa/oficial muito mais vista.
+    const faltantes = palavras.filter((p) => !conjunto.has(p));
+    if (faltantes.length && !(palavras.length >= 3 && faltantes.length === 1)) continue;
     const alterada = TAGS_INDESEJADAS.some(
       (tag) => temTag(titTokens, tag) && !tag.every((t) => pedidas.has(t)),
     );
@@ -102,8 +136,9 @@ export function rankearCandidatos(busca, candidatos) {
     if (palavras.some((p)=>tokens(c.canal).includes(p))) pontos += 5;
     if (/lives|react/i.test(String(c.canal||''))) pontos -= 100;
     if (/official audio|audio oficial/i.test(c.titulo)) pontos += 1;
-    if (aoVivo) pontos -= 2;
+    if (aoVivo) pontos -= 1;
     const coletanea = titTokens.some((t) => PALAVRAS_COLETANEA.has(t) && !buscaSet.has(t))
+      || caraDeSet(titTokens)
       || (String(c.titulo || '').match(/[|/]/g) || []).length >= 2;
     // Faixa de relevância (nome/artista primeiro, views desempatam):
     // +3 título tem todas as palavras da busca; +4 canal é o do artista
@@ -126,9 +161,13 @@ export function rankearCandidatos(busca, candidatos) {
     }
     if (prefixoArtista.size && [...prefixoArtista].every((t) => buscaSet.has(t) || RUIDO_TITULO.has(t))) faixa += 1;
     if (/\b(official|oficial)\b/i.test(normalizar(c.titulo))) faixa += 1;
-    if (coletanea || extras > 6 || pontos <= -50) faixa -= 4;
+    if (faltantes.length) faixa -= 2;
+    if (coletanea || extras >= 6 || pontos <= -50) faixa -= 4;
     const views = Number(c.views) || 0;
-    const viewsEfetivas = aoVivo ? views / 10 : views;
+    // Ao vivo oficial (DVD/show) é a versão verdadeira em muito
+    // funk/sertanejo: desconto de 4x, não 10x — estúdio parecido
+    // ainda ganha, ao vivo muito mais visto não é punido à toa.
+    const viewsEfetivas = aoVivo ? views / 4 : views;
     resultado.push({ ...c, pontos, faixa, views, viewsEfetivas, aoVivo });
   }
   return resultado.sort((a, b) => b.faixa - a.faixa

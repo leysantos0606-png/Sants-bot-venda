@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankearCandidatos } from '../musica.js';
+import { rankearCandidatos, expandirBuscas } from '../musica.js';
+import fs from 'node:fs';
 
 const cand = (titulo, canal, views, duracao = 200) => ({
   titulo, canal, views, duracao, url: `https://youtube.com/watch?v=${titulo.length}${views}`,
@@ -58,4 +59,32 @@ test('pediu remix/ao vivo: versão pedida entra', () => {
   ]);
   assert.equal(r.length, 1);
   assert.match(r[0].titulo, /Remix/);
+});
+
+test('caso MT/Vitorinha: Bailão ao vivo ganha da coletânea bloquinho', () => {
+  const candidatos = [
+    cand('VITORINHA - BLOQUINHO TUDO LIMPO 1.0 [ DEZEMBRO DE 2K26 ]', 'Mt Atualizações', 1_830, 311),
+    cand('Bailão do MT Pro Max (Ao Vivo) É O MT, A Vitorinha Tá', 'É O MT', 5_000_000, 240),
+  ];
+  for (const busca of ['mt vitorinha bloquinho', 'é o mt a vitorinha tá', 'mt vitorinha']) {
+    const r = rankearCandidatos(busca, candidatos);
+    assert.match(r[0].titulo, /Bailão/, busca);
+  }
+});
+
+test('expandirBuscas tira termo genérico de set e mantém original', () => {
+  assert.deepEqual(expandirBuscas('mt vitorinha bloquinho'),
+    ['mt vitorinha bloquinho', 'mt vitorinha']);
+  assert.deepEqual(expandirBuscas('imagine dragons believer'),
+    ['imagine dragons believer']);
+  assert.deepEqual(expandirBuscas('https://youtube.com/watch?v=abc123'),
+    ['https://youtube.com/watch?v=abc123']);
+});
+
+test('clique do card baixa url direta, fallback só se link falhar', () => {
+  const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  assert.match(index, /url: infoPlay\?\.url \|\| null/);
+  assert.match(index, /__formato:\$\{formatoB\} \$\{pendenteB\.url \|\| pendenteB\.busca\}/);
+  assert.match(index, /\['link', busca\]/);
+  assert.match(index, /Achei a música, mas o download falhou/);
 });

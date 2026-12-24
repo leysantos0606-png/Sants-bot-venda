@@ -136,7 +136,7 @@ import {
   nomePlataforma,
   validarLinkDownload,
 } from './downloads.js';
-import { pedidoMusicaNatural, rankearCandidatos } from './musica.js';
+import { pedidoMusicaNatural, rankearCandidatos, expandirBuscas } from './musica.js';
 import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, mimeAudioPlay,
@@ -1432,6 +1432,26 @@ async function buscarCandidatosPlay(fonte, comExtras = false) {
   }
   if (ultimoErro) throw ultimoErro;
   return [];
+}
+// Busca expandida: além do termo exato, busca sem os termos
+// genéricos de set ("bloquinho", "tudo limpo"...) em paralelo e
+// junta os candidatos — a música certa ("Bailão do MT... A
+// Vitorinha Tá") não tem "bloquinho" no título e nunca entrava na
+// lista, então a coletânea de 1.830 views ganhava sozinha.
+async function buscarExpandidoPlay(prefixo, termo, comExtras = false) {
+  const variantes = expandirBuscas(termo);
+  const listas = await Promise.allSettled(
+    variantes.map((v) => buscarCandidatosPlay(`${prefixo}30:${v}`, comExtras)),
+  );
+  const porUrl = new Map();
+  let ultimoErro = null;
+  for (const r of listas) {
+    if (r.status === 'fulfilled') {
+      for (const c of r.value) if (!porUrl.has(c.url)) porUrl.set(c.url, c);
+    } else ultimoErro = r.reason;
+  }
+  if (!porUrl.size && ultimoErro) throw ultimoErro;
+  return [...porUrl.values()];
 }
 // Ranking com fallback: o estrito exige TODAS as palavras da busca
 // (incl. "de"/"mc") no título+canal; título oficial com grafia
@@ -24360,7 +24380,7 @@ async function iniciar() {
         playPendente.set(chatId, pendenteB);
         CONFIG.playPendente = CONFIG.playPendente || {};
         CONFIG.playPendente[chatId] = {
-          busca: pendenteB.busca, titulo: pendenteB.titulo || null,
+          busca: pendenteB.url || pendenteB.busca, url: pendenteB.url || null, titulo: pendenteB.titulo || null,
           buscaOriginal: pendenteB.buscaOriginal || null,
           quando: pendenteB.quando, token: pendenteB.token || null,
         };
@@ -24383,7 +24403,7 @@ async function iniciar() {
           key: { remoteJid: chatId, participant: msg.key.participant, participantAlt: msg.key.participantAlt, remoteJidAlt: msg.key.remoteJidAlt, fromMe: false, id: `playbotao-${Date.now()}` },
           pushName: msg.pushName,
           messageTimestamp: Math.floor(Date.now() / 1000),
-          message: { conversation: `${PREFIXO}play __formato:${formatoB} ${pendenteB.busca}` },
+          message: { conversation: `${PREFIXO}play __formato:${formatoB} ${pendenteB.url || pendenteB.busca}` },
           __quoted: msg,
           __msgBaixandoKey: msgFeedbackB?.key || null,
         }] });
@@ -26381,7 +26401,7 @@ async function iniciar() {
         const jaBaixando2 = pendente?.processando && Date.now() - pendente.processando < 5 * 60000;
         if (pendente && !jaBaixando2 && Date.now() - (pendente.quando || 0) < 60 * 60000) {
           playPendente.set(chatId, { ...pendente, processando: Date.now() });
-          interpretado = { comando: 'play', args: [`__formato:${formatoEscolhido}`, pendente.busca], partes: [] };
+          interpretado = { comando: 'play', args: [`__formato:${formatoEscolhido}`, pendente.url || pendente.busca], partes: [] };
         }
       }
     }
@@ -30908,7 +30928,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 duracao: cacheCard.meta.duracao || 0, views: 0,
               };
             }
-            const candidatosPlay = infoPlay ? [] : await buscarCandidatosPlay(ehLinkPlay ? busca : `ytsearch30:${busca}`, true);
+            const candidatosPlay = infoPlay ? [] : ehLinkPlay
+              ? await buscarCandidatosPlay(busca, true)
+              : await buscarExpandidoPlay('ytsearch', busca, true);
             const ranqueadosPlay = infoPlay ? [infoPlay] : ehLinkPlay ? candidatosPlay : rankearComFallbackPlay(busca, candidatosPlay);
             if (ranqueadosPlay.length) {
               infoPlay = ranqueadosPlay[0];
@@ -30924,7 +30946,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // Guarda título/busca original junto do link: se o download
           // do link falhar, o clique ainda consegue buscar pelo nome.
           playPendente.set(chatId, {
-            busca: infoPlay?.url || busca, titulo: infoPlay?.titulo || busca,
+            // url/id do card explícitos: o clique baixa ESTE vídeo
+            // direto, sem rebuscar pelo título (rebusca estrita era
+            // o que morria com "não achei com o título certo").
+            busca: infoPlay?.url || busca, url: infoPlay?.url || null,
+            titulo: infoPlay?.titulo || busca,
             buscaOriginal: busca, quando: Date.now(), token: tokenPlay,
           });
           CONFIG.playPendente = CONFIG.playPendente || {};
@@ -31161,7 +31187,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const baixarBuscaConferida = async (prefixo, termo, ehSC, conferencia = busca) => {
             // Mesma busca (30) e mesmo ranking do card: download escolhe
             // a mesma música que o card mostrou.
-            const candidatos = await buscarCandidatosPlay(`${prefixo}30:${termo}`);
+            const candidatos = prefixo === 'ytsearch'
+              ? await buscarExpandidoPlay(prefixo, termo)
+              : await buscarCandidatosPlay(`${prefixo}30:${termo}`);
             const ranqueados = rankearComFallbackPlay(conferencia, candidatos);
             if (!ranqueados.length) {
               console.error('Play sem candidato certo:', conferencia, '| top:', candidatos.slice(0, 3).map((c) => `${c.titulo} (${c.canal})`).join(' // '));
@@ -31185,13 +31213,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // YouTube primeiro (versão oficial), depois SoundCloud.
           // Link que falha (indisponível/formato/bloqueio) não é beco
           // sem saída: cai pra busca pelo título/busca original do card.
+          // Fallback do link: busca pelo TÍTULO do card (o que ela
+          // mostrou), não pela busca original crua — e só entra se
+          // baixar o link direto falhar de verdade.
+          const termoFallbackPlay = pendentePlay?.titulo || tituloPendentePlay;
           const tentativas = ehLink
             ? [
               ['link', busca],
-              ...(tituloPendentePlay && !/^https?:\/\//i.test(tituloPendentePlay)
+              ...(termoFallbackPlay && !/^https?:\/\//i.test(termoFallbackPlay)
                 ? [
-                  ['ytsearch', tituloPendentePlay],
-                  ['scsearch', tituloPendentePlay],
+                  ['ytsearch', termoFallbackPlay],
+                  ['scsearch', termoFallbackPlay],
                 ]
                 : []),
             ]
@@ -31206,7 +31238,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             try {
               if (fonte === 'audius') await baixarAudius();
               else if (fonte === 'link') await baixarMusica(termo, false);
-              else await baixarBuscaConferida(fonte, termo, fonte === 'scsearch', ehLink ? tituloPendentePlay : busca);
+              else await baixarBuscaConferida(fonte, termo, fonte === 'scsearch', ehLink ? termoFallbackPlay : busca);
               ultimoErro = null;
               break;
             } catch (e) {
@@ -31331,6 +31363,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('⚠️ O download demorou demais e eu cancelei pra não travar. Tenta de novo que costuma ir 👻');
           } else if (/403|forbidden|sign in|login|cookies|po token|not a bot|confirm you|unavailable|private|age|format.*not available|no video formats|não gerou arquivo/i.test(detalhePlay)) {
             await responder('⚠️ O YouTube bloqueou esse download agora. Tenta de novo daqui a pouco ou manda outra versão/link 👻');
+          } else if (ehLink) {
+            // Tinha link do card: ela ACHOU a música, o download é
+            // que falhou — não mandar "não achei com título certo".
+            await responder('⚠️ Achei a música, mas o download falhou agora. Tenta de novo daqui a pouco 👻');
           } else {
             await responder('⚠️ Não achei essa música com o título certo. Tente incluir o nome do artista ou mande o link do YouTube.');
           }
