@@ -72,6 +72,22 @@ test('caso MT/Vitorinha: Bailão ao vivo ganha da coletânea bloquinho', () => {
   }
 });
 
+test('fixture print: Bailão 794 mil ganha do Baile 32 mil no mesmo canal oficial', () => {
+  const candidatos = [
+    cand('BAILE DO MT 5.0 - É O MT E A VITORINHA | OFICIAL', 'É O MT', 32_153, 153),
+    cand('Bailão do MT Pro Max (Ao Vivo) - É O MT, A Vitorinha Tá, Coruja Gravações', 'É O MT', 794_000, 407),
+    cand('VITORINHA - BLOQUINHO TUDO LIMPO 1.0 [ DEZEMBRO DE 2K26 ]', 'Mt Atualizações', 1_830, 311),
+  ];
+  for (const busca of ['bloquinho mt vitorinha', 'mt vitorinha bloquinho', 'mt vitorinha']) {
+    const r = rankearCandidatos(busca, candidatos);
+    assert.match(r[0].titulo, /Bailão do MT Pro Max/, busca);
+    assert.equal(r[0].views, 794_000, busca);
+  }
+  // Pediu o Baile pelo nome exato: ele continua ganhando.
+  const exato = rankearCandidatos('baile do mt 5.0 vitorinha', candidatos);
+  assert.match(exato[0].titulo, /BAILE DO MT 5\.0/);
+});
+
 test('expandirBuscas tira termo genérico de set e mantém original', () => {
   assert.deepEqual(expandirBuscas('mt vitorinha bloquinho'),
     ['mt vitorinha bloquinho', 'mt vitorinha']);
@@ -87,4 +103,13 @@ test('clique do card baixa url direta, fallback só se link falhar', () => {
   assert.match(index, /__formato:\$\{formatoB\} \$\{pendenteB\.url \|\| pendenteB\.busca\}/);
   assert.match(index, /\['link', busca\]/);
   assert.match(index, /Achei a música, mas o download falhou/);
+});
+
+test('download falhou: escada de formatos/clientes e próximo candidato', () => {
+  const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  assert.match(index, /tentativasDownloadPlay\(\{ tipo: formatoPlay, soundcloud: ehSoundCloud \}\)/);
+  assert.match(index, /erroPermanenteDownloadPlay\(detalheYt\)/);
+  assert.match(index, /urlsTentadasPlay\.has\(c\.url\)/);
+  assert.match(index, /slice\(0, 5\)/);
+  assert.match(index, /buscaOriginalPlay/);
 });

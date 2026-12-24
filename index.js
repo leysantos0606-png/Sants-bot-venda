@@ -140,6 +140,7 @@ import { pedidoMusicaNatural, rankearCandidatos, expandirBuscas } from './musica
 import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, mimeAudioPlay,
+  tentativasDownloadPlay, erroPermanenteDownloadPlay,
   extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
 } from './play-rapido.js';
 import {
@@ -1478,7 +1479,7 @@ function rankearComFallbackPlay(busca, candidatos) {
       const nucleo = direcao === 'fim' ? significativas.slice(0, -corte) : significativas.slice(corte);
       for (const c of rankearCandidatos(nucleo.join(' '), candidatos)) {
         if (!nucleo.every((p) => tokensDe(c.titulo).includes(p))) continue;
-        if (!uniao.has(c.url) || (c.pontos || 0) > (uniao.get(c.url).pontos || 0)) uniao.set(c.url, c);
+        if (!uniao.has(c.url) || (c.score || 0) > (uniao.get(c.url).score || 0)) uniao.set(c.url, c);
       }
     }
   }
@@ -1491,7 +1492,7 @@ function rankearComFallbackPlay(busca, candidatos) {
     return pontas.reduce((s, p) => s + (conjunto.has(p) ? (p === 'mc' ? 0.5 : 1) : 0), 0);
   };
   const achados = [...uniao.values()]
-    .sort((x, y) => (y.faixa || 0) - (x.faixa || 0)
+    .sort((x, y) => (y.score || 0) - (x.score || 0)
       || scoreArtista(y) - scoreArtista(x)
       || (Number(y.viewsEfetivas ?? y.views) || 0) - (Number(x.viewsEfetivas ?? x.views) || 0)
       || (y.pontos || 0) - (x.pontos || 0));
@@ -31051,7 +31052,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // Prazo TOTAL do download (todas as fontes/candidatos/retries
         // somados): sem isso o pior caso passava de 20 min em silencio.
         if (formatoPlay === 'audio') musicasBaixandoPlay.add(chaveCachePlayAtual);
-        const prazoPlay = Date.now() + (formatoPlay === 'video' ? 300000 : 180000);
+        const prazoPlay = Date.now() + (formatoPlay === 'video' ? 420000 : 300000);
         const msgBaixando = msg.__msgBaixandoKey
           ? { key: msg.__msgBaixandoKey }
           : await responder(textoBaixandoPlay(formatoPlay)).catch(async (eBaixando) => {
@@ -31079,10 +31080,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
           const baixarMusica = async (fonte, ehSoundCloud) => {
             const comum = argsComunsPlayRapido({ tipo: formatoPlay, aria2: await temAria2Play() });
-            const formato = argsFormatoPlayRapido({ tipo: formatoPlay, soundcloud: ehSoundCloud });
             const saida = ['--write-info-json', '-o', `${base}.%(ext)s`, fonte];
-            const opts = { timeout: formatoPlay === 'video' ? 180000 : 105000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
-            const rodarYt = (argsYt) => new Promise((resolveYt, rejectYt) => {
+            const opts = { timeout: formatoPlay === 'video' ? 120000 : 75000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
+            const rodarYt = (argsYt, timeoutYt = opts.timeout) => new Promise((resolveYt, rejectYt) => {
               const restanteYt = prazoPlay - Date.now();
               if (restanteYt < 15000) { rejectYt(new Error('timeout yt-dlp (prazo total do play)')); return; }
               // detached = grupo proprio: no timeout mata yt-dlp E o
@@ -31099,7 +31099,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               const timerYt = setTimeout(() => {
                 try { process.kill(-procYt.pid, 'SIGKILL'); } catch { try { procYt.kill('SIGKILL'); } catch {} }
                 rejectYt(new Error('timeout yt-dlp'));
-              }, Math.min(opts.timeout, restanteYt));
+              }, Math.min(timeoutYt, restanteYt));
               const aoProgressoYt = (dYt) => {
                 const progresso = extrairProgressoPlay(dYt);
                 if (!progresso || !msgBaixando?.key) return;
@@ -31122,38 +31122,35 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 else { const eYt = new Error(erroYt.split('\n')[0] || `yt-dlp ${codeYt}`); eYt.stderr = erroYt; rejectYt(eYt); }
               });
             });
-            // Tentativas: normal; sem --js-runtimes se o yt-dlp for velho;
-            // outro cliente do YouTube se bloquear (igual o #yt ja fazia e
-            // o #play nao); sem cookies se o cookies.txt venceu (login/403).
-            // Retry so se a falha foi rapida: timeout longo nao repete igual.
-            const baseArgsYt = [...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s', ...formato];
-            const tentativasYt = ehSoundCloud
-              ? [[]]
-              : [
-                ['--js-runtimes', 'node'],
-                ['--js-runtimes', 'node', '--extractor-args', 'youtube:player_client=android_vr,mweb,ios'],
-                ['--js-runtimes', 'node', '--no-cookies', '--extractor-args', 'youtube:player_client=android_vr,mweb,ios'],
-              ];
+            // Escada de tentativas: formato rápido/cliente padrão,
+            // outro cliente, formato qualquer, combinado sem cookies
+            // e extração MP3 — nunca desistir na primeira falha.
+            // Só erro permanente deste vídeo (privado/removido) pula
+            // direto pro próximo candidato; o resto tenta a próxima.
+            const baseArgsYt = [...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s'];
+            const tentativasYt = tentativasDownloadPlay({ tipo: formatoPlay, soundcloud: ehSoundCloud });
             let erroYtFinal = null;
             for (let iYt = 0; iYt < tentativasYt.length; iYt++) {
-              const inicioYt = Date.now();
+              if (prazoPlay - Date.now() < 15000) break;
+              const tentativaYt = tentativasYt[iYt];
               try {
-                await rodarYt([...baseArgsYt, ...tentativasYt[iYt], ...saida]);
+                await rodarYt([...baseArgsYt, ...tentativaYt.formato, ...tentativaYt.extra, ...saida]);
                 erroYtFinal = null;
                 break;
               } catch (e) {
                 erroYtFinal = e;
                 const detalheYt = `${e.stderr || ''} ${e.message || ''}`;
-                if (!ehSoundCloud && iYt === 0 && /no such option|unrecognized arguments|js-runtimes/i.test(detalheYt)) {
-                  limparTemp();
-                  await rodarYt([...baseArgsYt, ...saida]);
-                  erroYtFinal = null;
-                  break;
-                }
-                const bloqueioYt = /403|forbidden|sign in|login|cookies|po token|not a bot|confirm you|age|private|unavailable|format.*not available|no video formats/i.test(detalheYt);
-                if (ehSoundCloud || !bloqueioYt || Date.now() - inicioYt > 60000) throw e;
-                console.error('Play yt-dlp bloqueado, tentando outro cliente:', detalheYt.split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
                 limparTemp();
+                if (!ehSoundCloud && iYt === 0 && /no such option|unrecognized arguments|js-runtimes/i.test(detalheYt)) {
+                  // yt-dlp velho sem --js-runtimes: mesma tentativa sem a flag.
+                  try {
+                    await rodarYt([...baseArgsYt, ...tentativaYt.formato, ...saida]);
+                    erroYtFinal = null;
+                    break;
+                  } catch (e2) { erroYtFinal = e2; limparTemp(); }
+                }
+                if (erroPermanenteDownloadPlay(detalheYt)) break;
+                console.error('Play download falhou em', tentativaYt.rotulo, '- tentando próxima:', detalheYt.split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
               }
             }
             if (erroYtFinal) throw erroYtFinal;
@@ -31181,9 +31178,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             fs.writeFileSync(`${base}.mp3`, Buffer.from(await audio.arrayBuffer()));
             escolhida = { titulo: faixa.titulo, canal: faixa.canal || 'Audius', duracao: faixa.duracao, thumb: faixa.thumb };
           };
+          // URLs já tentadas neste play: link do card que falhou não
+          // volta como "próximo candidato" da busca de fallback.
+          const urlsTentadasPlay = new Set();
           // Lista os resultados, confere título + canal e baixa o link escolhido
-          // (até 3 candidatos). Sem resultado certo, vai para a próxima fonte
-          // em vez de mandar música parecida errada.
+          // (até 5 candidatos da mesma música). Sem resultado certo, vai
+          // para a próxima fonte em vez de mandar música parecida errada.
           const baixarBuscaConferida = async (prefixo, termo, ehSC, conferencia = busca) => {
             // Mesma busca (30) e mesmo ranking do card: download escolhe
             // a mesma música que o card mostrou.
@@ -31196,8 +31196,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               throw new Error('nenhum resultado com o título certo');
             }
             let ultimo = null;
-            for (const cand of ranqueados.slice(0, 3)) {
+            for (const cand of ranqueados.filter((c) => !urlsTentadasPlay.has(c.url)).slice(0, 5)) {
               if (prazoPlay - Date.now() < 15000) throw new Error('timeout yt-dlp (prazo total do play)');
+              urlsTentadasPlay.add(cand.url);
               try {
                 console.error('Play escolheu:', cand.titulo, '|', cand.canal, '| views:', cand.views || 0);
                 await baixarMusica(cand.url, ehSC);
@@ -31217,12 +31218,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // mostrou), não pela busca original crua — e só entra se
           // baixar o link direto falhar de verdade.
           const termoFallbackPlay = pendentePlay?.titulo || tituloPendentePlay;
+          const buscaOriginalPlay = pendentePlay?.buscaOriginal || null;
           const tentativas = ehLink
             ? [
               ['link', busca],
               ...(termoFallbackPlay && !/^https?:\/\//i.test(termoFallbackPlay)
                 ? [
                   ['ytsearch', termoFallbackPlay],
+                  // Busca original também: título do card pode ser a
+                  // versão que falhou; o pedido cru acha a outra.
+                  ...(buscaOriginalPlay && buscaOriginalPlay !== termoFallbackPlay
+                    ? [['ytsearch', buscaOriginalPlay]] : []),
                   ['scsearch', termoFallbackPlay],
                 ]
                 : []),
@@ -31237,8 +31243,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (prazoPlay - Date.now() < 15000) { ultimoErro = new Error('timeout yt-dlp (prazo total do play)'); break; }
             try {
               if (fonte === 'audius') await baixarAudius();
-              else if (fonte === 'link') await baixarMusica(termo, false);
-              else await baixarBuscaConferida(fonte, termo, fonte === 'scsearch', ehLink ? termoFallbackPlay : busca);
+              else if (fonte === 'link') { urlsTentadasPlay.add(termo); await baixarMusica(termo, false); }
+              else await baixarBuscaConferida(fonte, termo, fonte === 'scsearch', ehLink ? (termo === buscaOriginalPlay ? buscaOriginalPlay : termoFallbackPlay) : busca);
               ultimoErro = null;
               break;
             } catch (e) {

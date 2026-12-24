@@ -157,10 +157,17 @@ export function rankearCandidatos(busca, candidatos) {
     if (palavras.every((p) => titTokens.includes(p))) faixa += 3;
     if (canalLimpo.length && canalLimpo.every((t) => buscaSet.has(t))) {
       faixa += 4;
-      if (/topic$/i.test(String(c.canal || '').trim())) faixa += 1;
+      if (/topic$/i.test(String(c.canal || '').trim())) faixa += 2;
     }
     if (prefixoArtista.size && [...prefixoArtista].every((t) => buscaSet.has(t) || RUIDO_TITULO.has(t))) faixa += 1;
-    if (/\b(official|oficial)\b/i.test(normalizar(c.titulo))) faixa += 1;
+    // "OFICIAL" escrito no título é só um selinho (+0,25), não uma
+    // faixa inteira: no mesmo canal oficial, "BAILE DO MT 5.0 ...
+    // | OFICIAL" (32 mil views) ganhava de "Bailão do MT Pro Max
+    // (Ao Vivo)" (794 mil, mesmo canal É O MT) só por essa palavra.
+    if (/\b(official|oficial)\b/i.test(normalizar(c.titulo))) faixa += 0.25;
+    // Versão lyrics/letra não pedida é versão menor: não rouba do
+    // oficial só por views.
+    if (titTokens.some((t) => ['lyrics', 'lyric', 'letra'].includes(t) && !pedidas.has(t))) faixa -= 1.5;
     if (faltantes.length) faixa -= 2;
     if (coletanea || extras >= 6 || pontos <= -50) faixa -= 4;
     const views = Number(c.views) || 0;
@@ -168,9 +175,15 @@ export function rankearCandidatos(busca, candidatos) {
     // funk/sertanejo: desconto de 4x, não 10x — estúdio parecido
     // ainda ganha, ao vivo muito mais visto não é punido à toa.
     const viewsEfetivas = aoVivo ? views / 4 : views;
-    resultado.push({ ...c, pontos, faixa, views, viewsEfetivas, aoVivo });
+    // Score contínuo, não faixa lexicográfica: relevância vale 2 por
+    // ponto e cada 10x de views vale +1. Dentro de artista/título
+    // parecido (mesmo canal oficial), 25x de views esmaga selinho
+    // de título; canal errado/coletânea/lyrics continuam longe
+    // demais pra views roubarem.
+    const score = faixa * 2 + Math.log10(viewsEfetivas + 1);
+    resultado.push({ ...c, pontos, faixa, score, views, viewsEfetivas, aoVivo });
   }
-  return resultado.sort((a, b) => b.faixa - a.faixa
+  return resultado.sort((a, b) => b.score - a.score
     || b.viewsEfetivas - a.viewsEfetivas
     || b.views - a.views
     || b.pontos - a.pontos);

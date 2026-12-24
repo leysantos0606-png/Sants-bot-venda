@@ -222,6 +222,50 @@ export function textoProgressoPlay(formato, pct, fase = 'baixando') {
   return `${cabeca}\n${'🏮'.repeat(cheios)}${'🌑'.repeat(5 - cheios)} ${valor}% 👻`;
 }
 
+/**
+ * Escada de tentativas do download: nunca desistir na primeira
+ * falha. Formato rápido no cliente padrão primeiro (caminho feliz
+ * igual), depois outro cliente do YouTube, formato qualquer,
+ * combinado sem cookies e por último extração MP3. Cada tentativa
+ * só roda se a anterior falhar.
+ */
+export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false } = {}) {
+  const js = ['--js-runtimes', 'node'];
+  const cliente = (nome) => [...js, '--extractor-args', `youtube:player_client=${nome}`];
+  if (soundcloud) {
+    return [
+      { rotulo: 'soundcloud-rapido', formato: argsFormatoPlayRapido({ tipo, soundcloud: true }), extra: [] },
+      { rotulo: 'soundcloud-qualquer', formato: ['-f', 'ba/b', '--ignore-errors'], extra: [] },
+      { rotulo: 'soundcloud-combinado', formato: ['-f', 'b', '--ignore-errors'], extra: [] },
+    ];
+  }
+  if (tipo === 'video') {
+    return [
+      { rotulo: 'video-rapido', formato: argsFormatoPlayRapido({ tipo }), extra: js },
+      { rotulo: 'video-android-vr', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: cliente('android_vr') },
+      { rotulo: 'video-mweb-sem-cookies', formato: ['-f', 'b'], extra: [...js, '--no-cookies', '--extractor-args', 'youtube:player_client=mweb'] },
+    ];
+  }
+  return [
+    { rotulo: 'audio-rapido', formato: argsFormatoPlayRapido({ tipo }), extra: js },
+    { rotulo: 'audio-android-vr', formato: argsFormatoPlayRapido({ tipo }), extra: cliente('android_vr') },
+    { rotulo: 'audio-qualquer-mweb', formato: ['-f', 'ba/b'], extra: cliente('mweb') },
+    { rotulo: 'audio-combinado-ios', formato: ['-f', 'b'], extra: [...js, '--no-cookies', '--extractor-args', 'youtube:player_client=ios'] },
+    { rotulo: 'audio-mp3-tv', formato: ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '5'], extra: cliente('tv') },
+  ];
+}
+
+/**
+ * Erro permanente DESTE vídeo (privado/removido/copyright): trocar
+ * cliente/formato não resolve, o certo é pular pro próximo
+ * candidato da mesma música. Qualquer outro erro (403, formato,
+ * PO token, timeout, rede) tenta a próxima tentativa.
+ */
+export function erroPermanenteDownloadPlay(texto) {
+  return /private video|this video is unavailable|video unavailable|removed by the uploader|copyright claim|account associated with this video has been terminated|this video has been removed|video has been removed|no longer available because/i
+    .test(String(texto || ''));
+}
+
 /** Estimativa pra benchmark: 112k Opus vs 128k M4A/MP3. */
 export function tamanhoEstimadoAudio(segundos, kbps) {
   return Math.round((Number(segundos) || 0) * (Number(kbps) || 0) * 1000 / 8);

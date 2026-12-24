@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, extrairProgressoPlay,
+  tentativasDownloadPlay, erroPermanenteDownloadPlay,
   deveEditarProgressoPlay, textoProgressoPlay, tamanhoEstimadoAudio,
 } from '../play-rapido.js';
 
@@ -78,4 +79,32 @@ test('benchmark mock: cache hit é ordens mais rápido que processo externo', ()
   for (let i = 0; i < 200; i++) assert.ok(acharCachePlay(dir, ['musica repetida']));
   const ms = performance.now() - inicio;
   assert.ok(ms < 1000, `200 cache hits levaram ${ms}ms`);
+});
+
+test('escada de download: outros formatos e clientes antes de desistir', () => {
+  const audio = tentativasDownloadPlay();
+  assert.ok(audio.length >= 5);
+  assert.match(audio[0].formato.join(' '), /acodec=opus/);
+  const tudo = audio.map((t) => [...t.formato, ...t.extra].join(' ')).join('\n');
+  assert.match(tudo, /player_client=android_vr/);
+  assert.match(tudo, /player_client=mweb/);
+  assert.match(tudo, /player_client=ios/);
+  assert.match(tudo, /--no-cookies/);
+  assert.match(tudo, /-f ba\/b/);
+  assert.match(tudo, /--audio-format mp3/);
+  const video = tentativasDownloadPlay({ tipo: 'video' });
+  assert.ok(video.length >= 3);
+  assert.match(video.map((t) => t.formato.join(' ')).join('\n'), /height<=720/);
+  const sc = tentativasDownloadPlay({ soundcloud: true });
+  assert.ok(sc.length >= 3);
+  assert.doesNotMatch(sc.map((t) => t.extra.join(' ')).join('\n'), /player_client/);
+});
+
+test('erro permanente pula candidato; bloqueio/formato tenta de novo', () => {
+  assert.equal(erroPermanenteDownloadPlay('ERROR: Private video'), true);
+  assert.equal(erroPermanenteDownloadPlay('ERROR: This video is unavailable'), true);
+  assert.equal(erroPermanenteDownloadPlay('ERROR: HTTP Error 403: Forbidden'), false);
+  assert.equal(erroPermanenteDownloadPlay('ERROR: Requested format is not available'), false);
+  assert.equal(erroPermanenteDownloadPlay('Sign in to confirm you are not a bot'), false);
+  assert.equal(erroPermanenteDownloadPlay('timeout yt-dlp'), false);
 });
