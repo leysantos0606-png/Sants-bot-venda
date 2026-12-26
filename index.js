@@ -21076,6 +21076,8 @@ const GIF_URL_PRESENTE = {
   presente_colar: 'https://media1.tenor.com/m/nHf2Xx0rn4UAAAAd/raphtalia-best-girl.gif',
   presente_anel: 'https://media1.tenor.com/m/HieFdcgKYW4AAAAC/my-clueless-first-friend-anime-propose.gif',
   presente_lanterna: 'https://kenh14cdn.com/thumb_w/600/2018/2/11/photo1518350471722-15183504717221775202913.gif',
+  // capinar: personagem capinando com enxada, conferido frame a frame.
+  capinar: 'https://i.pinimg.com/originals/22/81/be/2281bebe739a719571736eae5d2ef721.gif',
 };
 // GIFs do Tenor (qualidade maxima AAAAC) por interacao de familia.
 const GIFS_TENOR_FAMILIA = {
@@ -38259,7 +38261,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         await responder('🌙 *Eu nunca da Sants*\n' + q[Math.floor(Math.random() * q.length)]); return;
       }
       if (comando === 'morte') { await responder(`💀 A fantasminha consultou o além: daqui a ${20 + Math.floor(Math.random() * 60)} anos, velhinho e tranquilo. 👻🏮`); return; }
-      if (comando === 'capinar') { await responder('🌿👻 A Sants entregou a enxada: capina esse lote direitinho, mortal!'); return; }
+      if (comando === 'capinar') {
+        // GIF separado do texto, igual as outras ações.
+        const gifCapinar = await buscarGifAcao('capinar').catch(() => null);
+        if (gifCapinar) {
+          try { await sock.sendMessage(chatId, { video: gifCapinar.video, gifPlayback: true, jpegThumbnail: gifCapinar.thumb || undefined }, { quoted: msg }); } catch {}
+        }
+        await responder('🌿👻 A Sants entregou a enxada: capina esse lote direitinho, mortal!');
+        return;
+      }
       if (comando === 'memoria') { await responder('🧠 *Memória da fantasminha*\nDecore a sequência: 👻 🏮 🌸 🦋 ✨\nDaqui a pouco eu pergunto!'); return; }
       if (comando === 'detector') {
         const alvoDet = extrairAlvo(msg, partes);
