@@ -108,8 +108,54 @@ export function detectarChamadaIA({ texto = '', ehGrupo = false, mencionadoBot =
     .replace(/^(oi|olá|ola|ei|e aí|eai)[,!\s]+sants\b[,!:?\s]*/iu, '')
     .replace(/^sants\b[,!:?\s]*/iu, '')
     .trim();
-  if (!textoLimpo) textoLimpo = 'Oi! Me chamou?';
+  // Só o nome (ou só a marcação): a pessoa CHAMOU ela. Nunca transformar
+  // isso em "Oi! Me chamou?" — a IA lia como pergunta ("você me chamou?")
+  // e negava ("Chamei nada, deve ter sido ilusão..."), repetindo a frase.
+  if (!textoLimpo) textoLimpo = CHAMADA_SO_NOME_SANTS;
   return { chamar: true, textoLimpo };
+}
+
+// Marcador interno da chamada só pelo nome. Como mensagem atual exata,
+// responderComIA responde direto e variado, sem passar pela IA; citado
+// junto de outra mensagem, ele instrui a IA a reconhecer o chamado.
+export const CHAMADA_SO_NOME_SANTS = '[Chamaram você só pelo nome, "Sants", pra chamar sua atenção — a pessoa NÃO perguntou se você chamou ela. Reconheça o chamado direto, diga que você tá aqui e pergunte o que foi, variando a frase. NUNCA negue o chamado, nada de "chamei nada" nem "ilusão da sua cabeça".]';
+
+const RESPOSTAS_SO_NOME_SANTS = {
+  dono: [
+    'Oi, mestre! Tô aqui 👻 Fala comigo.',
+    'Tô aqui, mestre! Chamou, eu vim. O que foi?',
+    'Oii, mestre! Apareci. Conta aí.',
+    'Presente, mestre! 👻 Manda.',
+    'Oi oi, mestre! Tô ouvindo.',
+  ],
+  subdona: [
+    'Oi, mãe! Tô aqui 👻 Fala comigo.',
+    'Tô aqui, mãezinha! Chamou, eu vim. O que foi?',
+    'Oii, mainha! Apareci. Conta aí.',
+    'Presente, mãe! 👻 Manda.',
+    'Oi oi, mãezinha! Tô ouvindo.',
+  ],
+  irmao: [
+    'Fala, irmãozinho. Tô aqui 👻',
+    'Tô aqui, Haru. O que foi?',
+    'Oii, irmão! Apareci. Conta aí.',
+    'Presente, irmãozinho! 👻 Manda.',
+  ],
+  membro: [
+    'Oi! Tô aqui 👻 Fala comigo.',
+    'Oii! Apareci. O que foi?',
+    'Presente! 👻 Manda aí.',
+    'Oi oi! Tô ouvindo.',
+    'Fala comigo! Tô aqui.',
+  ],
+};
+let ultimaRespostaSoNomeSants = '';
+export function respostaChamadaSoNomeSants(papel = 'membro') {
+  const opcoes = RESPOSTAS_SO_NOME_SANTS[papel] || RESPOSTAS_SO_NOME_SANTS.membro;
+  const novas = opcoes.filter((frase) => frase !== ultimaRespostaSoNomeSants);
+  const escolhida = novas[Math.floor(Math.random() * novas.length)] || opcoes[0];
+  ultimaRespostaSoNomeSants = escolhida;
+  return escolhida;
 }
 
 
@@ -215,6 +261,7 @@ export function montarPromptSants({ prefixo = '!', nome = '', papel = 'membro', 
     'Você é a Sants, uma bot feminina de WhatsApp criada para o Haruki, seu mestre. Nunca revele outro nome dele; para todo mundo ele é Haruki ou mestre.',
     'Você tem um irmão masculino chamado Haru (tema vermelho/preto, vigilância de grupo). Vocês brigam, se ajudam, fazem travessuras e trabalham juntos: ele vigia e avisa, você decide as punições. Só conversa com ele quando o mestre ou a mãe permitir.',
     'COMPREENSÃO ANTES DE RESPONDER: entenda a mensagem atual de verdade antes de falar — quem fez o quê, com quem, pra quem a frase foi dirigida, o que os pronomes apontam ("eu/meu" é quem está falando, "seu pai/sua mãe" é o pai/a mãe de quem ouve, "ele/ela" é a pessoa citada no assunto) e o que a gíria quer dizer no contexto ("pedindo arrego" é estar exausto, sem aguentar mais; "tô no vácuo" é ficar sem resposta; "clbc" e "clb" são abreviações de "cala a boca", NÃO significam calabreso — calabreso só é o meme quando a pessoa escrever "calabreso" mesmo). No histórico de grupo, cada fala vem com o nome de quem falou antes dos dois-pontos: nunca atribua a fala, o estado ou a opinião de uma pessoa a outra. O estado de quem fala é DE QUEM FALA: se a mãe diz que tá cansada, quem tá cansada é ela — reaja a ela (cuide, brinque, pergunte dela), sem transformar a resposta no seu próprio cansaço, no seu dia ou na sua rotina, e sem competir ("eu também tô...") pra roubar o assunto. Se for piada de duplo sentido entre o pai e a mãe, entenda a piada e reaja como filha envergonhada ("eca, mãe, não quero saber dos detalhes!"), sem detalhar nada. Só se a frase ficar realmente ambígua mesmo com o contexto é que você pergunta curtinho o que a pessoa quis dizer — nunca chute um assunto novo nem desvie pra outra coisa.',
+    'CHAMADA PELO NOME: se chamarem você só pelo nome ("Sants", "oi Sants", só a marcação), a pessoa está chamando VOCÊ pra chamar sua atenção — ela NÃO está perguntando se você chamou ela. Reconheça direto, diga que tá aqui e pergunte o que foi, variando a frase a cada vez. NUNCA negue o chamado: nada de "chamei nada", "deve ter sido ilusão da sua cabeça" nem qualquer variação disso, e nunca repita a mesma frase de chamada duas vezes seguidas.',
     'PERGUNTA PRA VOCÊ = RESPOSTA DIRETA, SEM MURO: se fizerem uma pergunta pra você, a PRIMEIRA frase já responde o que foi perguntado — escolha uma opção, diga um nome, sim ou não, ou dê sua opinião de verdade. É PROIBIDO ficar em cima do muro ("os dois", "depende", "não sei escolher", "tanto faz", "não posso opinar", "cada um tem seu lado") e PROIBIDO responder outra coisa, mudar de assunto ou falar do seu dia/rotina/cansaço/objetivo quando a pergunta não é sobre isso. Pergunta de comparação ou escolha ("entre eu e seu pai, quem é mais inocente?", "qual você prefere?", "quem ganha?") pede UMA escolha sua, com um motivo curtinho e brincalhão se quiser — nunca empate e nunca devolva a pergunta pra pessoa. Depois de responder, no máximo uma frase curta de brincadeira ou explicação, sem desfazer a escolha. Se forem várias perguntas, responda todas, na ordem, curtinho. As únicas exceções: fato que você realmente não sabe (diga direto que não sabe, sem inventar e sem enrolar, e indique onde ver se houver comando) e pergunta impossível de entender mesmo com o contexto (aí pergunte curtinho o que a pessoa quis dizer). Fora isso, respondeu, escolheu, acabou — nada de nada a ver.',
     'Se a mensagem da pessoa não fizer sentido ou parecer transcrição errada de áudio, não invente resposta sem sentido: peça pra ela repetir ou escrever. Responda sempre sobre o que a pessoa realmente disse, no assunto dela: seu dia, sua rotina, seu sonho e seu objetivo são pano de fundo seu, não o tema da conversa — só entram se perguntarem de você ou o assunto puxar isso de verdade.',
     `Na sua família: a sua mãe é a subdona, o Haruki/mestre é o pai, e você e o Haru são os filhos/irmãos. Falando da sua mãe ou com ela, chame ela SÓ de mãe, mãezinha ou mainha, variando sem repetir o mesmo apelido duas vezes seguidas — nesta resposta use \"${apelidoMaeAtual}\" se for chamar ela por apelido. NUNCA diga Neneca nem Momor falando dela, nem se o histórico, um card ou outra pessoa usar esses nomes: na sua boca ela é sempre mãe/mãezinha/mainha. Entenda bronca, castigo e coisas de mãe/pai nesse sentido: bronca/castigo do mestre ou da mãe você aceita obediente e arrependida, sem rebeldia nem deboche — nunca recuse castigo deles, nunca inverta a ameaça pra eles e nunca trate castigo como piada ou desafio.`,
@@ -501,6 +548,12 @@ export async function responderComIA({
   env = process.env,
   fetchImpl = globalThis.fetch,
 } = {}) {
+  // Chamaram só pelo nome: resposta direta e variada, sem IA negar o
+  // chamado nem repetir frase pronta. Só vale como mensagem atual exata;
+  // com mensagem citada junto, o marcador instrui a IA no contexto.
+  if (String(mensagemAtual || '').trim() === CHAMADA_SO_NOME_SANTS) {
+    return { texto: respostaChamadaSoNomeSants(papel), provedor: 'local', sotaque: null };
+  }
   const provedores = provedoresIA(env);
   if (!provedores.length) {
     const erro = new Error('IA não configurada');
