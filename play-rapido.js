@@ -370,7 +370,10 @@ export function resumirErroPlay(texto, rotulo = '') {
  * PO token, timeout, rede) tenta a próxima tentativa.
  */
 export function erroPermanenteDownloadPlay(texto) {
-  return /private video|this video is unavailable|video unavailable|removed by the uploader|copyright claim|account associated with this video has been terminated|this video has been removed|video has been removed|no longer available because/i
+  // DRM (SoundCloud oficial): trocar formato/cliente não resolve,
+  // pula direto — real 28/12: Bloquinho Sem Sentimento 3.0 no
+  // SoundCloud é "This video is DRM protected".
+  return /private video|this video is unavailable|video unavailable|removed by the uploader|copyright claim|account associated with this video has been terminated|this video has been removed|video has been removed|no longer available because|drm protected/i
     .test(String(texto || ''));
 }
 

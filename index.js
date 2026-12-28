@@ -31273,13 +31273,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 }
                 registrarErroPlay(detalheYt, tentativaYt.rotulo);
                 if (erroPermanenteDownloadPlay(detalheYt)) break;
-                // Bot-check é do IP do host: 2 confirmações e cai
-                // pras outras fontes, sem queimar a escada inteira
-                // (real: 3 min de "preparando" até desistir).
+                // Bot-check falha RÁPIDO (segundos), não queima prazo:
+                // desistir com 2 confirmações parava a escada antes
+                // dos clientes que destravam (tv_samsung/visionos,
+                // android_vr) e caía pras reservas — que nem sempre
+                // têm a música (real 28/12: Bloquinho 3.0 no
+                // SoundCloud é DRM e no Audius não existe; só o
+                // YouTube tinha, e ela falhou honesto sem tentar
+                // os clientes de baixo). Só desiste depois de 5.
                 if (!ehSoundCloud && erroBotCheckPlay(detalheYt)) {
                   botChecksYt += 1;
                   playBotCheck = true;
-                  if (botChecksYt >= 2) break;
+                  if (botChecksYt >= 5) break;
                 }
                 console.error('Play download falhou em', tentativaYt.rotulo, '- tentando próxima:', ULTIMO_ERRO_PLAY.resumo);
               }

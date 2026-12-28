@@ -156,6 +156,8 @@ test('erro permanente pula candidato; bloqueio/formato tenta de novo', () => {
   assert.equal(erroPermanenteDownloadPlay('ERROR: Requested format is not available'), false);
   assert.equal(erroPermanenteDownloadPlay('Sign in to confirm you are not a bot'), false);
   assert.equal(erroPermanenteDownloadPlay('timeout yt-dlp'), false);
+  // SoundCloud oficial com DRM: formato/cliente não destrava.
+  assert.equal(erroPermanenteDownloadPlay('ERROR: [soundcloud] 2103354306: This video is DRM protected'), true);
 });
 
 test('yt-dlp velho no host: decisão de atualizar sem tocar no Termux', () => {
