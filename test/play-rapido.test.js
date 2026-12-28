@@ -115,9 +115,17 @@ test('config do host: cookies/provider/proxy por ambiente, sem vazar', () => {
   assert.equal(cfg.temPot, true);
   assert.match(cfg.args.join(' '), /youtubepot-bgutilhttp:base_url=http:\/\/127\.0\.0\.1:4416/);
   assert.doesNotMatch(cfg.argsSemCookies.join(' '), /--cookies/);
+  // Sem cookies de verdade: --no-cookies explicito vence o
+  // --cookies que o wrapper do start.sh injeta antes dos args.
+  assert.match(cfg.argsSemCookies.join(' '), /--no-cookies/);
   const audio = tentativasDownloadPlay({ config: cfg });
   assert.match(audio[0].extra.join(' '), /--cookies \/host\/cookies\.txt/);
   assert.match(audio[1].extra.join(' '), /--no-cookies/);
+  for (const rotulo of ['audio-tv-samsung-visionos', 'audio-android-vr']) {
+    const tentativa = audio.find((t) => t.rotulo === rotulo);
+    assert.match(tentativa.extra.join(' '), /--no-cookies/, rotulo);
+    assert.doesNotMatch(tentativa.extra.join(' '), /--cookies \/host/, rotulo);
+  }
   assert.equal(configDownloadPlay({}).temPot, false);
 });
 

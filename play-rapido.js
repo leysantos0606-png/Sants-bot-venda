@@ -252,7 +252,12 @@ export function configDownloadPlay(env = {}, { cookiesPadrao = null } = {}) {
   const argsProxy = proxy ? ['--proxy', proxy] : [];
   return {
     args: [...argsCookies, ...argsPot, ...argsProxy],
-    argsSemCookies: [...argsPot, ...argsProxy],
+    // --no-cookies explicito: o wrapper do start.sh injeta
+    // --cookies cookies.txt ANTES dos argumentos do play, entao
+    // tentativa "sem cookies" sem esta flag rodava COM os cookies
+    // do host (velhos, eles envenenam a escada inteira). O yt-dlp
+    // obedece a ultima flag: --no-cookies depois vence o wrapper.
+    argsSemCookies: ['--no-cookies', ...argsPot, ...argsProxy],
     temCookies: Boolean(cookies),
     temPot: argsPot.length > 0,
     temProxy: Boolean(proxy),

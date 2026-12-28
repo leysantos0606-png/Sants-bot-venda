@@ -45,3 +45,4 @@ erros-crash.log
 node_modules/
 yt-dlp
 yt-dlp-bin
+.yt-dlp-update-check

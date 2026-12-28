@@ -2,18 +2,41 @@
 cd "$(dirname "$0")" || exit 1
 mkdir -p .tmp
 export TMPDIR="$PWD/.tmp"
+# Baixa o yt-dlp mais novo pra temporario, confere que ele roda
+# (--version) e so entao troca o binario (mv atomico). Se qualquer
+# passo falhar, o binario atual fica intacto — atualizar nunca
+# pode deixar a Sants sem yt-dlp nem tocar em sessao/auth/dados.
+baixar_ytdlp() {
+  if curl --max-time 60 -fL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o yt-dlp-bin.tmp \
+    && chmod +x yt-dlp-bin.tmp \
+    && ./yt-dlp-bin.tmp --version >/dev/null 2>&1; then
+    mv yt-dlp-bin.tmp yt-dlp-bin
+    return 0
+  fi
+  rm -f yt-dlp-bin.tmp
+  return 1
+}
 if [ ! -x ./yt-dlp-bin ]; then
-  if [ -x ./yt-dlp ]; then
+  # ./yt-dlp antigo so vira binario se nao for o wrapper que este
+  # script gera (wrapper chamando ele mesmo = loop sem baixar nada).
+  if [ -x ./yt-dlp ] && ! grep -q 'yt-dlp-bin' ./yt-dlp 2>/dev/null; then
     mv ./yt-dlp ./yt-dlp-bin
   else
-    # -f + temporario: falha/404 nao deixa yt-dlp-bin quebrado e
-    # executavel prendendo as proximas subidas sem tentar baixar de novo.
-    if curl --max-time 60 -fL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o yt-dlp-bin.tmp; then
-      chmod +x yt-dlp-bin.tmp
-      mv yt-dlp-bin.tmp yt-dlp-bin
-    else
-      rm -f yt-dlp-bin.tmp
-    fi
+    baixar_ytdlp || true
+  fi
+  touch .yt-dlp-update-check 2>/dev/null || true
+elif [ -n "$(find ./yt-dlp-bin -mmin +4320 2>/dev/null)" ] \
+  && { [ ! -f .yt-dlp-update-check ] || [ -n "$(find .yt-dlp-update-check -mmin +360 2>/dev/null)" ]; }; then
+  # Binario com mais de 3 dias: o YouTube muda e yt-dlp velho e a
+  # causa classica de a busca achar a musica mas o download morrer
+  # (formato/SABR/403). Tenta atualizar no maximo a cada 6h pra uma
+  # falha de rede nao atrasar toda subida; falhou, mantem o atual.
+  touch .yt-dlp-update-check 2>/dev/null || true
+  echo "[start.sh] yt-dlp com mais de 3 dias — tentando atualizar..."
+  if baixar_ytdlp; then
+    echo "[start.sh] yt-dlp atualizado: $(./yt-dlp-bin --version 2>/dev/null)"
+  else
+    echo "[start.sh] Atualizacao do yt-dlp falhou — mantendo o atual."
   fi
 fi
 cat > yt-dlp <<'WRAPPER'
