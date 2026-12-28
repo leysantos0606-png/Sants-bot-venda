@@ -130,7 +130,16 @@ export function rankearCandidatos(busca, candidatos) {
     // limpo continua ganhando, mas exato-coletânea poluído não barra
     // mais a versão certa/oficial muito mais vista.
     const faltantes = palavras.filter((p) => !conjunto.has(p));
-    if (faltantes.length && !(palavras.length >= 3 && faltantes.length === 1)) continue;
+    // Número nunca é o faltante tolerado: "3.0" sem o "3" é a
+    // versão 2.0/outra — no fallback do download ela era o próximo
+    // candidato e a Sants mandava a música errada (print 28/12:
+    // card certo 3.0, áudio de outra versão).
+    if (faltantes.length && !(palavras.length >= 3 && faltantes.length === 1
+      && !/^\d+$/.test(faltantes[0]))) continue;
+    // Versão numérica tem que estar no TÍTULO (canal com número
+    // não prova a versão): busca com número, candidato sem ele fora.
+    const numerosBusca = palavras.filter((p) => /^\d+$/.test(p));
+    if (numerosBusca.length && !numerosBusca.every((p) => titTokens.includes(p))) continue;
     const alterada = TAGS_INDESEJADAS.some(
       (tag) => temTag(titTokens, tag) && !tag.every((t) => pedidas.has(t)),
     );
@@ -205,6 +214,22 @@ export function rankearCandidatos(busca, candidatos) {
     || b.viewsEfetivas - a.viewsEfetivas
     || b.views - a.views
     || b.pontos - a.pontos);
+}
+
+/**
+ * O título baixado confere com o título do card? Todas as palavras
+ * do núcleo (antes do ·) no título+canal e os números da versão no
+ * título. É a trava final contra mandar outra versão/música quando
+ * o download cai pra fonte reserva (SoundCloud/Audius/outro vídeo).
+ */
+export function tituloConferePlay(esperado, titulo, canal = '') {
+  const nucleo = String(esperado || '').split(/[·•]/)[0];
+  const palavras = palavrasDaBusca(nucleo);
+  if (!palavras.length) return true;
+  const titTokens = tokens(titulo);
+  const conjunto = new Set([...titTokens, ...tokens(canal)]);
+  if (!palavras.every((p) => conjunto.has(p))) return false;
+  return palavras.filter((p) => /^\d+$/.test(p)).every((p) => titTokens.includes(p));
 }
 
 /**

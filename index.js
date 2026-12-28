@@ -136,7 +136,7 @@ import {
   nomePlataforma,
   validarLinkDownload,
 } from './downloads.js';
-import { pedidoMusicaNatural, rankearCandidatos, expandirBuscas } from './musica.js';
+import { pedidoMusicaNatural, rankearCandidatos, expandirBuscas, tituloConferePlay } from './musica.js';
 import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, mimeAudioPlay,
@@ -144,6 +144,7 @@ import {
   configDownloadPlay, resumirErroPlay, termosBuscaSoundCloud, normalizarBuscaPlay,
   extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
   atualizarYtDlpSeVelho, garantirPotProvider, caminhosPotProvider, potProviderPronto,
+  idYoutubePlay,
 } from './play-rapido.js';
 import {
   PLAYERS_SANDRO, COMANDOS_PLAYERS_SANDRO, planoPlayer,
@@ -1525,7 +1526,9 @@ function rankearComFallbackPlay(busca, candidatos) {
   const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const tokensDe = (s) => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
   const stop = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'feat', 'ft']);
-  const significativas = tokensDe(busca).filter((p) => p.length > 1 && !stop.has(p));
+  // Dígito solto fica: tirar o "3"/"0" de "3.0" fazia o fallback
+  // aceitar a versão 2.0/sem versão e mandar a música errada.
+  const significativas = tokensDe(busca).filter((p) => (p.length > 1 || /^\d+$/.test(p)) && !stop.has(p));
   if (significativas.length < 2) return [];
   const semStop = rankearCandidatos(significativas.join(' '), candidatos);
   if (semStop.length) return semStop;
@@ -1535,6 +1538,10 @@ function rankearComFallbackPlay(busca, candidatos) {
   for (const direcao of ['fim', 'inicio']) {
     for (let corte = 1; corte <= 2 && significativas.length - corte >= 2; corte++) {
       const nucleo = direcao === 'fim' ? significativas.slice(0, -corte) : significativas.slice(corte);
+      // Corte que joga fora número da versão ("3.0" no fim) não vale:
+      // sem ele o núcleo aceita qualquer versão da música.
+      const numerosBusca = significativas.filter((p) => /^\d+$/.test(p));
+      if (numerosBusca.length && !numerosBusca.every((p) => nucleo.includes(p))) continue;
       for (const c of rankearCandidatos(nucleo.join(' '), candidatos)) {
         if (!nucleo.every((p) => tokensDe(c.titulo).includes(p))) continue;
         if (!uniao.has(c.url) || (c.score || 0) > (uniao.get(c.url).score || 0)) uniao.set(c.url, c);
@@ -30998,7 +31005,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // 30 resultados: a versão verdadeira (mais vista) precisa
             // estar na lista pro ranking por views poder escolher ela.
             const cacheCard = acharCachePlay(path.join(__dirname, 'musicas-cache'), [busca]);
-            if (cacheCard?.meta?.titulo) {
+            // Cache só vira card se o título dele confere com o pedido
+            // (versão numérica inclusa): cache envenenado de download
+            // errado não pode mostrar/baixar outra música com nome certo.
+            if (cacheCard?.meta?.titulo && cacheCard.meta.conferido === true && tituloConferePlay(busca, cacheCard.meta.titulo, cacheCard.meta.canal || '')) {
               infoPlay = {
                 titulo: cacheCard.meta.titulo, canal: cacheCard.meta.canal || '',
                 url: cacheCard.meta.url || busca, thumb: cacheCard.meta.thumb || null,
@@ -31028,6 +31038,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // o que morria com "não achei com o título certo").
             busca: infoPlay?.url || busca, url: infoPlay?.url || null,
             titulo: infoPlay?.titulo || busca,
+            canal: infoPlay?.canal || null, duracao: infoPlay?.duracao || null,
             buscaOriginal: busca, quando: Date.now(), token: tokenPlay,
           });
           CONFIG.playPendente = CONFIG.playPendente || {};
@@ -31069,9 +31080,28 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
         }
         try {
-          const cacheAchado = formatoPlay === 'audio'
+          let cacheAchado = formatoPlay === 'audio'
             ? acharCachePlay(dirCachePlay, [busca, tituloPendentePlay, pendentePlay?.titulo, pendentePlay?.buscaOriginal])
             : null;
+          // Cache achado por alias (busca/título) só serve se for a
+          // MESMA música do card: id do vídeo igual, ou título
+          // conferindo com o do card (versão numérica inclusa).
+          // Senão é download errado antigo registrado sob esse nome
+          // e ela mandava a música errada com o card certo.
+          if (cacheAchado && pendentePlay?.titulo) {
+            const idCard = idYoutubePlay(pendentePlay.url || busca);
+            const idCache = idYoutubePlay(cacheAchado.meta?.url || cacheAchado.meta?.id || '');
+            // conferido: só cache registrado já com a trava de
+            // título/id vale; cache antigo pode ter arquivo errado
+            // sob título certo (mascarado) e não dá pra distinguir.
+            const confereCache = cacheAchado.meta?.conferido === true && ((idCard && idCache)
+              ? idCard === idCache
+              : tituloConferePlay(pendentePlay.titulo, cacheAchado.meta?.titulo || '', cacheAchado.meta?.canal || ''));
+            if (!confereCache) {
+              console.error('Play cache ignorado (outra música):', cacheAchado.meta?.titulo, '| card:', pendentePlay.titulo);
+              cacheAchado = null;
+            }
+          }
           const arqCache = cacheAchado?.arquivo || null;
           if (arqCache) {
             const metaCache = cacheAchado.meta || {};
@@ -31269,10 +31299,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const res = await fetch(api, { signal: AbortSignal.timeout(20000) });
             if (!res.ok) throw new Error('Audius ' + res.status);
             const dados = await res.json();
-            const faixas = rankearCandidatos(termoAudius, (dados.data || []).map((t) => ({
+            let faixas = rankearCandidatos(termoAudius, (dados.data || []).map((t) => ({
               titulo: t.title, canal: t.user?.name, duracao: t.duration, id: t.id,
               thumb: t.artwork?.['480x480'] || t.artwork?.['150x150'] || null,
             })));
+            if (ehLink && pendentePlay?.titulo) {
+              faixas = faixas.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
+                && (!pendentePlay.duracao || !c.duracao
+                  || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
+            }
             if (!faixas.length) throw new Error('Audius sem resultado');
             const faixa = faixas[0];
             const audio = await fetch(
@@ -31295,7 +31330,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const candidatos = prefixo === 'ytsearch'
               ? await buscarExpandidoPlay(prefixo, termo)
               : await buscarCandidatosPlay(`${prefixo}30:${termo}`);
-            const ranqueados = rankearComFallbackPlay(conferencia, candidatos);
+            let ranqueados = rankearComFallbackPlay(conferencia, candidatos);
+            // Veio do card: reserva só baixa candidato com o título
+            // do card conferindo (versão inclusa) e duração perto da
+            // do card — próximo candidato parecido é outra música.
+            if (ehLink && pendentePlay?.titulo) {
+              ranqueados = ranqueados.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
+                && (!pendentePlay.duracao || !c.duracao
+                  || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
+            }
             if (!ranqueados.length) {
               console.error('Play sem candidato certo:', conferencia, '| top:', candidatos.slice(0, 3).map((c) => `${c.titulo} (${c.canal})`).join(' // '));
               throw new Error('nenhum resultado com o título certo');
@@ -31353,6 +31396,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               ...audiusPlay,
             ];
           let ultimoErro = null;
+          let fonteUsadaPlay = null;
           for (const [fonte, termo] of tentativas) {
             if (prazoPlay - Date.now() < 15000) { ultimoErro = new Error('timeout yt-dlp (prazo total do play)'); break; }
             // Bot-check confirmado: ytsearch é o mesmo IP bloqueado,
@@ -31363,6 +31407,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               else if (fonte === 'link') { urlsTentadasPlay.add(termo); await baixarMusica(termo, false); }
               else await baixarBuscaConferida(fonte, termo, fonte === 'scsearch', ehLink ? (termo === buscaOriginalPlay ? buscaOriginalPlay : termoFallbackPlay) : busca);
               ultimoErro = null;
+              fonteUsadaPlay = fonte;
               break;
             } catch (e) {
               ultimoErro = e;
@@ -31391,13 +31436,31 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             if (arqInfo) infoMusica = JSON.parse(fs.readFileSync(path.join(__dirname, arqInfo), 'utf8'));
           } catch {}
           if (escolhida) {
+            // info.json é a verdade do que baixou: escolhida só
+            // completa o que falta, nunca mascara título/canal de
+            // um download que veio de outra música.
             infoMusica = {
               ...(infoMusica || {}),
-              title: escolhida.titulo || infoMusica?.title,
-              uploader: escolhida.canal || infoMusica?.uploader,
-              duration: escolhida.duracao || infoMusica?.duration,
+              title: infoMusica?.title || escolhida.titulo,
+              uploader: infoMusica?.uploader || escolhida.canal,
+              duration: infoMusica?.duration || escolhida.duracao,
               thumbnail: infoMusica?.thumbnail || escolhida.thumb || null,
             };
+          }
+          // Trava final antes de enviar: baixou do link do card, o
+          // id tem que ser o do card; caiu pra reserva, o título
+          // baixado tem que conferir com o título do card. Errado
+          // aqui = falhar honesto, nunca mandar outra música.
+          if (ehLink && pendentePlay?.titulo && infoMusica?.title) {
+            const idCardFinal = idYoutubePlay(pendentePlay.url || busca);
+            const idBaixadoFinal = infoMusica.id || idYoutubePlay(infoMusica.webpage_url || '');
+            const confereFinal = fonteUsadaPlay === 'link' && idCardFinal && idBaixadoFinal
+              ? idCardFinal === idBaixadoFinal
+              : tituloConferePlay(pendentePlay.titulo, infoMusica.title, infoMusica.uploader || infoMusica.channel || '');
+            if (!confereFinal) {
+              console.error('Play baixou outra música, não enviando:', infoMusica.title, '| card:', pendentePlay.titulo, '| fonte:', fonteUsadaPlay);
+              throw new Error('download veio de outra música');
+            }
           }
           const tituloMusica = infoMusica?.title || busca;
           CONFIG.ultimaMusica = CONFIG.ultimaMusica || {};
@@ -31453,12 +31516,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             fs.mkdirSync(dirCachePlay, { recursive: true });
             const nomeCachePlay = `${chaveCachePlayAtual}${ext}`;
             fs.copyFileSync(arquivo, path.join(dirCachePlay, nomeCachePlay));
+            // Aliases do pedido só se o baixado confere com o card;
+            // senão registra só sob o nome/link dele mesmo, pra não
+            // envenenar o cache da música certa com arquivo errado.
+            const confereRegistro = !pendentePlay?.titulo
+              || tituloConferePlay(pendentePlay.titulo, tituloMusica, infoMusica?.uploader || infoMusica?.channel || '');
             registrarCachePlay(dirCachePlay, nomeCachePlay,
-              [busca, tituloPendentePlay, pendentePlay?.titulo, pendentePlay?.buscaOriginal, tituloMusica, infoMusica?.webpage_url, infoMusica?.id],
+              confereRegistro
+                ? [busca, tituloPendentePlay, pendentePlay?.titulo, pendentePlay?.buscaOriginal, tituloMusica, infoMusica?.webpage_url, infoMusica?.id]
+                : [tituloMusica, infoMusica?.webpage_url, infoMusica?.id],
               {
                 titulo: tituloMusica, canal: infoMusica?.uploader || infoMusica?.channel || '',
                 url: infoMusica?.webpage_url || busca, thumb: infoMusica?.thumbnail || null,
-                duracao: infoMusica?.duration || 0,
+                duracao: infoMusica?.duration || 0, conferido: confereRegistro,
               });
             podarCachePlay(dirCachePlay);
           } catch {}

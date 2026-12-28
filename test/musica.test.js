@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankearCandidatos, expandirBuscas } from '../musica.js';
+import { rankearCandidatos, expandirBuscas, tituloConferePlay } from '../musica.js';
 import fs from 'node:fs';
 
 const cand = (titulo, canal, views, duracao = 200) => ({
@@ -99,6 +99,9 @@ test('fixture print 28/12: título com lista de artistas (·) acha a música cer
   assert.ok(r.length >= 1, 'não pode rejeitar a música certa');
   assert.match(r[0].titulo, /3\.0/);
   assert.match(r[0].canal, /Bibi Perigosa/);
+  // 2.0 nem entra: era o próximo candidato do fallback e ela
+  // mandava a versão errada com o card certo (print 28/12 19:35).
+  assert.ok(!r.some((c) => /2\.0/.test(c.titulo)), 'versão 2.0 fora da lista');
   // Busca expandida inclui o núcleo sem a lista de artistas.
   assert.ok(expandirBuscas(busca).includes('Bloquinho Sem Sentimento 3.0'));
 });
@@ -129,4 +132,26 @@ test('download falhou: escada de formatos/clientes e próximo candidato', () => 
   assert.match(index, /buscaOriginalPlay/);
   assert.match(index, /Último erro play:/);
   assert.match(index, /registrarErroPlay\(detalheYt, tentativaYt\.rotulo\)/);
+});
+
+test('versão numérica é identidade: 3.0 não aceita 2.0 nem sem versão', () => {
+  const candidatos = [
+    cand('Bloquinho Sem Sentimento 2.0', 'Bibi Perigosa OFICIAL', 9_000_000, 322),
+    cand('Bloquinho Sem Sentimento', 'Bibi Perigosa OFICIAL', 9_000_000, 322),
+    cand('Bloquinho Sem Sentimento 3', 'Bibi Perigosa OFICIAL', 9_000_000, 322),
+  ];
+  assert.equal(rankearCandidatos('Bloquinho Sem Sentimento 3.0', candidatos).length, 0);
+  assert.equal(tituloConferePlay('Bloquinho Sem Sentimento 3.0', 'Bloquinho Sem Sentimento 3.0', 'Bibi Perigosa OFICIAL'), true);
+  assert.equal(tituloConferePlay('Bloquinho Sem Sentimento 3.0', 'Bloquinho Sem Sentimento 2.0', 'Bibi Perigosa OFICIAL'), false);
+  assert.equal(tituloConferePlay('Bloquinho Sem Sentimento 3.0', 'Sem Sentimento', 'Outro'), false);
+});
+
+test('trava final/cache conferido estão no index', () => {
+  const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  assert.match(index, /tituloConferePlay\(pendentePlay\.titulo, infoMusica\.title/);
+  assert.match(index, /download veio de outra música/);
+  assert.match(index, /meta\?\.conferido === true/);
+  assert.match(index, /conferido: confereRegistro/);
+  // Fallback sem stopwords mantém dígito da versão.
+  assert.match(index, /p\.length > 1 \|\| \/\^\\d\+\$\/\.test\(p\)/);
 });
