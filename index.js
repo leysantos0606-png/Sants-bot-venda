@@ -140,10 +140,10 @@ import { pedidoMusicaNatural, rankearCandidatos, expandirBuscas } from './musica
 import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, mimeAudioPlay,
-  tentativasDownloadPlay, erroPermanenteDownloadPlay,
-  configDownloadPlay, resumirErroPlay,
+  tentativasDownloadPlay, erroPermanenteDownloadPlay, erroBotCheckPlay,
+  configDownloadPlay, resumirErroPlay, termosBuscaSoundCloud, normalizarBuscaPlay,
   extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
-  atualizarYtDlpSeVelho,
+  atualizarYtDlpSeVelho, garantirPotProvider, caminhosPotProvider, potProviderPronto,
 } from './play-rapido.js';
 import {
   PLAYERS_SANDRO, COMANDOS_PLAYERS_SANDRO, planoPlayer,
@@ -1362,8 +1362,12 @@ function registrarErroPlay(texto, rotulo = '') {
 // segredo no código nem no diagnóstico (só sim/não).
 function configYtPlay() {
   const cookiesLocal = path.join(__dirname, 'cookies.txt');
+  const pot = caminhosPotProvider(__dirname);
+  const potPronto = potProviderPronto(__dirname);
   return configDownloadPlay(process.env, {
     cookiesPadrao: fs.existsSync(cookiesLocal) ? cookiesLocal : null,
+    potScriptPadrao: potPronto ? pot.script : null,
+    pluginDirsPadrao: potPronto ? __dirname : null,
   });
 }
 // yt-dlp velho no host = #play acha a música mas o download morre.
@@ -1375,6 +1379,17 @@ const PROMESSA_ATUALIZAR_YTDLP = atualizarYtDlpSeVelho(__dirname)
   .then((r) => {
     if (r.acao === 'atualizar' || r.acao === 'baixar') console.log(`🎧 yt-dlp ${r.acao === 'baixar' ? 'baixado' : 'atualizado'}: ${r.versao}`);
     else if (r.acao === 'falhou') console.error('🎧 Atualizar yt-dlp falhou, mantendo o atual:', r.erro);
+    return r;
+  })
+  .catch(() => null);
+// Sem cookies e sem PO token, o IP do host cai no bot-check do
+// YouTube em todos os clientes e o #play morre (real 2026-12-28).
+// O provider bgutil se instala sozinho no boot (fora do Git);
+// o play espera ele antes de baixar do YouTube, com teto.
+const PROMESSA_POT_PROVIDER = garantirPotProvider(__dirname)
+  .then((r) => {
+    if (r.acao === 'instalado') console.log(`🎧 PO token provider instalado: ${r.versao}`);
+    else if (r.acao === 'falhou') console.error('🎧 Instalar PO token provider falhou:', r.erro);
     return r;
   })
   .catch(() => null);
@@ -1418,6 +1433,13 @@ const musicasBaixandoPlay = new Set();
 // isso, a busca voltava vazia/bloqueada, o card saía sem canal/link
 // e o clique caía em "não achei essa música" mesmo ela existindo.
 async function buscarCandidatosPlay(fonte, comExtras = false) {
+  // scsearch com "(Áudio Official)" no termo volta vazio: limpa
+  // os genéricos antes de buscar no SoundCloud.
+  if (String(fonte).startsWith('scsearch')) {
+    const m = String(fonte).match(/^(scsearch\d*:)(.*)$/);
+    const limpo = m ? normalizarBuscaPlay(m[2]) : '';
+    if (limpo) fonte = m[1] + limpo;
+  }
   const chaveBusca = String(fonte).toLowerCase().trim();
   const buscaCacheada = cacheBuscaPlay.get(chaveBusca);
   if (buscaCacheada && Date.now() - buscaCacheada.quando < 10 * 60000) return buscaCacheada.candidatos;
@@ -31073,6 +31095,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           PROMESSA_ATUALIZAR_YTDLP,
           new Promise((resolve) => { const t = setTimeout(resolve, 20000); t.unref?.(); }),
         ]).catch(() => {});
+        // Idem pro PO token provider: primeira música depois do
+        // #atualizar espera a instalação (teto 90s); pronto ou
+        // falhou, resolve na hora nas próximas.
+        await Promise.race([
+          PROMESSA_POT_PROVIDER,
+          new Promise((resolve) => { const t = setTimeout(resolve, 90000); t.unref?.(); }),
+        ]).catch(() => {});
         try {
           await execFileAsync('yt-dlp', ['--version'], { timeout: 5000 });
         } catch {
@@ -31130,6 +31159,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         };
         try {
           try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
+          let playBotCheck = false;
           const baixarMusica = async (fonte, ehSoundCloud) => {
             const comum = argsComunsPlayRapido({ tipo: formatoPlay, aria2: await temAria2Play() });
             const saida = ['--write-info-json', '-o', `${base}.%(ext)s`, fonte];
@@ -31182,6 +31212,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const baseArgsYt = [...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s'];
             const tentativasYt = tentativasDownloadPlay({ tipo: formatoPlay, soundcloud: ehSoundCloud, config: configYtPlay() });
             let erroYtFinal = null;
+            let botChecksYt = 0;
             for (let iYt = 0; iYt < tentativasYt.length; iYt++) {
               if (prazoPlay - Date.now() < 15000) break;
               const tentativaYt = tentativasYt[iYt];
@@ -31203,21 +31234,33 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 }
                 registrarErroPlay(detalheYt, tentativaYt.rotulo);
                 if (erroPermanenteDownloadPlay(detalheYt)) break;
+                // Bot-check é do IP do host: 2 confirmações e cai
+                // pras outras fontes, sem queimar a escada inteira
+                // (real: 3 min de "preparando" até desistir).
+                if (!ehSoundCloud && erroBotCheckPlay(detalheYt)) {
+                  botChecksYt += 1;
+                  playBotCheck = true;
+                  if (botChecksYt >= 2) break;
+                }
                 console.error('Play download falhou em', tentativaYt.rotulo, '- tentando próxima:', ULTIMO_ERRO_PLAY.resumo);
               }
             }
             if (erroYtFinal) throw erroYtFinal;
             if (!achaArquivo()) throw new Error('yt-dlp não gerou arquivo');
           };
-          // Audius (opcional, PLAY_AUDIUS=1): só uploads de usuários, então
-          // pode vir versão de outra pessoa. Por isso fica desligado por padrão.
+          // Audius: última fonte de áudio (PLAY_AUDIUS=0 desliga).
+          // Só uploads de usuários, mas o ranking estrito barra
+          // versão de outra pessoa com título diferente.
           const baixarAudius = async () => {
+            const termoAudius = ehLink
+              ? (pendentePlay?.buscaOriginal || pendentePlay?.titulo || tituloPendentePlay || busca)
+              : busca;
             const api = 'https://discoveryprovider.audius.co/v1/tracks/search?query='
-              + encodeURIComponent(busca) + '&app_name=SantsBot';
+              + encodeURIComponent(termoAudius) + '&app_name=SantsBot';
             const res = await fetch(api, { signal: AbortSignal.timeout(20000) });
             if (!res.ok) throw new Error('Audius ' + res.status);
             const dados = await res.json();
-            const faixas = rankearCandidatos(busca, (dados.data || []).map((t) => ({
+            const faixas = rankearCandidatos(termoAudius, (dados.data || []).map((t) => ({
               titulo: t.title, canal: t.user?.name, duracao: t.duration, id: t.id,
               thumb: t.artwork?.['480x480'] || t.artwork?.['150x150'] || null,
             })));
@@ -31272,6 +31315,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // baixar o link direto falhar de verdade.
           const termoFallbackPlay = pendentePlay?.titulo || tituloPendentePlay;
           const buscaOriginalPlay = pendentePlay?.buscaOriginal || null;
+          // SoundCloud com termo LIMPO: título do card com
+          // "(Áudio Official)" volta vazio no scsearch (provado).
+          // Audius entra por padrão como última fonte de áudio
+          // (ranking estrito continua barrando versão errada);
+          // PLAY_AUDIUS=0 desliga.
+          const audiusPlay = formatoPlay !== 'video' && process.env.PLAY_AUDIUS !== '0'
+            ? [['audius', '']] : [];
           const tentativas = ehLink
             ? [
               ['link', busca],
@@ -31282,18 +31332,23 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   // versão que falhou; o pedido cru acha a outra.
                   ...(buscaOriginalPlay && buscaOriginalPlay !== termoFallbackPlay
                     ? [['ytsearch', buscaOriginalPlay]] : []),
-                  ['scsearch', termoFallbackPlay],
+                  ...termosBuscaSoundCloud(termoFallbackPlay, buscaOriginalPlay)
+                    .map((t) => ['scsearch', t]),
+                  ...audiusPlay,
                 ]
-                : []),
+                : audiusPlay),
             ]
             : [
               ['ytsearch', busca],
-              ['scsearch', busca],
-              ...(process.env.PLAY_AUDIUS === '1' ? [['audius', '']] : []),
+              ...termosBuscaSoundCloud(busca).map((t) => ['scsearch', t]),
+              ...audiusPlay,
             ];
           let ultimoErro = null;
           for (const [fonte, termo] of tentativas) {
             if (prazoPlay - Date.now() < 15000) { ultimoErro = new Error('timeout yt-dlp (prazo total do play)'); break; }
+            // Bot-check confirmado: ytsearch é o mesmo IP bloqueado,
+            // pula direto pro SoundCloud/Audius.
+            if (playBotCheck && fonte === 'ytsearch') continue;
             try {
               if (fonte === 'audius') await baixarAudius();
               else if (fonte === 'link') { urlsTentadasPlay.add(termo); await baixarMusica(termo, false); }

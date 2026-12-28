@@ -239,12 +239,16 @@ export function textoProgressoPlay(formato, pct, fase = 'baixando') {
  * Token manual colado não entra: em 2026 o GVS é vinculado ao
  * vídeo, provider é o caminho mantido pelo yt-dlp.
  */
-export function configDownloadPlay(env = {}, { cookiesPadrao = null } = {}) {
+export function configDownloadPlay(env = {}, { cookiesPadrao = null, potScriptPadrao = null, pluginDirsPadrao = null } = {}) {
   const cookies = env.YTDLP_COOKIES_FILE || env.YOUTUBE_COOKIES_FILE || cookiesPadrao || null;
   const potUrl = String(env.YTDLP_POT_PROVIDER_URL || env.YOUTUBE_POT_PROVIDER_URL || '').trim();
-  const potScript = String(env.YTDLP_POT_SCRIPT_PATH || '').trim();
+  const potScript = String(env.YTDLP_POT_SCRIPT_PATH || '').trim() || potScriptPadrao || '';
   const proxy = String(env.YTDLP_PROXY || '').trim();
   const argsCookies = cookies ? ['--cookies', String(cookies)] : [];
+  // Plugin bgutil mora em <bot>/plugins/yt_dlp_plugins; o yt-dlp
+  // standalone só enxerga com --plugin-dirs apontando pra base
+  // (a pasta que CONTÉM plugins/), provado no binário 2026.12.12.
+  const argsPlugin = pluginDirsPadrao && potScript ? ['--plugin-dirs', String(pluginDirsPadrao)] : [];
   const argsPot = [];
   if (/^https?:\/\/[^\s]+$/i.test(potUrl)) {
     argsPot.push('--extractor-args', `youtubepot-bgutilhttp:base_url=${potUrl.replace(/\/+$/, '')}`);
@@ -254,13 +258,13 @@ export function configDownloadPlay(env = {}, { cookiesPadrao = null } = {}) {
   }
   const argsProxy = proxy ? ['--proxy', proxy] : [];
   return {
-    args: [...argsCookies, ...argsPot, ...argsProxy],
+    args: [...argsCookies, ...argsPlugin, ...argsPot, ...argsProxy],
     // --no-cookies explicito: o wrapper do start.sh injeta
     // --cookies cookies.txt ANTES dos argumentos do play, entao
     // tentativa "sem cookies" sem esta flag rodava COM os cookies
     // do host (velhos, eles envenenam a escada inteira). O yt-dlp
     // obedece a ultima flag: --no-cookies depois vence o wrapper.
-    argsSemCookies: ['--no-cookies', ...argsPot, ...argsProxy],
+    argsSemCookies: ['--no-cookies', ...argsPlugin, ...argsPot, ...argsProxy],
     temCookies: Boolean(cookies),
     temPot: argsPot.length > 0,
     temProxy: Boolean(proxy),
@@ -296,11 +300,17 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
       { rotulo: 'video-android-vr', formato: ['-f', 'b[height<=720]/b'], extra: cliente('android_vr') },
     ];
   }
+  // Com PO token provider, mweb sobe pra segunda tentativa: é o
+  // cliente que o token destrava quando o IP do host cai no
+  // bot-check ("Sign in to confirm you're not a bot" em todos os
+  // outros, diagnóstico real de 2026-12-28 sem cookies/provider).
+  const mweb = { rotulo: cfg.temPot ? 'audio-mweb-pot' : 'audio-mweb', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.args) };
   return [
     { rotulo: 'audio-padrao', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...cfg.args] },
+    ...(cfg.temPot ? [mweb] : []),
     { rotulo: 'audio-padrao-sem-cookies', formato: ['-f', 'ba/b'], extra: [...js, '--no-cookies', ...cfg.argsSemCookies] },
     { rotulo: 'audio-tv-samsung-visionos', formato: ['-f', 'ba/b'], extra: cliente('tv_samsung,visionos') },
-    { rotulo: 'audio-mweb', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.args) },
+    ...(cfg.temPot ? [] : [mweb]),
     { rotulo: 'audio-tv-downgraded-web', formato: ['-f', 'ba/b'], extra: cliente('tv_downgraded,web', cfg.args) },
     { rotulo: 'audio-android-vr', formato: ['-f', 'ba/b'], extra: cliente('android_vr') },
     { rotulo: 'audio-mp3-padrao', formato: ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '5'], extra: [...js, ...cfg.args] },
@@ -362,6 +372,31 @@ export function resumirErroPlay(texto, rotulo = '') {
 export function erroPermanenteDownloadPlay(texto) {
   return /private video|this video is unavailable|video unavailable|removed by the uploader|copyright claim|account associated with this video has been terminated|this video has been removed|video has been removed|no longer available because/i
     .test(String(texto || ''));
+}
+
+/**
+ * Bot-check do YouTube ("Sign in to confirm you're not a bot"):
+ * é reputação do IP do host, não do cliente — repetir a escada
+ * inteira só queima o prazo do play (real: clique 10:48, erro
+ * final 10:51). Duas confirmações bastam pra cair pras outras
+ * fontes (SoundCloud/Audius) rápido.
+ */
+export function erroBotCheckPlay(texto) {
+  return /sign in to confirm|confirm you.?re not a bot/i.test(String(texto || ''));
+}
+
+/**
+ * Termos pro scsearch: o título do card ("MC Kevin - Me Desculpa
+ * (Áudio Official)") volta VAZIO no SoundCloud — "audio official"
+ * mata a busca (provado: com o termo limpo acha "Me Desculpa |
+ * Mc Kevin" em primeiro). Limpa genéricos e tenta também a busca
+ * original do usuário.
+ */
+export function termosBuscaSoundCloud(termo, original = null) {
+  const limpos = [termo, original]
+    .map((t) => normalizarBuscaPlay(t))
+    .filter((t) => t && t.split(' ').length >= 2);
+  return [...new Set(limpos)];
 }
 
 /** Estimativa pra benchmark: 112k Opus vs 128k M4A/MP3. */
@@ -431,5 +466,103 @@ export async function atualizarYtDlpSeVelho(dir, {
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch {}
     return { acao: 'falhou', erro: String(e?.message || e).slice(0, 180) };
+  }
+}
+
+// Provider de PO token (bgutil) auto-instalado no host: sem ele e
+// sem cookies, IP de datacenter cai no bot-check em TODOS os
+// clientes e o #play morre mesmo com yt-dlp novo (diagnóstico
+// real 2026-12-28: yt-dlp 2026.12.12, cookies não, PO não,
+// "Sign in to confirm you're not a bot" na escada inteira).
+// Versão fixada igual à testada; plugin .py + server compilado
+// moram fora do Git (.pot-provider/ e plugins/ no .gitignore).
+const VERSAO_POT_PROVIDER = '2.0.2';
+const INTERVALO_TENTATIVA_POT_MS = 6 * 60 * 60 * 1000;
+
+export function caminhosPotProvider(dir) {
+  return {
+    script: path.join(dir, '.pot-provider', 'server', 'build', 'generate_once.js'),
+    plugin: path.join(dir, 'plugins', 'yt_dlp_plugins', 'extractor', 'getpot_bgutil_script.py'),
+    marcador: path.join(dir, '.pot-provider', 'pronto.json'),
+  };
+}
+
+export function potProviderPronto(dir) {
+  const c = caminhosPotProvider(dir);
+  try {
+    if (!fs.existsSync(c.script) || !fs.existsSync(c.plugin)) return false;
+    return JSON.parse(fs.readFileSync(c.marcador, 'utf8'))?.versao === VERSAO_POT_PROVIDER;
+  } catch { return false; }
+}
+
+/**
+ * Instala o provider se faltar (só no layout do host, com
+ * yt-dlp-bin/wrapper do lado do bot; Termux/pip não mexe).
+ * Baixa fonte oficial da tag fixada, npm install + tsc numa pasta
+ * temporária e só promove quando generate_once.js existe.
+ * Falha mantém o play como estava e só tenta de novo em 6h.
+ * Nunca toca em sessão/auth/dados.
+ */
+export async function garantirPotProvider(dir, {
+  fetchImpl = fetch, execFileImpl = execFile, agora = Date.now(), plataforma = process.platform,
+} = {}) {
+  if (potProviderPronto(dir)) return { acao: 'pronto' };
+  if (plataforma !== 'linux') return { acao: 'manter' };
+  if (!fs.existsSync(path.join(dir, 'yt-dlp-bin')) && !fs.existsSync(path.join(dir, 'yt-dlp'))) {
+    return { acao: 'manter' };
+  }
+  const check = path.join(dir, '.pot-provider-check');
+  try {
+    if (agora - fs.statSync(check).mtimeMs < INTERVALO_TENTATIVA_POT_MS) return { acao: 'aguardar' };
+  } catch {}
+  try { fs.writeFileSync(check, ''); } catch {}
+  const rodar = (cmd, args, opts = {}) => new Promise((resolve, reject) => {
+    execFileImpl(cmd, args, { timeout: 300000, maxBuffer: 8 * 1024 * 1024, ...opts },
+      (erro, stdout, stderr) => (erro
+        ? reject(new Error(String(stderr || erro.message || erro).split('\n').filter(Boolean).slice(-1)[0] || 'falhou'))
+        : resolve(String(stdout || ''))));
+  });
+  const tmp = path.join(dir, `.pot-provider-tmp-${process.pid}`);
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.mkdirSync(tmp, { recursive: true });
+    const tarball = path.join(tmp, 'fonte.tgz');
+    const res = await fetchImpl(
+      `https://codeload.github.com/Brainicism/bgutil-ytdlp-pot-provider/tar.gz/refs/tags/${VERSAO_POT_PROVIDER}`,
+      { signal: AbortSignal.timeout(120000) },
+    );
+    if (!res.ok || !res.body) throw new Error(`fonte HTTP ${res.status}`);
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tarball));
+    await rodar('tar', ['xzf', tarball, '-C', tmp, '--strip-components=1'], { timeout: 60000 });
+    const serverTmp = path.join(tmp, 'server');
+    if (!fs.existsSync(path.join(serverTmp, 'package.json'))) throw new Error('fonte sem server/package.json');
+    // Instalação completa (devDeps trazem typescript/@types pro
+    // tsc; --omit=dev com pacotes extras não cria o .bin/tsc).
+    await rodar('npm', ['install', '--no-audit', '--no-fund'], { cwd: serverTmp });
+    await rodar(path.join(serverTmp, 'node_modules', '.bin', 'tsc'), [], { cwd: serverTmp, timeout: 180000 });
+    if (!fs.existsSync(path.join(serverTmp, 'build', 'generate_once.js'))) throw new Error('build sem generate_once.js');
+    // Plugin: os 3 .py oficiais da mesma tag, direto no layout
+    // que o --plugin-dirs enxerga (<bot>/plugins/yt_dlp_plugins).
+    const dirPlugin = path.join(dir, 'plugins', 'yt_dlp_plugins', 'extractor');
+    fs.mkdirSync(dirPlugin, { recursive: true });
+    for (const nome of ['getpot_bgutil.py', 'getpot_bgutil_http.py', 'getpot_bgutil_script.py']) {
+      const r = await fetchImpl(
+        `https://raw.githubusercontent.com/Brainicism/bgutil-ytdlp-pot-provider/${VERSAO_POT_PROVIDER}/plugin/yt_dlp_plugins/extractor/${nome}`,
+        { signal: AbortSignal.timeout(60000) },
+      );
+      if (!r.ok) throw new Error(`plugin ${nome} HTTP ${r.status}`);
+      fs.writeFileSync(path.join(dirPlugin, nome), Buffer.from(await r.arrayBuffer()));
+    }
+    const destino = path.join(dir, '.pot-provider');
+    fs.rmSync(destino, { recursive: true, force: true });
+    fs.mkdirSync(destino, { recursive: true });
+    fs.renameSync(serverTmp, path.join(destino, 'server'));
+    fs.writeFileSync(path.join(destino, 'pronto.json'),
+      JSON.stringify({ versao: VERSAO_POT_PROVIDER, quando: agora }));
+    return { acao: 'instalado', versao: VERSAO_POT_PROVIDER };
+  } catch (e) {
+    return { acao: 'falhou', erro: String(e?.message || e).slice(0, 180) };
+  } finally {
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
   }
 }

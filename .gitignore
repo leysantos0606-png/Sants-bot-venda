@@ -46,3 +46,7 @@ node_modules/
 yt-dlp
 yt-dlp-bin
 .yt-dlp-update-check
+.pot-provider/
+.pot-provider-check
+.pot-provider-tmp-*/
+plugins/

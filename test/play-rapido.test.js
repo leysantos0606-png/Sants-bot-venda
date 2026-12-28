@@ -10,6 +10,8 @@ import {
   configDownloadPlay, resumirErroPlay, classificarErroPlay,
   deveEditarProgressoPlay, textoProgressoPlay, tamanhoEstimadoAudio,
   decisaoAtualizarYtDlp, atualizarYtDlpSeVelho,
+  erroBotCheckPlay, termosBuscaSoundCloud,
+  garantirPotProvider, potProviderPronto, caminhosPotProvider,
 } from '../play-rapido.js';
 
 function dirTmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'sants-play-')); }
@@ -121,7 +123,10 @@ test('config do host: cookies/provider/proxy por ambiente, sem vazar', () => {
   assert.match(cfg.argsSemCookies.join(' '), /--no-cookies/);
   const audio = tentativasDownloadPlay({ config: cfg });
   assert.match(audio[0].extra.join(' '), /--cookies \/host\/cookies\.txt/);
-  assert.match(audio[1].extra.join(' '), /--no-cookies/);
+  // Com provider, mweb+PO é a segunda tentativa.
+  assert.equal(audio[1].rotulo, 'audio-mweb-pot');
+  assert.match(audio[1].extra.join(' '), /player_client=mweb/);
+  assert.match(audio[2].extra.join(' '), /--no-cookies/);
   for (const rotulo of ['audio-tv-samsung-visionos', 'audio-android-vr']) {
     const tentativa = audio.find((t) => t.rotulo === rotulo);
     assert.match(tentativa.extra.join(' '), /--no-cookies/, rotulo);
@@ -197,4 +202,63 @@ test('atualizar yt-dlp: troca só binário válido, falha mantém o atual', asyn
   const r4 = await atualizarYtDlpSeVelho(dirTermux, { fetchImpl: fetchOk, execFileImpl: execOk });
   assert.equal(r4.acao, 'manter');
   assert.equal(fs.existsSync(path.join(dirTermux, 'yt-dlp-bin')), false);
+});
+
+test('bot-check detectado e termo SoundCloud limpo', () => {
+  assert.equal(erroBotCheckPlay("ERROR: [youtube] Y967H44y754: Sign in to confirm you're not a bot"), true);
+  assert.equal(erroBotCheckPlay('ERROR: HTTP Error 403: Forbidden'), false);
+  // Título do card com "(Áudio Official)" volta vazio no scsearch.
+  assert.deepEqual(
+    termosBuscaSoundCloud('MC Kevin - Me Desculpa (Áudio Official)', 'me desculpa mc kevin'),
+    ['mc kevin me desculpa', 'me desculpa mc kevin'],
+  );
+  assert.deepEqual(termosBuscaSoundCloud('MC Kevin - Me Desculpa (Áudio Official)'), ['mc kevin me desculpa']);
+});
+
+test('config com provider instalado: plugin-dirs + script', () => {
+  const cfg = configDownloadPlay({}, {
+    potScriptPadrao: '/bot/.pot-provider/server/build/generate_once.js',
+    pluginDirsPadrao: '/bot',
+  });
+  assert.equal(cfg.temPot, true);
+  assert.match(cfg.args.join(' '), /--plugin-dirs \/bot/);
+  assert.match(cfg.args.join(' '), /youtubepot-bgutilscript:script_path=\/bot\/\.pot-provider/);
+  assert.match(cfg.argsSemCookies.join(' '), /--no-cookies .*--plugin-dirs \/bot/);
+  const audio = tentativasDownloadPlay({ config: cfg });
+  assert.equal(audio[1].rotulo, 'audio-mweb-pot');
+});
+
+test('provider PO: pronto não reinstala, Termux não mexe, falha espera 6h', async () => {
+  const dir = dirTmp();
+  fs.writeFileSync(path.join(dir, 'yt-dlp-bin'), 'bin');
+  const c = caminhosPotProvider(dir);
+  fs.mkdirSync(path.dirname(c.script), { recursive: true });
+  fs.mkdirSync(path.dirname(c.plugin), { recursive: true });
+  fs.writeFileSync(c.script, '// generate_once');
+  fs.writeFileSync(c.plugin, '# plugin');
+  fs.writeFileSync(c.marcador, JSON.stringify({ versao: '2.0.2' }));
+  assert.equal(potProviderPronto(dir), true);
+  let chamou = false;
+  const r = await garantirPotProvider(dir, {
+    fetchImpl: async () => { chamou = true; throw new Error('não devia'); },
+  });
+  assert.equal(r.acao, 'pronto');
+  assert.equal(chamou, false);
+  // Sem binário/wrapper (Termux/pip): não instala nada.
+  const dirTermux = dirTmp();
+  const r2 = await garantirPotProvider(dirTermux, {
+    fetchImpl: async () => { throw new Error('não devia'); },
+  });
+  assert.equal(r2.acao, 'manter');
+  // Falha de rede: registra e não repete na hora.
+  const dirFalha = dirTmp();
+  fs.writeFileSync(path.join(dirFalha, 'yt-dlp-bin'), 'bin');
+  const r3 = await garantirPotProvider(dirFalha, {
+    fetchImpl: async () => { throw new Error('rede caiu'); },
+  });
+  assert.equal(r3.acao, 'falhou');
+  const r4 = await garantirPotProvider(dirFalha, {
+    fetchImpl: async () => { throw new Error('não devia repetir'); },
+  });
+  assert.equal(r4.acao, 'aguardar');
 });
