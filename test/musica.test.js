@@ -88,6 +88,21 @@ test('fixture print: Bailão 794 mil ganha do Baile 32 mil no mesmo canal oficia
   assert.match(exato[0].titulo, /BAILE DO MT 5\.0/);
 });
 
+test('fixture print 28/12: título com lista de artistas (·) acha a música certa', () => {
+  const busca = 'Bloquinho Sem Sentimento 3.0 · Bibi Perigosa · Helder frank · Samuel castro';
+  const candidatos = [
+    cand('Bloquinho Sem Sentimento 3.0', 'Bibi Perigosa - Topic', 50_000, 150),
+    cand('Bloquinho Sem Sentimento 2.0', 'Bibi Perigosa - Topic', 900_000, 150),
+    cand('Sem Sentimento', 'Outro Artista', 5_000_000, 180),
+  ];
+  const r = rankearCandidatos(busca, candidatos);
+  assert.ok(r.length >= 1, 'não pode rejeitar a música certa');
+  assert.match(r[0].titulo, /3\.0/);
+  assert.match(r[0].canal, /Bibi Perigosa/);
+  // Busca expandida inclui o núcleo sem a lista de artistas.
+  assert.ok(expandirBuscas(busca).includes('Bloquinho Sem Sentimento 3.0'));
+});
+
 test('expandirBuscas tira termo genérico de set e mantém original', () => {
   assert.deepEqual(expandirBuscas('mt vitorinha bloquinho'),
     ['mt vitorinha bloquinho', 'mt vitorinha']);

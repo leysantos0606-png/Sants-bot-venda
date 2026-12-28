@@ -61,16 +61,25 @@ const TERMOS_GENERICOS_BUSCA = new Set(['bloquinho', 'tudo', 'limpo', 'atualizad
 export function expandirBuscas(busca) {
   const original = String(busca || '').trim();
   if (!original || /^https?:\/\//i.test(original)) return original ? [original] : [];
-  const semGenericos = tokens(original).filter((t) => !TERMOS_GENERICOS_BUSCA.has(t)).join(' ');
   const variantes = [original];
+  // Título colado do YouTube Music/Topic vem "Música · Artista · feat":
+  // buscar só o núcleo (antes do primeiro ·) traz a música certa pra
+  // lista; a busca inteira com a lista de artistas volta vazia/errada.
+  const nucleo = original.split(/[·•]/)[0].trim();
+  if (nucleo && nucleo !== original && tokens(nucleo).length >= 2) variantes.push(nucleo);
+  const semGenericos = tokens(original).filter((t) => !TERMOS_GENERICOS_BUSCA.has(t)).join(' ');
   if (semGenericos && semGenericos !== normalizar(original).trim()
-    && semGenericos.split(' ').length >= 2) variantes.push(semGenericos);
+    && semGenericos.split(' ').length >= 2 && !variantes.includes(semGenericos)) {
+    variantes.push(semGenericos);
+  }
   return variantes;
 }
 
 export function palavrasDaBusca(busca) {
   const todas = tokens(busca);
-  const sig = todas.filter((p) => p.length > 1 && !PALAVRAS_EXTRA.has(p));
+  // Número solto conta: "3.0" x "2.0" é outra versão da música, e
+  // descartar o dígito fazia a versão errada ganhar só por views.
+  const sig = todas.filter((p) => (p.length > 1 || /^\d+$/.test(p)) && !PALAVRAS_EXTRA.has(p));
   return sig.length ? sig : todas;
 }
 
@@ -99,9 +108,18 @@ function temTag(titTokens, tag) {
  * por 10 (ver TAGS_AO_VIVO).
  */
 export function rankearCandidatos(busca, candidatos) {
-  const palavras = palavrasDaBusca(busca);
+  // Título colado com lista de artistas ("Bloquinho Sem Sentimento 3.0
+  // · Bibi Perigosa · Helder frank · Samuel castro"): exigir TODOS os
+  // nomes no título+canal rejeitava a música certa ("não achei com o
+  // título certo" no print de 28/12) porque o vídeo oficial só tem o
+  // núcleo no título e o artista principal no canal. O núcleo antes
+  // do primeiro · é o exigido; os artistas depois contam como bônus
+  // (canal do artista sobe de faixa), não como barreira.
+  const nucleoBusca = String(busca || '').split(/[·•]/)[0];
+  const palavrasNucleo = palavrasDaBusca(nucleoBusca);
+  const palavras = palavrasNucleo.length >= 2 ? palavrasNucleo : palavrasDaBusca(busca);
   const pedidas = new Set(tokens(busca));
-  const buscaSet = new Set(palavras);
+  const buscaSet = new Set(palavrasDaBusca(busca));
   const resultado = [];
   for (const c of candidatos) {
     const titTokens = tokens(c.titulo);
