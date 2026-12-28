@@ -147,6 +147,10 @@ import {
   idYoutubePlay,
 } from './play-rapido.js';
 import {
+  salvarCookiesPlay, statusCookiesPlay, apagarCookiesPlay,
+  textoStatusCookies, TAMANHO_MAX_COOKIES,
+} from './cookies-play.js';
+import {
   PLAYERS_SANDRO, COMANDOS_PLAYERS_SANDRO, planoPlayer,
   svgAttp, svgEmojimix, extrairEmojis, EFEITOS_AUDIO_SANDRO, EFEITOS_VIDEO_SANDRO, COMANDOS_EFEITO_VIDEO,
   comandoBloqueadoGrupo, bloquearComandoGrupo, desbloquearComandoGrupo, listaBloqueadosGrupo,
@@ -1369,7 +1373,8 @@ function configYtPlay() {
   const pot = caminhosPotProvider(__dirname);
   const potPronto = potProviderPronto(__dirname);
   return configDownloadPlay(process.env, {
-    cookiesPadrao: fs.existsSync(cookiesLocal) ? cookiesLocal : null,
+    // Cookies vencido/invalido envenena a escada: so entra se validar.
+    cookiesPadrao: statusCookiesPlay(__dirname).valido ? cookiesLocal : null,
     potScriptPadrao: potPronto ? pot.script : null,
     pluginDirsPadrao: potPronto ? __dirname : null,
   });
@@ -18928,7 +18933,8 @@ function extrairTexto(msg) {
   // o texto escondido nesses formatos também passa pelos filtros.
   for (let i = 0; i < 4; i++) {
     const dentro = m.groupStatusMentionMessage?.message || m.statusMentionMessage?.message
-      || m.ephemeralMessage?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2?.message;
+      || m.ephemeralMessage?.message || m.viewOnceMessage?.message || m.viewOnceMessageV2?.message
+      || m.documentWithCaptionMessage?.message;
     if (!dentro) break;
     m = dentro;
   }
@@ -18937,6 +18943,7 @@ function extrairTexto(msg) {
     m.extendedTextMessage?.text ||
     m.imageMessage?.caption ||
     m.videoMessage?.caption ||
+    m.documentMessage?.caption ||
     ''
   ).trim();
 }
@@ -30600,12 +30607,80 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `👻 Prefixo: ${PREFIXO} | Bot: ${CONFIG.botDesligado ? 'desligada' : 'ligada'}`,
           `🎵 Músicas na fila: ${filaTotal}`,
           `🎧 Último clique play: ${ULTIMO_CLIQUE_PLAY.quando ? `${new Date(ULTIMO_CLIQUE_PLAY.quando).toLocaleTimeString('pt-BR')} formato=${ULTIMO_CLIQUE_PLAY.formato || '?'} pendente=${ULTIMO_CLIQUE_PLAY.pendente ? 'sim' : 'não'} (${ULTIMO_CLIQUE_PLAY.resultado})` : 'nenhum desde que liguei'} | pendente neste chat: ${(playPendente.get(chatId) || CONFIG.playPendente?.[chatId]) ? 'sim' : 'não'}`,
-          `🎧 Último erro play: ${ULTIMO_ERRO_PLAY.quando ? `${new Date(ULTIMO_ERRO_PLAY.quando).toLocaleTimeString('pt-BR')} ${ULTIMO_ERRO_PLAY.resumo}` : 'nenhum desde que liguei'} | cookies: ${configYtPlay().temCookies ? 'sim' : 'não'} | PO token provider: ${configYtPlay().temPot ? 'sim' : 'não'}`,
+          `🎧 Último erro play: ${ULTIMO_ERRO_PLAY.quando ? `${new Date(ULTIMO_ERRO_PLAY.quando).toLocaleTimeString('pt-BR')} ${ULTIMO_ERRO_PLAY.resumo}` : 'nenhum desde que liguei'} | cookies: ${textoStatusCookies(statusCookiesPlay(__dirname))} | PO token provider: ${configYtPlay().temPot ? 'sim' : 'não'}`,
           '', '🔍 *Jogos pendentes neste chat:*',
           pendentesDbg,
           '', '⚠️ *Últimos erros:*',
           ...(ULTIMOS_ERROS.length ? ULTIMOS_ERROS.slice(-5) : ['nenhum desde que liguei 🎉']),
         ].join('\n'));
+        return;
+      }
+
+      // #cookies — cookies do YouTube pro #play (só dono, só PV).
+      // Sem cookies o IP do host cai no bot-check e música que só
+      // existe no YouTube não baixa. O dono manda o cookies.txt como
+      // documento (legenda #cookies ou citando o documento); o
+      // conteúdo nunca é logado nem repetido, só o resumo.
+      if (comando === 'cookies') {
+        if (!souDono) { await responder('👻 Só meu mestre mexe nos cookies do play.'); return; }
+        if (ehGrupo(chatId)) { await responder('🍪 Cookies só no PV, mestre — nunca manda esse arquivo em grupo. 👻'); return; }
+        const acaoCookies = (args[0] || '').toLowerCase();
+        if (acaoCookies === 'status') {
+          await responder(`🍪 Cookies do play: ${textoStatusCookies(statusCookiesPlay(__dirname))}\nTrocar: manda o cookies.txt novo como documento com a legenda ${PREFIXO}cookies\nApagar: ${PREFIXO}cookies apagar`);
+          return;
+        }
+        if (['apagar', 'remover', 'limpar', 'deletar'].includes(acaoCookies)) {
+          await responder(apagarCookiesPlay(__dirname)
+            ? '🍪🗑️ Cookies apagados, mestre. O play volta a depender só do PO token.'
+            : '🍪 Não tinha cookies guardado, mestre.');
+          return;
+        }
+        // Documento na própria mensagem ou citado.
+        const desembrulharDoc = (m) => {
+          let atual = m || {};
+          for (let i = 0; i < 4; i++) {
+            const dentro = atual.ephemeralMessage?.message || atual.viewOnceMessage?.message
+              || atual.viewOnceMessageV2?.message || atual.documentWithCaptionMessage?.message
+              || atual.deviceSentMessage?.message;
+            if (!dentro) break;
+            atual = dentro;
+          }
+          return atual;
+        };
+        const propriaDoc = desembrulharDoc(msg.message);
+        const citadaDoc = desembrulharDoc(contextoDaMensagem(msg)?.quotedMessage);
+        const mensagemDoc = propriaDoc.documentMessage ? msg
+          : citadaDoc.documentMessage ? { key: msg.key, message: citadaDoc } : null;
+        const docCookies = propriaDoc.documentMessage || citadaDoc.documentMessage || null;
+        if (!mensagemDoc || !docCookies) {
+          await responder(`🍪 Manda o *cookies.txt* como documento aqui no PV com a legenda *${PREFIXO}cookies* (ou cita o documento com ${PREFIXO}cookies), mestre.\nStatus: ${PREFIXO}cookies status · Apagar: ${PREFIXO}cookies apagar\n⚠️ Usa conta Google descartável, nunca a principal, e nunca manda esse arquivo em grupo.`);
+          return;
+        }
+        const tamanhoDoc = Number(docCookies.fileLength?.toString?.() || docCookies.fileLength || 0);
+        if (tamanhoDoc > TAMANHO_MAX_COOKIES) {
+          await responder(`🍪 Esse arquivo é grande demais pra cookies.txt (máx ${Math.round(TAMANHO_MAX_COOKIES / 1024)} KB), mestre. Confere se exportou certo.`);
+          return;
+        }
+        let bufferCookies;
+        try {
+          bufferCookies = await downloadMediaMessage(mensagemDoc, 'buffer', {});
+        } catch {
+          await responder('🍪 Não consegui baixar o documento, mestre. Manda de novo aqui no PV.');
+          return;
+        }
+        let salvoCookies;
+        try {
+          salvoCookies = salvarCookiesPlay(__dirname, bufferCookies);
+        } catch (e) {
+          console.error('Salvar cookies do play falhou:', e?.message || e);
+          await responder('🍪 Deu erro guardando os cookies, mestre. Tenta de novo.');
+          return;
+        }
+        if (!salvoCookies.ok) {
+          await responder(`🍪 Não aceitei, mestre: ${salvoCookies.motivo}.\nExporta logado no YouTube (conta descartável) no formato Netscape/cookies.txt e manda de novo.`);
+          return;
+        }
+        await responder(`🍪✅ Cookies guardados, mestre! ${salvoCookies.total} cookies do YouTube/Google${salvoCookies.expiraEm ? `, valendo até ${new Date(salvoCookies.expiraEm).toLocaleDateString('pt-BR')}` : ''}.\nAgora pede a música de novo no ${PREFIXO}play — se ainda falhar, ${PREFIXO}diagnostico aqui no PV. 👻`);
         return;
       }
 
