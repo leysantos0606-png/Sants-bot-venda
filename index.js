@@ -24196,6 +24196,15 @@ async function iniciar() {
       // 2x rápido passava nas checagens antes do débito (criava moeda).
       // Chave canonica: prefere o JID de telefone entre os 4 campos, senao
       // a mesma pessoa caia em 2 filas (PN x LID) e o duplo comando passava.
+      // #diagnostico e leitura pura e NAO entra na fila do remetente:
+      // o download do #play roda dentro do processamento da mensagem
+      // (ate minutos), e o diagnostico do mesmo dono ficava atras dele
+      // em silencio — justamente o comando pra ver por que travou.
+      const textoLote = String(msgLote.message?.conversation || msgLote.message?.extendedTextMessage?.text || '').trim();
+      if (/^[#.!/]?diagn[oó]stico\b/i.test(textoLote)) {
+        processarMensagemSants(msgLote).catch((erroDiag) => console.error('Erro no diagnostico:', erroDiag?.message || erroDiag));
+        continue;
+      }
       const idsFila = [msgLote.key?.participantAlt, msgLote.key?.participant, msgLote.key?.remoteJidAlt, msgLote.key?.remoteJid].filter(Boolean).map(String);
       const chaveFila = idsFila.find((j) => j.endsWith('@s.whatsapp.net')) || idsFila[0] || 'sem-remetente';
       const filas = globalThis.__filasRemetente || (globalThis.__filasRemetente = new Map());
@@ -30521,13 +30530,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (!souDonoOuSub) { await responder('👻 Só meu mestre e a subdona podem ver o diagnóstico.'); return; }
         if (ehGrupo(chatId)) { await responder('🩺 Diagnóstico só no PV — ele mostra número/LID e jogos pendentes. 👻'); return; }
         const checar = async (cmd, argsCmd) => {
-          try { const { stdout } = await execFileAsync(cmd, argsCmd, { timeout: 15000 }); return String(stdout).split('\n')[0].slice(0, 60); }
+          try { const { stdout } = await execFileAsync(cmd, argsCmd, { timeout: 5000 }); return String(stdout).split('\n')[0].slice(0, 60); }
           catch { return null; }
         };
         const [yt, ff] = await Promise.all([checar('yt-dlp', ['--version']), checar('ffmpeg', ['-version'])]);
         let commit = null;
         try {
-          const r = await execFileAsync('git', ['rev-parse', '--short', 'HEAD'], { cwd: __dirname, timeout: 10000 });
+          const r = await execFileAsync('git', ['rev-parse', '--short', 'HEAD'], { cwd: __dirname, timeout: 5000 });
           commit = String(r.stdout).trim().slice(0, 20);
         } catch { commit = null; }
         const filaTotal = Object.values(CONFIG.filaMusica || {}).reduce((n, f) => n + (Array.isArray(f) ? f.length : 0), 0);
@@ -31058,10 +31067,11 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           console.error('Play cache falhou, baixando de novo:', eCachePlay?.message || eCachePlay);
         }
         // Se o boot está trocando um yt-dlp velho, espera ele
-        // terminar (teto de 90s) em vez de baixar com o velho.
+        // terminar (teto de 20s; passou disso, baixa com o atual em vez
+        // de ficar minutos em 'preparando' esperando a atualizacao).
         await Promise.race([
           PROMESSA_ATUALIZAR_YTDLP,
-          new Promise((resolve) => { const t = setTimeout(resolve, 90000); t.unref?.(); }),
+          new Promise((resolve) => { const t = setTimeout(resolve, 20000); t.unref?.(); }),
         ]).catch(() => {});
         try {
           await execFileAsync('yt-dlp', ['--version'], { timeout: 5000 });
@@ -31094,7 +31104,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // Prazo TOTAL do download (todas as fontes/candidatos/retries
         // somados): sem isso o pior caso passava de 20 min em silencio.
         if (formatoPlay === 'audio') musicasBaixandoPlay.add(chaveCachePlayAtual);
-        const prazoPlay = Date.now() + (formatoPlay === 'video' ? 420000 : 300000);
+        const prazoPlay = Date.now() + (formatoPlay === 'video' ? 300000 : 180000);
         const msgBaixando = msg.__msgBaixandoKey
           ? { key: msg.__msgBaixandoKey }
           : await responder(textoBaixandoPlay(formatoPlay)).catch(async (eBaixando) => {
@@ -31123,7 +31133,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const baixarMusica = async (fonte, ehSoundCloud) => {
             const comum = argsComunsPlayRapido({ tipo: formatoPlay, aria2: await temAria2Play() });
             const saida = ['--write-info-json', '-o', `${base}.%(ext)s`, fonte];
-            const opts = { timeout: formatoPlay === 'video' ? 120000 : 75000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
+            const opts = { timeout: formatoPlay === 'video' ? 90000 : 45000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
             const rodarYt = (argsYt, timeoutYt = opts.timeout) => new Promise((resolveYt, rejectYt) => {
               const restanteYt = prazoPlay - Date.now();
               if (restanteYt < 15000) { rejectYt(new Error('timeout yt-dlp (prazo total do play)')); return; }
