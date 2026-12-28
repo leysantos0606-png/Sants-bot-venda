@@ -189,6 +189,9 @@ import {
   interpretarRespostaListaNegra, decidirRespostaListaNegra,
 } from './lista-negra-pendente.js';
 import {
+  variantesTelefone, limparPessoaDasListas, ehExcecaoAntifake,
+} from './blacklist-limpeza.js';
+import {
   escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
   pedidoFigurinhaSants, salvarFigurinhaSants, sortearFigurinhaSants,
   deveConfirmarSalvamento, textoAcervoVazioSants, salvarFigSantsLigado, interpretarSalvarFig,
@@ -16781,13 +16784,16 @@ function aplicarBlacklistCompartilhada(numero, adicionar) {
   garantirSyncIrmaos();
   const pnJid = `${numero}@s.whatsapp.net`;
   if (adicionar && !CONFIG.blacklistCompartilhada.includes(numero)) CONFIG.blacklistCompartilhada.push(numero);
-  if (!adicionar) CONFIG.blacklistCompartilhada = CONFIG.blacklistCompartilhada.filter((n) => n !== numero);
+  if (!adicionar) {
+    // Tirar da lista compartilhada limpa também duplicadas (LID/telefone
+    // com ou sem o 9), mutes e advertências: senão a pessoa volta a ser
+    // expulsa ao entrar ou na próxima advertência, mesmo "removida".
+    limparPessoaDasListas(CONFIG, { ids: [pnJid], numero });
+  }
   for (const chatId of Object.keys(CONFIG.grupos || {})) {
     const grupo = configGrupo(chatId);
     if (adicionar) {
       if (!grupo.blacklist.includes(pnJid)) grupo.blacklist.push(pnJid);
-    } else {
-      grupo.blacklist = grupo.blacklist.filter((j) => String(j).split('@')[0].replace(/\D/g, '') !== numero);
     }
   }
 }
@@ -24025,9 +24031,12 @@ async function iniciar() {
           // Anti-fake: número de fora do Brasil (+55) que entra é expulso.
           // Sem número conhecido (só LID), não expulsa para não errar.
           const telefoneFake = jidTelefoneDoParticipante(p);
+          // Quem o admin tirou da blacklist neste grupo (#unblacklist)
+          // é exceção do anti-fake aqui: não expulsa de novo ao entrar.
           const ehFake = cfg.antifake && telefoneFake
             && !String(telefoneFake).split('@')[0].startsWith('55')
-            && !jids.some((j) => idsBot.includes(j));
+            && !jids.some((j) => idsBot.includes(j))
+            && !ehExcecaoAntifake(cfg, jids, numeroRealSync(...jids));
           if ((naBlacklist || ehFake) && !(await motivoProtegidoParticipante(sock, p))
             && !(await ehImuneGrupo(sock, id, jids, metaAdd))) {
             const jid = jidDoParticipante(p);
@@ -38086,18 +38095,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             ? `🚫 *Blacklist do grupo (${g.blacklist.length}):*\n${g.blacklist.map((id, i) => `${i + 1}. @${id.split('@')[0]}`).join('\n')}\n\nPra tirar: !unblacklist <número da lista> ou !unblacklist <telefone>`
             : '🚫 A blacklist deste grupo está vazia. 👻';
           // Variantes do mesmo telefone: com/sem DDI 55 e com/sem o 9.
-          const variantesTel = (digitos) => {
-            const vars = new Set([digitos]);
-            if (digitos.length >= 12 && digitos.startsWith('55')) vars.add(digitos.slice(2));
-            if (digitos.length === 10 || digitos.length === 11) vars.add(`55${digitos}`);
-            for (const v of [...vars]) {
-              if (v.length === 13 && v.startsWith('55') && v[4] === '9') vars.add(v.slice(0, 4) + v.slice(5));
-              if (v.length === 11 && v[2] === '9') vars.add(v.slice(0, 2) + v.slice(3));
-              if (v.length === 12 && v.startsWith('55')) vars.add(v.slice(0, 4) + '9' + v.slice(4));
-              if (v.length === 10) vars.add(v.slice(0, 2) + '9' + v.slice(2));
-            }
-            return vars;
-          };
+          const variantesTel = variantesTelefone;
           const acharNaBlacklist = async (digitos) => {
             const vars = variantesTel(digitos);
             for (const id of g.blacklist) {
@@ -38108,23 +38106,42 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             return null;
           };
+          // Remoção completa: tira a pessoa da blacklist de TODOS os
+          // grupos, da lista compartilhada com o Haru, das duplicadas
+          // (LID + telefone), dos mutes e zera as advertências. Antes
+          // saía só uma entrada deste grupo e ela continuava sendo
+          // expulsa ao entrar pela lista compartilhada/duplicada.
+          // Vale mesmo se ela não estiver na blacklist DESTE grupo.
           const removerDaBlacklist = async (id) => {
-            g.blacklist = g.blacklist.filter((x) => x !== id);
-            salvarConfig();
-            await sincronizarBlacklistLocal(sock, numeroRealSync(await pnDeJid(sock, id).catch(() => null), id), 'blacklist-remove').catch(() => {});
-            await responder(`✅ @${id.split('@')[0]} saiu da blacklist.`, { mentions: [id] });
-          };
-          // @pessoa marcada ou mensagem citada: resolve LID -> telefone
-          // pra casar com a entrada guardada, venha ela em LID ou PN.
-          const removerPorJid = async (jid) => {
-            const pn = await pnDeJid(sock, jid);
-            const achado = (g.blacklist.includes(jid) ? jid : null)
-              || await acharNaBlacklist((pn || jid).split('@')[0].replace(/[^0-9]/g, ''));
-            if (!achado) {
-              await responder(`🚫 @${jid.split('@')[0]} não está na blacklist deste grupo.`, { mentions: [jid] });
-              return;
+            const pn = await pnDeJid(sock, id).catch(() => null);
+            let lid = String(id).endsWith('@lid') ? id : null;
+            if (!lid && pn) {
+              lid = await sock.signalRepository?.lidMapping?.getLIDForPN?.(pn).catch(() => null);
             }
-            await removerDaBlacklist(achado);
+            const numero = numeroRealSync(pn, id);
+            const ids = [id, pn, lid].filter(Boolean);
+            const limpou = limparPessoaDasListas(CONFIG, { ids, numero });
+            // Neste grupo ela vira exceção do anti-fake: número
+            // estrangeiro liberado pelo admin não é expulso ao entrar.
+            if (!Array.isArray(g.antifakeExcecoes)) g.antifakeExcecoes = [];
+            const excecao = numero || id;
+            if (!g.antifakeExcecoes.includes(excecao)) g.antifakeExcecoes.push(excecao);
+            salvarConfig();
+            if (numero) {
+              await sincronizarBlacklistLocal(sock, numero, 'blacklist-remove').catch(() => {});
+              await definirAdvertenciaCompartilhada(sock, numero, 0).catch(() => {});
+            }
+            const rotulo = numero || id.split('@')[0];
+            const avisoSemNumero = !numero
+              ? `\n⚠️ Não consegui resolver o telefone desse LID, então a lista compartilhada com o Haru pode ainda ter o número dela. Se continuar expulsando, usa ${PREFIXO}unblacklist <telefone dela>.`
+              : '';
+            await responder(`✅ @${rotulo} saiu da blacklist de vez: tirei de todos os grupos e da lista compartilhada com o Haru (${limpou.blacklist + limpou.compartilhada} entrada(s)), zerei as advertências e liberei no anti-fake deste grupo. Pode entrar que eu não expulso. 👻${avisoSemNumero}`, { mentions: [pn || id] });
+          };
+          // @pessoa marcada ou mensagem citada: limpa mesmo se ela não
+          // estiver na blacklist deste grupo (pode estar só na
+          // compartilhada com o Haru, que também expulsa ao entrar).
+          const removerPorJid = async (jid) => {
+            await removerDaBlacklist(jid);
           };
           const argBl = partes.slice(1).join(' ').trim();
           const digitosBl = argBl.replace(/[^0-9]/g, '');
@@ -38149,11 +38166,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               return;
             }
             const achado = await acharNaBlacklist(digitosBl);
-            if (!achado) {
-              await responder(`🚫 Não achei ${digitosBl} na blacklist deste grupo.\n\n${textoListaBl()}`, { mentions: g.blacklist });
-              return;
-            }
-            await removerDaBlacklist(achado);
+            // Não estar na lista deste grupo não quer dizer liberada:
+            // pode estar só na compartilhada com o Haru. Limpa pelo
+            // telefone do mesmo jeito.
+            await removerDaBlacklist(achado || `${digitosBl}@s.whatsapp.net`);
             return;
           }
           const alvo = extrairAlvo(msg, partes);
