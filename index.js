@@ -143,6 +143,7 @@ import {
   tentativasDownloadPlay, erroPermanenteDownloadPlay,
   configDownloadPlay, resumirErroPlay,
   extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
+  atualizarYtDlpSeVelho,
 } from './play-rapido.js';
 import {
   PLAYERS_SANDRO, COMANDOS_PLAYERS_SANDRO, planoPlayer,
@@ -1365,6 +1366,18 @@ function configYtPlay() {
     cookiesPadrao: fs.existsSync(cookiesLocal) ? cookiesLocal : null,
   });
 }
+// yt-dlp velho no host = #play acha a música mas o download morre.
+// O #atualizar reinicia só o Node, então a checagem roda no boot:
+// binário com mais de 3 dias é trocado pelo mais novo (validado
+// antes, falha mantém o atual). O play espera esta promessa pra
+// não baixar com o binário velho bem na primeira música.
+const PROMESSA_ATUALIZAR_YTDLP = atualizarYtDlpSeVelho(__dirname)
+  .then((r) => {
+    if (r.acao === 'atualizar' || r.acao === 'baixar') console.log(`🎧 yt-dlp ${r.acao === 'baixar' ? 'baixado' : 'atualizado'}: ${r.versao}`);
+    else if (r.acao === 'falhou') console.error('🎧 Atualizar yt-dlp falhou, mantendo o atual:', r.erro);
+    return r;
+  })
+  .catch(() => null);
 function textoBaixandoPlay(formato) {
   return textoProgressoPlay(formato, 0);
 }
@@ -31044,6 +31057,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // normal (fallback), em vez de engolir o erro em silencio.
           console.error('Play cache falhou, baixando de novo:', eCachePlay?.message || eCachePlay);
         }
+        // Se o boot está trocando um yt-dlp velho, espera ele
+        // terminar (teto de 90s) em vez de baixar com o velho.
+        await Promise.race([
+          PROMESSA_ATUALIZAR_YTDLP,
+          new Promise((resolve) => { const t = setTimeout(resolve, 90000); t.unref?.(); }),
+        ]).catch(() => {});
         try {
           await execFileAsync('yt-dlp', ['--version'], { timeout: 5000 });
         } catch {

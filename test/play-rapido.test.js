@@ -9,6 +9,7 @@ import {
   tentativasDownloadPlay, erroPermanenteDownloadPlay,
   configDownloadPlay, resumirErroPlay, classificarErroPlay,
   deveEditarProgressoPlay, textoProgressoPlay, tamanhoEstimadoAudio,
+  decisaoAtualizarYtDlp, atualizarYtDlpSeVelho,
 } from '../play-rapido.js';
 
 function dirTmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'sants-play-')); }
@@ -150,4 +151,50 @@ test('erro permanente pula candidato; bloqueio/formato tenta de novo', () => {
   assert.equal(erroPermanenteDownloadPlay('ERROR: Requested format is not available'), false);
   assert.equal(erroPermanenteDownloadPlay('Sign in to confirm you are not a bot'), false);
   assert.equal(erroPermanenteDownloadPlay('timeout yt-dlp'), false);
+});
+
+test('yt-dlp velho no host: decisão de atualizar sem tocar no Termux', () => {
+  const dia = 24 * 60 * 60 * 1000;
+  assert.equal(decisaoAtualizarYtDlp({ binExiste: true, wrapperExiste: true, idadeBinMs: 10 * dia, idadeCheckMs: null }), 'atualizar');
+  assert.equal(decisaoAtualizarYtDlp({ binExiste: true, wrapperExiste: true, idadeBinMs: 10 * dia, idadeCheckMs: 60 * 1000 }), 'manter');
+  assert.equal(decisaoAtualizarYtDlp({ binExiste: true, wrapperExiste: true, idadeBinMs: dia, idadeCheckMs: null }), 'manter');
+  assert.equal(decisaoAtualizarYtDlp({ binExiste: false, wrapperExiste: true, idadeBinMs: null, idadeCheckMs: null }), 'baixar');
+  assert.equal(decisaoAtualizarYtDlp({ binExiste: false, wrapperExiste: false, idadeBinMs: null, idadeCheckMs: null }), 'manter');
+  assert.equal(decisaoAtualizarYtDlp({ binExiste: true, wrapperExiste: true, idadeBinMs: 10 * dia, idadeCheckMs: null, plataforma: 'android' }), 'manter');
+});
+
+test('atualizar yt-dlp: troca só binário válido, falha mantém o atual', async () => {
+  const dir = dirTmp();
+  const bin = path.join(dir, 'yt-dlp-bin');
+  fs.writeFileSync(path.join(dir, 'yt-dlp'), '#!/bin/sh\n');
+  fs.writeFileSync(bin, 'velho');
+  const dezDiasAtras = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+  fs.utimesSync(bin, dezDiasAtras, dezDiasAtras);
+  const fetchOk = async () => new Response('novo', { status: 200 });
+  const execOk = (arquivo, args, opts, cb) => cb(null, '2026.12.12\n');
+  const r = await atualizarYtDlpSeVelho(dir, { fetchImpl: fetchOk, execFileImpl: execOk });
+  assert.equal(r.acao, 'atualizar');
+  assert.equal(r.versao, '2026.12.12');
+  assert.equal(fs.readFileSync(bin, 'utf8'), 'novo');
+  // Recém-trocado: não baixa de novo.
+  let chamou = false;
+  const r2 = await atualizarYtDlpSeVelho(dir, {
+    fetchImpl: async () => { chamou = true; return new Response('x'); }, execFileImpl: execOk,
+  });
+  assert.equal(r2.acao, 'manter');
+  assert.equal(chamou, false);
+  // Falha de rede com binário velho: mantém o atual, sem tmp sobrando.
+  fs.utimesSync(bin, dezDiasAtras, dezDiasAtras);
+  fs.unlinkSync(path.join(dir, '.yt-dlp-update-check'));
+  const r3 = await atualizarYtDlpSeVelho(dir, {
+    fetchImpl: async () => { throw new Error('rede caiu'); }, execFileImpl: execOk,
+  });
+  assert.equal(r3.acao, 'falhou');
+  assert.equal(fs.readFileSync(bin, 'utf8'), 'novo');
+  assert.equal(fs.existsSync(path.join(dir, 'yt-dlp-bin.tmp')), false);
+  // Sem binário e sem wrapper (Termux/pip): não baixa nada.
+  const dirTermux = dirTmp();
+  const r4 = await atualizarYtDlpSeVelho(dirTermux, { fetchImpl: fetchOk, execFileImpl: execOk });
+  assert.equal(r4.acao, 'manter');
+  assert.equal(fs.existsSync(path.join(dirTermux, 'yt-dlp-bin')), false);
 });

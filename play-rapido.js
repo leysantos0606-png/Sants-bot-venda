@@ -6,6 +6,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
 
 export function normalizarBuscaPlay(texto) {
   return String(texto || '')
@@ -364,4 +367,69 @@ export function erroPermanenteDownloadPlay(texto) {
 /** Estimativa pra benchmark: 112k Opus vs 128k M4A/MP3. */
 export function tamanhoEstimadoAudio(segundos, kbps) {
   return Math.round((Number(segundos) || 0) * (Number(kbps) || 0) * 1000 / 8);
+}
+
+const URL_YTDLP_LINUX = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux';
+const IDADE_MAX_YTDLP_MS = 3 * 24 * 60 * 60 * 1000;
+const INTERVALO_TENTATIVA_YTDLP_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * O #atualizar reinicia só o Node (o start.sh já rodando não
+ * reexecuta), então a atualização do yt-dlp também precisa morar
+ * no boot do bot — senão binário velho no host continua velho e
+ * o #play acha a música mas o download morre. Só age no layout
+ * do host (yt-dlp-bin e/ou wrapper yt-dlp do lado do bot); no
+ * Termux/pip não há binário local e nada é baixado.
+ */
+export function decisaoAtualizarYtDlp({ binExiste, wrapperExiste, idadeBinMs, idadeCheckMs, plataforma = 'linux' } = {}) {
+  if (plataforma !== 'linux') return 'manter';
+  if (!binExiste) return wrapperExiste ? 'baixar' : 'manter';
+  if (idadeBinMs > IDADE_MAX_YTDLP_MS
+    && (idadeCheckMs == null || idadeCheckMs > INTERVALO_TENTATIVA_YTDLP_MS)) return 'atualizar';
+  return 'manter';
+}
+
+/**
+ * Baixa o yt-dlp mais novo pra temporário, confere que roda
+ * (--version) e só então troca o binário (rename atômico). Qualquer
+ * falha mantém o binário atual e registra a tentativa pra não
+ * repetir a cada boot. Nunca toca em sessão/auth/dados.
+ */
+export async function atualizarYtDlpSeVelho(dir, {
+  fetchImpl = fetch, execFileImpl = execFile, agora = Date.now(), plataforma = process.platform,
+} = {}) {
+  const bin = path.join(dir, 'yt-dlp-bin');
+  const wrapper = path.join(dir, 'yt-dlp');
+  const check = path.join(dir, '.yt-dlp-update-check');
+  const idade = (arquivo) => {
+    try { return agora - fs.statSync(arquivo).mtimeMs; } catch { return null; }
+  };
+  const idadeBinMs = idade(bin);
+  const decisao = decisaoAtualizarYtDlp({
+    binExiste: idadeBinMs != null,
+    wrapperExiste: fs.existsSync(wrapper),
+    idadeBinMs,
+    idadeCheckMs: idade(check),
+    plataforma,
+  });
+  if (decisao === 'manter') return { acao: 'manter' };
+  try { fs.writeFileSync(check, ''); } catch {}
+  const tmp = path.join(dir, 'yt-dlp-bin.tmp');
+  try {
+    const res = await fetchImpl(URL_YTDLP_LINUX, { signal: AbortSignal.timeout(120000) });
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tmp));
+    fs.chmodSync(tmp, 0o755);
+    const versao = await new Promise((resolve, reject) => {
+      execFileImpl(tmp, ['--version'], { timeout: 30000 }, (erro, stdout) => {
+        if (erro) reject(erro);
+        else resolve(String(stdout).trim().split('\n')[0]);
+      });
+    });
+    fs.renameSync(tmp, bin);
+    return { acao: decisao, versao };
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch {}
+    return { acao: 'falhou', erro: String(e?.message || e).slice(0, 180) };
+  }
 }
