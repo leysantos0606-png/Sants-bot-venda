@@ -317,6 +317,19 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
   ];
 }
 
+/**
+ * Texto de um erro qualquer do play (stderr + message) sem quebrar
+ * se o erro for null/undefined/string. Real 28/12: reserva com
+ * candidato já tentado lançava null e o catch lia e.stderr —
+ * "Cannot read properties of null (reading 'stderr')" mascarava a
+ * causa (bot-check/DRM) e impedia a próxima fonte (Audius).
+ */
+export function textoErroPlay(e) {
+  if (!e) return '';
+  if (typeof e === 'string') return e;
+  return `${e.stderr || ''} ${e.message || ''}`.trim() || String(e);
+}
+
 /** Classe curta do erro do play, pra diagnóstico sem despejar log. */
 export function classificarErroPlay(texto) {
   const s = String(texto || '');

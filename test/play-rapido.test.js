@@ -7,7 +7,7 @@ import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, extrairProgressoPlay,
   tentativasDownloadPlay, erroPermanenteDownloadPlay,
-  configDownloadPlay, resumirErroPlay, classificarErroPlay,
+  configDownloadPlay, resumirErroPlay, textoErroPlay, classificarErroPlay,
   deveEditarProgressoPlay, textoProgressoPlay, tamanhoEstimadoAudio,
   decisaoAtualizarYtDlp, atualizarYtDlpSeVelho,
   erroBotCheckPlay, termosBuscaSoundCloud,
@@ -263,4 +263,19 @@ test('provider PO: pronto não reinstala, Termux não mexe, falha espera 6h', as
     fetchImpl: async () => { throw new Error('não devia repetir'); },
   });
   assert.equal(r4.acao, 'aguardar');
+});
+
+test('erro null/string não crasha o catch do play (real 28/12: e.stderr)', () => {
+  // Reserva com candidato já tentado lançava null e o catch lia
+  // e.stderr: crash mascarava bot-check/DRM e bloqueava o Audius.
+  assert.equal(textoErroPlay(null), '');
+  assert.equal(textoErroPlay(undefined), '');
+  assert.equal(textoErroPlay('busca sem resultados'), 'busca sem resultados');
+  const e = new Error('yt-dlp 1');
+  e.stderr = 'ERROR: [soundcloud] 2103354306: This video is DRM protected';
+  assert.match(textoErroPlay(e), /DRM protected/);
+  assert.match(textoErroPlay(e), /yt-dlp 1/);
+  // Diagnóstico com erro vazio resume sem quebrar.
+  assert.match(resumirErroPlay(textoErroPlay(null), 'play'), /erro desconhecido/);
+  assert.equal(classificarErroPlay(textoErroPlay(e)), 'outro');
 });

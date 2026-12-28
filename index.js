@@ -141,7 +141,7 @@ import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, mimeAudioPlay,
   tentativasDownloadPlay, erroPermanenteDownloadPlay, erroBotCheckPlay,
-  configDownloadPlay, resumirErroPlay, termosBuscaSoundCloud, normalizarBuscaPlay,
+  configDownloadPlay, resumirErroPlay, textoErroPlay, termosBuscaSoundCloud, normalizarBuscaPlay,
   extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
   atualizarYtDlpSeVelho, garantirPotProvider, caminhosPotProvider, potProviderPronto,
   idYoutubePlay,
@@ -1484,7 +1484,7 @@ async function buscarCandidatosPlay(fonte, comExtras = false) {
       ultimoErro = new Error('busca sem resultados');
     } catch (e) {
       ultimoErro = e;
-      const detalhe = String(e.stderr || e.message || e).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180);
+      const detalhe = textoErroPlay(e).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180);
       console.error('Play busca falhou:', fonte.slice(0, 60), '-', detalhe);
       // Timeout longo não repete igual nas outras variantes.
       if (Date.now() - inicio > 16000) break;
@@ -30971,8 +30971,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await sock.sendMessage(chatId, { audio: bufferPlayer, mimetype: mimeAudioPlay(extPlayer), fileName: `${tituloPlayer.slice(0, 50)}${extPlayer}` }, { quoted: msg });
           }
         } catch (ePlayer) {
-          console.error('Player Sandro:', comando, String(ePlayer.stderr || ePlayer.message || ePlayer).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
-          const detalhePlayer = String(ePlayer.stderr || ePlayer.message || '').toLowerCase();
+          console.error('Player Sandro:', comando, textoErroPlay(ePlayer).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
+          const detalhePlayer = textoErroPlay(ePlayer).toLowerCase();
           await responder(/login|private|sign in|cookies/.test(detalhePlayer)
             ? '🔒 Esse link pede login ou é privado. Só consigo baixar link público.'
             : '⚠️ Não consegui baixar. Confere o link/nome e tenta de novo 👻');
@@ -31027,7 +31027,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             else console.error('Play busca sem candidato certo:', busca, '| top:', candidatosPlay.slice(0, 3).map((c) => c.titulo).join(' // '));
           } catch (eBuscaPlay) {
-            console.error('Play busca falhou:', String(eBuscaPlay.stderr || eBuscaPlay.message || eBuscaPlay).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180));
+            console.error('Play busca falhou:', textoErroPlay(eBuscaPlay).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180));
           }
           const tokenPlay = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
           // Guarda título/busca original junto do link: se o download
@@ -31261,7 +31261,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 break;
               } catch (e) {
                 erroYtFinal = e;
-                const detalheYt = `${e.stderr || ''} ${e.message || ''}`;
+                const detalheYt = textoErroPlay(e);
                 limparTemp();
                 if (!ehSoundCloud && iYt === 0 && /no such option|unrecognized arguments|js-runtimes/i.test(detalheYt)) {
                   // yt-dlp velho sem --js-runtimes: mesma tentativa sem a flag.
@@ -31348,8 +31348,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               console.error('Play sem candidato certo:', conferencia, '| top:', candidatos.slice(0, 3).map((c) => `${c.titulo} (${c.canal})`).join(' // '));
               throw new Error('nenhum resultado com o título certo');
             }
+            // Candidato já tentado nesta fonte (ex.: 2º termo do
+            // scsearch acha a mesma faixa DRM do 1º) sai da lista;
+            // se sobrar nenhum, é erro de verdade — nunca throw
+            // null, que crashava o catch em e.stderr e bloqueava
+            // a próxima fonte (Audius) (real 28/12).
+            const novosPlay = ranqueados.filter((c) => !urlsTentadasPlay.has(c.url)).slice(0, 5);
+            if (!novosPlay.length) throw new Error('candidatos já tentados nesta fonte');
             let ultimo = null;
-            for (const cand of ranqueados.filter((c) => !urlsTentadasPlay.has(c.url)).slice(0, 5)) {
+            for (const cand of novosPlay) {
               if (prazoPlay - Date.now() < 15000) throw new Error('timeout yt-dlp (prazo total do play)');
               urlsTentadasPlay.add(cand.url);
               try {
@@ -31362,7 +31369,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 limparTemp();
               }
             }
-            throw ultimo;
+            throw ultimo || new Error('nenhum candidato baixou nesta fonte');
           };
           // YouTube primeiro (versão oficial), depois SoundCloud.
           // Link que falha (indisponível/formato/bloqueio) não é beco
@@ -31416,7 +31423,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               break;
             } catch (e) {
               ultimoErro = e;
-              const causa = String(e.stderr || e.message || '').split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180);
+              const causa = textoErroPlay(e).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 180);
               console.error('Play falhou em', fonte, '-', causa, '- tentando outra fonte');
               limparTemp();
             }
@@ -31555,10 +31562,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }, espera * 1000));
           }
         } catch (e) {
-          const detalhePlay = String(e.stderr || e.message || '').split('\n').filter(Boolean).slice(-2).join(' | ').slice(0, 300);
-          registrarErroPlay(`${e.stderr || ''} ${e.message || ''}`, 'play');
+          const detalhePlay = textoErroPlay(e).split('\n').filter(Boolean).slice(-2).join(' | ').slice(0, 300);
+          registrarErroPlay(textoErroPlay(e), 'play');
           console.error('Erro no play:', ULTIMO_ERRO_PLAY.resumo);
-          if (/timeout/i.test(String(e.message || ''))) {
+          if (/timeout/i.test(textoErroPlay(e))) {
             await responder('⚠️ O download demorou demais e eu cancelei pra não travar. Tenta de novo que costuma ir 👻');
           } else if (/403|forbidden|sign in|login|cookies|po token|not a bot|confirm you|unavailable|private|age|format.*not available|no video formats|não gerou arquivo/i.test(detalhePlay)) {
             await responder('⚠️ O YouTube bloqueou esse download agora. Tenta de novo daqui a pouco ou manda outra versão/link 👻');
@@ -31630,7 +31637,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // Retry com outro cliente so se falhou rapido (bloqueio):
             // apos timeout longo, repetir dobrava a espera pra 8 min.
             if (Date.now() - inicioDl > 120000) throw eDl;
-            console.error('Download falhou, tentando outro cliente:', String(eDl.stderr || eDl.message || '').split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
+            console.error('Download falhou, tentando outro cliente:', textoErroPlay(eDl).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 160));
             await execFileAsync('yt-dlp', argsDl(['--js-runtimes','node','--no-cookies','--extractor-args','youtube:player_client=tv_samsung,visionos,mweb']), optsDl);
           }
           const arquivos = fs.readdirSync(__dirname)
@@ -31655,12 +31662,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             { quoted: msg },
           );
         } catch (e) {
-          console.error('Erro no download:', e.message);
-          const detalhe = String(e.stderr || e.message || '').toLowerCase();
+          console.error('Erro no download:', textoErroPlay(e));
+          const detalhe = textoErroPlay(e).toLowerCase();
           if (/login|private|sign in|cookies/.test(detalhe)) {
             await responder('🔒 Esse link pede login ou é privado. Só consigo baixar link público.');
           } else {
-            await responder(`⚠️ Não consegui baixar esse vídeo. Motivo: ${String(e.stderr||e.message||'').split('\n').filter(Boolean).slice(-1)[0]?.slice(0,150)}`);
+            await responder(`⚠️ Não consegui baixar esse vídeo. Motivo: ${textoErroPlay(e).split('\n').filter(Boolean).slice(-1)[0]?.slice(0,150)}`);
           }
         } finally {
           downloadsEmAndamento.delete(chatId);
