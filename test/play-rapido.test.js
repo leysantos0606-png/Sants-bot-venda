@@ -12,6 +12,7 @@ import {
   decisaoAtualizarYtDlp, atualizarYtDlpSeVelho,
   erroBotCheckPlay, erroCookiesInvalidosPlay, termosBuscaSoundCloud,
   garantirPotProvider, potProviderPronto, caminhosPotProvider,
+  instanciasInvidiousPlay, escolherFormatoInvidiousPlay, baixarInvidiousPlay,
 } from '../play-rapido.js';
 
 function dirTmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'sants-play-')); }
@@ -313,4 +314,93 @@ test('erro null/string não crasha o catch do play (real 28/12: e.stderr)', () =
   // Diagnóstico com erro vazio resume sem quebrar.
   assert.match(resumirErroPlay(textoErroPlay(null), 'play'), /erro desconhecido/);
   assert.equal(classificarErroPlay(textoErroPlay(e)), 'outro');
+});
+
+test('invidious: instâncias padrão, env troca e PLAY_INVIDIOUS=0 desliga', () => {
+  assert.deepEqual(instanciasInvidiousPlay({}), ['https://yt.chocolatemoo53.com']);
+  assert.deepEqual(
+    instanciasInvidiousPlay({ PLAY_INVIDIOUS_INSTANCES: 'https://a.exemplo/, http://insegura.exemplo, https://b.exemplo' }),
+    ['https://a.exemplo', 'https://b.exemplo'],
+  );
+  assert.deepEqual(instanciasInvidiousPlay({ PLAY_INVIDIOUS: '0' }), []);
+});
+
+test('invidious: escolhe áudio m4a ~128k e vídeo mp4 até 720p', () => {
+  const formatos = [
+    { type: 'audio/webm; codecs="opus"', bitrate: 153834, url: 'https://x/opus', clen: 10 },
+    { type: 'audio/mp4; codecs="mp4a.40.2"', bitrate: 133500, url: 'https://x/m4a', clen: 20 },
+    { type: 'audio/mp4; codecs="mp4a.40.5"', bitrate: 50525, url: 'https://x/m4a-low', clen: 5 },
+    { type: 'video/mp4', qualityLabel: '1080p', url: 'https://x/1080', clen: 99 },
+    { type: 'video/mp4', qualityLabel: '720p', url: 'https://x/720', clen: 50 },
+    { type: 'video/webm', qualityLabel: '720p', url: 'https://x/720w', clen: 60 },
+  ];
+  assert.equal(escolherFormatoInvidiousPlay(formatos, 'audio').url, 'https://x/m4a');
+  assert.equal(escolherFormatoInvidiousPlay(formatos, 'audio').ext, '.m4a');
+  assert.equal(escolherFormatoInvidiousPlay(formatos, 'video').url, 'https://x/720');
+  assert.equal(escolherFormatoInvidiousPlay([], 'audio'), null);
+});
+
+function fetchInvidiousFalso({ arquivo, falharPrimeiroPedaco = false } = {}) {
+  let pedacos = 0;
+  return async (url, opts = {}) => {
+    if (String(url).includes('/api/v1/videos/')) {
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          title: 'Bloquinho Sem Sentimento 3.0', author: 'BIBI PERIGOSA - Topic', lengthSeconds: 321,
+          videoThumbnails: [{ quality: 'maxres', url: 'https://x/thumb.jpg' }],
+          adaptiveFormats: [{
+            type: 'audio/mp4; codecs="mp4a.40.2"', bitrate: 133500,
+            url: 'https://instancia.exemplo/videoplayback?itag=140', clen: arquivo.length,
+          }],
+        }),
+      };
+    }
+    // Sem o Referer do player o proxy real devolve 403.
+    if (!opts.headers?.referer?.includes('/watch?v=')) {
+      return { ok: false, status: 403, arrayBuffer: async () => new ArrayBuffer(0) };
+    }
+    pedacos += 1;
+    if (falharPrimeiroPedaco && pedacos === 1) throw new Error('socket fechado no meio');
+    const m = String(opts.headers.range || '').match(/bytes=(\d+)-(\d+)/);
+    const ini = m ? Number(m[1]) : 0;
+    const fim = m ? Number(m[2]) : arquivo.length - 1;
+    const fatia = arquivo.subarray(ini, fim + 1);
+    return {
+      ok: true, status: 206,
+      arrayBuffer: async () => fatia.buffer.slice(fatia.byteOffset, fatia.byteOffset + fatia.length),
+    };
+  };
+}
+
+test('invidious: baixa o mesmo vídeo em pedaços com retry e confere o arquivo', async () => {
+  const dir = dirTmp();
+  const cabeca = Buffer.alloc(16); cabeca.write('ftyp', 4, 'latin1');
+  const arquivo = Buffer.concat([cabeca, Buffer.alloc(2 * 1024 * 1024 + 123, 7)]);
+  const inv = await baixarInvidiousPlay({
+    videoId: 'riavcOz5JG8', base: path.join(dir, '.play-teste'),
+    instancias: ['https://instancia.exemplo'],
+    fetchImpl: fetchInvidiousFalso({ arquivo, falharPrimeiroPedaco: true }),
+  });
+  assert.equal(inv.titulo, 'Bloquinho Sem Sentimento 3.0');
+  assert.equal(inv.canal, 'BIBI PERIGOSA - Topic');
+  assert.equal(inv.duracao, 321);
+  assert.equal(inv.ext, '.m4a');
+  assert.equal(fs.statSync(inv.arquivo).size, arquivo.length);
+});
+
+test('invidious: arquivo inválido/vazio não passa (túnel vazio do cobalt)', async () => {
+  const dir = dirTmp();
+  await assert.rejects(
+    baixarInvidiousPlay({
+      videoId: 'riavcOz5JG8', base: path.join(dir, '.play-teste'),
+      instancias: ['https://instancia.exemplo'],
+      fetchImpl: fetchInvidiousFalso({ arquivo: Buffer.alloc(0) }),
+    }),
+    /inválido|incompleto|HTTP/,
+  );
+  await assert.rejects(
+    baixarInvidiousPlay({ videoId: '!!', base: path.join(dir, '.play-x'), instancias: ['https://i.exemplo'], fetchImpl: async () => { throw new Error('não devia'); } }),
+    /sem id/,
+  );
 });

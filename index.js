@@ -144,7 +144,7 @@ import {
   configDownloadPlay, resumirErroPlay, textoErroPlay, termosBuscaSoundCloud, normalizarBuscaPlay,
   extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
   atualizarYtDlpSeVelho, garantirPotProvider, caminhosPotProvider, potProviderPronto,
-  idYoutubePlay,
+  idYoutubePlay, baixarInvidiousPlay, instanciasInvidiousPlay,
 } from './play-rapido.js';
 import {
   salvarCookiesPlay, statusCookiesPlay, apagarCookiesPlay, marcarCookiesMortosPlay,
@@ -31033,8 +31033,29 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           } catch (ePlayer1) {
             // Mesmo fallback do #play quando o YouTube bloqueia o cliente.
             if (/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)/i.test(plano.fonte) || plano.fonte.startsWith('ytsearch')) {
-              await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer,
-                '--js-runtimes', 'node', '--no-cookies', '--extractor-args', 'youtube:player_client=tv_samsung,visionos,mweb', plano.fonte], optsPlayer);
+              try {
+                await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer,
+                  '--js-runtimes', 'node', '--no-cookies', '--extractor-args', 'youtube:player_client=tv_samsung,visionos,mweb', plano.fonte], optsPlayer);
+              } catch (ePlayer2) {
+                // Bot-check do IP do host: mesmo vídeo pelo id via
+                // Invidious (busca do IP da instância, entrega proxied).
+                const idPlayerInv = idYoutubePlay(plano.fonte);
+                const instanciasPlayerInv = instanciasInvidiousPlay(process.env);
+                if (!idPlayerInv || !instanciasPlayerInv.length) throw ePlayer2;
+                const invPlayer = await baixarInvidiousPlay({
+                  videoId: idPlayerInv, base: basePlayer,
+                  tipo: plano.tipo === 'video' ? 'video' : 'audio',
+                  instancias: instanciasPlayerInv,
+                  prazo: Date.now() + (plano.tipo === 'video' ? 240000 : 150000),
+                });
+                try {
+                  fs.writeFileSync(`${basePlayer}.info.json`, JSON.stringify({
+                    id: idPlayerInv, title: invPlayer.titulo, uploader: invPlayer.canal,
+                    duration: invPlayer.duracao, thumbnail: invPlayer.thumb,
+                    webpage_url: `https://www.youtube.com/watch?v=${idPlayerInv}`,
+                  }));
+                } catch {}
+              }
             } else throw ePlayer1;
           }
           const arqPlayer = fs.readdirSync(__dirname).find((f) => f.startsWith(`.play-${sufixoPlayer}.`)
@@ -31395,6 +31416,43 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   if (!cfgYtPlay.temCookies && botChecksYt >= 5) break;
                 }
                 console.error('Play download falhou em', tentativaYt.rotulo, '- tentando próxima:', ULTIMO_ERRO_PLAY.resumo);
+              }
+            }
+            if (erroYtFinal && !ehSoundCloud && !erroPermanenteDownloadPlay(textoErroPlay(erroYtFinal))) {
+              // Escada inteira barrada (bot-check do IP do host,
+              // cookies mortos): baixa o MESMO vídeo pelo id via
+              // Invidious, que busca do IP da instância e entrega
+              // proxied. Sem isso sobrava SoundCloud DRM/Audius
+              // vazio e a música certa falhava (real 28/12 23:50).
+              const idInvidious = idYoutubePlay(fonte);
+              const instanciasInv = instanciasInvidiousPlay(process.env);
+              if (idInvidious && instanciasInv.length && prazoPlay - Date.now() > 20000) {
+                try {
+                  console.error('Play tentando Invidious:', idInvidious);
+                  const inv = await baixarInvidiousPlay({
+                    videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
+                    instancias: instanciasInv, prazo: prazoPlay - 5000,
+                    onProgresso: (pctInv) => {
+                      if (msgBaixando?.key) {
+                        sock.sendMessage(chatId, { text: textoProgressoPlay(formatoPlay, pctInv), edit: msgBaixando.key }).catch(() => {});
+                      }
+                    },
+                  });
+                  escolhida = { titulo: inv.titulo, canal: inv.canal, duracao: inv.duracao, thumb: inv.thumb };
+                  try {
+                    fs.writeFileSync(`${base}.info.json`, JSON.stringify({
+                      id: idInvidious, title: inv.titulo, uploader: inv.canal,
+                      duration: inv.duracao, thumbnail: inv.thumb,
+                      webpage_url: `https://www.youtube.com/watch?v=${idInvidious}`,
+                    }));
+                  } catch {}
+                  console.error('Play baixou via Invidious:', inv.titulo, '|', inv.canal);
+                  erroYtFinal = null;
+                } catch (eInv) {
+                  registrarErroPlay(textoErroPlay(eInv), 'invidious');
+                  console.error('Play Invidious falhou:', textoErroPlay(eInv).slice(0, 180));
+                  limparTemp();
+                }
               }
             }
             if (erroYtFinal) throw erroYtFinal;

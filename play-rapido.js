@@ -633,3 +633,188 @@ export async function garantirPotProvider(dir, {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
   }
 }
+
+/**
+ * Fonte reserva via Invidious (real 28/12, diagnóstico 23:50):
+ * IP do host no bot-check em TODOS os clientes do yt-dlp, cookies
+ * mortos/rotacionados, SoundCloud DRM e Audius vazio — o Bloquinho
+ * 3.0 só existia no YouTube e o play falhava honesto. A instância
+ * pública abaixo busca o vídeo do IP DELA e entrega o áudio
+ * proxied (local=true), então a reputação do IP do host não entra.
+ * Provado aqui baixando o Bloquinho 3.0 inteiro (5.200.069 bytes,
+ * 321s, m4a íntegro) sem cookies. Cobalt público foi testado e
+ * descartado: túnel vazio (0 bytes) e o resto pede JWT/login.
+ * PLAY_INVIDIOUS=0 desliga; PLAY_INVIDIOUS_INSTANCES troca a lista
+ * (separadas por vírgula) sem precisar de update.
+ */
+export const INSTANCIAS_INVIDIOUS_PLAY = ['https://yt.chocolatemoo53.com'];
+const UA_INVIDIOUS_PLAY = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+export function instanciasInvidiousPlay(env = {}) {
+  if (String(env.PLAY_INVIDIOUS ?? '') === '0') return [];
+  const cruas = String(env.PLAY_INVIDIOUS_INSTANCES || env.INVIDIOUS_INSTANCES || '')
+    .split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+  const lista = cruas.length ? cruas : INSTANCIAS_INVIDIOUS_PLAY;
+  return [...new Set(lista.filter((u) => /^https:\/\/[^\s/]+/i.test(u)))];
+}
+
+/** Áudio ~128k (m4a preferido) ou vídeo mp4 até 720p dos formatos adaptativos. */
+export function escolherFormatoInvidiousPlay(formatos = [], tipo = 'audio') {
+  const lista = (Array.isArray(formatos) ? formatos : []).filter((f) => f && f.url);
+  if (tipo === 'video') {
+    const videos = lista.filter((f) => String(f.type || '').startsWith('video/mp4'))
+      .map((f) => ({ f, altura: Number(String(f.qualityLabel || f.resolution || '').match(/(\d+)p/)?.[1]) || 0 }))
+      .filter((x) => x.altura > 0 && x.altura <= 720)
+      .sort((a, b) => b.altura - a.altura);
+    if (!videos.length) return null;
+    const { f, altura } = videos[0];
+    return { url: f.url, ext: '.mp4', altura, total: Number(f.clen) || 0 };
+  }
+  const audios = lista.filter((f) => String(f.type || '').startsWith('audio/'))
+    .map((f) => {
+      const mp4 = String(f.type).startsWith('audio/mp4');
+      const bitrate = Number(f.bitrate) || 0;
+      // Perto de 128k sem estourar: WhatsApp aceita e não pesa.
+      const nota = Math.abs(bitrate - 128000) + (bitrate > 170000 ? 200000 : 0) + (mp4 ? 0 : 15000);
+      return { f, mp4, bitrate, nota };
+    })
+    .sort((a, b) => a.nota - b.nota);
+  if (!audios.length) return null;
+  const { f, mp4, bitrate } = audios[0];
+  return { url: f.url, ext: mp4 ? '.m4a' : '.webm', bitrate, total: Number(f.clen) || 0 };
+}
+
+function magicConfereInvidious(buf, ext) {
+  if (!buf || buf.length < 12) return false;
+  if (ext === '.webm') return buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+  if (ext === '.mp3') return buf.slice(0, 3).toString('latin1') === 'ID3' || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0);
+  // mp4/m4a: caixa ftyp logo no começo.
+  return buf.slice(4, 8).toString('latin1') === 'ftyp';
+}
+
+/**
+ * Download em pedaços de 1 MB com Range: a conexão do proxy cai no
+ * meio do arquivo (provado: 4,19 MB de 5,2 MB e socket fechado),
+ * então cada pedaço tem retry próprio e o total confere no fim.
+ * Sem Range o proxy também exige o Referer do player (sem ele: 403).
+ */
+async function baixarPedaçosInvidiousPlay(url, { instancia, videoId, total, fetchImpl, prazo, onProgresso }) {
+  const cabecalhos = { 'user-agent': UA_INVIDIOUS_PLAY, referer: `${instancia}/watch?v=${videoId}` };
+  const restante = () => prazo - Date.now();
+  if (!total) {
+    const res = await fetchImpl(url, { headers: cabecalhos, signal: AbortSignal.timeout(Math.max(5000, Math.min(90000, restante()))) });
+    if (!res.ok) throw new Error(`invidious download HTTP ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  const PEDACO = 1024 * 1024;
+  const partes = [];
+  let recebido = 0;
+  while (recebido < total) {
+    if (restante() < 5000) throw new Error('invidious timeout (prazo do play)');
+    const fim = Math.min(total - 1, recebido + PEDACO - 1);
+    let pedaco = null;
+    let ultimoErro = null;
+    for (let tentativa = 0; tentativa < 4 && !pedaco; tentativa++) {
+      try {
+        const res = await fetchImpl(url, {
+          headers: { ...cabecalhos, range: `bytes=${recebido}-${fim}` },
+          signal: AbortSignal.timeout(Math.max(5000, Math.min(60000, restante()))),
+        });
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (res.status === 206 && buf.length > 0) pedaco = buf;
+        else if (res.status === 200 && recebido === 0 && buf.length >= total) pedaco = buf;
+        else ultimoErro = new Error(`invidious download HTTP ${res.status} (${buf.length} bytes)`);
+      } catch (e) { ultimoErro = e; }
+    }
+    if (!pedaco) throw ultimoErro || new Error('invidious download falhou');
+    partes.push(pedaco);
+    recebido += pedaco.length;
+    if (onProgresso && total > 0) {
+      try { onProgresso(Math.min(100, Math.floor(recebido / total * 100))); } catch {}
+    }
+    if (pedaco.length > total) break;
+  }
+  const buf = Buffer.concat(partes);
+  if (buf.length < total) throw new Error(`invidious download incompleto (${buf.length}/${total})`);
+  return buf.subarray(0, total);
+}
+
+/**
+ * Baixa o MESMO vídeo (pelo id do card) via instância Invidious.
+ * Escreve `${base}<ext>` e devolve título/canal/duração/thumb da
+ * própria instância — quem chama confere o título antes de enviar,
+ * igual às outras fontes. Qualquer falha lança e a próxima fonte
+ * (SoundCloud/Audius) continua valendo.
+ */
+export async function baixarInvidiousPlay({
+  videoId, base, tipo = 'audio', instancias = INSTANCIAS_INVIDIOUS_PLAY,
+  fetchImpl = fetch, execFileImpl = execFile, prazo = Date.now() + 120000, onProgresso = null,
+} = {}) {
+  const id = String(videoId || '').trim();
+  if (!/^[A-Za-z0-9_-]{6,}$/.test(id)) throw new Error('invidious sem id do vídeo');
+  if (!instancias?.length) throw new Error('invidious desligado');
+  let ultimoErro = null;
+  for (const instancia of instancias) {
+    try {
+      const restante = () => prazo - Date.now();
+      if (restante() < 10000) throw new Error('invidious timeout (prazo do play)');
+      const resMeta = await fetchImpl(`${instancia}/api/v1/videos/${id}?local=true`, {
+        headers: { 'user-agent': UA_INVIDIOUS_PLAY },
+        signal: AbortSignal.timeout(Math.max(5000, Math.min(20000, restante()))),
+      });
+      if (!resMeta.ok) throw new Error(`invidious meta HTTP ${resMeta.status}`);
+      const meta = await resMeta.json();
+      if (!meta?.title) throw new Error('invidious meta sem título');
+      const formatoAudio = escolherFormatoInvidiousPlay(meta.adaptiveFormats, 'audio');
+      if (!formatoAudio) throw new Error('invidious sem formato de áudio');
+      const baixar = (formato) => baixarPedaçosInvidiousPlay(formato.url, {
+        instancia, videoId: id, total: formato.total, fetchImpl, prazo, onProgresso,
+      });
+      let arquivo; let ext;
+      if (tipo === 'video') {
+        const formatoVideo = escolherFormatoInvidiousPlay(meta.adaptiveFormats, 'video');
+        if (!formatoVideo) throw new Error('invidious sem formato de vídeo');
+        const bufVideo = await baixar(formatoVideo);
+        const bufAudio = await baixar(formatoAudio);
+        if (!magicConfereInvidious(bufVideo, '.mp4') || !magicConfereInvidious(bufAudio, formatoAudio.ext)) {
+          throw new Error('invidious arquivo inválido');
+        }
+        const tmpVideo = `${base}.invidious-video.mp4`;
+        const tmpAudio = `${base}.invidious-audio${formatoAudio.ext}`;
+        arquivo = `${base}.mp4`; ext = '.mp4';
+        try {
+          fs.writeFileSync(tmpVideo, bufVideo);
+          fs.writeFileSync(tmpAudio, bufAudio);
+          await new Promise((resolve, reject) => {
+            execFileImpl('ffmpeg', ['-y', '-i', tmpVideo, '-i', tmpAudio, '-c', 'copy', '-movflags', '+faststart', arquivo],
+              { timeout: Math.max(10000, Math.min(90000, restante())) },
+              (erro) => (erro ? reject(new Error('invidious ffmpeg merge falhou')) : resolve()));
+          });
+        } finally {
+          try { fs.unlinkSync(tmpVideo); } catch {}
+          try { fs.unlinkSync(tmpAudio); } catch {}
+        }
+        if (!fs.existsSync(arquivo) || fs.statSync(arquivo).size <= 10240) throw new Error('invidious vídeo vazio');
+      } else {
+        const buf = await baixar(formatoAudio);
+        if (buf.length <= 10240 || !magicConfereInvidious(buf, formatoAudio.ext)) {
+          throw new Error(`invidious arquivo inválido (${buf.length} bytes)`);
+        }
+        ext = formatoAudio.ext;
+        arquivo = `${base}${ext}`;
+        fs.writeFileSync(`${arquivo}.part`, buf);
+        fs.renameSync(`${arquivo}.part`, arquivo);
+      }
+      const thumb = (meta.videoThumbnails || []).find((t) => t.quality === 'maxres')?.url
+        || (meta.videoThumbnails || []).find((t) => t.quality === 'high')?.url
+        || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+      return {
+        arquivo, ext, titulo: meta.title, canal: meta.author || '',
+        duracao: Number(meta.lengthSeconds) || 0, thumb, instancia,
+      };
+    } catch (e) {
+      ultimoErro = e;
+    }
+  }
+  throw ultimoErro || new Error('invidious falhou');
+}
