@@ -111,6 +111,7 @@ import {
   textoSemInvisiveis,
 } from './menus.js';
 import { sortearComerFruta } from './comer-fruta.js';
+import { ordemNatural } from './ordem-natural.js';
 import { idCanonicoCasal, limparJidCasal, migrarCasalDonoSubdona, numeroEscritoParaJid, mascararNumeroJid } from './casal-migracao.js';
 import {
   carregarArquivoEnvIA,
@@ -18186,6 +18187,7 @@ const historicoIA = new Map();
 // estava falando entre uma resposta e outra (Lucas, 2026-12-16).
 const memoriaCurtaGrupo = new Map();
 const nomesRecentes = new Map();
+const ultimaMsgPorPessoa = new Map(); // chatId -> Map(jid -> key) p/ ordem natural apagar
 const nomesPorJid = new Map();
 // Nomes aprendidos das mensagens (pushName) persistidos: sem isso o
 // #atualizar zerava a memória e o #qc voltava a mostrar @número.
@@ -20711,6 +20713,8 @@ function interpretarComando(texto) {
     [/^(esse|essa) (e|é) (o|a)? ?(dono|dona) do grupo\b/, 'donogrupo'],
   ];
   for (const [re, cmd] of mapaNatural) if (chamouSantsNatural && re.test(natural)) return { comando: cmd, args: [], partes: [cmd], natural: true };
+  const ordemNat = ordemNatural(texto);
+  if (ordemNat) return ordemNat;
   // "esse é o dono do grupo @pessoa" vale mesmo sem chamar a Sants
   // antes; o handler só aceita do mestre/mãe.
   if (/^(esse|essa) (e|é) (o|a)? ?(dono|dona) do grupo\b/.test(natural)) {
@@ -24639,6 +24643,7 @@ async function iniciar() {
       if (remetenteAlt) unificarConhecidosRpg(remetente, remetente, remetenteAlt);
       else await resolverEUnificarRpg(sock, remetente, remetente, remetenteAlt);
     } catch {}
+    try { if (!ultimaMsgPorPessoa.has(chatId)) ultimaMsgPorPessoa.set(chatId, new Map()); const _um=ultimaMsgPorPessoa.get(chatId); _um.set(remetente, msg.key); if (remetenteAlt) _um.set(remetenteAlt, msg.key); if (_um.size>300) _um.delete(_um.keys().next().value); } catch {}
     if (msg.pushName) { nomesPorJid.set(remetente, msg.pushName); if (remetenteAlt) nomesPorJid.set(remetenteAlt, msg.pushName); salvarNomesQc(); }
     let souDono = ehDono(remetente) || (remetenteAlt ? ehDono(remetenteAlt) : false);
     let souDonoOuSub =
@@ -31002,17 +31007,27 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           m.stickerMessage?.contextInfo;
         const idCitada = ctx?.stanzaId;
         const autorCitada = ctx?.participant;
-        if (!idCitada) {
+        let idApagar = idCitada, autorApagar = autorCitada;
+        if (!idApagar && args[0] === 'natural') {
+          const mencApagar = (ctx?.mentionedJid || []).filter((j) => j && !mesmoJid(j, sock.user?.id) && !mesmoJid(j, sock.user?.lid));
+          const mapaUlt = ultimaMsgPorPessoa.get(chatId);
+          for (const alvoApagar of mencApagar) {
+            const chaveUlt = mapaUlt?.get(alvoApagar) || [...(mapaUlt?.entries() || [])].find(([j]) => mesmoJid(j, alvoApagar))?.[1];
+            if (chaveUlt?.id) { idApagar = chaveUlt.id; autorApagar = chaveUlt.participant || alvoApagar; break; }
+          }
+          if (!idApagar) { await responder('🗑️ Apago sim! Responde a mensagem que é pra apagar, ou marca a pessoa que eu apago a última dela.'); return; }
+        }
+        if (!idApagar) {
           await responder('🗑️ Para apagar, responda a mensagem com D.');
           return;
         }
-        const autorEhQuemPediu = mesmoJid(autorCitada, remetente) || (!!remetenteAlt && mesmoJid(autorCitada, remetenteAlt));
+        const autorEhQuemPediu = mesmoJid(autorApagar, remetente) || (!!remetenteAlt && mesmoJid(autorCitada, remetenteAlt));
         let podeApagar = souDonoOuSub || autorEhQuemPediu;
         if (!podeApagar && ehGrupo(chatId)) {
           const participantesDel = await participantesDoGrupo(sock, chatId);
           podeApagar = ehAdmin(participantesDel, remetente) || (!!remetenteAlt && ehAdmin(participantesDel, remetenteAlt));
         }
-        if (podeApagar && !souDonoOuSub && autorCitada && ['dono', 'subdona'].includes(await motivoProtegido(sock, autorCitada))) podeApagar = false;
+        if (podeApagar && !souDonoOuSub && autorApagar && ['dono', 'subdona'].includes(await motivoProtegido(sock, autorApagar))) podeApagar = false;
         if (!podeApagar) {
           await responder('🗑️ Só admin, meu mestre/subdona ou o autor da mensagem pode apagar com D.');
           return;
@@ -31021,11 +31036,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await sock.sendMessage(chatId, {
             delete: {
               remoteJid: chatId,
-              fromMe: mesmoJid(autorCitada, sock.user?.id) || mesmoJid(autorCitada, sock.user?.lid),
-              id: idCitada,
-              ...(autorCitada ? { participant: autorCitada } : {}),
+              fromMe: mesmoJid(autorApagar, sock.user?.id) || mesmoJid(autorApagar, sock.user?.lid),
+              id: idApagar,
+              ...(autorApagar ? { participant: autorApagar } : {}),
             },
           });
+          if (args[0] === 'natural') await responder('🗑️ Pronto, apaguei! 👻');
         } catch {
           await responder('⚠️ Não consegui apagar. Para apagar mensagem de outra pessoa, o bot precisa ser admin do grupo.');
         }
