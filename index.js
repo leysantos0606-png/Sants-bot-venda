@@ -704,9 +704,17 @@ function idsSubdonaCasal() {
 function canonicoCasal(jid) {
   return idCanonicoCasal(jid, idsDonoCasal(), idsSubdonaCasal());
 }
-function arrumarCasalAgora() {
+function arrumarCasalAgora(extraDono = [], extraSub = []) {
   try {
-    const r = migrarCasalDonoSubdona(RPG, idsDonoCasal(), idsSubdonaCasal());
+    // IDs do contexto entram: o registro dele pode estar só no LID
+    // (fora do config) apontando pro número/LID antigo dela — sem o
+    // remetente aqui a migração não reconhecia o par órfão e a
+    // certidão continuava marcando o antigo (real 29/12, pós
+    // #arrumarcasal confirmado). Número atual continua vencendo:
+    // extras vão antes, config (atual) por último na canonização.
+    const donoIds = [...(extraDono || []), ...idsDonoCasal()].filter(Boolean);
+    const subIds = [...(extraSub || []), ...idsSubdonaCasal()].filter(Boolean);
+    const r = migrarCasalDonoSubdona(RPG, donoIds, subIds);
     if (r.mudou) salvarRpg(CAMINHO_RPG, RPG);
     return r;
   } catch (erro) { console.error('Migração do casal falhou:', erro.message); return { mudou: false }; }
@@ -729,6 +737,18 @@ function parceiroDe(jid) {
   arrumarCasalAgora();
   const parceiro = jogadorRpg(RPG, canonicoCasal(jid)).relacionamento?.parceiro || null;
   return parceiro ? canonicoCasal(parceiro) : null;
+}
+
+// Relacionamento pra EXIBIR: parceiro sempre no número atual, nunca
+// o cru do registro (certidão/pontoscasal/relacionamento liam o cru).
+function relParaExibir(jid, rel) {
+  if (!rel?.parceiro) return rel;
+  const parceiro = parceiroDe(jid) || canonicoCasal(rel.parceiro);
+  return parceiro && parceiro !== rel.parceiro ? { ...rel, parceiro } : rel;
+}
+function idsContextoCasal(remetente, remetenteAlt, souDono, souDonoOuSub) {
+  const ids = [remetente, remetenteAlt].filter(Boolean);
+  return souDono ? [ids, []] : (souDonoOuSub ? [[], ids] : [[], []]);
 }
 
 function premiarCasal(a, b, pontos, extras = {}) {
@@ -16303,7 +16323,7 @@ function statusPessoaJogoIA(p) {
   const prog = progressoLeituraIA(jog);
   const chefesDerrotados = CHEFES_ANOMALIA.filter((c) => (jog.titulos || []).includes(c.titulo)).length;
   const rel = jog.relacionamento?.parceiro
-    ? `${jog.relacionamento.tipo === 'casamento' ? 'casado(a)' : 'namorando'} com ${rotuloPessoaJogoIA([jog.relacionamento.parceiro])}`
+    ? `${jog.relacionamento.tipo === 'casamento' ? 'casado(a)' : 'namorando'} com ${rotuloPessoaJogoIA([canonicoCasal(jog.relacionamento.parceiro)])}`
     : 'solteiro(a)';
   const posicoes = p.pos_xp
     ? `posições nos rankings: nível ${p.pos_xp}º, moedas ${p.pos_moedas}º, Gold ${p.pos_gold}º, anomalia ${p.pos_anomalia}º`
@@ -17401,6 +17421,7 @@ async function verificarAniversarios(sock) {
       await sock.sendMessage(jid, { text: '🎂🎉 Feliz aniversário! A Sants te deseja tudo de bom! Ganhou 50 moedas de presente 👻' }).catch(() => {});
     }
   }
+  arrumarCasalAgora();
   for (const [jid, j] of Object.entries(RPG)) {
     const rel = j?.relacionamento;
     if (!rel?.desde || !rel.parceiro) continue;
@@ -17409,7 +17430,7 @@ async function verificarAniversarios(sock) {
     const chave = `casal:${jid}`;
     if (ehHoje && CONFIG.aniversariosAvisados[chave] !== ano) {
       CONFIG.aniversariosAvisados[chave] = ano;
-      await sock.sendMessage(jid, { text: `💕 Hoje é aniversário de namoro de vocês! Parabéns pra você e @${rel.parceiro.split('@')[0]} 👻`, mentions: [rel.parceiro] }).catch(() => {});
+      await sock.sendMessage(jid, { text: `💕 Hoje é aniversário de namoro de vocês! Parabéns pra você e @${canonicoCasal(rel.parceiro).split('@')[0]} 👻`, mentions: [canonicoCasal(rel.parceiro)] }).catch(() => {});
     }
   }
   salvarConfig(); salvarRpg(CAMINHO_RPG, RPG);
@@ -32105,9 +32126,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const imgStatus = await cardStatusRpg(jogador, nomeStatus).catch(() => null);
           if (imgStatus) {
             await sock.sendMessage(chatId, { image: imgStatus, caption: `🏮 *Status de ${nomeStatus}* — classe, raça, aura, espada e pets em uso.\n📜 Missões de hoje: #missoes · 🐾 Pets: #pet`, mentions: [alvo] }, { quoted: msg });
-            await responder(textoStatus, { mentions: [alvo, jogador.relacionamento?.parceiro].filter(Boolean) });
+            await responder(textoStatus, { mentions: [alvo, jogador.relacionamento?.parceiro ? canonicoCasal(jogador.relacionamento.parceiro) : null].filter(Boolean) });
           } else {
-            await responder(textoStatus, { mentions: [alvo, jogador.relacionamento?.parceiro].filter(Boolean) });
+            await responder(textoStatus, { mentions: [alvo, jogador.relacionamento?.parceiro ? canonicoCasal(jogador.relacionamento.parceiro) : null].filter(Boolean) });
           }
           return;
         }
@@ -32669,16 +32690,17 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'rankcasal' || comando === 'rankdupla') {
+          arrumarCasalAgora(...idsContextoCasal(remetente, remetenteAlt, souDono, souDonoOuSub));
           const vistos = new Set();
           const lista = [];
           // Dedupe por pessoa: numero+LID do mesmo casal nao entram 2x.
           for (const { jid, jog: jogador } of entradasRankNpc(sock)) {
             const rel = jogador.relacionamento;
             if (!rel?.parceiro) continue;
-            const chave = [chavePessoaRpg(jid, jogador), chavePessoaRpg(rel.parceiro)].sort().join('|');
+            const chave = [chavePessoaRpg(canonicoCasal(jid), jogador), chavePessoaRpg(canonicoCasal(rel.parceiro))].sort().join('|');
             if (vistos.has(chave)) continue;
             vistos.add(chave);
-            const pontos = totalPontosCasal(rel); const dias = rel.desde ? Math.max(0, Math.floor((Date.now() - rel.desde) / 86400000)) : 0; const pct = Math.min(100, (rel.tipo === 'casamento' ? 85 : 75) + Math.min(10, Math.floor(pontos / 30)) + Math.min(5, Math.floor(dias / 7))); lista.push({ a: jid, b: rel.parceiro, pontos, dias, pct, tipo: rel.tipo });
+            const pontos = totalPontosCasal(rel); const dias = rel.desde ? Math.max(0, Math.floor((Date.now() - rel.desde) / 86400000)) : 0; const pct = Math.min(100, (rel.tipo === 'casamento' ? 85 : 75) + Math.min(10, Math.floor(pontos / 30)) + Math.min(5, Math.floor(dias / 7))); lista.push({ a: canonicoCasal(jid), b: canonicoCasal(rel.parceiro), pontos, dias, pct, tipo: rel.tipo });
           }
           lista.sort((a, b) => b.pontos - a.pontos || b.dias - a.dias || b.pct - a.pct);
           const top = lista.slice(0, 10);
@@ -35933,6 +35955,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'relacionamento') {
+          arrumarCasalAgora(...idsContextoCasal(remetente, remetenteAlt, souDono, souDonoOuSub));
           const alvo = extrairAlvo(msg, partes) || remetente;
           const jogador = jogadorRpg(RPG, alvo);
           if (!jogador.relacionamento) {
@@ -35940,8 +35963,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           await responderFotoCasal(
-            textoStatusCasal(alvo, jogador.relacionamento),
-            [alvo, jogador.relacionamento.parceiro],
+            textoStatusCasal(canonicoCasal(alvo), relParaExibir(alvo, jogador.relacionamento)),
+            [canonicoCasal(alvo), parceiroDe(alvo) || canonicoCasal(jogador.relacionamento.parceiro)],
           );
           return;
         }
@@ -36004,7 +36027,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('💔 Você não está em um relacionamento.');
             return;
           }
-          const parceiro = eu.relacionamento.parceiro;
+          const parceiro = parceiroDe(remetente) || canonicoCasal(eu.relacionamento.parceiro);
           const tipo = eu.relacionamento.tipo;
           if (comando === 'terminar' && tipo === 'casamento') {
             await responder('💍 Vocês são casados. Para separar, use !divorcio.');
@@ -36012,7 +36035,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
           eu.relacionamento = null;
           const outro = jogadorRpg(RPG, parceiro);
-          if (outro.relacionamento?.parceiro === remetente) outro.relacionamento = null;
+          if (outro.relacionamento && mesmoJid(outro.relacionamento.parceiro, remetente)) outro.relacionamento = null;
           salvarRpgAgora();
           await responder(textoTermino(remetente, parceiro, tipo), { mentions: [remetente, parceiro] });
           return;
@@ -36024,7 +36047,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('🎁 Use: !presentear <moedas|tudo> (para seu par, da sua carteira).');
             return;
           }
-          const parceiro = eu.relacionamento.parceiro;
+          const parceiro = parceiroDe(remetente) || canonicoCasal(eu.relacionamento.parceiro);
           const outro = await jogadorTerceiroUnificado(sock, parceiro, remetente, remetenteAlt);
           eu.moedas -= valor;
           outro.moedas = (outro.moedas || 0) + valor;
@@ -36078,7 +36101,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder(`🎁 Faltam moedas. ${presente.nome} custa ${formatarMoedas(presente.preco)}.`);
             return;
           }
-          const parceiro = eu.relacionamento.parceiro;
+          const parceiro = parceiroDe(remetente) || canonicoCasal(eu.relacionamento.parceiro);
           eu.moedas -= presente.preco;
           eu.relacionamento.presentes = (Number(eu.relacionamento.presentes) || 0) + 1;
           const outro = jogadorRpg(RPG, parceiro);
@@ -36160,7 +36183,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'interagir') {
-          arrumarCasalAgora();
+          arrumarCasalAgora(...idsContextoCasal(remetente, remetenteAlt, souDono, souDonoOuSub));
           if (!eu.relacionamento && !parceiroDe(remetente)) {
             await responder('💘 Você precisa estar namorando ou casado(a) para interagir. Use !namorar @pessoa');
             return;
@@ -36221,12 +36244,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'pontoscasal') {
-          arrumarCasalAgora();
+          arrumarCasalAgora(...idsContextoCasal(remetente, remetenteAlt, souDono, souDonoOuSub));
           if (!eu.relacionamento) {
             await responder(textoSolteiro(remetente), { mentions: [remetente] });
             return;
           }
-          await responderFotoCasal(textoStatusCasal(remetente, eu.relacionamento), [remetente, parceiroDe(remetente) || eu.relacionamento.parceiro]);
+          await responderFotoCasal(textoStatusCasal(canonicoCasal(remetente), relParaExibir(remetente, eu.relacionamento)), [canonicoCasal(remetente), parceiroDe(remetente) || canonicoCasal(eu.relacionamento.parceiro)]);
           return;
         }
         if (comando === 'bonuscasal' || comando === 'recompensa' || comando === 'recompensacasal') {
@@ -36234,7 +36257,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             await responder('💘 Você precisa estar namorando ou casado(a) para pegar o bônus do casal.');
             return;
           }
-          const parceiro = eu.relacionamento.parceiro;
+          arrumarCasalAgora(...idsContextoCasal(remetente, remetenteAlt, souDono, souDonoOuSub));
+          const parceiro = parceiroDe(remetente) || canonicoCasal(eu.relacionamento.parceiro);
           const casal = casalEntre(remetente, parceiro);
           const rel = casal?.rel || eu.relacionamento;
           const espera = 24 * 60 * 60 * 1000 - (Date.now() - (Number(rel.ultimoBonusCasal) || 0));
@@ -37537,7 +37561,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           await responder('💘 Use: !ship @pessoa1 @pessoa2');
           return;
         }
-        const [shipA, shipB] = marcadosShip;
+        arrumarCasalAgora(...idsContextoCasal(remetente, remetenteAlt, souDono, souDonoOuSub));
+        const [shipA, shipB] = marcadosShip.map((j) => canonicoCasal(j));
         if (!casalEntre(shipA, shipB)) {
           const parceiroA = parceiroDe(shipA);
           const parceiroB = parceiroDe(shipB);
@@ -37552,7 +37577,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         let pctShip = Math.floor(Math.random() * 101);
         if (casalEntre(shipA, shipB)) {
-          const relShip = RPG[shipA]?.relacionamento || RPG[shipB]?.relacionamento;
+          const relShip = relParaExibir(shipA, RPG[shipA]?.relacionamento) || relParaExibir(shipB, RPG[shipB]?.relacionamento);
           const totalShip = totalPontosCasal(relShip);
           const diasShip = Math.max(0, Math.floor((Date.now() - (relShip?.desde || Date.now())) / 86400000));
           pctShip = Math.min(100, (relShip?.tipo === 'casamento' ? 85 : 75) + Math.min(10, Math.floor(totalShip / 30)) + Math.min(5, Math.floor(diasShip / 7)));
@@ -41970,8 +41995,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
       if (comando === 'festa' || comando === 'albumcasal') {
+        arrumarCasalAgora(...idsContextoCasal(remetente, remetenteAlt, souDono, souDonoOuSub));
         const eu = jogadorRpg(RPG, remetente);
-        const rel = eu.relacionamento;
+        const rel = relParaExibir(remetente, eu.relacionamento);
         if (!rel?.parceiro) { await responder('💕 Você precisa estar namorando/casado pra isso.'); return; }
         if (comando === 'festa') {
           if (!rel.casadosDesde) { await responder('💍 A festa é pros casados! Casa primeiro com #casar @par'); return; }
@@ -42042,7 +42068,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           j.classe ? `🎭 Classe: ${j.classe}` : null,
           timeCard ? `🛡️ Time: ${timeCard.cla.nome}${mesmoMembroTime(timeCard.cla.dono, alvo) ? ' 👑' : ''}` : null,
           j.mascote ? `🐾 Mascote: ${j.mascote.nome}` : null,
-          j.relacionamento?.parceiro ? `💕 Com @${j.relacionamento.parceiro.split('@')[0]}` : '💔 Solteiro(a)',
+          j.relacionamento?.parceiro ? `💕 Com @${(parceiroDe(alvo) || canonicoCasal(j.relacionamento.parceiro)).split('@')[0]}` : '💔 Solteiro(a)',
           '', '👻 Sants Bot',
         ].filter(Boolean).join('\n');
         let foto = null;
@@ -42820,9 +42846,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         CONFIG.subdonos = [pn];
         const lidNovo = await sock.signalRepository?.lidMapping?.getLIDForPN?.(pn).catch(() => null);
         CONFIG.subdonosLid = lidNovo ? [lidNovo] : [];
+        // Aprende os IDs dele (LID do registro) pra migração futura
+        // reconhecer o par mesmo sem contexto.
+        if (String(remetente).endsWith('@lid') && CONFIG.donoLid !== remetente
+          && !(CONFIG.donoExtras || []).some((id) => mesmoJid(id, remetente))) {
+          CONFIG.donoExtras = [...(CONFIG.donoExtras || []), remetente];
+        }
         salvarConfig();
-        const r = arrumarCasalAgora();
-        const parceiro = parceiroDe(remetente) || pn;
+        const r = arrumarCasalAgora([remetente, remetenteAlt], [pn, lidNovo]);
+        const parceiro = pn;
         await responder(
           `💘 Casal arrumado! Parceira agora é @${String(parceiro).split('@')[0]} (${mascararNumeroJid(pn)})`
           + (r.pontosCasal != null ? ` — ${r.pontosCasal} pontos de casal preservados.` : '.')
