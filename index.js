@@ -136,7 +136,8 @@ import {
   nomePlataforma,
   validarLinkDownload,
 } from './downloads.js';
-import { pedidoMusicaNatural, rankearCandidatos, expandirBuscas, tituloConferePlay } from './musica.js';
+import { pedidoMusicaNatural, rankearCandidatos, expandirBuscas, tituloConferePlay, nucleoTituloPlay } from './musica.js';
+import { contextoMedidor, falaDoMedidor, corrigirRespostaMedidor } from './medidor-dono.js';
 import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, mimeAudioPlay,
@@ -149,7 +150,7 @@ import {
   baixarPipedPlay, instanciasPipedPlay,
 } from './play-rapido.js';
 import {
-  salvarCookiesPlay, statusCookiesPlay, apagarCookiesPlay, marcarCookiesMortosPlay,
+  salvarCookiesPlay, statusCookiesPlay, apagarCookiesPlay, marcarCookiesMortosPlay, marcarCookiesSuspeitosPlay,
   textoStatusCookies, TAMANHO_MAX_COOKIES,
 } from './cookies-play.js';
 import {
@@ -20394,7 +20395,6 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
   try {
     await sock.sendPresenceUpdate?.('composing', chatId).catch(() => {});
     const med = ultimoMedidor.get(chatId);
-    const falaDoMedidor = /%|medidor|porcentagem|resultado/i.test(textoUsuario);
     const citadaCtx = contextoDaMensagem(msg)?.quotedMessage || {};
     const textoCitadaCtx = citadaCtx.conversation || citadaCtx.extendedTextMessage?.text || citadaCtx.imageMessage?.caption || '';
     const chaveJogoCtx = `${chatId}:${remetente}`;
@@ -20429,9 +20429,8 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
         : 'mensagem';
       contextoJogo = `[A pessoa está respondendo à ${quemCitada}: "${String(textoCitadaCtx).slice(0, 300)}". Responda sobre isso — não finja que não sabe do que ela tá falando. Se ela só reagiu (kkkk, "sério?", "não entendi", emoji), reaja ao conteúdo da mensagem citada.]\n`;
     }
-    const textoComContexto = contextoJogo + (med && falaDoMedidor && agora - med.quando < 10 * 60 * 1000
-      ? `[Contexto: você acabou de medir OUTRA PESSOA, @${med.alvo.split('@')[0]}, no Medidor ${med.nome}: o resultado foi ${med.pct}% PARA ESSA PESSOA, não para você. A porcentagem é dela, nunca sua. Se ela reagir tipo "só ${med.pct}%?", está falando do resultado dela. Responda zoando ou consolando ela pelo resultado dela, sem dizer que a porcentagem é sua.]\n${textoUsuario}`
-      : textoUsuario);
+    const ctxMedidor = contextoMedidor(med, textoUsuario, { agora, textoCitado: textoCitadaCtx });
+    const textoComContexto = contextoJogo + (ctxMedidor ? `${ctxMedidor}${textoUsuario}` : textoUsuario);
     // Contexto de quem fala / pra quem a frase foi: a marcação some do
     // texto limpo, então recoloca aqui — senão ela toma pra si frase
     // marcada pra outra pessoa e chama membro comum de chefinha.
@@ -20521,6 +20520,12 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
         .trim();
       resposta.texto = semPedido || 'Tá bom. Tô aqui com você 👻';
     }
+    // Trava de saida do medidor: resultado e da pessoa medida,
+    // nunca dela (real 29/12: 70% da vivi viraram "o meu e
+    // imbatível"). Se atribuir a si, troca nomeando o dono.
+    if (med && agora - med.quando < 10 * 60 * 1000) {
+      resposta.texto = corrigirRespostaMedidor(resposta.texto, med);
+    }
     // Tchau pode ter chegado durante a geração da IA: não envia atrasado.
     if (papel === 'irmao' && !conversaIrmaoAtiva(chatId, geracaoIrmao)) return false;
     const querAudio = responderAudio || /manda (um )?áudio|fala em áudio|responde em áudio|quero ouvir sua voz/i.test(textoUsuario);
@@ -20548,7 +20553,7 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     if (estadoFalasChat) {
       try { registrarFalaInterativa(estadoFalasChat, resposta.texto); salvarConfigThrottled(); } catch {}
     }
-    if (falaDoMedidor) ultimoMedidor.delete(chatId);
+    if (ctxMedidor) ultimoMedidor.delete(chatId);
     historicoIA.set(chave, {
       atualizadoEm: Date.now(),
       mensagens: [
@@ -31455,6 +31460,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 }
                 registrarErroPlay(detalheYt, tentativaYt.rotulo);
                 if (erroCookiesInvalidosPlay(detalheYt)) cookiesMortosYt = true;
+                // Logado e mesmo assim bot-check: cookie nao esta
+                // provado vivo — diag para de dizer so "valido".
+                else if (!ehSoundCloud && tentativaYt.extra.includes('--cookies')
+                  && erroBotCheckPlay(detalheYt)) marcarCookiesSuspeitosPlay(__dirname);
                 if (erroPermanenteDownloadPlay(detalheYt)) break;
                 // Bot-check falha RÁPIDO (segundos), não queima prazo:
                 // desistir com 2 confirmações parava a escada antes
@@ -31577,9 +31586,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // Só uploads de usuários, mas o ranking estrito barra
           // versão de outra pessoa com título diferente.
           const baixarAudius = async () => {
-            const termoAudius = ehLink
+            const termoAudius = nucleoTituloPlay(ehLink
               ? (pendentePlay?.buscaOriginal || pendentePlay?.titulo || tituloPendentePlay || busca)
-              : busca;
+              : busca);
             const api = 'https://discoveryprovider.audius.co/v1/tracks/search?query='
               + encodeURIComponent(termoAudius) + '&app_name=SantsBot';
             const res = await fetch(api, { signal: AbortSignal.timeout(20000) });
@@ -31692,10 +31701,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           let fonteUsadaPlay = null;
           for (const [fonte, termo] of tentativas) {
             if (prazoPlay - Date.now() < 15000) { ultimoErro = new Error('timeout yt-dlp (prazo total do play)'); break; }
-            // Bot-check confirmado: ytsearch é o mesmo IP bloqueado,
-            // pula direto pro SoundCloud/Audius. Com cookies validos
-            // a busca vai logada, entao nao pula.
-            if (playBotCheck && fonte === 'ytsearch' && !configYtPlay().temCookies) continue;
+            // Bot-check confirmado na escada (logado inclusive,
+            // real 29/12 17:00): ytsearch e o mesmo IP/sessao
+            // barrados, pula direto pro SoundCloud/Audius.
+            if (playBotCheck && fonte === 'ytsearch') continue;
             try {
               if (fonte === 'audius') await baixarAudius();
               else if (fonte === 'link') { urlsTentadasPlay.add(termo); await baixarMusica(termo, false); }
@@ -37565,7 +37574,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const alvoMedidor = extrairAlvo(msg, partes) || remetente;
         const pctMedidor = Math.floor(Math.random() * 101);
         const textoMedidor = `📊 *Medidor ${MEDIDORES[comando]}:* @${alvoMedidor.split('@')[0]} — *${pctMedidor}%*`;
-        ultimoMedidor.set(chatId, { nome: MEDIDORES[comando], pct: pctMedidor, alvo: alvoMedidor, quando: Date.now() });
+        ultimoMedidor.set(chatId, { nome: MEDIDORES[comando], pct: pctMedidor, alvo: alvoMedidor, nomeAlvo: nomesPorJid.get(alvoMedidor) || null, quando: Date.now() });
         // Todos os medidores vão com GIF junto da porcentagem.
         {
           const gif = await buscarGifAcao(comando);

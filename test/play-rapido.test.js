@@ -253,6 +253,11 @@ test('bot-check detectado e termo SoundCloud limpo', () => {
     ['mc kevin me desculpa', 'me desculpa mc kevin'],
   );
   assert.deepEqual(termosBuscaSoundCloud('MC Kevin - Me Desculpa (Áudio Official)'), ['mc kevin me desculpa']);
+  // Sufixo de álbum/clipe do card não polui o termo principal (Camisa 10).
+  assert.equal(
+    termosBuscaSoundCloud('Turma do Pagode - Camisa 10 (Ao Vivo) ((O Som das Multidões Ao Vivo) [Clipe Oficial])')[0],
+    'turma do pagode camisa 10',
+  );
 });
 
 test('config com provider instalado: plugin-dirs + script', () => {

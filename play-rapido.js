@@ -477,7 +477,19 @@ export function erroBotCheckPlay(texto) {
  * original do usuário.
  */
 export function termosBuscaSoundCloud(termo, original = null) {
-  const limpos = [termo, original]
+  // Título do card com sufixo de álbum/clipe entre parênteses
+  // ("... ((O Som das Multidões Ao Vivo) [Clipe Oficial])", real
+  // 29/12 17:00) poluía o scsearch e o top vinha outra música.
+  // Termo principal = núcleo antes do primeiro parêntese; o
+  // completo fica como variante depois, nunca o único.
+  const variantes = [];
+  for (const t of [termo, original]) {
+    const bruto = String(t || '');
+    const corte = bruto.search(/[(\[]/);
+    if (corte > 0) variantes.push(bruto.slice(0, corte));
+    variantes.push(bruto);
+  }
+  const limpos = variantes
     .map((t) => normalizarBuscaPlay(t))
     .filter((t) => t && t.split(' ').length >= 2);
   return [...new Set(limpos)];

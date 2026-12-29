@@ -75,6 +75,28 @@ export function expandirBuscas(busca) {
   return variantes;
 }
 
+
+// Título do card vem com sufixo de álbum/clipe entre parênteses
+// ("Turma do Pagode - Camisa 10 (Ao Vivo) ((O Som das Multidões
+// Ao Vivo) [Clipe Oficial])", real 29/12 17:00): exigir "som",
+// "multidoes" e "clipe" no candidato do SoundCloud/Audius zerava
+// o ranking e a faixa certa que EXISTIA lá era descartada como
+// "nenhum resultado com o título certo". O exigido é o núcleo
+// antes do primeiro parêntese/colchete; número de versão em
+// qualquer lugar continua exigido (3.0 não vira 2.0).
+export function nucleoTituloPlay(titulo) {
+  const semArtistas = String(titulo || '').split(/[·•]/)[0];
+  const corte = semArtistas.search(/[([\]]/);
+  const nucleo = corte > 0 ? semArtistas.slice(0, corte).trim() : semArtistas.trim();
+  return tokens(nucleo).length >= 2 ? nucleo : semArtistas.trim();
+}
+function palavrasExigidasPlay(titulo) {
+  const nucleo = palavrasDaBusca(nucleoTituloPlay(titulo));
+  const numeros = palavrasDaBusca(String(titulo || '').split(/[·•]/)[0])
+    .filter((p) => /^\d+$/.test(p) && !nucleo.includes(p));
+  return [...nucleo, ...numeros];
+}
+
 export function palavrasDaBusca(busca) {
   const todas = tokens(busca);
   // Número solto conta: "3.0" x "2.0" é outra versão da música, e
@@ -115,8 +137,7 @@ export function rankearCandidatos(busca, candidatos) {
   // núcleo no título e o artista principal no canal. O núcleo antes
   // do primeiro · é o exigido; os artistas depois contam como bônus
   // (canal do artista sobe de faixa), não como barreira.
-  const nucleoBusca = String(busca || '').split(/[·•]/)[0];
-  const palavrasNucleo = palavrasDaBusca(nucleoBusca);
+  const palavrasNucleo = palavrasExigidasPlay(busca);
   const palavras = palavrasNucleo.length >= 2 ? palavrasNucleo : palavrasDaBusca(busca);
   const pedidas = new Set(tokens(busca));
   const buscaSet = new Set(palavrasDaBusca(busca));
@@ -223,8 +244,7 @@ export function rankearCandidatos(busca, candidatos) {
  * o download cai pra fonte reserva (SoundCloud/Audius/outro vídeo).
  */
 export function tituloConferePlay(esperado, titulo, canal = '') {
-  const nucleo = String(esperado || '').split(/[·•]/)[0];
-  const palavras = palavrasDaBusca(nucleo);
+  const palavras = palavrasExigidasPlay(esperado);
   if (!palavras.length) return true;
   const titTokens = tokens(titulo);
   const conjunto = new Set([...titTokens, ...tokens(canal)]);

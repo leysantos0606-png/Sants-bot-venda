@@ -125,7 +125,7 @@ test('clique do card baixa url direta, fallback só se link falhar', () => {
 
 test('download falhou: escada de formatos/clientes e próximo candidato', () => {
   const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-  assert.match(index, /tentativasDownloadPlay\(\{ tipo: formatoPlay, soundcloud: ehSoundCloud, config: configYtPlay\(\) \}\)/);
+  assert.match(index, /tentativasDownloadPlay\(\{ tipo: formatoPlay, soundcloud: ehSoundCloud, config: cfgYtPlay \}\)/);
   assert.match(index, /erroPermanenteDownloadPlay\(detalheYt\)/);
   assert.match(index, /urlsTentadasPlay\.has\(c\.url\)/);
   assert.match(index, /slice\(0, 5\)/);
@@ -154,4 +154,21 @@ test('trava final/cache conferido estão no index', () => {
   assert.match(index, /conferido: confereRegistro/);
   // Fallback sem stopwords mantém dígito da versão.
   assert.match(index, /p\.length > 1 \|\| \/\^\\d\+\$\/\.test\(p\)/);
+});
+
+test('card com sufixo de álbum/clipe não barra a faixa certa no SoundCloud (real 29/12 Camisa 10)', () => {
+  const card = 'Turma do Pagode - Camisa 10 (Ao Vivo) ((O Som das Multidões Ao Vivo) [Clipe Oficial])';
+  const candidatos = [
+    cand('Thiago Soares - A Maior Feijoada do Mundo (Bloco 1) - Ao Vivo', 'Thiago Soares', 0, 3007),
+    cand('Camisa 10 (Ao Vivo)', 'Turma do Pagode', 0, 197),
+    cand('Turma do Pagode - Camisa 10 (Ao Vivo)', 'repost', 0, 199),
+    cand('Turma do Pagode - Camisa 10 speed up', 'x', 0, 149),
+  ];
+  const r = rankearCandidatos(card, candidatos);
+  assert.ok(r.length >= 2, 'faixa certa do SoundCloud entra no ranking');
+  assert.ok(r.every((c) => /camisa 10/i.test(c.titulo) && !/speed/i.test(c.titulo)));
+  assert.equal(tituloConferePlay(card, 'Turma do Pagode - Camisa 10 (Ao Vivo)', 'repost'), true);
+  assert.equal(tituloConferePlay(card, 'Thiago Soares - A Maior Feijoada do Mundo', 'Thiago Soares'), false);
+  // Número de versão dentro de parênteses continua exigido.
+  assert.equal(tituloConferePlay('Bloquinho Sem Sentimento (3.0)', 'Bloquinho Sem Sentimento 2.0', 'x'), false);
 });

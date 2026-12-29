@@ -93,6 +93,29 @@ function caminhoMarcadorMortos(dir) {
   return path.join(dir, '.cookies-mortos.json');
 }
 
+// Suspeito != morto: tentativa LOGADA caiu no bot-check sem o
+// aviso de rotacao (real 29/12 17:00: diag dizia "valido, 37
+// cookies" e o YouTube recusou logado em todos os clientes).
+// Pode ser sessao rotacionada OU IP do host marcado — o diag
+// nao pode dizer "valido" como se estivesse provado vivo.
+function caminhoMarcadorSuspeitos(dir) {
+  return path.join(dir, '.cookies-suspeitos.json');
+}
+
+export function marcarCookiesSuspeitosPlay(dir, { agora = Date.now() } = {}) {
+  try {
+    fs.writeFileSync(caminhoMarcadorSuspeitos(dir), JSON.stringify({ quando: agora }), { mode: 0o600 });
+    return true;
+  } catch { return false; }
+}
+
+function cookiesSuspeitos(dir, mtimeMs) {
+  try {
+    const dados = JSON.parse(fs.readFileSync(caminhoMarcadorSuspeitos(dir), 'utf8'));
+    return Number(dados?.quando) >= mtimeMs - 5000;
+  } catch { return false; }
+}
+
 export function marcarCookiesMortosPlay(dir, { agora = Date.now() } = {}) {
   try {
     fs.writeFileSync(caminhoMarcadorMortos(dir), JSON.stringify({ quando: agora }), { mode: 0o600 });
@@ -135,6 +158,7 @@ export function statusCookiesPlay(dir, { agora = Date.now() } = {}) {
   return {
     tem: true,
     valido: validacao.ok,
+    suspeitos: validacao.ok && cookiesSuspeitos(dir, stat.mtimeMs),
     motivo: validacao.ok ? null : validacao.motivo,
     total: validacao.total || 0,
     expiraEm: validacao.expiraEm || null,
@@ -166,6 +190,7 @@ export function salvarCookiesPlay(dir, entrada, { agora = Date.now() } = {}) {
   }
   try { fs.chmodSync(caminho, 0o600); } catch {}
   try { fs.unlinkSync(caminhoMarcadorMortos(dir)); } catch {}
+  try { fs.unlinkSync(caminhoMarcadorSuspeitos(dir)); } catch {}
   const { textoFiltrado, ...resumo } = validacao;
   return resumo;
 }
@@ -173,8 +198,8 @@ export function salvarCookiesPlay(dir, entrada, { agora = Date.now() } = {}) {
 /** Apaga cookies.txt e a reserva. Retorna se tinha algo. */
 export function apagarCookiesPlay(dir) {
   let tinha = false;
-  for (const nome of ['cookies.txt', 'cookies.txt.bak', '.cookies-mortos.json']) {
-    try { fs.unlinkSync(path.join(dir, nome)); if (nome !== '.cookies-mortos.json') tinha = true; } catch {}
+  for (const nome of ['cookies.txt', 'cookies.txt.bak', '.cookies-mortos.json', '.cookies-suspeitos.json']) {
+    try { fs.unlinkSync(path.join(dir, nome)); if (!nome.startsWith('.cookies-')) tinha = true; } catch {}
   }
   return tinha;
 }
@@ -193,6 +218,7 @@ export function textoStatusCookies(status) {
   if (!status?.tem) return 'não';
   if (status.mortos) return `sim, mas MORTO (${status.motivo || 'sessão rotacionada'})`;
   if (!status.valido) return `sim, mas inválido/vencido (${status.motivo || '?'}) — manda um novo com #cookies`;
+  if (status.suspeitos) return `sim (formato válido, ${status.total} cookies, mas o YouTube RECUSOU logado no último play — sessão pode ter rotacionado ou IP marcado; cookie fresco em janela anônima é o teste)`;
   const validade = status.expiraEm
     ? `, vale até ${new Date(status.expiraEm).toLocaleDateString('pt-BR')}`
     : ', sem data de validade no arquivo';
