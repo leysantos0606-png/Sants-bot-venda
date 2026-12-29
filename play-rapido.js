@@ -368,7 +368,12 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
 export function textoErroPlay(e) {
   if (!e) return '';
   if (typeof e === 'string') return e;
-  return `${e.stderr || ''} ${e.message || ''}`.trim() || String(e);
+  // fetch do Node lança 'fetch failed' e a causa real (DNS/TLS/
+  // ECONNRESET) fica em e.cause — sem ela o diagnóstico só mostrava
+  // 'outro' e não dava pra saber por que a fonte reserva caiu
+  // (real 29/12 00:02, invidious:outro sem detalhe nenhum).
+  const causa = e.cause ? ` (${e.cause.code || ''} ${e.cause.message || e.cause})`.replace(/\s+/g, ' ') : '';
+  return `${e.stderr || ''} ${e.message || ''}${causa}`.trim() || String(e);
 }
 
 /** Classe curta do erro do play, pra diagnóstico sem despejar log. */
@@ -383,14 +388,16 @@ export function classificarErroPlay(texto) {
   if (/sign in to confirm|not a bot|confirm you.?re not a bot/i.test(s)) return 'bot-check/sign-in (IP ou cookies)';
   if (/po token|proof of origin/i.test(s)) return 'PO token ausente/exigido';
   if (/sabr|missing a url|forcing sabr/i.test(s)) return 'SABR sem URL direta';
-  if (/http error 403|403: forbidden/i.test(s)) return 'HTTP 403';
+  if (/http error 403|403: forbidden|http 403\b/i.test(s)) return 'HTTP 403';
+  if (/http 429\b|too many requests|rate.?limit/i.test(s)) return 'HTTP 429 (limite da fonte)';
+  if (/http 5\d\d\b/i.test(s)) return 'HTTP 5xx da fonte';
   if (/requested format is not available|no video formats|format.*not available/i.test(s)) return 'formato indisponível';
   if (/js runtime|javascript runtime|deno|node.*not found|challenge solver|ejs/i.test(s)) return 'runtime JS/desafio';
   if (/private video|video unavailable|removed|copyright/i.test(s)) return 'vídeo indisponível/permanente';
   if (/age|login required|sign in/i.test(s)) return 'login/idade';
   if (/timeout|timed out/i.test(s)) return 'timeout';
   if (/ffmpeg|ffprobe|postprocess/i.test(s)) return 'ffmpeg/pós-processo';
-  if (/getaddrinfo|econn|network|connection|socket|name resolution|temporary failure/i.test(s)) return 'rede/DNS';
+  if (/getaddrinfo|econn|network|connection|socket|name resolution|temporary failure|fetch failed|und_err|certificate|tls|ssl/i.test(s)) return 'rede/DNS';
   if (/não gerou arquivo|nao gerou arquivo/i.test(s)) return 'yt-dlp sem arquivo';
   return 'outro';
 }
@@ -647,7 +654,16 @@ export async function garantirPotProvider(dir, {
  * PLAY_INVIDIOUS=0 desliga; PLAY_INVIDIOUS_INSTANCES troca a lista
  * (separadas por vírgula) sem precisar de update.
  */
-export const INSTANCIAS_INVIDIOUS_PLAY = ['https://yt.chocolatemoo53.com'];
+export const INSTANCIAS_INVIDIOUS_PLAY = [
+  'https://yt.chocolatemoo53.com',
+  // Reservas da lista oficial (29/12): API desligada/401/desafio
+  // daqui, mas a rota latest_version pode responder do host se a
+  // primeira barrar o IP dele — cada uma falha rápido e o prazo
+  // total do play continua guardando.
+  'https://inv.nadeko.net',
+  'https://invidious.nerdvpn.de',
+  'https://invidious.tiekoetter.com',
+];
 const UA_INVIDIOUS_PLAY = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
 export function instanciasInvidiousPlay(env = {}) {
@@ -740,31 +756,128 @@ async function baixarPedaçosInvidiousPlay(url, { instancia, videoId, total, fet
 }
 
 /**
+ * Meta da instância com retry: real 29/12 00:02 a fonte caiu em
+ * ~2s no host (meta uma vez só, sem retry) e sobrou SoundCloud DRM
+ * + Audius vazio. Erro HTTP guarda o corpo curto (a instância
+ * devolve {"error":...} ou página de desafio) pro diagnóstico
+ * dizer a causa em vez de só 'outro'.
+ */
+async function metaInvidiousPlay(instancia, id, { fetchImpl, prazo }) {
+  let ultimoErro = null;
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    if (prazo - Date.now() < 8000) throw new Error('invidious timeout (prazo do play)');
+    if (tentativa) await new Promise((r) => setTimeout(r, tentativa * 900));
+    try {
+      const resMeta = await fetchImpl(`${instancia}/api/v1/videos/${id}?local=true`, {
+        headers: {
+          'user-agent': UA_INVIDIOUS_PLAY,
+          accept: 'application/json',
+          'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8',
+          referer: `${instancia}/watch?v=${id}`,
+        },
+        signal: AbortSignal.timeout(Math.max(5000, Math.min(20000, prazo - Date.now()))),
+      });
+      if (!resMeta.ok) {
+        let corpo = '';
+        try { corpo = String(await resMeta.text()).replace(/\s+/g, ' ').slice(0, 120); } catch {}
+        throw new Error(`invidious meta HTTP ${resMeta.status}${corpo ? ` ${corpo}` : ''}`);
+      }
+      const meta = await resMeta.json();
+      if (!meta?.title) {
+        throw new Error(`invidious meta sem título${meta?.error ? `: ${String(meta.error).slice(0, 120)}` : ''}`);
+      }
+      return meta;
+    } catch (e) {
+      ultimoErro = e;
+      // 4xx de verdade (401/403/404) não melhora repetindo na mesma
+      // instância: cai direto pra rota latest_version dela.
+      if (/meta HTTP 4\d\d/.test(String(e?.message || e))) break;
+    }
+  }
+  throw ultimoErro || new Error('invidious meta falhou');
+}
+
+/**
+ * Rota sem API: /latest_version?id=&itag=&local=true redireciona
+ * pro companion da instância, que entrega o arquivo proxied
+ * (provado aqui: itag 140, 206 em pedaço de 1 MB, ftyp válido).
+ * Se a API barrar o IP do host mas o proxy aceitar, essa rota
+ * salva o play. Título/canal vêm de quem chamou (card), porque
+ * essa rota não devolve meta — o id é o mesmo do card.
+ */
+async function baixarLatestVersionInvidiousPlay(instancia, id, { base, tipo, fetchImpl, prazo, onProgresso }) {
+  const itags = tipo === 'video'
+    ? [{ itag: 22, ext: '.mp4' }, { itag: 18, ext: '.mp4' }]
+    : [{ itag: 140, ext: '.m4a' }, { itag: 251, ext: '.webm' }];
+  let ultimoErro = null;
+  for (const { itag, ext } of itags) {
+    try {
+      if (prazo - Date.now() < 10000) throw new Error('invidious timeout (prazo do play)');
+      const url = `${instancia}/latest_version?id=${id}&itag=${itag}&local=true`;
+      const cabecalhos = { 'user-agent': UA_INVIDIOUS_PLAY, referer: `${instancia}/watch?v=${id}` };
+      const res = await fetchImpl(url, {
+        headers: { ...cabecalhos, range: 'bytes=0-1048575' },
+        signal: AbortSignal.timeout(Math.max(5000, Math.min(30000, prazo - Date.now()))),
+      });
+      const primeiro = Buffer.from(await res.arrayBuffer());
+      if (!res.ok || primeiro.length === 0) {
+        throw new Error(`invidious latest HTTP ${res.status} (${primeiro.length} bytes)`);
+      }
+      if (!magicConfereInvidious(primeiro, ext)) {
+        throw new Error(`invidious latest arquivo inválido (${primeiro.length} bytes)`);
+      }
+      // Total: content-range da resposta ou clen da URL final
+      // (companion). Sem total, o primeiro pedaço só vale se a
+      // resposta foi 200 com o arquivo inteiro.
+      const faixa = String(res.headers?.get?.('content-range') || '').match(/\/(\d+)\s*$/);
+      const clen = String(res.url || '').match(/[?&]clen=(\d+)/);
+      const total = Number(faixa?.[1] || clen?.[1]) || 0;
+      let buf = primeiro;
+      if (total && primeiro.length < total) {
+        const resto = await baixarPedaçosInvidiousPlay(res.url || url, {
+          instancia, videoId: id, total, fetchImpl, prazo, onProgresso,
+        });
+        buf = resto;
+      } else if (!total && res.status === 206) {
+        throw new Error('invidious latest sem tamanho total');
+      }
+      if (buf.length <= 10240 || !magicConfereInvidious(buf, ext)) {
+        throw new Error(`invidious latest arquivo inválido (${buf.length} bytes)`);
+      }
+      const arquivo = `${base}${ext}`;
+      fs.writeFileSync(`${arquivo}.part`, buf);
+      fs.renameSync(`${arquivo}.part`, arquivo);
+      return { arquivo, ext };
+    } catch (e) { ultimoErro = e; }
+  }
+  throw ultimoErro || new Error('invidious latest falhou');
+}
+
+/**
  * Baixa o MESMO vídeo (pelo id do card) via instância Invidious.
  * Escreve `${base}<ext>` e devolve título/canal/duração/thumb da
  * própria instância — quem chama confere o título antes de enviar,
- * igual às outras fontes. Qualquer falha lança e a próxima fonte
- * (SoundCloud/Audius) continua valendo.
+ * igual às outras fontes. Por instância tenta a API (meta com
+ * retry) e, se ela barrar, a rota latest_version sem API.
+ * Qualquer falha lança com o detalhe de TODAS as rotas, pra
+ * próxima fonte (SoundCloud/Audius) continuar e o diagnóstico
+ * mostrar a causa de verdade.
  */
 export async function baixarInvidiousPlay({
   videoId, base, tipo = 'audio', instancias = INSTANCIAS_INVIDIOUS_PLAY,
   fetchImpl = fetch, execFileImpl = execFile, prazo = Date.now() + 120000, onProgresso = null,
+  tituloEsperado = '', canalEsperado = '', duracaoEsperada = 0,
 } = {}) {
   const id = String(videoId || '').trim();
   if (!/^[A-Za-z0-9_-]{6,}$/.test(id)) throw new Error('invidious sem id do vídeo');
   if (!instancias?.length) throw new Error('invidious desligado');
-  let ultimoErro = null;
+  const erros = [];
   for (const instancia of instancias) {
+    const host = instancia.replace(/^https:\/\//, '');
     try {
       const restante = () => prazo - Date.now();
       if (restante() < 10000) throw new Error('invidious timeout (prazo do play)');
-      const resMeta = await fetchImpl(`${instancia}/api/v1/videos/${id}?local=true`, {
-        headers: { 'user-agent': UA_INVIDIOUS_PLAY },
-        signal: AbortSignal.timeout(Math.max(5000, Math.min(20000, restante()))),
-      });
-      if (!resMeta.ok) throw new Error(`invidious meta HTTP ${resMeta.status}`);
-      const meta = await resMeta.json();
-      if (!meta?.title) throw new Error('invidious meta sem título');
+      const meta = await metaInvidiousPlay(instancia, id, { fetchImpl, prazo });
       const formatoAudio = escolherFormatoInvidiousPlay(meta.adaptiveFormats, 'audio');
       if (!formatoAudio) throw new Error('invidious sem formato de áudio');
       const baixar = (formato) => baixarPedaçosInvidiousPlay(formato.url, {
@@ -812,9 +925,25 @@ export async function baixarInvidiousPlay({
         arquivo, ext, titulo: meta.title, canal: meta.author || '',
         duracao: Number(meta.lengthSeconds) || 0, thumb, instancia,
       };
-    } catch (e) {
-      ultimoErro = e;
+    } catch (eMeta) {
+      erros.push(`${host} ${textoErroPlay(eMeta)}`);
+    }
+    // API barrou/falhou nesta instância: mesma instância, rota
+    // latest_version sem API, antes de desistir dela.
+    try {
+      if (prazo - Date.now() < 10000) throw new Error('invidious timeout (prazo do play)');
+      const { arquivo, ext } = await baixarLatestVersionInvidiousPlay(instancia, id, {
+        base, tipo, fetchImpl, prazo, onProgresso,
+      });
+      return {
+        arquivo, ext,
+        titulo: tituloEsperado || '', canal: canalEsperado || '',
+        duracao: Number(duracaoEsperada) || 0,
+        thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, instancia,
+      };
+    } catch (eLatest) {
+      erros.push(`${host} ${textoErroPlay(eLatest)}`);
     }
   }
-  throw ultimoErro || new Error('invidious falhou');
+  throw new Error(`invidious falhou: ${erros.join(' | ').slice(0, 400)}`);
 }

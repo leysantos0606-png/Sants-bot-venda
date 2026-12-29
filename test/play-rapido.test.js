@@ -317,7 +317,8 @@ test('erro null/string não crasha o catch do play (real 28/12: e.stderr)', () =
 });
 
 test('invidious: instâncias padrão, env troca e PLAY_INVIDIOUS=0 desliga', () => {
-  assert.deepEqual(instanciasInvidiousPlay({}), ['https://yt.chocolatemoo53.com']);
+  assert.equal(instanciasInvidiousPlay({})[0], 'https://yt.chocolatemoo53.com');
+  assert.ok(instanciasInvidiousPlay({}).length >= 2, 'tem instância de reserva');
   assert.deepEqual(
     instanciasInvidiousPlay({ PLAY_INVIDIOUS_INSTANCES: 'https://a.exemplo/, http://insegura.exemplo, https://b.exemplo' }),
     ['https://a.exemplo', 'https://b.exemplo'],
@@ -403,4 +404,70 @@ test('invidious: arquivo inválido/vazio não passa (túnel vazio do cobalt)', a
     baixarInvidiousPlay({ videoId: '!!', base: path.join(dir, '.play-x'), instancias: ['https://i.exemplo'], fetchImpl: async () => { throw new Error('não devia'); } }),
     /sem id/,
   );
+});
+
+
+test('invidious: API barrada cai pra rota latest_version sem API', async () => {
+  const dir = dirTmp();
+  const cabeca = Buffer.alloc(16); cabeca.write('ftyp', 4, 'latin1');
+  const arquivo = Buffer.concat([cabeca, Buffer.alloc(1500000, 9)]);
+  const fetchFalso = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes('/api/v1/videos/')) {
+      return { ok: false, status: 403, text: async () => '{"error":"blocked"}' };
+    }
+    if (u.includes('/latest_version')) {
+      const m = String(opts.headers.range || '').match(/bytes=(\d+)-(\d+)/);
+      const ini = m ? Number(m[1]) : 0;
+      const fim = m ? Number(m[2]) : arquivo.length - 1;
+      const fatia = arquivo.subarray(ini, fim + 1);
+      return {
+        ok: true, status: 206, url: `${u}&clen=${arquivo.length}`,
+        headers: { get: (h) => (h === 'content-range' ? `bytes ${ini}-${fim}/${arquivo.length}` : null) },
+        arrayBuffer: async () => fatia.buffer.slice(fatia.byteOffset, fatia.byteOffset + fatia.length),
+      };
+    }
+    // pedaços seguintes vão pra URL final (companion) com range
+    const m = String(opts.headers.range || '').match(/bytes=(\d+)-(\d+)/);
+    const ini = m ? Number(m[1]) : 0;
+    const fim = m ? Number(m[2]) : arquivo.length - 1;
+    const fatia = arquivo.subarray(ini, fim + 1);
+    return {
+      ok: true, status: 206,
+      arrayBuffer: async () => fatia.buffer.slice(fatia.byteOffset, fatia.byteOffset + fatia.length),
+    };
+  };
+  const inv = await baixarInvidiousPlay({
+    videoId: 'riavcOz5JG8', base: path.join(dir, '.play-latest'),
+    instancias: ['https://instancia.exemplo'], fetchImpl: fetchFalso,
+    tituloEsperado: 'Bloquinho Sem Sentimento 3.0', canalEsperado: 'Bibi Perigosa', duracaoEsperada: 321,
+  });
+  assert.equal(inv.titulo, 'Bloquinho Sem Sentimento 3.0');
+  assert.equal(inv.ext, '.m4a');
+  assert.equal(fs.statSync(inv.arquivo).size, arquivo.length);
+});
+
+test('invidious: falha em tudo lança com detalhe de cada rota', async () => {
+  const dir = dirTmp();
+  const fetchFalso = async (url) => {
+    if (String(url).includes('/api/v1/videos/')) {
+      return { ok: false, status: 403, text: async () => 'blocked' };
+    }
+    return { ok: false, status: 500, arrayBuffer: async () => new ArrayBuffer(0) };
+  };
+  await assert.rejects(
+    baixarInvidiousPlay({
+      videoId: 'riavcOz5JG8', base: path.join(dir, '.play-x'),
+      instancias: ['https://instancia.exemplo'], fetchImpl: fetchFalso,
+    }),
+    /meta HTTP 403.*latest HTTP 500/,
+  );
+});
+
+test('textoErroPlay: causa do fetch failed aparece pro diagnóstico', () => {
+  const e = new Error('fetch failed');
+  e.cause = Object.assign(new Error('getaddrinfo ENOTFOUND yt.exemplo'), { code: 'ENOTFOUND' });
+  assert.match(textoErroPlay(e), /ENOTFOUND/);
+  assert.equal(classificarErroPlay(textoErroPlay(e)), 'rede/DNS');
+  assert.equal(classificarErroPlay('invidious meta HTTP 429'), 'HTTP 429 (limite da fonte)');
 });

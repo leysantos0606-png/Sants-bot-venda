@@ -1369,7 +1369,13 @@ function registrarErroPlay(texto, rotulo = '') {
   // clientes ja tinham caido no bot-check (real 28/12 23:45).
   if (rotulo) {
     const classe = ULTIMO_ERRO_PLAY.resumo.match(/\[([^\]]+)\]/)?.[1] || '?';
-    ULTIMO_ERRO_PLAY.historico = [...ULTIMO_ERRO_PLAY.historico.slice(-11), `${rotulo}:${classe}`];
+    // Detalhe curto junto da classe: 'invidious:outro' sozinho nao
+    // dizia se foi HTTP 403 da instancia, DNS ou timeout (real
+    // 29/12 00:02) e a linha completa ja tinha saido dos ultimos
+    // erros. Bot-check dispensa detalhe (a classe ja diz tudo).
+    const detalhe = classe.startsWith('bot-check') ? ''
+      : `(${ULTIMO_ERRO_PLAY.resumo.replace(/^[^:]*: \[[^\]]+\] /, '').slice(0, 90)})`;
+    ULTIMO_ERRO_PLAY.historico = [...ULTIMO_ERRO_PLAY.historico.slice(-11), `${rotulo}:${classe}${detalhe}`];
   }
   // yt-dlp avisou que a sessao morreu: marca pra escada parar de
   // gastar tentativa logada e o status pedir exportacao nova.
@@ -31046,6 +31052,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   videoId: idPlayerInv, base: basePlayer,
                   tipo: plano.tipo === 'video' ? 'video' : 'audio',
                   instancias: instanciasPlayerInv,
+                  tituloEsperado: plano.titulo || '',
                   prazo: Date.now() + (plano.tipo === 'video' ? 240000 : 150000),
                 });
                 try {
@@ -31432,6 +31439,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   const inv = await baixarInvidiousPlay({
                     videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
                     instancias: instanciasInv, prazo: prazoPlay - 5000,
+                    tituloEsperado: pendentePlay?.titulo || tituloPendentePlay || '',
+                    canalEsperado: pendentePlay?.canal || '',
+                    duracaoEsperada: pendentePlay?.duracao || 0,
                     onProgresso: (pctInv) => {
                       if (msgBaixando?.key) {
                         sock.sendMessage(chatId, { text: textoProgressoPlay(formatoPlay, pctInv), edit: msgBaixando.key }).catch(() => {});
