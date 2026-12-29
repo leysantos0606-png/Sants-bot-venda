@@ -562,7 +562,10 @@ test('cobalt: túnel entrega o mesmo vídeo, vazio tenta túnel novo (real 29/12
     tituloEsperado: 'Bloquinho Sem Sentimento 3.0', canalEsperado: 'Bibi Perigosa', duracaoEsperada: 321,
   });
   assert.equal(posts, 2);
-  assert.equal(cob.ext, '.opus');
+  // Filename diz .opus mas os bytes são WebM (real 29/12 00:26:
+  // WhatsApp recusou o áudio) — a extensão vem dos magic bytes.
+  assert.equal(cob.ext, '.webm');
+  assert.ok(cob.arquivo.endsWith('.webm'));
   assert.equal(cob.titulo, 'Bloquinho Sem Sentimento 3.0');
   assert.equal(fs.statSync(cob.arquivo).size, arquivo.length);
 });

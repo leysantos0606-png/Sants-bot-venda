@@ -1435,11 +1435,25 @@ function temAria2Play() {
 // WebM/Opus do YouTube vira OGG só trocando a caixa (-c copy, sem
 // recodificar); M4A/MP3/OGG vão como vieram. Outro formato raro é
 // convertido uma vez pra Opus 96k, menor que o MP3/M4A 128k antigo.
+// WebM disfarçado de .opus/.ogg (Cobalt 'best', real 29/12 00:26):
+// o WhatsApp recusa o áudio inteiro. Confere os magic bytes, não
+// só a extensão — vale pra download novo e pra cache envenenado.
+function audioWebmDisfarcadoPlay(caminho) {
+  try {
+    if (path.extname(caminho).toLowerCase() === '.webm') return false;
+    const fd = fs.openSync(caminho, 'r');
+    const cabeca = Buffer.alloc(4);
+    fs.readSync(fd, cabeca, 0, 4, 0);
+    fs.closeSync(fd);
+    return cabeca[0] === 0x1a && cabeca[1] === 0x45 && cabeca[2] === 0xdf && cabeca[3] === 0xa3;
+  } catch { return false; }
+}
 async function prepararAudioPlayRapido(caminho) {
   const ext = path.extname(caminho).toLowerCase();
-  if (['.m4a', '.mp3', '.ogg', '.opus', '.aac'].includes(ext)) return caminho;
+  const disfarcado = audioWebmDisfarcadoPlay(caminho);
+  if (!disfarcado && ['.m4a', '.mp3', '.ogg', '.opus', '.aac'].includes(ext)) return caminho;
   const saida = caminho.replace(/\.[^.]+$/, '.ogg');
-  const args = ext === '.webm'
+  const args = (ext === '.webm' || disfarcado)
     ? ['-y', '-v', 'error', '-i', caminho, '-vn', '-c:a', 'copy', saida]
     : ['-y', '-v', 'error', '-i', caminho, '-vn', '-c:a', 'libopus', '-b:a', '96k', saida];
   try {
@@ -30998,7 +31012,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         const dirCachePlayer = path.join(__dirname, 'musicas-cache');
         if (plano.tipo !== 'video') {
-          const cachePlayer = acharCachePlay(dirCachePlayer, [plano.fonte, entradaPlayer, plano.titulo]);
+          let cachePlayer = acharCachePlay(dirCachePlayer, [plano.fonte, entradaPlayer, plano.titulo]);
+          if (cachePlayer && audioWebmDisfarcadoPlay(cachePlayer.caminho)) cachePlayer = null;
           if (cachePlayer) {
             const extCachePlayer = path.extname(cachePlayer.arquivo).toLowerCase();
             const tituloCachePlayer = cachePlayer.meta?.titulo || plano.titulo || defPlayer.rotulo;
@@ -31243,6 +31258,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               console.error('Play cache ignorado (outra música):', cacheAchado.meta?.titulo, '| card:', pendentePlay.titulo);
               cacheAchado = null;
             }
+          }
+          // Cache envenenado (WebM com nome .opus, 29/12): não
+          // serve — cai pro download, que já volta corrigido.
+          if (cacheAchado && audioWebmDisfarcadoPlay(cacheAchado.caminho)) {
+            console.error('Play cache ignorado (webm disfarçado):', cacheAchado.arquivo);
+            cacheAchado = null;
           }
           const arqCache = cacheAchado?.arquivo || null;
           if (arqCache) {

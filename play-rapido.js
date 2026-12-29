@@ -1086,9 +1086,26 @@ function extCobaltPlay(filename, tipo) {
 function magicCobaltPlay(buf, ext) {
   if (!buf || buf.length < 12) return false;
   if (ext === '.ogg' || ext === '.opus') {
-    return buf.slice(0, 4).toString('latin1') === 'OggS' || magicConfereInvidious(buf, '.webm');
+    return buf.slice(0, 4).toString('latin1') === 'OggS';
   }
   return magicConfereInvidious(buf, ext);
+}
+
+// O Cobalt 'best' entrega Opus dentro de caixa WebM mas nomeia o
+// arquivo .opus (real 29/12 00:26: baixou 100%, 5:21, e o WhatsApp
+// recusou "algo errado com o arquivo" — mimetype audio/ogg num
+// arquivo WebM). A extensão tem que vir dos magic bytes, não do
+// nome: .webm de verdade cai no prepararAudioPlayRapido, que troca
+// a caixa pra OGG (-c copy) antes de enviar.
+function extRealCobaltPlay(buf, filename, tipo) {
+  if (buf?.length >= 12) {
+    if (magicConfereInvidious(buf, '.webm')) return '.webm';
+    if (buf.slice(0, 4).toString('latin1') === 'OggS') return '.ogg';
+    if (buf.slice(4, 8).toString('latin1') === 'ftyp') return tipo === 'video' ? '.mp4' : '.m4a';
+    if (buf.slice(0, 3).toString('latin1') === 'ID3'
+      || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0)) return '.mp3';
+  }
+  return extCobaltPlay(filename, tipo);
 }
 
 export async function baixarCobaltPlay({
@@ -1129,12 +1146,12 @@ export async function baixarCobaltPlay({
           const codigo = dados?.error?.code || dados?.status || `HTTP ${res.status}`;
           throw new Error(`cobalt ${codigo}`);
         }
-        const ext = extCobaltPlay(dados.filename, tipo);
         const resArquivo = await fetchImpl(dados.url, {
           headers: { 'user-agent': UA_INVIDIOUS_PLAY },
           signal: AbortSignal.timeout(Math.max(10000, Math.min(120000, prazo - Date.now()))),
         });
         const buf = Buffer.from(await resArquivo.arrayBuffer());
+        const ext = extRealCobaltPlay(buf, dados.filename, tipo);
         if (!resArquivo.ok || buf.length <= 10240 || !magicCobaltPlay(buf, ext)) {
           throw new Error(`cobalt arquivo inválido HTTP ${resArquivo.status} (${buf.length} bytes)`);
         }
