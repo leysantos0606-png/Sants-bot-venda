@@ -110,6 +110,7 @@ import {
   temMuitosInvisiveis,
   textoSemInvisiveis,
 } from './menus.js';
+import { sortearComerFruta } from './comer-fruta.js';
 import {
   carregarArquivoEnvIA,
   detectarChamadaIA,
@@ -21023,7 +21024,9 @@ const GIF_ACAO = {
   tapa: 'slap', carinho: 'cuddle', cafune: 'pat', chutar: 'kick',
   acenar: 'wave', dancar: 'dance', morder: 'bite', mordida: 'bite', atirar: 'shoot',
   beliscar: 'poke', abracar: 'hug', beijo: 'kiss', soco: 'punch',
-  piscada: 'wink', cutucar: 'poke', comer: 'feed', voadora: 'kick',
+  piscada: 'wink', cutucar: 'poke', comer: 'nom', voadora: 'kick',
+  comer_maca: 'nom', comer_morango: 'nom', comer_uva: 'nom', comer_melancia: 'nom', comer_banana: 'nom',
+  comer_laranja: 'nom', comer_abacaxi: 'nom', comer_manga: 'nom', comer_cereja: 'nom', comer_pera: 'nom',
   tomate: 'yeet', aplaudir: 'clap', matar: 'shoot', rasteira: 'kick',
   puxarorelha: 'bonk', ovo: 'yeet', foda: 'kabedon', foda2: 'kabedon', foda3: 'kabedon', mamada: 'kabedon', mamada2: 'kabedon', mamada3: 'kabedon', chupada: 'kabedon', chupada2: 'kabedon', leite: 'feed',
   esfregar: 'kabedon', dormir: 'sleep', estudar: 'think', jantar: 'nom', lutar: 'punch', ejetar: 'yeet', capa: 'shoot',
@@ -21203,6 +21206,17 @@ const GIFS_TENOR_FAMILIA = {
     'https://media.tenor.com/7HirBvnxBSYAAAAC/uwu-pats.gif',
     'https://media.tenor.com/9r1t5BIRTN0AAAAC/it%27s-ogey.gif',
   ],
+  // #comer: GIF de anime comendo a fruta sorteada (conferido frame a frame).
+  comer_maca: ['https://media1.tenor.com/m/PM1LDbYQn0gAAAAd/anime-animu.gif'],
+  comer_morango: ['https://aniyuki.com/wp-content/uploads/2021/12/aniyuki-anime-girl-67.gif'],
+  comer_uva: ['https://media1.tenor.com/m/o-EbET0S3SoAAAAd/anime-fern.gif'],
+  comer_melancia: ['https://media1.tenor.com/m/0k1t0fTY3coAAAAd/lil-cheshire-azur-lane.gif'],
+  comer_banana: ['https://i.pinimg.com/originals/5e/b9/2d/5eb92d8c7a9eb35207bc8b27cfcbeea8.gif'],
+  comer_laranja: ['https://storage0.gifvibe.com/p4lCgx9kn3Pn5T4jIa.gif'],
+  comer_abacaxi: ['https://media1.tenor.com/m/G8l_zMNJVskAAAAC/munching-on-pineapple-sweet-ice-cream-cake.gif'],
+  comer_manga: ['https://media3.giphy.com/media/v1.Y2lkPWVjZjA1ZTQ3OHcxeWw3aHNsbDh5b3ZhbmlvZjNnajVrcXhtM3A2OTFhYWxpbW5vdCZlcD12MV9naWZzX3JlbGF0ZWQmY3Q9Zw/OVzPLbG0Yp8pEyCZJZ/giphy.gif'],
+  comer_cereja: ['https://up.gc-img.net/post_img_web/2023/10/46edd2f7cf9198c47cd00b6f2c449234_10489.gif'],
+  comer_pera: ['https://media1.tenor.com/m/L7GHmhIEEgUAAAAC/cody-rawling-pear.gif'],
   familia_lanche: [
     'https://media.tenor.com/8FsGzQEm1P0AAAAC/munching-on-baked-potato-slices-happily.gif',
     'https://media.tenor.com/DivhaJeTLAMAAAAC/eating-yum.gif',
@@ -37586,6 +37600,39 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           }
         }
         await responder(textoMedidor, { mentions: [alvoMedidor] });
+        return;
+      }
+
+      // #comer — a Sants come uma fruta sorteada, com GIF de anime
+      // comendo aquela fruta. Marcando pessoa, ela oferece a fruta.
+      // Fruta de verdade, nada sexual. GIF e texto separados.
+      if (comando === 'comer') {
+        if (!brincadeirasAtivas(chatId)) {
+          await responder('🎲 As brincadeiras estão desativadas neste grupo. Um admin pode ativar com !brincadeiras on.');
+          return;
+        }
+        const alvoComer = extrairAlvo(msg, partes);
+        const sorteio = sortearComerFruta({
+          ultimaFruta: CONFIG.comerUltimaFruta || null,
+          ultimaFrase: Number.isInteger(CONFIG.comerUltimaFrase) ? CONFIG.comerUltimaFrase : null,
+          alvo: alvoComer ? alvoComer.split('@')[0] : null,
+        });
+        CONFIG.comerUltimaFruta = sorteio.fruta.chave;
+        CONFIG.comerUltimaFrase = sorteio.indiceFrase;
+        salvarConfig();
+        // GIF personalizado do #setgif comer tem prioridade; senão o GIF
+        // da fruta sorteada.
+        let gifComer = null;
+        try {
+          if (fs.statSync(path.join(PASTA_GIF_CUSTOM, 'comer.mp4')).size > 0) gifComer = await buscarGifAcao('comer');
+        } catch {}
+        if (!gifComer) gifComer = await buscarGifAcao(`comer_${sorteio.fruta.chave}`).catch(() => null);
+        if (gifComer) {
+          try {
+            await sock.sendMessage(chatId, { video: gifComer.video, gifPlayback: true, jpegThumbnail: gifComer.thumb || undefined }, { quoted: msg });
+          } catch {}
+        }
+        await responder(sorteio.texto, alvoComer ? { mentions: [alvoComer] } : undefined);
         return;
       }
 
