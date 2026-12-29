@@ -15,6 +15,8 @@ const casos = [
   ['manda o link do grupo', 'linkgp'],
   ['faz figurinha disso', 'figurinha'],
   ['toca Bloquinho Sem Sentimento', 'play'],
+  ['Sants limpa o grupo', 'limpar'],
+  ['limpa o chat', 'limpar'],
 ];
 for (const [frase, esperado] of casos) assert.equal(ordemNatural(frase)?.comando, esperado, frase);
 assert.equal(ordemNatural('oi Sants tudo bem?'), null);
@@ -33,6 +35,8 @@ const citando = [
   ['manda o link do grupo', 'linkgp'],
   ['faz figurinha disso', 'figurinha'],
   ['quero que toque Bloquinho', 'play'],
+  ['limpa o grupo', 'limpar'],
+  ['quero que limpe o chat', 'limpar'],
 ];
 for (const [frase, esperado] of citando) assert.equal(ordemNatural(frase, { citouSants: true })?.comando, esperado, 'citando: ' + frase);
 // Citando outra pessoa / conversa normal: não vira ordem.

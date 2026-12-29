@@ -12,7 +12,7 @@ const PROTECOES = {
   'anti palavrão': 'antipalavrao', 'anti palavrão': 'antipalavrao', 'anti xingamento': 'antipalavrao',
   'anti fantasma': 'antifantasma', 'boas vindas': 'welcome', welcome: 'welcome',
 };
-const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz' };
+const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', limpe: 'limpa', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz' };
 function ordemNatural(texto, opcoes = {}) {
   let t = norm(texto);
   const primeira = t.split(/\s+/)[0];
@@ -26,8 +26,10 @@ function ordemNatural(texto, opcoes = {}) {
   if (/^(apaga|apagar|exclui|excluir|deleta|deletar|remove|remover)\s+(essa\s+|a\s+|as\s+)?(mensagem|msg|mensagens)\b/.test(t)
     || /^(apaga|exclui|deleta)\s+(isso|essa|ai|aí)\b/.test(t)
     || /^(apaga|apagar|exclui|deleta)\s+(a\s+)?(mensagem|msg)\s+(dele|dela|do|da|desse|dessa)\b/.test(t)) return ordem('delete', ['natural']);
-  if (!chamou && !/^(fecha|abre|promove|rebaixa|expulsa|bane|muta|desmuta|silencia|liga|desliga|ativa|desativa|manda|faz|toca|coloca)\b/.test(t)) return null;
+  if (!chamou && !/^(limpa|limpar|fecha|abre|promove|rebaixa|expulsa|bane|muta|desmuta|silencia|liga|desliga|ativa|desativa|manda|faz|toca|coloca)\b/.test(t)) return null;
   let m;
+  // Limpar = texto invisivel do #limpar (empurra a tela), NUNCA apagar mensagem.
+  if (/^(limpa|limpar)\s+(o\s+)?(grupo|gp|chat)\b/.test(t)) return ordem('limpar');
   if (/^(fecha|fechar|tranca|trancar)\s+(o\s+)?(grupo|gp)\b/.test(t)) return ordem('fechargp');
   if (/^(abre|abrir|destranca|libera)\s+(o\s+)?(grupo|gp)\b/.test(t)) return ordem('abrirgp');
   if (/^(promove|promover|da adm|dá adm|coloca de adm|torna adm)/.test(t)) return ordem('promover');
