@@ -108,3 +108,18 @@ test('index liga a migração no boot e canoniza casalEntre/parceiroDe', () => {
   assert.ok(index.includes('const a = canonicoCasal(aBruto);'));
   assert.ok(index.includes('jogadorRpg(RPG, canonicoCasal(jid))'));
 });
+
+test('config antigo+novo: atual é o último, 593 preservados', () => {
+  const dono = '5511000000001@s.whatsapp.net';
+  const antiga = '5511000000002@s.whatsapp.net';
+  const nova = '5515000000003@s.whatsapp.net';
+  const lidNova = '123456789@lid';
+  const rpg = {
+    [dono]: { relacionamento: { parceiro: antiga, tipo: 'namoro', desde: 1000, pontosCasal: 593 } },
+    [antiga]: { relacionamento: { parceiro: dono, tipo: 'namoro', desde: 1000, pontosCasal: 593 } },
+  };
+  const r = migrarCasalDonoSubdona(rpg, [dono], [antiga, nova, lidNova]);
+  assert.ok(r.mudou && r.pontosCasal === 593);
+  assert.equal(rpg[dono].relacionamento.parceiro, lidNova);
+  assert.equal(idCanonicoCasal(antiga, [dono], [antiga, nova, lidNova]), lidNova);
+});

@@ -690,19 +690,26 @@ function sincronizarCasal(relA, relB) {
   return relA;
 }
 
-// IDs atuais do dono e da subdona (número + LID). O casal deles é
-// reconhecido por qualquer um desses IDs — número antigo banido/caído
-// não segura mais o relacionamento (migração no boot, casal-migracao.js).
+// IDs atuais do dono e da subdona. SEM trava de "só 1 subdono": com
+// número antigo + novo no config a trava desligava a migração inteira
+// e o casal continuava marcando o número velho (real 29/12, 593 pts).
+// O atual é o ÚLTIMO da lista; quem fala do número novo é movido pro
+// fim ao ser reconhecido, e #arrumarcasal @pessoa força na hora.
 function idsDonoCasal() {
   return [CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])].filter(Boolean);
 }
 function idsSubdonaCasal() {
-  return (CONFIG.subdonos || []).length <= 1
-    ? [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].filter(Boolean)
-    : [];
+  return [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].filter(Boolean);
 }
 function canonicoCasal(jid) {
   return idCanonicoCasal(jid, idsDonoCasal(), idsSubdonaCasal());
+}
+function arrumarCasalAgora() {
+  try {
+    const r = migrarCasalDonoSubdona(RPG, idsDonoCasal(), idsSubdonaCasal());
+    if (r.mudou) salvarRpg(CAMINHO_RPG, RPG);
+    return r;
+  } catch (erro) { console.error('Migração do casal falhou:', erro.message); return { mudou: false }; }
 }
 
 function casalEntre(aBruto, bBruto) {
@@ -719,6 +726,7 @@ function casalEntre(aBruto, bBruto) {
 }
 
 function parceiroDe(jid) {
+  arrumarCasalAgora();
   const parceiro = jogadorRpg(RPG, canonicoCasal(jid)).relacionamento?.parceiro || null;
   return parceiro ? canonicoCasal(parceiro) : null;
 }
@@ -754,17 +762,9 @@ function textoBonusCasais(premios, pontos) {
   return `\n💕 Casal jogando junto: +${pontos} pontos de casal! (${premios.map((p) => `${p.total} no total`).join(', ')})`;
 }
 
-// Casal dono+subdona preso em número antigo (real 29/12/2026: #interagir
-// marcando o número velho dela, 593 pontos): migra no boot pros IDs
-// atuais juntando as cópias pelo maior contador — sem zerar, sem
-// duplicar casal. Idempotente: já migrado, não muda nada.
-try {
-  const migracaoCasal = migrarCasalDonoSubdona(RPG, idsDonoCasal(), idsSubdonaCasal());
-  if (migracaoCasal.mudou) {
-    salvarRpg(CAMINHO_RPG, RPG);
-    console.log(`💘 Casal do mestre e da mãe migrado pros números atuais (${migracaoCasal.pontosCasal} pontos de atividade preservados, ${migracaoCasal.copias} cópia(s) juntada(s)).`);
-  }
-} catch (erro) { console.error('Migração do casal dono+subdona falhou:', erro.message); }
+// Migração no boot + preguiçosa em parceiroDe/#interagir (config pode
+// aprender o LID novo depois do boot). Idempotente, sem zerar ponto.
+arrumarCasalAgora();
 
 function podeInteragirCasal(a, b, chave, esperaMs) {
   const id = [a, b].sort().join('|') + '|' + chave;
@@ -24674,9 +24674,13 @@ async function iniciar() {
       } else if (souDono && ehDono(remetenteAlt) && !(CONFIG.donoExtras || []).includes(remetente)) {
         CONFIG.donoExtras.push(remetente);
         salvarConfig();
-      } else if (!souDono && ehSubdono(remetenteAlt) && !(CONFIG.subdonosLid || []).includes(remetente)) {
-        CONFIG.subdonosLid.push(remetente);
+      } else if (!souDono && ehSubdono(remetenteAlt)) {
+        // Ela falando do número atual: esse vira o atual (fim da lista)
+        // e o casal migra pra ele na hora, mesmo com o antigo no config.
+        CONFIG.subdonos = [...(CONFIG.subdonos || []).filter((id) => !mesmoJid(id, remetenteAlt)), remetenteAlt];
+        CONFIG.subdonosLid = [...(CONFIG.subdonosLid || []).filter((id) => !mesmoJid(id, remetente)), remetente];
         salvarConfig();
+        arrumarCasalAgora();
       } else if (souIrmao && remetenteAlt && String(remetenteAlt).endsWith('@s.whatsapp.net')
         && (CONFIG.haru !== remetenteAlt || CONFIG.haruLid !== remetente)) {
         // Aprende o par LID+telefone do irmão mesmo se o #setharu
@@ -31634,19 +31638,25 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const termoAudius = nucleoTituloPlay(ehLink
               ? (pendentePlay?.buscaOriginal || pendentePlay?.titulo || tituloPendentePlay || busca)
               : busca);
-            const api = 'https://discoveryprovider.audius.co/v1/tracks/search?query='
-              + encodeURIComponent(termoAudius) + '&app_name=SantsBot';
-            const res = await fetch(api, { signal: AbortSignal.timeout(20000) });
-            if (!res.ok) throw new Error('Audius ' + res.status);
-            const dados = await res.json();
-            let faixas = rankearCandidatos(termoAudius, (dados.data || []).map((t) => ({
-              titulo: t.title, canal: t.user?.name, duracao: t.duration, id: t.id,
-              thumb: t.artwork?.['480x480'] || t.artwork?.['150x150'] || null,
-            })));
-            if (ehLink && pendentePlay?.titulo) {
-              faixas = faixas.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
-                && (!pendentePlay.duracao || !c.duracao
-                  || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
+            // Mesmas variantes do SoundCloud: termo AND vazio não
+            // encerra a fonte (Tijolo do Vovô, real 29/12).
+            let faixas = [];
+            for (const termoVar of termosBuscaSoundCloud(termoAudius, pendentePlay?.titulo).slice(0, 3)) {
+              const api = 'https://discoveryprovider.audius.co/v1/tracks/search?query='
+                + encodeURIComponent(termoVar) + '&app_name=SantsBot';
+              const res = await fetch(api, { signal: AbortSignal.timeout(20000) });
+              if (!res.ok) throw new Error('Audius ' + res.status);
+              const dados = await res.json();
+              faixas = rankearCandidatos(termoAudius, (dados.data || []).map((t) => ({
+                titulo: t.title, canal: t.user?.name, duracao: t.duration, id: t.id,
+                thumb: t.artwork?.['480x480'] || t.artwork?.['150x150'] || null,
+              })));
+              if (ehLink && pendentePlay?.titulo) {
+                faixas = faixas.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
+                  && (!pendentePlay.duracao || !c.duracao
+                    || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
+              }
+              if (faixas.length) break;
             }
             if (!faixas.length) throw new Error('Audius sem resultado');
             const faixa = faixas[0];
@@ -32025,7 +32035,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         'transferir','roubar','antiroubo','rankricos','loja','comprar','inventario','usar','slots',
         'verdade','desafio','velha','jogada','resetvelha','resetarvelha','forca','chute','adivinhar','adivinharnumero','confess','adedonha','stop','respostadedonha',
         'namorar','aceitarnamoro','recusarnamoro','relacionamento','casar',
-        'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','bonuscasal','recompensa','recompensacasal',
+        'aceitarcasamento','recusarcasamento','divorcio','terminar','presentear','presentes','presente','interagir','pontoscasal','arrumarcasal','bonuscasal','recompensa','recompensacasal',
         'prasants','darpresente','presentesants','menupresentes','arena','pvparena','dupla','batalhadupla','dungeondupla','amongus','entrar','iniciar','votar','addharu','addsants','termo','royale','corrida','milhao','detetive','interrogar','acusar','uno','jogar','pegar','mao','passar','lobisomem','buckshot','salgadinho','dividir','doors','21','blackjack','penaltis','naval','desastre','esconde','round6','encadeada','granny','minado','torre','espiao','zumbi','provavel','poker','emoji','leilao','resetarleilao','resetleilao','zerarleilao','fazenda',
         'tts','voz','cantar','musiquinha','ouvir','transcrever','traduzir','clima','qr','ocr','calculadora','calc','futebol','flamengo','mengao','proximojogoflamengo','ultimojogoflamengo',
         'anime','serie','buscar','print','logo','toimg','togif','giffig','mp3','efeitoimagem',
@@ -36149,11 +36159,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'interagir') {
-          if (!eu.relacionamento) {
+          arrumarCasalAgora();
+          if (!eu.relacionamento && !parceiroDe(remetente)) {
             await responder('💘 Você precisa estar namorando ou casado(a) para interagir. Use !namorar @pessoa');
             return;
           }
-          const parceiro = eu.relacionamento.parceiro;
+          const parceiro = parceiroDe(remetente) || eu.relacionamento.parceiro;
           const agoraSP = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
           const hoje = agoraSP.toISOString().slice(0, 10);
           if (eu.ultimoInteragirDia === hoje) {
@@ -36209,11 +36220,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           return;
         }
         if (comando === 'pontoscasal') {
+          arrumarCasalAgora();
           if (!eu.relacionamento) {
             await responder(textoSolteiro(remetente), { mentions: [remetente] });
             return;
           }
-          await responderFotoCasal(textoStatusCasal(remetente, eu.relacionamento), [remetente, eu.relacionamento.parceiro]);
+          await responderFotoCasal(textoStatusCasal(remetente, eu.relacionamento), [remetente, parceiroDe(remetente) || eu.relacionamento.parceiro]);
           return;
         }
         if (comando === 'bonuscasal' || comando === 'recompensa' || comando === 'recompensacasal') {
@@ -42788,6 +42800,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         CONFIG.donoExtras = [];
         salvarConfig();
         await responder(`👑 O dono do bot agora é @${alvo.split('@')[0]}!`, { mentions: [alvo] });
+        return;
+      }
+
+      // #arrumarcasal @pessoa — reparo dono-only: a pessoa marcada é a
+      // subdona ATUAL (número novo dela); troca o config pra ela e força
+      // a migração do casal na hora, sem zerar ponto.
+      if (comando === 'arrumarcasal') {
+        if (!souDono) { await responder('👑 Só o dono pode arrumar o casal.'); return; }
+        const alvo = extrairAlvo(msg, partes);
+        if (!alvo) { await responder(`👑 Use: ${PREFIXO}arrumarcasal @pessoa (marca ela no número atual)`); return; }
+        const pn = String(alvo).endsWith('@s.whatsapp.net') ? alvo : await pnDeJid(sock, alvo).catch(() => null);
+        const lid = String(alvo).endsWith('@lid') ? alvo
+          : await sock.signalRepository?.lidMapping?.getLIDForPN?.(alvo).catch(() => null);
+        if (pn) CONFIG.subdonos = [pn];
+        if (lid) CONFIG.subdonosLid = [lid];
+        salvarConfig();
+        const r = arrumarCasalAgora();
+        const parceiro = parceiroDe(remetente);
+        await responder(
+          `💘 Casal arrumado! Parceira agora é @${String(parceiro || pn || alvo).split('@')[0]}`
+          + (r.pontosCasal != null ? ` — ${r.pontosCasal} pontos de casal preservados.` : '.')
+          + `\nTesta ${PREFIXO}interagir e ${PREFIXO}pontoscasal.`,
+          { mentions: [parceiro || pn || alvo].filter(Boolean) },
+        );
         return;
       }
 

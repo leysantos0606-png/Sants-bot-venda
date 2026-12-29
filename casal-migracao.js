@@ -33,8 +33,12 @@ function mesmoUsuario(a, b) {
 }
 
 function canonico(ids) {
+  // Último da lista = mais recente (addsubdono/aprendizado empurram pro
+  // fim). Com número antigo + novo no config, o atual é o último — o
+  // primeiro era o velho e a migração marcava ele (real 29/12).
   const lista = (ids || []).filter(Boolean).map(String);
-  return lista.find((id) => id.endsWith('@lid')) || lista[0] || null;
+  const lids = lista.filter((id) => id.endsWith('@lid'));
+  return lids[lids.length - 1] || lista[lista.length - 1] || null;
 }
 
 // ID atual da pessoa se o JID for do dono ou da subdona (número ou LID);
