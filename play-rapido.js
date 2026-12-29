@@ -290,6 +290,14 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
   const js = ['--js-runtimes', 'node'];
   const cfg = config || configDownloadPlay({});
   const cliente = (nome, base = cfg.argsSemCookies) => [...js, ...base, '--extractor-args', `youtube:player_client=${nome}`];
+  // IPv4 nas primeiras tentativas (real 29/12): faixa IPv6 de
+  // datacenter é marcada mais forte pelo YouTube e o vhost da
+  // instância reserva devolveu 403 pro host; se a saída for IPv6,
+  // forçar IPv4 troca a reputação. As tentativas de baixo ficam
+  // sem a flag, então host só-IPv6 não quebra.
+  const ipv4Primeiras = (lista, quantas = 3) => lista.map((t, i) => (
+    i < quantas ? { ...t, extra: [...t.extra, '--force-ipv4'] } : t
+  ));
   if (soundcloud) {
     // --no-cookies SEMPRE: o wrapper do host injeta o cookies.txt do
     // YouTube em toda chamada, e cada yt-dlp reescreve o arquivo ao
@@ -302,7 +310,7 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
     ];
   }
   if (tipo === 'video') {
-    return [
+    return ipv4Primeiras([
       // Com cookies: cliente logado padrao do yt-dlp (tv_downgraded,web
       // em 2026.12.12) com cookies PUROS primeiro. Sem cookies validos,
       // --no-cookies explicito (o wrapper injeta o arquivo mesmo assim).
@@ -314,7 +322,7 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
       { rotulo: 'video-tv-samsung-visionos', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: cliente('tv_samsung,visionos') },
       { rotulo: 'video-mweb', formato: ['-f', 'b[height<=720]/b'], extra: cliente('mweb', cfg.args) },
       { rotulo: 'video-android-vr', formato: ['-f', 'b[height<=720]/b'], extra: cliente('android_vr') },
-    ];
+    ], 2);
   }
   // Escada enxuta (real 28/12, diagnostico 23:45): cookies validos no
   // formato, PO provider presente, e TODOS os clientes no bot-check,
@@ -340,7 +348,7 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
       ? [{ rotulo: 'audio-mweb-pot', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.argsSemCookies) }]
       : []),
   ];
-  return [
+  return ipv4Primeiras([
     ...comCookies,
     ...(cfg.temCookies
       ? [{ rotulo: 'audio-padrao-sem-cookies', formato: ['-f', 'ba/b'], extra: [...js, ...cfg.argsSemCookies] }]
@@ -355,7 +363,7 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
     // mp3 por ultimo e SEM cookies: se a extracao caiu no bot-check,
     // trocar o formato nao destrava e so martelava a sessao de novo.
     { rotulo: 'audio-mp3-padrao', formato: ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '5'], extra: [...js, ...cfg.argsSemCookies] },
-  ];
+  ]);
 }
 
 /**
@@ -666,6 +674,34 @@ export const INSTANCIAS_INVIDIOUS_PLAY = [
 ];
 const UA_INVIDIOUS_PLAY = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
+/**
+ * Companions da instância principal (real 29/12 00:09): o host
+ * principal yt.chocolatemoo53.com devolveu HTTP 403 'forbidden'
+ * pro IP do host do bot (meta E latest_version), mesmo a mesma
+ * instância respondendo 200 daqui. Os companions yt-comp1..6
+ * (listados no CSP da própria instância) servem
+ * /companion/latest_version?id=&itag=&local=true em vhosts
+ * separados — provado aqui baixando o Bloquinho 3.0 inteiro por
+ * eles (5.200.069 bytes, 206 em pedaços, ftyp válido). Se o
+ * bloqueio for só do vhost principal, essa rota salva o play sem
+ * cookies novos. PLAY_INVIDIOUS_COMPANIONS troca a lista
+ * (separadas por vírgula); =0 desliga.
+ */
+export const COMPANIONS_INVIDIOUS_PLAY = {
+  'https://yt.chocolatemoo53.com': [1, 2, 3, 4, 5, 6]
+    .map((i) => `https://yt-comp${i}.chocolatemoo53.com/companion`),
+};
+
+export function companionsInvidiousPlay(instancia, env = {}) {
+  const cru = String(env.PLAY_INVIDIOUS_COMPANIONS ?? '');
+  if (cru === '0') return [];
+  if (cru.trim()) {
+    return [...new Set(cru.split(',').map((s) => s.trim().replace(/\/+$/, ''))
+      .filter((u) => /^https:\/\/[^\s/]+/i.test(u)))];
+  }
+  return COMPANIONS_INVIDIOUS_PLAY[String(instancia || '').replace(/\/+$/, '')] || [];
+}
+
 export function instanciasInvidiousPlay(env = {}) {
   if (String(env.PLAY_INVIDIOUS ?? '') === '0') return [];
   const cruas = String(env.PLAY_INVIDIOUS_INSTANCES || env.INVIDIOUS_INSTANCES || '')
@@ -805,7 +841,7 @@ async function metaInvidiousPlay(instancia, id, { fetchImpl, prazo }) {
  * salva o play. Título/canal vêm de quem chamou (card), porque
  * essa rota não devolve meta — o id é o mesmo do card.
  */
-async function baixarLatestVersionInvidiousPlay(instancia, id, { base, tipo, fetchImpl, prazo, onProgresso }) {
+async function baixarLatestVersionInvidiousPlay(instancia, id, { base, tipo, fetchImpl, prazo, onProgresso, refererBase = instancia }) {
   const itags = tipo === 'video'
     ? [{ itag: 22, ext: '.mp4' }, { itag: 18, ext: '.mp4' }]
     : [{ itag: 140, ext: '.m4a' }, { itag: 251, ext: '.webm' }];
@@ -814,7 +850,7 @@ async function baixarLatestVersionInvidiousPlay(instancia, id, { base, tipo, fet
     try {
       if (prazo - Date.now() < 10000) throw new Error('invidious timeout (prazo do play)');
       const url = `${instancia}/latest_version?id=${id}&itag=${itag}&local=true`;
-      const cabecalhos = { 'user-agent': UA_INVIDIOUS_PLAY, referer: `${instancia}/watch?v=${id}` };
+      const cabecalhos = { 'user-agent': UA_INVIDIOUS_PLAY, referer: `${refererBase}/watch?v=${id}` };
       const res = await fetchImpl(url, {
         headers: { ...cabecalhos, range: 'bytes=0-1048575' },
         signal: AbortSignal.timeout(Math.max(5000, Math.min(30000, prazo - Date.now()))),
@@ -835,7 +871,7 @@ async function baixarLatestVersionInvidiousPlay(instancia, id, { base, tipo, fet
       let buf = primeiro;
       if (total && primeiro.length < total) {
         const resto = await baixarPedaçosInvidiousPlay(res.url || url, {
-          instancia, videoId: id, total, fetchImpl, prazo, onProgresso,
+          instancia: refererBase, videoId: id, total, fetchImpl, prazo, onProgresso,
         });
         buf = resto;
       } else if (!total && res.status === 206) {
@@ -863,10 +899,54 @@ async function baixarLatestVersionInvidiousPlay(instancia, id, { base, tipo, fet
  * próxima fonte (SoundCloud/Audius) continuar e o diagnóstico
  * mostrar a causa de verdade.
  */
+/**
+ * Companions: sonda curta em paralelo pra achar vhost vivo sem
+ * baixar o arquivo de todos; download inteiro só do vencedor.
+ */
+async function baixarCompanionsInvidiousPlay(companions, instancia, id, { base, tipo, fetchImpl, prazo, onProgresso }) {
+  // Sonda de 1 KB em paralelo (não baixa o arquivo 6x): quem
+  // responder 206/200 com magic válido entra na fila, na ordem
+  // em que respondeu; o download inteiro vai só pro primeiro
+  // que entregar, os outros só se ele cair no meio.
+  const itagSonda = tipo === 'video' ? 22 : 140;
+  const extSonda = tipo === 'video' ? '.mp4' : '.m4a';
+  const sondas = await Promise.allSettled(companions.map(async (companion) => {
+    const res = await fetchImpl(`${companion}/latest_version?id=${id}&itag=${itagSonda}&local=true`, {
+      headers: {
+        'user-agent': UA_INVIDIOUS_PLAY,
+        referer: `${instancia}/watch?v=${id}`,
+        range: 'bytes=0-1023',
+      },
+      signal: AbortSignal.timeout(Math.max(5000, Math.min(12000, prazo - Date.now()))),
+    });
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!res.ok || !magicConfereInvidious(buf, extSonda)) {
+      throw new Error(`companion sonda HTTP ${res.status} (${buf.length} bytes)`);
+    }
+    return companion;
+  }));
+  const vivos = sondas.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  const erros = sondas.map((r, i) => (r.status === 'rejected'
+    ? `${String(companions[i]).replace(/^https:\/\//, '')} ${textoErroPlay(r.reason)}`
+    : null)).filter(Boolean);
+  for (const companion of vivos) {
+    try {
+      if (prazo - Date.now() < 10000) throw new Error('invidious timeout (prazo do play)');
+      const { arquivo, ext } = await baixarLatestVersionInvidiousPlay(companion, id, {
+        base, tipo, fetchImpl, prazo, onProgresso, refererBase: instancia,
+      });
+      return { arquivo, ext, companion };
+    } catch (e) {
+      erros.push(`${String(companion).replace(/^https:\/\//, '')} ${textoErroPlay(e)}`);
+    }
+  }
+  throw new Error(erros.join(' | ') || 'companions sem resposta');
+}
+
 export async function baixarInvidiousPlay({
   videoId, base, tipo = 'audio', instancias = INSTANCIAS_INVIDIOUS_PLAY,
   fetchImpl = fetch, execFileImpl = execFile, prazo = Date.now() + 120000, onProgresso = null,
-  tituloEsperado = '', canalEsperado = '', duracaoEsperada = 0,
+  tituloEsperado = '', canalEsperado = '', duracaoEsperada = 0, env = {},
 } = {}) {
   const id = String(videoId || '').trim();
   if (!/^[A-Za-z0-9_-]{6,}$/.test(id)) throw new Error('invidious sem id do vídeo');
@@ -944,6 +1024,26 @@ export async function baixarInvidiousPlay({
     } catch (eLatest) {
       erros.push(`${host} ${textoErroPlay(eLatest)}`);
     }
+    // Vhost principal barrando o IP do host (403 real 29/12):
+    // companions da instância em vhosts separados, em paralelo.
+    const companions = companionsInvidiousPlay(instancia, env);
+    if (companions.length) {
+      try {
+        if (prazo - Date.now() < 10000) throw new Error('invidious timeout (prazo do play)');
+        const { arquivo, ext, companion } = await baixarCompanionsInvidiousPlay(
+          companions, instancia, id, { base, tipo, fetchImpl, prazo, onProgresso },
+        );
+        return {
+          arquivo, ext,
+          titulo: tituloEsperado || '', canal: canalEsperado || '',
+          duracao: Number(duracaoEsperada) || 0,
+          thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          instancia: companion,
+        };
+      } catch (eComp) {
+        erros.push(textoErroPlay(eComp));
+      }
+    }
   }
-  throw new Error(`invidious falhou: ${erros.join(' | ').slice(0, 400)}`);
+  throw new Error(`invidious falhou: ${erros.join(' | ').slice(0, 700)}`);
 }

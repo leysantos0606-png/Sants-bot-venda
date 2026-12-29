@@ -471,3 +471,52 @@ test('textoErroPlay: causa do fetch failed aparece pro diagnóstico', () => {
   assert.equal(classificarErroPlay(textoErroPlay(e)), 'rede/DNS');
   assert.equal(classificarErroPlay('invidious meta HTTP 429'), 'HTTP 429 (limite da fonte)');
 });
+
+test('invidious: vhost principal 403 cai pros companions em paralelo (real 29/12)', async () => {
+  const dir = dirTmp();
+  const cabeca = Buffer.alloc(16); cabeca.write('ftyp', 4, 'latin1');
+  const arquivo = Buffer.concat([cabeca, Buffer.alloc(1500000, 5)]);
+  const fetchFalso = async (url, opts = {}) => {
+    const u = String(url);
+    // Principal barra o IP do host: meta e latest 403 'forbidden'.
+    if (u.startsWith('https://yt.chocolatemoo53.com/')) {
+      return { ok: false, status: 403, text: async () => 'forbidden', arrayBuffer: async () => new ArrayBuffer(0) };
+    }
+    // Só o comp3 entrega; os outros companions falham.
+    if (!u.startsWith('https://yt-comp3.chocolatemoo53.com/companion/latest_version')) {
+      return { ok: false, status: 502, arrayBuffer: async () => new ArrayBuffer(0) };
+    }
+    const m = String(opts.headers.range || '').match(/bytes=(\d+)-(\d+)/);
+    const ini = m ? Number(m[1]) : 0;
+    const fim = m ? Number(m[2]) : arquivo.length - 1;
+    const fatia = arquivo.subarray(ini, fim + 1);
+    return {
+      ok: true, status: 206, url: u,
+      headers: { get: (h) => (h === 'content-range' ? `bytes ${ini}-${fim}/${arquivo.length}` : null) },
+      arrayBuffer: async () => fatia.buffer.slice(fatia.byteOffset, fatia.byteOffset + fatia.length),
+    };
+  };
+  const inv = await baixarInvidiousPlay({
+    videoId: 'riavcOz5JG8', base: path.join(dir, '.play-comp'),
+    instancias: ['https://yt.chocolatemoo53.com'], fetchImpl: fetchFalso,
+    tituloEsperado: 'Bloquinho Sem Sentimento 3.0', canalEsperado: 'Bibi Perigosa', duracaoEsperada: 321,
+  });
+  assert.equal(inv.titulo, 'Bloquinho Sem Sentimento 3.0');
+  assert.equal(inv.ext, '.m4a');
+  assert.equal(fs.statSync(inv.arquivo).size, arquivo.length);
+  assert.match(inv.instancia, /yt-comp3/);
+  // Bases dos companions perdedores não sobram no disco.
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.includes('.comp')), []);
+});
+
+test('tentativas: IPv4 forçado só nas primeiras, resto sem a flag', () => {
+  const audio = tentativasDownloadPlay();
+  assert.ok(audio[0].extra.includes('--force-ipv4'));
+  assert.ok(audio[2].extra.includes('--force-ipv4'));
+  assert.ok(!audio[audio.length - 1].extra.includes('--force-ipv4'));
+  const video = tentativasDownloadPlay({ tipo: 'video' });
+  assert.ok(video[0].extra.includes('--force-ipv4'));
+  assert.ok(!video[video.length - 1].extra.includes('--force-ipv4'));
+  const sc = tentativasDownloadPlay({ soundcloud: true });
+  assert.ok(sc.every((t) => !t.extra.includes('--force-ipv4')));
+});

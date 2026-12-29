@@ -31051,7 +31051,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 const invPlayer = await baixarInvidiousPlay({
                   videoId: idPlayerInv, base: basePlayer,
                   tipo: plano.tipo === 'video' ? 'video' : 'audio',
-                  instancias: instanciasPlayerInv,
+                  instancias: instanciasPlayerInv, env: process.env,
                   tituloEsperado: plano.titulo || '',
                   prazo: Date.now() + (plano.tipo === 'video' ? 240000 : 150000),
                 });
@@ -31438,7 +31438,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   console.error('Play tentando Invidious:', idInvidious);
                   const inv = await baixarInvidiousPlay({
                     videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
-                    instancias: instanciasInv, prazo: prazoPlay - 5000,
+                    instancias: instanciasInv, prazo: prazoPlay - 5000, env: process.env,
                     tituloEsperado: pendentePlay?.titulo || tituloPendentePlay || '',
                     canalEsperado: pendentePlay?.canal || '',
                     duracaoEsperada: pendentePlay?.duracao || 0,
