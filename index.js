@@ -25032,10 +25032,9 @@ async function iniciar() {
       }
     }
     // "me manda o link do grupo poing" / #linkgrupo <nome>: dono/subdona
-    // pede no PV o link de convite de um grupo pelo nome. Procura entre
-    // os grupos que ela participa e pega o invite code (precisa ser
-    // admin do grupo). Se pedir de dentro de um grupo, o link vai pro
-    // PV de quem pediu, nunca exposto no grupo.
+    // pede o link de convite de um grupo pelo nome; sem nome dentro de
+    // um grupo, é o link DAQUELE grupo. Responde sempre na conversa
+    // onde pediu, nunca no PV (regra do Lucas, 29/12).
     {
       const tLink = String(texto || '').trim();
       const normLink = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -25051,14 +25050,8 @@ async function iniciar() {
       const mNatLink = mNatLinkGrupo || mNatLinkSemGrupo;
       if (!CONFIG.botDesligado && !pedidoProIrmao && (mCmdLink || mNatLink)
         && (!ehGrupoMsg || souDonoOuSub || mCmdLink)) {
-        const destinoLink = ehGrupoMsg ? (remetenteAlt || remetente) : chatId;
         const responderLink = async (textoResp) => {
-          let enviouLink = true;
-          await sock.sendMessage(destinoLink, { text: textoResp },
-            destinoLink === chatId ? { quoted: msg } : {}).catch(() => { enviouLink = false; });
-          if (destinoLink !== chatId && enviouLink) {
-            await sock.sendMessage(chatId, { text: '🔗 Mandei o link no seu PV, ' + (souDono ? 'mestre' : 'mãe') + '! 👻' }, { quoted: msg }).catch(() => {});
-          }
+          await sock.sendMessage(chatId, { text: textoResp }, { quoted: msg }).catch(() => {});
         };
         if (!souDonoOuSub) {
           await sock.sendMessage(chatId, { text: '👑 Só o dono e a subdona podem pedir link de grupo pra mim, mortal. 👻' }, { quoted: msg }).catch(() => {});
@@ -25077,9 +25070,21 @@ async function iniciar() {
           await responderLink(`👻 Não consegui listar meus grupos agora, ${vocativoLink}. Tenta de novo daqui a pouco.`);
           return;
         }
-        if (!nomeBuscaLink) {
+        if (!nomeBuscaLink && !ehGrupoMsg) {
           const listaLink = gruposLink.slice(0, 30).map((g) => `• ${g.subject || g.id}`).join('\n');
           await responderLink(`🔗 Qual grupo, ${vocativoLink}? Fala o nome ou usa ${PREFIXO}linkgrupo <nome>.\n\n*Grupos que eu participo:*\n${listaLink || 'nenhum 😢'}`);
+          return;
+        }
+        if (!nomeBuscaLink && ehGrupoMsg) {
+          // Pediu dentro do grupo sem nome: link deste grupo, aqui mesmo.
+          const atualLink = gruposLink.find((g) => g.id === chatId);
+          try {
+            const codigoAtual = await sock.groupInviteCode(chatId);
+            if (!codigoAtual) throw new Error('sem código');
+            await responderLink(`🔗 Aqui está, ${vocativoLink}! Link do grupo *${atualLink?.subject || 'deste grupo'}*:\nhttps://chat.whatsapp.com/${codigoAtual} 🏮`);
+          } catch {
+            await responderLink(`👻 Não consegui pegar o link deste grupo, ${vocativoLink} — provavelmente eu não sou admin dele. Me promove a admin que eu mando! 🏮`);
+          }
           return;
         }
         const palavrasBuscaLink = nomeBuscaLink.split(' ').filter(Boolean);
@@ -38526,8 +38531,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (!(await exigeAdminGrupo())) return;
         try {
           const codigo = await sock.groupInviteCode(chatId);
-          await sock.sendMessage(remetenteAlt || remetente, { text: `🔗 Link do grupo:\nhttps://chat.whatsapp.com/${codigo}` });
-          await responder('🔗 Mandei o link do grupo no seu PV! 👻');
+          await responder(`🔗 Link do grupo:\nhttps://chat.whatsapp.com/${codigo}`);
         } catch {
           await responder('⚠️ Não consegui gerar o link do grupo.');
         }
