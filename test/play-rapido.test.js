@@ -126,13 +126,31 @@ test('config do host: cookies/provider/proxy por ambiente, sem vazar', () => {
   // Com provider, mweb+PO é a segunda tentativa.
   assert.equal(audio[1].rotulo, 'audio-mweb-pot');
   assert.match(audio[1].extra.join(' '), /player_client=mweb/);
-  assert.match(audio[2].extra.join(' '), /--no-cookies/);
+  assert.match(audio.find((t) => t.rotulo === 'audio-padrao-sem-cookies').extra.join(' '), /--no-cookies/);
   for (const rotulo of ['audio-tv-samsung-visionos', 'audio-android-vr']) {
     const tentativa = audio.find((t) => t.rotulo === rotulo);
     assert.match(tentativa.extra.join(' '), /--no-cookies/, rotulo);
     assert.doesNotMatch(tentativa.extra.join(' '), /--cookies \/host/, rotulo);
   }
   assert.equal(configDownloadPlay({}).temPot, false);
+  // Cookies puros: sem PO token/plugin, pra tentativa de login puro.
+  assert.match(cfg.argsCookies.join(' '), /--cookies \/host\/cookies\.txt/);
+  assert.doesNotMatch(cfg.argsCookies.join(' '), /youtubepot|plugin-dirs/);
+  // Escada com cookies: web/mweb/tv_downgraded logados ANTES das
+  // tentativas sem cookies (real 28/12: cookies validos e o play
+  // so sobrou SoundCloud DRM/Audius vazio).
+  const rotulos = audio.map((t) => t.rotulo);
+  for (const rotulo of ['audio-web-cookies', 'audio-mweb-cookies', 'audio-tv-downgraded-web']) {
+    const tentativa = audio.find((t) => t.rotulo === rotulo);
+    assert.ok(tentativa, rotulo);
+    assert.match(tentativa.extra.join(' '), /--cookies \/host\/cookies\.txt/, rotulo);
+    assert.doesNotMatch(tentativa.extra.join(' '), /youtubepot/, rotulo);
+    assert.ok(rotulos.indexOf(rotulo) < rotulos.indexOf('audio-padrao-sem-cookies'), rotulo);
+  }
+  assert.match(audio.find((t) => t.rotulo === 'audio-web-cookies').extra.join(' '), /player_client=web(\s|$)/);
+  // Sem cookies a escada nao inventa tentativa logada.
+  const semCookies = tentativasDownloadPlay({ config: configDownloadPlay({}) });
+  assert.equal(semCookies.some((t) => ['audio-web-cookies', 'audio-mweb-cookies'].includes(t.rotulo)), false);
 });
 
 test('resumo de erro: classe certa e nenhum segredo', () => {

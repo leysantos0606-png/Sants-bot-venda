@@ -259,6 +259,12 @@ export function configDownloadPlay(env = {}, { cookiesPadrao = null, potScriptPa
   const argsProxy = proxy ? ['--proxy', proxy] : [];
   return {
     args: [...argsCookies, ...argsPlugin, ...argsPot, ...argsProxy],
+    // Cookies SOZINHOS (sem PO token/plugin): real 28/12, cookies
+    // validos guardados e o Bloquinho 3.0 continuou caindo no
+    // bot-check — toda tentativa com cookies tambem carregava o
+    // provider, e nenhuma tentava o login puro nos clientes que
+    // aceitam cookies (web/mweb/tv_downgraded).
+    argsCookies: [...argsCookies, ...argsProxy],
     // --no-cookies explicito: o wrapper do start.sh injeta
     // --cookies cookies.txt ANTES dos argumentos do play, entao
     // tentativa "sem cookies" sem esta flag rodava COM os cookies
@@ -294,6 +300,9 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
   if (tipo === 'video') {
     return [
       { rotulo: 'video-padrao', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...cfg.args] },
+      ...(cfg.temCookies
+        ? [{ rotulo: 'video-web-cookies', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: cliente('web', cfg.argsCookies) }]
+        : []),
       { rotulo: 'video-padrao-sem-cookies', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: [...js, '--no-cookies', ...cfg.argsSemCookies] },
       { rotulo: 'video-tv-samsung-visionos', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: cliente('tv_samsung,visionos') },
       { rotulo: 'video-mweb', formato: ['-f', 'b[height<=720]/b'], extra: cliente('mweb', cfg.args) },
@@ -305,13 +314,23 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
   // bot-check ("Sign in to confirm you're not a bot" em todos os
   // outros, diagnóstico real de 2026-12-28 sem cookies/provider).
   const mweb = { rotulo: cfg.temPot ? 'audio-mweb-pot' : 'audio-mweb', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.args) };
+  // Com cookies validos, os clientes que aceitam login (web, mweb,
+  // tv_downgraded) tentam com cookies PUROS logo no comeco, antes
+  // das tentativas sem cookies — real 28/12: cookies guardados e
+  // validos, e mesmo assim so SoundCloud DRM/Audius vazio sobraram.
+  const comCookies = cfg.temCookies ? [
+    { rotulo: 'audio-web-cookies', formato: ['-f', 'ba/b'], extra: cliente('web', cfg.argsCookies) },
+    { rotulo: 'audio-mweb-cookies', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.argsCookies) },
+    { rotulo: 'audio-tv-downgraded-web', formato: ['-f', 'ba/b'], extra: cliente('tv_downgraded,web', cfg.argsCookies) },
+  ] : [];
   return [
     { rotulo: 'audio-padrao', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...cfg.args] },
     ...(cfg.temPot ? [mweb] : []),
+    ...comCookies,
     { rotulo: 'audio-padrao-sem-cookies', formato: ['-f', 'ba/b'], extra: [...js, '--no-cookies', ...cfg.argsSemCookies] },
     { rotulo: 'audio-tv-samsung-visionos', formato: ['-f', 'ba/b'], extra: cliente('tv_samsung,visionos') },
     ...(cfg.temPot ? [] : [mweb]),
-    { rotulo: 'audio-tv-downgraded-web', formato: ['-f', 'ba/b'], extra: cliente('tv_downgraded,web', cfg.args) },
+    ...(cfg.temCookies ? [] : [{ rotulo: 'audio-tv-downgraded-web', formato: ['-f', 'ba/b'], extra: cliente('tv_downgraded,web', cfg.args) }]),
     { rotulo: 'audio-android-vr', formato: ['-f', 'ba/b'], extra: cliente('android_vr') },
     { rotulo: 'audio-mp3-padrao', formato: ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '5'], extra: [...js, ...cfg.args] },
   ];

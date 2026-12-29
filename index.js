@@ -1457,9 +1457,15 @@ async function buscarCandidatosPlay(fonte, comExtras = false) {
   // ex.: "nosso santo bateu") — sem views na busca do download, o
   // clique podia baixar outro video que nao o do card.
   const print = '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s\t%(thumbnail)s\t%(view_count)s';
+  // Busca tambem logada: com cookies validos guardados, a primeira
+  // variante do ytsearch usa os cookies — antes a busca rodava
+  // sempre deslogada e caia no bot-check do IP do host mesmo com
+  // o #cookies feito (real 28/12).
+  const cfgBuscaPlay = String(fonte).startsWith('scsearch') ? null : configYtPlay();
   const variantes = String(fonte).startsWith('scsearch')
     ? [[]]
     : [
+      ...(cfgBuscaPlay?.temCookies ? [['--js-runtimes', 'node', ...cfgBuscaPlay.argsCookies]] : []),
       ['--js-runtimes', 'node'],
       ['--js-runtimes', 'node', '--extractor-args', 'youtube:player_client=tv_samsung,visionos,mweb'],
       ['--js-runtimes', 'node', '--no-cookies'],
@@ -30611,7 +30617,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           '', '🔍 *Jogos pendentes neste chat:*',
           pendentesDbg,
           '', '⚠️ *Últimos erros:*',
-          ...(ULTIMOS_ERROS.length ? ULTIMOS_ERROS.slice(-5) : ['nenhum desde que liguei 🎉']),
+          ...(ULTIMOS_ERROS.length ? ULTIMOS_ERROS.slice(-8) : ['nenhum desde que liguei 🎉']),
         ].join('\n'));
         return;
       }
@@ -31324,7 +31330,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // Só erro permanente deste vídeo (privado/removido) pula
             // direto pro próximo candidato; o resto tenta a próxima.
             const baseArgsYt = [...comum, '--newline', '--progress-template', 'download:%(progress._percent_str)s'];
-            const tentativasYt = tentativasDownloadPlay({ tipo: formatoPlay, soundcloud: ehSoundCloud, config: configYtPlay() });
+            const cfgYtPlay = configYtPlay();
+            const tentativasYt = tentativasDownloadPlay({ tipo: formatoPlay, soundcloud: ehSoundCloud, config: cfgYtPlay });
             let erroYtFinal = null;
             let botChecksYt = 0;
             for (let iYt = 0; iYt < tentativasYt.length; iYt++) {
@@ -31356,10 +31363,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 // SoundCloud é DRM e no Audius não existe; só o
                 // YouTube tinha, e ela falhou honesto sem tentar
                 // os clientes de baixo). Só desiste depois de 5.
+                // Com cookies validos nao desiste no meio: real
+                // 28/12, cookies guardados e o corte em 5 parava a
+                // escada antes de android_vr/mp3, sobrando so
+                // SoundCloud DRM e Audius vazio. Bot-check falha
+                // rapido e o prazo total continua guardando.
                 if (!ehSoundCloud && erroBotCheckPlay(detalheYt)) {
                   botChecksYt += 1;
                   playBotCheck = true;
-                  if (botChecksYt >= 5) break;
+                  if (!cfgYtPlay.temCookies && botChecksYt >= 5) break;
                 }
                 console.error('Play download falhou em', tentativaYt.rotulo, '- tentando próxima:', ULTIMO_ERRO_PLAY.resumo);
               }
@@ -31487,8 +31499,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           for (const [fonte, termo] of tentativas) {
             if (prazoPlay - Date.now() < 15000) { ultimoErro = new Error('timeout yt-dlp (prazo total do play)'); break; }
             // Bot-check confirmado: ytsearch é o mesmo IP bloqueado,
-            // pula direto pro SoundCloud/Audius.
-            if (playBotCheck && fonte === 'ytsearch') continue;
+            // pula direto pro SoundCloud/Audius. Com cookies validos
+            // a busca vai logada, entao nao pula.
+            if (playBotCheck && fonte === 'ytsearch' && !configYtPlay().temCookies) continue;
             try {
               if (fonte === 'audius') await baixarAudius();
               else if (fonte === 'link') { urlsTentadasPlay.add(termo); await baixarMusica(termo, false); }
