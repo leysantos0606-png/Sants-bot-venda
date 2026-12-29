@@ -1063,10 +1063,22 @@ export async function baixarInvidiousPlay({
  * 5.489.374 bytes/321s e vídeo 720p h264 6.623.956 bytes/321s,
  * sem cookies. audioFormat 'best' de propósito: 'mp3' exige
  * transcodificação na instância e o túnel já voltou vazio.
- * PLAY_COBALT=0 desliga; PLAY_COBALT_INSTANCES troca a lista.
+ * Real 29/12 13:35: a única instância caiu (túnel 200 com
+ * 0 bytes, depois timeout) e queimou 65s repetindo nela.
+ * Agora a lista padrão tem rotação rápida (1 tentativa por
+ * instância, primeiro-byte em 10s): liubquanti (salvou o
+ * Bloquinho), rue-cobalt.xenon.zone (v11.7.1, respondeu
+ * error.api.youtube.login na sonda de 29/12 — sessão dela
+ * pode voltar) e dwnld.nichind.dev (agregador que tenta 11
+ * instâncias e falha rápido, ~7s). Instâncias com Turnstile
+ * (kittycat/squair/qwkuns/canine) exigem token de navegador
+ * e ficam fora. PLAY_COBALT=0 desliga;
+ * PLAY_COBALT_INSTANCES troca a lista.
  */
 export const INSTANCIAS_COBALT_PLAY = [
   'https://api.cobalt.liubquanti.click',
+  'https://rue-cobalt.xenon.zone',
+  'https://dwnld.nichind.dev',
 ];
 
 export function instanciasCobaltPlay(env = {}) {
@@ -1108,6 +1120,64 @@ function extRealCobaltPlay(buf, filename, tipo) {
   return extCobaltPlay(filename, tipo);
 }
 
+/**
+ * Download de reserva com primeiro-byte rápido: túnel que abre
+ * mas não entrega nada (real 29/12 13:35: HTTP 200, 0 bytes,
+ * depois timeout de 65s na única instância) é abortado em
+ * ~10s e a rotação pula pra próxima, sem queimar o orçamento
+ * da escada. Teto de tamanho protege a memória do host.
+ */
+async function baixarArquivoReservaPlay(url, { fetchImpl, prazo, rotulo, tetoBytes = 80 * 1024 * 1024 }) {
+  const ctrl = new AbortController();
+  const restante = Math.max(5000, prazo - Date.now());
+  const timerTotal = setTimeout(() => ctrl.abort(new Error(`${rotulo} timeout`)), Math.min(90000, restante));
+  try {
+    const res = await fetchImpl(url, {
+      headers: { 'user-agent': UA_INVIDIOUS_PLAY },
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      try { await res.arrayBuffer(); } catch {}
+      throw new Error(`${rotulo} arquivo HTTP ${res.status}`);
+    }
+    if (!res.body?.getReader) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > tetoBytes) throw new Error(`${rotulo} arquivo grande demais (${buf.length} bytes)`);
+      return buf;
+    }
+    const reader = res.body.getReader();
+    const pedacos = [];
+    let total = 0;
+    let primeiro = true;
+    for (;;) {
+      let timerPrimeiro = null;
+      const leitura = reader.read();
+      const resultado = primeiro
+        ? await Promise.race([
+          leitura,
+          new Promise((_, reject) => {
+            timerPrimeiro = setTimeout(() => {
+              ctrl.abort(new Error(`${rotulo} túnel sem bytes`));
+              reject(new Error(`${rotulo} túnel sem bytes (0 bytes em 10s)`));
+            }, Math.min(10000, Math.max(3000, prazo - Date.now())));
+          }),
+        ]).finally(() => clearTimeout(timerPrimeiro))
+        : await leitura;
+      primeiro = false;
+      if (resultado.done) break;
+      total += resultado.value.length;
+      if (total > tetoBytes) {
+        ctrl.abort(new Error(`${rotulo} arquivo grande demais`));
+        throw new Error(`${rotulo} arquivo grande demais (${total} bytes)`);
+      }
+      pedacos.push(Buffer.from(resultado.value));
+    }
+    return Buffer.concat(pedacos);
+  } finally {
+    clearTimeout(timerTotal);
+  }
+}
+
 export async function baixarCobaltPlay({
   videoId, base, tipo = 'audio', instancias = INSTANCIAS_COBALT_PLAY,
   fetchImpl = fetch, prazo = Date.now() + 120000,
@@ -1117,60 +1187,212 @@ export async function baixarCobaltPlay({
   if (!/^[A-Za-z0-9_-]{6,}$/.test(id)) throw new Error('cobalt sem id do vídeo');
   if (!instancias?.length) throw new Error('cobalt desligado');
   const erros = [];
+  // Rotação rápida (real 29/12 13:35): UMA tentativa por
+  // instância. 0 bytes/timeout/login/JWT pula direto pra
+  // próxima — repetir na mesma instância morta queimou 65s
+  // do prazo e a música falhou com reserva viva do lado.
   for (const instancia of instancias) {
     const host = instancia.replace(/^https:\/\//, '');
-    // Túnel vazio acontece (transcodificação/stream caindo no
-    // começo): uma segunda tentativa com túnel novo, sem
-    // martelar — a instância limita 5 pedidos/3min por IP.
-    for (let tentativa = 0; tentativa < 2; tentativa++) {
-      try {
-        if (prazo - Date.now() < 15000) throw new Error('cobalt timeout (prazo do play)');
-        const res = await fetchImpl(`${instancia}/`, {
-          method: 'POST',
-          headers: {
-            'user-agent': UA_INVIDIOUS_PLAY,
-            'content-type': 'application/json',
-            accept: 'application/json',
-          },
-          body: JSON.stringify({
-            url: `https://www.youtube.com/watch?v=${id}`,
-            downloadMode: tipo === 'video' ? 'auto' : 'audio',
-            audioFormat: 'best',
-            videoQuality: '720',
-            youtubeVideoCodec: 'h264',
-          }),
-          signal: AbortSignal.timeout(Math.max(5000, Math.min(30000, prazo - Date.now()))),
-        });
-        const dados = await res.json().catch(() => null);
-        if (!res.ok || !dados?.url) {
-          const codigo = dados?.error?.code || dados?.status || `HTTP ${res.status}`;
-          throw new Error(`cobalt ${codigo}`);
-        }
-        const resArquivo = await fetchImpl(dados.url, {
-          headers: { 'user-agent': UA_INVIDIOUS_PLAY },
-          signal: AbortSignal.timeout(Math.max(10000, Math.min(120000, prazo - Date.now()))),
-        });
-        const buf = Buffer.from(await resArquivo.arrayBuffer());
-        const ext = extRealCobaltPlay(buf, dados.filename, tipo);
-        if (!resArquivo.ok || buf.length <= 10240 || !magicCobaltPlay(buf, ext)) {
-          throw new Error(`cobalt arquivo inválido HTTP ${resArquivo.status} (${buf.length} bytes)`);
-        }
-        const arquivo = `${base}${ext}`;
-        fs.writeFileSync(`${arquivo}.part`, buf);
-        fs.renameSync(`${arquivo}.part`, arquivo);
-        return {
-          arquivo, ext,
-          titulo: tituloEsperado || String(dados.filename || '').replace(/\.[^.]+$/, ''),
-          canal: canalEsperado || '',
-          duracao: Number(duracaoEsperada) || 0,
-          thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-          instancia,
-        };
-      } catch (e) {
-        erros.push(`${host} ${textoErroPlay(e)}`);
-        if (/timeout \(prazo/.test(String(e?.message || e))) break;
+    const t0 = Date.now();
+    try {
+      if (prazo - Date.now() < 12000) throw new Error('cobalt timeout (prazo do play)');
+      const res = await fetchImpl(`${instancia}/`, {
+        method: 'POST',
+        headers: {
+          'user-agent': UA_INVIDIOUS_PLAY,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify({
+          url: `https://www.youtube.com/watch?v=${id}`,
+          downloadMode: tipo === 'video' ? 'auto' : 'audio',
+          audioFormat: 'best',
+          videoQuality: '720',
+          youtubeVideoCodec: 'h264',
+        }),
+        signal: AbortSignal.timeout(Math.max(5000, Math.min(12000, prazo - Date.now()))),
+      });
+      const dados = await res.json().catch(() => null);
+      if (!res.ok || !dados?.url) {
+        const codigo = dados?.error?.code || dados?.code || dados?.status || `HTTP ${res.status}`;
+        throw new Error(`cobalt ${codigo}`);
       }
+      const buf = await baixarArquivoReservaPlay(dados.url, {
+        fetchImpl, prazo, rotulo: 'cobalt',
+        tetoBytes: tipo === 'video' ? 160 * 1024 * 1024 : 80 * 1024 * 1024,
+      });
+      const ext = extRealCobaltPlay(buf, dados.filename, tipo);
+      if (buf.length <= 10240 || !magicCobaltPlay(buf, ext)) {
+        throw new Error(`cobalt arquivo inválido (${buf.length} bytes)`);
+      }
+      const arquivo = `${base}${ext}`;
+      fs.writeFileSync(`${arquivo}.part`, buf);
+      fs.renameSync(`${arquivo}.part`, arquivo);
+      return {
+        arquivo, ext,
+        titulo: tituloEsperado || String(dados.filename || '').replace(/\.[^.]+$/, ''),
+        canal: canalEsperado || '',
+        duracao: Number(duracaoEsperada) || 0,
+        thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        instancia,
+      };
+    } catch (e) {
+      erros.push(`${host} ${textoErroPlay(e)} (${Math.round((Date.now() - t0) / 1000)}s)`);
+      if (/timeout \(prazo/.test(String(e?.message || e))) break;
     }
   }
-  throw new Error(`cobalt falhou: ${erros.map((e) => e.slice(0, 150)).join(' | ').slice(0, 500)}`);
+  throw new Error(`cobalt falhou: ${erros.map((e) => e.slice(0, 150)).join(' | ').slice(0, 700)}`);
+}
+
+/**
+ * Fonte reserva via Piped (29/12): instâncias públicas da lista
+ * oficial do TeamPiped. Sonda de meta em PARALELO em todas —
+ * quem responder com título/duração conferindo com o card e
+ * stream de áudio entra; download inteiro só do vencedor.
+ * Instância com IP bloqueado pelo YouTube responde 500 rápido
+ * e não queima orçamento; a lista é trocável sem update
+ * (PLAY_PIPED_INSTANCES) e PLAY_PIPED=0 desliga.
+ */
+export const INSTANCIAS_PIPED_PLAY = [
+  'https://pipedapi.ducks.party',
+  'https://api.piped.private.coffee',
+  'https://pipedapi.leptons.xyz',
+  'https://pipedapi.kavin.rocks',
+  'https://piped-api.codespace.cz',
+  'https://pipedapi.nosebs.ru',
+  'https://pipedapi.drgns.space',
+  'https://pipedapi.owo.si',
+  'https://pipedapi.darkness.services',
+  'https://pipedapi.orangenet.cc',
+  'https://piped-api.privacy.com.de',
+  'https://api.piped.yt',
+];
+
+export function instanciasPipedPlay(env = {}) {
+  if (String(env.PLAY_PIPED ?? '') === '0') return [];
+  const cruas = String(env.PLAY_PIPED_INSTANCES || '')
+    .split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+  const lista = cruas.length ? cruas : INSTANCIAS_PIPED_PLAY;
+  return [...new Set(lista.filter((u) => /^https:\/\/[^\s/]+/i.test(u)))];
+}
+
+function tituloReservaConferePlay(tituloEsperado, titulo, canal) {
+  if (!tituloEsperado) return true;
+  const esperado = normalizarBuscaPlay(tituloEsperado).split(' ').filter((t) => t.length > 1);
+  if (!esperado.length) return true;
+  const achado = new Set(normalizarBuscaPlay(`${titulo || ''} ${canal || ''}`).split(' '));
+  const hits = esperado.filter((t) => achado.has(t)).length;
+  return hits >= Math.ceil(esperado.length * 0.7);
+}
+
+function extPipedPlay(stream, tipo) {
+  const mime = String(stream?.mimeType || '').toLowerCase();
+  if (mime.includes('webm')) return '.webm';
+  if (mime.includes('mp4') || mime.includes('m4a')) return tipo === 'video' ? '.mp4' : '.m4a';
+  if (mime.includes('ogg') || mime.includes('opus')) return '.ogg';
+  if (mime.includes('mpeg') || mime.includes('mp3')) return '.mp3';
+  return tipo === 'video' ? '.mp4' : '.m4a';
+}
+
+export async function baixarPipedPlay({
+  videoId, base, tipo = 'audio', instancias = INSTANCIAS_PIPED_PLAY,
+  fetchImpl = fetch, execFileImpl = execFile, prazo = Date.now() + 120000,
+  tituloEsperado = '', canalEsperado = '', duracaoEsperada = 0,
+} = {}) {
+  const id = String(videoId || '').trim();
+  if (!/^[A-Za-z0-9_-]{6,}$/.test(id)) throw new Error('piped sem id do vídeo');
+  if (!instancias?.length) throw new Error('piped desligado');
+  const timeoutSonda = Math.max(4000, Math.min(12000, prazo - Date.now()));
+  const sondas = await Promise.allSettled(instancias.map(async (instancia) => {
+    const res = await fetchImpl(`${instancia}/streams/${id}`, {
+      headers: { 'user-agent': UA_INVIDIOUS_PLAY, accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutSonda),
+    });
+    const dados = await res.json().catch(() => null);
+    if (!res.ok || !dados?.title) {
+      const causa = String(dados?.error || dados?.message || `HTTP ${res.status}`).replace(/\s+/g, ' ').slice(0, 90);
+      throw new Error(`piped ${causa}`);
+    }
+    if (!tituloReservaConferePlay(tituloEsperado, dados.title, dados.uploader)) {
+      throw new Error(`piped título não confere (${String(dados.title).slice(0, 60)})`);
+    }
+    const dur = Number(dados.duration) || 0;
+    if (duracaoEsperada && dur && Math.abs(dur - Number(duracaoEsperada)) > 30) {
+      throw new Error(`piped duração não confere (${dur}s x ${duracaoEsperada}s)`);
+    }
+    const audios = (dados.audioStreams || []).filter((a) => a?.url);
+    if (!audios.length) throw new Error('piped sem stream de áudio');
+    // Stream proxied pela instância (host dela) antes do
+    // googlevideo direto, que barra IP de datacenter.
+    const proxied = (a) => { try { return new URL(a.url).host === new URL(instancia).host ? 0 : 1; } catch { return 1; } };
+    const audio = [...audios].sort((a, b) => proxied(a) - proxied(b)
+      || Math.abs((a.bitrate || 0) - 128000) - Math.abs((b.bitrate || 0) - 128000))[0];
+    let video = null;
+    if (tipo === 'video') {
+      const videos = (dados.videoStreams || []).filter((v) => v?.url && !v.videoOnly === false);
+      video = [...(dados.videoStreams || [])].filter((v) => v?.url)
+        .sort((a, b) => proxied(a) - proxied(b)
+          || Math.abs((parseInt(a.quality, 10) || 0) - 720) - Math.abs((parseInt(b.quality, 10) || 0) - 720))[0] || null;
+      if (!video) throw new Error('piped sem stream de vídeo');
+    }
+    return { instancia, dados, audio, video };
+  }));
+  const erros = sondas.map((r, i) => (r.status === 'rejected'
+    ? `${instancias[i].replace(/^https:\/\//, '')} ${textoErroPlay(r.reason)}`
+    : null)).filter(Boolean);
+  const vivos = sondas.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  for (const vivo of vivos) {
+    const host = vivo.instancia.replace(/^https:\/\//, '');
+    try {
+      if (prazo - Date.now() < 12000) throw new Error('piped timeout (prazo do play)');
+      const bufAudio = await baixarArquivoReservaPlay(vivo.audio.url, {
+        fetchImpl, prazo, rotulo: 'piped', tetoBytes: 80 * 1024 * 1024,
+      });
+      const extAudio = extRealCobaltPlay(bufAudio, '', 'audio');
+      if (bufAudio.length <= 10240 || !magicCobaltPlay(bufAudio, extAudio)) {
+        throw new Error(`piped arquivo inválido (${bufAudio.length} bytes)`);
+      }
+      let arquivo; let ext;
+      if (tipo === 'video') {
+        const bufVideo = await baixarArquivoReservaPlay(vivo.video.url, {
+          fetchImpl, prazo, rotulo: 'piped', tetoBytes: 160 * 1024 * 1024,
+        });
+        if (bufVideo.length <= 10240 || !magicConfereInvidious(bufVideo, '.mp4')) {
+          throw new Error(`piped vídeo inválido (${bufVideo.length} bytes)`);
+        }
+        const tmpVideo = `${base}.piped-video.mp4`;
+        const tmpAudio = `${base}.piped-audio${extAudio}`;
+        arquivo = `${base}.mp4`; ext = '.mp4';
+        try {
+          fs.writeFileSync(tmpVideo, bufVideo);
+          fs.writeFileSync(tmpAudio, bufAudio);
+          await new Promise((resolve, reject) => {
+            execFileImpl('ffmpeg', ['-y', '-i', tmpVideo, '-i', tmpAudio, '-c', 'copy', '-movflags', '+faststart', arquivo],
+              { timeout: Math.max(10000, Math.min(90000, prazo - Date.now())) },
+              (erro) => (erro ? reject(new Error('piped ffmpeg merge falhou')) : resolve()));
+          });
+        } finally {
+          try { fs.unlinkSync(tmpVideo); } catch {}
+          try { fs.unlinkSync(tmpAudio); } catch {}
+        }
+        if (!fs.existsSync(arquivo) || fs.statSync(arquivo).size <= 10240) throw new Error('piped vídeo vazio');
+      } else {
+        ext = extAudio;
+        arquivo = `${base}${ext}`;
+        fs.writeFileSync(`${arquivo}.part`, bufAudio);
+        fs.renameSync(`${arquivo}.part`, arquivo);
+      }
+      return {
+        arquivo, ext,
+        titulo: vivo.dados.title, canal: vivo.dados.uploader || canalEsperado || '',
+        duracao: Number(vivo.dados.duration) || Number(duracaoEsperada) || 0,
+        thumb: vivo.dados.thumbnailUrl || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        instancia: vivo.instancia,
+      };
+    } catch (e) {
+      erros.push(`${host} ${textoErroPlay(e)}`);
+      if (/timeout \(prazo/.test(String(e?.message || e))) break;
+    }
+  }
+  throw new Error(`piped falhou: ${erros.map((e) => e.slice(0, 130)).join(' | ').slice(0, 900)}`);
 }

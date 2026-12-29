@@ -14,6 +14,7 @@ import {
   garantirPotProvider, potProviderPronto, caminhosPotProvider,
   instanciasInvidiousPlay, escolherFormatoInvidiousPlay, baixarInvidiousPlay,
   instanciasCobaltPlay, baixarCobaltPlay,
+  instanciasPipedPlay, baixarPipedPlay,
 } from '../play-rapido.js';
 
 function dirTmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'sants-play-')); }
@@ -524,6 +525,7 @@ test('tentativas: IPv4 forçado só nas primeiras, resto sem a flag', () => {
 
 test('cobalt: instância padrão, env troca e PLAY_COBALT=0 desliga', () => {
   assert.equal(instanciasCobaltPlay({})[0], 'https://api.cobalt.liubquanti.click');
+  assert.ok(instanciasCobaltPlay({}).length >= 3, 'rotação com mais instâncias (real 29/12 13:35)');
   assert.deepEqual(instanciasCobaltPlay({ PLAY_COBALT: '0' }), []);
   assert.deepEqual(
     instanciasCobaltPlay({ PLAY_COBALT_INSTANCES: 'https://a.exemplo/, http://insegura.exemplo' }),
@@ -531,7 +533,7 @@ test('cobalt: instância padrão, env troca e PLAY_COBALT=0 desliga', () => {
   );
 });
 
-test('cobalt: túnel entrega o mesmo vídeo, vazio tenta túnel novo (real 29/12)', async () => {
+test('cobalt: túnel 0 bytes pula pra próxima instância, sem repetir na morta (real 29/12 13:35)', async () => {
   const dir = dirTmp();
   const cabeca = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
   const arquivo = Buffer.concat([cabeca, Buffer.alloc(200000, 7)]);
@@ -558,10 +560,11 @@ test('cobalt: túnel entrega o mesmo vídeo, vazio tenta túnel novo (real 29/12
   };
   const cob = await baixarCobaltPlay({
     videoId: 'riavcOz5JG8', base: path.join(dir, '.play-cob'),
-    instancias: ['https://api.cobalt.exemplo'], fetchImpl: fetchFalso,
+    instancias: ['https://api.cobalt.exemplo', 'https://rue-cobalt.exemplo'], fetchImpl: fetchFalso,
     tituloEsperado: 'Bloquinho Sem Sentimento 3.0', canalEsperado: 'Bibi Perigosa', duracaoEsperada: 321,
   });
-  assert.equal(posts, 2);
+  assert.equal(posts, 2, 'uma tentativa em cada instância, sem repetir na de 0 bytes');
+  assert.equal(cob.instancia, 'https://rue-cobalt.exemplo');
   // Filename diz .opus mas os bytes são WebM (real 29/12 00:26:
   // WhatsApp recusou o áudio) — a extensão vem dos magic bytes.
   assert.equal(cob.ext, '.webm');
@@ -584,4 +587,77 @@ test('cobalt: erro da instância lança com o código, sem arquivo', async () =>
     /error\.api\.youtube\.login/,
   );
   assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test('piped: instâncias padrão, env troca e PLAY_PIPED=0 desliga', () => {
+  assert.ok(instanciasPipedPlay({}).length >= 8, 'sonda paralela em várias instâncias');
+  assert.deepEqual(instanciasPipedPlay({ PLAY_PIPED: '0' }), []);
+  assert.deepEqual(
+    instanciasPipedPlay({ PLAY_PIPED_INSTANCES: 'https://a.exemplo/, http://insegura.exemplo' }),
+    ['https://a.exemplo'],
+  );
+});
+
+test('piped: sonda paralela, título/duração conferem e baixa do vencedor', async () => {
+  const dir = dirTmp();
+  const cabeca = Buffer.alloc(16); cabeca.write('ftyp', 4, 'latin1');
+  const arquivo = Buffer.concat([cabeca, Buffer.alloc(200000, 3)]);
+  const fetchFalso = async (url) => {
+    const u = String(url);
+    if (u.includes('morta.exemplo')) {
+      return { ok: false, status: 500, json: async () => ({ error: 'SignInConfirmNotBotException' }) };
+    }
+    if (u.includes('errada.exemplo')) {
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          title: 'Outra Música Qualquer', uploader: 'Outro Canal', duration: 100,
+          audioStreams: [{ url: 'https://errada.exemplo/audio', bitrate: 128000, mimeType: 'audio/mp4' }],
+        }),
+      };
+    }
+    if (u.includes('/streams/')) {
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          title: 'Bloquinho Sem Sentimento 3.0', uploader: 'Bibi perigosa OFICIAL', duration: 322,
+          audioStreams: [
+            { url: 'https://googlevideo.exemplo/audio', bitrate: 128000, mimeType: 'audio/mp4' },
+            { url: 'https://viva.exemplo/videoplayback', bitrate: 128000, mimeType: 'audio/mp4' },
+          ],
+        }),
+      };
+    }
+    assert.match(u, /viva\.exemplo/, 'stream proxied da instância antes do googlevideo direto');
+    return {
+      ok: true, status: 200,
+      arrayBuffer: async () => arquivo.buffer.slice(arquivo.byteOffset, arquivo.byteOffset + arquivo.length),
+    };
+  };
+  const pip = await baixarPipedPlay({
+    videoId: 'riavcOz5JG8', base: path.join(dir, '.play-pip'),
+    instancias: ['https://morta.exemplo', 'https://errada.exemplo', 'https://viva.exemplo'],
+    fetchImpl: fetchFalso,
+    tituloEsperado: 'Bloquinho Sem Sentimento 3.0', canalEsperado: 'Bibi perigosa OFICIAL', duracaoEsperada: 322,
+  });
+  assert.equal(pip.titulo, 'Bloquinho Sem Sentimento 3.0');
+  assert.equal(pip.duracao, 322);
+  assert.equal(pip.ext, '.m4a');
+  assert.equal(fs.statSync(pip.arquivo).size, arquivo.length);
+});
+
+test('piped: todas barradas lança com a causa de cada instância', async () => {
+  const dir = dirTmp();
+  const fetchFalso = async () => ({
+    ok: false, status: 500,
+    json: async () => ({ error: 'SignInConfirmNotBotException: blocked' }),
+  });
+  await assert.rejects(
+    baixarPipedPlay({
+      videoId: 'DiFLqYVplJo', base: path.join(dir, '.play-pip'),
+      instancias: ['https://a.exemplo', 'https://b.exemplo'], fetchImpl: fetchFalso,
+      tituloEsperado: 'Virou Pagode #6', duracaoEsperada: 377,
+    }),
+    /a\.exemplo.*SignInConfirmNotBot.*b\.exemplo/s,
+  );
 });

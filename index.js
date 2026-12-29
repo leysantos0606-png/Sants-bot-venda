@@ -146,6 +146,7 @@ import {
   atualizarYtDlpSeVelho, garantirPotProvider, caminhosPotProvider, potProviderPronto,
   idYoutubePlay, baixarInvidiousPlay, instanciasInvidiousPlay,
   baixarCobaltPlay, instanciasCobaltPlay,
+  baixarPipedPlay, instanciasPipedPlay,
 } from './play-rapido.js';
 import {
   salvarCookiesPlay, statusCookiesPlay, apagarCookiesPlay, marcarCookiesMortosPlay,
@@ -26583,7 +26584,7 @@ async function iniciar() {
       }
     }
     // Jogo da velha: só escrever o número (1-9) no grupo já marca,
-    // e escrever "resetar" reinicia o jogo.
+    // e escrever "resetar" ENCERRA a partida (pedido 29/12).
     if (!interpretado && jogosVelha.has(chatId)) {
       const textoLimpo = (texto || '').trim().toLowerCase();
       const jogoAtual = jogosVelha.get(chatId);
@@ -31066,6 +31067,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 if (!idPlayerInv) throw ePlayer2;
                 let invPlayer;
                 try {
+                  const instanciasPlayerPip = instanciasPipedPlay(process.env);
+                  if (!instanciasPlayerPip.length) throw new Error('piped desligado');
+                  invPlayer = await baixarPipedPlay({
+                    videoId: idPlayerInv, base: basePlayer,
+                    tipo: plano.tipo === 'video' ? 'video' : 'audio',
+                    instancias: instanciasPlayerPip,
+                    tituloEsperado: plano.titulo || '',
+                    prazo: Date.now() + 60000,
+                  });
+                } catch (ePlayerPip) {
+                  registrarErroPlay(textoErroPlay(ePlayerPip), 'piped');
+                  try {
                   if (!instanciasPlayerInv.length) throw new Error('invidious desligado');
                   invPlayer = await baixarInvidiousPlay({
                     videoId: idPlayerInv, base: basePlayer,
@@ -31074,18 +31087,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                     tituloEsperado: plano.titulo || '',
                     prazo: Date.now() + (plano.tipo === 'video' ? 240000 : 150000),
                   });
-                } catch (ePlayerInv) {
-                  // Companions também em 403 pro host (29/12): Cobalt.
-                  registrarErroPlay(textoErroPlay(ePlayerInv), 'invidious');
-                  const instanciasPlayerCob = instanciasCobaltPlay(process.env);
-                  if (!instanciasPlayerCob.length) throw ePlayerInv;
-                  invPlayer = await baixarCobaltPlay({
-                    videoId: idPlayerInv, base: basePlayer,
-                    tipo: plano.tipo === 'video' ? 'video' : 'audio',
-                    instancias: instanciasPlayerCob,
-                    tituloEsperado: plano.titulo || '',
-                    prazo: Date.now() + (plano.tipo === 'video' ? 240000 : 150000),
-                  });
+                  } catch (ePlayerInv) {
+                    // Companions também em 403 pro host (29/12): Cobalt.
+                    registrarErroPlay(textoErroPlay(ePlayerInv), 'invidious');
+                    const instanciasPlayerCob = instanciasCobaltPlay(process.env);
+                    if (!instanciasPlayerCob.length) throw ePlayerInv;
+                    invPlayer = await baixarCobaltPlay({
+                      videoId: idPlayerInv, base: basePlayer,
+                      tipo: plano.tipo === 'video' ? 'video' : 'audio',
+                      instancias: instanciasPlayerCob,
+                      tituloEsperado: plano.titulo || '',
+                      prazo: Date.now() + (plano.tipo === 'video' ? 240000 : 150000),
+                    });
+                  }
                 }
                 try {
                   fs.writeFileSync(`${basePlayer}.info.json`, JSON.stringify({
@@ -31450,15 +31464,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 // SoundCloud é DRM e no Audius não existe; só o
                 // YouTube tinha, e ela falhou honesto sem tentar
                 // os clientes de baixo). Só desiste depois de 5.
-                // Com cookies validos nao desiste no meio: real
-                // 28/12, cookies guardados e o corte em 5 parava a
-                // escada antes de android_vr/mp3, sobrando so
-                // SoundCloud DRM e Audius vazio. Bot-check falha
-                // rapido e o prazo total continua guardando.
+                // Com cookies mortos o bot-check e do IP, nao do
+                // cliente: rodar a escada inteira so queimava o
+                // prazo antes das reservas (real 29/12 13:35,
+                // todos os clientes barrados com e sem cookies).
+                // 5 confirmacoes (logado, web_embedded, mweb+POT
+                // e dois sem cookies) encerram a escada e o
+                // orcamento vai pras reservas Piped/Invidious/
+                // Cobalt e pro SoundCloud/Audius.
                 if (!ehSoundCloud && erroBotCheckPlay(detalheYt)) {
                   botChecksYt += 1;
                   playBotCheck = true;
-                  if (!cfgYtPlay.temCookies && botChecksYt >= 5) break;
+                  if (botChecksYt >= 5) break;
                 }
                 console.error('Play download falhou em', tentativaYt.rotulo, '- tentando próxima:', ULTIMO_ERRO_PLAY.resumo);
               }
@@ -31470,32 +31487,63 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               // proxied. Sem isso sobrava SoundCloud DRM/Audius
               // vazio e a música certa falhava (real 28/12 23:50).
               const idInvidious = idYoutubePlay(fonte);
+              // Orcamento das reservas: guarda 40s finais pro
+              // SoundCloud/Audius (audio) em vez de deixar uma
+              // reserva morta comer o prazo inteiro.
+              const prazoReservas = prazoPlay - (formatoPlay === 'video' ? 10000 : 40000);
+              const metaReserva = {
+                tituloEsperado: pendentePlay?.titulo || tituloPendentePlay || '',
+                canalEsperado: pendentePlay?.canal || '',
+                duracaoEsperada: pendentePlay?.duracao || 0,
+              };
+              const guardarReserva = (res, rotulo) => {
+                escolhida = { titulo: res.titulo, canal: res.canal, duracao: res.duracao, thumb: res.thumb };
+                try {
+                  fs.writeFileSync(`${base}.info.json`, JSON.stringify({
+                    id: idInvidious, title: res.titulo, uploader: res.canal,
+                    duration: res.duracao, thumbnail: res.thumb,
+                    webpage_url: `https://www.youtube.com/watch?v=${idInvidious}`,
+                  }));
+                } catch {}
+                console.error(`Play baixou via ${rotulo}:`, res.titulo, '|', res.canal || '');
+                erroYtFinal = null;
+              };
+              // Piped primeiro: sonda de meta em paralelo em
+              // todas as instancias, falha em ~12s se nenhuma
+              // tiver o video, sem queimar o orcamento.
+              const instanciasPip = instanciasPipedPlay(process.env);
+              if (idInvidious && instanciasPip.length && prazoReservas - Date.now() > 15000) {
+                try {
+                  console.error('Play tentando Piped:', idInvidious);
+                  const pip = await baixarPipedPlay({
+                    videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
+                    instancias: instanciasPip,
+                    prazo: Math.min(prazoReservas, Date.now() + 60000),
+                    ...metaReserva,
+                  });
+                  guardarReserva(pip, 'Piped');
+                } catch (ePip) {
+                  registrarErroPlay(textoErroPlay(ePip), 'piped');
+                  console.error('Play Piped falhou:', textoErroPlay(ePip).slice(0, 180));
+                  limparTemp();
+                }
+              }
               const instanciasInv = instanciasInvidiousPlay(process.env);
-              if (idInvidious && instanciasInv.length && prazoPlay - Date.now() > 20000) {
+              if (erroYtFinal && idInvidious && instanciasInv.length && prazoReservas - Date.now() > 15000) {
                 try {
                   console.error('Play tentando Invidious:', idInvidious);
                   const inv = await baixarInvidiousPlay({
                     videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
-                    instancias: instanciasInv, prazo: prazoPlay - 5000, env: process.env,
-                    tituloEsperado: pendentePlay?.titulo || tituloPendentePlay || '',
-                    canalEsperado: pendentePlay?.canal || '',
-                    duracaoEsperada: pendentePlay?.duracao || 0,
+                    instancias: instanciasInv, env: process.env,
+                    prazo: Math.min(prazoReservas, Date.now() + 60000),
+                    ...metaReserva,
                     onProgresso: (pctInv) => {
                       if (msgBaixando?.key) {
                         sock.sendMessage(chatId, { text: textoProgressoPlay(formatoPlay, pctInv), edit: msgBaixando.key }).catch(() => {});
                       }
                     },
                   });
-                  escolhida = { titulo: inv.titulo, canal: inv.canal, duracao: inv.duracao, thumb: inv.thumb };
-                  try {
-                    fs.writeFileSync(`${base}.info.json`, JSON.stringify({
-                      id: idInvidious, title: inv.titulo, uploader: inv.canal,
-                      duration: inv.duracao, thumbnail: inv.thumb,
-                      webpage_url: `https://www.youtube.com/watch?v=${idInvidious}`,
-                    }));
-                  } catch {}
-                  console.error('Play baixou via Invidious:', inv.titulo, '|', inv.canal);
-                  erroYtFinal = null;
+                  guardarReserva(inv, 'Invidious');
                 } catch (eInv) {
                   registrarErroPlay(textoErroPlay(eInv), 'invidious');
                   console.error('Play Invidious falhou:', textoErroPlay(eInv).slice(0, 180));
@@ -31506,26 +31554,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               // IP do host (403 real 29/12 00:20): Cobalt busca do
               // IP da instância e entrega pelo túnel dela.
               const instanciasCob = instanciasCobaltPlay(process.env);
-              if (erroYtFinal && idInvidious && instanciasCob.length && prazoPlay - Date.now() > 20000) {
+              if (erroYtFinal && idInvidious && instanciasCob.length && prazoReservas - Date.now() > 12000) {
                 try {
                   console.error('Play tentando Cobalt:', idInvidious);
                   const cob = await baixarCobaltPlay({
                     videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
-                    instancias: instanciasCob, prazo: prazoPlay - 5000,
-                    tituloEsperado: pendentePlay?.titulo || tituloPendentePlay || '',
-                    canalEsperado: pendentePlay?.canal || '',
-                    duracaoEsperada: pendentePlay?.duracao || 0,
+                    instancias: instanciasCob, prazo: prazoReservas,
+                    ...metaReserva,
                   });
-                  escolhida = { titulo: cob.titulo, canal: cob.canal, duracao: cob.duracao, thumb: cob.thumb };
-                  try {
-                    fs.writeFileSync(`${base}.info.json`, JSON.stringify({
-                      id: idInvidious, title: cob.titulo, uploader: cob.canal,
-                      duration: cob.duracao, thumbnail: cob.thumb,
-                      webpage_url: `https://www.youtube.com/watch?v=${idInvidious}`,
-                    }));
-                  } catch {}
-                  console.error('Play baixou via Cobalt:', cob.titulo);
-                  erroYtFinal = null;
+                  guardarReserva(cob, 'Cobalt');
                 } catch (eCob) {
                   registrarErroPlay(textoErroPlay(eCob), 'cobalt');
                   console.error('Play Cobalt falhou:', textoErroPlay(eCob).slice(0, 180));
@@ -36262,11 +36299,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             return;
           }
           if (!jogoReset.jogadores.includes(remetente) && !souDonoOuSub) {
-            await responder('❌⭕ Só quem está jogando (ou o dono/subdona) pode resetar o jogo.');
+            await responder('❌⭕ Só quem está jogando (ou o dono/subdona) pode encerrar o jogo.');
             return;
           }
-          jogosVelha.set(chatId, { casas: Array(9).fill(null), jogadores: jogoReset.jogadores, vez: 0 });
-          await responder(`🎮 *JOGO DA VELHA* 🕹️\n\n❌ : @${jogoReset.jogadores[0].split('@')[0]}\n⭕ : @${jogoReset.jogadores[1].split('@')[0]}\n\n🎯 Sua vez: @${jogoReset.jogadores[0].split('@')[0]}\n\n${tabuleiroVelha(Array(9).fill(null))}\n\n_Envie um número de *1 a 9* para jogar!_`, { mentions: jogoReset.jogadores });
+          // Resetar ENCERRA a partida (pedido 29/12): apaga o
+          // estado, confirma e NÃO abre tabuleiro novo sozinho.
+          // Número 1-9 depois disso não joga em partida fantasma.
+          jogosVelha.delete(chatId);
+          const outroVelha = jogoReset.jogadores.find((j) => j !== remetente && j !== 'sants');
+          await responder(
+            `❌⭕ Jogo da velha encerrado${outroVelha ? `, @${outroVelha.split('@')[0]}` : ''}! 👻 Pra jogar de novo é só chamar *#velha sants* ou *#velha @pessoa*.`,
+            outroVelha ? { mentions: [outroVelha] } : {},
+          );
           return;
         }
         if (comando === 'adedonha') {
