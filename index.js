@@ -21320,6 +21320,22 @@ const PASTA_CACHE_GIF = path.join(__dirname, 'gifs-cache-v2');
 const PASTA_GIF_CUSTOM = path.join(__dirname, 'gifs-custom');
 const CACHE_GIF_POR_CATEGORIA = 3;
 
+/** Dimensoes reais do MP4 (tkhd) p/ o WhatsApp nao mostrar o GIF fino. */
+function dimensoesGif(video) {
+  try {
+    const buf = Buffer.isBuffer(video) ? video : Buffer.from(video || []);
+    for (let i = 0; i + 8 < buf.length; i++) {
+      if (buf.toString('ascii', i + 4, i + 8) !== 'tkhd') continue;
+      const size = buf.readUInt32BE(i);
+      if (size < 8 || i + size > buf.length) continue;
+      const width = Math.round(buf.readUInt32BE(i + size - 8) / 65536);
+      const height = Math.round(buf.readUInt32BE(i + size - 4) / 65536);
+      if (width > 0 && height > 0) return { width, height };
+    }
+  } catch {}
+  return {};
+}
+
 /** Lê um GIF do cache (vídeo + miniatura) ou null. */
 function lerCacheGif(categoria) {
   const slots = [0, 1, 2]
@@ -21409,7 +21425,7 @@ async function enviarFigurinhaConversa(sock, chatId, msg, texto) {
   const mapaTenorFig = { abracar: 'familia_abracar', aplaudir: 'familia_feliz', cafune: 'familia_cafune', comer: 'familia_lanche', carinho: 'familia_abracar', piscada: 'familia_feliz', dancar: 'tenor_risada', acenar: 'tenor_acenar' };
   const gif = await buscarGifAcao(mapaTenorFig[achado.acao] || achado.acao).catch(() => null);
   if (!gif) return false;
-  await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined, caption: achado.frase }, { quoted: msg }).catch(() => {});
+  await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, ...dimensoesGif(gif.video), jpegThumbnail: gif.thumb || undefined, caption: achado.frase }, { quoted: msg }).catch(() => {});
   return true;
 }
 
@@ -21503,7 +21519,7 @@ async function buscarGifAcao(comando, opcoes = {}) {
       '-movflags', 'faststart', '-pix_fmt', 'yuv420p',
       // Qualidade boa: sem crf o ffmpeg recomprimia e borrava o GIF.
       '-crf', '18', '-preset', 'fast',
-      '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+      '-vf', "scale=w='max(480,trunc(iw/2)*2)':h=-2:flags=lanczos",
       '-an', tmpMp4,
     ], { timeout: 30000 });
     const video = fs.readFileSync(tmpMp4);
@@ -27947,7 +27963,7 @@ async function iniciar() {
             chatId,
             {
               video: gifCasal.video,
-              gifPlayback: true,
+              gifPlayback: true, ...dimensoesGif(gifCasal.video),
               jpegThumbnail: gifCasal.thumb || undefined,
               caption: comPrefixo(textoResposta, PREFIXO),
               mentions,
@@ -29657,7 +29673,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const gifFamilia = { colo: 'familia_colo', beijotesta: 'familia_beijotesta', pentear: 'familia_cafune', lanchefilha: 'familia_lanche', contarhistoria: 'familia_boanoite', cartinha: 'familia_feliz', desenhomae: 'familia_feliz', boanoitefilha: 'familia_boanoite' }[comando];
         if (!Array.isArray(CONFIG.gifsFamiliaUsados)) CONFIG.gifsFamiliaUsados = [];
         const gifF = await buscarGifAcao(gifFamilia, { semCache: true, evitarUrls: CONFIG.gifsFamiliaUsados, registrarUrl: (u) => { CONFIG.gifsFamiliaUsados.push(u); if (CONFIG.gifsFamiliaUsados.length > 60) CONFIG.gifsFamiliaUsados = CONFIG.gifsFamiliaUsados.slice(-60); salvarConfig(); } }).catch(() => null);
-        if (gifF) { try { await sock.sendMessage(chatId, { video: gifF.video, gifPlayback: true, jpegThumbnail: gifF.thumb || undefined, caption: textoCena }, { quoted: msg }); return; } catch {} }
+        if (gifF) { try { await sock.sendMessage(chatId, { video: gifF.video, gifPlayback: true, ...dimensoesGif(gifF.video), jpegThumbnail: gifF.thumb || undefined, caption: textoCena }, { quoted: msg }); return; } catch {} }
         await responder(textoCena);
         return;
       }
@@ -36066,7 +36082,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const gifMoedas = await buscarGifAcao('presente_moedas').catch(() => null);
           if (gifMoedas?.video) {
             await sock.sendMessage(chatId, {
-              video: gifMoedas.video, gifPlayback: true, jpegThumbnail: gifMoedas.thumb || undefined,
+              video: gifMoedas.video, gifPlayback: true, ...dimensoesGif(gifMoedas.video), jpegThumbnail: gifMoedas.thumb || undefined,
               caption: comPrefixo(textoPresenteMoedas, PREFIXO), mentions: [remetente, parceiro],
             }, { quoted: msg });
           } else {
@@ -36079,7 +36095,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const gifLoja = await buscarGifAcao('presentes_loja').catch(() => null);
           if (gifLoja?.video) {
             await sock.sendMessage(chatId, {
-              video: gifLoja.video, gifPlayback: true, jpegThumbnail: gifLoja.thumb || undefined,
+              video: gifLoja.video, gifPlayback: true, ...dimensoesGif(gifLoja.video), jpegThumbnail: gifLoja.thumb || undefined,
               caption: comPrefixo(textoLoja, PREFIXO),
             }, { quoted: msg });
           } else {
@@ -36115,7 +36131,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const gifPresente = await buscarGifAcao(`presente_${chave}`).catch(() => null);
           if (gifPresente?.video) {
             await sock.sendMessage(chatId, {
-              video: gifPresente.video, gifPlayback: true, jpegThumbnail: gifPresente.thumb || undefined,
+              video: gifPresente.video, gifPlayback: true, ...dimensoesGif(gifPresente.video), jpegThumbnail: gifPresente.thumb || undefined,
               caption: comPrefixo(textoPresente, PREFIXO), mentions: [remetente, parceiro],
             }, { quoted: msg });
           } else {
@@ -36237,7 +36253,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const gif = await buscarGifAcao(cena.gif).catch(() => null);
           if (gif?.video) {
             await sock.sendMessage(chatId, {
-              video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined,
+              video: gif.video, gifPlayback: true, ...dimensoesGif(gif.video), jpegThumbnail: gif.thumb || undefined,
               caption: comPrefixo(texto, PREFIXO), mentions: [euCasal, parCasal],
             }, { quoted: msg });
           } else {
@@ -36955,7 +36971,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
               thumb = await rodarFfmpegBuffer(midia.buffer, 'webp', 'jpg', ['-vframes', '1', '-q:v', '5']);
             } catch {}
             await sock.sendMessage(chatId, {
-              video, gifPlayback: true, jpegThumbnail: thumb || undefined,
+              video, gifPlayback: true, ...dimensoesGif(video), jpegThumbnail: thumb || undefined,
               caption: `🎞️ Figurinha virada GIF 👻\n${assinaturaSants()}`,
             }, { quoted: msg });
           } catch (erroTogif) {
@@ -37668,7 +37684,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const gif = await buscarGifAcao(comando);
           if (gif) {
             try {
-              await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined, caption: textoMedidor, mentions: [alvoMedidor] }, { quoted: msg });
+              await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, ...dimensoesGif(gif.video), jpegThumbnail: gif.thumb || undefined, caption: textoMedidor, mentions: [alvoMedidor] }, { quoted: msg });
               return;
             } catch {}
           }
@@ -37703,7 +37719,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (!gifComer) gifComer = await buscarGifAcao(`comer_${sorteio.fruta.chave}`).catch(() => null);
         if (gifComer) {
           try {
-            await sock.sendMessage(chatId, { video: gifComer.video, gifPlayback: true, jpegThumbnail: gifComer.thumb || undefined }, { quoted: msg });
+            await sock.sendMessage(chatId, { video: gifComer.video, gifPlayback: true, ...dimensoesGif(gifComer.video), jpegThumbnail: gifComer.thumb || undefined }, { quoted: msg });
           } catch {}
         }
         await responder(sorteio.texto, alvoComer ? { mentions: [alvoComer] } : undefined);
@@ -37777,7 +37793,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         } else { if (!Array.isArray(CONFIG.gifsAcaoUsados)) CONFIG.gifsAcaoUsados = []; gif = await buscarGifAcao(comando, { evitarUrls: CONFIG.gifsAcaoUsados, registrarUrl: (u) => { CONFIG.gifsAcaoUsados.push(u); if (CONFIG.gifsAcaoUsados.length > 60) CONFIG.gifsAcaoUsados = CONFIG.gifsAcaoUsados.slice(-60); salvarConfig(); } }); }
         if (gif) {
           try {
-            await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined }, { quoted: msg });
+            await sock.sendMessage(chatId, { video: gif.video, gifPlayback: true, ...dimensoesGif(gif.video), jpegThumbnail: gif.thumb || undefined }, { quoted: msg });
             await responder(textoAcao, { mentions: [remetente, alvoAcao] });
             return;
           } catch {}
@@ -38868,7 +38884,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         // GIF separado do texto, igual as outras ações.
         const gifCapinar = await buscarGifAcao('capinar').catch(() => null);
         if (gifCapinar) {
-          try { await sock.sendMessage(chatId, { video: gifCapinar.video, gifPlayback: true, jpegThumbnail: gifCapinar.thumb || undefined }, { quoted: msg }); } catch {}
+          try { await sock.sendMessage(chatId, { video: gifCapinar.video, gifPlayback: true, ...dimensoesGif(gifCapinar.video), jpegThumbnail: gifCapinar.thumb || undefined }, { quoted: msg }); } catch {}
         }
         await responder('🌿👻 A Sants entregou a enxada: capina esse lote direitinho, mortal!');
         return;
