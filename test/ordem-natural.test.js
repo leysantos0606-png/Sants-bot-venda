@@ -21,4 +21,22 @@ assert.equal(ordemNatural('oi Sants tudo bem?'), null);
 assert.equal(ordemNatural('apaga o fogo da lareira'), null);
 assert.deepEqual(ordemNatural('liga o anti link').args, ['on']);
 assert.deepEqual(ordemNatural('desliga o anti spam').args, ['off']);
-console.log('ordem-natural ok', casos.length);
+// Citando mensagem da Sants: vale pra tudo, sem falar o nome.
+const citando = [
+  ['apaga essa mensagem', 'delete'],
+  ['fecha o grupo', 'fechargp'],
+  ['quero que feche o grupo', 'fechargp'],
+  ['pode abrir o grupo?', 'abrirgp'],
+  ['promove ele @123', 'promover'],
+  ['quero que expulse ele @123', 'kick'],
+  ['liga o anti link', 'antilink'],
+  ['manda o link do grupo', 'linkgp'],
+  ['faz figurinha disso', 'figurinha'],
+  ['quero que toque Bloquinho', 'play'],
+];
+for (const [frase, esperado] of citando) assert.equal(ordemNatural(frase, { citouSants: true })?.comando, esperado, 'citando: ' + frase);
+// Citando outra pessoa / conversa normal: não vira ordem.
+assert.equal(ordemNatural('quero que feche o grupo', { citouSants: false })?.comando, 'fechargp');
+assert.equal(ordemNatural('oi tudo bem?', { citouSants: true }), null);
+assert.equal(ordemNatural('que legal isso', { citouSants: true }), null);
+console.log('ordem-natural ok', casos.length + citando.length);

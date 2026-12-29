@@ -20673,7 +20673,7 @@ function maeChamouDeFilha(texto) {
   return /\bfilh(?:a+|inha+)\b/.test(semXingamento);
 }
 
-function interpretarComando(texto) {
+function interpretarComando(texto, citouSants = false) {
   if (!texto) return null;
   const prefixoUsado = texto.startsWith(PREFIXO) ? PREFIXO : (Array.isArray(CONFIG.multiprefix) ? CONFIG.multiprefix.find((pf) => texto.startsWith(pf)) : null);
   if (prefixoUsado) {
@@ -20687,7 +20687,9 @@ function interpretarComando(texto) {
     const argsMusica = buscaMusica.split(/\s+/);
     return { comando: 'play', args: argsMusica, partes: ['play', ...argsMusica] };
   }
-  const chamouSantsNatural = /^(@\d+|sants\b)/i.test(texto.trim());
+  // Citar mensagem da Sants conta como chamar ela pra tudo (ordem
+  // natural, horário, dono do grupo), igual @Sants ou falar o nome.
+  const chamouSantsNatural = !!citouSants || /^(@\d+|sants\b)/i.test(texto.trim());
   const natural = texto.trim().toLowerCase().replace(/^@\d+\s*/, '').replace(/^sants[,!]?\s+/, '');
   {
     const mHorario = natural.match(/^(fecha|feche|fechar|abre|abrir) (o )?(grupo|gp)\b.*?(\d{1,2})(?::(\d{2})|h(\d{2})?)?\s*(?:horas?\s*)?(da noite|da manh[aã]|da tarde|h|horas?)?/);
@@ -20713,7 +20715,7 @@ function interpretarComando(texto) {
     [/^(esse|essa) (e|é) (o|a)? ?(dono|dona) do grupo\b/, 'donogrupo'],
   ];
   for (const [re, cmd] of mapaNatural) if (chamouSantsNatural && re.test(natural)) return { comando: cmd, args: [], partes: [cmd], natural: true };
-  const ordemNat = ordemNatural(texto);
+  const ordemNat = ordemNatural(texto, { citouSants });
   if (ordemNat) return ordemNat;
   // "esse é o dono do grupo @pessoa" vale mesmo sem chamar a Sants
   // antes; o handler só aceita do mestre/mãe.
@@ -26600,7 +26602,13 @@ async function iniciar() {
     }
     // Com prefixo (!) ou sem prefixo (D, S, take, ban...).
     // Texto normal de conversa devolve null e o bot ignora em silêncio.
-    let interpretado = interpretarComando(texto);
+    // Citar mensagem da Sants = chamar ela pra qualquer ordem/comando;
+    // citar outra pessoa não ativa nada.
+    const ctxCitou = contextoDaMensagem(msg) || {};
+    const citadosCitou = [ctxCitou.participant, ctxCitou.participantAlt, ctxCitou.participantPn, ctxCitou.participant_pn].filter(Boolean);
+    const idsSantsCitou = [sock.user?.id, sock.user?.lid, CONFIG.santsJid, CONFIG.santsLid].filter(Boolean);
+    const citouSants = citadosCitou.some((j) => idsSantsCitou.some((id) => mesmoJid(j, id)));
+    let interpretado = interpretarComando(texto, citouSants);
     // Clique nos botões do play (ou responder áudio/vídeo/documento).
     // Fallback: o clique normalmente é tratado logo na entrada (com
     // feedback imediato); aqui só pega o que escapar de lá e a

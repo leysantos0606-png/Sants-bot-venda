@@ -2,7 +2,8 @@
 // Só mapeia pra comando que já existe; não inventa nada.
 function norm(s) {
   return String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/^@\d+\s*/, '').replace(/^sants[,!]?\s+/, '').replace(/^(por favor|pfv|pf)\s+/, '');
+    .replace(/^@\d+\s*/, '').replace(/^sants[,!]?\s+/, '')
+    .replace(/^(por favor|pfv|pf|quero que( voce| vc)?|pode|consegue|faz favor( de)?|manda ela|faz ela)\s+/, '');
 }
 const PROTECOES = {
   'anti link': 'antilink', antilink: 'antilink', 'anti spam': 'antispam', antispam: 'antispam',
@@ -11,10 +12,14 @@ const PROTECOES = {
   'anti palavrão': 'antipalavrao', 'anti palavrão': 'antipalavrao', 'anti xingamento': 'antipalavrao',
   'anti fantasma': 'antifantasma', 'boas vindas': 'welcome', welcome: 'welcome',
 };
-function ordemNatural(texto) {
-  const t = norm(texto);
+const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz' };
+function ordemNatural(texto, opcoes = {}) {
+  let t = norm(texto);
+  const primeira = t.split(/\s+/)[0];
+  if (SUBJUNTIVO[primeira]) t = SUBJUNTIVO[primeira] + t.slice(primeira.length);
   if (!t || t.startsWith('#') || t.startsWith('!')) return null;
-  const chamou = /^\s*(@\d+|sants\b)/i.test(String(texto || ''));
+  // Citar mensagem da Sants = chamar ela, igual @Sants ou falar o nome.
+  const chamou = !!opcoes.citouSants || /^\s*(@\d+|sants\b)/i.test(String(texto || ''));
   const ordem = (comando, args = []) => ({ comando, args, partes: [comando, ...args], natural: true, ordemNatural: true });
   // Apagar mensagem: citando ou marcando a pessoa. Vale com ou sem "Sants"
   // no começo quando a frase é ordem clara ("apaga isso", "apaga a msg dele").
