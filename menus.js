@@ -1277,7 +1277,8 @@ export function textoBanido(jid, motivo = '') {
 // lanterninha e corações para pedido, aceite, status e presente.
 // ---------------------------------------------------------------------------
 function mencaoAmor(jid) {
-  return `@${String(jid).split('@')[0]}`;
+  // Sem :device: @5524988771021:0 não resolve menção e mostra número cru.
+  return `@${String(jid).split('@')[0].split(':')[0]}`;
 }
 
 function quadroAmor(titulo, linhas) {

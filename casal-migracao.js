@@ -24,6 +24,16 @@ export const CAMPOS_CASAL_MIGRACAO = [
   'presentes', 'moedasPresenteadas', 'tentativasTraicao', 'ultimoBonusCasal',
 ];
 
+// JID limpo: sem :device (5524988771021:0@s.whatsapp.net marcava
+// número cru com :0 na certidão, real 29/12). Menção só resolve com
+// JID limpo e texto @<número> igual ao JID da lista de mentions.
+export function limparJidCasal(jid) {
+  if (!jid) return jid;
+  const [usuario, servidor] = String(jid).split('@');
+  if (!servidor) return String(jid);
+  return `${usuario.split(':')[0]}@${servidor}`;
+}
+
 function mesmoUsuario(a, b) {
   if (!a || !b) return false;
   if (a === b) return true;
@@ -37,7 +47,7 @@ function canonico(ids) {
   // WhatsApp mostrar o número velho mesmo com o novo no config
   // (real 29/12, após #atualizar/#arrumarcasal). Último número da
   // lista = mais recente; LID só se não houver número nenhum.
-  const lista = (ids || []).filter(Boolean).map(String);
+  const lista = (ids || []).filter(Boolean).map((id) => limparJidCasal(id));
   const numeros = lista.filter((id) => id.endsWith('@s.whatsapp.net'));
   return numeros[numeros.length - 1] || lista[lista.length - 1] || null;
 }
@@ -62,14 +72,14 @@ export function mascararNumeroJid(jid) {
 // atuais achar o registro gravado pelo LID (e vice-versa).
 export function idCanonicoCasal(jid, donoIds, subdonaIds) {
   if (!jid) return jid;
-  if ((donoIds || []).some((id) => mesmoUsuario(jid, id))) return canonico(donoIds) || jid;
-  if ((subdonaIds || []).some((id) => mesmoUsuario(jid, id))) return canonico(subdonaIds) || jid;
-  return jid;
+  if ((donoIds || []).some((id) => mesmoUsuario(jid, id))) return canonico(donoIds) || limparJidCasal(jid);
+  if ((subdonaIds || []).some((id) => mesmoUsuario(jid, id))) return canonico(subdonaIds) || limparJidCasal(jid);
+  return limparJidCasal(jid);
 }
 
-export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos) {
-  const donoIds = [...new Set((donoIdsBrutos || []).filter(Boolean).map(String))];
-  const subdonaIds = [...new Set((subdonaIdsBrutos || []).filter(Boolean).map(String))];
+export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos, opcoes = {}) {
+  const donoIds = [...new Set((donoIdsBrutos || []).filter(Boolean).map((id) => limparJidCasal(id)))];
+  const subdonaIds = [...new Set((subdonaIdsBrutos || []).filter(Boolean).map((id) => limparJidCasal(id)))];
   if (!rpg || typeof rpg !== 'object' || !donoIds.length || !subdonaIds.length) {
     return { mudou: false, motivo: 'sem-dono-ou-subdona' };
   }
@@ -78,7 +88,11 @@ export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos) {
   const ehDono = (id) => donoIds.some((d) => mesmoUsuario(id, d));
   const ehSub = (id) => subdonaIds.some((s) => mesmoUsuario(id, s));
   const relDe = (id) => {
-    const rel = rpg[id]?.relacionamento;
+    let rel = rpg[id]?.relacionamento;
+    if (!rel?.parceiro) {
+      const chave = Object.keys(rpg).find((k) => mesmoUsuario(k, id) && rpg[k]?.relacionamento?.parceiro);
+      rel = chave ? rpg[chave].relacionamento : null;
+    }
     return rel && typeof rel === 'object' && rel.parceiro ? rel : null;
   };
 
@@ -98,7 +112,11 @@ export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos) {
   for (const id of [...donoIds, ...subdonaIds]) coletar(id, relDe(id));
   for (const [id, registro] of Object.entries(rpg)) {
     const rel = registro?.relacionamento;
-    if (!rel?.parceiro || ehDono(id) || ehSub(id)) continue;
+    if (!rel?.parceiro) continue;
+    // Registro dele/dela (qualquer chave: número, LID ou :device)
+    // entra sempre: parceiro pode ser o número/LID antigo do outro,
+    // que não está mais no config — era o @Momor antigo por trás.
+    if (ehDono(id) || ehSub(id)) { coletar(id, rel); continue; }
     if (ehDono(rel.parceiro) || ehSub(rel.parceiro)) coletar(id, rel);
   }
   for (const rel of [...copias]) {
@@ -126,8 +144,14 @@ export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos) {
   const presoAntigo = orfaoDeVolta(relDono, ehDono) || orfaoDeVolta(relSub, ehSub)
     || (!relDono && !relSub && orfaos.length > 0)
     || (!relSub && orfaos.some((id) => ehDono(relDe(id)?.parceiro)))
-    || (!relDono && orfaos.some((id) => ehSub(relDe(id)?.parceiro)));
-  if (!direto && !presoAntigo) return { mudou: false, motivo: 'casal-nao-e-dono-subdona' };
+    || (!relDono && orfaos.some((id) => ehSub(relDe(id)?.parceiro)))
+    // Os dois têm registro apontando pra fora dos IDs atuais (número/
+    // LID antigo um do outro): é o casal preso no antigo.
+    || (relDono && relSub && !ehSub(relDono.parceiro) && !ehDono(relSub.parceiro));
+  // #arrumarcasal é ordem explícita do dono: força dono+subdona atual
+  // mesmo se o parceiro cru não bater com nenhum ID conhecido.
+  if (!opcoes.forcar && !direto && !presoAntigo) return { mudou: false, motivo: 'casal-nao-e-dono-subdona' };
+  if (opcoes.forcar && !relDono && !relSub && !orfaos.length) return { mudou: false, motivo: 'sem-relacionamento' };
 
   // Funde as cópias: maior contador, data mais antiga, casamento vence.
   const fundido = { tipo: 'namoro', desde: null };
@@ -162,6 +186,15 @@ export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos) {
   // rankcasal); o resto da progressão dele fica intacto.
   for (const id of orfaos) {
     if (rpg[id]?.relacionamento) { rpg[id].relacionamento = null; mudou = true; }
+  }
+  // Chaves variantes (:device) e parceiros antigos apontados pelas
+  // cópias não seguram mais o casal nem exibem menção velha.
+  const atuais = new Set([...donoIds, ...subdonaIds]);
+  for (const [id, registro] of Object.entries(rpg)) {
+    if (!registro?.relacionamento || atuais.has(id)) continue;
+    const varianteAtual = ehDono(id) || ehSub(id);
+    const parceiroAntigo = copias.some((rel) => mesmoUsuario(rel.parceiro, id));
+    if (varianteAtual || parceiroAntigo) { registro.relacionamento = null; mudou = true; }
   }
   return {
     mudou,

@@ -111,7 +111,7 @@ import {
   textoSemInvisiveis,
 } from './menus.js';
 import { sortearComerFruta } from './comer-fruta.js';
-import { idCanonicoCasal, migrarCasalDonoSubdona, numeroEscritoParaJid, mascararNumeroJid } from './casal-migracao.js';
+import { idCanonicoCasal, limparJidCasal, migrarCasalDonoSubdona, numeroEscritoParaJid, mascararNumeroJid } from './casal-migracao.js';
 import {
   carregarArquivoEnvIA,
   detectarChamadaIA,
@@ -704,7 +704,7 @@ function idsSubdonaCasal() {
 function canonicoCasal(jid) {
   return idCanonicoCasal(jid, idsDonoCasal(), idsSubdonaCasal());
 }
-function arrumarCasalAgora(extraDono = [], extraSub = []) {
+function arrumarCasalAgora(extraDono = [], extraSub = [], opcoes = {}) {
   try {
     // IDs do contexto entram: o registro dele pode estar só no LID
     // (fora do config) apontando pro número/LID antigo dela — sem o
@@ -714,7 +714,7 @@ function arrumarCasalAgora(extraDono = [], extraSub = []) {
     // extras vão antes, config (atual) por último na canonização.
     const donoIds = [...(extraDono || []), ...idsDonoCasal()].filter(Boolean);
     const subIds = [...(extraSub || []), ...idsSubdonaCasal()].filter(Boolean);
-    const r = migrarCasalDonoSubdona(RPG, donoIds, subIds);
+    const r = migrarCasalDonoSubdona(RPG, donoIds, subIds, opcoes);
     if (r.mudou) salvarRpg(CAMINHO_RPG, RPG);
     return r;
   } catch (erro) { console.error('Migração do casal falhou:', erro.message); return { mudou: false }; }
@@ -27938,7 +27938,8 @@ async function iniciar() {
 
     // Relacionamento: manda a foto anime do casal com o quadro de amor
     // como legenda. Se a foto falhar, cai para o texto sozinho.
-    const responderFotoCasal = async (textoResposta, mentions = []) => {
+    const responderFotoCasal = async (textoResposta, mentionsBrutas = []) => {
+      const mentions = [...new Set((mentionsBrutas || []).filter(Boolean).map((j) => limparJidCasal(canonicoCasal(j))))];
       const gifCasal = await obterGifCasal();
       if (gifCasal) {
         try {
@@ -36231,15 +36232,16 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           eu.ultimaCenaInteragir = cena.gif;
           const totalPontos = premiarCasal(remetente, parceiro, 10, { interacoes: 1 });
           salvarRpgAgora();
-          const texto = `💕 @${remetente.split('@')[0]} e @${String(parceiro).split('@')[0]} ${cena.texto}!\n💗 +10 pontos de casal (${totalPontos} no total)\n🌙 Amanhã tem uma cena nova!`;
+          const euCasal = canonicoCasal(remetente); const parCasal = canonicoCasal(parceiro);
+          const texto = `💕 @${euCasal.split('@')[0]} e @${parCasal.split('@')[0]} ${cena.texto}!\n💗 +10 pontos de casal (${totalPontos} no total)\n🌙 Amanhã tem uma cena nova!`;
           const gif = await buscarGifAcao(cena.gif).catch(() => null);
           if (gif?.video) {
             await sock.sendMessage(chatId, {
               video: gif.video, gifPlayback: true, jpegThumbnail: gif.thumb || undefined,
-              caption: comPrefixo(texto, PREFIXO), mentions: [remetente, parceiro],
+              caption: comPrefixo(texto, PREFIXO), mentions: [euCasal, parCasal],
             }, { quoted: msg });
           } else {
-            await responder(texto, { mentions: [remetente, parceiro] });
+            await responder(texto, { mentions: [euCasal, parCasal] });
           }
           return;
         }
@@ -42007,10 +42009,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const outro = jogadorRpg(RPG, rel.parceiro);
           if (outro.relacionamento) outro.relacionamento.ultimaFesta = hoje;
           salvarRpgAgora();
-          await responderFotoCasal(`🎉💍 *FESTA DE CASAMENTO* 💍🎉\n\n@${remetente.split('@')[0]} ❤️ @${rel.parceiro.split('@')[0]}\n🎂 Bolo, música e muita lanterninha!\n👻 A Sants abençoa esse casal!`, [remetente, rel.parceiro]);
+          await responderFotoCasal(`🎉💍 *FESTA DE CASAMENTO* 💍🎉\n\n@${canonicoCasal(remetente).split('@')[0]} ❤️ @${canonicoCasal(rel.parceiro).split('@')[0]}\n🎂 Bolo, música e muita lanterninha!\n👻 A Sants abençoa esse casal!`, [canonicoCasal(remetente), canonicoCasal(rel.parceiro)]);
           return;
         }
-        await responderFotoCasal(`📸 *Álbum do casal*\n\n@${remetente.split('@')[0]} ❤️ @${rel.parceiro.split('@')[0]}\n💕 ${rel.casadosDesde ? 'Casados' : 'Namorando'} desde ${new Date(rel.desde).toLocaleDateString('pt-BR')}\n🎁 Presentes trocados: ${rel.presentes || 0}\n⭐ Pontos do casal: ${rel.pontos || 0}`, [remetente, rel.parceiro]);
+        await responderFotoCasal(`📸 *Álbum do casal*\n\n@${canonicoCasal(remetente).split('@')[0]} ❤️ @${canonicoCasal(rel.parceiro).split('@')[0]}\n💕 ${rel.casadosDesde ? 'Casados' : 'Namorando'} desde ${new Date(rel.desde).toLocaleDateString('pt-BR')}\n🎁 Presentes trocados: ${rel.presentes || 0}\n⭐ Pontos do casal: ${rel.pontos || 0}`, [canonicoCasal(remetente), canonicoCasal(rel.parceiro)]);
         return;
       }
       if (comando === 'meuaniversario' || comando === 'aniversarios') {
@@ -42062,7 +42064,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         sanearTimes();
         const timeCard = timeDePessoa(alvo);
         const textoCard = [
-          `🪪 *Card de @${alvo.split('@')[0]}*`, '',
+          `🪪 *Card de @${limparJidCasal(alvo).split('@')[0]}*`, '',
           `⭐ XP: ${j.xp || 0} | 🪙 Moedas: ${j.moedas || 0} | ✨ Gold: ${j.gold || 0}`,
           `⚔️ Vitórias: ${j.vitorias || 0} | 👹 Monstros: ${j.monstrosDerrotados || 0}`,
           j.classe ? `🎭 Classe: ${j.classe}` : null,
@@ -42853,7 +42855,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           CONFIG.donoExtras = [...(CONFIG.donoExtras || []), remetente];
         }
         salvarConfig();
-        const r = arrumarCasalAgora([remetente, remetenteAlt], [pn, lidNovo]);
+        const r = arrumarCasalAgora([remetente, remetenteAlt], [pn, lidNovo], { forcar: true });
         const parceiro = pn;
         await responder(
           `💘 Casal arrumado! Parceira agora é @${String(parceiro).split('@')[0]} (${mascararNumeroJid(pn)})`

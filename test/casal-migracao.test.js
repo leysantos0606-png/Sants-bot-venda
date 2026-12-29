@@ -104,7 +104,7 @@ test('idCanonicoCasal: número e LID atuais viram o mesmo ID', () => {
 test('index liga a migração no boot e canoniza casalEntre/parceiroDe', () => {
   const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
   assert.ok(index.includes("from './casal-migracao.js'"));
-  assert.ok(index.includes('migrarCasalDonoSubdona(RPG, donoIds, subIds)'));
+  assert.ok(index.includes('migrarCasalDonoSubdona(RPG, donoIds, subIds, opcoes)'));
   assert.ok(index.includes('const a = canonicoCasal(aBruto);'));
   assert.ok(index.includes('jogadorRpg(RPG, canonicoCasal(jid))'));
 });
@@ -172,7 +172,36 @@ test('index: certidão/pontoscasal/relacionamento exibem parceiro canônico com 
   const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
   assert.ok(index.includes('textoStatusCasal(canonicoCasal(remetente), relParaExibir(remetente, eu.relacionamento))'));
   assert.ok(index.includes('textoStatusCasal(canonicoCasal(alvo), relParaExibir(alvo, jogador.relacionamento))'));
-  assert.ok(index.includes('arrumarCasalAgora([remetente, remetenteAlt], [pn, lidNovo])'));
+  assert.ok(index.includes('arrumarCasalAgora([remetente, remetenteAlt], [pn, lidNovo], { forcar: true })'));
   assert.ok(!index.includes('textoStatusCasal(remetente, eu.relacionamento)'));
   assert.ok(!index.includes('textoStatusCasal(alvo, jogador.relacionamento)'));
+});
+
+test('certidão sem :0 e @Momor é o número novo por trás (real 29/12)', async () => {
+  const { textoStatusCasal } = await import('../menus.js');
+  const { limparJidCasal } = await import('../casal-migracao.js');
+  const donoNum = '5524988771021@s.whatsapp.net';
+  const donoDevice = '5524988771021:0@s.whatsapp.net';
+  const donoLid = '42314856718410@lid';
+  const antiga = '5511000000099@s.whatsapp.net';
+  const nova = '5515997903906@s.whatsapp.net';
+  const rpg = {
+    [donoDevice]: { relacionamento: rel(antiga, 593, { tipo: 'casamento', casadosDesde: DESDE, interacoes: 90 }) },
+    [antiga]: { relacionamento: rel(donoLid, 593, { tipo: 'casamento', casadosDesde: DESDE, interacoes: 90 }) },
+    [nova]: { relacionamento: rel('5511000000088@s.whatsapp.net', 593, { tipo: 'casamento', casadosDesde: DESDE }) },
+  };
+  // #arrumarcasal 5515997903906: contexto dele LID+:0, força dono+sub atual.
+  const r = migrarCasalDonoSubdona(rpg, [donoLid, donoDevice, donoNum], [nova], { forcar: true });
+  assert.equal(r.pontosCasal, 593);
+  assert.equal(rpg[donoNum].relacionamento.parceiro, nova);
+  assert.equal(rpg[nova].relacionamento.parceiro, donoNum);
+  assert.equal(rpg[donoDevice].relacionamento, null);
+  assert.equal(rpg[antiga].relacionamento, null);
+  assert.equal(idCanonicoCasal(donoDevice, [donoDevice], [nova]), donoNum);
+  assert.equal(limparJidCasal(donoDevice), donoNum);
+  const certidao = textoStatusCasal(idCanonicoCasal(donoDevice, [donoDevice], [nova]), rpg[donoNum].relacionamento);
+  assert.ok(certidao.includes('@5524988771021'), certidao);
+  assert.ok(certidao.includes('@5515997903906'), certidao);
+  assert.ok(!certidao.includes(':0'), certidao);
+  assert.ok(!certidao.includes('@5511000000099'), certidao);
 });
