@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { idCanonicoCasal, migrarCasalDonoSubdona } from '../casal-migracao.js';
+import { idCanonicoCasal, migrarCasalDonoSubdona, numeroEscritoParaJid, mascararNumeroJid } from '../casal-migracao.js';
 
 // IDs fictícios no formato real: dono e subdona atuais (número + LID) e
 // os números antigos caídos/banidos que seguravam o relacionamento.
@@ -37,7 +37,7 @@ test('casal preso no número antigo dela migra pros atuais sem perder ponto', ()
   assert.equal(r.mudou, true);
   assert.equal(r.pontosCasal, 500); // maior cópia, sem zerar nem somar duplicado
   for (const id of [DONO_LID, DONO_NUM]) {
-    assert.equal(rpg[id].relacionamento.parceiro, SUB_LID);
+    assert.equal(rpg[id].relacionamento.parceiro, SUB_NUM);
     assert.equal(rpg[id].relacionamento.pontosCasal, 500);
     assert.equal(rpg[id].relacionamento.tipo, 'casamento');
     assert.equal(rpg[id].relacionamento.desde, DESDE);
@@ -45,7 +45,7 @@ test('casal preso no número antigo dela migra pros atuais sem perder ponto', ()
     assert.equal(rpg[id].relacionamento.presentes, 7);
   }
   for (const id of [SUB_LID, SUB_NUM]) {
-    assert.equal(rpg[id].relacionamento.parceiro, DONO_LID);
+    assert.equal(rpg[id].relacionamento.parceiro, DONO_NUM);
     assert.equal(rpg[id].relacionamento.pontosCasal, 500);
   }
   // Número antigo não segura mais o casal, mas a progressão dele fica.
@@ -75,9 +75,9 @@ test('casal já nos atuais só sincroniza contadores pelo maior', () => {
   };
   const r = migrarCasalDonoSubdona(rpg, DONO_IDS, SUB_IDS);
   assert.equal(r.pontosCasal, 593);
-  assert.equal(rpg[SUB_LID].relacionamento.parceiro, DONO_LID);
+  assert.equal(rpg[SUB_LID].relacionamento.parceiro, DONO_NUM);
   assert.equal(rpg[SUB_LID].relacionamento.pontosCasal, 593);
-  assert.equal(rpg[DONO_LID].relacionamento.parceiro, SUB_LID);
+  assert.equal(rpg[DONO_LID].relacionamento.parceiro, SUB_NUM);
 });
 
 test('sem relacionamento ou sem subdona única, não mexe em nada', () => {
@@ -94,9 +94,9 @@ test('sem relacionamento ou sem subdona única, não mexe em nada', () => {
 });
 
 test('idCanonicoCasal: número e LID atuais viram o mesmo ID', () => {
-  assert.equal(idCanonicoCasal(DONO_NUM, DONO_IDS, SUB_IDS), DONO_LID);
-  assert.equal(idCanonicoCasal(DONO_LID, DONO_IDS, SUB_IDS), DONO_LID);
-  assert.equal(idCanonicoCasal(SUB_NUM, DONO_IDS, SUB_IDS), SUB_LID);
+  assert.equal(idCanonicoCasal(DONO_NUM, DONO_IDS, SUB_IDS), DONO_NUM);
+  assert.equal(idCanonicoCasal(DONO_LID, DONO_IDS, SUB_IDS), DONO_NUM);
+  assert.equal(idCanonicoCasal(SUB_NUM, DONO_IDS, SUB_IDS), SUB_NUM);
   assert.equal(idCanonicoCasal('5511000000777@s.whatsapp.net', DONO_IDS, SUB_IDS),
     '5511000000777@s.whatsapp.net');
 });
@@ -120,6 +120,27 @@ test('config antigo+novo: atual é o último, 593 preservados', () => {
   };
   const r = migrarCasalDonoSubdona(rpg, [dono], [antiga, nova, lidNova]);
   assert.ok(r.mudou && r.pontosCasal === 593);
-  assert.equal(rpg[dono].relacionamento.parceiro, lidNova);
-  assert.equal(idCanonicoCasal(antiga, [dono], [antiga, nova, lidNova]), lidNova);
+  assert.equal(rpg[dono].relacionamento.parceiro, nova);
+  assert.equal(idCanonicoCasal(antiga, [dono], [antiga, nova, lidNova]), nova);
+});
+
+
+test('arrumarcasal aceita número escrito com ou sem formatação', () => {
+  assert.equal(numeroEscritoParaJid('5515997903906'), '5515997903906@s.whatsapp.net');
+  assert.equal(numeroEscritoParaJid('+55 15 99790-3906'), '5515997903906@s.whatsapp.net');
+  assert.equal(numeroEscritoParaJid('15 99790-3906'), '5515997903906@s.whatsapp.net');
+  assert.equal(numeroEscritoParaJid('123'), null);
+  assert.equal(mascararNumeroJid('5515997903906@s.whatsapp.net'), '+55 15 9****-3906');
+});
+
+test('config antigo+novo com LID velho: parceiro é o número novo', () => {
+  const subIds = [SUB_ANTIGA, '999999999999999@lid', SUB_NUM];
+  const rpg = {
+    [DONO_LID]: { relacionamento: rel(SUB_ANTIGA, 593) },
+    [SUB_ANTIGA]: { relacionamento: rel(DONO_LID, 593) },
+  };
+  const r = migrarCasalDonoSubdona(rpg, DONO_IDS, subIds);
+  assert.equal(r.pontosCasal, 593);
+  assert.equal(rpg[DONO_LID].relacionamento.parceiro, SUB_NUM);
+  assert.equal(idCanonicoCasal(SUB_ANTIGA, DONO_IDS, subIds), SUB_NUM);
 });

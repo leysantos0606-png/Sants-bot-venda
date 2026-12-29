@@ -111,7 +111,7 @@ import {
   textoSemInvisiveis,
 } from './menus.js';
 import { sortearComerFruta } from './comer-fruta.js';
-import { idCanonicoCasal, migrarCasalDonoSubdona } from './casal-migracao.js';
+import { idCanonicoCasal, migrarCasalDonoSubdona, numeroEscritoParaJid, mascararNumeroJid } from './casal-migracao.js';
 import {
   carregarArquivoEnvIA,
   detectarChamadaIA,
@@ -30701,6 +30701,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `🎧 Último clique play: ${ULTIMO_CLIQUE_PLAY.quando ? `${new Date(ULTIMO_CLIQUE_PLAY.quando).toLocaleTimeString('pt-BR')} formato=${ULTIMO_CLIQUE_PLAY.formato || '?'} pendente=${ULTIMO_CLIQUE_PLAY.pendente ? 'sim' : 'não'} (${ULTIMO_CLIQUE_PLAY.resultado})` : 'nenhum desde que liguei'} | pendente neste chat: ${(playPendente.get(chatId) || CONFIG.playPendente?.[chatId]) ? 'sim' : 'não'}`,
           `🎧 Último erro play: ${ULTIMO_ERRO_PLAY.quando ? `${new Date(ULTIMO_ERRO_PLAY.quando).toLocaleTimeString('pt-BR')} ${ULTIMO_ERRO_PLAY.resumo}` : 'nenhum desde que liguei'} | cookies: ${textoStatusCookies(statusCookiesPlay(__dirname))} | PO token provider: ${configYtPlay().temPot ? 'sim' : 'não'}`,
           `🎧 Tentativas play: ${ULTIMO_ERRO_PLAY.historico.length ? ULTIMO_ERRO_PLAY.historico.join(' → ') : 'nenhuma desde que liguei'}`,
+          `💘 Casal: parceiro atual ${mascararNumeroJid(parceiroDe(remetente) || (CONFIG.subdonos || []).slice(-1)[0])} | pontos ${jogadorRpg(RPG, canonicoCasal(remetente)).relacionamento?.pontosCasal ?? 'sem casal'}`,
           '', '🔍 *Jogos pendentes neste chat:*',
           pendentesDbg,
           '', '⚠️ *Últimos erros:*',
@@ -42803,26 +42804,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         return;
       }
 
-      // #arrumarcasal @pessoa — reparo dono-only: a pessoa marcada é a
-      // subdona ATUAL (número novo dela); troca o config pra ela e força
-      // a migração do casal na hora, sem zerar ponto.
+      // #arrumarcasal @pessoa | 5515997903906 | +55 15 99790-3906
+      // Reparo dono-only definitivo: grava o número escrito/marcado
+      // como subdona ATUAL (remove antigos), migra o casal pra ele
+      // preservando pontos e confirma mascarado. Não depende de
+      // menção resolver nem de config perfeito (real 29/12).
       if (comando === 'arrumarcasal') {
         if (!souDono) { await responder('👑 Só o dono pode arrumar o casal.'); return; }
         const alvo = extrairAlvo(msg, partes);
-        if (!alvo) { await responder(`👑 Use: ${PREFIXO}arrumarcasal @pessoa (marca ela no número atual)`); return; }
-        const pn = String(alvo).endsWith('@s.whatsapp.net') ? alvo : await pnDeJid(sock, alvo).catch(() => null);
-        const lid = String(alvo).endsWith('@lid') ? alvo
-          : await sock.signalRepository?.lidMapping?.getLIDForPN?.(alvo).catch(() => null);
-        if (pn) CONFIG.subdonos = [pn];
-        if (lid) CONFIG.subdonosLid = [lid];
+        const pnEscrito = numeroEscritoParaJid(partes.slice(1).join(' '));
+        const pn = pnEscrito
+          || (String(alvo || '').endsWith('@s.whatsapp.net') ? alvo
+            : await pnDeJid(sock, alvo).catch(() => null));
+        if (!pn) { await responder(`👑 Use: ${PREFIXO}arrumarcasal 5515997903906 (número atual dela, com ou sem formatação)`); return; }
+        CONFIG.subdonos = [pn];
+        const lidNovo = await sock.signalRepository?.lidMapping?.getLIDForPN?.(pn).catch(() => null);
+        CONFIG.subdonosLid = lidNovo ? [lidNovo] : [];
         salvarConfig();
         const r = arrumarCasalAgora();
-        const parceiro = parceiroDe(remetente);
+        const parceiro = parceiroDe(remetente) || pn;
         await responder(
-          `💘 Casal arrumado! Parceira agora é @${String(parceiro || pn || alvo).split('@')[0]}`
+          `💘 Casal arrumado! Parceira agora é @${String(parceiro).split('@')[0]} (${mascararNumeroJid(pn)})`
           + (r.pontosCasal != null ? ` — ${r.pontosCasal} pontos de casal preservados.` : '.')
           + `\nTesta ${PREFIXO}interagir e ${PREFIXO}pontoscasal.`,
-          { mentions: [parceiro || pn || alvo].filter(Boolean) },
+          { mentions: [parceiro].filter(Boolean) },
         );
         return;
       }

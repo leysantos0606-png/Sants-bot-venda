@@ -33,12 +33,28 @@ function mesmoUsuario(a, b) {
 }
 
 function canonico(ids) {
-  // Último da lista = mais recente (addsubdono/aprendizado empurram pro
-  // fim). Com número antigo + novo no config, o atual é o último — o
-  // primeiro era o velho e a migração marcava ele (real 29/12).
+  // Número atual vence LID: marcar parceiro pelo LID antigo fazia o
+  // WhatsApp mostrar o número velho mesmo com o novo no config
+  // (real 29/12, após #atualizar/#arrumarcasal). Último número da
+  // lista = mais recente; LID só se não houver número nenhum.
   const lista = (ids || []).filter(Boolean).map(String);
-  const lids = lista.filter((id) => id.endsWith('@lid'));
-  return lids[lids.length - 1] || lista[lista.length - 1] || null;
+  const numeros = lista.filter((id) => id.endsWith('@s.whatsapp.net'));
+  return numeros[numeros.length - 1] || lista[lista.length - 1] || null;
+}
+
+// Número escrito no comando -> JID. Aceita 5515997903906,
+// +55 15 99790-3906 e 15 99790-3906 (sem DDI). Inválido = null.
+export function numeroEscritoParaJid(texto) {
+  let digitos = String(texto || '').replace(/[^0-9]/g, '');
+  if (digitos.length === 10 || digitos.length === 11) digitos = '55' + digitos;
+  if (digitos.length < 12 || digitos.length > 13) return null;
+  return `${digitos}@s.whatsapp.net`;
+}
+
+export function mascararNumeroJid(jid) {
+  const d = String(jid || '').split('@')[0].replace(/[^0-9]/g, '');
+  if (d.length < 8) return 'número atual';
+  return `+${d.slice(0, 2)} ${d.slice(2, 4)} ${d[4]}****-${d.slice(-4)}`;
 }
 
 // ID atual da pessoa se o JID for do dono ou da subdona (número ou LID);
