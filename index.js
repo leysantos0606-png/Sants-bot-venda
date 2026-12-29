@@ -112,6 +112,7 @@ import {
 } from './menus.js';
 import { sortearComerFruta } from './comer-fruta.js';
 import { ordemNatural, ehOrdemNaoEntendida } from './ordem-natural.js';
+import { provocacaoVulgar, fraseRevide } from './revide-xingamento.js';
 import { idCanonicoCasal, limparJidCasal, migrarCasalDonoSubdona, numeroEscritoParaJid, mascararNumeroJid } from './casal-migracao.js';
 import {
   carregarArquivoEnvIA,
@@ -26975,6 +26976,12 @@ async function iniciar() {
             || (ctxXing.mentionedJid || []).some((jid) => idsBotXing.some((id) => mesmoJid(jid, id)))
             || (ctxXing.participant && idsBotXing.some((id) => mesmoJid(ctxXing.participant, id)));
           const xingPesado = /(filha da puta|filho da puta|fdp|tmnc|vtnc|tnc|vsf|pqp|krl|tomanocu|tomar no cu|vai tomar no cu|vai se foder|se fode|puta que pariu|caralho|porra|merda|desgra[çc]ada|vagabunda|piranha|arrombada|cuzona|otaria|lixo|in[úu]til|cala a boca|some daqui|te odeio)/i.test(textoBaixoXing);
+          // Vulgar/provocando ela (sem ser xingamento pesado de advertência):
+          // xinga de volta sem trava. Mestre/mãe nunca (souDonoOuSub barra).
+          if (praSants && !xingPesado && provocacaoVulgar(texto) && !souDonoOuSub && !ehHerdeiro(remetente)) {
+            await avisar(`@${remetente.split('@')[0]} ${fraseRevide()}`);
+            return;
+          }
           if (praSants && xingPesado && !souDonoOuSub && !ehHerdeiro(remetente) && cfgGrupo.donoGrupo !== remetente) {
             const participantesXing = await participantesDoGrupo(sock, chatId).catch(() => []);
             if (!ehAdmin(participantesXing, remetente)) {
