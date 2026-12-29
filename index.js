@@ -111,7 +111,7 @@ import {
   textoSemInvisiveis,
 } from './menus.js';
 import { sortearComerFruta } from './comer-fruta.js';
-import { ordemNatural } from './ordem-natural.js';
+import { ordemNatural, ehOrdemNaoEntendida } from './ordem-natural.js';
 import { idCanonicoCasal, limparJidCasal, migrarCasalDonoSubdona, numeroEscritoParaJid, mascararNumeroJid } from './casal-migracao.js';
 import {
   carregarArquivoEnvIA,
@@ -27766,6 +27766,14 @@ async function iniciar() {
     // continua sendo os pais chamando ela (era um dos furos: ela
     // ficava muda). O modo só-dono também não barra a mãe chamando a
     // filha; só o !ia off do grupo barra.
+    // Trava anti-fingimento: dono/mãe mandou fazer algo executável
+    // que ela não sabe mapear -> diz que não sabe, nunca finge que fez.
+    if (!interpretado && texto && souDonoOuSub && ehOrdemNaoEntendida(texto, { citouSants })) {
+      await sock.sendMessage(chatId, {
+        text: `👻 ${souDono ? 'Mestre' : 'Mãe'}, entendi que é pra fazer, mas isso eu ainda não sei fazer de verdade. Não vou fingir que fiz. Me manda do jeito do comando ou me ensina o que é.`,
+      }, { quoted: msg }).catch(() => {});
+      return;
+    }
     if (!interpretado && texto) {
       const ctx = contextoDaMensagem(msg);
       const idsBot = [sock.user?.id, sock.user?.lid].filter(Boolean);
@@ -42489,6 +42497,34 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         } catch {
           await responder('🚪 Não consegui entrar. O link pode ter expirado ou o grupo exige aprovação.');
         }
+        return;
+      }
+
+
+      // Marcar todo mundo de verdade (ordem natural ou #marcartodos):
+      // mentions reais de todos os participantes, nunca fingir.
+      if (['marcartodos', 'marcatodos', 'hidetag', 'todos', 'admins', 'membros'].includes(comando)) {
+        if (!ehGrupo(chatId)) { await responder('👥 Isso só funciona em grupo.'); return; }
+        const participantesMT = await participantesDoGrupo(sock, chatId).catch(() => []);
+        if (!ehAdminOuDono(participantesMT)) { await responder('👥 Só admins (ou o dono/subdona) podem mandar marcar todo mundo.'); return; }
+        const metaMT = await metaGrupo(sock, chatId).catch(() => null);
+        const todosMT = (metaMT?.participants || participantesMT || [])
+          .map((pp) => pp.phoneNumber || pp.id).filter(Boolean)
+          .map((j) => String(j).replace(/:\d+@/, '@'));
+        const unicosMT = [...new Set(todosMT)];
+        if (!unicosMT.length) { await responder('⚠️ Não consegui pegar os participantes pra marcar. Não marquei ninguém.'); return; }
+        if (comando === 'membros') { await responder(`👥 O grupo tem ${unicosMT.length} membros.`); return; }
+        if (comando === 'admins') {
+          const admsMT = (metaMT?.participants || []).filter((pp) => pp.admin)
+            .map((pp) => String(pp.phoneNumber || pp.id).replace(/:\d+@/, '@'));
+          await sock.sendMessage(chatId, { text: `👑 Admins (${admsMT.length}): ${admsMT.map((j) => '@' + j.split('@')[0]).join(', ')}`, mentions: admsMT }, { quoted: msg });
+          return;
+        }
+        const recadoMT = args.join(' ').trim();
+        await sock.sendMessage(chatId, {
+          text: `📣 ${recadoMT || 'Todo mundo marcado!'} 👻\n${unicosMT.map((j) => '@' + j.split('@')[0]).join(' ')}`,
+          mentions: unicosMT,
+        }, { quoted: msg });
         return;
       }
 

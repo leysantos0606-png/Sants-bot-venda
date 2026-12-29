@@ -44,3 +44,19 @@ assert.equal(ordemNatural('quero que feche o grupo', { citouSants: false })?.com
 assert.equal(ordemNatural('oi tudo bem?', { citouSants: true }), null);
 assert.equal(ordemNatural('que legal isso', { citouSants: true }), null);
 console.log('ordem-natural ok', casos.length + citando.length);
+// Marcar todo mundo + varredura de ordens + anti-fingimento
+import { ehOrdemNaoEntendida } from '../ordem-natural.js';
+const novas = [
+  ['marca todo mundo', 'marcartodos'], ['Sants marca todos', 'marcartodos'],
+  ['quero que marque todo mundo', 'marcartodos'], ['chama todo mundo', 'marcartodos'],
+  ['manda o menu', 'menu'], ['quem sao os admins', 'admins'],
+  ['quantos membros tem', 'membros'], ['adverte ele @123', 'adv'],
+  ['coloca ele na lista negra @123', 'blacklist'], ['reinicia', 'reiniciar'],
+  ['liga o rpg', 'rpg'], ['desliga a ia', 'ia'], ['joga velha', 'velha'],
+  ['mostra meu status', 'statusrpg'], ['manda recado pra sua mae: te amo', 'recadomae'],
+];
+for (const [frase, esperado] of novas) assert.equal(ordemNatural(frase, { citouSants: true })?.comando, esperado, frase);
+assert.equal(ehOrdemNaoEntendida('Sants fixa a mensagem do grupo'), true);
+assert.equal(ehOrdemNaoEntendida('marca todo mundo', { citouSants: true }), false);
+assert.equal(ehOrdemNaoEntendida('oi Sants tudo bem?'), false);
+console.log('ordem-natural novas ok', novas.length);

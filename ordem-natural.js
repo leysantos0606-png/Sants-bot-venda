@@ -12,7 +12,7 @@ const PROTECOES = {
   'anti palavrão': 'antipalavrao', 'anti palavrão': 'antipalavrao', 'anti xingamento': 'antipalavrao',
   'anti fantasma': 'antifantasma', 'boas vindas': 'welcome', welcome: 'welcome',
 };
-const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', limpe: 'limpa', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz' };
+const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', limpe: 'limpa', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz', marque: 'marca', chame: 'chama', mostre: 'mostra', envie: 'envia', advirta: 'adverte', reinicie: 'reinicia', atualize: 'atualiza', desligue: 'desliga', jogue: 'joga' };
 function ordemNatural(texto, opcoes = {}) {
   let t = norm(texto);
   const primeira = t.split(/\s+/)[0];
@@ -26,7 +26,7 @@ function ordemNatural(texto, opcoes = {}) {
   if (/^(apaga|apagar|exclui|excluir|deleta|deletar|remove|remover)\s+(essa\s+|a\s+|as\s+)?(mensagem|msg|mensagens)\b/.test(t)
     || /^(apaga|exclui|deleta)\s+(isso|essa|ai|aí)\b/.test(t)
     || /^(apaga|apagar|exclui|deleta)\s+(a\s+)?(mensagem|msg)\s+(dele|dela|do|da|desse|dessa)\b/.test(t)) return ordem('delete', ['natural']);
-  if (!chamou && !/^(limpa|limpar|fecha|abre|promove|rebaixa|expulsa|bane|muta|desmuta|silencia|liga|desliga|ativa|desativa|manda|faz|toca|coloca)\b/.test(t)) return null;
+  if (!chamou && !/^(limpa|limpar|fecha|abre|promove|rebaixa|expulsa|bane|muta|desmuta|silencia|liga|desliga|ativa|desativa|manda|faz|toca|coloca|marca|chama|mostra|adverte|reinicia|atualiza|joga|troca|muda|lista|quantos|quem)\b/.test(t)) return null;
   let m;
   // Limpar = texto invisivel do #limpar (empurra a tela), NUNCA apagar mensagem.
   if (/^(limpa|limpar)\s+(o\s+)?(grupo|gp|chat)\b/.test(t)) return ordem('limpar');
@@ -42,6 +42,38 @@ function ordemNatural(texto, opcoes = {}) {
     if (chave) return ordem(chave, [/^(liga|ativa)$/.test(m[1]) ? 'on' : 'off']);
     if (/anti ?pv/.test(m[2])) return ordem('antipv', [/^(liga|ativa)$/.test(m[1]) ? 'on' : 'off']);
   }
+
+  // Marcar todo mundo de verdade (mentions reais no handler).
+  if (/^(marca|marcar|chama|chamar|menciona|mencionar)\s+(todo mundo|todos( do grupo)?|o grupo|geral|a galera)\b/.test(t)) return ordem('marcartodos');
+  if (/^(manda|mostra|abre)\s+(o\s+)?menu\b/.test(t)) return ordem('menu');
+  if (/^(manda|mostra)\s+(a\s+)?(ajuda|lista de comandos|comandos)\b/.test(t)) return ordem('ajuda');
+  if (/^(quem sao|quem são|lista|mostra).*(admins|adms|administradores)/.test(t)) return ordem('admins');
+  if (/^(quantos membros|quantas pessoas|conta os membros)/.test(t)) return ordem('membros');
+  if (/^(manda|mostra)\s+(a\s+)?foto\s+(dele|dela|do|da|de perfil)/.test(t)) return ordem('getfoto');
+  if (/^(adverte|advertir|da advertencia|dá advertência)/.test(t)) return ordem('adv');
+  if (/^(tira|remove|apaga)\s+(a\s+)?advertencia/.test(t)) return ordem('deladv');
+  if (/^(coloca|poe|põe|bota|adiciona).*(lista negra|blacklist)/.test(t)) return ordem('blacklist');
+  if (/^(tira|remove).*(lista negra|blacklist)/.test(t)) return ordem('unblacklist');
+  if (/^(reinicia|reiniciar)\b/.test(t)) return ordem('reiniciar');
+  if (/^(atualiza|atualizar)\b/.test(t)) return ordem('atualizar');
+  if (/^(desliga|desligar)\s+(o\s+)?bot\b/.test(t)) return ordem('botoff');
+  if (/^(liga|ligar)\s+(o\s+)?bot\b/.test(t)) return ordem('boton');
+  if (/^(mostra|manda)\s+(o\s+)?(diagnostico|diagnóstico|status do bot|statusbot)/.test(t)) return ordem('diagnostico');
+  if (/^(lista|mostra)\s+(os\s+)?grupos\b/.test(t)) return ordem('grupos');
+  if (/^(joga|jogar|vamos jogar)\s+(velha|jogo da velha)/.test(t)) return ordem('velha', ['sants']);
+  if (/^(joga|jogar)\s+(jokenpo|pedra papel)/.test(t)) return ordem('jokenpo', ['sants']);
+  if (/^(joga|jogar)\s+forca/.test(t)) return ordem('forca', ['sants']);
+  if (/^(mostra|manda)\s+(meu\s+)?(status|perfil do rpg|statusrpg)/.test(t)) return ordem('statusrpg');
+  if (/^(mostra|manda)\s+(os\s+)?pontos\s+(do\s+)?casal/.test(t)) return ordem('pontoscasal');
+  if (/^(interage|interagir|danca|dança)\s+(comigo|com a mae|com a mãe)/.test(t)) return ordem('interagir');
+  if (/^(canta|cantar)\b/.test(t)) return ordem('cantar', t.replace(/^canta(r)?\s+/, '').split(/\s+/).filter(Boolean));
+  if ((m = t.match(/^(?:manda|envia)\s+(?:um\s+)?recado\s+(?:pra|para)\s+(?:sua\s+)?(?:mae|mãe)[: ]+(.+)$/))) return ordem('recadomae', m[1].split(/\s+/));
+  if ((m = t.match(/^(?:me\s+)?lembra\s+(?:de\s+)?(.+)$/))) return ordem('lembrete', m[1].split(/\s+/));
+  if ((m = t.match(/^(liga|ativa|desliga|desativa)\s+(?:o\s+|a\s+)?(rpg|ia|interativa|brincadeiras|so ?adm|modo so adm)\b/))) {
+    const mapa = { rpg: 'rpg', ia: 'ia', interativa: 'interativa', brincadeiras: 'brincadeiras' };
+    const cmd = mapa[m[2]] || 'soadm';
+    return ordem(cmd, [/^(liga|ativa)$/.test(m[1]) ? 'on' : 'off']);
+  }
   if (/^(manda|envia)\s+(o\s+)?link\s+(do\s+)?grupo/.test(t)) return ordem('linkgp');
   if (/^(faz|cria|transforma).*(figurinha|sticker)/.test(t) || /^(figurinha|sticker)\s+(disso|dessa|desse|ai|aí)/.test(t)) return ordem('figurinha');
   if ((m = t.match(/^(?:toca|coloca|poe|põe|bota)\s+(?:a\s+musica\s+|a\s+música\s+|o\s+som\s+)?(.+)$/)) && m[1].trim().length > 1) {
@@ -50,4 +82,15 @@ function ordemNatural(texto, opcoes = {}) {
   }
   return null;
 }
-export { ordemNatural };
+
+// Ordem executável que ela NÃO sabe mapear: nunca fingir que fez.
+function ehOrdemNaoEntendida(texto, opcoes = {}) {
+  const t = norm(texto);
+  const chamou = !!opcoes.citouSants || /^\s*(@\d+|sants\b)/i.test(String(texto || ''));
+  if (!chamou) return false;
+  if (ordemNatural(texto, opcoes)) return false;
+  return /^(marca|apaga|limpa|fecha|abre|promove|rebaixa|expulsa|bane|muta|desmuta|liga|desliga|ativa|desativa|manda|envia|faz|toca|coloca|tira|remove|troca|muda|adverte|reinicia|atualiza|chama|mostra|lista|joga|canta|cria|transforma|bloqueia|desbloqueia|fixa|desfixa|silencia|libera|tranca|destranca)\b/.test(t)
+    && /(grupo|mensagem|msg|link|menu|admin|adm|membro|todo mundo|todos|anti|musica|música|figurinha|foto|nome|descricao|descrição|lista negra|blacklist|bot|rpg|ia|recado|lembrete|timer|velha|forca|jokenpo|casal|status|diagnostico|diagnóstico)/.test(t);
+}
+export { ordemNatural, ehOrdemNaoEntendida };
+
