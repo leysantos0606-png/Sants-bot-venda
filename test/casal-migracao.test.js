@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { idCanonicoCasal, migrarCasalDonoSubdona } from '../casal-migracao.js';
+
+// IDs fictícios no formato real: dono e subdona atuais (número + LID) e
+// os números antigos caídos/banidos que seguravam o relacionamento.
+const DONO_NUM = '5511000000001@s.whatsapp.net';
+const DONO_LID = '11111111111111@lid';
+const SUB_NUM = '5511000000002@s.whatsapp.net';
+const SUB_LID = '222222222222222@lid';
+const SUB_ANTIGA = '5511000000099@s.whatsapp.net';
+const DONO_ANTIGO = '33333333333333@lid';
+const DONO_IDS = [DONO_NUM, DONO_LID];
+const SUB_IDS = [SUB_NUM, SUB_LID];
+const DESDE = Date.now() - 200 * 86400000;
+
+function rel(parceiro, pontosCasal, extra = {}) {
+  return {
+    parceiro, tipo: 'namoro', desde: DESDE, presentes: 0, moedasPresenteadas: 0,
+    pontosCasal, interacoes: 0, jogosJuntos: 0, vitoriasJuntos: 0,
+    tentativasTraicao: 0, ultimoBonusCasal: 0, ...extra,
+  };
+}
+
+test('casal preso no número antigo dela migra pros atuais sem perder ponto', () => {
+  // Cenário real 29/12: #interagir dele somou no registro com parceiro =
+  // número antigo dela (593 no total com tempo); ela no número novo tem
+  // cópia menor apontando pro LID antigo dele.
+  const rpg = {
+    [DONO_LID]: { moedas: 10, relacionamento: rel(SUB_ANTIGA, 500, { interacoes: 40, presentes: 7 }) },
+    [SUB_ANTIGA]: { moedas: 999, relacionamento: rel(DONO_LID, 500, { interacoes: 40 }) },
+    [SUB_LID]: { moedas: 20, relacionamento: rel(DONO_ANTIGO, 480, { interacoes: 38, tipo: 'casamento', casadosDesde: DESDE + 86400000 }) },
+    [DONO_ANTIGO]: { moedas: 5, relacionamento: rel(SUB_LID, 480) },
+  };
+  const r = migrarCasalDonoSubdona(rpg, DONO_IDS, SUB_IDS);
+  assert.equal(r.mudou, true);
+  assert.equal(r.pontosCasal, 500); // maior cópia, sem zerar nem somar duplicado
+  for (const id of [DONO_LID, DONO_NUM]) {
+    assert.equal(rpg[id].relacionamento.parceiro, SUB_LID);
+    assert.equal(rpg[id].relacionamento.pontosCasal, 500);
+    assert.equal(rpg[id].relacionamento.tipo, 'casamento');
+    assert.equal(rpg[id].relacionamento.desde, DESDE);
+    assert.equal(rpg[id].relacionamento.interacoes, 40);
+    assert.equal(rpg[id].relacionamento.presentes, 7);
+  }
+  for (const id of [SUB_LID, SUB_NUM]) {
+    assert.equal(rpg[id].relacionamento.parceiro, DONO_LID);
+    assert.equal(rpg[id].relacionamento.pontosCasal, 500);
+  }
+  // Número antigo não segura mais o casal, mas a progressão dele fica.
+  assert.equal(rpg[SUB_ANTIGA].relacionamento, null);
+  assert.equal(rpg[SUB_ANTIGA].moedas, 999);
+  assert.equal(rpg[DONO_ANTIGO].relacionamento, null);
+  assert.equal(rpg[DONO_LID].moedas, 10);
+});
+
+test('migração é idempotente: rodar de novo não muda nem duplica', () => {
+  const rpg = {
+    [DONO_LID]: { relacionamento: rel(SUB_ANTIGA, 500) },
+    [SUB_ANTIGA]: { relacionamento: rel(DONO_LID, 500) },
+  };
+  migrarCasalDonoSubdona(rpg, DONO_IDS, SUB_IDS);
+  const foto = JSON.stringify(rpg);
+  const r2 = migrarCasalDonoSubdona(rpg, DONO_IDS, SUB_IDS);
+  assert.equal(r2.mudou, false);
+  assert.equal(JSON.stringify(rpg), foto);
+  assert.equal(rpg[DONO_LID].relacionamento.pontosCasal, 500);
+});
+
+test('casal já nos atuais só sincroniza contadores pelo maior', () => {
+  const rpg = {
+    [DONO_NUM]: { relacionamento: rel(SUB_NUM, 593, { interacoes: 50 }) },
+    [SUB_NUM]: { relacionamento: rel(DONO_NUM, 580, { interacoes: 49 }) },
+  };
+  const r = migrarCasalDonoSubdona(rpg, DONO_IDS, SUB_IDS);
+  assert.equal(r.pontosCasal, 593);
+  assert.equal(rpg[SUB_LID].relacionamento.parceiro, DONO_LID);
+  assert.equal(rpg[SUB_LID].relacionamento.pontosCasal, 593);
+  assert.equal(rpg[DONO_LID].relacionamento.parceiro, SUB_LID);
+});
+
+test('sem relacionamento ou sem subdona única, não mexe em nada', () => {
+  const rpg = { [DONO_LID]: { moedas: 1 }, [SUB_LID]: { moedas: 2 } };
+  assert.equal(migrarCasalDonoSubdona(rpg, DONO_IDS, SUB_IDS).mudou, false);
+  assert.equal(rpg[DONO_LID].relacionamento, undefined);
+  // Relacionamento de terceiros sem ligação com dono/subdona: intacto.
+  const outro = {
+    '5511000000777@s.whatsapp.net': { relacionamento: rel('5511000000888@s.whatsapp.net', 10) },
+    '5511000000888@s.whatsapp.net': { relacionamento: rel('5511000000777@s.whatsapp.net', 10) },
+  };
+  assert.equal(migrarCasalDonoSubdona(outro, DONO_IDS, SUB_IDS).mudou, false);
+  assert.equal(outro['5511000000777@s.whatsapp.net'].relacionamento.pontosCasal, 10);
+});
+
+test('idCanonicoCasal: número e LID atuais viram o mesmo ID', () => {
+  assert.equal(idCanonicoCasal(DONO_NUM, DONO_IDS, SUB_IDS), DONO_LID);
+  assert.equal(idCanonicoCasal(DONO_LID, DONO_IDS, SUB_IDS), DONO_LID);
+  assert.equal(idCanonicoCasal(SUB_NUM, DONO_IDS, SUB_IDS), SUB_LID);
+  assert.equal(idCanonicoCasal('5511000000777@s.whatsapp.net', DONO_IDS, SUB_IDS),
+    '5511000000777@s.whatsapp.net');
+});
+
+test('index liga a migração no boot e canoniza casalEntre/parceiroDe', () => {
+  const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  assert.ok(index.includes("from './casal-migracao.js'"));
+  assert.ok(index.includes('migrarCasalDonoSubdona(RPG, idsDonoCasal(), idsSubdonaCasal())'));
+  assert.ok(index.includes('const a = canonicoCasal(aBruto);'));
+  assert.ok(index.includes('jogadorRpg(RPG, canonicoCasal(jid))'));
+});

@@ -111,6 +111,7 @@ import {
   textoSemInvisiveis,
 } from './menus.js';
 import { sortearComerFruta } from './comer-fruta.js';
+import { idCanonicoCasal, migrarCasalDonoSubdona } from './casal-migracao.js';
 import {
   carregarArquivoEnvIA,
   detectarChamadaIA,
@@ -689,7 +690,24 @@ function sincronizarCasal(relA, relB) {
   return relA;
 }
 
-function casalEntre(a, b) {
+// IDs atuais do dono e da subdona (número + LID). O casal deles é
+// reconhecido por qualquer um desses IDs — número antigo banido/caído
+// não segura mais o relacionamento (migração no boot, casal-migracao.js).
+function idsDonoCasal() {
+  return [CONFIG.dono, CONFIG.donoLid, ...(CONFIG.donoExtras || [])].filter(Boolean);
+}
+function idsSubdonaCasal() {
+  return (CONFIG.subdonos || []).length <= 1
+    ? [...(CONFIG.subdonos || []), ...(CONFIG.subdonosLid || [])].filter(Boolean)
+    : [];
+}
+function canonicoCasal(jid) {
+  return idCanonicoCasal(jid, idsDonoCasal(), idsSubdonaCasal());
+}
+
+function casalEntre(aBruto, bBruto) {
+  const a = canonicoCasal(aBruto);
+  const b = canonicoCasal(bBruto);
   if (!a || !b || mesmoJid(a, b)) return null;
   const ja = jogadorRpg(RPG, a);
   const jb = jogadorRpg(RPG, b);
@@ -701,7 +719,8 @@ function casalEntre(a, b) {
 }
 
 function parceiroDe(jid) {
-  return jogadorRpg(RPG, jid).relacionamento?.parceiro || null;
+  const parceiro = jogadorRpg(RPG, canonicoCasal(jid)).relacionamento?.parceiro || null;
+  return parceiro ? canonicoCasal(parceiro) : null;
 }
 
 function premiarCasal(a, b, pontos, extras = {}) {
@@ -734,6 +753,18 @@ function textoBonusCasais(premios, pontos) {
   if (!premios?.length) return '';
   return `\n💕 Casal jogando junto: +${pontos} pontos de casal! (${premios.map((p) => `${p.total} no total`).join(', ')})`;
 }
+
+// Casal dono+subdona preso em número antigo (real 29/12/2026: #interagir
+// marcando o número velho dela, 593 pontos): migra no boot pros IDs
+// atuais juntando as cópias pelo maior contador — sem zerar, sem
+// duplicar casal. Idempotente: já migrado, não muda nada.
+try {
+  const migracaoCasal = migrarCasalDonoSubdona(RPG, idsDonoCasal(), idsSubdonaCasal());
+  if (migracaoCasal.mudou) {
+    salvarRpg(CAMINHO_RPG, RPG);
+    console.log(`💘 Casal do mestre e da mãe migrado pros números atuais (${migracaoCasal.pontosCasal} pontos de atividade preservados, ${migracaoCasal.copias} cópia(s) juntada(s)).`);
+  }
+} catch (erro) { console.error('Migração do casal dono+subdona falhou:', erro.message); }
 
 function podeInteragirCasal(a, b, chave, esperaMs) {
   const id = [a, b].sort().join('|') + '|' + chave;
@@ -31603,25 +31634,19 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const termoAudius = nucleoTituloPlay(ehLink
               ? (pendentePlay?.buscaOriginal || pendentePlay?.titulo || tituloPendentePlay || busca)
               : busca);
-            // Mesmas variantes do SoundCloud: termo AND vazio não
-            // encerra a fonte (Tijolo do Vovô, real 29/12).
-            let faixas = [];
-            for (const termoVar of termosBuscaSoundCloud(termoAudius, pendentePlay?.titulo).slice(0, 3)) {
-              const api = 'https://discoveryprovider.audius.co/v1/tracks/search?query='
-                + encodeURIComponent(termoVar) + '&app_name=SantsBot';
-              const res = await fetch(api, { signal: AbortSignal.timeout(20000) });
-              if (!res.ok) throw new Error('Audius ' + res.status);
-              const dados = await res.json();
-              faixas = rankearCandidatos(termoAudius, (dados.data || []).map((t) => ({
-                titulo: t.title, canal: t.user?.name, duracao: t.duration, id: t.id,
-                thumb: t.artwork?.['480x480'] || t.artwork?.['150x150'] || null,
-              })));
-              if (ehLink && pendentePlay?.titulo) {
-                faixas = faixas.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
-                  && (!pendentePlay.duracao || !c.duracao
-                    || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
-              }
-              if (faixas.length) break;
+            const api = 'https://discoveryprovider.audius.co/v1/tracks/search?query='
+              + encodeURIComponent(termoAudius) + '&app_name=SantsBot';
+            const res = await fetch(api, { signal: AbortSignal.timeout(20000) });
+            if (!res.ok) throw new Error('Audius ' + res.status);
+            const dados = await res.json();
+            let faixas = rankearCandidatos(termoAudius, (dados.data || []).map((t) => ({
+              titulo: t.title, canal: t.user?.name, duracao: t.duration, id: t.id,
+              thumb: t.artwork?.['480x480'] || t.artwork?.['150x150'] || null,
+            })));
+            if (ehLink && pendentePlay?.titulo) {
+              faixas = faixas.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
+                && (!pendentePlay.duracao || !c.duracao
+                  || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
             }
             if (!faixas.length) throw new Error('Audius sem resultado');
             const faixa = faixas[0];
