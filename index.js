@@ -31603,19 +31603,25 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const termoAudius = nucleoTituloPlay(ehLink
               ? (pendentePlay?.buscaOriginal || pendentePlay?.titulo || tituloPendentePlay || busca)
               : busca);
-            const api = 'https://discoveryprovider.audius.co/v1/tracks/search?query='
-              + encodeURIComponent(termoAudius) + '&app_name=SantsBot';
-            const res = await fetch(api, { signal: AbortSignal.timeout(20000) });
-            if (!res.ok) throw new Error('Audius ' + res.status);
-            const dados = await res.json();
-            let faixas = rankearCandidatos(termoAudius, (dados.data || []).map((t) => ({
-              titulo: t.title, canal: t.user?.name, duracao: t.duration, id: t.id,
-              thumb: t.artwork?.['480x480'] || t.artwork?.['150x150'] || null,
-            })));
-            if (ehLink && pendentePlay?.titulo) {
-              faixas = faixas.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
-                && (!pendentePlay.duracao || !c.duracao
-                  || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
+            // Mesmas variantes do SoundCloud: termo AND vazio não
+            // encerra a fonte (Tijolo do Vovô, real 29/12).
+            let faixas = [];
+            for (const termoVar of termosBuscaSoundCloud(termoAudius, pendentePlay?.titulo).slice(0, 3)) {
+              const api = 'https://discoveryprovider.audius.co/v1/tracks/search?query='
+                + encodeURIComponent(termoVar) + '&app_name=SantsBot';
+              const res = await fetch(api, { signal: AbortSignal.timeout(20000) });
+              if (!res.ok) throw new Error('Audius ' + res.status);
+              const dados = await res.json();
+              faixas = rankearCandidatos(termoAudius, (dados.data || []).map((t) => ({
+                titulo: t.title, canal: t.user?.name, duracao: t.duration, id: t.id,
+                thumb: t.artwork?.['480x480'] || t.artwork?.['150x150'] || null,
+              })));
+              if (ehLink && pendentePlay?.titulo) {
+                faixas = faixas.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
+                  && (!pendentePlay.duracao || !c.duracao
+                    || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
+              }
+              if (faixas.length) break;
             }
             if (!faixas.length) throw new Error('Audius sem resultado');
             const faixa = faixas[0];

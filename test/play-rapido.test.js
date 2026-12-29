@@ -250,9 +250,17 @@ test('bot-check detectado e termo SoundCloud limpo', () => {
   // Título do card com "(Áudio Official)" volta vazio no scsearch.
   assert.deepEqual(
     termosBuscaSoundCloud('MC Kevin - Me Desculpa (Áudio Official)', 'me desculpa mc kevin'),
-    ['mc kevin me desculpa', 'me desculpa mc kevin'],
+    ['mc kevin me desculpa', 'mc kevin', 'me desculpa mc kevin', 'me desculpa'],
   );
-  assert.deepEqual(termosBuscaSoundCloud('MC Kevin - Me Desculpa (Áudio Official)'), ['mc kevin me desculpa']);
+  assert.equal(termosBuscaSoundCloud('MC Kevin - Me Desculpa (Áudio Official)')[0], 'mc kevin me desculpa');
+  // Tijolo do Vovô (real 29/12): núcleo AND voltou vazio no
+  // scsearch; variantes incluem só o título e lados trocados,
+  // sem "clipe".
+  const tijolo = termosBuscaSoundCloud('Tijolo do Vovô - Faveladinhos (Clipe Oficial)', 'tijolo do vovo');
+  assert.equal(tijolo[0], 'tijolo do vovo faveladinhos');
+  assert.ok(tijolo.includes('tijolo do vovo'));
+  assert.ok(tijolo.includes('faveladinhos tijolo do vovo'));
+  assert.ok(!tijolo.some((t) => t.includes('clipe')));
   // Sufixo de álbum/clipe do card não polui o termo principal (Camisa 10).
   assert.equal(
     termosBuscaSoundCloud('Turma do Pagode - Camisa 10 (Ao Vivo) ((O Som das Multidões Ao Vivo) [Clipe Oficial])')[0],

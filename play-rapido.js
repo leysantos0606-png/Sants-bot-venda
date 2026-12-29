@@ -486,13 +486,25 @@ export function termosBuscaSoundCloud(termo, original = null) {
   for (const t of [termo, original]) {
     const bruto = String(t || '');
     const corte = bruto.search(/[(\[]/);
-    if (corte > 0) variantes.push(bruto.slice(0, corte));
+    const nucleo = corte > 0 ? bruto.slice(0, corte) : bruto;
+    variantes.push(nucleo);
+    // scsearch é AND: "tijolo do vovo faveladinhos" voltou VAZIO
+    // (real 29/12, Tijolo do Vovô - Faveladinhos) e o completo com
+    // "clipe" também. Variantes: só o lado esquerdo do " - "
+    // (título ou artista), lados trocados e só o direito — o
+    // ranking/títuloConfere continua barrando música errada.
+    const lados = nucleo.split(/\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+    if (lados.length >= 2) {
+      variantes.push(lados[0]);
+      variantes.push(`${lados[1]} ${lados[0]}`);
+      variantes.push(lados[1]);
+    }
     variantes.push(bruto);
   }
   const limpos = variantes
-    .map((t) => normalizarBuscaPlay(t))
+    .map((t) => normalizarBuscaPlay(t).replace(/\b(clipe|clip)\b/g, ' ').trim().replace(/\s+/g, ' '))
     .filter((t) => t && t.split(' ').length >= 2);
-  return [...new Set(limpos)];
+  return [...new Set(limpos)].slice(0, 5);
 }
 
 /** Estimativa pra benchmark: 112k Opus vs 128k M4A/MP3. */
