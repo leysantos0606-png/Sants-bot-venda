@@ -145,6 +145,7 @@ import {
   extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
   atualizarYtDlpSeVelho, garantirPotProvider, caminhosPotProvider, potProviderPronto,
   idYoutubePlay, baixarInvidiousPlay, instanciasInvidiousPlay,
+  baixarCobaltPlay, instanciasCobaltPlay,
 } from './play-rapido.js';
 import {
   salvarCookiesPlay, statusCookiesPlay, apagarCookiesPlay, marcarCookiesMortosPlay,
@@ -1374,7 +1375,7 @@ function registrarErroPlay(texto, rotulo = '') {
     // 29/12 00:02) e a linha completa ja tinha saido dos ultimos
     // erros. Bot-check dispensa detalhe (a classe ja diz tudo).
     const detalhe = classe.startsWith('bot-check') ? ''
-      : `(${ULTIMO_ERRO_PLAY.resumo.replace(/^[^:]*: \[[^\]]+\] /, '').slice(0, 90)})`;
+      : `(${ULTIMO_ERRO_PLAY.resumo.replace(/^[^:]*: \[[^\]]+\] /, '').slice(0, /^(invidious|cobalt)$/.test(rotulo) ? 650 : 90)})`;
     ULTIMO_ERRO_PLAY.historico = [...ULTIMO_ERRO_PLAY.historico.slice(-11), `${rotulo}:${classe}${detalhe}`];
   }
   // yt-dlp avisou que a sessao morreu: marca pra escada parar de
@@ -31047,14 +31048,30 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 // Invidious (busca do IP da instância, entrega proxied).
                 const idPlayerInv = idYoutubePlay(plano.fonte);
                 const instanciasPlayerInv = instanciasInvidiousPlay(process.env);
-                if (!idPlayerInv || !instanciasPlayerInv.length) throw ePlayer2;
-                const invPlayer = await baixarInvidiousPlay({
-                  videoId: idPlayerInv, base: basePlayer,
-                  tipo: plano.tipo === 'video' ? 'video' : 'audio',
-                  instancias: instanciasPlayerInv, env: process.env,
-                  tituloEsperado: plano.titulo || '',
-                  prazo: Date.now() + (plano.tipo === 'video' ? 240000 : 150000),
-                });
+                if (!idPlayerInv) throw ePlayer2;
+                let invPlayer;
+                try {
+                  if (!instanciasPlayerInv.length) throw new Error('invidious desligado');
+                  invPlayer = await baixarInvidiousPlay({
+                    videoId: idPlayerInv, base: basePlayer,
+                    tipo: plano.tipo === 'video' ? 'video' : 'audio',
+                    instancias: instanciasPlayerInv, env: process.env,
+                    tituloEsperado: plano.titulo || '',
+                    prazo: Date.now() + (plano.tipo === 'video' ? 240000 : 150000),
+                  });
+                } catch (ePlayerInv) {
+                  // Companions também em 403 pro host (29/12): Cobalt.
+                  registrarErroPlay(textoErroPlay(ePlayerInv), 'invidious');
+                  const instanciasPlayerCob = instanciasCobaltPlay(process.env);
+                  if (!instanciasPlayerCob.length) throw ePlayerInv;
+                  invPlayer = await baixarCobaltPlay({
+                    videoId: idPlayerInv, base: basePlayer,
+                    tipo: plano.tipo === 'video' ? 'video' : 'audio',
+                    instancias: instanciasPlayerCob,
+                    tituloEsperado: plano.titulo || '',
+                    prazo: Date.now() + (plano.tipo === 'video' ? 240000 : 150000),
+                  });
+                }
                 try {
                   fs.writeFileSync(`${basePlayer}.info.json`, JSON.stringify({
                     id: idPlayerInv, title: invPlayer.titulo, uploader: invPlayer.canal,
@@ -31461,6 +31478,36 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 } catch (eInv) {
                   registrarErroPlay(textoErroPlay(eInv), 'invidious');
                   console.error('Play Invidious falhou:', textoErroPlay(eInv).slice(0, 180));
+                  limparTemp();
+                }
+              }
+              // Invidious principal e companions também barraram o
+              // IP do host (403 real 29/12 00:20): Cobalt busca do
+              // IP da instância e entrega pelo túnel dela.
+              const instanciasCob = instanciasCobaltPlay(process.env);
+              if (erroYtFinal && idInvidious && instanciasCob.length && prazoPlay - Date.now() > 20000) {
+                try {
+                  console.error('Play tentando Cobalt:', idInvidious);
+                  const cob = await baixarCobaltPlay({
+                    videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
+                    instancias: instanciasCob, prazo: prazoPlay - 5000,
+                    tituloEsperado: pendentePlay?.titulo || tituloPendentePlay || '',
+                    canalEsperado: pendentePlay?.canal || '',
+                    duracaoEsperada: pendentePlay?.duracao || 0,
+                  });
+                  escolhida = { titulo: cob.titulo, canal: cob.canal, duracao: cob.duracao, thumb: cob.thumb };
+                  try {
+                    fs.writeFileSync(`${base}.info.json`, JSON.stringify({
+                      id: idInvidious, title: cob.titulo, uploader: cob.canal,
+                      duration: cob.duracao, thumbnail: cob.thumb,
+                      webpage_url: `https://www.youtube.com/watch?v=${idInvidious}`,
+                    }));
+                  } catch {}
+                  console.error('Play baixou via Cobalt:', cob.titulo);
+                  erroYtFinal = null;
+                } catch (eCob) {
+                  registrarErroPlay(textoErroPlay(eCob), 'cobalt');
+                  console.error('Play Cobalt falhou:', textoErroPlay(eCob).slice(0, 180));
                   limparTemp();
                 }
               }

@@ -13,6 +13,7 @@ import {
   erroBotCheckPlay, erroCookiesInvalidosPlay, termosBuscaSoundCloud,
   garantirPotProvider, potProviderPronto, caminhosPotProvider,
   instanciasInvidiousPlay, escolherFormatoInvidiousPlay, baixarInvidiousPlay,
+  instanciasCobaltPlay, baixarCobaltPlay,
 } from '../play-rapido.js';
 
 function dirTmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'sants-play-')); }
@@ -519,4 +520,65 @@ test('tentativas: IPv4 forçado só nas primeiras, resto sem a flag', () => {
   assert.ok(!video[video.length - 1].extra.includes('--force-ipv4'));
   const sc = tentativasDownloadPlay({ soundcloud: true });
   assert.ok(sc.every((t) => !t.extra.includes('--force-ipv4')));
+});
+
+test('cobalt: instância padrão, env troca e PLAY_COBALT=0 desliga', () => {
+  assert.equal(instanciasCobaltPlay({})[0], 'https://api.cobalt.liubquanti.click');
+  assert.deepEqual(instanciasCobaltPlay({ PLAY_COBALT: '0' }), []);
+  assert.deepEqual(
+    instanciasCobaltPlay({ PLAY_COBALT_INSTANCES: 'https://a.exemplo/, http://insegura.exemplo' }),
+    ['https://a.exemplo'],
+  );
+});
+
+test('cobalt: túnel entrega o mesmo vídeo, vazio tenta túnel novo (real 29/12)', async () => {
+  const dir = dirTmp();
+  const cabeca = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
+  const arquivo = Buffer.concat([cabeca, Buffer.alloc(200000, 7)]);
+  let posts = 0;
+  const fetchFalso = async (url, opts = {}) => {
+    const u = String(url);
+    if (opts.method === 'POST') {
+      posts += 1;
+      const corpo = JSON.parse(opts.body);
+      assert.match(corpo.url, /riavcOz5JG8/);
+      assert.equal(corpo.downloadMode, 'audio');
+      assert.equal(corpo.audioFormat, 'best');
+      return {
+        ok: true, status: 200,
+        json: async () => ({ status: 'tunnel', url: `https://tunel.exemplo/${posts}`, filename: 'Bloquinho Sem Sentimento 3.0 - BIBI PERIGOSA.opus' }),
+      };
+    }
+    // Primeiro túnel vazio (transcodificação/stream caindo).
+    if (u.endsWith('/1')) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(0) };
+    return {
+      ok: true, status: 200,
+      arrayBuffer: async () => arquivo.buffer.slice(arquivo.byteOffset, arquivo.byteOffset + arquivo.length),
+    };
+  };
+  const cob = await baixarCobaltPlay({
+    videoId: 'riavcOz5JG8', base: path.join(dir, '.play-cob'),
+    instancias: ['https://api.cobalt.exemplo'], fetchImpl: fetchFalso,
+    tituloEsperado: 'Bloquinho Sem Sentimento 3.0', canalEsperado: 'Bibi Perigosa', duracaoEsperada: 321,
+  });
+  assert.equal(posts, 2);
+  assert.equal(cob.ext, '.opus');
+  assert.equal(cob.titulo, 'Bloquinho Sem Sentimento 3.0');
+  assert.equal(fs.statSync(cob.arquivo).size, arquivo.length);
+});
+
+test('cobalt: erro da instância lança com o código, sem arquivo', async () => {
+  const dir = dirTmp();
+  const fetchFalso = async () => ({
+    ok: false, status: 400,
+    json: async () => ({ status: 'error', error: { code: 'error.api.youtube.login' } }),
+  });
+  await assert.rejects(
+    baixarCobaltPlay({
+      videoId: 'riavcOz5JG8', base: path.join(dir, '.play-cob'),
+      instancias: ['https://api.cobalt.exemplo'], fetchImpl: fetchFalso,
+    }),
+    /error\.api\.youtube\.login/,
+  );
+  assert.deepEqual(fs.readdirSync(dir), []);
 });

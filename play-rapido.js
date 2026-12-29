@@ -437,7 +437,9 @@ export function resumirErroPlay(texto, rotulo = '') {
       try { const x = new URL(u); return `${x.origin}${x.pathname}`; } catch { return '[url]'; }
     })
     .replace(/\s+/g, ' ')
-    .slice(0, 220);
+    // Fonte reserva traz o resultado de cada rota/instância numa
+    // linha só; 220 cortava antes dos companions (real 29/12).
+    .slice(0, /^(invidious|cobalt)$/.test(rotulo) ? 750 : 220);
   const classe = classificarErroPlay(bruto);
   return `${rotulo ? `${rotulo}: ` : ''}[${classe}] ${linha}`;
 }
@@ -1045,5 +1047,113 @@ export async function baixarInvidiousPlay({
       }
     }
   }
-  throw new Error(`invidious falhou: ${erros.join(' | ').slice(0, 700)}`);
+  // Cada rota resumida: sem isso o erro da primeira instância
+  // (meta 403) comia o espaço e o resultado dos companions e das
+  // outras instâncias nunca aparecia no diagnóstico (real
+  // 29/12 00:20, historico cortado em 'yt.chocolatemo...').
+  throw new Error(`invidious falhou: ${erros.map((e) => e.slice(0, 150)).join(' | ').slice(0, 900)}`);
+}
+
+/**
+ * Fonte reserva via Cobalt (real 29/12 00:20): yt-dlp inteiro no
+ * bot-check, Invidious principal E companions em HTTP 403 pro IP
+ * do host, SoundCloud DRM, Audius vazio. A instância comunitária
+ * abaixo busca do IP DELA e entrega o arquivo pelo túnel dela —
+ * provado aqui com o Bloquinho 3.0 inteiro: áudio 'best'
+ * 5.489.374 bytes/321s e vídeo 720p h264 6.623.956 bytes/321s,
+ * sem cookies. audioFormat 'best' de propósito: 'mp3' exige
+ * transcodificação na instância e o túnel já voltou vazio.
+ * PLAY_COBALT=0 desliga; PLAY_COBALT_INSTANCES troca a lista.
+ */
+export const INSTANCIAS_COBALT_PLAY = [
+  'https://api.cobalt.liubquanti.click',
+];
+
+export function instanciasCobaltPlay(env = {}) {
+  if (String(env.PLAY_COBALT ?? '') === '0') return [];
+  const cruas = String(env.PLAY_COBALT_INSTANCES || '')
+    .split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+  const lista = cruas.length ? cruas : INSTANCIAS_COBALT_PLAY;
+  return [...new Set(lista.filter((u) => /^https:\/\/[^\s/]+/i.test(u)))];
+}
+
+function extCobaltPlay(filename, tipo) {
+  const ext = String(filename || '').match(/\.(mp3|m4a|opus|ogg|webm|mp4)$/i)?.[1]?.toLowerCase();
+  if (ext) return `.${ext}`;
+  return tipo === 'video' ? '.mp4' : '.opus';
+}
+
+function magicCobaltPlay(buf, ext) {
+  if (!buf || buf.length < 12) return false;
+  if (ext === '.ogg' || ext === '.opus') {
+    return buf.slice(0, 4).toString('latin1') === 'OggS' || magicConfereInvidious(buf, '.webm');
+  }
+  return magicConfereInvidious(buf, ext);
+}
+
+export async function baixarCobaltPlay({
+  videoId, base, tipo = 'audio', instancias = INSTANCIAS_COBALT_PLAY,
+  fetchImpl = fetch, prazo = Date.now() + 120000,
+  tituloEsperado = '', canalEsperado = '', duracaoEsperada = 0,
+} = {}) {
+  const id = String(videoId || '').trim();
+  if (!/^[A-Za-z0-9_-]{6,}$/.test(id)) throw new Error('cobalt sem id do vídeo');
+  if (!instancias?.length) throw new Error('cobalt desligado');
+  const erros = [];
+  for (const instancia of instancias) {
+    const host = instancia.replace(/^https:\/\//, '');
+    // Túnel vazio acontece (transcodificação/stream caindo no
+    // começo): uma segunda tentativa com túnel novo, sem
+    // martelar — a instância limita 5 pedidos/3min por IP.
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      try {
+        if (prazo - Date.now() < 15000) throw new Error('cobalt timeout (prazo do play)');
+        const res = await fetchImpl(`${instancia}/`, {
+          method: 'POST',
+          headers: {
+            'user-agent': UA_INVIDIOUS_PLAY,
+            'content-type': 'application/json',
+            accept: 'application/json',
+          },
+          body: JSON.stringify({
+            url: `https://www.youtube.com/watch?v=${id}`,
+            downloadMode: tipo === 'video' ? 'auto' : 'audio',
+            audioFormat: 'best',
+            videoQuality: '720',
+            youtubeVideoCodec: 'h264',
+          }),
+          signal: AbortSignal.timeout(Math.max(5000, Math.min(30000, prazo - Date.now()))),
+        });
+        const dados = await res.json().catch(() => null);
+        if (!res.ok || !dados?.url) {
+          const codigo = dados?.error?.code || dados?.status || `HTTP ${res.status}`;
+          throw new Error(`cobalt ${codigo}`);
+        }
+        const ext = extCobaltPlay(dados.filename, tipo);
+        const resArquivo = await fetchImpl(dados.url, {
+          headers: { 'user-agent': UA_INVIDIOUS_PLAY },
+          signal: AbortSignal.timeout(Math.max(10000, Math.min(120000, prazo - Date.now()))),
+        });
+        const buf = Buffer.from(await resArquivo.arrayBuffer());
+        if (!resArquivo.ok || buf.length <= 10240 || !magicCobaltPlay(buf, ext)) {
+          throw new Error(`cobalt arquivo inválido HTTP ${resArquivo.status} (${buf.length} bytes)`);
+        }
+        const arquivo = `${base}${ext}`;
+        fs.writeFileSync(`${arquivo}.part`, buf);
+        fs.renameSync(`${arquivo}.part`, arquivo);
+        return {
+          arquivo, ext,
+          titulo: tituloEsperado || String(dados.filename || '').replace(/\.[^.]+$/, ''),
+          canal: canalEsperado || '',
+          duracao: Number(duracaoEsperada) || 0,
+          thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          instancia,
+        };
+      } catch (e) {
+        erros.push(`${host} ${textoErroPlay(e)}`);
+        if (/timeout \(prazo/.test(String(e?.message || e))) break;
+      }
+    }
+  }
+  throw new Error(`cobalt falhou: ${erros.map((e) => e.slice(0, 150)).join(' | ').slice(0, 500)}`);
 }
