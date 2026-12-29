@@ -36247,11 +36247,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         }
         if (comando === 'pontoscasal') {
           arrumarCasalAgora(...idsContextoCasal(remetente, remetenteAlt, souDono, souDonoOuSub));
-          if (!eu.relacionamento) {
+          // Relê DEPOIS da migração: o `eu` capturado antes pode ser a
+          // chave variante que a migração acabou de regravar.
+          const relAtual = jogadorRpg(RPG, canonicoCasal(remetente)).relacionamento || eu.relacionamento;
+          if (!relAtual) {
             await responder(textoSolteiro(remetente), { mentions: [remetente] });
             return;
           }
-          await responderFotoCasal(textoStatusCasal(canonicoCasal(remetente), relParaExibir(remetente, eu.relacionamento)), [canonicoCasal(remetente), parceiroDe(remetente) || canonicoCasal(eu.relacionamento.parceiro)]);
+          await responderFotoCasal(textoStatusCasal(canonicoCasal(remetente), relParaExibir(remetente, relAtual)), [canonicoCasal(remetente), parceiroDe(remetente) || canonicoCasal(relAtual.parceiro)]);
           return;
         }
         if (comando === 'bonuscasal' || comando === 'recompensa' || comando === 'recompensacasal') {
@@ -42855,7 +42858,18 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           CONFIG.donoExtras = [...(CONFIG.donoExtras || []), remetente];
         }
         salvarConfig();
-        const r = arrumarCasalAgora([remetente, remetenteAlt], [pn, lidNovo], { forcar: true });
+        const r = arrumarCasalAgora([remetente, remetenteAlt], [pn, lidNovo], {
+          forcar: true,
+          // Dados conhecidos do casal (real 29/12): se a migração
+          // apagou e ele está solteiro, restaura casados desde
+          // 07/12/2026 com no mínimo 593 pontos (backup maior vence).
+          restaurar: {
+            tipo: 'casamento',
+            desde: Date.parse('2026-12-07T12:00:00-03:00'),
+            casadosDesde: Date.parse('2026-12-07T12:00:00-03:00'),
+            pontosCasal: 593,
+          },
+        });
         const parceiro = pn;
         await responder(
           `💘 Casal arrumado! Parceira agora é @${String(parceiro).split('@')[0]} (${mascararNumeroJid(pn)})`

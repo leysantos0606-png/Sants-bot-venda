@@ -126,7 +126,24 @@ export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos, opc
       coletar(rel.parceiro, volta);
     }
   }
-  if (!copias.length) return { mudou: false, motivo: 'sem-relacionamento' };
+  // Backup ANTES de qualquer mudança (real 29/12: a migração apagou o
+  // casal e ele apareceu solteiro). Guarda a melhor cópia vista; nunca
+  // rebaixa um backup com mais pontos.
+  const backupAnterior = rpg._backupCasalDonoSubdona?.rel || null;
+  if (copias.length) {
+    const melhor = copias.reduce((a, b) => ((Number(b.pontosCasal) || 0) > (Number(a.pontosCasal) || 0) ? b : a));
+    if (!backupAnterior || (Number(melhor.pontosCasal) || 0) >= (Number(backupAnterior.pontosCasal) || 0)) {
+      rpg._backupCasalDonoSubdona = { quando: Date.now(), rel: JSON.parse(JSON.stringify(melhor)) };
+    }
+  }
+  // Solteiro pós-migração + #arrumarcasal (forcar+restaurar): recria o
+  // casal com backup ou dados conhecidos. Sem forcar, NÃO mexe: se não
+  // achou par, relacionamento nenhum é apagado nem inventado.
+  if (!copias.length) {
+    const fonte = backupAnterior || (opcoes.forcar ? opcoes.restaurar : null);
+    if (!fonte) return { mudou: false, motivo: 'sem-relacionamento' };
+    copias.push({ ...fonte });
+  }
 
   // Só migra se o casal é mesmo dono+subdona: ligação direta entre os
   // atuais, ou um dos atuais apontando pra registro órfão que aponta de
@@ -141,17 +158,15 @@ export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos, opc
     const volta = relDe(rel.parceiro);
     return !!volta && ehQuem(volta.parceiro);
   };
-  const presoAntigo = orfaoDeVolta(relDono, ehDono) || orfaoDeVolta(relSub, ehSub)
-    || (!relDono && !relSub && orfaos.length > 0)
-    || (!relSub && orfaos.some((id) => ehDono(relDe(id)?.parceiro)))
-    || (!relDono && orfaos.some((id) => ehSub(relDe(id)?.parceiro)))
-    // Os dois têm registro apontando pra fora dos IDs atuais (número/
-    // LID antigo um do outro): é o casal preso no antigo.
-    || (relDono && relSub && !ehSub(relDono.parceiro) && !ehDono(relSub.parceiro));
+  // Automático só com prova dos DOIS lados: direto, ou os dois atuais
+  // apontando pra fora (número/LID antigo um do outro). Um lado só pode
+  // ser relacionamento legítimo com terceiro — não mexe (real 29/12).
+  // Caso de um lado só se resolve no #arrumarcasal (forcar).
+  const presoAntigo = !!(relDono && relSub && !ehSub(relDono.parceiro) && !ehDono(relSub.parceiro));
   // #arrumarcasal é ordem explícita do dono: força dono+subdona atual
   // mesmo se o parceiro cru não bater com nenhum ID conhecido.
   if (!opcoes.forcar && !direto && !presoAntigo) return { mudou: false, motivo: 'casal-nao-e-dono-subdona' };
-  if (opcoes.forcar && !relDono && !relSub && !orfaos.length) return { mudou: false, motivo: 'sem-relacionamento' };
+  // forcar sem cópia nenhuma só chega aqui via backup/restaurar acima.
 
   // Funde as cópias: maior contador, data mais antiga, casamento vence.
   const fundido = { tipo: 'namoro', desde: null };
@@ -168,7 +183,18 @@ export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos, opc
       if (casadosDesde) fundido.casadosDesde = Math.max(fundido.casadosDesde || 0, casadosDesde);
     }
   }
+  if (opcoes.forcar && opcoes.restaurar) {
+    const r = opcoes.restaurar;
+    fundido.pontosCasal = Math.max(fundido.pontosCasal, Number(r.pontosCasal) || 0,
+      Number(backupAnterior?.pontosCasal) || 0);
+    if (r.tipo === 'casamento') fundido.tipo = 'casamento';
+    const desdeConhecido = Number(r.desde) || null;
+    if (desdeConhecido && (!fundido.desde || desdeConhecido < fundido.desde)) fundido.desde = desdeConhecido;
+    const casadosConhecido = Number(r.casadosDesde) || 0;
+    if (casadosConhecido && !fundido.casadosDesde) fundido.casadosDesde = casadosConhecido;
+  }
   if (!fundido.desde) fundido.desde = Date.now();
+  if (fundido.tipo === 'casamento' && !fundido.casadosDesde) fundido.casadosDesde = fundido.desde;
 
   let mudou = false;
   const gravar = (ids, canonOutro) => {
@@ -194,7 +220,13 @@ export function migrarCasalDonoSubdona(rpg, donoIdsBrutos, subdonaIdsBrutos, opc
     if (!registro?.relacionamento || atuais.has(id)) continue;
     const varianteAtual = ehDono(id) || ehSub(id);
     const parceiroAntigo = copias.some((rel) => mesmoUsuario(rel.parceiro, id));
-    if (varianteAtual || parceiroAntigo) { registro.relacionamento = null; mudou = true; }
+    if (varianteAtual) {
+      // Chave variante (:device/LID) do próprio dono/subdona NUNCA é
+      // anulada: era ela que o #pontoscasal lia e ele saiu solteiro
+      // (real 29/12). Recebe o mesmo relacionamento canônico.
+      registro.relacionamento = { ...fundido, parceiro: ehDono(id) ? canonSub : canonDono };
+      mudou = true;
+    } else if (parceiroAntigo) { registro.relacionamento = null; mudou = true; }
   }
   return {
     mudou,

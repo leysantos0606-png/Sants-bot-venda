@@ -158,7 +158,7 @@ test('certidão pós-arrumarcasal: registro dele só no LID fora do config marca
   };
   // Como o #arrumarcasal chama: config dono=[número], sub=[nova],
   // contexto dele [LID, número] + [nova].
-  const r = migrarCasalDonoSubdona(rpg, [donoLid, donoNum], [nova]);
+  const r = migrarCasalDonoSubdona(rpg, [donoLid, donoNum], [nova], { forcar: true });
   assert.equal(r.pontosCasal, 593);
   assert.equal(rpg[donoLid].relacionamento.parceiro, nova);
   assert.equal(rpg[nova].relacionamento.parceiro, donoNum);
@@ -170,9 +170,10 @@ test('certidão pós-arrumarcasal: registro dele só no LID fora do config marca
 
 test('index: certidão/pontoscasal/relacionamento exibem parceiro canônico com contexto', () => {
   const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-  assert.ok(index.includes('textoStatusCasal(canonicoCasal(remetente), relParaExibir(remetente, eu.relacionamento))'));
+  assert.ok(index.includes('textoStatusCasal(canonicoCasal(remetente), relParaExibir(remetente, relAtual))'));
   assert.ok(index.includes('textoStatusCasal(canonicoCasal(alvo), relParaExibir(alvo, jogador.relacionamento))'));
-  assert.ok(index.includes('arrumarCasalAgora([remetente, remetenteAlt], [pn, lidNovo], { forcar: true })'));
+  assert.ok(index.includes('arrumarCasalAgora([remetente, remetenteAlt], [pn, lidNovo], {'));
+  assert.ok(index.includes('pontosCasal: 593'));
   assert.ok(!index.includes('textoStatusCasal(remetente, eu.relacionamento)'));
   assert.ok(!index.includes('textoStatusCasal(alvo, jogador.relacionamento)'));
 });
@@ -195,7 +196,7 @@ test('certidão sem :0 e @Momor é o número novo por trás (real 29/12)', async
   assert.equal(r.pontosCasal, 593);
   assert.equal(rpg[donoNum].relacionamento.parceiro, nova);
   assert.equal(rpg[nova].relacionamento.parceiro, donoNum);
-  assert.equal(rpg[donoDevice].relacionamento, null);
+  assert.equal(rpg[donoDevice].relacionamento.parceiro, nova); // variante nunca anulada (solteiro real 29/12)
   assert.equal(rpg[antiga].relacionamento, null);
   assert.equal(idCanonicoCasal(donoDevice, [donoDevice], [nova]), donoNum);
   assert.equal(limparJidCasal(donoDevice), donoNum);
@@ -204,4 +205,65 @@ test('certidão sem :0 e @Momor é o número novo por trás (real 29/12)', async
   assert.ok(certidao.includes('@5515997903906'), certidao);
   assert.ok(!certidao.includes(':0'), certidao);
   assert.ok(!certidao.includes('@5511000000099'), certidao);
+});
+
+test('solteiro pós-migração: arrumarcasal restaura casados 593+ (real 29/12)', async () => {
+  const { textoStatusCasal } = await import('../menus.js');
+  const donoNum = '5524988771021@s.whatsapp.net';
+  const donoLid = '42314856718410@lid';
+  const nova = '5515997903906@s.whatsapp.net';
+  // Estado após a falha: relacionamento apagado dos dois.
+  const rpg = { [donoLid]: { relacionamento: null, moedas: 7 }, [nova]: { relacionamento: null } };
+  const restaurar = {
+    tipo: 'casamento',
+    desde: Date.parse('2026-12-07T12:00:00-03:00'),
+    casadosDesde: Date.parse('2026-12-07T12:00:00-03:00'),
+    pontosCasal: 593,
+  };
+  const r = migrarCasalDonoSubdona(rpg, [donoLid, donoNum], [nova], { forcar: true, restaurar });
+  assert.ok(r.pontosCasal >= 593);
+  assert.equal(r.tipo, 'casamento');
+  assert.equal(rpg[donoNum].relacionamento.parceiro, nova);
+  assert.equal(rpg[donoLid].relacionamento.parceiro, nova);
+  assert.equal(rpg[nova].relacionamento.parceiro, donoNum);
+  assert.equal(rpg[donoLid].moedas, 7);
+  const certidao = textoStatusCasal(donoNum, rpg[donoNum].relacionamento);
+  assert.ok(certidao.includes('@5524988771021'), certidao);
+  assert.ok(certidao.includes('@5515997903906'), certidao);
+  assert.ok(!certidao.includes(':0'), certidao);
+});
+
+test('migração sem par não apaga relacionamento de ninguém', () => {
+  const donoNum = '5524988771021@s.whatsapp.net';
+  const nova = '5515997903906@s.whatsapp.net';
+  const terceiro = '5511000000077@s.whatsapp.net';
+  const rpg = {
+    [donoNum]: { relacionamento: rel(terceiro, 10) },
+    [terceiro]: { relacionamento: rel(donoNum, 10) },
+  };
+  const r = migrarCasalDonoSubdona(rpg, [donoNum], [nova]);
+  assert.equal(r.mudou, false);
+  assert.equal(rpg[donoNum].relacionamento.parceiro, terceiro);
+  assert.equal(rpg[terceiro].relacionamento.parceiro, donoNum);
+});
+
+test('backup do casal é gravado antes de migrar e vence na restauração', () => {
+  const donoNum = '5524988771021@s.whatsapp.net';
+  const nova = '5515997903906@s.whatsapp.net';
+  const antiga = '5511000000099@s.whatsapp.net';
+  const rpg = {
+    [donoNum]: { relacionamento: rel(antiga, 640, { tipo: 'casamento', casadosDesde: DESDE }) },
+    [antiga]: { relacionamento: rel(donoNum, 640, { tipo: 'casamento', casadosDesde: DESDE }) },
+  };
+  migrarCasalDonoSubdona(rpg, [donoNum], [nova], { forcar: true });
+  assert.equal(rpg._backupCasalDonoSubdona.rel.pontosCasal, 640);
+  // Apagou depois: restaura do backup (640 > piso 593).
+  rpg[donoNum].relacionamento = null;
+  rpg[nova].relacionamento = null;
+  const r = migrarCasalDonoSubdona(rpg, [donoNum], [nova], {
+    forcar: true,
+    restaurar: { tipo: 'casamento', desde: DESDE, casadosDesde: DESDE, pontosCasal: 593 },
+  });
+  assert.equal(r.pontosCasal, 640);
+  assert.equal(rpg[donoNum].relacionamento.parceiro, nova);
 });
