@@ -291,48 +291,70 @@ export function tentativasDownloadPlay({ tipo = 'audio', soundcloud = false, con
   const cfg = config || configDownloadPlay({});
   const cliente = (nome, base = cfg.argsSemCookies) => [...js, ...base, '--extractor-args', `youtube:player_client=${nome}`];
   if (soundcloud) {
+    // --no-cookies SEMPRE: o wrapper do host injeta o cookies.txt do
+    // YouTube em toda chamada, e cada yt-dlp reescreve o arquivo ao
+    // sair. SoundCloud com cookies do YouTube so gastava/rotacionava
+    // a sessao (real 28/12: contagem mudando 35->39->37 num play so).
     return [
-      { rotulo: 'soundcloud-rapido', formato: argsFormatoPlayRapido({ tipo, soundcloud: true }), extra: [] },
-      { rotulo: 'soundcloud-qualquer', formato: ['-f', 'ba/b', '--ignore-errors'], extra: [] },
-      { rotulo: 'soundcloud-combinado', formato: ['-f', 'b', '--ignore-errors'], extra: [] },
+      { rotulo: 'soundcloud-rapido', formato: argsFormatoPlayRapido({ tipo, soundcloud: true }), extra: ['--no-cookies'] },
+      { rotulo: 'soundcloud-qualquer', formato: ['-f', 'ba/b', '--ignore-errors'], extra: ['--no-cookies'] },
+      { rotulo: 'soundcloud-combinado', formato: ['-f', 'b', '--ignore-errors'], extra: ['--no-cookies'] },
     ];
   }
   if (tipo === 'video') {
     return [
-      { rotulo: 'video-padrao', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...cfg.args] },
+      // Com cookies: cliente logado padrao do yt-dlp (tv_downgraded,web
+      // em 2026.12.12) com cookies PUROS primeiro. Sem cookies validos,
+      // --no-cookies explicito (o wrapper injeta o arquivo mesmo assim).
+      { rotulo: cfg.temCookies ? 'video-padrao-cookies' : 'video-padrao', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...(cfg.temCookies ? cfg.argsCookies : cfg.argsSemCookies)] },
       ...(cfg.temCookies
-        ? [{ rotulo: 'video-web-cookies', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: cliente('web', cfg.argsCookies) }]
+        ? [{ rotulo: 'video-web-embedded-cookies', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: cliente('web_embedded', cfg.argsCookies) }]
         : []),
-      { rotulo: 'video-padrao-sem-cookies', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: [...js, '--no-cookies', ...cfg.argsSemCookies] },
+      { rotulo: 'video-padrao-sem-cookies', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: [...js, ...cfg.argsSemCookies] },
       { rotulo: 'video-tv-samsung-visionos', formato: ['-f', 'b[height<=720]/b', '--merge-output-format', 'mp4'], extra: cliente('tv_samsung,visionos') },
       { rotulo: 'video-mweb', formato: ['-f', 'b[height<=720]/b'], extra: cliente('mweb', cfg.args) },
       { rotulo: 'video-android-vr', formato: ['-f', 'b[height<=720]/b'], extra: cliente('android_vr') },
     ];
   }
-  // Com PO token provider, mweb sobe pra segunda tentativa: é o
-  // cliente que o token destrava quando o IP do host cai no
-  // bot-check ("Sign in to confirm you're not a bot" em todos os
-  // outros, diagnóstico real de 2026-12-28 sem cookies/provider).
-  const mweb = { rotulo: cfg.temPot ? 'audio-mweb-pot' : 'audio-mweb', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.args) };
-  // Com cookies validos, os clientes que aceitam login (web, mweb,
-  // tv_downgraded) tentam com cookies PUROS logo no comeco, antes
-  // das tentativas sem cookies — real 28/12: cookies guardados e
-  // validos, e mesmo assim so SoundCloud DRM/Audius vazio sobraram.
+  // Escada enxuta (real 28/12, diagnostico 23:45): cookies validos no
+  // formato, PO provider presente, e TODOS os clientes no bot-check,
+  // sobrando SoundCloud DRM/Audius vazio. O que a escada antiga fazia
+  // de errado: cookies+POT primeiro, depois web/mweb/tv_downgraded
+  // puros, depois mp3 com cookies de novo -- 5+ chamadas logadas por
+  // play, fora busca paralela e SoundCloud com o wrapper injetando o
+  // cookies.txt em tudo. Cada yt-dlp reescreve o cookies.txt ao sair
+  // e o YouTube rotaciona a sessao: martelar o arquivo mata os
+  // cookies em minutos (contagem 35->39->37 no mesmo play).
+  // Agora: no maximo 3 chamadas logadas, sequenciais, e o resto
+  // --no-cookies de verdade. Botgate de dez/2026 acontece ANTES do
+  // PO token (mantenedor do yt-dlp: provider nao resolve botgate),
+  // entao login puro vem primeiro e mweb+POT e so a terceira.
   const comCookies = cfg.temCookies ? [
-    { rotulo: 'audio-web-cookies', formato: ['-f', 'ba/b'], extra: cliente('web', cfg.argsCookies) },
-    { rotulo: 'audio-mweb-cookies', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.argsCookies) },
-    { rotulo: 'audio-tv-downgraded-web', formato: ['-f', 'ba/b'], extra: cliente('tv_downgraded,web', cfg.argsCookies) },
-  ] : [];
+    // Cliente logado padrao mantido pelo yt-dlp (tv_downgraded,web).
+    { rotulo: 'audio-padrao-cookies', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...cfg.argsCookies] },
+    { rotulo: 'audio-web-embedded-cookies', formato: ['-f', 'ba/b'], extra: cliente('web_embedded', cfg.argsCookies) },
+    { rotulo: cfg.temPot ? 'audio-mweb-pot' : 'audio-mweb-cookies', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.temPot ? cfg.args : cfg.argsCookies) },
+  ] : [
+    { rotulo: 'audio-padrao', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...cfg.argsSemCookies] },
+    ...(cfg.temPot
+      ? [{ rotulo: 'audio-mweb-pot', formato: ['-f', 'ba/b'], extra: cliente('mweb', cfg.argsSemCookies) }]
+      : []),
+  ];
   return [
-    { rotulo: 'audio-padrao', formato: argsFormatoPlayRapido({ tipo }), extra: [...js, ...cfg.args] },
-    ...(cfg.temPot ? [mweb] : []),
     ...comCookies,
-    { rotulo: 'audio-padrao-sem-cookies', formato: ['-f', 'ba/b'], extra: [...js, '--no-cookies', ...cfg.argsSemCookies] },
+    ...(cfg.temCookies
+      ? [{ rotulo: 'audio-padrao-sem-cookies', formato: ['-f', 'ba/b'], extra: [...js, ...cfg.argsSemCookies] }]
+      : []),
     { rotulo: 'audio-tv-samsung-visionos', formato: ['-f', 'ba/b'], extra: cliente('tv_samsung,visionos') },
-    ...(cfg.temPot ? [] : [mweb]),
-    ...(cfg.temCookies ? [] : [{ rotulo: 'audio-tv-downgraded-web', formato: ['-f', 'ba/b'], extra: cliente('tv_downgraded,web', cfg.args) }]),
+    ...(cfg.temCookies || cfg.temPot
+      ? []
+      : [{ rotulo: 'audio-mweb', formato: ['-f', 'ba/b'], extra: cliente('mweb') }]),
     { rotulo: 'audio-android-vr', formato: ['-f', 'ba/b'], extra: cliente('android_vr') },
-    { rotulo: 'audio-mp3-padrao', formato: ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '5'], extra: [...js, ...cfg.args] },
+    { rotulo: 'audio-web-safari', formato: ['-f', 'ba/b'], extra: cliente('web_safari') },
+    { rotulo: 'audio-ios-producer', formato: ['-f', 'ba/b'], extra: cliente('ios_producer') },
+    // mp3 por ultimo e SEM cookies: se a extracao caiu no bot-check,
+    // trocar o formato nao destrava e so martelava a sessao de novo.
+    { rotulo: 'audio-mp3-padrao', formato: ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '5'], extra: [...js, ...cfg.argsSemCookies] },
   ];
 }
 
@@ -350,8 +372,14 @@ export function textoErroPlay(e) {
 }
 
 /** Classe curta do erro do play, pra diagnóstico sem despejar log. */
+export function erroCookiesInvalidosPlay(texto) {
+  return /account cookies are no longer valid|cookies are no longer valid|cookies.*(?:rotated|invalidated)|rotated in the browser/i
+    .test(String(texto || ''));
+}
+
 export function classificarErroPlay(texto) {
   const s = String(texto || '');
+  if (erroCookiesInvalidosPlay(s)) return 'cookies inválidos/rotacionados';
   if (/sign in to confirm|not a bot|confirm you.?re not a bot/i.test(s)) return 'bot-check/sign-in (IP ou cookies)';
   if (/po token|proof of origin/i.test(s)) return 'PO token ausente/exigido';
   if (/sabr|missing a url|forcing sabr/i.test(s)) return 'SABR sem URL direta';
@@ -376,8 +404,12 @@ export function resumirErroPlay(texto, rotulo = '') {
   const bruto = String(texto || '');
   const linhas = bruto.split('\n').map((l) => l.trim()).filter(Boolean);
   const relevantes = linhas.filter((l) => /^(error|warning):/i.test(l)
-    || /po token|sabr|403|sign in|not a bot|format.*not available|timeout/i.test(l));
-  let linha = relevantes.filter((l) => /^error:/i.test(l)).slice(-1)[0]
+    || /po token|sabr|403|sign in|not a bot|format.*not available|timeout|cookies are no longer valid/i.test(l));
+  // Aviso de cookies mortos vence o ERROR generico: e ele que diz
+  // que a sessao rotacionou e precisa exportar de novo (antes esse
+  // aviso se perdia e o diagnostico so mostrava bot-check).
+  let linha = relevantes.filter((l) => /cookies are no longer valid/i.test(l)).slice(-1)[0]
+    || relevantes.filter((l) => /^error:/i.test(l)).slice(-1)[0]
     || relevantes.slice(-1)[0]
     || linhas.slice(-1)[0]
     || 'erro desconhecido';

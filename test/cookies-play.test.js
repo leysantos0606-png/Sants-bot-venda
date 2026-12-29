@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   validarCookiesPlay, salvarCookiesPlay, statusCookiesPlay,
-  apagarCookiesPlay, textoStatusCookies,
+  apagarCookiesPlay, textoStatusCookies, marcarCookiesMortosPlay,
 } from '../cookies-play.js';
 
 const AGORA = Date.parse('2026-12-28T12:00:00Z');
@@ -80,6 +80,27 @@ test('invalido nao sobrescreve o cookies atual', () => {
     const r = salvarCookiesPlay(dir, arquivo([VISITANTE]), { agora: AGORA });
     assert.equal(r.ok, false);
     assert.equal(fs.readFileSync(path.join(dir, 'cookies.txt'), 'utf8'), antes);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('sessao morta marcada nao passa por valida; arquivo novo limpa', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sants-cookies-'));
+  try {
+    salvarCookiesPlay(dir, arquivo([LOGIN]), { agora: Date.now() });
+    assert.equal(statusCookiesPlay(dir).valido, true);
+    marcarCookiesMortosPlay(dir);
+    const morto = statusCookiesPlay(dir);
+    assert.equal(morto.valido, false);
+    assert.equal(morto.mortos, true);
+    assert.match(textoStatusCookies(morto), /MORTO/);
+    // Exportacao nova limpa o marcador.
+    salvarCookiesPlay(dir, arquivo([LOGIN]), { agora: Date.now() });
+    assert.equal(statusCookiesPlay(dir).valido, true);
+    marcarCookiesMortosPlay(dir);
+    assert.equal(apagarCookiesPlay(dir), true);
+    assert.equal(statusCookiesPlay(dir).tem, false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

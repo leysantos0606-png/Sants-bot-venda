@@ -140,14 +140,14 @@ import { pedidoMusicaNatural, rankearCandidatos, expandirBuscas, tituloConferePl
 import {
   chaveCachePlay, acharCachePlay, registrarCachePlay, apagarCachePlay, podarCachePlay,
   argsComunsPlayRapido, argsFormatoPlayRapido, mimeAudioPlay,
-  tentativasDownloadPlay, erroPermanenteDownloadPlay, erroBotCheckPlay,
+  tentativasDownloadPlay, erroPermanenteDownloadPlay, erroBotCheckPlay, erroCookiesInvalidosPlay,
   configDownloadPlay, resumirErroPlay, textoErroPlay, termosBuscaSoundCloud, normalizarBuscaPlay,
   extrairProgressoPlay, deveEditarProgressoPlay, textoProgressoPlay,
   atualizarYtDlpSeVelho, garantirPotProvider, caminhosPotProvider, potProviderPronto,
   idYoutubePlay,
 } from './play-rapido.js';
 import {
-  salvarCookiesPlay, statusCookiesPlay, apagarCookiesPlay,
+  salvarCookiesPlay, statusCookiesPlay, apagarCookiesPlay, marcarCookiesMortosPlay,
   textoStatusCookies, TAMANHO_MAX_COOKIES,
 } from './cookies-play.js';
 import {
@@ -1359,11 +1359,21 @@ const ULTIMO_CLIQUE_PLAY = { quando: 0, formato: null, pendente: false, resultad
 // Último erro do #play resumido e sanitizado (classe + linha do
 // yt-dlp, sem token/cookie/proxy): download que falha no grupo
 // tem que deixar a causa no #diagnostico.
-const ULTIMO_ERRO_PLAY = { quando: 0, resumo: '', tentativas: 0 };
+const ULTIMO_ERRO_PLAY = { quando: 0, resumo: '', tentativas: 0, historico: [] };
 function registrarErroPlay(texto, rotulo = '') {
   ULTIMO_ERRO_PLAY.quando = Date.now();
   ULTIMO_ERRO_PLAY.resumo = resumirErroPlay(texto, rotulo);
   ULTIMO_ERRO_PLAY.tentativas += 1;
+  // Historico curto das tentativas (rotulo:classe) pro #diagnostico:
+  // sem isso so a ultima linha sobrava e nao dava pra saber quais
+  // clientes ja tinham caido no bot-check (real 28/12 23:45).
+  if (rotulo) {
+    const classe = ULTIMO_ERRO_PLAY.resumo.match(/\[([^\]]+)\]/)?.[1] || '?';
+    ULTIMO_ERRO_PLAY.historico = [...ULTIMO_ERRO_PLAY.historico.slice(-11), `${rotulo}:${classe}`];
+  }
+  // yt-dlp avisou que a sessao morreu: marca pra escada parar de
+  // gastar tentativa logada e o status pedir exportacao nova.
+  if (erroCookiesInvalidosPlay(texto)) marcarCookiesMortosPlay(__dirname);
 }
 // Config do yt-dlp do host: cookies.txt do lado do bot (se houver)
 // + provider de PO token/proxy por variável de ambiente. Nada de
@@ -1457,19 +1467,19 @@ async function buscarCandidatosPlay(fonte, comExtras = false) {
   // ex.: "nosso santo bateu") — sem views na busca do download, o
   // clique podia baixar outro video que nao o do card.
   const print = '%(title)s\t%(url)s\t%(duration)s\t%(channel,uploader)s\t%(thumbnail)s\t%(view_count)s';
-  // Busca tambem logada: com cookies validos guardados, a primeira
-  // variante do ytsearch usa os cookies — antes a busca rodava
-  // sempre deslogada e caia no bot-check do IP do host mesmo com
-  // o #cookies feito (real 28/12).
-  const cfgBuscaPlay = String(fonte).startsWith('scsearch') ? null : configYtPlay();
+  // Busca NUNCA com cookies: a busca expandida roda variantes em
+  // PARALELO e cada yt-dlp reescreve o cookies.txt ao sair — varias
+  // copias da mesma sessao escrevendo juntas rotacionam/matam o
+  // login em minutos (real 28/12: contagem 35->39->37 num play).
+  // A busca achava a musica deslogada; quem cai no bot-check e o
+  // download. --no-cookies em tudo porque o wrapper do host injeta
+  // o arquivo em qualquer chamada sem a flag.
   const variantes = String(fonte).startsWith('scsearch')
-    ? [[]]
+    ? [['--no-cookies']]
     : [
-      ...(cfgBuscaPlay?.temCookies ? [['--js-runtimes', 'node', ...cfgBuscaPlay.argsCookies]] : []),
-      ['--js-runtimes', 'node'],
-      ['--js-runtimes', 'node', '--extractor-args', 'youtube:player_client=tv_samsung,visionos,mweb'],
       ['--js-runtimes', 'node', '--no-cookies'],
-      [],
+      ['--js-runtimes', 'node', '--no-cookies', '--extractor-args', 'youtube:player_client=tv_samsung,visionos,mweb'],
+      ['--no-cookies'],
     ];
   let ultimoErro = null;
   for (const extra of variantes) {
@@ -30614,6 +30624,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           `🎵 Músicas na fila: ${filaTotal}`,
           `🎧 Último clique play: ${ULTIMO_CLIQUE_PLAY.quando ? `${new Date(ULTIMO_CLIQUE_PLAY.quando).toLocaleTimeString('pt-BR')} formato=${ULTIMO_CLIQUE_PLAY.formato || '?'} pendente=${ULTIMO_CLIQUE_PLAY.pendente ? 'sim' : 'não'} (${ULTIMO_CLIQUE_PLAY.resultado})` : 'nenhum desde que liguei'} | pendente neste chat: ${(playPendente.get(chatId) || CONFIG.playPendente?.[chatId]) ? 'sim' : 'não'}`,
           `🎧 Último erro play: ${ULTIMO_ERRO_PLAY.quando ? `${new Date(ULTIMO_ERRO_PLAY.quando).toLocaleTimeString('pt-BR')} ${ULTIMO_ERRO_PLAY.resumo}` : 'nenhum desde que liguei'} | cookies: ${textoStatusCookies(statusCookiesPlay(__dirname))} | PO token provider: ${configYtPlay().temPot ? 'sim' : 'não'}`,
+          `🎧 Tentativas play: ${ULTIMO_ERRO_PLAY.historico.length ? ULTIMO_ERRO_PLAY.historico.join(' → ') : 'nenhuma desde que liguei'}`,
           '', '🔍 *Jogos pendentes neste chat:*',
           pendentesDbg,
           '', '⚠️ *Últimos erros:*',
@@ -30966,7 +30977,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         if (plano.tipo === 'lista') {
           try {
             const { stdout: saidaLista } = await execFileAsync('yt-dlp', [
-              '--flat-playlist', '--no-warnings', '--ignore-errors', '--socket-timeout', '8',
+              '--flat-playlist', '--no-warnings', '--ignore-errors', '--socket-timeout', '8', '--no-cookies',
               '--playlist-end', '20', '--print', '%(title)s\t%(url)s', plano.fonte,
             ], { timeout: 60000, maxBuffer: 4 * 1024 * 1024 });
             const itensLista = saidaLista.trim().split('\n').filter(Boolean).map((l) => l.split('\t'))
@@ -31013,7 +31024,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const optsPlayer = { timeout: plano.tipo === 'video' ? 180000 : 105000, env: { ...process.env, TMPDIR: path.join(__dirname, '.tmp') } };
           try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); } catch {}
           try {
-            await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer, '--js-runtimes', 'node', ...configYtPlay().args, plano.fonte], optsPlayer);
+            // Cookies do YouTube so em fonte YouTube e puros (sem POT):
+            // TikTok/Instagram/etc com o cookies.txt so martelava a sessao.
+            const ehYtPlayer = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)/i.test(plano.fonte) || plano.fonte.startsWith('ytsearch');
+            const cfgPlayer = configYtPlay();
+            await execFileAsync('yt-dlp', [...comumPlayer, ...formatoPlayer, '--js-runtimes', 'node',
+              ...(ehYtPlayer && cfgPlayer.temCookies ? cfgPlayer.argsCookies : cfgPlayer.argsSemCookies), plano.fonte], optsPlayer);
           } catch (ePlayer1) {
             // Mesmo fallback do #play quando o YouTube bloqueia o cliente.
             if (/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)/i.test(plano.fonte) || plano.fonte.startsWith('ytsearch')) {
@@ -31334,9 +31350,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const tentativasYt = tentativasDownloadPlay({ tipo: formatoPlay, soundcloud: ehSoundCloud, config: cfgYtPlay });
             let erroYtFinal = null;
             let botChecksYt = 0;
+            let cookiesMortosYt = false;
             for (let iYt = 0; iYt < tentativasYt.length; iYt++) {
               if (prazoPlay - Date.now() < 15000) break;
               const tentativaYt = tentativasYt[iYt];
+              // Sessao morta confirmada no meio da escada: nao gasta
+              // as outras tentativas logadas, vai direto pras sem cookies.
+              if (cookiesMortosYt && tentativaYt.extra.includes('--cookies')) continue;
               try {
                 await rodarYt([...baseArgsYt, ...tentativaYt.formato, ...tentativaYt.extra, ...saida]);
                 erroYtFinal = null;
@@ -31354,6 +31374,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                   } catch (e2) { erroYtFinal = e2; limparTemp(); }
                 }
                 registrarErroPlay(detalheYt, tentativaYt.rotulo);
+                if (erroCookiesInvalidosPlay(detalheYt)) cookiesMortosYt = true;
                 if (erroPermanenteDownloadPlay(detalheYt)) break;
                 // Bot-check falha RÁPIDO (segundos), não queima prazo:
                 // desistir com 2 confirmações parava a escada antes
@@ -31720,7 +31741,9 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           const argsDl = (extra=[]) => ['--no-playlist','--no-warnings','--no-progress','--max-filesize','45M','--match-filter','duration <= 600','-f','bv*[ext=mp4][height<=720]+ba[ext=m4a]/b[ext=mp4][height<=720]/b[height<=720]/b','--merge-output-format','mp4',...extra,'-o',`${base}.%(ext)s`,url];
           const optsDl = { timeout: 240000, maxBuffer: 8 * 1024 * 1024 };
           const inicioDl = Date.now();
-          try { await execFileAsync('yt-dlp', argsDl(['--js-runtimes','node', ...configYtPlay().args]), optsDl); }
+          const cfgDl = configYtPlay();
+          const ehYtDl = /youtube\.com|youtu\.be/i.test(url);
+          try { await execFileAsync('yt-dlp', argsDl(['--js-runtimes','node', ...(ehYtDl && cfgDl.temCookies ? cfgDl.argsCookies : cfgDl.argsSemCookies)]), optsDl); }
           catch (eDl) {
             // Retry com outro cliente so se falhou rapido (bloqueio):
             // apos timeout longo, repetir dobrava a espera pra 8 min.

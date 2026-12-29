@@ -52,3 +52,4 @@ yt-dlp-bin
 .pot-provider-check
 .pot-provider-tmp-*/
 plugins/
+.cookies-mortos.json

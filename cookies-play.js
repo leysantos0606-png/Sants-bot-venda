@@ -85,6 +85,30 @@ export function caminhoCookiesPlay(dir) {
   return path.join(dir, 'cookies.txt');
 }
 
+// Marcador de sessao morta: o yt-dlp avisa "account cookies are no
+// longer valid / rotated" e a partir dai o arquivo so parece valido
+// no formato. Sem marcador, o status dizia "valido" e a escada
+// gastava as tentativas logadas num login morto (real 28/12).
+function caminhoMarcadorMortos(dir) {
+  return path.join(dir, '.cookies-mortos.json');
+}
+
+export function marcarCookiesMortosPlay(dir, { agora = Date.now() } = {}) {
+  try {
+    fs.writeFileSync(caminhoMarcadorMortos(dir), JSON.stringify({ quando: agora }), { mode: 0o600 });
+    return true;
+  } catch { return false; }
+}
+
+function cookiesMortos(dir, mtimeMs) {
+  try {
+    const dados = JSON.parse(fs.readFileSync(caminhoMarcadorMortos(dir), 'utf8'));
+    // Marcador vale pro arquivo que existia quando morreu; arquivo
+    // novo (mtime bem depois do marcador) nao herda a morte.
+    return Number(dados?.quando) >= mtimeMs - 5000;
+  } catch { return false; }
+}
+
 /** Resumo do cookies.txt atual (sem conteúdo): tem, válido, idade, validade. */
 export function statusCookiesPlay(dir, { agora = Date.now() } = {}) {
   const caminho = caminhoCookiesPlay(dir);
@@ -96,6 +120,17 @@ export function statusCookiesPlay(dir, { agora = Date.now() } = {}) {
     validacao = validarCookiesPlay(fs.readFileSync(caminho), { agora });
   } catch {
     return { tem: true, valido: false, motivo: 'não consegui ler', idadeMs: agora - stat.mtimeMs };
+  }
+  if (validacao.ok && cookiesMortos(dir, stat.mtimeMs)) {
+    return {
+      tem: true,
+      valido: false,
+      mortos: true,
+      motivo: 'sessão rotacionada/inválida no YouTube — exporta de novo em janela anônima (youtube.com/robots.txt) e manda #cookies',
+      total: validacao.total || 0,
+      expiraEm: validacao.expiraEm || null,
+      idadeMs: Math.max(0, agora - stat.mtimeMs),
+    };
   }
   return {
     tem: true,
@@ -130,6 +165,7 @@ export function salvarCookiesPlay(dir, entrada, { agora = Date.now() } = {}) {
     throw e;
   }
   try { fs.chmodSync(caminho, 0o600); } catch {}
+  try { fs.unlinkSync(caminhoMarcadorMortos(dir)); } catch {}
   const { textoFiltrado, ...resumo } = validacao;
   return resumo;
 }
@@ -137,8 +173,8 @@ export function salvarCookiesPlay(dir, entrada, { agora = Date.now() } = {}) {
 /** Apaga cookies.txt e a reserva. Retorna se tinha algo. */
 export function apagarCookiesPlay(dir) {
   let tinha = false;
-  for (const nome of ['cookies.txt', 'cookies.txt.bak']) {
-    try { fs.unlinkSync(path.join(dir, nome)); tinha = true; } catch {}
+  for (const nome of ['cookies.txt', 'cookies.txt.bak', '.cookies-mortos.json']) {
+    try { fs.unlinkSync(path.join(dir, nome)); if (nome !== '.cookies-mortos.json') tinha = true; } catch {}
   }
   return tinha;
 }
@@ -155,6 +191,7 @@ export function idadeCookiesTexto(idadeMs) {
 /** Linha curta pro #diagnostico / #cookies status (sem conteúdo). */
 export function textoStatusCookies(status) {
   if (!status?.tem) return 'não';
+  if (status.mortos) return `sim, mas MORTO (${status.motivo || 'sessão rotacionada'})`;
   if (!status.valido) return `sim, mas inválido/vencido (${status.motivo || '?'}) — manda um novo com #cookies`;
   const validade = status.expiraEm
     ? `, vale até ${new Date(status.expiraEm).toLocaleDateString('pt-BR')}`

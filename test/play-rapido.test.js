@@ -10,7 +10,7 @@ import {
   configDownloadPlay, resumirErroPlay, textoErroPlay, classificarErroPlay,
   deveEditarProgressoPlay, textoProgressoPlay, tamanhoEstimadoAudio,
   decisaoAtualizarYtDlp, atualizarYtDlpSeVelho,
-  erroBotCheckPlay, termosBuscaSoundCloud,
+  erroBotCheckPlay, erroCookiesInvalidosPlay, termosBuscaSoundCloud,
   garantirPotProvider, potProviderPronto, caminhosPotProvider,
 } from '../play-rapido.js';
 
@@ -94,7 +94,9 @@ test('escada de download: clientes atuais 2026.12, sem ios/tv mortos', () => {
   const tudo = audio.map((t) => [...t.formato, ...t.extra].join(' ')).join('\n');
   assert.match(tudo, /player_client=tv_samsung,visionos/);
   assert.match(tudo, /player_client=mweb/);
-  assert.match(tudo, /player_client=tv_downgraded,web/);
+  assert.match(tudo, /player_client=web_safari/);
+  assert.match(tudo, /player_client=ios_producer/);
+  assert.equal(audio.every((t) => t.extra.includes('--no-cookies')), true);
   assert.match(tudo, /player_client=android_vr/);
   assert.doesNotMatch(tudo, /player_client=(ios|tv)(,|\s|$)/);
   assert.match(tudo, /--no-cookies/);
@@ -122,10 +124,16 @@ test('config do host: cookies/provider/proxy por ambiente, sem vazar', () => {
   // --cookies que o wrapper do start.sh injeta antes dos args.
   assert.match(cfg.argsSemCookies.join(' '), /--no-cookies/);
   const audio = tentativasDownloadPlay({ config: cfg });
+  // Login puro primeiro (botgate e antes do PO token), sem plugin.
+  assert.equal(audio[0].rotulo, 'audio-padrao-cookies');
   assert.match(audio[0].extra.join(' '), /--cookies \/host\/cookies\.txt/);
-  // Com provider, mweb+PO é a segunda tentativa.
-  assert.equal(audio[1].rotulo, 'audio-mweb-pot');
-  assert.match(audio[1].extra.join(' '), /player_client=mweb/);
+  assert.doesNotMatch(audio[0].extra.join(' '), /youtubepot|plugin-dirs/);
+  // mweb+PO e a terceira tentativa logada (e ultima).
+  assert.equal(audio[2].rotulo, 'audio-mweb-pot');
+  assert.match(audio[2].extra.join(' '), /player_client=mweb/);
+  // No maximo 3 chamadas logadas por play: martelar o cookies.txt
+  // rotaciona/mata a sessao.
+  assert.equal(audio.filter((t) => t.extra.includes('--cookies')).length, 3);
   assert.match(audio.find((t) => t.rotulo === 'audio-padrao-sem-cookies').extra.join(' '), /--no-cookies/);
   for (const rotulo of ['audio-tv-samsung-visionos', 'audio-android-vr']) {
     const tentativa = audio.find((t) => t.rotulo === rotulo);
@@ -136,21 +144,26 @@ test('config do host: cookies/provider/proxy por ambiente, sem vazar', () => {
   // Cookies puros: sem PO token/plugin, pra tentativa de login puro.
   assert.match(cfg.argsCookies.join(' '), /--cookies \/host\/cookies\.txt/);
   assert.doesNotMatch(cfg.argsCookies.join(' '), /youtubepot|plugin-dirs/);
-  // Escada com cookies: web/mweb/tv_downgraded logados ANTES das
-  // tentativas sem cookies (real 28/12: cookies validos e o play
-  // so sobrou SoundCloud DRM/Audius vazio).
   const rotulos = audio.map((t) => t.rotulo);
-  for (const rotulo of ['audio-web-cookies', 'audio-mweb-cookies', 'audio-tv-downgraded-web']) {
-    const tentativa = audio.find((t) => t.rotulo === rotulo);
-    assert.ok(tentativa, rotulo);
-    assert.match(tentativa.extra.join(' '), /--cookies \/host\/cookies\.txt/, rotulo);
-    assert.doesNotMatch(tentativa.extra.join(' '), /youtubepot/, rotulo);
+  for (const rotulo of ['audio-padrao-cookies', 'audio-web-embedded-cookies', 'audio-mweb-pot']) {
     assert.ok(rotulos.indexOf(rotulo) < rotulos.indexOf('audio-padrao-sem-cookies'), rotulo);
   }
-  assert.match(audio.find((t) => t.rotulo === 'audio-web-cookies').extra.join(' '), /player_client=web(\s|$)/);
-  // Sem cookies a escada nao inventa tentativa logada.
+  assert.match(audio.find((t) => t.rotulo === 'audio-web-embedded-cookies').extra.join(' '), /player_client=web_embedded/);
+  // Reservas sem cookies incluem clientes nao tentados antes.
+  for (const rotulo of ['audio-tv-samsung-visionos', 'audio-android-vr', 'audio-web-safari', 'audio-ios-producer', 'audio-mp3-padrao']) {
+    const tentativa = audio.find((t) => t.rotulo === rotulo);
+    assert.ok(tentativa, rotulo);
+    assert.ok(tentativa.extra.includes('--no-cookies'), rotulo);
+    assert.equal(tentativa.extra.includes('--cookies'), false, rotulo);
+  }
+  // Sem cookies a escada nao inventa tentativa logada e toda
+  // tentativa leva --no-cookies (wrapper injeta o arquivo se existir).
   const semCookies = tentativasDownloadPlay({ config: configDownloadPlay({}) });
-  assert.equal(semCookies.some((t) => ['audio-web-cookies', 'audio-mweb-cookies'].includes(t.rotulo)), false);
+  assert.equal(semCookies.some((t) => t.extra.includes('--cookies')), false);
+  assert.equal(semCookies.every((t) => t.extra.includes('--no-cookies')), true);
+  // SoundCloud nunca com cookies do YouTube.
+  const sc = tentativasDownloadPlay({ soundcloud: true, config: cfg });
+  assert.equal(sc.every((t) => t.extra.includes('--no-cookies')), true);
 });
 
 test('resumo de erro: classe certa e nenhum segredo', () => {
@@ -163,6 +176,10 @@ test('resumo de erro: classe certa e nenhum segredo', () => {
   assert.match(resumo, /403/);
   assert.doesNotMatch(resumo, /SEGREDO/);
   assert.equal(classificarErroPlay("Sign in to confirm you're not a bot"), 'bot-check/sign-in (IP ou cookies)');
+  const mortos = "WARNING: [youtube] The provided YouTube account cookies are no longer valid. They have likely been rotated in the browser as a security measure.\nERROR: [youtube] x: Sign in to confirm you're not a bot";
+  assert.equal(erroCookiesInvalidosPlay(mortos), true);
+  assert.equal(classificarErroPlay(mortos), 'cookies inválidos/rotacionados');
+  assert.match(resumirErroPlay(mortos, 'audio-padrao-cookies'), /cookies inválidos\/rotacionados.*no longer valid/);
   assert.equal(classificarErroPlay('Some tv_samsung client https formats have been skipped as they are missing a URL. SABR'), 'SABR sem URL direta');
   assert.doesNotMatch(resumirErroPlay('ERROR: x --cookies /host/cookies.txt --proxy http://u:p@h'), /cookies\.txt|u:p/);
 });
