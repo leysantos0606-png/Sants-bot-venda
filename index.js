@@ -189,6 +189,7 @@ import { detectarPedidoMensagemMae, proximoApelidoMae, semearMemoriaFamilia, PER
 import { extrairAudioCitado, ouvirAudioCitado, montarTextoAudioCitado } from './audio-citado.js';
 import { rpgLigadoGrupo, interpretarRpg, ehComandoRpg, migrarRpgGruposExistentes } from './rpg-grupo.js';
 import { dadosFlamengo, textoFlamengo, pedidoFlamengoNatural } from './flamengo.js';
+import { pedidoFutebolAtual, buscarFutebolAtual, textoFutebolAtual } from './futebol-atual.js';
 import {
   pedidoCantarNatural, gerarCantoSants, podeCantar, marcarCanto,
   gerarBaseMusicalWav, duracaoWavSeg,
@@ -20258,6 +20259,23 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       return true;
     }
     await sock.sendMessage(chatId, { text: textoFla }, { quoted: msg }).catch(() => {});
+    return true;
+  }
+
+  // Futebol atual em geral (qualquer time/seleção/campeonato): técnico,
+  // placar, tabela, transferência e notícia só com manchete conferida na
+  // hora — sem confirmação ela diz que não sabe, nunca chuta nome velho.
+  const pedidoFut = pedidoFutebolAtual(textoUsuario);
+  if (pedidoFut) {
+    let textoFut;
+    try { textoFut = textoFutebolAtual(pedidoFut, await buscarFutebolAtual(pedidoFut), papel); }
+    catch { textoFut = textoFutebolAtual(pedidoFut, [], papel); }
+    if (responderAudio) {
+      try { await enviarVozSants(sock, chatId, msg, textoFut); }
+      catch { await enviarAudioPedirDeNovo(sock, chatId, msg); }
+      return true;
+    }
+    await sock.sendMessage(chatId, { text: textoFut }, { quoted: msg }).catch(() => {});
     return true;
   }
 

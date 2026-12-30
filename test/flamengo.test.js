@@ -43,7 +43,7 @@ test('identidade: Sants flamenguista, Haru corintiano, rivalidade leve', () => {
   const prompt = montarPromptSants({ papel: 'membro' });
   assert.match(prompt, /Seu time favorito é o Flamengo/);
   assert.match(prompt, /time do seu irmão Haru é o Corinthians/);
-  assert.match(prompt, /nunca invente resultado/);
+  assert.match(prompt, /FATO ATUAL DE FUTEBOL/);
 });
 
 test('dados ESPN: ao vivo, próximo, último e tabela', async () => {
