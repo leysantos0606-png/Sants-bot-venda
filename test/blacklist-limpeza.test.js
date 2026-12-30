@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   variantesTelefone, limparPessoaDasListas, ehExcecaoAntifake,
+  lidsNasListas, motivoBlacklist, estaMutado,
+  registrarLiberacao, sinalAddAnteriorALiberacao,
 } from '../blacklist-limpeza.js';
 
 const PN = '5511999990010@s.whatsapp.net';
@@ -88,4 +90,48 @@ test('index.js usa a limpeza completa no unblacklist e no sync do Haru', () => {
   // Não pode voltar o comportamento antigo de só tirar uma entrada.
   assert.doesNotMatch(index, /g\.blacklist = g\.blacklist\.filter\(\(x\) => x !== id\)/);
   assert.doesNotMatch(index, /não está na blacklist deste grupo/);
+});
+
+test('motivoBlacklist: sem lista nenhuma é null (nunca remove), com lista diz qual', () => {
+  const cfg = { blacklist: [LID] };
+  assert.equal(motivoBlacklist(cfg, [], [OUTRO], '5511888880020'), null);
+  assert.equal(motivoBlacklist({ blacklist: [] }, [], [PN], '5511999990010'), null);
+  assert.equal(motivoBlacklist(cfg, [], [LID, PN], '5511999990010'), 'lista negra deste grupo');
+  // Variante sem o 9 na compartilhada também casa, com motivo certo.
+  assert.equal(motivoBlacklist({ blacklist: [] }, ['551199990010'], [PN], '5511999990010'),
+    'lista negra compartilhada com o Haru');
+  assert.equal(estaMutado({ mutes: [PN_SEM9] }, [PN], '5511999990010'), true);
+  assert.equal(estaMutado({ mutes: [] }, [PN], '5511999990010'), false);
+});
+
+test('lidsNasListas acha LID guardado em qualquer lista/grupo', () => {
+  const config = configExemplo();
+  assert.deepEqual(lidsNasListas(config), [LID]);
+});
+
+test('limpeza tira vigia e libera anti-fake em todos os grupos', () => {
+  const config = configExemplo();
+  Object.values(config.grupos)[0].vigiar = { [LID]: 'banir', [OUTRO]: 'mutar' };
+  limparPessoaDasListas(config, { ids: [PN, LID], numero: '5511999990010' });
+  const [g1, g2] = Object.values(config.grupos);
+  assert.deepEqual(g1.vigiar, { [OUTRO]: 'mutar' });
+  assert.ok(g1.antifakeExcecoes.includes('5511999990010'));
+  assert.ok(g2.antifakeExcecoes.includes('5511999990010'));
+});
+
+test('liberação barra sinal antigo de add do Haru, não o novo', () => {
+  const config = {};
+  registrarLiberacao(config, '5511999990010', 1000);
+  assert.equal(sinalAddAnteriorALiberacao(config, '5511999990010', 900), true);
+  assert.equal(sinalAddAnteriorALiberacao(config, '5511999990010', 2000), false);
+  assert.equal(sinalAddAnteriorALiberacao(config, OUTRO, 900), false);
+});
+
+test('index: remoção ao entrar diz o motivo e remove sinal sempre vai', () => {
+  const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  assert.match(index, /motivoBlacklist\(cfg, garantirSyncIrmaos\(\)\.blacklistCompartilhada, jids/);
+  assert.match(index, /textoBanido\(jid, motivo\)/);
+  assert.match(index, /lidsNasListas\(CONFIG\)/);
+  assert.match(index, /tipo === 'blacklist-add' && numeroProtegidoSync\(numero\)/);
+  assert.doesNotMatch(index, /if \(!numero \|\| numeroProtegidoSync\(numero\)\) return false;/);
 });

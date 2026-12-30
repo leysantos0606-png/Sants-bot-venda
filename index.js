@@ -203,6 +203,8 @@ import {
 } from './lista-negra-pendente.js';
 import {
   variantesTelefone, limparPessoaDasListas, ehExcecaoAntifake,
+  lidsNasListas, motivoBlacklist, estaMutado,
+  registrarLiberacao, sinalAddAnteriorALiberacao,
 } from './blacklist-limpeza.js';
 import {
   escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
@@ -16836,9 +16838,16 @@ async function enviarSinalIrmao(sock, tipo, numero, extra = '') {
 }
 async function sincronizarBlacklistLocal(sock, numero, tipo) {
   garantirSyncIrmaos();
-  if (!numero || numeroProtegidoSync(numero)) return false;
+  if (!numero) return false;
+  // Adicionar protegido nunca; REMOVER sempre vai, mesmo se o número
+  // ainda estiver num registro antigo de dono/subdona — senão o sinal
+  // de liberação nunca chega no Haru e ele continua expulsando.
+  if (tipo === 'blacklist-add' && numeroProtegidoSync(numero)) return false;
   if (tipo === 'blacklist-add' && !CONFIG.blacklistCompartilhada.includes(numero)) CONFIG.blacklistCompartilhada.push(numero);
-  if (tipo === 'blacklist-remove') CONFIG.blacklistCompartilhada = CONFIG.blacklistCompartilhada.filter((n) => n !== numero);
+  if (tipo === 'blacklist-remove') {
+    const vars = variantesTelefone(numero);
+    CONFIG.blacklistCompartilhada = CONFIG.blacklistCompartilhada.filter((n) => !vars.has(String(n).replace(/\D/g, '')));
+  }
   CONFIG.syncIrmaos.blacklist[numero] = Date.now();
   salvarConfig();
   return enviarSinalIrmao(sock, tipo, numero);
@@ -16865,7 +16874,8 @@ async function registrarAdvertenciaCompartilhada(sock, grupo, alvo, alt = null, 
 }
 async function definirAdvertenciaCompartilhada(sock, numero, total) {
   garantirSyncIrmaos();
-  if (!numero || numeroProtegidoSync(numero)) return false;
+  if (!numero) return false;
+  if (total > 0 && numeroProtegidoSync(numero)) return false; // zerar sempre vai
   if (total > 0) CONFIG.advertenciasCompartilhadas[numero] = total;
   else delete CONFIG.advertenciasCompartilhadas[numero];
   CONFIG.syncIrmaos.adv[numero] = Date.now();
@@ -16883,6 +16893,10 @@ async function expulsarDeGruposConhecidos(sock, numero) {
       const ids = jidsDoParticipante(part);
       if (ids.some((j) => ehDonoOuSub(j) || ehHerdeiro(j) || ehIrmao(j))) continue;
       await sock.groupParticipantsUpdate(chatId, [jidDoParticipante(part)], 'remove').catch(() => {});
+      await sock.sendMessage(chatId, {
+        text: textoBanido(jidDoParticipante(part), 'lista negra compartilhada com o Haru'),
+        mentions: [jidDoParticipante(part)],
+      }).catch(() => {});
     } catch {}
   }
 }
@@ -16913,7 +16927,11 @@ async function processarSinalIrmao(sock, texto) {
   if (CONFIG.syncIrmaos.ids.includes(id)) return true; // mesmo evento, não duplica
   CONFIG.syncIrmaos.ids.push(id);
   if (CONFIG.syncIrmaos.ids.length > 200) CONFIG.syncIrmaos.ids = CONFIG.syncIrmaos.ids.slice(-200);
-  if (numero && numeroProtegidoSync(numero)) { salvarConfig(); return true; }
+  // Protegido nunca ENTRA na lista; sinal de remoção/zerar advertência
+  // sempre é aplicado, mesmo com registro antigo de dono no número.
+  const ehLiberacao = tipo === 'blacklist-remove' || (tipo === 'adv' && Number(totalBruto || 0) === 0);
+  if (numero && numeroProtegidoSync(numero) && !ehLiberacao) { salvarConfig(); return true; }
+  if (tipo === 'blacklist-add' && sinalAddAnteriorALiberacao(CONFIG, numero, ts)) { salvarConfig(); return true; }
   const categoria = tipo.startsWith('blacklist') ? 'blacklist' : 'adv';
   if (numero && ts && ts < (CONFIG.syncIrmaos[categoria][numero] || 0)) { salvarConfig(); return true; }
   if (numero) CONFIG.syncIrmaos[categoria][numero] = Math.max(ts, Date.now());
@@ -24171,12 +24189,13 @@ async function iniciar() {
         // Mestre/mãe, dono designado e criador do grupo nunca são
         // expulsos por blacklist/anti-fake ao entrar.
         const metaAdd = await metaGrupo(sock, id).catch(() => null);
-        const paraRemover = [];
+        const paraRemover = []; // { jid, motivo }
         const fakesRemovidos = [];
         for (const p of participants) {
           const jids = jidsDoParticipante(p);
           if (aprenderIdsDonoGrupo(cfg, jids)) salvarConfig();
-          const naBlacklist = jids.some((j) => cfg.blacklist.includes(j)) || jids.some((j) => numeroRealSync(j) && (garantirSyncIrmaos().blacklistCompartilhada || []).includes(numeroRealSync(j)));
+          const motivoBl = motivoBlacklist(cfg, garantirSyncIrmaos().blacklistCompartilhada, jids, numeroRealSync(...jids));
+          const naBlacklist = !!motivoBl;
           // Anti-fake: número de fora do Brasil (+55) que entra é expulso.
           // Sem número conhecido (só LID), não expulsa para não errar.
           const telefoneFake = jidTelefoneDoParticipante(p);
@@ -24190,17 +24209,20 @@ async function iniciar() {
             && !(await ehImuneGrupo(sock, id, jids, metaAdd))) {
             const jid = jidDoParticipante(p);
             if (jid) {
-              paraRemover.push(jid);
+              paraRemover.push({ jid, motivo: motivoBl || 'número fake/estrangeiro (anti-fake)' });
               if (ehFake && !naBlacklist) fakesRemovidos.push(jid);
             }
           }
         }
         if (paraRemover.length > 0) {
-          await sock.groupParticipantsUpdate(id, paraRemover, 'remove').catch(() => {});
-          for (const jidFake of fakesRemovidos) { if (!cfg.blacklist.includes(jidFake)) { cfg.blacklist.push(jidFake); salvarConfig(); await sincronizarBlacklistLocal(sock, numeroRealSync(jidFake), 'blacklist-add').catch(() => {}); }
+          await sock.groupParticipantsUpdate(id, paraRemover.map((r) => r.jid), 'remove').catch(() => {});
+          for (const jidFake of fakesRemovidos) { if (!cfg.blacklist.includes(jidFake)) { cfg.blacklist.push(jidFake); salvarConfig(); await sincronizarBlacklistLocal(sock, numeroRealSync(jidFake), 'blacklist-add').catch(() => {}); } }
+          // Remoção automática SEMPRE diz o motivo no grupo — expulsar
+          // em silêncio fazia parecer remoção sem estar em lista nenhuma.
+          for (const { jid, motivo } of paraRemover) {
             await sock.sendMessage(id, {
-              text: textoBanido(jidFake, 'número fake/estrangeiro (anti-fake)'),
-              mentions: [jidFake],
+              text: textoBanido(jid, motivo),
+              mentions: [jid],
             }).catch(() => {});
           }
         }
@@ -27059,9 +27081,23 @@ async function iniciar() {
             return;
           }
         }
-        // Mute / blacklist: a mensagem é apagada (o bot precisa ser admin).
-        if (cfgGrupo.mutes.includes(remetente) || cfgGrupo.blacklist.includes(remetente) || (numeroRealSync(remetenteAlt, remetente) && (garantirSyncIrmaos().blacklistCompartilhada || []).includes(numeroRealSync(remetenteAlt, remetente)))) {
+        // Mute / blacklist: casa LID, telefone e variantes. Quem está
+        // na lista negra e manda mensagem é expulso dizendo o motivo;
+        // quem não está em lista nenhuma nunca cai aqui.
+        const motivoBlMsg = motivoBlacklist(cfgGrupo, garantirSyncIrmaos().blacklistCompartilhada,
+          [remetente, remetenteAlt], numeroRealSync(remetenteAlt, remetente));
+        if (estaMutado(cfgGrupo, [remetente, remetenteAlt], numeroRealSync(remetenteAlt, remetente)) || motivoBlMsg) {
           await apagarAtual();
+          if (motivoBlMsg && !cfgGrupo.mutes.includes(remetente)) {
+            const participantesBl = await participantesDoGrupo(sock, chatId).catch(() => []);
+            if (!ehAdmin(participantesBl, remetente)) {
+              try {
+                await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
+                await avisar(textoBanido(remetente, motivoBlMsg));
+              } catch {}
+              return;
+            }
+          }
           // Mute do "tá chato, pode banir": continuar mandando mensagem
           // (5 em 5 minutos) vira ban de verdade. Dono/subdona e herdeiro
           // nem entram aqui (bloco acima); admin é imune ao ban.
@@ -38690,7 +38726,20 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             }
             const numero = numeroRealSync(pn, id);
             const ids = [id, pn, lid].filter(Boolean);
+            // Entrada guardada como LID em qualquer grupo: resolve
+            // LID -> número e, se for a pessoa, entra na limpeza.
+            // Sem isso o #unblacklist por telefone respondia que
+            // liberou, mas o LID continuava na lista expulsando.
+            if (numero) {
+              const vars = variantesTelefone(numero);
+              for (const lidGuardado of lidsNasListas(CONFIG)) {
+                if (ids.includes(lidGuardado)) continue;
+                const pnLid = await pnDeJid(sock, lidGuardado).catch(() => null);
+                if (pnLid && vars.has(pnLid.split('@')[0].replace(/\D/g, ''))) ids.push(lidGuardado);
+              }
+            }
             const limpou = limparPessoaDasListas(CONFIG, { ids, numero });
+            registrarLiberacao(CONFIG, numero);
             // Neste grupo ela vira exceção do anti-fake: número
             // estrangeiro liberado pelo admin não é expulso ao entrar.
             if (!Array.isArray(g.antifakeExcecoes)) g.antifakeExcecoes = [];
@@ -38705,7 +38754,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             const avisoSemNumero = !numero
               ? `\n⚠️ Não consegui resolver o telefone desse LID, então a lista compartilhada com o Haru pode ainda ter o número dela. Se continuar expulsando, usa ${PREFIXO}unblacklist <telefone dela>.`
               : '';
-            await responder(`✅ @${rotulo} saiu da blacklist de vez: tirei de todos os grupos e da lista compartilhada com o Haru (${limpou.blacklist + limpou.compartilhada} entrada(s)), zerei as advertências e liberei no anti-fake deste grupo. Pode entrar que eu não expulso. 👻${avisoSemNumero}`, { mentions: [pn || id] });
+            await responder(`✅ @${rotulo} saiu da blacklist de vez: tirei de todos os grupos e da lista compartilhada com o Haru (${limpou.blacklist + limpou.compartilhada} entrada(s)), zerei as advertências, tirei mute/vigia e liberei no anti-fake de todos os grupos. Pode entrar que eu não expulso. 👻${avisoSemNumero}`, { mentions: [pn || id] });
           };
           // @pessoa marcada ou mensagem citada: limpa mesmo se ela não
           // estiver na blacklist deste grupo (pode estar só na

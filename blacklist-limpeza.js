@@ -86,6 +86,21 @@ export function limparPessoaDasListas(config, { ids = [], numero = '' } = {}) {
         if (entradaDaPessoa(chave, idsLimpos, variantes)) delete grupo.muteChato[chave];
       }
     }
+    // Vigia ("fica de olho, se xingar bane") também é fonte de remoção
+    // automática: liberado da blacklist não continua vigiado.
+    if (grupo.vigiar && typeof grupo.vigiar === 'object') {
+      for (const chave of Object.keys(grupo.vigiar)) {
+        if (entradaDaPessoa(chave, idsLimpos, variantes)) delete grupo.vigiar[chave];
+      }
+    }
+    // Exceção do anti-fake em TODOS os grupos, não só onde o comando
+    // foi dado: liberado aqui não é expulso como fake em outro grupo.
+    if (numero || idsLimpos.length) {
+      if (!Array.isArray(grupo.antifakeExcecoes)) grupo.antifakeExcecoes = [];
+      for (const excecao of [numero, ...idsLimpos].filter(Boolean)) {
+        if (!grupo.antifakeExcecoes.includes(excecao)) grupo.antifakeExcecoes.push(excecao);
+      }
+    }
   }
   return contagem;
 }
@@ -99,4 +114,65 @@ export function ehExcecaoAntifake(cfgGrupo, ids = [], numero = '') {
   return excecoes.some((e) => ids.includes(e)
     || variantes.has(String(e).replace(/\D/g, ''))
     || (String(e).endsWith('@s.whatsapp.net') && variantes.has(digitosDe(e))));
+}
+
+// Entradas em LID guardadas nas listas de todos os grupos. O
+// #unblacklist por telefone precisa resolver cada uma (LID -> número)
+// e incluir na limpeza as que forem da pessoa: entrada em LID sem
+// resolver era o que continuava expulsando ao entrar, mesmo com o
+// comando respondendo que liberou.
+export function lidsNasListas(config) {
+  const lids = new Set();
+  const coletar = (lista) => {
+    for (const e of lista || []) if (String(e).endsWith('@lid')) lids.add(String(e));
+  };
+  const coletarChaves = (obj) => {
+    for (const chave of Object.keys(obj || {})) if (chave.endsWith('@lid')) lids.add(chave);
+  };
+  for (const grupo of Object.values(config?.grupos || {})) {
+    if (!grupo || typeof grupo !== 'object') continue;
+    coletar(grupo.blacklist);
+    coletar(grupo.mutes);
+    coletarChaves(grupo.advertencias);
+    coletarChaves(grupo.muteChato);
+    coletarChaves(grupo.vigiar);
+  }
+  return [...lids];
+}
+
+// Por que essa pessoa seria removida automaticamente? null = não está
+// em lista nenhuma, então NUNCA pode ser removida. Casa LID, telefone
+// e variantes (com/sem 9, com/sem DDI) — a checagem antiga era JID
+// exato e a expulsão ao entrar não dizia o motivo.
+export function motivoBlacklist(cfgGrupo, compartilhada, ids = [], numero = '') {
+  const variantes = variantesTelefone(numero);
+  const idsLimpos = [...new Set(ids.filter(Boolean).map(String))];
+  if ((cfgGrupo?.blacklist || []).some((e) => entradaDaPessoa(e, idsLimpos, variantes))) {
+    return 'lista negra deste grupo';
+  }
+  if ((compartilhada || []).some((n) => variantes.has(String(n).replace(/\D/g, '')))) {
+    return 'lista negra compartilhada com o Haru';
+  }
+  return null;
+}
+
+export function estaMutado(cfgGrupo, ids = [], numero = '') {
+  const variantes = variantesTelefone(numero);
+  const idsLimpos = [...new Set(ids.filter(Boolean).map(String))];
+  return (cfgGrupo?.mutes || []).some((e) => entradaDaPessoa(e, idsLimpos, variantes));
+}
+
+// Registro de liberação: sinal antigo de blacklist-add do Haru
+// (gerado antes do #unblacklist) não recoloca a pessoa na lista.
+export function registrarLiberacao(config, numero, agora = Date.now()) {
+  if (!config || !numero) return;
+  if (!config.liberadosBlacklist || typeof config.liberadosBlacklist !== 'object') {
+    config.liberadosBlacklist = {};
+  }
+  config.liberadosBlacklist[String(numero).replace(/\D/g, '')] = agora;
+}
+
+export function sinalAddAnteriorALiberacao(config, numero, ts) {
+  const liberadoEm = Number(config?.liberadosBlacklist?.[String(numero || '').replace(/\D/g, '')] || 0);
+  return liberadoEm > 0 && Number(ts || 0) > 0 && Number(ts) <= liberadoEm;
 }
