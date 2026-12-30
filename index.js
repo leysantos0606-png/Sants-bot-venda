@@ -123,6 +123,7 @@ import {
   transcreverAudioIA, analisarMidiaIA,
   gerarAudioSants, gerarAudioReservaGratis,
   sotaquePedidoSants,
+  corrigirNegacaoInvisivel, assuntoInvisivel,
 } from './ia.js';
 import {
   adicionarDiasAluguel,
@@ -20582,6 +20583,8 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
     if (med && agora - med.quando < 10 * 60 * 1000) {
       resposta.texto = corrigirRespostaMedidor(resposta.texto, med);
     }
+    resposta.texto = corrigirNegacaoInvisivel(resposta.texto, papel, 'mãe',
+      assuntoInvisivel(textoUsuario) || assuntoInvisivel(textoCitadaCtx));
     // Tchau pode ter chegado durante a geração da IA: não envia atrasado.
     if (papel === 'irmao' && !conversaIrmaoAtiva(chatId, geracaoIrmao)) return false;
     const querAudio = responderAudio || /manda (um )?áudio|fala em áudio|responde em áudio|quero ouvir sua voz/i.test(textoUsuario);

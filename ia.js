@@ -373,11 +373,14 @@ function normalizarTextoIA(texto) {
   return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 export function perguntaVerInvisivel(texto) {
-  const t = normalizarTextoIA(texto);
-  if (!/(invisivel|antifantasma|antitrava|antipay|mensagem fantasma)/.test(t)) return false;
-  return /\b(sabe|consegue|pode|da pra|vc|voce|tu)\b[^.!?]*\b(ver|enxergar|enxerga|ve|detectar|detecta|ler|le|pegar|pega)\b/.test(t)
-    || /\b(ver|enxergar|detectar|ler)\b[^.!?]*\b(invisivel|mensagem fantasma)\b/.test(t)
-    || /\b(antifantasma|antitrava|antipay)\b[^.!?]*\b(funciona|pega|detecta|serve)\b/.test(t);
+  const t = normalizarTextoIA(texto).replace(/\[mensagem citada:[^\]]*\]/g, ' ');
+  // Por trecho: o termo invisivel e o verbo de enxergar tem que estar
+  // no mesmo trecho — citada antiga sobre invisivel + pergunta nova
+  // de outro assunto nao vira afirmacao fora de hora.
+  return t.split(/[.!?\n\]]+/).some((trecho) =>
+    /(invisivel|antifantasma|antitrava|antipay|mensagem fantasma|texto escondido)/.test(trecho)
+    && (/\b(ver|ve|vejo|enxergar|enxerga|enxergo|detectar|detecta|detectou|ler|le|leio|pegar|pega|perceber|percebe|notar|nota|sabe|consegue|pode|da pra)\b/.test(trecho)
+      || /\b(antifantasma|antitrava|antipay)\b[^.!?]*\b(funciona|pega|detecta|serve|ta ligado|ligado)\b/.test(trecho)));
 }
 function respostaEnxergaInvisivel(papel, apelidoMae, semente = '') {
   const vocativo = papel === 'dono' ? ', mestre' : papel === 'subdona' ? `, ${apelidoMae || 'mãe'}` : '';
@@ -389,7 +392,7 @@ function respostaEnxergaInvisivel(papel, apelidoMae, semente = '') {
   let h = 0; for (const c of String(semente)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return variantes[h % variantes.length];
 }
-const NEGACAO_INVISIVEL = /(nao (?:sei|consigo|enxergo|vejo|detect\w*|leio|pego|tenho)|n[aã]o (?:sei|consigo|enxergo|vejo|detect\w*|leio|pego|tenho)|falh\w* (?:bem )?(?:nessa|nisso|na parte)|superpoder\w*[^.!?]*falh|milagre de enxergar|se eu falar que sei[^.!?]*mentindo|querendo demais|impossivel (?:ver|enxergar|detectar)|nao da pra (?:ver|enxergar|detectar)|não dá pra (?:ver|enxergar|detectar))/i;
+const NEGACAO_INVISIVEL = /(nao (?:sei|consigo|enxergo|vejo|detect\w*|leio|pego|tenho|percebo|noto|alcan\w*)|n[aã]o (?:sei|consigo|enxergo|vejo|detect\w*|leio|pego|tenho|percebo|noto|alcan\w*)|falh\w* (?:bem )?(?:nessa|nisso|na parte)|superpoder\w*[^.!?]*falh|milagre de enxergar|se eu falar que sei[^.!?]*mentindo|querendo demais|impossivel (?:ver|enxergar|detectar)|nao da pra (?:ver|enxergar|detectar)|não dá pra (?:ver|enxergar|detectar)|continua invisivel pra mim|pra mim (?:e|continua|segue) invisivel|nao tenho (?:esse|esse tipo de) (?:poder|dom)|passa batido|nao percebo|não percebo)/i;
 export function assuntoInvisivel(texto) {
   return /(invisivel|antifantasma|antitrava|antipay|mensagem fantasma|texto escondido)/.test(normalizarTextoIA(texto));
 }
@@ -632,7 +635,8 @@ export async function responderComIA({
         assuntoAssedioMenor: assuntoAssedioMenor(mensagemAtual || entrada),
         ordemCastigoFamilia: ordemCastigoFamilia(mensagemAtual || entrada),
         assuntoMiku: assuntoMiku(mensagemAtual || entrada),
-        assuntoInvisivel: assuntoInvisivel(mensagemAtual || entrada),
+        assuntoInvisivel: assuntoInvisivel(mensagemAtual) || assuntoInvisivel(entrada)
+          || historicoLimpo.slice(-4).some((m) => assuntoInvisivel(m.content)),
       });
       if (limpo) return { texto: limpo, provedor, sotaque };
       ultimoErro = new Error(`${provedor} devolveu resposta vazia`);
@@ -671,7 +675,7 @@ export async function analisarMidiaIA(buffer, mimetype = 'image/jpeg', pergunta 
     if (!resposta.ok) { ultimoErro = await erroDoProvedor('Gemini', resposta); continue; }
     const dados = await resposta.json();
     const texto = (dados?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('').trim();
-    if (texto) return corrigirNegacaoMiku(texto);
+    if (texto) return corrigirNegacaoInvisivel(corrigirNegacaoMiku(texto), 'membro', 'mãe', assuntoInvisivel(pergunta));
   }
   throw ultimoErro || new Error('Gemini não analisou a mídia');
 }
