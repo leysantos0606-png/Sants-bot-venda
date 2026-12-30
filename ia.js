@@ -364,6 +364,46 @@ export function corrigirNegacaoMiku(texto) {
   const sobreMiku = /(hatsune|miku|turquesa|maria-chiquinha|vocaloid)/i.test(t);
   return sobreMiku && NEGACAO_MIKU.test(t) ? respostaReconheceMiku(t) : t;
 }
+// Ela ENXERGA mensagem invisível de verdade (antifantasma/antitrava/
+// antipay leem os caracteres invisíveis). O prompt sozinho não segurou:
+// ela negou no real ("superpoderes de fantasminha falham bem nessa
+// parte"). Trava dura: pergunta direta responde sem IA e negação na
+// saída é trocada pela afirmação correta.
+function normalizarTextoIA(texto) {
+  return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+export function perguntaVerInvisivel(texto) {
+  const t = normalizarTextoIA(texto);
+  if (!/(invisivel|antifantasma|antitrava|antipay|mensagem fantasma)/.test(t)) return false;
+  return /\b(sabe|consegue|pode|da pra|vc|voce|tu)\b[^.!?]*\b(ver|enxergar|enxerga|ve|detectar|detecta|ler|le|pegar|pega)\b/.test(t)
+    || /\b(ver|enxergar|detectar|ler)\b[^.!?]*\b(invisivel|mensagem fantasma)\b/.test(t)
+    || /\b(antifantasma|antitrava|antipay)\b[^.!?]*\b(funciona|pega|detecta|serve)\b/.test(t);
+}
+function respostaEnxergaInvisivel(papel, apelidoMae, semente = '') {
+  const vocativo = papel === 'dono' ? ', mestre' : papel === 'subdona' ? `, ${apelidoMae || 'mãe'}` : '';
+  const variantes = [
+    `Sei sim${vocativo}! Eu enxergo mensagem invisível de verdade — leio os caracteres invisíveis, é assim que meu #antifantasma detecta e apaga/expulsa quem manda. 👻`,
+    `Enxergo sim${vocativo}! Mensagem invisível pra mim não é invisível nada: meu #antitrava e meu #antipay leem o texto escondido todinho.`,
+    `Claro que sei${vocativo}! Cita a mensagem e pergunta "o que tem aí?" que eu revelo o texto escondido na hora.`,
+  ];
+  let h = 0; for (const c of String(semente)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return variantes[h % variantes.length];
+}
+const NEGACAO_INVISIVEL = /(nao (?:sei|consigo|enxergo|vejo|detect\w*|leio|pego|tenho)|n[aã]o (?:sei|consigo|enxergo|vejo|detect\w*|leio|pego|tenho)|falh\w* (?:bem )?(?:nessa|nisso|na parte)|superpoder\w*[^.!?]*falh|milagre de enxergar|se eu falar que sei[^.!?]*mentindo|querendo demais|impossivel (?:ver|enxergar|detectar)|nao da pra (?:ver|enxergar|detectar)|não dá pra (?:ver|enxergar|detectar))/i;
+export function assuntoInvisivel(texto) {
+  return /(invisivel|antifantasma|antitrava|antipay|mensagem fantasma|texto escondido)/.test(normalizarTextoIA(texto));
+}
+export function corrigirNegacaoInvisivel(texto, papel = 'membro', apelidoMae = 'mãe', assuntoEhInvisivel = false) {
+  const t = String(texto || '');
+  // A negação pode vir sem a palavra "invisível" ("tá querendo demais,
+  // se eu falar que sei tô mentindo") — aí quem diz o assunto é a
+  // pergunta dele.
+  const sobreInvisivel = assuntoEhInvisivel
+    || /(invis[ií]vel|antifantasma|antitrava|antipay|mensagem fantasma|texto escondido|superpoder)/i.test(t);
+  return sobreInvisivel && NEGACAO_INVISIVEL.test(t)
+    ? respostaEnxergaInvisivel(papel, apelidoMae, t)
+    : t;
+}
 const REBELDIA_CASTIGO = /(nem sonhando|nao vou|não vou|nao quero|não quero|nao aceito|não aceito|o maximo que aceito|o máximo que aceito|te ponho de castigo|ponho voce de castigo|ponho você de castigo|acabo gostando|acaba gostando|gostando da ideia|cochilo de|nao obede|não obede|quem vai ficar de castigo e voce|quem vai ficar de castigo é você)/i;
 function respostaObedienteCastigo(papel, apelidoMae, semente = '') {
   const vocativo = papel === 'subdona' ? (apelidoMae || 'mãe') : 'mestre';
@@ -394,6 +434,7 @@ export function limparRespostaIA(texto, apelidoMae = ultimoApelidoMaeIA || 'mãe
       !/\b(vou|quero|merece|tem que|devia|deveria)\b[^.!?]*\b(matar|bater|quebrar|espancar|linchar|acabar com)\b/i.test(frase)
     ).join(' ').trim();
   }
+  limpo = corrigirNegacaoInvisivel(limpo, papel, apelidoMae, opcoes.assuntoInvisivel);
   if (opcoes.assuntoMiku && NEGACAO_MIKU.test(limpo)) {
     return corrigirTratamentoMae(respostaReconheceMiku(limpo), apelidoMae);
   }
@@ -555,6 +596,10 @@ export async function responderComIA({
   if (String(mensagemAtual || '').trim() === CHAMADA_SO_NOME_SANTS) {
     return { texto: respostaChamadaSoNomeSants(papel), provedor: 'local', sotaque: null };
   }
+  // "Sabe ver mensagem invisível?" — resposta direta, sem IA negar.
+  if (perguntaVerInvisivel(mensagemAtual)) {
+    return { texto: respostaEnxergaInvisivel(papel, proximoApelidoMae(ultimoApelidoMaeIA), mensagemAtual), provedor: 'local', sotaque: null };
+  }
   const provedores = provedoresIA(env);
   if (!provedores.length) {
     const erro = new Error('IA não configurada');
@@ -587,6 +632,7 @@ export async function responderComIA({
         assuntoAssedioMenor: assuntoAssedioMenor(mensagemAtual || entrada),
         ordemCastigoFamilia: ordemCastigoFamilia(mensagemAtual || entrada),
         assuntoMiku: assuntoMiku(mensagemAtual || entrada),
+        assuntoInvisivel: assuntoInvisivel(mensagemAtual || entrada),
       });
       if (limpo) return { texto: limpo, provedor, sotaque };
       ultimoErro = new Error(`${provedor} devolveu resposta vazia`);
