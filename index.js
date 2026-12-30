@@ -206,6 +206,7 @@ import {
   lidsNasListas, motivoBlacklist, estaMutado,
   registrarLiberacao, sinalAddAnteriorALiberacao,
 } from './blacklist-limpeza.js';
+import { acaoAntiMidia, removerComMotivo } from './remocao-motivo.js';
 import {
   escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
   pedidoFigurinhaSants, salvarFigurinhaSants, sortearFigurinhaSants,
@@ -16892,11 +16893,13 @@ async function expulsarDeGruposConhecidos(sock, numero) {
       if (!part || part.admin) continue; // admin/dono/subdona/herdeiro/irmão não sai por sync
       const ids = jidsDoParticipante(part);
       if (ids.some((j) => ehDonoOuSub(j) || ehHerdeiro(j) || ehIrmao(j))) continue;
-      await sock.groupParticipantsUpdate(chatId, [jidDoParticipante(part)], 'remove').catch(() => {});
-      await sock.sendMessage(chatId, {
-        text: textoBanido(jidDoParticipante(part), 'lista negra compartilhada com o Haru'),
-        mentions: [jidDoParticipante(part)],
-      }).catch(() => {});
+      await removerComMotivo({
+        avisarMotivo: () => sock.sendMessage(chatId, {
+          text: textoBanido(jidDoParticipante(part), 'lista negra compartilhada com o Haru'),
+          mentions: [jidDoParticipante(part)],
+        }).catch(() => {}),
+        remover: () => sock.groupParticipantsUpdate(chatId, [jidDoParticipante(part)], 'remove').catch(() => {}),
+      });
     } catch {}
   }
 }
@@ -17011,15 +17014,17 @@ async function processarAlertaIrmao(sock, chatId, texto, msg) {
   const decisao = decidirAlertaIrmao(motivo);
   if (decisao === 'ban') {
     try {
-      await sock.groupParticipantsUpdate(chatId, [alvo], 'remove');
+      await removerComMotivo({
+        avisarMotivo: () => sock.sendMessage(chatId, {
+          text: `🚫 @${numero} vai ser expulso e entrar na lista negra: ${motivo}. Meu irmão viu, eu decidi. 👻🏮`,
+          mentions: [alvo],
+        }).catch(() => {}),
+        remover: () => sock.groupParticipantsUpdate(chatId, [alvo], 'remove'),
+      });
       grupo.blacklist = grupo.blacklist || [];
       if (!grupo.blacklist.includes(alvo)) grupo.blacklist.push(alvo);
       salvarConfig();
       await sincronizarBlacklistLocal(sock, numero, 'blacklist-add').catch(() => {});
-      await sock.sendMessage(chatId, {
-        text: `🚫 @${numero} expulso e na lista negra: ${motivo}. Meu irmão viu, eu decidi. 👻🏮`,
-        mentions: [alvo],
-      }).catch(() => {});
     } catch {
       grupo.mutes = grupo.mutes || [];
       if (!grupo.mutes.includes(alvo)) grupo.mutes.push(alvo);
@@ -17045,16 +17050,18 @@ async function processarAlertaIrmao(sock, chatId, texto, msg) {
   salvarConfig();
   if (totalAdv >= 3) {
     try {
-      await sock.groupParticipantsUpdate(chatId, [alvo], 'remove');
+      await removerComMotivo({
+        avisarMotivo: () => sock.sendMessage(chatId, {
+          text: `🚫 @${numero} juntou 3 advertências e vai ser expulso: ${motivo}. 👻🏮`,
+          mentions: [alvo],
+        }).catch(() => {}),
+        remover: () => sock.groupParticipantsUpdate(chatId, [alvo], 'remove'),
+      });
       grupo.blacklist = grupo.blacklist || [];
       if (!grupo.blacklist.includes(alvo)) grupo.blacklist.push(alvo);
       await sincronizarBlacklistLocal(sock, numero, 'blacklist-add').catch(() => {});
       delete grupo.advertencias[alvo];
       salvarConfig();
-      await sock.sendMessage(chatId, {
-        text: `🚫 @${numero} juntou 3 advertências e foi expulso: ${motivo}. 👻🏮`,
-        mentions: [alvo],
-      }).catch(() => {});
       return true;
     } catch {}
   }
@@ -24215,16 +24222,20 @@ async function iniciar() {
           }
         }
         if (paraRemover.length > 0) {
-          await sock.groupParticipantsUpdate(id, paraRemover.map((r) => r.jid), 'remove').catch(() => {});
+          // Motivo ANTES de remover: quem foi removido não vê mensagem
+          // enviada depois — parecia remoção sem motivo nenhum.
+          await removerComMotivo({
+            avisarMotivo: async () => {
+              for (const { jid, motivo } of paraRemover) {
+                await sock.sendMessage(id, {
+                  text: textoBanido(jid, motivo),
+                  mentions: [jid],
+                }).catch(() => {});
+              }
+            },
+            remover: () => sock.groupParticipantsUpdate(id, paraRemover.map((r) => r.jid), 'remove').catch(() => {}),
+          });
           for (const jidFake of fakesRemovidos) { if (!cfg.blacklist.includes(jidFake)) { cfg.blacklist.push(jidFake); salvarConfig(); await sincronizarBlacklistLocal(sock, numeroRealSync(jidFake), 'blacklist-add').catch(() => {}); } }
-          // Remoção automática SEMPRE diz o motivo no grupo — expulsar
-          // em silêncio fazia parecer remoção sem estar em lista nenhuma.
-          for (const { jid, motivo } of paraRemover) {
-            await sock.sendMessage(id, {
-              text: textoBanido(jid, motivo),
-              mentions: [jid],
-            }).catch(() => {});
-          }
         }
         // Saudação especial quando o dono ou uma subdona entra no grupo.
         const protegidos = new Set();
@@ -26896,8 +26907,10 @@ async function iniciar() {
             return false;
           }
           try {
-            await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-            await avisar(textoBanido(remetente, motivo));
+            await removerComMotivo({
+              avisarMotivo: () => avisar(textoBanido(remetente, motivo)),
+              remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+            });
             await blacklistAutomaticaProtecao(motivo);
             return true;
           } catch {
@@ -26920,8 +26933,10 @@ async function iniciar() {
             await apagarAtual();
             if (acaoVig === 'banir') {
               try {
-                await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                await avisar(`👻🏮 Eu tava de olho! @${remetente.split('@')[0]} xingou, então a lanterninha apagou pra ele: banido, como mandaram!`);
+                await removerComMotivo({
+                  avisarMotivo: () => avisar(`👻🏮 Eu tava de olho! @${remetente.split('@')[0]} xingou, então a lanterninha apagou pra ele: banido, como mandaram!`),
+                  remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+                });
               } catch {
                 if (!cfgGrupo.mutes.includes(remetente)) cfgGrupo.mutes.push(remetente);
                 salvarConfig();
@@ -26973,7 +26988,13 @@ async function iniciar() {
             const participantesMidia = await participantesDoGrupo(sock, chatId).catch(() => []);
             if (!ehAdmin(participantesMidia, remetente)) {
               await apagarAtual();
-              await expulsarPorProtecao(antiMidia[2], `🚫 @${remetente.split('@')[0]} esse tipo de mídia não é permitido aqui.`);
+              if (acaoAntiMidia(antiMidia[0]) === 'apagar-e-avisar') {
+                // Áudio normal nunca expulsa nem entra na lista negra:
+                // anti-áudio só apaga e avisa (uso normal, ex. #play).
+                await avisar(`🎧 @${remetente.split('@')[0]} áudio não é permitido aqui, apaguei — mas você fica no grupo, sem expulsão.`);
+              } else {
+                await expulsarPorProtecao(antiMidia[2], `🚫 @${remetente.split('@')[0]} esse tipo de mídia não é permitido aqui.`);
+              }
               return;
             }
           }
@@ -27031,8 +27052,10 @@ async function iniciar() {
                 delete cfgGrupo.advertencias[remetente];
                 salvarConfig();
                 try {
-                  await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                  await avisar(`${textoBanido(remetente, '3 advertências (xingou a Sants)')} ${fraseXing('ban')}`);
+                  await removerComMotivo({
+                    avisarMotivo: () => avisar(`${textoBanido(remetente, '3 advertências (xingou a Sants)')} ${fraseXing('ban')}`),
+                    remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+                  });
                   await blacklistAutomaticaProtecao('3 advertências (xingou a Sants)');
                 } catch {
                   if (!cfgGrupo.mutes.includes(remetente)) cfgGrupo.mutes.push(remetente);
@@ -27046,8 +27069,10 @@ async function iniciar() {
             }
           }
         }
-        // Anti-spam: 5 mensagens em 8 segundos = flood.
-        if (cfgGrupo.antispam) {
+        // Anti-spam: 5 mensagens em 8 segundos = flood. Comando
+        // (#play) e áudio/mídia sem texto não contam: uso normal
+        // nunca vira advertência/ban por flood.
+        if (cfgGrupo.antispam && texto && !interpretado) {
           const chaveSpam = `${chatId}:${remetente}`;
           const agoraSpam = Date.now();
           const recentes = (historicoSpam.get(chaveSpam) || []).filter((t) => agoraSpam - t < 8000);
@@ -27067,8 +27092,10 @@ async function iniciar() {
                   delete cfgGrupo.advertencias[remetente];
                   salvarConfig();
                   try {
-                    await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                    await avisar(textoBanido(remetente, '3 advertências (spam)'));
+                    await removerComMotivo({
+                      avisarMotivo: () => avisar(textoBanido(remetente, '3 advertências (spam)')),
+                      remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+                    });
                     await blacklistAutomaticaProtecao('3 advertências (spam)');
                   } catch {
                     await avisar(`🚫 @${remetente.split('@')[0]} para de floodar o grupo!`);
@@ -27092,8 +27119,10 @@ async function iniciar() {
             const participantesBl = await participantesDoGrupo(sock, chatId).catch(() => []);
             if (!ehAdmin(participantesBl, remetente)) {
               try {
-                await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                await avisar(textoBanido(remetente, motivoBlMsg));
+                await removerComMotivo({
+                  avisarMotivo: () => avisar(textoBanido(remetente, motivoBlMsg)),
+                  remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+                });
               } catch {}
               return;
             }
@@ -27115,8 +27144,10 @@ async function iniciar() {
               const participantesChato = await participantesDoGrupo(sock, chatId).catch(() => []);
               if (!ehAdmin(participantesChato, remetente)) {
                 try {
-                  await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                  await avisar(`👻🏮 Eu avisei! @${remetente.split('@')[0]} foi mutado pra se acalmar, continuou mandando mensagem e a lanterninha apagou pra ele: banido!`);
+                  await removerComMotivo({
+                    avisarMotivo: () => avisar(`👻🏮 Eu avisei! @${remetente.split('@')[0]} foi mutado pra se acalmar, continuou mandando mensagem e a lanterninha apagou pra ele: banido!`),
+                    remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+                  });
                   await blacklistAutomaticaProtecao('continuou mandando mensagem depois do mute');
                 } catch {
                   // Sem conseguir expulsar, volta pro mute e tenta de novo
@@ -27155,8 +27186,10 @@ async function iniciar() {
               // mensagem continua apagada e fica só o aviso.
               await apagarAtual(); {
                 try {
-                  await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                  await avisar(textoBanido(remetente, 'mandou link no grupo'));
+                  await removerComMotivo({
+                    avisarMotivo: () => avisar(textoBanido(remetente, 'mandou link no grupo')),
+                    remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+                  });
                     await blacklistAutomaticaProtecao('mandou link no grupo');
                 } catch {
                   await avisar(`🔗 @${remetente.split('@')[0]} links não são permitidos aqui.`);
@@ -27168,8 +27201,10 @@ async function iniciar() {
               // mensagem continua apagada e fica só o aviso.
               await apagarAtual(); {
                 try {
-                  await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                  await avisar(textoBanido(remetente, 'mensagem de pagamento'));
+                  await removerComMotivo({
+                    avisarMotivo: () => avisar(textoBanido(remetente, 'mensagem de pagamento')),
+                    remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+                  });
                     await blacklistAutomaticaProtecao('mensagem de pagamento');
                 } catch {
                   await avisar(`💸 @${remetente.split('@')[0]} mensagens de pagamento não são permitidas aqui.`);
@@ -27179,8 +27214,10 @@ async function iniciar() {
               // Anti-fantasma bane: apaga a mensagem e expulsa quem mandou.
               await apagarAtual(); {
                 try {
-                  await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                  await avisar(textoBanido(remetente, 'mensagem invisível'));
+                  await removerComMotivo({
+                    avisarMotivo: () => avisar(textoBanido(remetente, 'mensagem invisível')),
+                    remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+                  });
                     await blacklistAutomaticaProtecao('mensagem invisível');
                 } catch {
                   await avisar(`👻 @${remetente.split('@')[0]} mensagens invisíveis não são permitidas aqui.`);
@@ -27195,8 +27232,10 @@ async function iniciar() {
                   delete cfgGrupo.advertencias[remetente];
                   salvarConfig();
                   try {
-                    await sock.groupParticipantsUpdate(chatId, [remetente], 'remove');
-                    await avisar(textoBanido(remetente, '3 advertências (palavrão)'));
+                    await removerComMotivo({
+                      avisarMotivo: () => avisar(textoBanido(remetente, '3 advertências (palavrão)')),
+                      remover: () => sock.groupParticipantsUpdate(chatId, [remetente], 'remove'),
+                    });
                     await blacklistAutomaticaProtecao('3 advertências (palavrão)');
                   } catch {
                     await avisar(`🤬 @${remetente.split('@')[0]} sem palavrão no grupo, mortal!`);
@@ -27420,8 +27459,10 @@ async function iniciar() {
           return;
         }
         try {
-          await sock.groupParticipantsUpdate(chatId, [alvo], 'remove');
-          await responderFig(textoBanido(alvo), { mentions: [alvo] });
+          await removerComMotivo({
+            avisarMotivo: () => responderFig(textoBanido(alvo), { mentions: [alvo] }),
+            remover: () => sock.groupParticipantsUpdate(chatId, [alvo], 'remove'),
+          });
         } catch {
           await responderFig('⚠️ Não consegui remover. O bot também precisa ser admin do grupo.');
         }
@@ -28394,12 +28435,14 @@ async function iniciar() {
               await sock.groupParticipantsUpdate(chatId, [pend.alvo], 'demote');
               await responder(`⬇️ @${String(pend.alvo).split('@')[0]} não é mais admin${oiInt}.`, { mentions: [pend.alvo] });
             } else {
-              await sock.groupParticipantsUpdate(chatId, [pend.alvo], 'remove');
+              await removerComMotivo({
+                avisarMotivo: () => responder(textoBanido(pend.alvo), { mentions: [pend.alvo] }),
+                remover: () => sock.groupParticipantsUpdate(chatId, [pend.alvo], 'remove'),
+              });
               try {
                 const figBanAdm = await obterFigBan();
                 if (figBanAdm) await sock.sendMessage(chatId, { sticker: figBanAdm }, { quoted: msg });
               } catch {}
-              await responder(textoBanido(pend.alvo), { mentions: [pend.alvo] });
               if (gInt.blacklist.includes(pend.alvo)) {
                 await responder(`🚫 @${String(pend.alvo).split('@')[0]} já está na lista negra. Se entrar de novo, eu expulso automaticamente! 👻`, { mentions: [pend.alvo] });
               } else {
@@ -38856,8 +38899,10 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           delete g.advertencias[alvo];
           salvarConfig();
           try {
-            await sock.groupParticipantsUpdate(chatId, [alvo], 'remove');
-            await responder(textoBanido(alvo, '3 advertências'), { mentions: [alvo] });
+            await removerComMotivo({
+              avisarMotivo: () => responder(textoBanido(alvo, '3 advertências'), { mentions: [alvo] }),
+              remover: () => sock.groupParticipantsUpdate(chatId, [alvo], 'remove'),
+            });
           } catch {
             await responder('⚠️ Não consegui remover. O bot também precisa ser admin do grupo.');
           }
