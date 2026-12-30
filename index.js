@@ -207,6 +207,7 @@ import {
   registrarLiberacao, sinalAddAnteriorALiberacao,
 } from './blacklist-limpeza.js';
 import { acaoAntiMidia, removerComMotivo } from './remocao-motivo.js';
+import { normalizarProtecoes, ordemToggleNatural } from './protecoes-estado.js';
 import {
   escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
   pedidoFigurinhaSants, salvarFigurinhaSants, sortearFigurinhaSants,
@@ -222,7 +223,7 @@ import {
   iniciarHistoria, adicionarTrechoHistoria, textoHistoria, seloDoDia,
   cooldownRestanteMs, marcarCooldown,
   registrarInteracaoPv, nivelAfinidade, humorPendenteHoje, registrarHumor,
-  listaProtecoes, alternarProtecao, linhaSyncProtecoes,
+  listaProtecoes, linhaSyncProtecoes,
   criarConfirmacaoAdm, consumirConfirmacaoAdm, cancelarConfirmacaoAdm,
   completarPetsRestauradosSants, completarEsquadraoRestauradoMomor,
 } from './interativa.js';
@@ -1071,6 +1072,10 @@ function configGrupo(chatId) {
   if (!Array.isArray(g.blacklist)) g.blacklist = [];
   if (!Array.isArray(g.comandosBloqueados)) g.comandosBloqueados = [];
   if (!g.autorespostas || typeof g.autorespostas !== 'object') g.autorespostas = {};
+  // Proteção só age ligada de verdade neste grupo: valor de config
+  // antiga/restaurada que não é `true` vira desligado (grupo novo
+  // nasce com anti-* desligado). Status e ação leem o mesmo estado.
+  normalizarProtecoes(g);
   return g;
 }
 
@@ -20419,7 +20424,9 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
       }
       return true;
     }
-    if ((mNat = tMin.match(/(liga|desliga|ativa|desativa) (?:o |a |os |as )?(.+)/))) {
+    // Negação nunca vira ordem: "não liga o anti áudio" ligava o
+    // anti-áudio (regex solta no meio da conversa). Só ordem mesmo.
+    if ((mNat = ordemToggleNatural(tMin))) {
       const mapaToggle = {
         'anti link': 'antilink', 'antilink': 'antilink', 'anti link 2': 'antilink2', 'antilink2': 'antilink2', 'anti link grupo': 'antilinkgp', 'antilinkgp': 'antilinkgp', 'antigp': 'antilinkgp', 'anti gp': 'antilinkgp', 'antigrupo': 'antilinkgp', 'anti grupo': 'antilinkgp', 'anti link gp': 'antilinkgp',
         'anti spam': 'antispam', 'antispam': 'antispam', 'anti fake': 'antifake', 'antifake': 'antifake',
@@ -20436,8 +20443,8 @@ async function conversarComIA({ sock, msg, chatId, remetente, remetenteAlt = nul
         'so adm': 'soAdm', 'só adm': 'soAdm', 'soadm': 'soAdm', 'só adms': 'soAdm',
         'ia': 'ia', 'brincadeiras': 'brincadeiras', 'figurinha automatica': 'autofigu',
       };
-      const pedidoToggle = mNat[2].trim().replace(/[.!?]$/, '');
-      const ligarToggle = /liga|ativa/.test(mNat[1]) && !/desliga|desativa/.test(mNat[1]);
+      const pedidoToggle = mNat.pedido.replace(/[.!?]$/, '');
+      const ligarToggle = mNat.ligar;
       const gNat = configGrupo(chatId);
       if (/apresentar|apresenta[cç][aã]o/.test(pedidoToggle)) {
         gNat.welcome = ligarToggle;
@@ -24510,7 +24517,7 @@ async function iniciar() {
             || /^tribunal veredito$/.test(comandoBotao)
             || /^historia fim$/.test(comandoBotao)
             || /^(protecoes( [123])?|interativa( (on|off))?)$/.test(comandoBotao)
-            || /^protecao [a-z0-9]+( [123])?$/.test(comandoBotao)
+            || /^protecao [a-z0-9]+( (on|off))?( [123])?$/.test(comandoBotao)
             || /^(confirmaradm|cancelaradm) [a-z0-9]{4,12}$/.test(comandoBotao)
             || /^checkin (on|off)$/.test(comandoBotao)
             || /^humor (otimo|bem|maisomenos|mal|cansado)$/.test(comandoBotao);
@@ -28353,27 +28360,39 @@ async function iniciar() {
           if (!(await exigeAdminGrupo())) return;
           let avisoProtecao = '';
           if (comando === 'protecao') {
-            const r = alternarProtecao(gInt, (args[0] || '').toLowerCase());
-            if (r.erro) {
+            // Estado explícito (on/off do botão): toque em lista velha
+            // nunca alterna pro lado errado nem liga sem querer.
+            // Sem on/off, só mostra a lista — não mexe em nada.
+            const chaveProt = (args[0] || '').toLowerCase();
+            const estadoProt = (args[1] || '').toLowerCase();
+            const atualProt = listaProtecoes(gInt).find((p) => p.chave === chaveProt);
+            if (!atualProt) {
               await responder(`🛡️ Proteção desconhecida${oiInt}. Vê a lista com *${PREFIXO}protecoes*`);
               return;
             }
-            salvarConfig();
-            avisoProtecao = `${r.ativo ? '✅' : '❌'} *${r.emoji} ${r.rotulo}* ${r.ativo ? 'ATIVADO' : 'DESATIVADO'} neste grupo${oiInt}!\n${linhaSyncProtecoes(gInt)}\n\n`;
+            if (estadoProt === 'on' || estadoProt === 'off') {
+              gInt[chaveProt] = estadoProt === 'on';
+              salvarConfig();
+              avisoProtecao = `${gInt[chaveProt] ? '✅' : '❌'} *${atualProt.emoji} ${atualProt.rotulo}* ${gInt[chaveProt] ? 'ATIVADO' : 'DESATIVADO'} neste grupo${oiInt}!\n${linhaSyncProtecoes(gInt)}\n\n`;
+            } else {
+              avisoProtecao = `${atualProt.ativo ? '✅' : '❌'} *${atualProt.emoji} ${atualProt.rotulo}* tá ${atualProt.ativo ? 'ATIVADO' : 'DESATIVADO'} neste grupo${oiInt}. Toca na lista pra mudar 👇\n\n`;
+            }
           }
           const listaProt = listaProtecoes(gInt);
           // 8 por página: lista interativa corta em 10 linhas no total
           // (proteções + navegação precisam caber).
           const porPaginaProt = 8;
           const totalPaginasProt = Math.ceil(listaProt.length / porPaginaProt);
-          const paginaPedidaProt = comando === 'protecao' ? Number(args[1]) : Number(args[0]);
+          const paginaPedidaProt = comando === 'protecao'
+            ? Number(['on', 'off'].includes((args[1] || '').toLowerCase()) ? args[2] : args[1])
+            : Number(args[0]);
           const paginaProt = Number.isInteger(paginaPedidaProt)
             ? Math.min(totalPaginasProt, Math.max(1, paginaPedidaProt)) : 1;
           const visiveisProt = listaProt.slice((paginaProt - 1) * porPaginaProt, paginaProt * porPaginaProt);
           const opcoesProt = visiveisProt.map((pr) => ({
             rotulo: `${pr.ativo ? '✅' : '❌'} ${pr.rotulo}`,
             descricao: `${pr.descricao} · toque pra ${pr.ativo ? 'desligar' : 'ligar'}`,
-            comando: `protecao ${pr.chave} ${paginaProt}`,
+            comando: `protecao ${pr.chave} ${pr.ativo ? 'off' : 'on'} ${paginaProt}`,
             secao: `Proteções (${paginaProt}/${totalPaginasProt})`,
           }));
           if (paginaProt < totalPaginasProt) {
@@ -38587,7 +38606,12 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             `🛡️ Modo só adm: ${sim(g.soAdm)}\n` +
             `⏱️ Cooldown: ${g.cooldownSeg}s\n` +
             `🔇 Silenciados: ${g.mutes.length}\n` +
-            `🚫 Blacklist: ${g.blacklist.length}`,
+            `🚫 Blacklist: ${g.blacklist.length}\n` +
+            // Listas que removem sem ser proteção do grupo também
+            // aparecem: status tem que ser tudo que age aqui.
+            `🚫 Blacklist compartilhada (Haru): ${(garantirSyncIrmaos().blacklistCompartilhada || []).length}\n` +
+            `⚠️ Advertências neste grupo: ${Object.keys(g.advertencias || {}).length}\n` +
+            `👁️ Vigia/mute: ${Object.keys(g.vigiar || {}).length + Object.keys(g.muteChato || {}).length}`,
         );
         return;
       }
