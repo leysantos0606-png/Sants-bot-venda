@@ -208,6 +208,7 @@ import {
 } from './blacklist-limpeza.js';
 import { acaoAntiMidia, removerComMotivo } from './remocao-motivo.js';
 import { normalizarProtecoes, ordemToggleNatural } from './protecoes-estado.js';
+import { textoParaAntilink } from './antilink-proprio.js';
 import {
   escreverExifFigurinha, figurinhaSantsParaEnviar, listarFigurinhasSants,
   pedidoFigurinhaSants, salvarFigurinhaSants, sortearFigurinhaSants,
@@ -27177,17 +27178,21 @@ async function iniciar() {
         // Filtros de texto (só se a mensagem tem texto/legenda).
         const textoBrutoFiltro = extrairTexto(msg);
         const textoFiltro = textoSemInvisiveis(textoBrutoFiltro).slice(0, 2000); // teto: regex de protecao em texto gigante travava o event loop
+        // Anti-link só lê o que a pessoa escreveu: clique no card do
+        // #play reemite "#play __formato:audio <url>" em nome dela e
+        // bania por "mandou link"; citado/card/legenda/áudio idem.
+        const textoLink = textoSemInvisiveis(textoParaAntilink(msg, PREFIXO)).slice(0, 2000);
         const precisaChecarAdmin =
-          (cfgGrupo.antilink && LINK_REGEX.test(textoFiltro)) ||
-          (cfgGrupo.antilink2 && LINK2_REGEX.test(textoFiltro)) ||
-          (cfgGrupo.antilinkgp && /chat\.whatsapp\.com/i.test(textoFiltro)) ||
+          (cfgGrupo.antilink && LINK_REGEX.test(textoLink)) ||
+          (cfgGrupo.antilink2 && LINK2_REGEX.test(textoLink)) ||
+          (cfgGrupo.antilinkgp && /chat\.whatsapp\.com/i.test(textoLink)) ||
           (cfgGrupo.antipay && PAGAMENTO_REGEX.test(textoFiltro)) ||
           (cfgGrupo.antifantasma && (ehMensagemFantasma(textoBrutoFiltro) || temMuitosInvisiveis(textoBrutoFiltro))) ||
           (cfgGrupo.antipalavrao && temPalavrao(textoFiltro));
         if (precisaChecarAdmin) {
           const participantes = await participantesDoGrupo(sock, chatId);
           if (!ehAdmin(participantes, remetente)) {
-            if ((cfgGrupo.antilink && LINK_REGEX.test(textoFiltro)) || (cfgGrupo.antilink2 && LINK2_REGEX.test(textoFiltro)) || (cfgGrupo.antilinkgp && /chat\.whatsapp\.com/i.test(textoFiltro))) {
+            if ((cfgGrupo.antilink && LINK_REGEX.test(textoLink)) || (cfgGrupo.antilink2 && LINK2_REGEX.test(textoLink)) || (cfgGrupo.antilinkgp && /chat\.whatsapp\.com/i.test(textoLink))) {
               // Anti-link bane: apaga a mensagem e expulsa quem mandou.
               // Se o bot não for admin e não conseguir expulsar, a
               // mensagem continua apagada e fica só o aviso.
