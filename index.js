@@ -20674,7 +20674,7 @@ function maeChamouDeFilha(texto) {
   return /\bfilh(?:a+|inha+)\b/.test(semXingamento);
 }
 
-function interpretarComando(texto, citouSants = false) {
+function interpretarComando(texto, citouSants = false, citouMensagem = false) {
   if (!texto) return null;
   const prefixoUsado = texto.startsWith(PREFIXO) ? PREFIXO : (Array.isArray(CONFIG.multiprefix) ? CONFIG.multiprefix.find((pf) => texto.startsWith(pf)) : null);
   if (prefixoUsado) {
@@ -20716,7 +20716,7 @@ function interpretarComando(texto, citouSants = false) {
     [/^(esse|essa) (e|é) (o|a)? ?(dono|dona) do grupo\b/, 'donogrupo'],
   ];
   for (const [re, cmd] of mapaNatural) if (chamouSantsNatural && re.test(natural)) return { comando: cmd, args: [], partes: [cmd], natural: true };
-  const ordemNat = ordemNatural(texto, { citouSants });
+  const ordemNat = ordemNatural(texto, { citouSants, citouMensagem });
   if (ordemNat) return ordemNat;
   // "esse é o dono do grupo @pessoa" vale mesmo sem chamar a Sants
   // antes; o handler só aceita do mestre/mãe.
@@ -26614,7 +26614,7 @@ async function iniciar() {
     const citadosCitou = [ctxCitou.participant, ctxCitou.participantAlt, ctxCitou.participantPn, ctxCitou.participant_pn].filter(Boolean);
     const idsSantsCitou = [sock.user?.id, sock.user?.lid, CONFIG.santsJid, CONFIG.santsLid].filter(Boolean);
     const citouSants = citadosCitou.some((j) => idsSantsCitou.some((id) => mesmoJid(j, id)));
-    let interpretado = interpretarComando(texto, citouSants);
+    let interpretado = interpretarComando(texto, citouSants, !!ctxCitou.quotedMessage);
     // Clique nos botões do play (ou responder áudio/vídeo/documento).
     // Fallback: o clique normalmente é tratado logo na entrada (com
     // feedback imediato); aqui só pega o que escapar de lá e a
@@ -27805,7 +27805,10 @@ async function iniciar() {
         && (/(?:fica\s+de\s+olho|fica\s+vigiando|vigia(?:r)?|olha)\b.*?\bse\s+(?:ele\s+|ela\s+)?xing\w*\b.*?\b(?:banir|bane|ban|mutar|muta|silenciar)\b/iu.test(texto)
           || /(?:(?:para|pare|(?:pd|pode)\s+parar|deixa\s+de|n[aã]o\s+precisa\s+mais)\s+(?:de\s+)?(?:ficar\s+de\s+olho|ficar\s+vigiando|vigiar|vigiando)|(?:pd|pode)\s+parar\s+de\s+olhar)\b/iu.test(texto));
       if (((chamada.chamar && iaLigada) || pedidoVigiar) && respeitaModoDono) {
-        const citada = textoDaMensagemCitada(msg);
+        const citadaBrutaIA = textoDaMensagemCitada(msg);
+        const citada = ehMensagemFantasma(citadaBrutaIA)
+          ? '[mensagem citada só de caracteres invisíveis, sem texto escondido — você enxerga invisível sim]'
+          : textoSemInvisiveis(citadaBrutaIA);
         // Áudio/PTT citado: ela OUVE a citada (baixa + transcreve) e
         // responde ao conteúdo, sem pedir pra mandar de novo. Vale
         // dono/mãe/membro nas mesmas regras de chamada acima; a
@@ -42534,6 +42537,26 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           text: `📣 ${recadoMT || 'Todo mundo marcado!'} 👻\n${unicosMT.map((j) => '@' + j.split('@')[0]).join(' ')}`,
           mentions: unicosMT,
         }, { quoted: msg });
+        return;
+      }
+
+      // Revelar invisível: citando a mensagem, mostra o texto limpo
+      // (sem os caracteres invisíveis). Ela enxerga invisível sim.
+      if (['revelar', 'revelarmsg', 'mostrarinvisivel', 'lerinvisivel'].includes(comando)) {
+        const citadaBruta = textoDaMensagemCitada(msg);
+        if (!citadaBruta) {
+          await responder('👻 Cita a mensagem que eu revelo o que tá escondido nela. Eu enxergo invisível sim!');
+          return;
+        }
+        const limpo = textoSemInvisiveis(citadaBruta).trim().slice(0, 2000);
+        const qtdInvisiveis = citadaBruta.length - textoSemInvisiveis(citadaBruta).length;
+        if (!limpo) {
+          await responder(`👻 Enxergo sim! Essa aí era só caractere invisível (${qtdInvisiveis} deles), sem texto escondido nenhum.`);
+        } else if (qtdInvisiveis > 0) {
+          await responder(`👻 Revelei! Tinha ${qtdInvisiveis} caracteres invisíveis escondendo isso aqui:\n\n${limpo}`);
+        } else {
+          await responder(`👻 Essa não tinha invisível nenhum, o texto é esse mesmo:\n\n${limpo}`);
+        }
         return;
       }
 

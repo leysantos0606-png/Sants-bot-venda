@@ -36,7 +36,7 @@ const PROTECOES = {
   'boas vindas': 'welcome', welcome: 'welcome', 'bem vindo': 'welcome',
   despedida: 'despedida', saida: 'despedida',
 };
-const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', limpe: 'limpa', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz', marque: 'marca', chame: 'chama', mostre: 'mostra', envie: 'envia', advirta: 'adverte', reinicie: 'reinicia', atualize: 'atualiza', desligue: 'desliga', jogue: 'joga' };
+const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', limpe: 'limpa', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz', marque: 'marca', revele: 'revela', leia: 'le', chame: 'chama', mostre: 'mostra', envie: 'envia', advirta: 'adverte', reinicie: 'reinicia', atualize: 'atualiza', desligue: 'desliga', jogue: 'joga' };
 function ordemNatural(texto, opcoes = {}) {
   let t = norm(texto);
   const primeira = t.split(/\s+/)[0];
@@ -50,6 +50,14 @@ function ordemNatural(texto, opcoes = {}) {
   if (/^(apaga|apagar|exclui|excluir|deleta|deletar|remove|remover)\s+(essa\s+|a\s+|as\s+)?(mensagem|msg|mensagens)\b/.test(t)
     || /^(apaga|exclui|deleta)\s+(isso|essa|ai|aí)\b/.test(t)
     || /^(apaga|apagar|exclui|deleta)\s+(a\s+)?(mensagem|msg)\s+(dele|dela|do|da|desse|dessa)\b/.test(t)) return ordem('delete', ['natural']);
+  // Revelar invisível: citando a mensagem (de qualquer pessoa) e
+  // perguntando o que tem nela, ela mostra o texto limpo. Ela
+  // enxerga caractere invisível sim (antifantasma/antitrava).
+  if ((opcoes.citouMensagem || chamou) && (
+    /^(revela|revelar|mostra|mostrar|le|ler|traduz|traduzir)\s+(essa\s+|a\s+|o\s+)?(mensagem|msg|isso|essa|ai|texto escondido|escondido|invisivel)\b/.test(t)
+    || /^(o que|oq|que)\s+((ele|ela|esse|essa)\s+)?(tem|ta|tava|esta|escreveu|mandou|disse)\b.*(ai|aqui|nessa|nesta|nesse|escondido|invisivel|mensagem|msg)?\b/.test(t) && /(ai|aqui|nessa|nesta|nesse|escondido|invisivel|mensagem|msg|ele|ela|esse|essa)/.test(t)
+    || /^(revela|mostra|o que|oq)\b.*(escondido|invisivel)/.test(t)
+  )) return ordem('revelar');
   if (!chamou && !/^(limpa|limpar|fecha|abre|promove|rebaixa|expulsa|bane|muta|desmuta|silencia|liga|desliga|ativa|desativa|manda|faz|toca|coloca|marca|chama|mostra|adverte|reinicia|atualiza|joga|troca|muda|lista|quantos|quem)\b/.test(t)) return null;
   let m;
   // Limpar = texto invisivel do #limpar (empurra a tela), NUNCA apagar mensagem.

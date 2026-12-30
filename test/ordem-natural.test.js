@@ -84,3 +84,13 @@ for (const [frase, cmd, arg] of antis) {
 }
 assert.equal(ehOrdemNaoEntendida('liga o antigp', { citouSants: true }), false);
 console.log('ordem-natural antis ok', antis.length);
+// Revelar invisível (29/12): citando a mensagem, ela mostra o texto limpo
+const revelar = [
+  'revela essa mensagem', 'Sants revela essa mensagem', 'o que tem aí?',
+  'o que ele escreveu?', 'o que tá escondido aí', 'mostra o que tá escondido',
+  'quero que revele essa mensagem', 'revela o invisível',
+];
+for (const frase of revelar) assert.equal(ordemNatural(frase, { citouMensagem: true })?.comando, 'revelar', frase);
+assert.equal(ordemNatural('o que tem aí?', {}), null);
+assert.equal(ordemNatural('oi tudo bem?', { citouMensagem: true }), null);
+console.log('ordem-natural revelar ok', revelar.length);
