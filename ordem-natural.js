@@ -5,12 +5,36 @@ function norm(s) {
     .replace(/^@\d+\s*/, '').replace(/^sants[,!]?\s+/, '')
     .replace(/^(por favor|pfv|pf|quero que( voce| vc)?|pode|consegue|faz favor( de)?|manda ela|faz ela)\s+/, '');
 }
+// Todas as proteções anti-* que existem nela (configGrupo/handlers do index).
+// antigp = antilinkgp: barra link de convite de grupo.
 const PROTECOES = {
-  'anti link': 'antilink', antilink: 'antilink', 'anti spam': 'antispam', antispam: 'antispam',
-  'anti fake': 'antifake', antifake: 'antifake', 'anti trava': 'antitrava', 'anti roubo': 'antiroubo',
-  'anti delete': 'antidelete',
-  'anti palavrão': 'antipalavrao', 'anti palavrão': 'antipalavrao', 'anti xingamento': 'antipalavrao',
-  'anti fantasma': 'antifantasma', 'boas vindas': 'welcome', welcome: 'welcome',
+  'anti link': 'antilink', antilink: 'antilink',
+  'anti link 2': 'antilink2', antilink2: 'antilink2', 'anti link dois': 'antilink2',
+  antigp: 'antilinkgp', 'anti gp': 'antilinkgp', antigrupo: 'antilinkgp', 'anti grupo': 'antilinkgp',
+  antilinkgp: 'antilinkgp', 'anti link gp': 'antilinkgp', 'anti link grupo': 'antilinkgp', 'anti link de grupo': 'antilinkgp',
+  'anti spam': 'antispam', antispam: 'antispam',
+  'anti fake': 'antifake', antifake: 'antifake',
+  'anti trava': 'antitrava', antitrava: 'antitrava',
+  'anti roubo': 'antiroubo', antiroubo: 'antiroubo',
+  'anti delete': 'antidelete', antidelete: 'antidelete', 'anti apagada': 'antidelete', 'anti apagar': 'antidelete',
+  'anti palavrao': 'antipalavrao', antipalavrao: 'antipalavrao', 'anti palavra': 'antipalavrao', antipalavra: 'antipalavrao',
+  'anti xingamento': 'antipalavrao', antixingamento: 'antipalavrao',
+  'anti fantasma': 'antifantasma', antifantasma: 'antifantasma',
+  'anti pay': 'antipay', antipay: 'antipay', 'anti pagamento': 'antipay',
+  'anti video': 'antivideo', antivideo: 'antivideo',
+  'anti imagem': 'antiimg', antiimagem: 'antiimg', antiimg: 'antiimg', 'anti foto': 'antiimg', antifoto: 'antiimg',
+  'anti audio': 'antiaudio', antiaudio: 'antiaudio',
+  'anti documento': 'antidoc', antidocumento: 'antidoc', antidoc: 'antidoc', 'anti doc': 'antidoc',
+  'anti contato': 'antictt', anticontato: 'antictt', antictt: 'antictt', 'anti telefone': 'antictt', antitelefone: 'antictt',
+  'anti figurinha': 'antisticker', antifigurinha: 'antisticker', 'anti sticker': 'antisticker', antisticker: 'antisticker',
+  'anti catalogo': 'anticatalogo', anticatalogo: 'anticatalogo',
+  'anti localizacao': 'antiloc', antilocalizacao: 'antiloc', antiloc: 'antiloc', 'anti loc': 'antiloc',
+  'anti status': 'antistatus', antistatus: 'antistatus',
+  'anti notas': 'antinotas', antinotas: 'antinotas', 'anti enquete': 'antinotas', antienquete: 'antinotas',
+  'anti ligar': 'antiligar', antiligar: 'antiligar', 'anti ligacao': 'antiligar', 'anti chamada': 'antiligar', antichamada: 'antiligar',
+  'anti pv': 'antipv', antipv: 'antipv', 'anti privado': 'antipv',
+  'boas vindas': 'welcome', welcome: 'welcome', 'bem vindo': 'welcome',
+  despedida: 'despedida', saida: 'despedida',
 };
 const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', limpe: 'limpa', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz', marque: 'marca', chame: 'chama', mostre: 'mostra', envie: 'envia', advirta: 'adverte', reinicie: 'reinicia', atualize: 'atualiza', desligue: 'desliga', jogue: 'joga' };
 function ordemNatural(texto, opcoes = {}) {
@@ -37,10 +61,11 @@ function ordemNatural(texto, opcoes = {}) {
   if (/^(expulsa|expulsar|bane|banir|remove|remover|tira|chuta)\b.*(@|ele|ela|esse|essa|do grupo)/.test(t) && !/mensagem|msg/.test(t)) return ordem('kick');
   if (/^(desmuta|desmutar|libera a voz)/.test(t)) return ordem('desmutar');
   if (/^(muta|mutar|silencia|cala)\b/.test(t)) return ordem('mutar');
-  if ((m = t.match(/^(liga|ativa|desliga|desativa)\s+(?:o\s+|a\s+)?(.+?)[.!?]?$/))) {
-    const chave = PROTECOES[m[2].trim()];
-    if (chave) return ordem(chave, [/^(liga|ativa)$/.test(m[1]) ? 'on' : 'off']);
-    if (/anti ?pv/.test(m[2])) return ordem('antipv', [/^(liga|ativa)$/.test(m[1]) ? 'on' : 'off']);
+  if ((m = t.match(/^(liga|ligar|ativa|ativar|desliga|desligar|desativa|desativar)\s+(?:o\s+|a\s+|os\s+|as\s+)?(.+?)[.!?]?$/))) {
+    const pedido = m[2].trim().replace(/-/g, ' ').replace(/\s+/g, ' ')
+      .replace(/\s+(do|no|desse|deste|nesse|neste)\s+(grupo|gp|chat)$/, '').trim();
+    const chave = PROTECOES[pedido] || PROTECOES[pedido.replace(/\s+/g, '')];
+    if (chave) return ordem(chave, [/^(liga|ligar|ativa|ativar)$/.test(m[1]) ? 'on' : 'off']);
   }
 
   // Marcar todo mundo de verdade (mentions reais no handler).
