@@ -195,7 +195,7 @@ import {
 } from './cantar.js';
 import {
   idsDonoGrupo, ehDonoGrupoIds, registrarDonoGrupo, aprenderIdsDonoGrupo,
-  removerDonoGrupo, ehCriadorGrupo, decidirAntiroubo,
+  removerDonoGrupo, ehCriadorGrupo, decidirAntiroubo, quemDonoGrupo,
 } from './antiroubo-grupo.js';
 import {
   criarEstadoListaNegra, registrarPerguntaListaNegra,
@@ -38049,12 +38049,39 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
       // persistente por grupo com número+LID. Com o anti-roubo ativo
       // ele pode promover/rebaixar admin igual ao criador do grupo.
       // #donogrupo sem alvo lista quem é; #donogrupo remover tira.
-      if (comando === 'donogrupo' || comando === 'setdonogrupo') {
+      if (comando === 'donogrupo' || comando === 'setdonogrupo' || comando === 'quemdonogrupo') {
         if (!ehGrupo(chatId)) { await responder('👑 Isso só vale em grupo.'); return; }
-        if (!souDonoOuSub) { await responder('🛡️ Só meu mestre e a mãe podem dizer quem é o dono do grupo.'); return; }
         const cfgDonoGrupo = configGrupo(chatId);
         const argDonoGrupo = String(args[0] || '').toLowerCase();
+        // Falar quem é a dona/o dono de verdade (ordem natural ou
+        // #donogrupo sem alvo): designado, senão criador, senão
+        // ninguém definido — marcando a pessoa, sem inventar.
+        const responderQuemDonoGrupo = async () => {
+          const idsBotQuem = [sock.user?.id, sock.user?.lid].filter(Boolean);
+          const generoPedido = argDonoGrupo === 'f' || argDonoGrupo === 'm' ? argDonoGrupo : null;
+          let quem = quemDonoGrupo(cfgDonoGrupo, null, { idsBot: idsBotQuem, generoPedido });
+          if (quem.tipo === 'nenhum') {
+            const metaQuem = await metaGrupo(sock, chatId).catch(() => null);
+            quem = quemDonoGrupo(cfgDonoGrupo, metaQuem, { idsBot: idsBotQuem, generoPedido });
+          }
+          if (quem.tipo === 'designado') {
+            const numQuem = String(quem.jid).split('@')[0];
+            await responder(quem.genero === 'f'
+              ? `👑 A dona deste grupo é @${numQuem}. É ela quem manda aqui de verdade! 👻`
+              : quem.genero === 'm'
+                ? `👑 O dono deste grupo é @${numQuem}. É ele quem manda aqui de verdade! 👻`
+                : `👑 Quem manda neste grupo de verdade é @${numQuem}. 👻`,
+            { mentions: [quem.jid] });
+          } else if (quem.tipo === 'criador') {
+            const numQuem = String(quem.jid).split('@')[0];
+            await responder(`👑 Ninguém foi definido como dono ou dona deste grupo ainda. Quem criou o grupo foi @${numQuem} — é quem manda aqui de verdade.`, { mentions: [quem.jid] });
+          } else {
+            await responder(`👑 Este grupo ainda não tem ${quem.genero === 'f' ? 'dona definida' : quem.genero === 'm' ? 'dono definido' : 'dono ou dona definido'}, e eu não consegui ver quem criou o grupo. Pra definir: #donogrupo @pessoa (só mestre/mãe).`);
+          }
+        };
+        if (comando === 'quemdonogrupo') { await responderQuemDonoGrupo(); return; }
         if (['remover', 'tirar', 'off', 'limpar'].includes(argDonoGrupo)) {
+          if (!souDonoOuSub) { await responder('🛡️ Só meu mestre e a mãe podem dizer quem é o dono do grupo.'); return; }
           const tinha = removerDonoGrupo(cfgDonoGrupo);
           if (tinha) salvarConfig();
           await responder(tinha
@@ -38067,15 +38094,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const idsBotDG = [sock.user?.id, sock.user?.lid].filter(Boolean);
         const mencionadosDG = (ctxDonoGrupo.mentionedJid || [])
           .filter((j) => !idsBotDG.some((idBot) => mesmoJid(j, idBot)));
-        const alvo = mencionadosDG[0] || ctxDonoGrupo.participant || extrairAlvo(msg, partes);
-        if (!alvo) {
-          const atual = idsDonoGrupo(cfgDonoGrupo);
-          await responder(atual.length
-            ? `👑 Dono deste grupo: @${String(cfgDonoGrupo.donoGrupo).split('@')[0]}. Ele pode promover/rebaixar admin mesmo com o anti-roubo ativo. Pra trocar: #donogrupo @pessoa · pra tirar: #donogrupo remover`
-            : '👑 Este grupo ainda não tem dono designado. Marca a pessoa: #donogrupo @pessoa (ou "Sants, esse é o dono do grupo @pessoa")',
-          atual.length ? { mentions: [cfgDonoGrupo.donoGrupo] } : {});
-          return;
-        }
+        // Citando a própria Sants não é alvo: sem pessoa marcada/
+        // citada, #donogrupo só lista quem é de verdade.
+        let alvo = mencionadosDG[0]
+          || (ctxDonoGrupo.participant && !idsBotDG.some((idBot) => mesmoJid(ctxDonoGrupo.participant, idBot))
+            ? ctxDonoGrupo.participant : null)
+          || extrairAlvo(msg, partes);
+        if (alvo && idsBotDG.some((idBot) => mesmoJid(alvo, idBot))) alvo = null;
+        if (!alvo) { await responderQuemDonoGrupo(); return; }
+        if (!souDonoOuSub) { await responder('🛡️ Só meu mestre e a mãe podem dizer quem é o dono do grupo.'); return; }
         // Número+LID da mesma pessoa: participante do grupo traz os
         // dois; sem ele, resolve pelo mapeamento do Baileys.
         const idsAlvoDG = [alvo, ctxDonoGrupo.participant, ctxDonoGrupo.participantAlt].filter(Boolean);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   idsDonoGrupo, ehDonoGrupoIds, registrarDonoGrupo, aprenderIdsDonoGrupo,
-  removerDonoGrupo, idsCriadorGrupo, ehCriadorGrupo, decidirAntiroubo,
+  removerDonoGrupo, idsCriadorGrupo, ehCriadorGrupo, decidirAntiroubo, quemDonoGrupo,
 } from '../antiroubo-grupo.js';
 
 const index = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8');
@@ -139,7 +139,7 @@ test('index: antiroubo usa dono designado/criador como autor imune, sem duplicar
 });
 
 test('#donogrupo: comando claro + frase natural, só mestre/mãe, marcando ou citando', () => {
-  assert.match(index, /if \(comando === 'donogrupo' \|\| comando === 'setdonogrupo'\)/);
+  assert.match(index, /if \(comando === 'donogrupo' \|\| comando === 'setdonogrupo' \|\| comando === 'quemdonogrupo'\)/);
   assert.match(index, /if \(!souDonoOuSub\) \{ await responder\('🛡️ Só meu mestre e a mãe podem dizer quem é o dono do grupo\.'\)/);
   assert.match(index, /registrarDonoGrupo\(cfgDonoGrupo, idsAlvoDG/);
   assert.match(index, /removerDonoGrupo\(cfgDonoGrupo\)/);
@@ -148,4 +148,28 @@ test('#donogrupo: comando claro + frase natural, só mestre/mãe, marcando ou ci
   assert.match(index, /vale mesmo sem chamar a Sants/);
   assert.match(menus, /!donogrupo @pessoa/);
   assert.match(menus, /Só dono do grupo\/mestre\/mãe mexe nos admins/);
+});
+
+test('quemDonoGrupo: designada > criador > ninguém, sem inventar', () => {
+  const BOT = '5511777777777@s.whatsapp.net';
+  const cfg = {};
+  registrarDonoGrupo(cfg, [DONO_LID, DONO_PN], 'f');
+  const meta = { owner: CRIADOR_LID, participants: [
+    { id: CRIADOR_LID, lid: CRIADOR_LID, phoneNumber: CRIADOR_PN, admin: 'superadmin' },
+  ] };
+  // Designada ganha do criador, gênero guardado, marca pelo número.
+  assert.deepEqual(quemDonoGrupo(cfg, meta, { idsBot: [BOT], generoPedido: 'm' }),
+    { tipo: 'designado', jid: DONO_PN, genero: 'f' });
+  // Sem designação: criador real do grupo.
+  assert.deepEqual(quemDonoGrupo({}, meta, { idsBot: [BOT] }),
+    { tipo: 'criador', jid: CRIADOR_PN, genero: null });
+  // Sem designado e sem criador visível: ninguém, não inventa.
+  assert.deepEqual(quemDonoGrupo({}, null, { idsBot: [BOT], generoPedido: 'f' }),
+    { tipo: 'nenhum', jid: null, genero: 'f' });
+  // Designação errada nela mesma não a faz dona: cai pro criador.
+  const cfgBot = {};
+  registrarDonoGrupo(cfgBot, [BOT], 'f');
+  assert.equal(quemDonoGrupo(cfgBot, meta, { idsBot: [BOT] }).tipo, 'criador');
+  // Outro grupo não herda a designação.
+  assert.equal(quemDonoGrupo({}, meta, { idsBot: [BOT] }).jid, CRIADOR_PN);
 });

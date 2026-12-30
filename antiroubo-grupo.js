@@ -103,6 +103,28 @@ export function ehCriadorGrupo(meta, ids) {
     .some((id) => criador.some((c) => mesmoJidGrupo(id, c)));
 }
 
+// Quem é a dona/o dono DESTE grupo de verdade, pra ela falar marcando
+// a pessoa: 1º o designado pelo mestre/mãe (#donogrupo, com o gênero
+// guardado); sem designado, o criador do grupo no WhatsApp; sem
+// nenhum dos dois, ninguém — nunca inventar, nunca ela mesma por
+// designação errada (citar a Sants no #donogrupo não a faz dona) nem
+// o dono do bot se ele não for dono/criador deste grupo.
+export function quemDonoGrupo(cfgGrupo, meta, { idsBot = [], generoPedido = null } = {}) {
+  const bot = idsLimpos(idsBot);
+  const ehBot = (jid) => bot.some((b) => mesmoJidGrupo(jid, b));
+  const principal = (ids) => ids.find((j) => j.endsWith('@s.whatsapp.net')) || ids[0] || null;
+  const designado = idsDonoGrupo(cfgGrupo).filter((j) => !ehBot(j));
+  if (designado.length) {
+    const genero = cfgGrupo?.donoGrupoGenero === 'f' || cfgGrupo?.donoGrupoGenero === 'm'
+      ? cfgGrupo.donoGrupoGenero
+      : (generoPedido === 'f' || generoPedido === 'm' ? generoPedido : null);
+    return { tipo: 'designado', jid: principal(designado), genero };
+  }
+  const criador = idsCriadorGrupo(meta);
+  if (criador.length) return { tipo: 'criador', jid: principal(criador), genero: null };
+  return { tipo: 'nenhum', jid: null, genero: generoPedido === 'f' || generoPedido === 'm' ? generoPedido : null };
+}
+
 // Decisão do anti-roubo para um evento group-participants.update.
 // Entrada já normalizada pelo index.js:
 // - action: 'promote' | 'demote' | 'remove'

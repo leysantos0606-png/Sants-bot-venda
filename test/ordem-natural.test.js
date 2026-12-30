@@ -94,3 +94,24 @@ for (const frase of revelar) assert.equal(ordemNatural(frase, { citouMensagem: t
 assert.equal(ordemNatural('o que tem aí?', {}), null);
 assert.equal(ordemNatural('oi tudo bem?', { citouMensagem: true }), null);
 console.log('ordem-natural revelar ok', revelar.length);
+// Quem é a dona/o dono do grupo de verdade (30/12): citando/marcando/
+// pelo nome ela fala a pessoa real, sem cair na conversa.
+const quemDono = [
+  ['fala quem é a dona do grupo', 'f'], ['quem é o dono do grupo?', 'm'],
+  ['Sants fala qm e a dona do grupo', 'f'], ['diz quem é o dono desse grupo', 'm'],
+  ['quero que fale quem é a dona do grupo', 'f'], ['fala a dona do grupo', 'f'],
+  ['a dona do grupo é quem?', 'f'], ['fala quem é a dona do grupo @5511999999999', 'f'],
+];
+for (const [frase, genero] of quemDono) {
+  const r = ordemNatural(frase, { citouSants: true });
+  assert.equal(r?.comando, 'quemdonogrupo', frase);
+  assert.deepEqual(r.args, [genero], frase);
+}
+for (const frase of ['diz quem manda aqui', 'quem manda aqui?', 'Sants, quem é que manda nesse grupo', 'fala quem comanda aqui']) {
+  assert.equal(ordemNatural(frase, { citouSants: true })?.comando, 'quemdonogrupo', frase);
+}
+// Definir não é perguntar; dono do bot não é dono do grupo.
+assert.equal(ordemNatural('esse é o dono do grupo @123', { citouSants: true }), null);
+assert.equal(ordemNatural('quem é o dono do bot', { citouSants: true }), null);
+assert.equal(ehOrdemNaoEntendida('fala quem é a dona do grupo', { citouSants: true }), false);
+console.log('ordem-natural quem-dono ok', quemDono.length + 4);

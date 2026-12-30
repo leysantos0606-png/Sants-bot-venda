@@ -36,7 +36,7 @@ const PROTECOES = {
   'boas vindas': 'welcome', welcome: 'welcome', 'bem vindo': 'welcome',
   despedida: 'despedida', saida: 'despedida',
 };
-const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', limpe: 'limpa', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz', marque: 'marca', revele: 'revela', leia: 'le', chame: 'chama', mostre: 'mostra', envie: 'envia', advirta: 'adverte', reinicie: 'reinicia', atualize: 'atualiza', desligue: 'desliga', jogue: 'joga' };
+const SUBJUNTIVO = { feche: 'fecha', abra: 'abre', promova: 'promove', rebaixe: 'rebaixa', expulse: 'expulsa', bana: 'bane', mute: 'muta', desmute: 'desmuta', ligue: 'liga', desligue: 'desliga', ative: 'ativa', desative: 'desativa', toque: 'toca', coloque: 'coloca', apague: 'apaga', limpe: 'limpa', exclua: 'exclui', delete: 'deleta', mande: 'manda', faca: 'faz', marque: 'marca', revele: 'revela', leia: 'le', chame: 'chama', mostre: 'mostra', envie: 'envia', advirta: 'adverte', reinicie: 'reinicia', atualize: 'atualiza', desligue: 'desliga', jogue: 'joga', fale: 'fala', diga: 'diz' };
 function ordemNatural(texto, opcoes = {}) {
   let t = norm(texto);
   const primeira = t.split(/\s+/)[0];
@@ -58,8 +58,17 @@ function ordemNatural(texto, opcoes = {}) {
     || /^(o que|oq|que)\s+((ele|ela|esse|essa)\s+)?(tem|ta|tava|esta|escreveu|mandou|disse)\b.*(ai|aqui|nessa|nesta|nesse|escondido|invisivel|mensagem|msg)?\b/.test(t) && /(ai|aqui|nessa|nesta|nesse|escondido|invisivel|mensagem|msg|ele|ela|esse|essa)/.test(t)
     || /^(revela|mostra|o que|oq)\b.*(escondido|invisivel)/.test(t)
   )) return ordem('revelar');
-  if (!chamou && !/^(limpa|limpar|fecha|abre|promove|rebaixa|expulsa|bane|muta|desmuta|silencia|liga|desliga|ativa|desativa|manda|faz|toca|coloca|marca|chama|mostra|adverte|reinicia|atualiza|joga|troca|muda|lista|quantos|quem)\b/.test(t)) return null;
+  if (!chamou && !/^(limpa|limpar|fecha|abre|promove|rebaixa|expulsa|bane|muta|desmuta|silencia|liga|desliga|ativa|desativa|manda|faz|toca|coloca|marca|chama|mostra|adverte|reinicia|atualiza|joga|troca|muda|lista|quantos|quem|fala|falar|diz|dizer)\b/.test(t)) return null;
   let m;
+  // Quem é a dona/o dono DESTE grupo de verdade: responde o definido
+  // (#donogrupo) ou o criador, marcando a pessoa. Não é conversa.
+  if ((m = t.match(/^(?:(?:fala|falar|diz|dizer|mostra|mostrar|conta|contar|responde|responder)\s+)?(?:(?:quem|qm)\s+(?:e\s+)?)?(?:o\s+|a\s+)?(dono|dona|chefao|chefona)(?:\s+(?:do|desse|deste|nesse|neste)\s+(?:grupo|gp|chat))?(?:\s+@\d+)*\s*[.!?]*$/))
+    || (m = t.match(/^(?:o\s+|a\s+)?(dono|dona|chefao|chefona)\s+(?:do|desse|deste|nesse|neste)\s+(?:grupo|gp|chat)\s+e\s+(?:quem|qm)(?:\s+@\d+)*\s*[.!?]*$/))) {
+    return ordem('quemdonogrupo', [/dona|chefona/.test(m[1]) ? 'f' : 'm']);
+  }
+  if (/^(?:(?:fala|falar|diz|dizer|mostra|mostrar|conta|contar)\s+)?(?:quem|qm)\s+(?:e\s+que\s+|e\s+)?(?:manda|comanda)(?:\s+de\s+verdade)?\s+(?:aqui|nesse\s+grupo|neste\s+grupo|no\s+grupo|nesse\s+gp|neste\s+gp)\b/.test(t)) {
+    return ordem('quemdonogrupo');
+  }
   // Limpar = texto invisivel do #limpar (empurra a tela), NUNCA apagar mensagem.
   if (/^(limpa|limpar)\s+(o\s+)?(grupo|gp|chat)\b/.test(t)) return ordem('limpar');
   if (/^(fecha|fechar|tranca|trancar)\s+(o\s+)?(grupo|gp)\b/.test(t)) return ordem('fechargp');
