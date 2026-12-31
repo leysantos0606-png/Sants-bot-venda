@@ -190,6 +190,7 @@ import { extrairAudioCitado, ouvirAudioCitado, montarTextoAudioCitado } from './
 import { rpgLigadoGrupo, interpretarRpg, ehComandoRpg, migrarRpgGruposExistentes } from './rpg-grupo.js';
 import { dadosFlamengo, textoFlamengo, pedidoFlamengoNatural } from './flamengo.js';
 import { pedidoFutebolAtual, buscarFutebolAtual, textoFutebolAtual } from './futebol-atual.js';
+import { montarRankAtivos } from './rank-ativos.js';
 import {
   pedidoCantarNatural, gerarCantoSants, podeCantar, marcarCanto,
   gerarBaseMusicalWav, duracaoWavSeg,
@@ -26905,7 +26906,8 @@ async function iniciar() {
       sock.sendMessage(chatId, { text: textoAviso, mentions: [remetente] }).catch(() => {});
     if (ehGrupoMsg) {
       const cfgGrupo = configGrupo(chatId);
-      // Atividade (para o !inativos) — conta toda mensagem do grupo.
+      // Atividade (para o !inativos e o #rankativos) — conta toda
+      // mensagem do grupo, persistente no config.json do grupo.
       cfgGrupo.atividade[remetente] = (cfgGrupo.atividade[remetente] || 0) + 1;
       salvarConfigThrottled();
       // Mural da Vergonha: guarda só momentos candidatos, não a conversa toda.
@@ -37970,6 +37972,29 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           } catch {}
         }
         await responder(textoAcao, { mentions: [remetente, alvoAcao] });
+        return;
+      }
+
+      // #rankativos — quem mais fala neste grupo, de verdade: usa a
+      // contagem persistente `atividade` do grupo (a mesma do
+      // #inativos, sobrevive a #atualizar), somando número+LID da
+      // mesma pessoa, com medalhas, títulos e menções reais.
+      if (comando === 'rankativos' || comando === 'rankativo') {
+        if (!ehGrupo(chatId)) {
+          await responder('🏮👻 O *#rankativos* só funciona em grupo — é o ranking de quem mais fala lá! 🏆');
+          return;
+        }
+        const gAtivos = configGrupo(chatId);
+        if (!gAtivos.atividade || typeof gAtivos.atividade !== 'object') gAtivos.atividade = {};
+        const participantesAtivos = await participantesDoGrupo(sock, chatId).catch(() => []);
+        const gruposAliasAtivos = Object.keys(gAtivos.atividade)
+          .map((jid) => idsEquivalentesConhecidos(jid, remetente, remetenteAlt));
+        const rankAtivos = montarRankAtivos(gAtivos.atividade, participantesAtivos, {
+          gruposAlias: gruposAliasAtivos,
+          idsBot: [sock.user?.id, sock.user?.lid, CONFIG.santsJid, CONFIG.santsLid],
+          quemPediu: [remetente, remetenteAlt],
+        });
+        await responder(rankAtivos.texto, { mentions: rankAtivos.mentions });
         return;
       }
 
