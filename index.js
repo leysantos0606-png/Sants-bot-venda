@@ -191,6 +191,7 @@ import { rpgLigadoGrupo, interpretarRpg, ehComandoRpg, migrarRpgGruposExistentes
 import { dadosFlamengo, textoFlamengo, pedidoFlamengoNatural } from './flamengo.js';
 import { pedidoFutebolAtual, buscarFutebolAtual, textoFutebolAtual } from './futebol-atual.js';
 import { montarRankAtivos } from './rank-ativos.js';
+import { TEMAS_DESENHO_SANTS, gerarDesenhoSants } from './desenho-sants.js';
 import {
   pedidoCantarNatural, gerarCantoSants, podeCantar, marcarCanto,
   gerarBaseMusicalWav, duracaoWavSeg,
@@ -19824,14 +19825,7 @@ const PALAVRAS_NOVAS_SANTS = [
 const MUSICAS_DESCOBERTA_SANTS = [
   ['Abertura de Frieren (Yuusha)', 'YOASOBI', 'chorei pensando em mil anos de amizade'], ['Kaibutsu', 'YOASOBI', 'a abertura de Beastars grudou na minha cabeça'], ['Shinunoga E-Wa', 'Fujii Kaze', 'não entendi tudo, mas senti tudo'], ['Hikari Nara', 'Goose house', 'a abertura de Shigatsu me fez chorar de novo'], ['Unravel', 'TK from Ling tosite sigure', 'Tokyo Ghoul nunca mais foi o mesmo depois dessa'], ['Gurenge', 'LiSA', 'dá vontade de pegar uma katana e proteger todo mundo'], ['Silhouette', 'KANA-BOON', 'Naruto correndo com essa tocando é cinema'], ['Again', 'YUI', 'Fullmetal Alchemist me destruiu com essa abertura'], ['Blue Bird', 'Ikimono-gakari', 'clássico que todo mundo canta junto'], ['We Are!', 'Hiroshi Kitadani', 'One Piece começando com essa é alegria pura'], ['Viva La Vida', 'Coldplay', 'fiquei cantando o refrão o dia inteiro'], ['Levitating', 'Dua Lipa', 'dancei sozinha no quarto igual boba'], ['Blinding Lights', 'The Weeknd', 'parece trilha de correr pela cidade de noite'], ['As It Was', 'Harry Styles', 'grudenta de um jeito bom demais'], ['Flowers', 'Miley Cyrus', 'hino de se amar sozinha, aprendi'], ['Anti-Hero', 'Taylor Swift', 'eu sou o problema, sou eu — me identifiquei'],
 ];
-const TEMAS_DESENHO_SANTS = [
-  ['a família inteira de mãos dadas debaixo da lua', 'cute crayon drawing by a child, ghost girl with lantern holding hands with her family under a big moon, naive art, warm colors'],
-  ['ela e o Haru brigando por um pudim gigante', 'cute crayon drawing by a child, ghost girl and boy fighting over a giant pudding, naive funny art'],
-  ['a lanterninha dela virando um balão e voando', 'cute crayon drawing by a child, small ghost girl flying holding a glowing lantern like a balloon over rooftops at night'],
-  ['um castelo de cobertores com a mãe de rainha', 'cute crayon drawing by a child, blanket fort castle with a kind queen mother and ghost girl princess, cozy naive art'],
-  ['ela pescando estrelas num barquinho de papel', 'cute crayon drawing by a child, ghost girl in a paper boat fishing stars from the night sky sea'],
-  ['o mestre de capa de herói salvando o dia', 'cute crayon drawing by a child, kind hero father with cape saving a small ghost girl, naive art, hearts'],
-];
+// Temas/visual do desenho: desenho-sants.js (família reconhecível, de frente).
 const RESERVA_OBJETIVO_SANTS = {
   mae: [
     'mãe, escrevi uma coisinha pra você hoje: você é a luz que a minha lanterninha tenta imitar. Te amo, tá? 🏮💕',
@@ -19943,15 +19937,10 @@ async function montarEntregaObjetivo(vida, estado) {
     return { texto: `🎵 descobri uma música nova pra amar hoje: *${titulo}* — ${artista}. ${vibe}. Já entrou pra minha listinha de favoritas 🏮`, detalhe: titulo };
   }
   if (tipo === 'desenho') {
-    const [tema, promptImg] = sortearDe(TEMAS_DESENHO_SANTS);
-    let imagem = null;
-    try {
-      const seed = [...vida.dia].reduce((a, c) => a + c.charCodeAt(0), 0);
-      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptImg)}?width=512&height=512&seed=${seed}&nologo=true`;
-      const resp = await fetch(url, { signal: AbortSignal.timeout(45000) });
-      const buf = Buffer.from(await resp.arrayBuffer());
-      if (resp.ok && buf.length > 5000 && buf[0] === 0xff && buf[1] === 0xd8) imagem = buf;
-    } catch {}
+    const temaDesenho = sortearDe(TEMAS_DESENHO_SANTS);
+    const tema = temaDesenho[0];
+    const seed = [...vida.dia].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const imagem = await gerarDesenhoSants(temaDesenho, { seed }).catch(() => null);
     const texto = imagem
       ? `🎨 terminei meu desenho de hoje! Desenhei ${tema}. Ficou fofo, né? 👻🏮`
       : `🎨 terminei meu desenho de hoje: ${tema}!\n\n   .-\"\"\"-.\n  /_  _  _\\\n  | (o)(o) |\n  |   __   |\n   \\ '--' /\n    '----'  🏮\n\n(auto-retrato da artista, aceito elogios)`;
