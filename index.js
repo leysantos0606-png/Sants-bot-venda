@@ -154,6 +154,7 @@ import {
   baixarCobaltPlay, instanciasCobaltPlay,
   baixarPipedPlay, instanciasPipedPlay,
 } from './play-rapido.js';
+import { baixarArchivePlay } from './archive-play.js';
 import {
   salvarCookiesPlay, statusCookiesPlay, apagarCookiesPlay, marcarCookiesMortosPlay, marcarCookiesSuspeitosPlay,
   textoStatusCookies, TAMANHO_MAX_COOKIES,
@@ -31618,7 +31619,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
         const limparTemp = () => {
           try {
             for (const f of fs.readdirSync(__dirname)) {
-              if (f.startsWith(`.play-${sufixo}.`)) fs.unlinkSync(path.join(__dirname, f));
+              if (f.startsWith(`.play-${sufixo}.`) || f.startsWith(`.play-${sufixo}-`)) fs.unlinkSync(path.join(__dirname, f));
             }
           } catch {}
         };
@@ -31727,14 +31728,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 // cliente: rodar a escada inteira so queimava o
                 // prazo antes das reservas (real 29/12 13:35,
                 // todos os clientes barrados com e sem cookies).
-                // 5 confirmacoes (logado, web_embedded, mweb+POT
-                // e dois sem cookies) encerram a escada e o
-                // orcamento vai pras reservas Piped/Invidious/
-                // Cobalt e pro SoundCloud/Audius.
+                // 3 confirmacoes encerram a escada e o orcamento
+                // vai pras reservas Piped/Invidious/Cobalt (em
+                // paralelo) e pro SoundCloud/archive/Audius
+                // (01/01: 5 queimava prazo com o IP barrado).
                 if (!ehSoundCloud && erroBotCheckPlay(detalheYt)) {
                   botChecksYt += 1;
                   playBotCheck = true;
-                  if (botChecksYt >= 5) break;
+                  if (botChecksYt >= 3) break;
                 }
                 console.error('Play download falhou em', tentativaYt.rotulo, '- tentando próxima:', ULTIMO_ERRO_PLAY.resumo);
               }
@@ -31767,70 +31768,95 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 console.error(`Play baixou via ${rotulo}:`, res.titulo, '|', res.canal || '');
                 erroYtFinal = null;
               };
-              // Piped primeiro: sonda de meta em paralelo em
-              // todas as instancias, falha em ~12s se nenhuma
-              // tiver o video, sem queimar o orcamento.
+              // Reservas em PARALELO (01/01): sequencial queimava
+              // ate 60s+60s com instancia morta. Cada uma baixa
+              // numa base propria; a vencedora vira base+ext e as
+              // perdedoras sao limpas quando terminarem.
+              const tipoReserva = formatoPlay === 'video' ? 'video' : 'audio';
+              const tarefasReserva = [];
               const instanciasPip = instanciasPipedPlay(process.env);
               if (idInvidious && instanciasPip.length && prazoReservas - Date.now() > 15000) {
-                try {
-                  console.error('Play tentando Piped:', idInvidious);
-                  const pip = await baixarPipedPlay({
-                    videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
-                    instancias: instanciasPip,
-                    prazo: Math.min(prazoReservas, Date.now() + 60000),
-                    ...metaReserva,
-                  });
-                  guardarReserva(pip, 'Piped');
-                } catch (ePip) {
-                  registrarErroPlay(textoErroPlay(ePip), 'piped');
-                  console.error('Play Piped falhou:', textoErroPlay(ePip).slice(0, 180));
-                  limparTemp();
-                }
+                console.error('Play tentando Piped:', idInvidious);
+                tarefasReserva.push(baixarPipedPlay({
+                  videoId: idInvidious, base: `${base}-pip`, tipo: tipoReserva,
+                  instancias: instanciasPip,
+                  prazo: Math.min(prazoReservas, Date.now() + 60000),
+                  ...metaReserva,
+                }).then((res) => ({ res, rotulo: 'Piped' })));
               }
               const instanciasInv = instanciasInvidiousPlay(process.env);
-              if (erroYtFinal && idInvidious && instanciasInv.length && prazoReservas - Date.now() > 15000) {
-                try {
-                  console.error('Play tentando Invidious:', idInvidious);
-                  const inv = await baixarInvidiousPlay({
-                    videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
-                    instancias: instanciasInv, env: process.env,
-                    prazo: Math.min(prazoReservas, Date.now() + 60000),
-                    ...metaReserva,
-                    onProgresso: (pctInv) => {
-                      if (msgBaixando?.key) {
-                        sock.sendMessage(chatId, { text: textoProgressoPlay(formatoPlay, pctInv), edit: msgBaixando.key }).catch(() => {});
-                      }
-                    },
-                  });
-                  guardarReserva(inv, 'Invidious');
-                } catch (eInv) {
-                  registrarErroPlay(textoErroPlay(eInv), 'invidious');
-                  console.error('Play Invidious falhou:', textoErroPlay(eInv).slice(0, 180));
-                  limparTemp();
-                }
+              if (idInvidious && instanciasInv.length && prazoReservas - Date.now() > 15000) {
+                console.error('Play tentando Invidious:', idInvidious);
+                tarefasReserva.push(baixarInvidiousPlay({
+                  videoId: idInvidious, base: `${base}-inv`, tipo: tipoReserva,
+                  instancias: instanciasInv, env: process.env,
+                  prazo: Math.min(prazoReservas, Date.now() + 60000),
+                  ...metaReserva,
+                  onProgresso: (pctInv) => {
+                    if (msgBaixando?.key) {
+                      sock.sendMessage(chatId, { text: textoProgressoPlay(formatoPlay, pctInv), edit: msgBaixando.key }).catch(() => {});
+                    }
+                  },
+                }).then((res) => ({ res, rotulo: 'Invidious' })));
               }
-              // Invidious principal e companions também barraram o
-              // IP do host (403 real 29/12 00:20): Cobalt busca do
-              // IP da instância e entrega pelo túnel dela.
               const instanciasCob = instanciasCobaltPlay(process.env);
-              if (erroYtFinal && idInvidious && instanciasCob.length && prazoReservas - Date.now() > 12000) {
+              if (idInvidious && instanciasCob.length && prazoReservas - Date.now() > 12000) {
+                console.error('Play tentando Cobalt:', idInvidious);
+                tarefasReserva.push(baixarCobaltPlay({
+                  videoId: idInvidious, base: `${base}-cob`, tipo: tipoReserva,
+                  instancias: instanciasCob, prazo: prazoReservas,
+                  ...metaReserva,
+                }).then((res) => ({ res, rotulo: 'Cobalt' })));
+              }
+              if (tarefasReserva.length) {
                 try {
-                  console.error('Play tentando Cobalt:', idInvidious);
-                  const cob = await baixarCobaltPlay({
-                    videoId: idInvidious, base, tipo: formatoPlay === 'video' ? 'video' : 'audio',
-                    instancias: instanciasCob, prazo: prazoReservas,
-                    ...metaReserva,
-                  });
-                  guardarReserva(cob, 'Cobalt');
-                } catch (eCob) {
-                  registrarErroPlay(textoErroPlay(eCob), 'cobalt');
-                  console.error('Play Cobalt falhou:', textoErroPlay(eCob).slice(0, 180));
-                  limparTemp();
+                  const { res, rotulo } = await Promise.any(tarefasReserva);
+                  if (res.arquivo && res.arquivo !== `${base}${res.ext}`) {
+                    fs.renameSync(res.arquivo, `${base}${res.ext}`);
+                  }
+                  guardarReserva(res, rotulo);
+                } catch (eReservas) {
+                  for (const eReserva of (eReservas?.errors || [eReservas])) {
+                    registrarErroPlay(textoErroPlay(eReserva), 'reserva');
+                    console.error('Play reserva falhou:', textoErroPlay(eReserva).slice(0, 180));
+                  }
                 }
+                // Perdedora que terminar depois nao deixa arquivo:
+                // limpa as bases proprias sem tocar no vencedor.
+                Promise.allSettled(tarefasReserva).then(() => {
+                  try {
+                    for (const f of fs.readdirSync(__dirname)) {
+                      if (f.startsWith(`.play-${sufixo}-`)) fs.unlinkSync(path.join(__dirname, f));
+                    }
+                  } catch {}
+                });
               }
             }
             if (erroYtFinal) throw erroYtFinal;
             if (!achaArquivo()) throw new Error('yt-dlp não gerou arquivo');
+          };
+          // archive.org (01/01): fonte nova antes do Audius.
+          // Baixa o arquivo pelo nome conferido (item pode ter
+          // varias musicas) e o resultado passa no mesmo
+          // tituloConferePlay do card.
+          const baixarArchive = async () => {
+            const termoArchive = nucleoTituloPlay(ehLink
+              ? (pendentePlay?.titulo || tituloPendentePlay || pendentePlay?.buscaOriginal || busca)
+              : busca);
+            const res = await baixarArchivePlay({
+              termo: termoArchive, base,
+              prazo: Math.min(prazoPlay, Date.now() + 60000),
+            });
+            const tituloEsperadoArchive = pendentePlay?.titulo || termoArchive;
+            if (!tituloConferePlay(tituloEsperadoArchive, res.titulo, res.canal)
+              || (pendentePlay?.duracao && res.duracao
+                && Math.abs(Number(res.duracao) - Number(pendentePlay.duracao))
+                  > Math.max(60, Number(pendentePlay.duracao) * 0.35))) {
+              limparTemp();
+              throw new Error(`archive titulo nao confere (${String(res.titulo).slice(0, 60)})`);
+            }
+            escolhida = { titulo: res.titulo, canal: res.canal || 'archive.org', duracao: res.duracao, thumb: res.thumb };
+            console.error('Play baixou via archive.org:', res.titulo, '|', res.canal || '');
           };
           // Audius: última fonte de áudio (PLAY_AUDIUS=0 desliga).
           // Só uploads de usuários, mas o ranking estrito barra
@@ -31853,9 +31879,13 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                 thumb: t.artwork?.['480x480'] || t.artwork?.['150x150'] || null,
               })));
               if (ehLink && pendentePlay?.titulo) {
+                // Tolerancia larga (01/01): faixa certa no
+                // SoundCloud/Audius tem duracao bem diferente da
+                // do card (159/168s x 205s) e caia no filtro.
                 faixas = faixas.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
                   && (!pendentePlay.duracao || !c.duracao
-                    || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
+                    || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao))
+                      <= Math.max(60, Number(pendentePlay.duracao) * 0.35)));
               }
               if (faixas.length) break;
             }
@@ -31886,9 +31916,14 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // do card conferindo (versão inclusa) e duração perto da
             // do card — próximo candidato parecido é outra música.
             if (ehLink && pendentePlay?.titulo) {
+              // ytsearch mantem 30s; scsearch aceita ate
+              // max(60s, 35%) — a faixa certa la difere da do
+              // card e era descartada antes de tentar (01/01).
+              const toleranciaDuracao = ehSC
+                ? Math.max(60, Number(pendentePlay.duracao || 0) * 0.35) : 30;
               ranqueados = ranqueados.filter((c) => tituloConferePlay(pendentePlay.titulo, c.titulo, c.canal)
                 && (!pendentePlay.duracao || !c.duracao
-                  || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= 30));
+                  || Math.abs(Number(c.duracao) - Number(pendentePlay.duracao)) <= toleranciaDuracao));
             }
             if (!ranqueados.length) {
               console.error('Play sem candidato certo:', conferencia, '| top:', candidatos.slice(0, 3).map((c) => `${c.titulo} (${c.canal})`).join(' // '));
@@ -31899,7 +31934,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // se sobrar nenhum, é erro de verdade — nunca throw
             // null, que crashava o catch em e.stderr e bloqueava
             // a próxima fonte (Audius) (real 28/12).
-            const novosPlay = ranqueados.filter((c) => !urlsTentadasPlay.has(c.url)).slice(0, 5);
+            const novosPlay = ranqueados.filter((c) => !urlsTentadasPlay.has(c.url)).slice(0, ehSC ? 8 : 5);
             if (!novosPlay.length) throw new Error('candidatos já tentados nesta fonte');
             let ultimo = null;
             for (const cand of novosPlay) {
@@ -31932,6 +31967,7 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
           // PLAY_AUDIUS=0 desliga.
           const audiusPlay = formatoPlay !== 'video' && process.env.PLAY_AUDIUS !== '0'
             ? [['audius', '']] : [];
+          const archivePlay = formatoPlay !== 'video' ? [['archive', '']] : [];
           const tentativas = ehLink
             ? [
               ['link', busca],
@@ -31944,13 +31980,15 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
                     ? [['ytsearch', buscaOriginalPlay]] : []),
                   ...termosBuscaSoundCloud(termoFallbackPlay, buscaOriginalPlay)
                     .map((t) => ['scsearch', t]),
+                  ...archivePlay,
                   ...audiusPlay,
                 ]
-                : audiusPlay),
+                : [...archivePlay, ...audiusPlay]),
             ]
             : [
               ['ytsearch', busca],
               ...termosBuscaSoundCloud(busca).map((t) => ['scsearch', t]),
+              ...archivePlay,
               ...audiusPlay,
             ];
           let ultimoErro = null;
@@ -31962,7 +32000,8 @@ ${molduraChoices(historiaCh.nome, faseInicialEfetiva, textoChoices(choicesPenden
             // barrados, pula direto pro SoundCloud/Audius.
             if (playBotCheck && fonte === 'ytsearch') continue;
             try {
-              if (fonte === 'audius') await baixarAudius();
+              if (fonte === 'archive') await baixarArchive();
+              else if (fonte === 'audius') await baixarAudius();
               else if (fonte === 'link') { urlsTentadasPlay.add(termo); await baixarMusica(termo, false); }
               else await baixarBuscaConferida(fonte, termo, fonte === 'scsearch', ehLink ? (termo === buscaOriginalPlay ? buscaOriginalPlay : termoFallbackPlay) : busca);
               ultimoErro = null;
